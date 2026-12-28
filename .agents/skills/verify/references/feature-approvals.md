@@ -38,9 +38,9 @@ conversation. A card that a call raised pops up on every page but the approvals 
 
 ## How to drive it
 
-With the starter rules, you decide each time the assistant asks to forget a note. Write a note as
-the [notebook map](feature-notebook.md) says, and queue
-`action script-reply --forget-note <note ID> --text '<reply>'`. Send a message as the
+With the starter rules, you decide each time the assistant asks to forget a note. Write a note as in
+the [checklist example](feature-notebook.md#how-to-drive-it). Use the note's short ID to queue
+`action script-reply --forget-note <short ID> --text '<reply>'`. Send a message as the
 [chat map](feature-chat.md) says, then queue the reply for the turn that your answer starts, and
 answer in the pop-up:
 
@@ -79,7 +79,8 @@ bun verify browser click --role button --name 'Always allow'
 bun verify browser click --role button --name Undo
 ```
 
-To see a card follow a send, write a rule that asks before each fetch of
+Check the web fetch only on `local` with the scripted model. If you approve a fetch on `preview`,
+nixie can send a real request. To track the fetch, write a rule that asks before each fetch of
 `https://tides.example/slow`, and queue that fetch, as the [web map](feature-web.md) says. The page
 takes 8 seconds to answer. Read the card's ID with the query below, press "Approve", and open
 `/approvals/<question ID>` at once. The card there says that nixie is sending the fetch, then how

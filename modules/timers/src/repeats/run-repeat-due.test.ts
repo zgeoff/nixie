@@ -52,7 +52,7 @@ async function setupTest(startAt: string) {
     script,
     missed,
     keys,
-    repeat: (more: Partial<RepeatSchedule> = {}, afterMs?: number) =>
+    repeat: (more: Partial<RepeatSchedule> = {}) =>
       running.host.write(current.parts.scheduled.feature, (tx) =>
         timers().repeat(tx.wired, {
           key,
@@ -60,18 +60,16 @@ async function setupTest(startAt: string) {
           schedule: { ...everyDayAtNine, ...more },
           payload: {},
           subjects: [{ type: 'garden.delivery', id: 'bed-1' }],
-          ...(afterMs === undefined ? {} : { afterMs }),
         }),
       ),
 
     // What a feature may do to its own repeat while that repeat's time is with it.
-    repeatDuring: (tx: GardenTx, more: Partial<RepeatSchedule>, afterMs?: number) =>
+    repeatDuring: (tx: GardenTx, more: Partial<RepeatSchedule>) =>
       timers().repeat(tx.wired, {
         key,
         topic: 'garden',
         schedule: { ...everyDayAtNine, ...more },
         payload: {},
-        ...(afterMs === undefined ? {} : { afterMs }),
       }),
     cancelDuring: (tx: GardenTx) => timers().cancel(tx.wired, key),
     postponeDuring: (tx: GardenTx, until: string) =>
@@ -305,23 +303,22 @@ test('it keeps only the schedule its feature set while a time was with it', asyn
   });
 });
 
-test('it keeps another schedule its feature set, though it is due at the same moment', async () => {
-  const ctx = await setupTest('2027-03-13T00:00Z');
+test('it keeps a replacement schedule when both schedules have the same next time', async () => {
+  const ctx = await setupTest('2027-03-12T00:00Z');
 
   await ctx.repeat({ zone: 'America/New_York' });
 
   ctx.script.answer = async (tx) => {
-    await ctx.repeatDuring(tx, { zone: 'America/Lima' }, Date.parse('2027-03-13T00:00Z'));
+    await ctx.repeatDuring(tx, { zone: 'America/Lima' });
 
     return { kind: 'done' };
   };
 
-  // 09:00 in both, until New York's clocks go forward the next day.
-  await ctx.runAt('2027-03-13T14:00Z');
+  await ctx.runAt('2027-03-12T14:00Z');
 
   ctx.script.answer = recordDelivery;
 
-  await ctx.runAt('2027-03-13T14:01Z');
+  await ctx.runAt('2027-03-13T14:00Z');
 
   const next = await ctx.readNext(1);
 
@@ -350,10 +347,10 @@ test('it keeps the time its feature moved while that time was with it', async ()
   });
 });
 
-test('it runs a time missed after an earlier time it counts from, once', async () => {
-  const ctx = await setupTest('2027-06-01T09:00Z');
+test('it catches up once and counts missed times since registration', async () => {
+  const ctx = await setupTest('2027-05-30T12:00Z');
 
-  await ctx.repeat({}, Date.parse('2027-05-30T12:00Z'));
+  await ctx.repeat();
   await ctx.runAt('2027-06-01T09:00Z');
   await ctx.runAt('2027-06-01T10:00Z');
   await ctx.runAt('2027-06-02T07:00Z');
@@ -364,14 +361,15 @@ test('it runs a time missed after an earlier time it counts from, once', async (
   });
 });
 
-test('it counts from now when the time to count from lies ahead', async () => {
+test('it starts with the first time after registration', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
-  await ctx.repeat({}, Date.parse('2027-06-01T08:00Z'));
+  await ctx.runAt('2027-06-01T07:00Z');
+  await ctx.repeat();
 
   const next = await ctx.readNext(1);
 
-  expect(next).toStrictEqual(['2027-06-01T07:00']);
+  expect(next).toStrictEqual(['2027-06-02T07:00']);
 });
 
 test('it comes once after nixie was off for days, and counts what was missed', async () => {

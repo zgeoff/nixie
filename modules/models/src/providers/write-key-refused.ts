@@ -20,7 +20,7 @@ export async function writeKeyRefused<Profile>(
 ): Promise<void> {
   const provider = deps.providers.find((candidate) => candidate.id === refused.provider);
 
-  if (provider === undefined) {
+  if (provider === undefined || provider.connect.kind === 'none') {
     return;
   }
 

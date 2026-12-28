@@ -25,8 +25,9 @@ tool or a model because of its cost.
 
 ## How to drive it
 
-To see what a paid tool cost, make a search with the steps in the [web map](feature-web.md). Then
-open the page, and read the charge under "Web search":
+Check web charges only on `local` with the scripted model. On `preview`, a search can cost money.
+Follow the [web map](feature-web.md) to search. Then open the page and read the charge under "Web
+search".
 
 ```wringer
 bun verify browser goto /spending

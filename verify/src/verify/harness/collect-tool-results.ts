@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ScriptedBody } from './types.ts';
 
 export interface ToolResult {
+  readonly name: string;
   readonly input: Readonly<Record<string, unknown>>;
 
   // the JSON the tool returned, or null for a result that holds none, such as a refused call's
@@ -27,11 +28,11 @@ const textPartsSchema = z
 const toolResultSchema = z.looseObject({
   type: z.literal('tool_result'),
   tool_use_id: z.string(),
-  content: z.union([z.string(), textPartsSchema]),
+  is_error: z.boolean().optional(),
+  content: z.union([z.string(), textPartsSchema]).default(''),
 });
 
-// The results in the request of the calls to one tool, or to those whose names match, oldest first. Each is matched to its call by
-// ID, so a message that quotes a result can't stand in for one.
+// A named tool keeps its history for pagination. A pattern picks the latest call per matching tool.
 export function collectToolResults(body: ScriptedBody, name: string | RegExp): ToolResult[] {
   const blocks = (body.messages ?? []).flatMap(
     (message) => z.array(z.unknown()).safeParse(message.content).data ?? [],
@@ -39,15 +40,22 @@ export function collectToolResults(body: ScriptedBody, name: string | RegExp): T
 
   const results = blocks.flatMap((block) => toolResultSchema.safeParse(block).data ?? []);
 
-  return blocks
+  const uses = blocks
     .flatMap((block) => toolUseSchema.safeParse(block).data ?? [])
-    .filter((use) => (typeof name === 'string' ? use.name === name : name.test(use.name)))
+    .filter((use) => (typeof name === 'string' ? use.name === name : name.test(use.name)));
+
+  return uses
+    .filter(
+      (use) =>
+        typeof name === 'string' || uses.findLast((other) => other.name === use.name) === use,
+    )
     .flatMap((use) =>
       results
         .filter((result) => result.tool_use_id === use.id)
         .map((result) => ({
+          name: use.name,
           input: use.input,
-          value: parseResultJSON(result.content),
+          value: result.is_error === true ? null : parseResultJSON(result.content),
           text: result.content,
         })),
     );

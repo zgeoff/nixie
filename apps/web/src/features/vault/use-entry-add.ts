@@ -11,6 +11,7 @@ import { useSecretPress } from '../../system/act/use-secret-press.ts';
 export interface EntryAdd {
   readonly form: RefObject<HTMLFormElement | null>;
   readonly press: Press<'vault.add'>;
+  readonly onChange: () => void;
   readonly add: UseMutationResult<OutputOf<'vault.add'>, Error, void>;
 }
 
@@ -36,5 +37,5 @@ export function useEntryAdd(
       queryClient.invalidateQueries({ queryKey: buildOperationKey('vault.read-entries') }),
   });
 
-  return { form, press, add };
+  return { form, press, add, onChange: press.reset };
 }

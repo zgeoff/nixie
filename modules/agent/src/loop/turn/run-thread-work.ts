@@ -127,7 +127,13 @@ export async function runThreadWork(
       return readIdleEnd(thread, read);
     }
 
-    const newest = turn === null ? null : findTurnChoice(turn.records);
+    const last = turn?.records.findLast(
+      (record) =>
+        record.kind === 'request-started' ||
+        (record.kind === 'cleared' && record.reason === 'model'),
+    );
+
+    const newest = last?.kind === 'request-started' ? last.choice : null;
 
     // A turn whose key was refused waits, so it takes whatever is chosen now.
     const isRefused = turn !== null && hasRefusedKey(turn.records);
@@ -215,6 +221,15 @@ export async function runThreadWork(
 
     if (turn !== null) {
       const known = resolveKnownTurn(thread, turn);
+
+      if (
+        isModelMissing &&
+        waitsFor?.kind === 'model' &&
+        waitsFor.provider === null &&
+        newest !== null
+      ) {
+        await writeLoopEvent(run, LOOP_KINDS.cleared, { clear: { reason: 'model' }, payload: {} });
+      }
 
       sendRetryUpdate(run, known, {
         step,
@@ -318,14 +333,6 @@ async function readIdleEnd(thread: LoopThread, read: ReadThread): Promise<Thread
 // The end of a step with no turn open.
 function buildIdleEnd(nextAtMs: number | null): ThreadWorkEnd {
   return { nextAtMs, isTurnOpen: false, isTurnFull: false };
-}
-
-// What the turn's newest request went out on, which the turn keeps for the rest of its requests. null
-// before the first one.
-function findTurnChoice(turn: readonly LoopRecord[]): ModelChoice | null {
-  const started = turn.findLast((record) => record.kind === 'request-started');
-
-  return started?.kind === 'request-started' ? started.choice : null;
 }
 
 function hasRefusedKey(turn: readonly LoopRecord[]): boolean {

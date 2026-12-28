@@ -7,7 +7,7 @@ pastes the search key on the "Web search" page, `/web-search`.
 
 - key: the page shows the key's fingerprint, with a form to save or replace the key and a button to
   remove it. The assistant has no search tool until nixie holds a key.
-- search: each hit has a link ID, such as L1. Each search costs money. See the
+- search: each hit has a link ID, such as L1. The service can charge for a search. See the
   [spending map](feature-spending.md).
 - page: a fetch returns one part of the page, with an ID for each link and one for the page. A fetch
   with `find` returns the part that holds the words.
@@ -22,6 +22,10 @@ pastes the search key on the "Web search" page, `/web-search`.
 - Ask in the conversation for something that a page says.
 
 ## How to drive it
+
+Run these checks only on `local` with the scripted model. On `preview`, even a scripted reply can
+send a real search or fetch. On `local`, use only the search service and the two sites in
+[Gotchas](#gotchas).
 
 Save a key first. To have the search service refuse each search, save `refused-key`. To have it ask
 nixie to wait a minute, save `limited-key`. Searches work with any other key:

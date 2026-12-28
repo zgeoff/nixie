@@ -54,13 +54,21 @@ with `--tool-calls`, and send a message:
 bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_write","input":{"title":"Boiler jobs","checklist":[{"text":"Call the plumber"},{"text":"Bleed the valves"}]}}]}' --text 'The list is in the notebook.'
 ```
 
-To check an item, take the note's long ID from the address of its page, queue the change, and send a
-message. Then open the note again. The page leaves the checked item out until you tick "Show
-checked":
+When the reply arrives, read the result of `notebook_write` before sending another message. Keep the
+short ID, such as `nte_7m2a`, for later calls. Use the checklist example because the last tool call
+in the two-note example links the notes.
 
 ```wringer
-bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_edit_checklist","input":{"noteID":"<note ID>","version":1,"changes":[{"check":1}]}}]}' --text 'Checked off.'
-bun verify browser goto '/notebook/<note ID>'
+bun verify model input
+```
+
+To check an item, queue the change with that short ID and send a message. Then open the note. The
+page leaves the checked item out until you tick "Show checked".
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_edit_checklist","input":{"noteID":"<short ID>","version":1,"changes":[{"check":1}]}}]}' --text 'Checked off.'
+bun verify browser goto /notebook
+bun verify browser click --role link --name 'Boiler jobs'
 bun verify browser snapshot --until-text 'Bleed the valves'
 bun verify browser click --role checkbox --name 'Show checked'
 bun verify browser snapshot --until-text 'Call the plumber'
@@ -84,12 +92,13 @@ requests that name the note by its short ID. Expect more than 0:
 bun verify model received --text 'forgot note <short ID>'
 ```
 
-To have the assistant ask to forget a note, queue the request with its long ID, and send a message.
-Then approve the card as the [approvals map](feature-approvals.md) says, and open the note's page
-again. Expect "No note has this ID.":
+To have the assistant ask to forget a note, choose a note that still exists. Use the short ID from
+its single `notebook_write` call to queue the request. Send a message. Then
+[approve the card](feature-approvals.md) and open the note's page again. Expect "No note has this
+ID."
 
 ```wringer
-bun verify action script-reply --forget-note '<note ID>' --text 'I asked you about that note.'
+bun verify action script-reply --forget-note '<short ID>' --text 'I asked you about that note.'
 ```
 
 ## Gotchas

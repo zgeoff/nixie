@@ -6,6 +6,7 @@ import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { buildMessageSend } from './build-message-send.ts';
+import { buildUnsentMessage } from './build-unsent-message.ts';
 import { createUnsentSender } from './create-unsent-sender.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
 import { removeUnsentMessages } from './remove-unsent-messages.ts';
@@ -29,12 +30,17 @@ function setupTest() {
   });
 
   // Opens the page in a tab, as a first visit, a reload or a second tab does.
-  const openPage = (sessionID = 'session-1', page = buildStubPage(), pageTimer = timer) => {
+  const openPage = (
+    sessionID = 'session-1',
+    page = buildStubPage(),
+    pageTimer = timer,
+    storage = device.buildTab(),
+  ) => {
     const sender = createUnsentSender({
       nixie: {
         ...stub.nixie,
         page: page.view,
-        storage: device.buildTab(),
+        storage,
         now: () => 1_800_000_000_000 + timer.now(),
         startTimer: pageTimer.startTimer,
         startLastingTimer: timer.startTimer,
@@ -87,6 +93,241 @@ function setupTest() {
     readIDs: () => new Set(stub.calls.map((call) => call.clientActionID)),
   };
 }
+
+test('it reuses an upload after the session check fails and the page reloads', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.hold('session.current').reject(new TypeError('Failed to fetch'));
+
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'Map',
+    files: [new File(['path'], 'map.txt')],
+  });
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  page.close();
+  ctx.stub.release('session.current');
+
+  const reloaded = ctx.openPage();
+
+  reloaded.wake();
+
+  await waitFor(() => {
+    expect(reloaded.readStates()).toStrictEqual([['Map', 'sent']]);
+  });
+
+  expect({ uploads: ctx.stub.uploads, posts: ctx.readPosted() }).toStrictEqual({
+    uploads: ['map.txt'],
+    posts: [{ text: 'Map', files: ['file-1'], writtenAtMs: 1_800_000_000_000 }],
+  });
+});
+
+test('it stops before posting when another tab signs in during an upload', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+  const gate = ctx.stub.hold('files.upload');
+
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'Map',
+    files: [new File(['path'], 'map.txt')],
+  });
+
+  await waitFor(() => {
+    expect(ctx.timer.countPending()).toBe(1);
+  });
+
+  ctx.stub.updateSession('session-2');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.signedOut).toStrictEqual(['session-1']);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(0);
+  expect(ctx.openPage('session-2').readStates()).toStrictEqual([['Map', 'held']]);
+});
+
+test('it releases the lock on discard and removes files written afterwards', async () => {
+  const ctx = setupTest();
+  const storage = ctx.device.buildTab();
+  const locked = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
+  const written = Promise.withResolvers<void>();
+  const finishWrite = Promise.withResolvers<void>();
+
+  const page = ctx.openPage('session-1', buildStubPage(), ctx.timer, {
+    ...storage,
+    runExclusive: (name, work) =>
+      storage.runExclusive(name, () => {
+        locked.resolve();
+
+        return work();
+      }),
+    files: {
+      ...storage.files,
+      write: async (id, given) => {
+        await gate.promise;
+
+        await storage.files.write(id, given);
+
+        written.resolve();
+
+        await finishWrite.promise;
+      },
+    },
+  });
+
+  page.add({
+    operation: 'conversation.post',
+    about: null,
+    text: 'Map',
+    files: [new File(['path'], 'map.txt')],
+  });
+
+  const id = page.findID('Map');
+
+  await locked.promise;
+
+  const other = ctx.openPage();
+
+  other.add({ operation: 'conversation.post', about: null, text: 'Route' });
+  page.discard(id);
+
+  await waitFor(() => {
+    expect(other.readStates()).toStrictEqual([['Route', 'sent']]);
+  });
+
+  gate.resolve();
+
+  await written.promise;
+
+  expect(ctx.device.files.has(id)).toBe(true);
+
+  finishWrite.resolve();
+
+  await waitFor(() => {
+    expect(ctx.device.files.size).toBe(0);
+  });
+
+  expect(ctx.readPosted()).toStrictEqual([{ text: 'Route', writtenAtMs: 1_800_000_000_000 }]);
+  expect(ctx.stub.uploads).toStrictEqual([]);
+});
+
+test('it checks an approval immediately during a retry delay', async () => {
+  const ctx = setupTest();
+  const store = createUnsentStore(ctx.device.buildTab());
+
+  const message = buildUnsentMessage(
+    { operation: 'conversation.post', about: null, text: 'Map' },
+    [],
+    {
+      sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
+      clientActionID: 'press-1',
+      zone: 'UTC',
+    },
+  );
+
+  store.put({
+    ...message,
+    refusal: { kind: 'asked', reason: 'Waiting for approval' },
+    failures: 1,
+    retryAtMs: 1_800_000_002_000,
+  });
+
+  const page = ctx.openPage();
+
+  ctx.stub.settlePress(message.clientActionID, {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  page.lookAtAsked();
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Map', 'sent']]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(0);
+});
+
+test('it clears failed approval retries when the lookup returns no result', async () => {
+  const ctx = setupTest();
+  const store = createUnsentStore(ctx.device.buildTab());
+
+  const message = buildUnsentMessage(
+    { operation: 'conversation.post', about: null, text: 'Map' },
+    [],
+    {
+      sessionID: 'session-1',
+      writtenAtMs: 1_800_000_000_000,
+      clientActionID: 'press-1',
+      zone: 'UTC',
+    },
+  );
+
+  const refusal = { kind: 'asked', reason: 'Waiting for approval' } as const;
+
+  store.put({ ...message, refusal, failures: 3, retryAtMs: 1_800_000_000_000 });
+
+  const page = ctx.openPage();
+
+  await waitFor(() => {
+    expect(store.list()).toStrictEqual([{ ...message, refusal }]);
+  });
+
+  expect(page.readStates()).toStrictEqual([['Map', 'asked']]);
+  expect(ctx.stub.calls).toHaveLength(0);
+});
+
+test('it retries a lost approval lookup without posting again', async () => {
+  const ctx = setupTest();
+  const page = ctx.openPage();
+
+  ctx.stub.updateResult('conversation.post', {
+    kind: 'asked',
+    actionID: 'action-1',
+    questionID: 'question-1',
+    shortID: 'q1',
+  });
+
+  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'asked']]);
+  });
+
+  ctx.stub.settlePress(page.findID('Water the ferns.'), {
+    kind: 'done',
+    actionID: 'action-1',
+    value: { messageID: 'message-1' },
+  });
+
+  ctx.stub.hold('operations.find').reject(new TypeError('Failed to fetch'));
+  page.lookAtAsked();
+
+  await waitFor(() => {
+    expect(page.list()[0]?.message.failures).toBe(1);
+  });
+
+  ctx.stub.release('operations.find');
+  ctx.timer.advance(2000);
+
+  await waitFor(() => {
+    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
+  });
+
+  expect(ctx.stub.calls).toHaveLength(1);
+});
 
 test('it drops the sent copy when a forget may have reached it', async () => {
   const ctx = setupTest();

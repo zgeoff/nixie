@@ -16,7 +16,7 @@ export { encodeScreenBytes } from './frame/encode-screen-bytes.ts';
 export { fieldRole, type FieldRole } from './page/field-role.ts';
 export { fromGuestMessage, type FromGuest, type GuestQuestion } from './from-guest-message.ts';
 export { front, type Front } from './page/front.ts';
-export type { AskKind, GuestAsk } from './guest-ask.ts';
+export type { GuestAsk } from './guest-ask.ts';
 
 export type {
   GuestPage,

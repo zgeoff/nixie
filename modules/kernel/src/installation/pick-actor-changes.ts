@@ -1,13 +1,6 @@
 import type { ActorRole } from '../host/types.ts';
-import type { ActorChanges, InstallationRefusal, RecordedActor, StoredActor } from './types.ts';
-
-export interface ActorFacts {
-  readonly declared: readonly ActorRole[];
-  readonly stored: readonly StoredActor[];
-
-  // Every actor the installation has stored, even one whose row is gone.
-  readonly recorded: readonly RecordedActor[];
-}
+import { findStoredIssue } from './find-stored-issue.ts';
+import type { ActorChanges, ActorFacts, InstallationRefusal } from './types.ts';
 
 // Keeps every stored ID. A new ID is minted only for a role the installation has never stored, so a
 // lost row refuses instead of coming back as someone new.
@@ -26,9 +19,11 @@ export function pickActorChanges(facts: ActorFacts): ActorChanges | Installation
   const lost = facts.recorded.find((actor) => declared.has(actor.role) && !stored.has(actor.role));
 
   if (lost !== undefined) {
-    return refuseActors(
-      `the actor for the role ${lost.role} is gone from the store; restore the store from a backup`,
-    );
+    return {
+      kind: 'refused',
+      reason: 'actors',
+      detail: `the actor for the role ${lost.role} is gone from the store; restore the store from a backup`,
+    };
   }
 
   const mint = facts.declared.filter((role) => !stored.has(role.role) && !recorded.has(role.role));
@@ -68,31 +63,4 @@ function findDeclaredIssue(declared: readonly ActorRole[]): InstallationRefusal 
   }
 
   return null;
-}
-
-// Every stored row must be one the installation recorded, with the ID it recorded.
-function findStoredIssue(facts: ActorFacts): InstallationRefusal | null {
-  const recorded = new Map(facts.recorded.map((actor) => [actor.role, actor.id]));
-
-  const unrecorded = facts.stored.find((actor) => !recorded.has(actor.role));
-
-  if (unrecorded !== undefined) {
-    return refuseActors(
-      `the store holds an actor for the role ${unrecorded.role} that the installation never recorded; restore the store from a backup`,
-    );
-  }
-
-  const altered = facts.stored.find((actor) => recorded.get(actor.role) !== actor.id);
-
-  if (altered !== undefined) {
-    return refuseActors(
-      `the store holds another ID for the role ${altered.role} than the installation recorded; restore the store from a backup`,
-    );
-  }
-
-  return null;
-}
-
-function refuseActors(detail: string): InstallationRefusal {
-  return { kind: 'refused', reason: 'actors', detail };
 }

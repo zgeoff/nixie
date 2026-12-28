@@ -106,8 +106,15 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
       settings.NIXIE_IMPD_URL !== undefined || settings.NIXIE_IMPD_TOKEN_PATH !== undefined;
 
     // A release's image names every sandbox image itself, so an image alone asks for no model.
-    if (!hasHost) {
+    if (!hasHost && homeModels.length === 0) {
       return { kind: 'none' };
+    }
+
+    if (!hasHost) {
+      return {
+        kind: 'invalid',
+        issue: `NIXIE_HOME_MODELS is set, so set ${unset.join(', ')} too`,
+      };
     }
 
     return unset.length === 0

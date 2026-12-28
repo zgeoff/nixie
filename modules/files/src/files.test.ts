@@ -48,7 +48,11 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
       },
       userID: user.id,
       threadType: 'desk.thread',
-      pickSharedThread: (threadID) => (threadID === 'home/corner' ? 'home' : null),
+      pickSharedThread: (_wired, threadID) => {
+        const sharedID = threadID === 'home/corner' ? 'home' : null;
+
+        return Promise.resolve(sharedID);
+      },
       scrubBytes: (bytes) => bytes,
       uploads: [
         { types: ['image/png', 'image/jpeg'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 2 },

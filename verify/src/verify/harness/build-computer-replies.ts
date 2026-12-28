@@ -50,7 +50,9 @@ const shownSchema = z.looseObject({ viewID: z.string() });
 const tabSchema = z.looseObject({ tabID: z.string() });
 
 function pickShown(step: ComputerScript[number], body: ScriptedBody) {
-  const results = collectToolResults(body, /^computer_/u);
+  const history = collectToolResults(body, /^computer_/u);
+  const opened = history.findLastIndex((result) => result.name === 'computer_browser_open');
+  const results = history.slice(Math.max(0, opened));
 
   if (TAB_USES.has(step.use) && step.input?.['tabID'] === undefined) {
     const tabs = results.flatMap((result) => tabSchema.safeParse(result.value).data ?? []);

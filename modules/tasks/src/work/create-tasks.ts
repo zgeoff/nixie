@@ -38,6 +38,7 @@ import { writeRunOpened } from './runs/write-run-opened.ts';
 import { writeTurnEnded } from './runs/write-turn-ended.ts';
 import { WORK_MIGRATIONS } from './schema/work-migrations.ts';
 import { parseDefinitionWords } from './state/parse-definition-words.ts';
+import { pickTaskThreadID } from './state/pick-task-thread-id.ts';
 import { readTaskName } from './state/read-task-name.ts';
 import { readTask } from './state/read-task.ts';
 import { readThreadTask } from './state/read-thread-task.ts';
@@ -163,6 +164,22 @@ export function createTasks(options: CreateTasksOptions) {
 
     // The type of a run, for a feature that keeps something about each.
     runType: RUN_SUBJECT_TYPE,
+
+    pickTaskThreadID: kit.readPort(async (tx, threadID: string): Promise<string | null> => {
+      const sharedID = pickTaskThreadID(threadID);
+
+      if (sharedID === null) {
+        return null;
+      }
+
+      const task = await tx.db
+        .selectFrom('tasks_tasks')
+        .select('is_ongoing')
+        .where('task_id', '=', toTaskID(sharedID))
+        .executeTakeFirst();
+
+      return task?.is_ongoing === 0 ? sharedID : null;
+    }),
 
     // The name of the task that a thread works for, or null for any other thread.
     readTaskName: kit.readPort(async (tx, threadID: string): Promise<string | null> => {

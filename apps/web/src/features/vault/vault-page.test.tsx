@@ -3,6 +3,7 @@ import { waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
 import type { VaultEntry } from './types.ts';
@@ -40,6 +41,7 @@ function setupTest() {
 
   return {
     stub,
+    nixie,
     sheets,
     addPasskey: () => {
       stub.updateValue('devices.list-passkeys', [
@@ -546,6 +548,68 @@ test('it forgets an entry only once you confirm', async () => {
     row: row.textContent,
     label: shown.rendered.queryByText('Tide shop'),
   }).toStrictEqual({ row: 'Forgotten entry', label: null });
+});
+
+test.each([
+  {
+    form: 'Add an entry',
+    label: 'Label',
+    fields: [
+      { name: /^Site/u, value: 'https://example.invalid' },
+      { name: 'Password', value: 'placeholder' },
+    ],
+  },
+  {
+    form: 'Add a card',
+    label: 'Card label',
+    fields: [
+      { name: 'Card number', value: 'number' },
+      { name: /^Expiry/u, value: 'expiry' },
+      { name: 'Security code', value: 'code' },
+    ],
+  },
+])('it starts a new press after editing and restoring the label in $form', async (row) => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValueByInput('vault.add', () => {
+    timer.advance(60_000);
+
+    return { entryID: 'entry-1' };
+  });
+
+  const rendered = render(<VaultPage />, {
+    nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer },
+    modules: [vaultModule],
+  });
+
+  const form = await rendered.findByRole('form', { name: row.form });
+
+  const fields = within(form);
+  const label = fields.getByLabelText(row.label);
+  const submit = fields.getByRole('button', { name: /^Add/u });
+
+  await user.type(label, 'Sample');
+
+  for (const field of row.fields) {
+    await user.type(fields.getByLabelText(field.name), field.value);
+  }
+
+  await user.click(submit);
+  await fields.findByRole('alert');
+  await user.click(submit);
+  await fields.findByRole('alert');
+  await user.type(label, 'x{Backspace}');
+  await user.click(submit);
+  await fields.findByRole('alert');
+
+  const ids = ctx.stub.calls
+    .filter((call) => call.operation === 'vault.add')
+    .map((call) => call.clientActionID);
+
+  expect(ids).toStrictEqual([expect.any(String), ids[0], expect.any(String)]);
+  expect(ids[2]).not.toBe(ids[0]);
 });
 
 test('it adds an account with the origin of its site, and empties the form', async () => {

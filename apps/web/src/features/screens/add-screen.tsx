@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { runForValue } from '../../system/act/run-for-value.ts';
+import { readDone } from '../../system/act/read-done.ts';
 import { useSecretPress } from '../../system/act/use-secret-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -14,8 +14,14 @@ export function AddScreen(): ReactNode {
   const press = useSecretPress('devices.issue-code');
 
   const issue = useMutation({
-    mutationFn: () =>
-      runForValue(press, { clientActionID: crypto.randomUUID(), sessionKind: 'screen' }),
+    mutationFn: async () => {
+      const ended = await press.run((clientActionID) => ({
+        clientActionID,
+        sessionKind: 'screen',
+      }));
+
+      return readDone(press.name, ended);
+    },
     gcTime: 0,
   });
 

@@ -1,5 +1,12 @@
 import type { SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import type { GrantChanges } from '../propose/collect-grant-changes.ts';
+import type { MatchFields } from '../types.ts';
+
+export interface RestoredFields {
+  readonly effects: MatchFields['effects'];
+  readonly impact: MatchFields['impact'];
+  readonly operations: readonly string[];
+}
 
 // What rules for one subject would cover, such as a task. The distribution reads it from the feature
 // that owns the subject.

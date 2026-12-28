@@ -15,7 +15,7 @@ test('it keeps the link from a rule to its task after forgetting and rebuilding'
       buildGrantOffersMigration(),
     ]),
     projection: buildTaskRulesProjection(),
-    readRows: (db) => db.selectFrom('rules_task_rules').select('task_id').execute(),
+    readRows: (db) => db.selectFrom('rules_task_rules').select(['task_id', 'event_id']).execute(),
   });
 
   const subject = { type: 'rules.rule', id: 'item-1' };
@@ -36,9 +36,26 @@ test('it keeps the link from a rule to its task after forgetting and rebuilding'
     1000,
   );
 
+  const trimmed = await ctx.append(
+    {
+      kind: 'rules.task-rule-written',
+      subject,
+      payload: { operations: ['garden.plant'] },
+      clear: {
+        taskType: 'tasks.task',
+        taskID: 'task-1',
+        actionID: 'action-1',
+        change: 'added',
+        version: 2,
+        blocks: 0,
+      },
+    },
+    2000,
+  );
+
   await ctx.erase({ subject });
 
-  const kept = [{ task_id: 'task-1' }] as const;
+  const kept = [{ task_id: 'task-1', event_id: trimmed.eventID }] as const;
 
   const rows = await ctx.readLiveAndRebuilt();
 

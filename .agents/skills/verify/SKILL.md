@@ -108,9 +108,11 @@ These hold for every feature, so keep them here and out of each map. The help ma
   first. Skip it only to drive the enrol form, as the [sign-in map](references/feature-sign-in.md)
   says.
 - A scripted model answers every turn from one queue. Queue each reply with `action script-reply`
-  before the message or the event that starts its turn. An approval's answer, a reminder that comes
-  due and a task's report each start a turn of the conversation too. The report of a task that a
-  time started waits for the user's next message instead.
+  before the message or the event that starts its turn. An approval's answer and a reminder that
+  comes due each start a conversation turn. Queue a reply to a task report only when `report` is
+  `wake`. If a parent task started the reporting task, queue the reply for the parent. The default
+  is `wake` without a trigger and `next-turn` with any trigger. With `none`, the report stays on the
+  task.
 - A turn with no queued reply fails, because the scripted model refuses its request, and the failed
   turn waits until you press "Retry" or send a message. Read why in the `scripted-model.refused`
   record of `conversation turn`. When a leftover reply answers the wrong turn, run `up --restart`.

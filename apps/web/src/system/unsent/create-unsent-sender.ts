@@ -4,6 +4,7 @@ import type { NixieClient } from '../types.ts';
 import { pickField } from '../utils/pick-field.ts';
 import type { MessageSend } from './build-message-send.ts';
 import { buildRenamedMessage } from './build-renamed-message.ts';
+import { buildUnsentMessage } from './build-unsent-message.ts';
 import { buildWrittenMessage } from './build-written-message.ts';
 import { KEPT_POSTS, SIGNED_OUT_KEY } from './constants.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
@@ -56,7 +57,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
   // The files that this page holds until the browser's database does, and the writes still going on.
   const files = new Map<string, readonly File[]>();
-  const writes = new Map<string, Promise<void>>();
+  const writes = new Map<string, PromiseWithResolvers<void>>();
   const rounds = new Map<string, 'running' | 'again'>();
   const timers = new Map<string, () => void>();
   const listeners = new Set<() => void>();
@@ -142,6 +143,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
   // Files that stay behind go when you sign out, and no page shows them.
   const removeFiles = async (message: UnsentMessage): Promise<void> => {
+    writes.get(message.filesID)?.resolve();
     files.delete(message.filesID);
 
     if (message.files.length === 0) {
@@ -161,6 +163,20 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     options.onSignedOut();
   };
 
+  const checkSession = async (): Promise<boolean> => {
+    const current = await runWithinLimit(deadline, { operation: 'session.current' }, () =>
+      nixie.client.session.current({}),
+    );
+
+    if (current.sessionID !== options.sessionID) {
+      endSession();
+
+      return false;
+    }
+
+    return true;
+  };
+
   const lookUp = async (message: UnsentMessage, send: MessageSend): Promise<void> => {
     const rechecksSoFar = state.rechecks;
 
@@ -170,16 +186,18 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
     // Another tab may have signed in anew, and that session knows nothing of the ID. Asked last, so
     // the answer above came from this session.
-    const current = await runWithinLimit(deadline, { operation: 'session.current' }, () =>
-      nixie.client.session.current({}),
-    );
+    if (!(await checkSession())) {
+      return;
+    }
 
-    if (current.sessionID !== options.sessionID) {
-      endSession();
-    } else if (found === 'forgotten') {
+    if (found === 'forgotten') {
       removeMessage(message);
     } else if (found === null) {
       looked.add(message.clientActionID);
+
+      if (message.refusal?.kind === 'asked' && message.failures > 0) {
+        update(message, { failures: 0, retryAtMs: null });
+      }
     } else if (rechecksSoFar === state.rechecks) {
       // otherwise it may be forgotten since, and the round asks again
       settlePost(message, { value: found.value, isEarlier: !sending.has(message.clientActionID) });
@@ -218,6 +236,8 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         at === index ? { ...file, uploadedAs: answer.fileID } : file,
       ),
     });
+
+    await checkSession();
   };
 
   const readFiles = async (message: UnsentMessage): Promise<readonly File[]> => {
@@ -327,7 +347,11 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         looked.add(message.clientActionID);
       }
 
-      if (message.refusal === null || pickSendOutcome(error).status !== 'unanswered') {
+      if (
+        message.refusal === null ||
+        message.refusal.kind === 'asked' ||
+        pickSendOutcome(error).status !== 'unanswered'
+      ) {
         settleFailure(message, error);
       }
     } finally {
@@ -346,7 +370,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     store.list().filter((message) => formatThing(message.about) === thing);
 
   const sendWaiting = async (thing: string): Promise<void> => {
-    while (state.isOpen) {
+    while (state.isOpen && !nixie.sessionSignal.aborted) {
       const step = pickNextStep(listAbout(thing), pickView());
 
       if (step.kind === 'none') {
@@ -364,21 +388,20 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       const writing = writes.get(step.message.filesID);
 
       // A message is stored before it first goes out, and you can discard it meanwhile.
-      await (writing ?? runStep(step));
+      await (writing?.promise ?? runStep(step));
     }
   };
 
   const startTimer = (thing: string, delayMs: number): void => {
     timers.get(thing)?.();
 
-    timers.set(
-      thing,
-      nixie.startTimer(() => {
-        timers.delete(thing);
+    const stop = nixie.startTimer(() => {
+      timers.delete(thing);
 
-        runRound(thing);
-      }, delayMs),
-    );
+      runRound(thing);
+    }, delayMs);
+
+    timers.set(thing, stop);
   };
 
   const runRound = (thing: string): void => {
@@ -419,7 +442,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     }
   };
 
-  const runAll = (): void => {
+  const runAll = (reopened = false): void => {
+    refresh(reopened);
+
     for (const thing of new Set(store.list().map((message) => formatThing(message.about)))) {
       runRound(thing);
     }
@@ -446,6 +471,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     } catch {
       // the message stays in this page alone, and says so
     } finally {
+      writes.get(message.filesID)?.resolve();
       writes.delete(message.filesID);
 
       refresh();
@@ -454,36 +480,24 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
   const add = (draft: UnsentDraft): void => {
     const given = draft.files ?? [];
-    const clientActionID = crypto.randomUUID();
     const previous = [...store.list(), ...posted.map((entry) => entry.message)];
 
-    const message: UnsentMessage = {
-      clientActionID,
-      operation: draft.operation,
-      about: draft.about,
+    const message = buildUnsentMessage(draft, previous, {
       sessionID: options.sessionID,
-      text: draft.text,
-      pasted: draft.pasted ?? [],
-      zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
       writtenAtMs: nixie.now(),
-      filesID: clientActionID,
-      files: given.map((file) => ({ name: file.name, mediaType: file.type, uploadedAs: null })),
-      order: Math.max(0, ...previous.map((other) => other.order)) + 1,
-      isChosen: false,
-      failures: 0,
-      retryAtMs: null,
-      refusal: null,
-      hasUploadedAgain: false,
-    };
+      clientActionID: crypto.randomUUID(),
+      zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
 
-    looked.add(clientActionID);
+    looked.add(message.clientActionID);
 
     if (given.length === 0) {
       store.put(message);
     } else {
       store.hold(message);
-      files.set(clientActionID, given);
-      writes.set(clientActionID, writeWithFiles(message, given));
+      files.set(message.filesID, given);
+      writes.set(message.filesID, Promise.withResolvers<void>());
+      void writeWithFiles(message, given);
     }
 
     refresh();
@@ -500,14 +514,12 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    const isAnotherSessions = message.sessionID !== options.sessionID;
-
     match(pickUnsentState(message, pickView()))
       .with('waiting', 'held', () => {
-        if (isAnotherSessions) {
-          rename(message, { isChosen: true, hasUploadedAgain: false });
-        } else {
+        if (message.sessionID === options.sessionID) {
           store.update(clientActionID, { isChosen: true, retryAtMs: null });
+        } else {
+          rename(message, { isChosen: true, hasUploadedAgain: false });
         }
       })
       .with('refused', () => {
@@ -534,39 +546,38 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     refresh();
   };
 
+  const retry = (messages: readonly UnsentMessage[]): void => {
+    for (const message of messages) {
+      if (message.retryAtMs !== null) {
+        store.update(message.clientActionID, { retryAtMs: null });
+      }
+    }
+
+    runAll();
+  };
+
   return {
     readFiles,
     list: () => state.entries,
     subscribe: (onChange) => {
       listeners.add(onChange);
 
-      return () => {
-        listeners.delete(onChange);
-      };
+      return () => void listeners.delete(onChange);
     },
     add,
     send,
     discard,
     wake: () => {
-      for (const message of store.list()) {
-        if (message.retryAtMs !== null) {
-          store.update(message.clientActionID, { retryAtMs: null });
-        }
-      }
-
-      refresh();
-      runAll();
+      retry(store.list());
     },
     lookAtAsked: () => {
       state.asks += 1;
 
       const asked = store.list().filter((message) => message.refusal?.kind === 'asked');
 
-      for (const message of asked) {
-        looked.delete(message.clientActionID);
-      }
+      asked.forEach((message) => void looked.delete(message.clientActionID));
 
-      runAll();
+      retry(asked);
     },
     lookAgain: (messageID) => {
       state.rechecks += 1;
@@ -582,8 +593,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         }
       }
 
-      refresh(messageID === undefined);
-      runAll();
+      runAll(messageID === undefined);
     },
     start: () => {
       state.isOpen = true;
@@ -602,11 +612,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
           return;
         }
 
-        refresh();
         runAll();
       });
 
-      refresh();
       runAll();
 
       return () => {

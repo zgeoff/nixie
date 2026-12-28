@@ -16,7 +16,7 @@ export async function writeOffer(
   task: TaskItem,
 
   // that of the action which made the offer due
-  cause: readonly SubjectRef[],
+  ...[cause, probeCoverage = false]: [cause: readonly SubjectRef[], probeCoverage?: boolean]
 ): Promise<OfferedRules | null> {
   const rules = parts.options.rules;
 
@@ -32,7 +32,7 @@ export async function writeOffer(
   // reach the card. The card of the conversation's own task pops up there.
   const cardCause = findTaskID(cause) === undefined ? cause : [subject];
 
-  const proposal = await rules.offer(tx.wired, subject, grant, cardCause);
+  const proposal = await rules.offer(tx.wired, subject, grant, cardCause, probeCoverage);
 
   return toOfferedRules(proposal);
 }
