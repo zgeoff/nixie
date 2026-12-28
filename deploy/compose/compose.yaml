@@ -25,6 +25,7 @@ services:
         }
         make_folder /data/files
         make_folder /data/backup
+        make_folder /data/tmp
         chown 10001:10001 /data
         # each secret changes in one rename, so a start never reads half of one
         chown 0:10001 /secrets
@@ -64,6 +65,8 @@ services:
       NIXIE_LISTEN: 0.0.0.0
       NIXIE_FILES_DIR: /data/files
       NIXIE_BACKUP_DIR: /data/backup
+      # SQLite's temporary journal can span gigabytes during a projection rebuild.
+      SQLITE_TMPDIR: /data/tmp
       # no backup takes this folder
       NIXIE_REQUEST_COPIES_DIR: /data/request-copies
     # this host alone reaches the port, until NIXIE_BIND in .env names another of its addresses. nixie

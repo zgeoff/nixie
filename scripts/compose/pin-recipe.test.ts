@@ -27,6 +27,27 @@ test("it names the release's images in every service of the recipe", async () =>
   });
 });
 
+test('it gives SQLite a folder on the data volume for large journals', async () => {
+  const ctx = setupTest();
+
+  const text = await Bun.file(
+    join(import.meta.dir, '..', '..', 'deploy', 'compose', 'compose.yaml'),
+  ).text();
+
+  const recipe: unknown = Bun.YAML.parse(pinRecipe(text, ctx));
+
+  expect(recipe).toMatchObject({
+    services: {
+      setup: { entrypoint: ['sh', '-euc', expect.stringContaining('make_folder /data/tmp\n')] },
+      nixie: {
+        environment: { SQLITE_TMPDIR: '/data/tmp' },
+        volumes: expect.arrayContaining(['data:/data']),
+        read_only: true,
+      },
+    },
+  });
+});
+
 test.each([
   ['a third image', 'busybox:1.37'],
   ['an image that another release pinned', `ghcr.io/zgeoff/nixie:1.2.2@sha256:${'c'.repeat(64)}`],
