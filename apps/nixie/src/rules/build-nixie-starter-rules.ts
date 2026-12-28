@@ -141,6 +141,13 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
     },
     {
+      name: 'allow-threads',
+      ruling: 'allow',
+      effects: ['conversation.create', 'conversation.send', 'conversation.stop-check'],
+      impact: { destinations: 'none' },
+      note: 'Starting a check, writing in a thread and stopping a check never ask. What the check does meets the rules itself.',
+    },
+    {
       name: 'allow-coding-starts',
       ruling: 'allow',
       effects: ['coding.start'],

@@ -45,8 +45,6 @@ const REFUSALS = {
   'too-many-files': 'The message holds more files of one kind than a message takes.',
 } as const;
 
-// The check that this starts can be stopped, and each action it takes meets the rules itself, so it
-// counts as undoable.
 export function buildThreadCreate(kit: ChatKit, parts: ThreadParts) {
   return kit.operation({
     description: DESCRIPTION,
@@ -56,7 +54,7 @@ export function buildThreadCreate(kit: ChatKit, parts: ThreadParts) {
     refusal: createRefusal,
     content: ['message'],
     describeRefusal: (refusal) => REFUSALS[refusal.kind],
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: (asked) => ({
       sentence: 'Start a thread',
       fields: asked.message.trim() === '' ? [] : [{ label: 'Message', value: asked.message }],

@@ -112,6 +112,9 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         }),
     actAsAssistant: (
       operation:
+        | 'conversation.create'
+        | 'conversation.send'
+        | 'conversation.stop-check'
         | 'tasks.create'
         | 'notebook.retire'
         | 'notebook.link'
@@ -130,6 +133,17 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       nixie.host
         .capability(nixie.actors.assistant, [operation], { cause })
         .actByName(operation, input),
+
+    // The assistant starts a check, and names it as the send and the stop of it do.
+    startCheck: async (message: string) => {
+      const created = await nixie.host
+        .capability(nixie.actors.assistant, ['conversation.create'], { cause })
+        .act('conversation.create', { message });
+
+      invariant(created.kind === 'done', `the check start ended ${created.kind}`);
+
+      return { threadID: created.value.threadID, messageID: created.value.startMessageID };
+    },
 
     createTask: async (input: InputOf<NixieOperations['tasks.create']>) => {
       const created = await nixie.host
@@ -852,6 +866,30 @@ test.each<RulingRow>([
     credits: ['allow-tasks'],
   },
   {
+    operation: 'conversation.create',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-threads allows conversation.create (Starting a check, writing in a thread and stopping a check never ask. What the check does meets the rules itself.)',
+    credits: ['allow-threads'],
+  },
+  {
+    operation: 'conversation.send',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-threads allows conversation.send (Starting a check, writing in a thread and stopping a check never ask. What the check does meets the rules itself.)',
+    credits: ['allow-threads'],
+  },
+  {
+    operation: 'conversation.stop-check',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-threads allows conversation.stop-check (Starting a check, writing in a thread and stopping a check never ask. What the check does meets the rules itself.)',
+    credits: ['allow-threads'],
+  },
+  {
     operation: 'skills.write',
     changesData: true,
     undoable: false,
@@ -1393,6 +1431,105 @@ test.each([
     expect(cancelled).toMatchObject({ kind: row.result });
   },
 );
+
+test('it lets the assistant start a check, write in its thread and stop it in a new nixie without asking', async () => {
+  const ctx = await setupTest([
+    { text: 'The beans are cheaper.', gate: Promise.withResolvers<void>().promise },
+  ]);
+
+  const check = await ctx.startCheck('Compare the seed prices.');
+
+  const sent = await ctx.actAsAssistant('conversation.send', {
+    threadID: check.threadID,
+    message: 'Count the postage too.',
+  });
+
+  const stopped = await ctx.actAsAssistant('conversation.stop-check', check);
+  const questions = await ctx.readQuestions('open');
+
+  expect({ sent, stopped, questions }).toMatchObject({
+    sent: { kind: 'done' },
+    stopped: { kind: 'done', value: { threadID: check.threadID } },
+    questions: { kind: 'done', value: [] },
+  });
+});
+
+test.each<{ title: string; body: RuleBody; result: 'asked' | 'denied' }>([
+  {
+    title: 'ask rule that names them',
+    body: {
+      name: 'checks',
+      ruling: 'ask',
+      effects: ['conversation.create', 'conversation.send', 'conversation.stop-check'],
+    },
+    result: 'asked',
+  },
+  {
+    title: 'deny rule that names them',
+    body: {
+      name: 'checks',
+      ruling: 'deny',
+      effects: ['conversation.create', 'conversation.send', 'conversation.stop-check'],
+    },
+    result: 'denied',
+  },
+  {
+    title: "ask rule for what can't be undone",
+    body: { name: 'for good', ruling: 'ask', impact: { undoable: false } },
+    result: 'asked',
+  },
+])(
+  'it answers $result to the assistant starting a check, writing in a thread and stopping a check under your $title',
+  async (row) => {
+    const ctx = await setupTest([
+      { text: 'The beans are cheaper.', gate: Promise.withResolvers<void>().promise },
+    ]);
+
+    const check = await ctx.startCheck('Compare the seed prices.');
+
+    await ctx.writeRule(row.body);
+
+    const started = await ctx.actAsAssistant('conversation.create', { message: 'Price the pots.' });
+
+    const sent = await ctx.actAsAssistant('conversation.send', {
+      threadID: check.threadID,
+      message: 'Count the postage too.',
+    });
+
+    const stopped = await ctx.actAsAssistant('conversation.stop-check', check);
+
+    expect([started.kind, sent.kind, stopped.kind]).toStrictEqual([
+      row.result,
+      row.result,
+      row.result,
+    ]);
+  },
+);
+
+test('it asks before the assistant starts a check, writes in a thread or stops a check once you retire the rule that allows them', async () => {
+  const ctx = await setupTest([
+    { text: 'The beans are cheaper.', gate: Promise.withResolvers<void>().promise },
+  ]);
+
+  const check = await ctx.startCheck('Compare the seed prices.');
+
+  await ctx.retireRule('allow-threads');
+
+  const started = await ctx.actAsAssistant('conversation.create', { message: 'Price the pots.' });
+
+  const sent = await ctx.actAsAssistant('conversation.send', {
+    threadID: check.threadID,
+    message: 'Count the postage too.',
+  });
+
+  const stopped = await ctx.actAsAssistant('conversation.stop-check', check);
+
+  expect([started, sent, stopped]).toMatchObject([
+    { kind: 'asked', reason: { text: 'no rule allows conversation.create' } },
+    { kind: 'asked', reason: { text: 'no rule allows conversation.send' } },
+    { kind: 'asked', reason: { text: 'no rule allows conversation.stop-check' } },
+  ]);
+});
 
 test('it asks before the assistant forgets a memory, because no starter rule allows it', async () => {
   const ctx = await setupTest();

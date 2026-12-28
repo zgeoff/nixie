@@ -244,6 +244,9 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'tasks.stop': { taskID: 'task-1' },
     'agent.interrupt': { threadID: 'tasks/task-1' },
     'tasks.end': { reason: 'The beds are dug.' },
+    'conversation.create': { message: 'Compare the seed prices.' },
+    'conversation.send': { threadID: 'thread-1', message: 'Count the postage too.' },
+    'conversation.stop-check': { threadID: 'thread-1', messageID: 'message-1' },
     'coding.start': {
       name: 'Seed calculator',
       brief: 'Count the seeds.',

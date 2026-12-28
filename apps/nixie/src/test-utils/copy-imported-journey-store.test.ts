@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
 import { openRootKeyRing } from '@heynixie/store-sqlite';
@@ -64,7 +65,23 @@ async function setupTest() {
 
       stack.defer(stop);
 
-      return { you: started.nixie.you, stop };
+      return {
+        you: started.nixie.you,
+        startCheck: (message: string) =>
+          started.nixie.host
+            .capability(started.nixie.actors.assistant, ['conversation.create'], {
+              cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+            })
+            .act('conversation.create', { message }),
+        readThreads: async () => {
+          const found = await started.nixie.you.act('conversation.find', {});
+
+          invariant(found.kind === 'done', `the find ended ${found.kind}`);
+
+          return found.value.items;
+        },
+        stop,
+      };
     },
     start: async (store: InstalledStore, port: number) => {
       const served = await startServedJourney(store, port, { clock });
@@ -543,6 +560,78 @@ test('it attributes an imported lapse to the system actor at the item end time',
     { kind: 'lapsed', version: 1, atMs: untilMs, actorID: 'system/clock' },
   ]);
 });
+
+test('it asks before the assistant starts a check in a store installed before the rule that allows it, and starts it once you approve', async () => {
+  const ctx = await setupTest();
+  const imported = await ctx.copyImport('empty');
+
+  const model = createJourneyResponder(
+    Array.from({ length: 4 }, (): JourneyTurn => () => ({
+      blocks: [{ type: 'text', text: 'The beans are cheaper.' }],
+      stopReason: 'end_turn',
+    })),
+  );
+
+  const journey = await ctx.startDirect(imported, model);
+  const started = await journey.startCheck('Compare the seed prices.');
+  const before = await journey.readThreads();
+  const asked = await journey.you.act('kernel.questions', { state: 'open' });
+
+  invariant(asked.kind === 'done', `the questions read ended ${asked.kind}`);
+
+  const [question] = asked.value;
+
+  invariant(question?.description.kind === 'drawn', 'one card waits');
+
+  await journey.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  const after = await waitFor(async () => {
+    const threads = await journey.readThreads();
+
+    expect(threads).toHaveLength(1);
+
+    return threads;
+  });
+
+  expect({ started, before, after }).toMatchObject({
+    started: { kind: 'asked', reason: { text: 'no rule allows conversation.create' } },
+    before: [],
+    after: [{ threadID: expect.any(String) }],
+  });
+});
+
+test.each([
+  { ruling: 'ask', result: 'asked' },
+  { ruling: 'deny', result: 'denied' },
+] as const)(
+  'it answers $result to the assistant starting a check under the $ruling rule of a store installed before the rule that allows it',
+  async (row) => {
+    const ctx = await setupTest();
+    const imported = await ctx.copyImport('empty');
+    const first = await ctx.startDirect(imported, createJourneyResponder([]));
+
+    const written = await first.you.act('rules.change', {
+      kind: 'write',
+      body: { name: 'checks', ruling: row.ruling, effects: ['conversation.create'] },
+    });
+
+    invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+    await first.stop();
+
+    const second = await ctx.startDirect(imported, createJourneyResponder([]));
+    const started = await second.startCheck('Compare the seed prices.');
+
+    expect(started).toMatchObject({
+      kind: row.result,
+      reason: { credits: [expect.anything()] },
+    });
+  },
+);
 
 test('it rebuilds imported history and lets the model recall and retire memory without repeating messages after restart', async () => {
   const ctx = await setupTest();
