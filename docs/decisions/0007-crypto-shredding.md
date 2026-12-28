@@ -7,24 +7,21 @@
 
 ## Decision
 
-nixie forgets a memory item by destroying its entire family of encryption keys. When nixie purges
-evidence from a forgotten source, it can keep the memory item's current text readable. Model
-providers control any copies they retain.
+nixie forgets a memory item by destroying the keys for all its versions. Forgetting a source the
+item cites leaves the item readable. Model providers control any copies they retain.
 
-A forget erases the text from the live store only. A backup made before the forget keeps the text
-and its keys, and opens with the root key, until you delete that backup. nixie never deletes your
-backups. The web client says so in each of its forget confirmations, and
-[the backup runbook](../runbooks/backup-and-restore.md#after-a-forget) says how to replace older
-backups.
+With managed backups enabled, nixie withdraws staged copies and makes a fresh copy after a forget.
+The [backup job](../architecture/platform/backups.md) removes old keys from storage once it
+publishes their replacements. A copy you made by hand or fetched before the forget still opens with
+your root key. [Replace those copies](../runbooks/backup-and-restore.md#after-a-forget) yourself.
 
 A copy of the store keeps its keys in a second file. A restore over a live store joins the copy's
 data with the live store's newer keys, so what was forgotten after the copy stays forgotten. With no
-live store, a restore uses the copy's own keys, and what was forgotten since comes back. Each
-restore starts a new line of history. A restore refuses keys older than the data, and keys from
-another line, because those keys hold what another history kept or forgot.
-[The event log](../architecture/platform/event-log.md#key-ring) says how the first start after a
-restore erases content whose key is gone, and [decision 0079](0079-a-restored-store-starts-held.md)
-says what else that start does.
+live store, a restore uses the supplied keys. Old keys can bring forgotten items back. Each restore
+starts a new line of history. A restore refuses keys older than the data, and keys from another
+line, because those keys hold what another history kept or forgot. On the first start after a
+restore, nixie [erases content whose key is gone](../architecture/platform/event-log.md#key-ring)
+and [holds work until you resume it](0079-a-restored-store-starts-held.md).
 
 When you forget an item, you erase its own contents. Other records keep their words, as
 [decision 0072](0072-forget-is-narrow.md) says. Separately, nixie erases what an action returned
@@ -39,14 +36,13 @@ only you may destroy one. An old result in a damaged record stays until you forg
   of its data back, while what you forgot since stays unreadable.
 - nixie can't reach a backup folder that you copied by hand, so it can't promise that a forget
   erases the text from every backup.
-- With separate keys, nixie can erase older versions and evidence while keeping current text
-  readable.
+- Separate keys let you forget a source without losing a memory that cites it.
 
 ## Rejected alternatives
 
 | Option                                       | Why not                                                                                                       |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Delete the memory row                        | A restore from an older backup brings the row back, even over a live store.                                   |
-| Use one key per item                         | nixie must reseal current text before deleting a shared key.                                                  |
+| Use one key per item                         | The original design allowed erasing evidence separately, which would require resealing the current text.      |
 | Delete the backups made before a forget      | nixie can't reach a folder that you copied by hand, so a copy could remain after nixie reports the text gone. |
 | Say that a forget erases the text everywhere | You can recover the item from an older backup, which still holds its old data and keys.                       |

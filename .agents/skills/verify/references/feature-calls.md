@@ -118,9 +118,9 @@ To miss a ring, run `bun verify action advance-clock --minutes 1`. The page at i
 
 - `browser goto` loads the page again, and the new page doesn't carry the call. Change pages with
   the links in the navigation while a call goes on.
-- Moving the clock without `--off` drops the browser's connection. To see the cover of a locked
-  browser, save 1 in "Minutes without a touch" on `/lock`, and leave the page alone for over a
-  minute.
+- To check the locked browser during a call, set "Minutes without a touch" to 1 on `/passkeys`.
+  Start a call and leave the page alone for over a minute. Keep the clock running at real speed
+  because moving it without `--off` drops the browser's connection.
 - When nobody speaks on a call, nixie asks for no summary, so a reply that you queued for the
   summary answers the next turn.
 - After a call, "Start another call" only brings back "Start a call". Press both to start the next.

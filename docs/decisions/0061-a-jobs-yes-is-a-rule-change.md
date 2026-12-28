@@ -5,7 +5,14 @@
 - Decided by: the user
 - Status: decided
 
-## Decision
+## Outcome
+
+Approving a [task's access](../architecture/assistant/tasks.md) still changes your rules. The
+original restriction to actions inside nixie no longer applies. A grant can cover places listed on
+the card. When the task loses a tool or place, nixie withdraws the corresponding permission once the
+work that started with it ends.
+
+## Decision at the time
 
 When the assistant creates a task whose tools would ask at every run of the task, nixie can ask you
 once, when the assistant offers you the task's rules. Your yes is a change to your rules and nothing
