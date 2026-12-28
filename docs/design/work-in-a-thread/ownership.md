@@ -1,365 +1,253 @@
 # Who owns each fact when an agent works
 
-Several agents can answer the same post while a scheduled check waits for approval. Keep each
-recipient, the original action and the caller that gets the result separate. Follow
-[the Friday walkthrough](../work-in-a-thread.md#walkthrough) to see how the proposal works. We
-[tested the runner and rule matcher](spikes/independent-work/results.md) in separate hosts.
+An agent can answer you, wait for an approval and receive a message from another thread, all in one
+ongoing context. Keep who spoke, who acted and what each was allowed to do as separate records. See
+[how a message reaches an agent](../work-in-a-thread.md) and
+[how agents share a thread](multiplayer.md).
 
 ## Shape
 
 ```mermaid
 flowchart LR
-  instruction[Schedule] --> chat[Visible thread]
-  chat -->|post| assignment[Assignment]
-  assignment --> inbox[Runner inbox]
-  agent[Agent identity] -->|resolve actor| grant[Capability]
-  assignment -->|limits and cause| grant
+  you[You] --> thread[Thread]
+  reminder[Due reminder] --> inbox
+  other[Another thread] -->|message| thread
+  thread --> inbox[Participant's inbox]
   inbox --> turn[Turn]
-  turn -->|request| grant
-  grant --> action[Kernel action]
-  action -->|result| inbox
-  turn -->|publish reply| chat
-  turn -->|final result| assignment
-  assignment -->|return once| caller[Calling assignment]
-  turn -->|send a message| other[Another thread]
+  agent[Agent identity] -->|actor and tools| turn
+  turn -->|reply| thread
+  turn -->|request| action[Kernel action]
+  action -->|answer or result| inbox
 ```
 
 ### Where each change belongs
 
-| Who writes              | What stays there                                                                 | What another caller can ask for             |
-| ----------------------- | -------------------------------------------------------------------------------- | ------------------------------------------- |
-| Agent profiles          | Stable agent and actor IDs, versioned settings and retirement                    | Resolve the agent for this assignment       |
-| Conversation            | Thread ID, membership, publications and addressed deliveries                     | Post, invite, remove, share or read a page  |
-| Host binding            | Assignment, inbox address, limits, creator, return choice and completion receipt | Start, inspect or stop one assignment       |
-| Existing task scheduler | Instruction versions, waits, firings and messages between starts                 | Start an occurrence or change future starts |
-| Existing thread runner  | Ordered inbox, delivery keys, wake state, interrupt and step recovery            | Deliver, wake, take or interrupt            |
-| Agent loop              | Turn, transcript, summary, model choice and request references                   | Resume a turn or inspect its inputs         |
-| Kernel                  | Actor on the action, cause, question, answer, retry key and send outcome         | Act through a capability or answer a card   |
+| Owner                | What it records                                                                   |
+| -------------------- | --------------------------------------------------------------------------------- |
+| Agent profiles       | Agent and actor IDs, instructions, model preference, tools, memory, retirement    |
+| Conversation         | Threads, participants, each participant's inbox, messages, authors, deliveries    |
+| Reminders and timers | Notes, due times, the addressed agent and thread, and each delivery               |
+| Thread runner        | Reading position, wake count, interruption and the unfinished step                |
+| Agent loop           | Turns, transcript, summary, the model used and saved requests                     |
+| Kernel               | The acting actor, its cause and limits, questions, answers, action keys and sends |
 
 ### Keep the runner small
 
-See [how a message reaches the right agent](../work-in-a-thread.md#send-before-and-after-completion)
-when someone writes during a check or after it ends.
+Give each participant one inbox for as long as it belongs to the thread. Use that inbox whether you,
+an agent or a reminder opened the thread. The runner takes the next inbox with waking messages and
+asks the host who works there. It enforces limits and never chooses an agent or a destination.
 
-Extend the conversation feature to own the threads you can open. Have the existing scheduler request
-a thread through a port on each firing. Keep its schedule and notes between firings. Wire the port
-in the distribution. Keep the assignment binding inside the feature that starts the model worker.
-Expose no public operations to create, list or read bindings.
-
-Keep the existing threads package for execution. Give the runner the right capability for the
-current step through a trusted host lookup instead of selecting one configured assistant for every
-step. The runner still enforces limits. It never selects the agent answering a conversation, picks
-who receives a message or decides which chat gets a late result.
-
-| Proposed operation          | Model tool             | Code                                          |
-| --------------------------- | ---------------------- | --------------------------------------------- |
-| `conversation.create`       | `threads_create`       | `nixie.threads.create({ message })`           |
-| `conversation.send`         | `threads_send`         | `nixie.threads.send({ threadID, message })`   |
-| `conversation.list`         | `threads_list`         | `nixie.threads.list({})`                      |
-| `conversation.find`         | `threads_find`         | `nixie.threads.find({ query })`               |
-| `conversation.history`      | `threads_read`         | `nixie.threads.read({ threadID })`            |
-| `threads.read`              | `log_read`             | `nixie.log.read({ query })`                   |
-| `conversation.change-model` | `threads_change_model` | `nixie.threads.changeModel({ model })`        |
-| `conversation.stop-check`   | `threads_stop`         | `nixie.threads.stop({ threadID, messageID })` |
-
-Use the existing tool naming convention. Keep `conversation.read` and `conversation.post` compatible
-for old clients. The runner already exposes `threads.read` as `log_read` and `nixie.log.read`. Keep
-those names. A `log_read` search covers every ordinary thread unless the caller names one thread, or
-an agent whose threads to search. With no thread and no search, `log_read` reads the caller's own
-thread. Accept the public thread ID and resolve its inboxes inside the host. Apply the
-[same exclusions](#reading-a-conversation) to every way of reading, including direct message IDs and
-scripts. Keep code and tool discovery in agreement.
-
-Pass only the inbox ID where old runner code expects a thread subject. Keep the public thread ID out
-of that position. Otherwise a change of speaker could pass along the previous agent's file access or
-control of a script. Keep script execution internal. Give an agent's independent check a visible
-thread. A tool call by itself needs none.
+Pass only the inbox ID where the runner expects a thread subject. The public thread ID covers
+several agents, so using it there could give one agent another's files or control of its scripts.
+Script execution stays internal and opens no visible thread.
 
 ## Contracts
 
-Use the [post and invitation contracts](../work-in-a-thread.md#contracts-for-review) at the
-conversation boundary. Inside the host, resolve the authenticated worker from its inbox. Never
-accept an actor ID or a list of allowed operations from a model call. Names here are provisional.
+Never accept an actor or a list of allowed operations from a model call. Names here are provisional.
 
 ```ts
 // The host asks within the transaction that starts a step.
-const binding = await host.resolve(tx, { inboxID: 'b', assignmentID: 'check' });
-// → { kind: 'active', agentID: 'usual', actorID: 'assistant', grantID: 'g1' }
-// or { kind: 'held', reason: 'missing-identity' } or { kind: 'stopped' }
+const worker = await host.resolve(tx, { inboxID: 'b' });
+// → { kind: 'active', threadID: 'fares', agentID: 'usual', actorID: 'assistant',
+//     grantID: 'g1' }
 
-// The kernel directory can name a retired actor in history.
-const entry = directory.findActor('reviewer');
-// → { state: 'retired', actor: { id: 'reviewer', label: 'Reviewer' } }
+type Worker =
+  | {
+      kind: 'active';
+      threadID: string;
+      agentID: string;
+      actorID: string;
+      grantID: string; // The agent's current approved tools and limits.
+    }
+  | {
+      kind: 'held';
+      // unkept-limit: older work had a narrower limit that no existing record enforces.
+      reason: 'missing-identity' | 'inconsistent-binding' | 'unkept-limit';
+    }
+  | { kind: 'stopped' };
 
-// The kernel issues a capability only for an active entry.
+// The kernel directory names retired actors in history. Only an active entry can act.
 type DirectoryEntry =
-  | { state: 'active'; actor: Actor; lifetime: SubjectRef | null }
+  | { state: 'active'; actor: Actor; lifetime: SubjectRef | null } // null only if installed for good.
   | { state: 'retired'; actor: Actor }
   | { state: 'missing' };
-
-// Work owns this result. IDs stand for references to durable records.
-type Binding =
-  | { kind: 'active'; agentID: string; actorID: string; grantID: string }
-  | { kind: 'held'; reason: 'missing-identity' | 'inconsistent-binding' }
-  | { kind: 'stopped' };
 ```
 
-The kernel supplies `Actor` and `SubjectRef`. Only a permanently installed actor can omit a
-lifetime. The binding identifies whose work may proceed. It grants no authority itself. The host
-checks the assignment's limits and resolves the actor before it issues a capability. Missing,
-retired or mismatched identities stop the step before any model request or tool call. A background
-job never falls back to the default agent.
+The kernel supplies `Actor` and `SubjectRef`. A resolved worker holds no authority until the host
+issues it a capability. A held or stopped worker makes no model request and no tool call. Show you
+why it is held. Never fall back to the default agent.
 
 ### Identity and permission
 
-- Keep the original assistant actor for the original agent. Create a fresh actor for a clone. An
-  edit, model trial or change of default never changes either ID.
-- Commit creation and the agent-to-actor mapping together. Build the host lookup from committed
-  events and rebuild it before workers start. A denied creation or failed transaction registers no
-  actor. Refuse duplicate IDs to avoid shadowing an installed actor.
-- Use the actor in caller rules, audit records, grant offers and action lookups. Keep the agent and
-  model on the authored reply. Do not infer the speaker of an old message from today's recipient.
-- Include independent references for the agent, grant and assignment in the cause. For a script,
-  keep the executing inbox and caller in their existing order. Never insert the visible conversation
-  as another runner thread.
-- Stop a superseded grant through the kernel so an outstanding capability cannot survive a
-  withdrawal. A replacement grant cannot increase the starting limits of active work.
-- For delegation, check entitlement under both the originating work and the recipient. If either
-  denies, refuse. If either requires consent, keep that requirement on the delegated action. One
-  approval covers only the action shown. The recipient cannot spend against a fresh budget to evade
-  an inherited limit.
-
-The kernel owns one actor directory for activity, questions and capability creation. Keep installed
-actors in their existing records. Extend the directory with a trusted provider of committed agent
-registrations. The agent feature owns the profile and its registration events. Expose both sources
-through the same actor listing. Include retired identities for display, but exclude them from
-capability creation. Rebuild the directory before processing work after a restore or import.
-
-The host attaches the registration's lifetime subject to every capability it issues for that actor,
-including when the caller supplies no cause. Retiring the agent stops this subject in the retirement
-transaction. A cached capability must stop too.
+- Keep the installed assistant's actor for the original agent. Create a fresh actor for each new
+  agent or clone. Never change either ID on an edit, a model trial or a change of default.
+- Commit an agent's creation and its actor mapping together. Never register an actor for a denied
+  creation or a failed transaction. Refuse duplicate IDs.
+- Keep one actor directory in the kernel. The agent feature supplies its committed registrations.
+  Rebuild them before workers start, including after a restore.
+- Attach the registration's lifetime subject to every capability issued for that actor. Retiring the
+  agent stops that subject in the same transaction, which also stops cached capabilities and
+  withdraws open questions.
+- Record the actor on each action, rule, grant and audit entry. Record the agent, its name at the
+  time and the model on each reply. Never infer an old message's author from who is there now.
+- Name the agent, the grant and the inbox in an action's cause. For a script, keep the inbox that
+  runs it and its caller in their existing order.
+- Show each requested grant separately when an agent is created, and give only what you approve.
+  Keep it within the distribution's limits for assistants. An agent cannot widen its own grant. A
+  connected server's new tools reach an agent only if its grant covers that server.
 
 ### Existing rules
 
 Keep personal approvals for the original assistant on its actor. Preserve rules without an actor
-restriction for everyone they cover. Before activating a second agent, inspect existing restrictions
-that name the original actor. Also inspect exceptions and conditions that could make a previously
-restricted action permissible under another actor.
+restriction for everyone they cover.
 
-The proposed default is to preserve existing ask and deny restrictions across agents. Show the
-affected rules when you authorize the first additional agent. Require an explicit choice before
-narrowing their coverage. If the existing rule cannot be translated without changing its meaning,
-keep the new agent inactive until you settle that rule. Never silently apply a broader allowance.
-Record the chosen scope so future agents follow it too.
+A rule that makes the original assistant ask, or refuses it, doesn't name a new agent. In the
+[calendar experiment](spikes/independent-work/results.md#existing-restrictions), a second actor
+passed such a rule. The proposed default is to extend existing ask and deny rules to every agent.
+Show the affected rules when you approve the first additional agent, and narrow them only when you
+say so. Inspect their exceptions and conditions too. If a rule cannot be extended without changing
+its meaning, keep the new agent inactive until you settle it. Record your choice for later agents.
 
 ### Changes during work
 
-When the same agent starts new work, inherit the operations and limits of the calling assignment by
-default, including tools available on demand. A narrower selection, including an empty tool list,
-restricts the work. Reject a selection outside the caller's limits before starting work. Save those
-limits and the grant references on the schedule. Closing the chat leaves them intact. Revoking a
-grant still stops dependent work. At each start, intersect the saved limits with current access.
-Keep existing assignments and schedules within their recorded limits on upgrade. See
-[how results return](continuity.md#contracts) for the separate delivery choices.
+Resolve the agent's tools when each turn opens. Use the same tools whether you, another agent or a
+reminder woke it. A tool you approve during a turn is available from the next one.
 
-An agent with the tool to list proposals can read any pending proposal. The agent gains no right to
-approve, withdraw or carry out a proposal by reading it. Change no tool grant on a wake, a change of
-model or a background turn. Never transfer a one-time approval to another action.
-
-Use the distribution's allowed operations for assistants as the outer limit for each new agent. Give
-the agent only the subset you approve. On the creation card, show each requested grant separately
-from the settings. Grant only the access you approve. If the card shows no grants, give the agent no
-access. An agent cannot grant itself access by editing its profile. A connected server's new tools
-stay out of existing assignments unless an existing grant explicitly covers that server and the
-distribution permits them.
-
-At the start of an assignment capture the agent, the brief or standing instruction version, the
-permitted operations, account and destination limits and inherited budgets. Each step intersects
-those limits with current access. New access requires a new assignment. The user can continue in the
-same visible conversation.
-
-Check today's rules on each new action within those limits. A permanent approval can therefore cover
-a later action in an open chat, but it cannot add a tool. For delegated work, keep the original
-grant references after the parent finishes. Check every inherited limit and charge each distinct
-budget once per action. Stopping a grant revokes the work that depends on it. Never create a
-standing rule for the caller from a recipient's approval.
-
-Pin the model, rendered instructions and tool definitions when the turn opens. On restart, resume
-that turn with its recorded choices only while access still permits them. When you replace a grant
-with a narrower one, stop the old grant, withdraw its questions and abandon sends the kernel can
-still cancel. Interrupt the affected turn and resume only under the replacement, with a context
-rebuilt from permitted sources. With no replacement, stop dependent work. Keep recording outcomes of
-sends already underway on their original actions.
+- Pin the model, instructions and tool definitions for the turn. After a restart, resume with them
+  only while access still permits it.
+- Check today's rules on every new action. A standing approval can answer a question, but never adds
+  a tool.
+- Keep the operations, limits and budgets recorded on a pending action through a restart and later
+  changes. Charge each budget once per action.
+- When you narrow a grant, stop the old grant through the kernel. Withdraw its questions, cancel
+  sends that can still be cancelled and interrupt the affected turns. Resume under the new grant.
+  Keep recording the outcome of sends already underway.
+- Keep separate controls for interrupting a turn, cancelling a pending action and cancelling a
+  reminder. Each leaves the other two alone.
 
 ### Delegated actions
 
-Today's policy input carries one actor. Work records the ordered delegation chain and the authority
-references for each link. A trusted policy adapter reads that chain from the assignment, checks each
-link through the existing rules engine and returns one decision. The model never supplies the chain.
-If a link cannot be resolved, hold the action. Reevaluate the same chain for the initial request,
-the answer and each send attempt. Combine the reasons and keep the earliest expiry when more than
-one caller requires consent.
+A message from another agent never grants a capability. It is no instruction from you, and answering
+it is no delegated action. Check each new action under the acting agent's own actor, tools, limits
+and rules, whoever spoke last.
 
-For each caller in the chain evaluate the proposed action under that caller's own identity and the
-cause of the assignment that delegated it. Evaluate the recipient under its own assignment. Keep the
-chain for audit and revocation. Never pool the callers' subjects into one list for rule matching. A
-rule for one task could otherwise apply to another.
+- When an agent retries or carries on an existing action, keep the denials, approval requirements,
+  budgets and revocations recorded with its
+  [cause](../../decisions/0065-a-cause-is-a-list-of-subject-references.md). When the action goes to
+  an agent with more tools, never lift those limits or widen an old grant.
+- Hold an action when nixie can't tell whose authority it uses.
 
-If an approval is needed, show the performing agent, the originating work and which limits require
-the question. Offer a single approval only for delegated actions. Change permanent rules separately.
-Normal completion leaves the inherited limits in force. Cancelling an occurrence revokes its
-dependent work but leaves the schedule intact. Retiring the originating agent revokes its grants,
-including those used by other agents on its behalf. Independent work by those agents continues.
-
-Keep the name recorded at the time beside each authored reply. Let the user inspect the current name
-and retirement state through history. The host resolves only active identities when issuing new
-capabilities.
+An agent with the tool to list proposals can read every pending one, however its turn began. It can
+withdraw a proposal only with the same actor and in the thread that made it. Only you can approve.
 
 ### Commit and replay
 
-| When                     | What commits together                                          | What a repeat does                                                      |
-| ------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| You post                 | Author, message, position and addressed deliveries             | Return the same message and recipients, even after a membership change  |
-| A trigger fires          | Firing outcome, assignment and first delivery when starting    | Resume or return the recorded outcome                                   |
-| A worker takes a message | Reading position and input to the turn                         | Resume the unfinished step without consuming another assignment's input |
-| You answer               | Versioned answer and transition of the original action         | Return the closed state without acting twice                            |
-| Work finishes            | Outcome, optional reply reference and any return to the caller | Return the receipt even after closure or forgetting                     |
-| You or a peer interrupts | Target turn and interruption state                             | Leave other assignments and future starts alone                         |
+| When                     | What commits together                                | What a repeat does                                     |
+| ------------------------ | ---------------------------------------------------- | ------------------------------------------------------ |
+| You or an agent post     | Message, author, position and deliveries             | Return the same message and recipients                 |
+| A reminder comes due     | Its handled mark, the message and any fresh thread   | Deliver nothing again                                  |
+| An agent takes messages  | Reading position and the turn's input                | Resume the unfinished step                             |
+| You answer a card        | The answer and the original action's change of state | Return what became of it without acting twice          |
+| You or a peer interrupts | The target turn and its interruption                 | Leave pending actions, other turns and reminders alone |
 
-Use the stable client action key for a post. For a scheduled start use the instruction and firing
-identity. A return has one receipt per assignment and caller captured at start. A message an agent
-sends to another thread uses the action key of the step that sent it. Reuse the original action and
-send keys during recovery. An uncertain outside effect follows
+Use the client's action key for your post, the requesting step's key for an agent's, and the
+reminder's ID and due time for a delivery. Follow
+[the timer rules](../../architecture/assistant/times.md) when a delivery is late or fails. An
+uncertain outside effect follows
 [the existing send decision](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md).
 
 ### Reading a conversation
 
-Store the message text once. Keep a reference in the publication and one in each addressed delivery.
-Use deliveries to decide what enters an agent's context automatically. Never use them to limit a
-deliberate lookup.
+Store message text once and refer to it from each delivery. Use deliveries to choose what enters an
+agent's input automatically. Never use them to limit a lookup.
 
-Let an agent read any ordinary thread when its assignment includes the read tool. Do the same for
-summaries, activity, moments and pending proposals. Check the caller's identity and its tools. Never
-check who started the thread, who participates or which assignment asks. An agent with an empty tool
-list still cannot look anything up.
+Let an agent with a read tool read any ordinary thread, whoever started it or worked there. Do the
+same for summaries, activity, moments and pending proposals. Apply these limits to every lookup,
+including one by message ID or from a script.
 
-Keep these limits on every lookup.
-
-- Leave out what only you can see, such as nixie's notice that a turn failed or that agents reached
-  the wake limit. Leave out older messages [marked for you alone](#compatibility).
-- Keep [saved model inputs](prompts.md#inspect-the-input) for you alone.
-- Redact known secrets. Return no erased words.
-- Return what was said, with no raw tool results. Check access to a file separately, because a known
-  file ID confers no access.
-- Grant nothing to act with. The reader keeps its own tools, accounts and approvals.
-
-A reference to a forgotten source returns no text. A separately retained model request can still
-contain quoted words under [the forgetting decision](../../decisions/0072-forget-is-narrow.md).
-
-Each [participant](multiplayer.md) gets an independent assignment and reading position. Before
-delivering a post, check current membership and the audience recorded at publication. Removing an
-agent never reroutes an approval, script or returned result.
-
-## What the design must leave possible
-
-Use these examples to check the design. Leave the extra features out of this build, as specified in
-the [design brief](https://linear.app/zgeoff/issue/GEO-3088).
-
-| Example                             | Constraint on this design                                                                                                                                                                                                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Inspect a pending proposal          | Derive tool availability from the assignment's capability. An agent with the tool can read every pending proposal. Check separately whether it may withdraw one. Only you can answer an approval after you authenticate. |
-| Acknowledge a post with a reaction  | Give the event an author and a reference to the message. Recording it need not publish a text reply or wake anyone.                                                                                                      |
-| Fork a conversation                 | Give the new work a separate context from a chosen point. Reading history grants no ownership of pending actions, approvals or budgets. Shared memory can still affect both branches.                                    |
-| Silence reminders for part of a day | Distinguish when a reminder falls due from whether to deliver it now and whether to wake an agent. Keep recurrence and exceptions independent of agent identity.                                                         |
-| Mark a note private                 | Hide it from your ordinary view but keep a deliberate way for you to open it. Decide separately which agents may read it.                                                                                                |
-
-### A concrete tool check
-
-In the standard distribution a scheduled task can withdraw its own pending proposal, but only the
-conversation has the model tool that lists proposals. The listing treats every task as belonging to
-the main conversation. If you only move the tool into another list, that assumption stays.
-
-In a test, start scheduled work from a chat without specifying tools. Check that the chat and the
-scheduled assignment can each list every pending proposal, including those of other agents. Repeat
-with an empty tool list. Expect no listing tool and a refusal of a direct call.
-
-Today withdrawal checks for the same actor and any shared subject in the cause. For new work,
-require the proposing actor and the originating assignment. Never treat a shared agent lifetime or
-grant as proof that two assignments are the same. Test that the chat cannot withdraw the Friday
-check's proposal even when both use the same agent.
+- Leave out what only you can see, such as a notice that a turn failed.
+- Keep [saved model inputs](prompts.md) for you alone.
+- Redact known secrets. Return no erased words. A saved request can still contain them under
+  [the forgetting decision](../../decisions/0072-forget-is-narrow.md).
+- Return what was said, with no raw tool results. Check access to a file separately.
+- Grant nothing to act with.
 
 ## Compatibility
 
-Use existing IDs for old inboxes. Record the default agent's mapping to the installed assistant.
-Preserve task and task run subjects in existing causes so rules, stops and late results keep
-working. Never rewrite old event payloads or released migrations. Add versioned projections that can
-rebuild the public history without manufacturing new deliveries.
+Existing installations have [tasks](../../architecture/assistant/tasks.md) with their own threads,
+limits and approvals. Keep old IDs, task subjects, event payloads and released migrations. Rebuild
+the visible history from events, without creating deliveries or new IDs on a rebuild.
 
-| Before upgrade                           | How to resolve the original work                                                                        |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Main conversation                        | Keep its runner address and original assistant. Give the visible history a separate ID.                 |
-| Continuing task with several occurrences | Keep one visible thread. Match each task run and inbox to its own assignment.                           |
-| Fresh task                               | Give each started check a thread. Keep messages between starts on the schedule.                         |
-| Active script or late reply              | Follow the original action and recorded caller. Preserve the old key, limits and result recipient.      |
-| Incomplete attribution                   | Hold pending work. Display the historical origin that is known. Never guess from the latest occurrence. |
+| Before the upgrade                | Afterwards                                                                                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main conversation                 | An ordinary thread with the original assistant and its inbox.                                                                                      |
+| Task with a thread                | An ordinary thread with its recorded agent. You can keep writing there.                                                                            |
+| Task with a future start          | A reminder with the same times, brief and choice of the same or a fresh thread. Hold it if a reminder can't carry its trigger or a narrower limit. |
+| Narrower tools or limits          | Keep them on existing actions and scripts, which already record them. Hold the thread and its future starts.                                       |
+| Pending approval or send          | Keep its key, version, actor and limits. Deliver the answer to that agent in the same thread.                                                      |
+| Running script                    | Keep its caller, key and limits until it ends.                                                                                                     |
+| Missing identity, limit or budget | Hold the affected work. Never substitute today's agent or wider access.                                                                            |
 
-An ended task with readable history can accept a follow-up through a fresh inbox. Never reopen its
-ended runner, restore forgotten words or reinstate the old trigger. For a schedule that has never
-fired, keep the schedule alone until the first start.
+- Count a limit as narrower when the agent's own tools and rules would allow more, including when a
+  rule that asks or refuses names the old task. Add no new kind of limit for a thread or a reminder.
+- Keep the old task subject in the cause of its existing actions and their retries, so existing
+  rules still match.
+- Start no turn in a held thread. You can still read it. You can answer its open cards, and each
+  action then runs under its recorded limits. The results wait in the agent's inbox.
+- List every held record in the upgrade inspection, before you resume nixie. Show its instructions,
+  the limit and the reason. When you release a thread or future start there, you accept the agent's
+  own tools for it. Leave it held otherwise.
+- Start each agent's context from messages it sent or received in that thread. Keep unknown authors
+  unknown.
+- Keep the mark on messages that only you could see, and leave them out of every agent's lookup.
+- Post no reports, completion messages or upgrade notices, and wake nobody because of the upgrade.
+  Keep failure notices, briefs and posts already in history as they are.
+- Hold a record that can't be converted, such as a wait for another thread's result, and list it
+  with the others.
+- Keep a [restored store](../../decisions/0079-a-restored-store-starts-held.md) held until you
+  resume it.
 
-Give each migrated thread one membership for its recorded agent. Never create another participant
-from a quoted name or a reply reference. Keep the old inbox for an active occurrence until it
-finishes. Use a new inbox for the next assignment. For continuing work, carry forward only the
-messages that participant sent or received. Record each mapping once and replay it from events.
-Never allocate replacement IDs during a projection rebuild.
+## Checks for the integrated build
 
-For each existing conversation, task and script, compare the following before upgrade and after two
-projection rebuilds.
-
-- The original record order, message origins and missing words agree. Keep unknown authors unknown.
-- Open questions retain their action, version and recipient. Pending sends retain their keys.
-- A held restore stays quiet. Resuming it cannot return a result again, repeat a sent message or
-  create a second occurrence.
-- An agent finds no message that only you could see before, by ID, search, summary or attachment.
-- A missing mapping holds the affected work for inspection. No other agent inherits it.
-- If the old record cannot establish the starting grant, account limits or remaining budget, hold
-  that work too. Never substitute the agent's current, possibly wider access.
-
-Some messages are already marked for you alone, such as a notice that a turn failed. Keep the mark
-they carry, and leave them out of every agent's lookup, search and summary after the upgrade. Agents
-can still read the caption of a file the assistant sent you. Offer no such mark for the replies of
-new work.
-
-Use an existing task's `report` setting as its return choice. When another task started it, use the
-thread of the occurrence that started it as the origin and return the result to that task's
-assignment. If that task is between starts, keep the result for its next start. If it has ended,
-keep the result with the work. Today a task that starts another under `none` still gets a status
-notice. Keep that notice. When no starter is recorded, you or the main conversation started the
-task. Use the main conversation as the origin and return the result to the assistant there.
-
-Today a task with no recorded starter also posts its result or completion status in the main
-conversation, unless `report` is `none`. When the task ends itself, it posts the reason there under
-every setting. After the upgrade, post none of these, and return them under the task's return
-choice. Keep today's failure notices. Leave earlier posts in history and never post or return them
-again.
-
-Keep existing briefs unchanged. To have existing work write in a thread, ask your assistant to
-message that work or replace it.
+1. Register an agent, crash, and restart. Expect the same actor. Retire it with a card open and a
+   cached capability. Expect both to stop, and its name to remain in history.
+2. Wake the same agent by your message, a peer's message and a reminder. Expect the same tools and
+   the same list of pending proposals each time.
+3. Retry a booking that must ask through an agent with a standing approval. Expect the original
+   action's card, before and after a restart. Repeat with a denial and expect a refusal. Then send
+   that agent an ordinary message and expect its tools and rules to stay the same.
+4. Narrow a grant during a turn with a question open. Expect the question withdrawn and the next
+   turn to use the new grant.
+5. Upgrade a store with a waiting approval, a narrowed task, a future start and a running script.
+   Expect each to match the table above, before and after two rebuilds. Approve once and expect one
+   action under its old limits.
+6. Upgrade a task with a narrower tool list, and another whose recorded limits you removed. Expect
+   both in the upgrade inspection with their reasons before you resume nixie. After you resume,
+   expect no model request from either and no notice. Write in the first one's thread and expect no
+   turn until you release it.
 
 ## Decisions
 
-Keep [the conversation separate from execution](../../decisions/0081-conversation-and-work.md). Keep
-the kernel's [capability checks](../../decisions/0064-capabilities-decide-reach.md) and
-[action causes](../../decisions/0065-a-cause-is-a-list-of-subject-references.md).
+- Agents work in ordinary threads, each with
+  [one continuing context there](../../decisions/0081-conversation-and-work.md).
+- Keep the kernel's [capability checks](../../decisions/0064-capabilities-decide-reach.md) and
+  [action causes](../../decisions/0065-a-cause-is-a-list-of-subject-references.md).
 
 ## Designer's calls and assumptions
 
-Use the existing runner and scheduler. Prefer one actor per deliberate agent. The
-[calendar cases](spikes/independent-work/results.md#calendar) distinguish this choice from sharing
-the assistant actor. Before release, repeat the checks with the proposed host lookup, delegation
-rules and real agent loop together.
+- **Give each agent its own actor.** In the
+  [calendar experiment](spikes/independent-work/results.md#calendar), this kept one agent's standing
+  approval from covering another.
+- **A message changes no permission.** An agent may act on another agent's message only where its
+  own rules allow. Your existing ask and deny rules cover every agent by [default](#existing-rules),
+  so they still apply when it does.
+- **Hold older work when no existing record enforces its limits.** Carrying the limits into ordinary
+  turns would need a second set of permissions for each thread. The cost is that you must review
+  narrowed tasks before they run again. From reading the code, a task's limits are stored with its
+  work and are lost if that record goes. Confirm this on a copied store before migrating.
+- **Never close a task's work to migrate it.** From reading the code, closing it withdraws its open
+  cards. Confirm with a pending approval first.
 
 ## Builder decides
 
-Choose internal names, indexes and fixture layout. Keep the
-[public names and user choices](https://linear.app/zgeoff/issue/GEO-3088) for review.
+Choose internal names, indexes and fixture layout.

@@ -14,8 +14,8 @@ pending actions. Changing a model preserves the agent.
 
 The user can bring a specialist into an ongoing discussion without displacing the assistant already
 there. With only one selected at a time, the user would have to switch agents to hear from both.
-[Conversation history outlives execution](0081-conversation-and-work.md), so each participant can
-finish independently.
+[Each agent keeps its own context in a thread](0081-conversation-and-work.md), so one can work while
+the other replies.
 
 ## Rejected alternatives
 

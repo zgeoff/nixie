@@ -1,13 +1,13 @@
 # Threads you can enter
 
-Open a check, talk to its agent and keep the history after the check finishes.
+You, an agent or a reminder can open a thread. You can write in any of them at any time.
 
-- [Review the user experience](../agents-and-threads.md).
+- [See the user experience](../agents-and-threads.md).
+- [Follow a reminder, an approval and a restart](../work-in-a-thread.md), with the contracts.
 - [Invite several agents and see what the experiment showed](multiplayer.md).
 - [Read the proposed tools and default prompts](agent-interface.md).
 - [Preview instructions and inspect a request](prompts.md).
 - [Pick up an overnight comparison without a briefing](continuity.md).
-- [Follow the approval across an invitation and a restart](../work-in-a-thread.md).
-- [Trace who owns each record and what happens on failure](ownership.md).
-- [Reproduce the Friday and calendar experiments](spikes/independent-work/README.md).
-- [Read the decision to separate conversation from execution](../../decisions/0081-conversation-and-work.md).
+- [Check who owns each record, permission and recovery step](ownership.md).
+- [Reproduce the earlier Friday and calendar experiments](spikes/independent-work/README.md).
+- [Read why agents work without tasks](../../decisions/0081-conversation-and-work.md).

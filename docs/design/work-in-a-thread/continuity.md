@@ -1,166 +1,138 @@
 # Picking up where you left off
 
-When work finishes, your assistant can decide whether to say anything. You can ask about the result
-later, even if you changed the subject or the assistant shortened its transcript. The assistant can
-find the answer without repeating the work.
+Your assistant can finish something and decide whether to say so. You can ask about it later, even
+if you changed the subject or the assistant shortened its transcript. The assistant finds the answer
+in the messages without repeating the work.
 
 ## An evening and a morning
 
-You ask your assistant to compare two Saturday sailings, including the bike. The assistant starts a
-check. You spend the next hour debating whether a tandem counts as one bike.
+In Trip you ask your assistant to compare two Saturday sailings, including the bike. The assistant
+opens a thread called Ferry fares and works there. You spend the next hour in Trip debating whether
+a tandem counts as one bike.
 
-Overnight the check returns a comparison to the trip chat. Your assistant wakes, reads it and ends
-the turn silently. You get no message. In the morning you ask which boat to take.
+Overnight the assistant writes both fares in Ferry fares and ends its turn. It sends nothing to
+Trip. In the morning you ask in Trip which boat to take. The assistant finds Ferry fares, reads the
+comparison and answers.
 
 > I'd take the morning boat. It's $42 with the bike. The evening one looks cheaper at $36, but the
 > bike costs another $12.
 
-You can [inspect the input](../agents-and-threads.md#inspect-a-reply) behind that reply. If the
-agent still needs approval to read a booking, it can point to the existing card. If the question
-could mean either the boats or the cabins, the agent can ask which you mean. Nixie needs no rule for
+You can [inspect the input](../agents-and-threads.md) behind that reply. If your question could mean
+either the boats or the cabins, the assistant can ask which you mean. Nixie needs no rule for
 choosing those words.
 
 ## Decisions
 
-- Return the result of immediate work to the calling assignment and wake it by default. Scheduled
-  work returns its result without a wake by default. Preserve explicit settings.
+- Give each agent in a thread one ongoing context there, however the thread began.
+- Send nothing to another thread automatically when an agent stops working. The agent writes there
+  with `threads_send`, or stays silent.
 - Let an agent end **any** turn silently, including a turn in which you wrote to it.
-- Inherit the caller's permitted tools when the same agent starts work. The
-  [assignment limits](ownership.md#changes-during-work) still apply.
 
 ## Shape
 
 ```mermaid
 flowchart LR
-  chat[Trip chat] -->|brief| check[Fare check]
-  check -->|none| local[Keep outcome on work]
-  check -->|next-turn| inbox[Calling assignment inbox]
-  check -->|wake| inbox
-  inbox -->|wake or next question| reader[Check access]
-  reader --> turn[Chat turn]
-  turn -->|look up earlier work| reader
-  turn -->|reply| history[Trip conversation]
-  turn -->|finish silently| endTurn[Turn complete]
+  you[You] --> trip[Trip]
+  trip -->|threads_create| fares[Ferry fares]
+  fares -->|reply stays here| history[Saved messages]
+  fares -->|threads_send, if useful| trip
+  trip -->|find and read| history
+  trip -->|answer| you
 ```
 
 ## Contracts
 
-Use the host to identify the calling agent and the assignment that should receive the result. The
-names in these alternative calls are provisional.
-
 ```ts
-await nixie.threads.create({ message: 'Compare Saturday sailings including one bike.' });
-// → { threadID: 'fares', startMessageID: 'request', returnOn: 'wake' }
-
-// If the caller needs no turn now, the answer can wait in its inbox.
+// In Trip. Without agentID, the same agent works in the new thread.
 await nixie.threads.create({
-  message: 'Compare Saturday sailings including one bike.',
-  returnOn: 'next-turn',
+  message: 'Ferry fares\nCompare Saturday sailings including one bike.',
 });
-// → { threadID: 'fares', startMessageID: 'request', returnOn: 'next-turn' }
+// → { threadID: 'fares', messageID: 'request' }
+
+// In Ferry fares, only if the agent decides that Trip should hear now.
+await nixie.threads.send({ threadID: 'trip', message: 'Morning boat. $42 with the bike.' });
+// → { threadID: 'trip', messageID: 'fare-note' }
 ```
 
-| Choice      | What the caller receives                                                                | What you see                      |
-| ----------- | --------------------------------------------------------------------------------------- | --------------------------------- |
-| `wake`      | The outcome and a wake, subject to existing wake limits                                 | Whatever the agent chooses to say |
-| `next-turn` | The outcome without a wake. A turn already in progress can read it on its next request. | No automatic post                 |
-| `none`      | No return. Keep the outcome on the work.                                                | No automatic post                 |
-
-A returned result goes to the calling assignment alone and posts nothing. The agent doing the work
-can also [write to the caller's thread](../work-in-a-thread.md#write-to-another-thread). That
-message reaches you and every participant, and the return choice above has no effect on it. When the
-agent has nothing to add to that message, it ends the work silently and the caller receives only the
-status. For new work, apply the return choice even when an agent ends work with a reason. With
-`none`, send no completion notice to the caller. For existing work, follow the
-[upgrade rules](ownership.md#compatibility).
+- Return from both calls once the message is saved. Neither waits for an answer.
+- Show the new thread's agent who wrote the first message and which thread it came from, so it knows
+  where to write back.
+- Deliver a sent message as an [ordinary message](../work-in-a-thread.md) to everyone in the
+  destination, with its author and source thread.
+- Continue the same context when you write in Ferry fares later. Keep the agent, its model there and
+  its earlier messages.
+- Keep talking while an approval is pending. The answer goes to the agent that asked, and the
+  original action resumes under [its own key](ownership.md#commit-and-replay).
 
 ### What a silent finish means
 
-Let the agent call `turn_end_silently({})` last, even with no tools granted for work. Ending a turn
-requires no permission. Remove the refusal based on who wrote the input from both the tool
-description and the loop. Record the turn as successfully finished. Send no extra text and make no
-extra model request to demand a reply.
+Let the agent call `turn_end_silently({})` last, even with no other tools. Record the turn as
+successful. Send no extra text and make no extra model request to demand a reply.
 
-- Keep the user's original message, any earlier replies and the results of tools that ran. Never
-  omit a user message from the next transcript just because the agent stayed silent.
-- A turn can finish while the assignment waits for an approval. Complete the assignment only when
-  its existing completion rules allow it.
-- When the assignment finishes without a final reply, return its completion status under the same
-  delivery choice, for example `{ threadID: 'fares', state: 'finished' }`. Never promote an earlier
-  progress message to a final reply.
-- A failed, interrupted or empty provider response is not an intentional silent finish. Keep failure
-  notices, outstanding approvals and previously committed sends independent of the choice to speak.
-- Record a silent finish for inspection. Leave no empty bubble, synthetic acknowledgement or stuck
-  typing indicator in the conversation.
+- Keep your message, earlier replies and tool results in the agent's context.
+- Leave pending approvals and messages already sent as they are.
+- Treat a failed, interrupted or empty provider response as a failure, and show its usual notice.
+- Record the silent finish for inspection. Leave no empty bubble or typing indicator in the
+  conversation, and tell no other agent.
 
 ### Finding earlier work
 
 ```ts
 // Browse with threads.list({}), or find a thread by its subject.
-await nixie.threads.find({ query: 'Saturday sailings' });
-// → { items: [{ threadID: 'fares', subject: 'Saturday sailings', state: 'finished', messageID: 'r1' }], next: null }
+await nixie.threads.find({ query: 'ferry fares' });
+// → { items: [{ threadID: 'fares', subject: 'Ferry fares', messageID: 'r1' }], next: null }
 
 await nixie.threads.read({ threadID: 'fares', messageID: 'r1' });
-// → { messageID: 'r1', text: 'Morning $42 with the bike. Evening $36, plus $12 for the bike.' }
+// → { messageID: 'r1', author: { kind: 'agent', agentID: 'usual' }, originThreadID: null,
+//     text: 'Morning $42 with the bike. Evening $36, plus $12 for the bike.' }
 
-// Search what was said on every ordinary thread. Add threadID to search one thread, or agentID to
-// keep to threads that agent takes part in.
+// Search every ordinary thread. Add threadID or agentID to narrow the search.
 await nixie.log.read({ query: 'bike' });
 // → { entries: [{ messageID: 'r1', threadID: 'fares', who: 'assistant', sentBy: { thread: 'fares' },
 //       atMs: 1790000000000, text: 'Morning $42 with the bike. Evening $36, plus $12 for the bike.',
 //       isCut: false }], next: null }
 ```
 
-- Keep the original request and recipient on the assignment. Use the existing delivery record for
-  the final reply reference. Do not pass raw tool results or private files.
-- Derive a bounded list of open work and recent outcomes linked to this assignment when assembling
-  turn input. Give the agent the subject, current state and a reference. Keep changing facts out of
-  the system prompt. No diary, polling loop or briefing model is needed.
-- Use that list to limit only what arrives automatically. An agent with a read tool can
-  [look up any ordinary thread](ownership.md#reading-a-conversation), including results that were
-  never returned to it. Leave out [what only you can see](ownership.md#reading-a-conversation)
-  before counting, ranking or paging. Return the newest changes first when browsing.
-- Resolve the exact message named in a read. Distinguish an unavailable result from unfinished work.
-  Include the waiting reason and a reference to the card when
-  [an approval is pending](ownership.md#a-concrete-tool-check).
-- Reserve room for the user's input. Use a short reference when a result is too large. Keep omitted
-  deliveries unread. A search never moves the reading position. The original result remains
-  discoverable after an unrelated turn or compaction.
+- Let an agent with a read tool look up [any ordinary thread](ownership.md#reading-a-conversation).
+  Leave out what only you can see before counting, ranking or paging. Return the newest first when
+  browsing.
+- Read the exact message named. Say when a message is unavailable.
+- Put no list of recent work in the agent's input. It has its own history, the messages sent to it
+  and lookup.
+- Reserve room for new messages when assembling a turn. If one is too large, include a short
+  reference to it. Keep any message left out unread. A lookup never moves the reading position.
 
 ## Recovery
 
-Start work under the step's existing action key. Save the recipient at start. On retry, return the
-same thread and assignment. Deduplicate each return by completed assignment and recipient, including
-a status with no message. Mark deliveries as read in the same transaction that saves the turn input.
-If a context read fails, leave them unread.
+Save each new thread or sent message under the action key of the step that requested it. A retry
+returns the same IDs and delivers nothing twice. Mark messages read in the transaction that saves
+the turn's input. If reading the context fails, leave them unread. Recheck access when a turn
+resumes, and never rebuild missing context from saved provider requests.
 
-When [membership changes](multiplayer.md#contracts-for-review), keep the result with the original
-recipient. Show the user a link back beside the original request, outside every agent's context. On
-a follow-up, let the agent look up other threads with its own read tools. If the recipient has
-ended, keep the outcome with the work. Only a message explicitly addressed to a standing instruction
-goes to its next occurrence. Still notify the user of a scheduled failure. Recheck access on
-resumption and never recover missing context from saved provider requests.
+## Accepted risks
+
+- **An agent can forget to write back.** Trip then shows no news. You can open Ferry fares, ask in
+  Trip or have the agent [set a reminder](agent-interface.md) to look again.
+- **An agent can miss earlier work and repeat a lookup.** You see both threads and can point it to
+  the first. Before it repeats an action, the agent's
+  [usual rules](ownership.md#changes-during-work) still apply.
 
 ## Checks for the integrated build
 
-1. Return an immediate result across a restart. Expect one assignment, one delivery and one wake in
-   an idle chat. Let the agent finish silently. Expect no visible post.
-2. Repeat with `next-turn` and `none`. Check both delivery and wake counts.
-3. Send a direct message and end silently. The next request still contains the message. A pending
-   approval, prior reply or failed request keeps its own outcome.
-4. Talk about the tandem first, then compact the chat. With a full context budget, recover both
-   fares by lookup without starting another comparison.
-5. Invite a reviewer after the comparison. Confirm that the earlier result stays out of the
-   reviewer's context until the reviewer looks it up with a read tool. With `tools: []`, confirm
-   that the reviewer cannot look anything up.
-6. From a check, send a message to the thread named in its brief, then end silently. Expect one post
-   there, one wake for each participant that isn't already working, and a status returned under the
-   check's return choice. Restart after the send and expect no second post. Repeat without
-   `threads_send` in the check's tools. Expect a refusal and no post.
-7. Finish a check with a final reply and no message sent. Expect the reply in the check's thread and
-   no post in any other. Ask for progress twice while approval is pending. Expect one card.
+1. Create a thread from Trip, restart, then let the agent reply there and stop. Expect one thread,
+   one first message, and no post or wake in Trip.
+2. Repeat with a `threads_send` to Trip and restart after it. Expect one post in Trip and one wake
+   for each participant there that is idle.
+3. Send a direct message and let the agent end silently. Expect the next request to contain your
+   message.
+4. Talk about the tandem, then compact Trip. Ask which boat to take. Expect the agent to recover
+   both fares by lookup without starting another comparison.
+5. While an approval is pending, ask an unrelated question, then ask for progress twice. Expect
+   answers and one card. Approve after a restart. Expect one action and the result in the same
+   context.
+6. Invite a reviewer to Trip. Expect the comparison to stay out of the reviewer's input until it
+   looks it up. Give a second reviewer no read tool, and expect its lookup to be refused.
 
 ## Builder decides
 
-Choose internal query shapes and indexes. Set the context budget in distribution configuration. The
-[design brief](https://linear.app/zgeoff/issue/GEO-3088) tracks the remaining choices.
+Choose internal query shapes and indexes. Set the context budget in distribution configuration.

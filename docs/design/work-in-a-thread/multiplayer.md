@@ -43,14 +43,13 @@ await threads.removeAgent({ threadID: 'picnic', membershipID: slate.membershipID
 ```
 
 - Use the same
-  [thread, publication and delivery records](../work-in-a-thread.md#contracts-for-review) for one
-  agent or several. Start with one membership. Add no group mode, chair or speaking order. Show each
-  participant's name and model. Allow only one active membership per agent. Never infer identity
-  from a display name.
+  [thread, participant and message records](../work-in-a-thread.md#contracts-for-review) for one
+  agent or several. Add no group mode, chair or speaking order. Show each participant's name and
+  model. Allow only one active membership per agent. Never infer identity from a display name.
 - Show what a new participant will receive before adding them. Start with future shared posts and
-  any earlier messages you explicitly share by reference. Joining alone starts no turn. With a read
-  tool, the agent can [look up the earlier conversation](ownership.md#reading-a-conversation). It
-  may already know facts through shared memory. For an independent opinion, start a fresh thread.
+  any earlier messages you explicitly share by reference. Joining alone starts no turn. The agent
+  may already know facts through shared memory, or [look them up](ownership.md) with a read tool.
+  For an independent opinion, start a fresh thread.
 - For an agent's reply in this thread, record the audience shown when its turn starts. On
   publication intersect that audience with current memberships. Someone joining mid-draft receives
   neither that draft nor its reply unless you share it later. For a human post use the membership
@@ -58,32 +57,23 @@ await threads.removeAgent({ threadID: 'picnic', membershipID: slate.membershipID
   without publishing. Refresh the list and let the person send again. A retry of an accepted action
   still gets its original receipt. If membership changes while a tool runs, finish the tool in its
   original context. Take messages for the changed audience in a fresh turn.
-- Publish once, in commit order. In that transaction, record the author and eligible membership IDs
-  and deliver once per recipient assignment. A participant with an active scheduled check receives
-  the post there, never a second copy in its chat. Include the author's own reply in its history
-  without waking it. A message sent from
-  [another thread](../work-in-a-thread.md#write-to-another-thread) has no audience from a draft
-  here. Deliver it to everyone participating when it commits, including the same agent's assignment
-  here. On retry, use only the recorded recipients. Each participant advances its own reading
-  position with its durable turn input.
+- Record the author and recipients with the message, in commit order. Each participant advances its
+  own reading position with its durable turn input. The [delivery rules](../work-in-a-thread.md)
+  cover retries, reminders and messages from another thread.
 - Treat an agent's name or a reply to a shared post as showing whom you are addressing. Everyone in
   the audience still receives the post and decides whether to respond. A name in text cannot grant
-  permissions. A returned result, approval answer or schedule trigger goes only to its original
-  recipient.
-- Give each agent its own transcript, summary, model choice, tools and requests. Render another
-  agent's words as an attributed message. Never give its tool results, uploads, private instructions
-  or authority to peers just because they can see its reply. Words an agent puts into a shared reply
-  become visible to the other participants. Show the audience to the agent, including when it posts
-  from a check. Keep separate memory access settings against the same shared memory.
+  permissions.
+- Give each agent its own transcript, summary, model choice and requests in the thread. Render
+  another agent's words as an attributed message. Never give its tool results, uploads, private
+  instructions or authority to peers just because they can see its reply. Show the audience to the
+  agent. Keep separate memory access settings against the same shared memory.
 - Remove by membership ID. Reject stale removals and attempts to remove the last participant. Show
-  affected work in the existing action preview. If an active check or continuing schedule depends on
-  this agent in this thread, require the user to stop it before removal. A schedule elsewhere that
-  was requested from here continues.
-- On removal stop pending chat turns and exclude that membership from later deliveries. Check
+  the agent's pending actions and its reminders for this thread in the existing action preview.
+- On removal stop the agent's turn and exclude that membership from later deliveries. Check
   membership again before publishing or acting. Withdraw its open approvals. Cancel sends that
   haven't begun. Keep unavoidable late results on the original action. Retain published words with
-  their author. Rejoining creates a fresh membership and assignment with no predecessor. Stop
-  delegated work dependent on the removed membership's grant. Leave independent work intact.
+  their author. When an agent rejoins, create a fresh membership and context, and never release a
+  held reminder. The agent's other threads continue.
 
 ## When two agents speak at once
 
@@ -91,30 +81,28 @@ Let a peer's post interrupt as yours does. When either arrives, stop each recipi
 draft without publishing it. Start that agent's next turn with its unread posts in order. If a tool
 is running, let the turn continue and present the result with the new posts on the next model
 request. Never replay a tool solely because another participant spoke. If an agent has just finished
-with unread posts, wake it once for the batch. Apply the existing wake limit throughout.
+with unread posts, wake it once for the batch.
 
-- Interrupt a draft only when the post would wake that agent. At the wake limit, let the draft
-  finish. A returned result, an approval answer or a scheduled trigger never interrupts a draft.
-- A peer's interruption ends only the draft. It carries none of your authority. It answers no
-  approval, stops no tool and cancels no check. Show that peer as the one who interrupted.
+The wake limit is the existing setting for how many times in a row agents can wake each other. It
+applies to posts from agents, including messages from another thread. Your post always interrupts
+and wakes.
+
+- Interrupt a draft for a peer's post only when the post would wake that agent. At the wake limit,
+  let the draft finish. An approval answer or a due reminder never interrupts a draft.
+- When a peer interrupts, end only the draft. Never give the peer your authority, answer an approval
+  or stop a tool. Show that peer as the one who interrupted.
 - Do not wait for everyone before publishing. Two agents can still commit replies before either
   reads the other's. Keep both and deliver each to the other agent. Show each live draft under its
   own author. Only committed messages reach peers.
 - Silence is a successful turn with no post. It wakes nobody. Preserve the configured wake limit
   across restarts. Count one hop per peer reply, independent of audience size. Count a message from
-  another thread as a peer post, even from the same agent or in a thread with one agent. Keep the
-  sending inbox as the source even when a feature publishes for it. For a batch of peer messages use
-  the highest incoming count. This differs from the runner's current lowest-count choice. Limit the
-  change to peer posts.
-- A new human post or scheduled firing starts a new chain even in a mixed batch. A peer post,
-  approval answer, tool result, retry or internal timer keeps the existing count, including when a
-  peer post interrupts a draft. A timer starting scheduled work counts as a new firing. At the limit
-  keep the message readable without waking a peer. Show the limit notice to the person only. A
-  pending tool can still finish.
-- Use the [same delivery rules](../work-in-a-thread.md#when-a-check-comes-due-during-chat) for
-  scheduled work. A post interrupts a check's draft as it would a chat reply. A scheduled check uses
-  its own authority and return destination. A peer's chat, silence or tool call cannot finish it or
-  become its result.
+  another thread as a peer post, even from the same agent or in a thread with one agent. For a batch
+  of peer messages use the highest incoming count. This differs from the runner's current
+  lowest-count choice. Limit the change to peer posts.
+- A new human post or due reminder starts a new chain even in a mixed batch. A peer post, approval
+  answer, tool result, retry or internal timer keeps the existing count, including when a peer post
+  interrupts a draft. At the limit keep the message readable without waking a peer. Show the limit
+  notice to the person only. A pending tool can still finish.
 
 ## One request to book, two agents ready
 
@@ -123,12 +111,10 @@ own key still permits two bookings. An announcement that one agent will act help
 but reserves nothing.
 
 Start with the existing approval mechanism. In the standard distribution I propose requiring
-one-time approval for external commitments from a shared conversation, such as sending an email,
-placing an order or booking a ticket. Apply the rule to declared operations and effects, including
-scripts and delegated work. Keep reads concurrent. Keep stricter refusals in force. Apply this
-default to outward sends, purchases and changes to external records. Hold unclassified external
-writes for approval. Use the recorded audience of the inputs behind the action. If any came from a
-shared discussion, retain that restriction even if someone has since left.
+one-time approval for external commitments from a thread with several agents, such as sending an
+email, placing an order, booking a ticket or changing an external record. Apply the rule to declared
+operations and effects, including those in scripts. Keep reads concurrent and stricter refusals in
+force. Keep a pending action's approval requirement if an agent leaves.
 
 Show the acting agent, destination and action alongside other pending requests from the thread. Use
 the existing versioned approval card. Approving Rowan's booking authorizes that action only. Slate's
@@ -136,9 +122,8 @@ separate proposal stays unsent unless you approve it too. Preserve action keys a
 follow [send recovery](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) when an
 outcome is uncertain.
 
-You have to approve each booking separately. You can still approve both by mistake. This avoids
-guessing which requests mean the same thing or introducing a separate lock across agents. Review the
-proposed rule in the [build brief](https://linear.app/zgeoff/issue/GEO-3088).
+You have to approve each booking separately, and can still approve both by mistake. Review the
+proposed rule in the [design brief](https://linear.app/zgeoff/issue/GEO-3088).
 
 ## What the experiment changed
 
@@ -173,11 +158,11 @@ nor reliable prevention of duplicates.
    agents reply at once. Check action counts, input order, independent reading positions and the
    wake limit through restart. Post from a peer at the wake limit and expect the other agent's draft
    to finish.
-3. Join, remove and rejoin around queued posts, a message from a check in another thread, an
-   approval and a late result. Expect the message to reach only the participants at the time it was
-   sent. Replay old events and expect no delivery to a new participant. Start a scheduled check in
-   the thread for an agent that joined late. Expect none of the earlier posts in its context unless
-   you shared them.
+3. Join, remove and rejoin around queued posts, a message from another thread, an approval and a
+   late result. Expect the message to reach only the participants at the time it was sent. Replay
+   old events and expect no delivery to a new participant. Set a reminder in the thread for an agent
+   that joined late. Expect one delivery to that agent alone, and none of the earlier posts in its
+   context unless you shared them.
 4. Race two bookings from one post, including a nested script and a restart after dispatch. Approve
    one card only. Expect one authorized send, even after replay. Verify that two independent lookups
    can still run in parallel. Never count polite model behaviour as enforcement.

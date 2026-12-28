@@ -132,7 +132,7 @@ to the architecture at the time of the decision. For current behaviour, use the
 - [One model harness on the event log](decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 - [A distribution chooses the tool sets its model uses](decisions/0070-a-distribution-chooses-the-model-tools.md)
 - [A narrow agent layer in the core tier](decisions/0071-a-narrow-agent-layer.md)
-- [A conversation can outlive the work in it](decisions/0081-conversation-and-work.md)
+- [Agents work in ordinary threads, without tasks](decisions/0081-conversation-and-work.md)
 - [Agents join a thread and can participate together](decisions/0082-agents-join-a-thread.md)
 
 ### Decisions about actions and permissions
