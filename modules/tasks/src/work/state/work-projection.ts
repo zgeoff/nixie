@@ -21,15 +21,17 @@ const TABLES = [
 ] as const;
 
 // Each task and each of its runs, with what each asked, waited for and changed. A forgotten task's rows
-// go with the event that created it.
+// go with the event that created it, except the IDs of what asked for it.
 export const WORK_PROJECTION: Projection<TasksTables> = {
   name: 'work',
-  version: 4,
+  version: 5,
   kinds: Object.values(TASK_KINDS),
   reset: async (db) => {
     for (const table of TABLES) {
       await db.deleteFrom(table).execute();
     }
+
+    await db.deleteFrom('tasks_starters').execute();
   },
   apply: applyWorkEvent,
   forget: forgetWorkEvent,
@@ -217,12 +219,30 @@ async function insertTask(
     })
     .execute();
 
+  await insertStarter(db, taskID, created);
+
   await insertChange(db, event, {
     kind: 'scheduled',
     isOnTrigger: created.definition.startsOn !== null,
     definitionEventID: event.eventID,
     before: null,
   });
+}
+
+// A forget leaves this row, so what a forgotten task did still shows only to whoever asked for it.
+async function insertStarter(
+  db: TasksDb,
+  taskID: string,
+  created: ClearOf<typeof TASK_KINDS.created>,
+): Promise<void> {
+  await db
+    .insertInto('tasks_starters')
+    .values({
+      task_id: taskID,
+      started_by: created.startedBy,
+      started_in: created.startedIn ?? null,
+    })
+    .execute();
 }
 
 interface Change {
@@ -455,6 +475,16 @@ async function forgetWorkEvent(
   }
 
   if (event.kind !== TASK_KINDS.created) {
+    return;
+  }
+
+  if (isReplaying) {
+    const created = parseWorkClear(event.kind, event.clear);
+
+    if (created.kind === TASK_KINDS.created) {
+      await insertStarter(db, event.subject.id, created.clear);
+    }
+
     return;
   }
 

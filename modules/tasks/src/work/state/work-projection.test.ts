@@ -16,6 +16,7 @@ async function setupTest() {
     readRows: async (db) => [
       {
         tasks: await db.selectFrom('tasks_tasks').selectAll().orderBy('task_id').execute(),
+        starters: await db.selectFrom('tasks_starters').selectAll().orderBy('task_id').execute(),
         runs: await db.selectFrom('tasks_runs').selectAll().orderBy('run_id').execute(),
         skipped: await db.selectFrom('tasks_skipped').selectAll().orderBy('at_ms').execute(),
         waits: await db.selectFrom('tasks_waits').selectAll().orderBy('wait_id').execute(),
@@ -117,6 +118,7 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         started_in: null,
       },
     ],
+    starters: [{ task_id: 'task-1', started_by: null, started_in: null }],
     runs: [
       {
         run_id: 'run-1',
@@ -279,6 +281,39 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
     live: [kept],
     rebuilt: [kept],
   });
+});
+
+test('it keeps the IDs of what asked for a forgotten task, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendTask(
+    TASK_KINDS.created,
+    'task-1',
+    {
+      isOngoing: false,
+      definition: { ...buildMockDefinition() },
+      startedBy: 'task-9',
+      startedIn: 'side-chat',
+    },
+    1000,
+  );
+
+  await ctx.erase({ subject: { type: 'tasks.task', id: 'task-1' } });
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const kept = {
+    tasks: [],
+    starters: [{ task_id: 'task-1', started_by: 'task-9', started_in: 'side-chat' }],
+    runs: [],
+    skipped: [],
+    waits: [],
+    asks: [],
+    kept: [],
+    changes: [],
+  };
+
+  expect(rows).toStrictEqual({ live: [kept], rebuilt: [kept] });
 });
 
 test('it keeps the changes of a task, and brings a stopped one back on a new thread, live and after a rebuild', async () => {

@@ -185,4 +185,14 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
       await sql`ALTER TABLE tasks_tasks ADD COLUMN started_in TEXT`.execute(db);
     },
   },
+  {
+    name: 'keep-forgotten-starters',
+    up: async (db) => {
+      await sql`CREATE TABLE tasks_starters (
+        task_id TEXT PRIMARY KEY,
+        started_by TEXT,
+        started_in TEXT
+      ) STRICT`.execute(db);
+    },
+  },
 ];

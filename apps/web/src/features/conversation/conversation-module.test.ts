@@ -33,7 +33,7 @@ test.each([
 
   await ctx.router.load();
 
-  const matched = ctx.router.state.matches.at(-1)?.routeId;
+  const matched: unknown = ctx.router.state.matches.at(-1)?.routeId;
 
   expect([ctx.router.state.location.href, matched === '__root__']).toStrictEqual([address, false]);
 });

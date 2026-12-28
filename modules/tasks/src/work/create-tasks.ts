@@ -39,10 +39,10 @@ import { writeTurnEnded } from './runs/write-turn-ended.ts';
 import { WORK_MIGRATIONS } from './schema/work-migrations.ts';
 import { parseDefinitionWords } from './state/parse-definition-words.ts';
 import { readTaskName } from './state/read-task-name.ts';
+import { readTaskStarter } from './state/read-task-starter.ts';
 import { readTask } from './state/read-task.ts';
 import { readThreadTask } from './state/read-thread-task.ts';
 import { toTaskID } from './state/to-task-id.ts';
-import { toTaskStarter } from './state/to-task-starter.ts';
 import { WORK_PROJECTION } from './state/work-projection.ts';
 import { writeFired } from './triggers/write-fired.ts';
 import { writeWaitBroken } from './triggers/write-wait-broken.ts';
@@ -188,12 +188,11 @@ export function createTasks(options: CreateTasksOptions) {
       return task === null ? null : readTaskName(tx, task);
     }),
 
-    // What asked for a task: the task that did, if one did, and the thread. null for an unknown task.
-    readTaskStarter: kit.readPort(async (tx, taskID: string): Promise<TaskStarter | null> => {
-      const task = await readTask(tx, taskID);
-
-      return task === null ? null : toTaskStarter(task, options.threadID);
-    }),
+    // What asked for a task: the task that did, if one did, and the thread. A forgotten task still has
+    // one. null for an unknown task.
+    readTaskStarter: kit.readPort((tx, taskID: string): Promise<TaskStarter | null> =>
+      readTaskStarter(tx, taskID, options.threadID),
+    ),
 
     // How many times in a row threads may wake each other. It is the one limit for the threads service
     // and for each feature whose sessions wake threads, such as coding.

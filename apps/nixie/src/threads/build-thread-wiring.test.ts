@@ -882,15 +882,15 @@ test("it lists a check's moment among the actions to you, and to no other work",
 
   expect({
     own,
-    check: ctx.readResults(ctx.isCheck),
-    task: ctx.readResults(ctx.isTask),
-    main: ctx.readResults(ctx.isMain).at(-1),
+    check: ctx.readResults(ctx.isCheck).map((text) => text.includes('Tangerine')),
+    task: ctx.readResults(ctx.isTask).map((text) => text.includes('Tangerine')),
+    main: ctx.readResults(ctx.isMain).at(-1)?.includes('Tangerine'),
     yours: yours.value.records.map((record) => record.operation),
   }).toStrictEqual({
     own: expect.stringContaining('Tangerine fares'),
-    check: [expect.not.stringContaining('Tangerine')],
-    task: [expect.not.stringContaining('Tangerine')],
-    main: expect.not.stringContaining('Tangerine'),
+    check: [false],
+    task: [false],
+    main: false,
     yours: expect.arrayContaining(['moments.keep']),
   });
 });
@@ -1152,4 +1152,58 @@ test("it lists to the main chat what its own task did, and nothing that a check'
 
   expect(before).not.toContain(written);
   expect(ctx.readResults(ctx.isMain).at(-1)?.split(written)).toHaveLength(2);
+});
+
+test("it lists what a check's task did to the check, and not to the main chat, once you forget the task", async () => {
+  const ctx = await setupTest();
+
+  const gate = Promise.withResolvers<void>();
+  const list = { name: 'actions_list', input: {} };
+
+  ctx.scriptTask({ name: 'notebook_write', input: { title: 'Periwinkle', body: 'Two crates.' } });
+
+  // The check reads the list only once the gate opens, after the forget.
+  const checked = ctx.runCheck(
+    ['actions_list', 'notebook_write', 'tasks_create'],
+    [
+      {
+        name: 'tasks_create',
+        input: {
+          name: 'Audit the day',
+          brief: 'Say how the day went.',
+          actions: ['notebook_write'],
+          report: 'none',
+        },
+      },
+      list,
+    ],
+    gate.promise,
+  );
+
+  await waitFor(async () => {
+    const tasks = await ctx.readTasks();
+
+    expect(tasks).toMatchObject([{ state: 'done' }]);
+  });
+
+  const [task] = await ctx.readTasks();
+
+  invariant(task !== undefined, 'the check started a task');
+
+  const forgotten = await ctx.nixie.you.act('tasks.forget', { taskID: task.taskID });
+
+  invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+
+  gate.resolve();
+
+  await checked;
+
+  await ctx.useInMain(list);
+
+  const written = '"operation":"notebook.write"';
+
+  expect({
+    check: ctx.readResults(ctx.isCheck).at(-1)?.includes(written),
+    main: ctx.readResults(ctx.isMain).at(-1)?.includes(written),
+  }).toStrictEqual({ check: true, main: false });
 });
