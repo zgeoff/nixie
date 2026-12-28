@@ -1,12 +1,14 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { SubjectRef } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { InputOf } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
+import { makeContextReader } from './make-context-reader.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 interface When {
@@ -450,4 +452,33 @@ test('it tells the conversation, and no task, that the key it runs on ends soon'
     conversation: ctx.readRequests()[0]?.join('\n').split(warning).length,
     task: ctx.readInputOf('Look at the beds').includes(warning),
   }).toStrictEqual({ conversation: 2, task: false });
+});
+
+test('it reads no context source for a blind review', async () => {
+  const readContext = makeContextReader({
+    nowMs: () => 0,
+    ownerName: 'Kit',
+    newID: () => 'tag',
+
+    // A blind review reads neither of these.
+    readSkills: () => Promise.reject(new Error('the skills were read')),
+    googleStatus: () => Promise.reject(new Error('the Google accounts were read')),
+    readWeekLine: () => Promise.resolve('Two moments this week.'),
+    readTaskContext: () => Promise.reject(new Error('a blind review has no task')),
+    readScope: () => Promise.resolve('blind'),
+  });
+
+  invariant(readContext, 'the distribution reads context');
+
+  const host = await startTestHost({ features: [], actors: [{ id: 'owner', label: 'you' }] });
+
+  onTestFinished(async () => {
+    await host.host.stop({ graceMs: 0 });
+  });
+
+  const sources = await host.host.readPorts((wired) =>
+    readContext(wired, 'conversation', 'conversation-inbox/review'),
+  );
+
+  expect(sources).toStrictEqual([]);
 });

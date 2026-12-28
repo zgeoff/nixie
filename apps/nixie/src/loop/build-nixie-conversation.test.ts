@@ -2,10 +2,12 @@ import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
+import type { AssistantTestHostOptions } from './test-utils/start-assistant-test-host.ts';
 
-async function setupTest() {
-  const testHost = await startAssistantTestHost([], { isStoreInMemory: true });
+async function setupTest(options: AssistantTestHostOptions = {}) {
+  const testHost = await startAssistantTestHost([], { ...options, isStoreInMemory: true });
 
   const nixie = testHost.nixie;
   const scripted = testHost.scripted;
@@ -334,4 +336,80 @@ test("it gives the main chat's record read nothing from a check's inbox", async 
 
   expect(result).toContain('There is no such thread.');
   expect(result).not.toContain('That change waits for your yes.');
+});
+
+test('it gives a blind review none of your context, memory, skills, persona or idle wake text', async () => {
+  const ctx = await setupTest({ wakeAfterMs: 3_600_000 });
+
+  const seeded = [
+    await ctx.nixie.you.act('instructions.edit', {
+      prompt: 'persona',
+      version: null,
+      body: 'You are Wren.',
+    }),
+    await ctx.nixie.you.act('instructions.edit', {
+      prompt: 'session',
+      part: 'conversation',
+      version: null,
+      append: 'Call every quay Marigold.',
+      reason: 'The user names them so.',
+    }),
+    await ctx.nixie.you.act('memory.remember', {
+      gist: 'a note',
+      topic: 'Misc',
+      sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+      text: 'The bike is Tangerine.',
+      subject: 'owner',
+      isPinned: true,
+    }),
+    await ctx.nixie.you.act('skills.write', {
+      name: 'fare-rules',
+      files: [
+        {
+          path: 'SKILL.md',
+          text: '---\nname: fare-rules\ndescription: The Periwinkle fare rules.\n---\nAsk the pier.\n',
+        },
+      ],
+    }),
+  ];
+
+  ctx.scripted.push(
+    {
+      when: (request) => !ctx.isCheckRequest(request),
+      toolUses: [
+        {
+          name: 'threads_create',
+          input: { message: 'Price the sailings with a bike.', blind: true },
+        },
+      ],
+    },
+    { when: ctx.isCheckRequest, text: 'The fares hold up.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'I asked for a second look.' },
+    { when: (request) => !ctx.isCheckRequest(request), text: 'The second look agrees.' },
+  );
+
+  await ctx.nixie.you.act('conversation.post', { text: 'Check the fares.' });
+
+  await waitFor(() => {
+    expect(ctx.scripted.countLeft()).toBe(0);
+  });
+
+  const main = JSON.stringify(
+    ctx.scripted.requests.find((request) => !ctx.isCheckRequest(request)),
+  );
+
+  const check = ctx.scripted.requests.find(ctx.isCheckRequest);
+  const markers = ['Wren', 'Marigold', 'Tangerine', 'Periwinkle', IDLE_WAKE_SENTENCE];
+
+  expect({
+    seeded: seeded.map((result) => result.kind),
+    main: markers.filter((marker) => main.includes(marker)),
+    check: markers.filter((marker) => JSON.stringify(check).includes(marker)),
+    tools: check?.tools.map((tool) => tool.name),
+  }).toStrictEqual({
+    seeded: ['done', 'done', 'done', 'done'],
+    main: markers,
+    check: [],
+    tools: ['turn_end_silently'],
+  });
 });
