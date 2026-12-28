@@ -207,6 +207,24 @@ async function runOpenedRequest(
   }
 
   if (ended.event.kind === 'answer') {
+    if (
+      start.purpose === 'turn' &&
+      ended.event.stop === 'output_cap' &&
+      collectAnswerText(ended.event.message) === ''
+    ) {
+      await writeRequestEnd(run, {
+        ...key,
+        error: 'unknown',
+        stop: 'output_cap',
+        ...(ended.event.maxTokens === undefined ? {} : { maxTokens: ended.event.maxTokens }),
+        detail: 'The model reached its output limit before replying.',
+        usage: ended.usage,
+        isFree: false,
+      });
+
+      return { kind: 'ended' };
+    }
+
     return {
       kind: 'answer',
       ...started,
@@ -304,6 +322,8 @@ async function readStream(run: StepRun, plan: StreamPlan): Promise<StreamEnd> {
 }
 
 interface RequestEnd extends StartedRequest {
+  readonly stop?: 'output_cap';
+  readonly maxTokens?: number;
   readonly turnID: string;
   readonly purpose: RequestPurpose;
   readonly cacheKey: string;
@@ -332,6 +352,8 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
         purpose: end.purpose,
         outcome: end.error === null ? 'interrupted' : 'failed',
         ...(end.error === null ? {} : { error: end.error }),
+        ...(end.stop === undefined ? {} : { stop: end.stop }),
+        ...(end.maxTokens === undefined ? {} : { maxTokens: end.maxTokens }),
         ...(end.cutBy === undefined ? {} : { cutBy: end.cutBy }),
         ...(end.retryAtMs === undefined ? {} : { retryAtMs: end.retryAtMs }),
         ...(end.usage === null ? {} : { usage: { ...end.usage } }),

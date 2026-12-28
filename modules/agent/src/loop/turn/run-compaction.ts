@@ -5,8 +5,10 @@ import { formatMessageTime } from '../time/format-message-time.ts';
 import type { EventParts } from './append-loop-event.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './collect-answer-text.ts';
+import { isKeptInCompaction } from './is-kept-in-compaction.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
+import type { AnswerEvent } from './run-model-request.ts';
 import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
 import { runTooLargeEnd } from './run-too-large-end.ts';
@@ -22,14 +24,14 @@ export interface AskedSummary {
 
 // Sends the transcript with the summary instruction after it. A summary is text the model wrote, so
 // it copies nothing and a forget leaves it alone. A failed request or an answer that is no summary
-// leaves the transcript as it is. The turn's wakes stay out.
+// leaves the transcript as it is. The new turn follows the summary, so omit it here.
 export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<Moved> {
   const turnID = asked.turnID;
 
   const built = await readModelRequest({
     ...run,
     records: run.records.filter(
-      (record) => !(record.kind === 'input' && record.wake && record.turnID === turnID),
+      (record) => !('turnID' in record && record.turnID === turnID && isKeptInCompaction(record)),
     ),
   });
 
@@ -52,6 +54,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
   const request: ModelRequest = {
     ...built.request,
+    toolChoice: 'none',
     messages: [...built.request.messages, { role: 'user', text: instruction }],
   };
 
@@ -79,7 +82,8 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
   }
 
   const summary = collectAnswerText(sent.event.message);
-  const isSummary = sent.event.stop === 'end' && summary !== '';
+  const hasCalls = sent.event.message.content.some((block) => block.type === 'tool-use');
+  const isSummary = sent.event.stop === 'end' && !hasCalls && summary !== '';
 
   const ended: RequestEnded = {
     turnID,
@@ -98,7 +102,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
     const parts = isSummary
       ? buildCompacted(ended, summary, { ...asked, zone: run.runtime.timeZone })
-      : buildNoSummary(ended);
+      : buildNoSummary(ended, sent.event, hasCalls);
 
     if (isSummary) {
       await run.runtime.guests.giveUp(tx.wired, request.cacheKey);
@@ -137,7 +141,7 @@ function buildCompacted(ended: RequestEnded, summary: string, at: CompactedAt): 
   };
 }
 
-function buildNoSummary(ended: RequestEnded): EventParts {
+function buildNoSummary(ended: RequestEnded, event: AnswerEvent, hasCalls: boolean): EventParts {
   return {
     clear: {
       turnID: ended.turnID,
@@ -145,6 +149,10 @@ function buildNoSummary(ended: RequestEnded): EventParts {
       purpose: 'compaction',
       outcome: 'failed',
       error: 'unknown',
+      stop: event.stop,
+      hasCalls,
+      ...(event.maxTokens === undefined ? {} : { maxTokens: event.maxTokens }),
+      ...(ended.usage === null ? {} : { usage: { ...ended.usage } }),
     },
     payload: { detail: 'the compaction answer held no summary' },
   };

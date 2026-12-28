@@ -8,7 +8,10 @@ import type {
 } from '@heynixie/kernel';
 import type { Guest } from '@heynixie/sandbox';
 import type { OverLimit, PastedSpan, Step } from '@heynixie/threads';
+import type { ModelUsage } from './model-usage.ts';
 import type { DamagedFile } from './words/types.ts';
+
+export type { ModelUsage } from './model-usage.ts';
 
 // Threads, as the model reads them and as a feature hears of their turns.
 
@@ -205,6 +208,8 @@ export interface ContextQuery {
     | 'expiry'
     | 'import'
     | 'overflow'
+    | 'compaction-failed'
+    | 'output-cap'
     | 'definitions'
     | 'model'
     | null;
@@ -406,6 +411,8 @@ export type AnswerBlock =
 
 // source names what answered, because a provider sends reasoning back only to the same model.
 export interface AnswerMessage {
+  // The measured size through this answer, only while the same transcript precedes it.
+  readonly contextTokens?: number;
   readonly role: 'assistant';
   readonly content: readonly AnswerBlock[];
   readonly source: { readonly provider: string; readonly api: string; readonly model: string };
@@ -497,6 +504,9 @@ export interface ThreadFiles {
 }
 
 export interface ModelRequest {
+  // Keep the tool definitions for the prompt cache, but require an answer without calls.
+  readonly toolChoice?: 'none';
+
   // Stable for one transcript, so a provider can key its prompt cache on it, and the harness its
   // sandbox.
   readonly cacheKey: string;
@@ -524,17 +534,6 @@ export interface ModelChoice {
 }
 
 export type Stop = 'end' | 'tool_uses' | 'output_cap' | 'refusal';
-
-export interface ModelUsage {
-  readonly inputTokens: number;
-  readonly cacheReadTokens: number;
-  readonly cacheWriteTokens: number;
-
-  // The part of cacheWriteTokens that the provider keeps for an hour, which costs more. Left out,
-  // none is.
-  readonly cacheWriteHourTokens?: number;
-  readonly outputTokens: number;
-}
 
 export type FailureKind =
   | 'overflow'
@@ -565,6 +564,7 @@ export type ModelEvent =
       readonly kind: 'answer';
       readonly message: AnswerMessage;
       readonly stop: Stop;
+      readonly maxTokens?: number;
       readonly usage?: ModelUsage;
     }
   | {

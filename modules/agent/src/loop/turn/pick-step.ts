@@ -9,6 +9,7 @@ import type {
 import type { LoopSettings } from '../types.ts';
 import { collectEndsInUse } from './collect-ends-in-use.ts';
 import { collectMovedTurn } from './collect-moved-turn.ts';
+import { collectSummaryFailures } from './collect-summary-failures.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
@@ -22,9 +23,11 @@ import { isUncountedEnd } from './is-uncounted-end.ts';
 import { pickOpenRequest } from './pick-open-request.ts';
 import { pickOpening } from './pick-opening.ts';
 import type { OpeningFacts } from './pick-opening.ts';
+import { pickOverflow } from './pick-overflow.ts';
 
 export type FailureReason =
   | { readonly kind: 'model'; readonly error: FailureKind }
+  | { readonly kind: 'output-cap' }
   | { readonly kind: 'unanswered'; readonly count: number }
 
   // One message holds more pictures than a request carries, so nothing was sent.
@@ -93,6 +96,7 @@ export interface StepFacts extends OpeningFacts {
     LoopSettings,
     | 'contextWindow'
     | 'compactionThreshold'
+    | 'compactionFailureLimit'
     | 'headsUp'
     | 'unansweredLimit'
     | 'retryDelayMs'
@@ -277,36 +281,6 @@ function pickRefusalEnd(
   });
 }
 
-// rebuild: the model refused the newest request for its size. final: that request was also the
-// first one, cuts aside, on a transcript that a refusal for size rebuilt. The turn's requests
-// before its newest rebuild or summary went out on another transcript.
-function pickOverflow(turn: readonly LoopRecord[]): 'rebuild' | 'final' | null {
-  const index = turn.findLastIndex(
-    (record) => record.kind === 'compacted' || record.kind === 'renewed',
-  );
-
-  const opening = turn[index];
-
-  // An interrupt or a restart cuts a request with no error, so a cut one is left out.
-  const sent = turn
-    .slice(index + 1)
-    .filter(
-      (record) =>
-        record.kind === 'message' ||
-        (record.kind === 'request-ended' && !isFailedCompaction(record) && record.error !== null),
-    );
-
-  const newest = sent.at(-1);
-
-  if (newest?.kind !== 'request-ended' || newest.error !== 'overflow') {
-    return null;
-  }
-
-  const isRebuiltForSize = opening?.kind === 'renewed' && opening.reason === 'overflow';
-
-  return isRebuiltForSize && sent.length === 1 ? 'final' : 'rebuild';
-}
-
 // Expiry can leave a gap in a stored transcript. Imports can also request a rebuild.
 function pickRenewalReason(records: readonly LoopRecord[]): RenewalReason | null {
   const window = collectWindow(records);
@@ -387,9 +361,19 @@ function pickRequestStep(
     return failTurn(turnID, { kind: 'too-many-pictures', limit });
   }
 
+  const capped = turn.filter(
+    (record) =>
+      record.kind === 'request-ended' && record.purpose === 'turn' && record.stop === 'output_cap',
+  );
+
+  if (capped.length > 1) {
+    return failTurn(turnID, { kind: 'output-cap' });
+  }
+
   const lastMessage = turn.findLast((record) => record.kind === 'message');
   const lastCompacted = turn.findLast((record) => record.kind === 'compacted');
-  const sinceSeq = Math.max(lastMessage?.seq ?? 0, lastCompacted?.seq ?? 0);
+  const capSeq = capped[0]?.seq ?? 0;
+  const sinceSeq = Math.max(lastMessage?.seq ?? 0, lastCompacted?.seq ?? 0, capSeq);
 
   // The failures since the transcript last changed: an answer or a summary resets the count.
   const ends = turn.filter(
@@ -413,7 +397,9 @@ function pickRequestStep(
 
   const unanswered = facts.isLasting
     ? countTrailingCuts(ends)
-    : countTurnFailures(turn.filter((record) => record.seq > (lastMessage?.seq ?? 0)));
+    : countTurnFailures(
+        turn.filter((record) => record.seq > Math.max(lastMessage?.seq ?? 0, capSeq)),
+      );
 
   if (unanswered >= settings.unansweredLimit) {
     return failTurn(turnID, { kind: 'unanswered', count: unanswered });
@@ -463,6 +449,14 @@ function pickRequestStep(
 
   if (renewal !== null) {
     return { kind: 'renew', turnID, reason: renewal };
+  }
+
+  if (capSeq > 0 && !turn.some((record) => record.kind === 'renewed' && record.seq > capSeq)) {
+    return { kind: 'renew', turnID, reason: 'output-cap' };
+  }
+
+  if (requests === 0 && collectSummaryFailures(records).length >= settings.compactionFailureLimit) {
+    return { kind: 'renew', turnID, reason: 'compaction-failed' };
   }
 
   if (pickOverflow(turn) === 'rebuild') {

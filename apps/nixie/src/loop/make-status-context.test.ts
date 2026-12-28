@@ -85,6 +85,14 @@ test.each([
   },
   { opening: 'import', line: 'nixie moved to a new version and kept this thread.' },
   {
+    opening: 'compaction-failed',
+    line: 'Your context was rebuilt automatically because you could not summarize it. Earlier history is in the event log.',
+  },
+  {
+    opening: 'output-cap',
+    line: 'Your context was rebuilt automatically because you reached the output limit before replying. Earlier history is in the event log.',
+  },
+  {
     opening: 'overflow',
     line: "Your context was rebuilt because the last request overflowed the model's window, so it holds no tool result of this turn. Earlier history is in the event log.",
   },

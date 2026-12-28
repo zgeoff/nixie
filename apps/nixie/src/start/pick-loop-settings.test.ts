@@ -11,12 +11,13 @@ test('it changes nothing with no setting', () => {
   expect(pickLoopSettings(ctx.zone)).toStrictEqual({ kind: 'picked', loop: {} });
 });
 
-test('it passes on each of the six settings', () => {
+test('it passes on each loop setting', () => {
   const ctx = setupTest();
 
   const picked = pickLoopSettings({
     ...ctx.zone,
     NIXIE_COMPACTION_THRESHOLD: 0.9,
+    NIXIE_COMPACTION_FAILURE_LIMIT: 4,
     NIXIE_COMPACTION_HEADS_UP: 0.6,
     NIXIE_COMPACTION_SUMMARY_TOKENS: 1500,
     NIXIE_COMPACTION_RECENT_TOKENS: 0,
@@ -28,6 +29,7 @@ test('it passes on each of the six settings', () => {
     kind: 'picked',
     loop: {
       compactionThreshold: 0.9,
+      compactionFailureLimit: 4,
       headsUp: 0.6,
       summaryTokens: 1500,
       recentTokens: 0,

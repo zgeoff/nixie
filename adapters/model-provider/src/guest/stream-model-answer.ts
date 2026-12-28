@@ -1,5 +1,6 @@
 import type { Api, Model, SimpleStreamOptions } from '@earendil-works/pi-ai';
 import { createModels } from '@earendil-works/pi-ai/models';
+import { isRecord } from '@zgeoff/std';
 import type {
   APIError,
   FailureKind,
@@ -83,11 +84,21 @@ export async function* streamModelAnswer(
     model: defineCappedModel(route.defineModel(listed, profile.baseURL), request),
   };
 
-  const stream = models.streamSimple(
-    plan.model,
-    toPackageContext(request),
-    buildStreamOptions(route, plan),
-  );
+  let maxTokens: number | undefined;
+
+  const stream = models.streamSimple(plan.model, toPackageContext(request), {
+    ...buildStreamOptions(route, plan),
+    ...(request.toolChoice === undefined ? {} : { toolChoice: request.toolChoice }),
+    onPayload: (payload) => {
+      if (isRecord(payload)) {
+        const limit = payload['max_output_tokens'] ?? payload['max_tokens'];
+
+        if (typeof limit === 'number') {
+          maxTokens = limit;
+        }
+      }
+    },
+  });
 
   for await (const event of stream) {
     if (event.type === 'text_delta') {
@@ -109,7 +120,7 @@ export async function* streamModelAnswer(
     return;
   }
 
-  yield toProviderEvent(message, {
+  const result = toProviderEvent(message, {
     model: profile.model,
     cacheLifetime: profile.cacheLifetime,
     isAborted: signal.aborted,
@@ -117,6 +128,12 @@ export async function* streamModelAnswer(
     errorResponse: errorResponses.at(-1) ?? null,
     sendIssue: refusal.sendIssue,
   });
+
+  yield result.kind === 'answer' &&
+  maxTokens !== undefined &&
+  (request.toolChoice === 'none' || result.stop === 'output_cap')
+    ? { ...result, maxTokens }
+    : result;
 }
 
 interface Recorded {

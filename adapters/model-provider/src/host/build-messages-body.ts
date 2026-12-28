@@ -112,6 +112,7 @@ export function buildMessagesBody(lifetime: ProviderProfile['cacheLifetime']) {
     stream: z.literal(true),
     system: z.array(text).optional(),
     tools: z.array(tool).optional(),
+    tool_choice: z.strictObject({ type: z.literal('none') }).optional(),
     thinking: thinkingMode.optional(),
     output_config: outputConfig.optional(),
 

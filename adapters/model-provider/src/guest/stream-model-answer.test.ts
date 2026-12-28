@@ -109,6 +109,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
 
   return {
     scripted,
+    request,
     abort,
     messagesProfile,
     responsesProfile,
@@ -117,6 +118,69 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     pictured,
   };
 }
+
+test('it keeps tools but forbids calls when summarizing on both APIs', async () => {
+  const ctx = setupTest([
+    buildMessagesStream({
+      blocks: [{ type: 'text', text: 'Sow in spring.' }],
+      stopReason: 'end_turn',
+    }),
+    buildResponsesStream({
+      items: [],
+      status: 'incomplete',
+      incompleteReason: 'max_output_tokens',
+    }),
+  ]);
+
+  const request = { ...ctx.request, toolChoice: 'none' as const };
+
+  await ctx.readRequestEvents(ctx.messagesProfile({ kind: 'api_key' }), request);
+
+  const events = await ctx.readRequestEvents(
+    {
+      ...ctx.responsesProfile({ kind: 'chatgpt_plan', accountID: 'garden', planType: 'plus' }),
+      model: 'gpt-6.3-astra',
+    },
+    {
+      ...request,
+      messages: [
+        ...request.messages,
+        {
+          role: 'assistant',
+          content: [{ type: 'text', text: 'Spring.' }],
+          source: {
+            provider: 'openai-codex',
+            api: 'openai-codex-responses',
+            model: 'gpt-6.3-astra',
+          },
+          contextTokens: 260_000,
+        },
+        { role: 'user', text: 'Sum up.' },
+      ],
+    },
+  );
+
+  const bodies = ctx.scripted.requests.map((sent): unknown => JSON.parse(sent.body));
+  const tool = expect.objectContaining({ name: 'notes_write' });
+
+  expect(bodies[0]).toMatchObject({
+    tool_choice: { type: 'none' },
+    tools: expect.arrayContaining([tool]),
+  });
+
+  expect(bodies[1]).toMatchObject({
+    tool_choice: 'none',
+    input: expect.arrayContaining([
+      expect.objectContaining({
+        type: 'additional_tools',
+        tools: [tool],
+      }),
+    ]),
+    max_output_tokens: 7902,
+  });
+
+  expect(events.at(-1)).toMatchObject({ kind: 'answer', stop: 'output_cap', maxTokens: 7902 });
+});
 
 test('it streams a Messages answer as text deltas, then the answer with the reported usage', async () => {
   const ctx = setupTest([
@@ -582,6 +646,7 @@ test.each([
       source: { provider: 'anthropic', api: 'anthropic-messages', model: 'claude-haiku-5-5' },
     },
     stop: row.stop,
+    ...(row.stop === 'output_cap' ? { maxTokens: 128_000 } : {}),
     usage: { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 },
   });
 });

@@ -15,6 +15,7 @@ function setupTest(hasContext = false) {
     settings: {
       contextWindow: 1000,
       compactionThreshold: 0.8,
+      compactionFailureLimit: 3,
       unansweredLimit: 2,
       retryDelayMs: 1000,
       maxRetryDelayMs: 1500,
@@ -1144,6 +1145,28 @@ test.each([
     ]);
   },
 );
+
+test('it rebuilds after the configured number of failed summaries across turns', () => {
+  const ctx = setupTest();
+  const failed = ctx.failed('r-1', 'unknown', 'compaction');
+  const first = [ctx.input(), ctx.compacting('r-1'), failed, ctx.turnEnded()];
+  const next = [ctx.input(), ctx.compacting('r-2'), ctx.failed('r-2', 'unknown', 'compaction')];
+  const facts = { ...ctx.facts, settings: { ...ctx.facts.settings, compactionFailureLimit: 2 } };
+
+  expect(pickStep(ctx.build(...first, ...next), facts)).toStrictEqual({
+    kind: 'renew',
+    turnID: 't-1',
+    reason: 'compaction-failed',
+  });
+
+  const rebuilt = ctx.build(...first, ctx.renewed('model'), ...next);
+
+  expect(pickStep(rebuilt, facts)).toStrictEqual({
+    kind: 'request',
+    turnID: 't-1',
+    cutBy: null,
+  });
+});
 
 test('it asks for the summary again after a refused key, and counts no try', () => {
   const ctx = setupTest();

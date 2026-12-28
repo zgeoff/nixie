@@ -119,6 +119,7 @@ function parseBody(value: unknown): ModelRequest | null {
   }
 
   const cacheKey = value['cacheKey'];
+  const toolChoice = value['toolChoice'];
   const system = value['system'];
   const maxTokens = value['maxTokens'];
   const messageItems: readonly unknown[] = value['messages'];
@@ -127,6 +128,7 @@ function parseBody(value: unknown): ModelRequest | null {
 
   if (
     typeof cacheKey !== 'string' ||
+    (toolChoice !== undefined && toolChoice !== 'none') ||
     typeof system !== 'string' ||
     tools === null ||
     !messages.every((message) => message !== null) ||
@@ -137,6 +139,7 @@ function parseBody(value: unknown): ModelRequest | null {
 
   return {
     cacheKey,
+    ...(toolChoice === undefined ? {} : { toolChoice }),
     system,
     tools,
     messages,
@@ -189,7 +192,14 @@ function parseMessage(value: unknown): ModelMessage | null {
   }
 
   if (value['role'] === 'assistant') {
-    return parseAnswerMessage(value);
+    const message = parseAnswerMessage(value);
+    const contextTokens = value['contextTokens'];
+
+    if (message === null || contextTokens === undefined) {
+      return message;
+    }
+
+    return isRequestNumber(contextTokens) ? { ...message, contextTokens } : null;
   }
 
   const toolUseID = value['toolUseID'];

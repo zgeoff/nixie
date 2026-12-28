@@ -552,9 +552,9 @@ test('it fails the turn once when the request for a summary is too large', async
     provider: { ...scripted.provider, maxRequestBytes: 6000 },
   });
 
-  await ctx.say('What grows in bed 3?');
+  await ctx.say('What grows in bed 3? '.repeat(180));
   await ctx.settle();
-  await ctx.say('And in bed 4? '.repeat(500));
+  await ctx.say('And in bed 4?');
   await ctx.settle();
 
   const purposes = await ctx.readPurposes();
@@ -714,6 +714,63 @@ test('it ends a request that a restart cut, tells the feature when it began, and
   });
 });
 
+test('it resumes on recent messages and explains the failed summary without running its tool', async () => {
+  const ctx = await setupTest({
+    contextWindow: 1000,
+    loop: { compactionFailureLimit: 1 },
+    tools: [buildNoteTool()],
+  });
+
+  ctx.script(
+    {
+      text: 'Plant in March.',
+      usage: { inputTokens: 900, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    },
+    { toolUses: [{ name: 'notes_write', input: {} }] },
+    { text: 'Try April.' },
+  );
+
+  await ctx.say('When should I sow?');
+  await ctx.settle();
+  await ctx.say('And outdoors?');
+  await ctx.settle();
+
+  const renewals = await ctx.readRenewals();
+  const log = await ctx.readLog();
+
+  const retried = ctx.requests.at(-1);
+
+  expect(renewals).toStrictEqual(['compaction-failed']);
+  expect(ctx.uses).toHaveLength(0);
+
+  expect(retried?.messages[0]).toMatchObject({
+    text: expect.stringContaining('You requested a tool'),
+  });
+
+  expect(retried?.messages.at(-1)).toMatchObject({
+    text: expect.stringContaining('And outdoors?'),
+  });
+
+  expect(log.at(-1)).toBe('turn finished');
+});
+
+test('it rebuilds once for an empty capped answer, then reports a second cut', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ stop: 'output_cap', text: '' }, { stop: 'output_cap', text: '' });
+
+  await ctx.say('Where are the bulbs?');
+  await ctx.settle();
+
+  const renewals = await ctx.readRenewals();
+  const purposes = await ctx.readPurposes();
+  const log = await ctx.readLog();
+
+  expect(renewals).toStrictEqual(['output-cap']);
+  expect(purposes).toStrictEqual(['turn', 'turn']);
+  expect(log).toStrictEqual([expect.stringContaining('The model reached its output limit')]);
+});
+
 test('it carries the previous summary into the next compaction', async () => {
   const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
 
@@ -733,6 +790,22 @@ test('it carries the previous summary into the next compaction', async () => {
   await ctx.settle();
   await ctx.say('Thanks.');
   await ctx.settle();
+
+  const [, first] = ctx.requests;
+
+  expect(first?.toolChoice).toBe('none');
+
+  expect(first?.messages).not.toContainEqual(
+    expect.objectContaining({ text: expect.stringContaining('When does the library close?') }),
+  );
+
+  expect(first?.messages).toContainEqual(
+    expect.objectContaining({ role: 'assistant', contextTokens: 890 }),
+  );
+
+  expect(ctx.requests[2]?.messages).toContainEqual(
+    expect.objectContaining({ text: expect.stringContaining('When does the library close?') }),
+  );
 
   expect(ctx.requests[3]?.messages[0]).toStrictEqual({
     role: 'user',

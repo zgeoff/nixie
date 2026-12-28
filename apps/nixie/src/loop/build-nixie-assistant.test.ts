@@ -2253,7 +2253,7 @@ test('it shows the ID of your message in the request for a summary, and opens th
   const opened = await ctx.callTool('log_read', { messageID: shortID });
 
   expect({ shown: shortIDs.length, asked: messages.at(-1), opened }).toStrictEqual({
-    shown: 2,
+    shown: 1,
     asked: {
       role: 'user',
       text: expect.stringContaining(

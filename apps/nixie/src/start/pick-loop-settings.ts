@@ -25,6 +25,7 @@ export function pickLoopSettings(settings: NixieEnvSettings): PickedLoop {
     kind: 'picked',
     loop: toExactOptional({
       compactionThreshold,
+      compactionFailureLimit: settings.NIXIE_COMPACTION_FAILURE_LIMIT,
       headsUp,
       summaryTokens: settings.NIXIE_COMPACTION_SUMMARY_TOKENS,
       recentTokens: settings.NIXIE_COMPACTION_RECENT_TOKENS,
