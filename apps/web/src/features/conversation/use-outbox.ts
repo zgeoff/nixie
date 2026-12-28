@@ -8,6 +8,8 @@ import type { ComposedMessage, Draft } from './composer/types.ts';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
 
 export interface Outbox {
+  readonly isShown: { current: boolean };
+
   // the messages of the conversation that nixie may not have
   readonly entries: readonly UnsentEntry[];
 
@@ -16,7 +18,7 @@ export interface Outbox {
   readonly add: (message: ComposedMessage) => void;
   readonly send: (clientActionID: string) => void;
   readonly discard: (clientActionID: string) => void;
-  readonly lookAgain: () => void;
+  readonly lookAgain: (messageID: string) => void;
 
   // the words and the files in the composer that you have not sent yet
   readonly draft: Draft;
@@ -32,29 +34,43 @@ export function useOutbox(): Outbox {
   const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
   const entries = unsent.entries.filter((entry) => entry.message.about === null);
   const latest = useRef(entries);
+  const isShown = useRef(false);
 
   latest.current = entries;
 
   // A turn that ended while the stream was away leaves no word of its end. The stream tells of a turn
   // that still runs right after it opens, so no earlier send waits on its own.
-  useEffect(
-    () =>
-      feed.subscribe((event) => {
-        if (
-          event.kind === 'opened' ||
-          (event.kind === 'preview' &&
-            event.preview.threadID === CONVERSATION_THREAD_ID &&
-            event.preview.kind === 'turn-ended')
-        ) {
-          const gone = latest.current.filter(
-            (entry) => entry.state === 'sending' || entry.state === 'sent',
-          );
+  useEffect(() => {
+    const turns = new Map<string, readonly string[]>();
 
-          setPassed(new Set(gone.map((entry) => entry.message.clientActionID)));
+    const collectPosts = () =>
+      latest.current
+        .filter((entry) => entry.state === 'sending' || entry.state === 'sent')
+        .map((entry) => entry.message.clientActionID);
+
+    return feed.subscribe((event) => {
+      if (event.kind === 'opened') {
+        turns.clear();
+
+        setPassed(new Set(collectPosts()));
+      } else if (event.kind === 'preview' && event.preview.threadID === CONVERSATION_THREAD_ID) {
+        const preview = event.preview;
+
+        if (preview.kind === 'turn-started') {
+          turns.set(preview.turnID, collectPosts());
+        } else if (preview.kind === 'turn-ended') {
+          const posts = collectPosts();
+          const answered = turns.get(preview.turnID) ?? (isShown.current ? [] : posts);
+
+          turns.delete(preview.turnID);
+
+          setPassed(
+            (current) => new Set(posts.filter((id) => current.has(id) || answered.includes(id))),
+          );
         }
-      }),
-    [feed],
-  );
+      }
+    });
+  }, [feed]);
 
   const newest = entries.findLast(
     (entry) =>
@@ -64,6 +80,7 @@ export function useOutbox(): Outbox {
   );
 
   return {
+    isShown,
     entries,
     sentMessageID: newest === undefined ? null : pickPostedMessageID(newest),
     draft,

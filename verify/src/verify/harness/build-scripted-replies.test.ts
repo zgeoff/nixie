@@ -756,7 +756,7 @@ test('it asks about an explicit recording without a message', () => {
   });
 });
 
-test('it searches for the listening tool, then asks about the last recording the user sent', () => {
+test('it searches for the listening tool, then asks about the latest recording sent with a picture', () => {
   const replies = buildScriptedReplies(
     { text: 'A tap drips.', askRecording: { question: 'What drips?', from: '0:05', to: '0:12' } },
     { nowMs: () => 0 },
@@ -774,7 +774,15 @@ test('it searches for the listening tool, then asks about the last recording the
         content: [
           {
             type: 'text',
-            text: '<owner-message from="Robin" sent="noon">\n<dropped-audio id="b-1" n="1" file="fle_c3d4" duration="0:12"/>\n<dropped-image id="b-2" n="1" file="fle_pic"/>\n</owner-message>',
+            text: '<owner-message from="Robin" sent="noon">\n<dropped-image id="b-1" n="1" file="fle_pic"/>',
+          },
+          {
+            type: 'image',
+            source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' },
+          },
+          {
+            type: 'text',
+            text: '\n<dropped-audio id="b-2" n="1" file="fle_c3d4" duration="0:12"/>\n</owner-message>',
           },
         ],
       },

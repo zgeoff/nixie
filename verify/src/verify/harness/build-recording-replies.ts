@@ -32,20 +32,18 @@ function getLastFileID(body: ScriptedBody): string {
       continue;
     }
 
-    const blocks =
+    const text =
       typeof message.content === 'string'
-        ? [{ type: 'text', text: message.content }]
-        : (z.array(z.unknown()).safeParse(message.content).data ?? []);
+        ? message.content
+        : (z.array(z.unknown()).safeParse(message.content).data ?? [])
+            .map((block) => textBlock.safeParse(block).data?.text ?? '')
+            .join('');
 
-    for (const block of blocks) {
-      const text = textBlock.safeParse(block).data?.text ?? '';
-
-      for (const owner of text.matchAll(/^<owner-message [^\n]*>\n.*?^<\/owner-message>/gmsu)) {
-        for (const marker of owner[0].matchAll(
-          /^<dropped-audio [^\n]*? file="(?<fileID>fle_\w+)"/gmu,
-        )) {
-          fileID = marker.groups?.['fileID'];
-        }
+    for (const owner of text.matchAll(/^<owner-message [^\n]*>\n.*?^<\/owner-message>/gmsu)) {
+      for (const marker of owner[0].matchAll(
+        /^<dropped-audio [^\n]*? file="(?<fileID>fle_\w+)"/gmu,
+      )) {
+        fileID = marker.groups?.['fileID'];
       }
     }
   }

@@ -58,7 +58,8 @@ const DESCRIPTION = [
 export function buildCreateTask(
   parts: TaskParts,
 ): Operation<TasksScope, CreateTaskInput, CreateTaskOutput, z.infer<typeof createRefusal>> {
-  // Each redraw checks impact on the same parsed input first. Only that check sees the starter.
+  // The card has no action context to identify the starter. The kernel checks impact on the
+  // same parsed input object before drawing it, even on redraw and after an edit.
   const definitions = new WeakMap<CreateTaskInput, WholeDefinition | null>();
 
   return {

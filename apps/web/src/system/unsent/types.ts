@@ -142,8 +142,8 @@ export interface UnsentSender {
   // Tries every message that waits to try again, now.
   readonly wake: () => void;
 
-  // Asks nixie again about each message, after something was forgotten.
-  readonly lookAgain: () => void;
+  // Pass the forgotten message ID, null for an erased action, or no argument on reconnect.
+  readonly lookAgain: (messageID?: string | null) => void;
 
   // Asks nixie again about each message that waits for your approval, after an action ended.
   readonly lookAtAsked: () => void;

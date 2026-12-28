@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import { runWithinLimit } from '../act/run-within-limit.ts';
 import type { NixieClient } from '../types.ts';
+import { pickField } from '../utils/pick-field.ts';
 import type { MessageSend } from './build-message-send.ts';
 import { buildRenamedMessage } from './build-renamed-message.ts';
 import { buildWrittenMessage } from './build-written-message.ts';
@@ -49,6 +50,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   // the messages nixie has not begun to post, because this page wrote them or nixie said so
   const looked = new Set<string>();
   const sending = new Set<string>();
+  const forgotten = new Set<unknown>();
 
   let posted: UnsentEntry[] = [];
 
@@ -69,23 +71,6 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
   const pickView = () => ({ sessionID: options.sessionID, nowMs: nixie.now(), looked });
 
-  // A message on this page that another tab posted stays as sent until the page reads it. A page off
-  // screen reads it before you come back, and keeps no copy.
-  const keepPosted = (): void => {
-    if (!nixie.page.isShown()) {
-      return;
-    }
-
-    for (const entry of state.entries) {
-      const clientActionID = entry.message.clientActionID;
-      const post = entry.state === 'sent' ? null : store.readPost(clientActionID);
-
-      if (post !== null && findMessage(clientActionID) === undefined) {
-        addPosted(entry.message, post);
-      }
-    }
-  };
-
   const addPosted = (message: UnsentMessage, post: UnsentPost): void => {
     if (posted.every((entry) => entry.message.clientActionID !== message.clientActionID)) {
       posted.push({ message, state: 'sent', isFromOtherSession: false, isStored: true, ...post });
@@ -94,12 +79,23 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     }
   };
 
-  const refresh = (mayHaveForgotten = false): void => {
-    keepPosted();
+  const refresh = (reopened = false): void => {
+    if (nixie.page.isShown()) {
+      for (const entry of state.entries) {
+        const id = entry.message.clientActionID;
+        const post = entry.state === 'sent' ? null : store.readPost(id);
 
-    if (mayHaveForgotten) {
-      posted = posted.filter((entry) => entry.message.about !== null);
+        if (post !== null && findMessage(id) === undefined) {
+          addPosted(entry.message, post);
+        }
+      }
     }
+
+    posted = posted.filter(
+      (entry) =>
+        entry.message.about !== null ||
+        (!reopened && !forgotten.has(pickField(entry.value, 'messageID'))),
+    );
 
     const waiting = store.list().map((message) => ({
       message,
@@ -109,6 +105,10 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       isFromOtherSession: message.sessionID !== options.sessionID,
       isStored: store.isStored(message.clientActionID),
     }));
+
+    if (waiting.length === 0) {
+      forgotten.clear();
+    }
 
     state.entries = [...waiting, ...posted];
 
@@ -130,20 +130,16 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   const settlePost = (message: UnsentMessage, post: UnsentPost): void => {
     void removeFiles(message);
 
-    if (storage.read(SIGNED_OUT_KEY) === options.sessionID) {
+    if (
+      storage.read(SIGNED_OUT_KEY) === options.sessionID ||
+      (message.about === null && forgotten.has(pickField(post.value, 'messageID')))
+    ) {
       store.remove(message.clientActionID);
+    } else if (findMessage(message.clientActionID) !== undefined) {
+      addPosted(message, post);
 
-      return;
+      store.settle(message.clientActionID, post);
     }
-
-    // you discarded it while the answer was on its way
-    if (findMessage(message.clientActionID) === undefined) {
-      return;
-    }
-
-    addPosted(message, post);
-
-    store.settle(message.clientActionID, post);
   };
 
   const removeMessage = (message: UnsentMessage): void => {
@@ -166,9 +162,6 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     }
   };
 
-  const findSend = (message: UnsentMessage): MessageSend | undefined =>
-    options.sends.find((send) => send.operation === message.operation);
-
   const endSession = (): void => {
     state.isOpen = false;
 
@@ -190,18 +183,16 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
     if (current.sessionID !== options.sessionID) {
       endSession();
-
-      return;
-    }
-
-    if (found === null) {
+    } else if (found === 'forgotten') {
+      removeMessage(message);
+    } else if (found === null) {
       looked.add(message.clientActionID);
     } else if (asksSoFar === state.asks) {
       // otherwise it may be forgotten since, and the round asks again
-      settlePost(message, { value: found.value, isEarlier: true });
-    }
+      const isEarlier = !sending.has(message.clientActionID);
 
-    refresh();
+      settlePost(message, { value: found.value, isEarlier });
+    }
   };
 
   const uploadNext = async (message: UnsentMessage): Promise<void> => {
@@ -260,6 +251,8 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
     if (message.about !== null || looked.has(message.clientActionID)) {
       settlePost(message, { value, isEarlier: false });
+    } else {
+      await lookUp(message, send);
     }
   };
 
@@ -281,15 +274,6 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     store.remove(message.clientActionID);
   };
 
-  const settleLook = (message: UnsentMessage, error: unknown): void => {
-    // the message already waits for you, so an answer that never came leaves it as it was
-    looked.add(message.clientActionID);
-
-    if (pickSendOutcome(error).status !== 'unanswered') {
-      settleFailure(message, error);
-    }
-  };
-
   const settleFailure = (message: UnsentMessage, error: unknown): void => {
     if (isFileGone(error) && message.files.length > 0 && !message.hasUploadedAgain) {
       rename(message, { hasUploadedAgain: true });
@@ -306,9 +290,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
         update(message, { failures, retryAtMs: nixie.now() + pickRetryDelay(failures) });
       })
-      .with({ status: 'forgotten' }, () => {
-        removeMessage(message);
-      })
+      .with({ status: 'forgotten' }, () => removeMessage(message))
       .with({ status: 'signed-out' }, endSession)
       .with({ status: 'unknown' }, (unknown) => {
         refuse(message, { kind: 'maybe-sent', reason: unknown.reason });
@@ -321,7 +303,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
   const runStep = async (step: Step): Promise<void> => {
     const message = step.message;
-    const send = findSend(message);
+    const send = options.sends.find((candidate) => candidate.operation === message.operation);
 
     if (send === undefined) {
       // nothing can ask about it, so the round goes on without it
@@ -350,10 +332,12 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         .with('post', () => post(message, send))
         .exhaustive();
     } catch (error) {
-      if (message.refusal === null) {
+      if (message.refusal !== null) {
+        looked.add(message.clientActionID);
+      }
+
+      if (message.refusal === null || pickSendOutcome(error).status !== 'unanswered') {
         settleFailure(message, error);
-      } else {
-        settleLook(message, error);
       }
     } finally {
       sending.delete(message.clientActionID);
@@ -561,7 +545,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     subscribe: (onChange) => {
       listeners.add(onChange);
 
-      return () => void listeners.delete(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
     },
     add,
     send,
@@ -587,12 +573,20 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
       runAll();
     },
-    lookAgain: () => {
+    lookAgain: (messageID) => {
       state.asks += 1;
 
-      looked.clear();
+      if (typeof messageID === 'string') {
+        forgotten.add(messageID);
+      }
 
-      refresh(true);
+      for (const id of looked) {
+        if (typeof messageID !== 'string' || !sending.has(id)) {
+          looked.delete(id);
+        }
+      }
+
+      refresh(messageID === undefined);
       runAll();
     },
     start: () => {
