@@ -598,3 +598,23 @@ test.each([
 
   expect(pickModelSettings(settings)).toMatchObject({ settings: { computerImage: row.read } });
 });
+
+test.each(['', 'https://model.test/v1'])(
+  'it directs ChatGPT plan users to Models with base URL %p',
+  (baseURL) => {
+    const ctx = setupTest();
+
+    const settings = readNixieSettings({
+      ...ctx.full,
+      NIXIE_MODEL_API: 'openai-responses',
+      NIXIE_MODEL_CREDENTIAL: 'chatgpt_plan',
+      NIXIE_MODEL_BASE_URL: baseURL,
+    }).settings;
+
+    expect(pickModelSettings(settings)).toStrictEqual({
+      kind: 'invalid',
+      issue:
+        'NIXIE_MODEL_CREDENTIAL cannot configure a ChatGPT plan. Unset NIXIE_MODEL_API and press "Connect" beside "ChatGPT plan" on the "Models" page to sign in.',
+    });
+  },
+);

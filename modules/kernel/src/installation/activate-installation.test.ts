@@ -85,7 +85,7 @@ test('#activateInstallation refuses while a declared role has no actor, and leav
     activated: {
       kind: 'refused',
       reason: 'actors',
-      detail: 'stage an actor for the role sign-in before activating',
+      detail: 'the installation has no actor for the role sign-in',
     },
     state: 'staged',
   });

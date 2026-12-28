@@ -11,6 +11,11 @@ async function setupTest() {
 
   return {
     server,
+    request: async (path: string, method: string) => {
+      const answer = await fetch(new URL(path, server.origin), { method, tls: { ca: tls.cert } });
+
+      return { status: answer.status, text: await answer.text() };
+    },
     listTools: async () => {
       const answer = await fetch(server.url, {
         method: 'POST',
@@ -50,4 +55,18 @@ test('it lists other tools once they changed, also from off', async () => {
   const listed = await ctx.listTools();
 
   expect(listed).toStrictEqual({ status: 200, text: expect.stringContaining('open_vents') });
+});
+
+test.each([
+  ['GET', '/.well-known/oauth-protected-resource/mcp'],
+  ['GET', '/.well-known/oauth-authorization-server'],
+  ['POST', '/token'],
+] as const)('it refuses %s %s while off', async (method, path) => {
+  const ctx = await setupTest();
+
+  ctx.server.update('off');
+
+  const answer = await ctx.request(path, method);
+
+  expect(answer).toStrictEqual({ status: 503, text: 'closed' });
 });

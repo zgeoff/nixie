@@ -90,9 +90,7 @@ function defineOpenAIModel(listed: Model<Api>, baseURL: string): Model<Api> {
   return { ...listed, baseUrl: baseURL };
 }
 
-// A credential store that holds the stand-in token, which never expires so the package never
-// refreshes it, and a send that delivers each request the way the model gateway's plan route takes
-// it. The package sets no service tier unless asked, and sends store: false.
+// The provider package would try to refresh an expired stand-in token.
 async function createChatGPTRoute(
   baseURL: string,
   login: PlanLogin,

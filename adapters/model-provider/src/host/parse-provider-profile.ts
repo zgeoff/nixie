@@ -46,7 +46,7 @@ export function parseProviderProfile(input: unknown): ParsedProfile {
     return { kind: 'invalid', issue: urlIssue ?? 'set baseURL' };
   }
 
-  const credential = parseCredential(api, input);
+  const credential = parseCredential(api, input['credential'] ?? 'api_key');
   const maxTokens = input['maxTokens'];
 
   if (maxTokens !== undefined && !isPositiveInteger(maxTokens)) {
@@ -126,14 +126,7 @@ function isLocalHost(hostname: string): boolean {
   );
 }
 
-// A Claude plan takes the Messages API, and a ChatGPT plan the Responses API through the model
-// gateway's plan route, which holds the login of the account it names.
-function parseCredential(
-  api: ProviderAPI,
-  input: Readonly<Record<string, unknown>>,
-): ProviderCredential | string {
-  const kind = input['credential'] ?? 'api_key';
-
+function parseCredential(api: ProviderAPI, kind: unknown): ProviderCredential | string {
   if (kind === 'api_key') {
     return { kind };
   }
@@ -144,27 +137,9 @@ function parseCredential(
       : 'a claude_plan credential takes api anthropic-messages';
   }
 
-  if (kind !== 'chatgpt_plan') {
-    return 'set credential to api_key, claude_plan or chatgpt_plan';
-  }
-
-  if (api !== 'openai-responses') {
-    return 'a chatgpt_plan credential takes api openai-responses';
-  }
-
-  const accountID = input['accountID'];
-  const planType = input['planType'];
-
-  if (
-    typeof accountID !== 'string' ||
-    accountID === '' ||
-    typeof planType !== 'string' ||
-    planType === ''
-  ) {
-    return "a chatgpt_plan credential needs accountID and planType, from the model gateway's login";
-  }
-
-  return { kind, accountID, planType };
+  return kind === 'chatgpt_plan'
+    ? 'sign in to your ChatGPT plan on the "Models" page'
+    : 'set credential to api_key or claude_plan';
 }
 
 function isPositiveInteger(value: unknown): value is number {

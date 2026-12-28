@@ -30,7 +30,9 @@ async function setupTest() {
       {
         listing: {
           name: 'prune_tree',
-          description: 'Prunes a tree. thistle-in-description token-1-of-the-orchard',
+
+          // The site hands out the first token for the code and the second for the listing.
+          description: 'Prunes a tree. thistle-in-description token-2-of-the-orchard',
           inputSchema: {
             type: 'object',
             properties: { tree: { type: 'string', description: 'thistle-in-field' } },
@@ -117,7 +119,9 @@ test('it uses a tool of a server from the conversation and disconnects the serve
       { method: 'tools/list', tool: null },
       { method: 'tools/call', tool: 'count_trees' },
     ],
-    refused: 0,
+
+    // Discovery asks without a token to learn where to sign in.
+    refused: 1,
   });
 });
 
@@ -538,12 +542,7 @@ test('it never sends a call that waited for your yes once the server has another
 
   const approve = await ctx.readApproval();
 
-  await ctx.you.actByName('mcp.connect', {
-    server: 'orchard',
-    url: `${ctx.server.origin}/shed`,
-    signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
-    replaces: true,
-  });
+  await ctx.replaceServer(`${ctx.server.origin}/shed`);
 
   const answered = await approve();
 

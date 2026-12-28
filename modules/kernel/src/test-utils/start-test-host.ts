@@ -1,5 +1,4 @@
 import { onTestFinished } from 'bun:test';
-import { openLocalKeyRing } from '@heynixie/events';
 import type { Store } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { TestStore } from '@heynixie/storage/test-utils';
@@ -51,6 +50,7 @@ import { listAllReach } from './list-all-reach.ts';
 import { makeRunWorker } from './make-run-worker.ts';
 import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
+import { openTestKeyRing } from './open-test-key-ring.ts';
 import { readOpenedLog } from './read-opened-log.ts';
 import type { OpenedEvent } from './read-opened-log.ts';
 import { testKernelContexts } from './test-kernel-contexts.ts';
@@ -261,7 +261,6 @@ interface SharedParts {
 }
 
 const OWNER: TestActor = { id: 'owner', label: 'Owner' };
-const TEST_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 1);
 
 async function startOnStore<
   const Features extends readonly Feature[],
@@ -317,7 +316,7 @@ async function startOnStore<
   };
 
   const opening: Opening = {
-    keyRing: openLocalKeyRing(TEST_ROOT_KEY),
+    keyRing: openTestKeyRing(),
     clock: crashSwitch.clock,
     ids: shared.ids,
     roles: Object.fromEntries(actors.map((actor) => [actor.role ?? actor.id, actor.label])),

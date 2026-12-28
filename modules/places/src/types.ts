@@ -41,7 +41,7 @@ export type ParsedPlace =
 export type PlaceAddedBy = 'you' | 'card' | 'proposal';
 
 // One of your own places, such as an address of a mailbox you connected.
-export interface OwnPlace {
+interface OwnPlace {
   readonly place: string;
 
   // the seq of the event that made it yours

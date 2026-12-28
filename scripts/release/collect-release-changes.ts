@@ -17,15 +17,11 @@ export interface ReleaseChanges {
 }
 
 // What a release changes for a deployment: the migrations that its first start runs, and the settings
-// that came and went. The first release of this line changes nothing, because every store is new.
+// that came and went.
 export function collectReleaseChanges(
   now: ReleaseFiles,
-  last: (ReleaseFiles & { readonly tag: string }) | null,
+  last: ReleaseFiles & { readonly tag: string },
 ): ReleaseChanges {
-  if (last === null) {
-    return { since: null, migrations: [], addedSettings: [], removedSettings: [] };
-  }
-
   const ran = new Set(listLines(last.revisions));
 
   const settings = listSettings(now.configSchema);

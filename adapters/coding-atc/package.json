@@ -12,10 +12,10 @@
     "@atcx/client": "catalog:",
     "@atcx/contract": "catalog:",
     "@heynixie/kernel": "workspace:*",
-    "@orpc/server": "catalog:",
     "ts-pattern": "catalog:"
   },
   "devDependencies": {
+    "@orpc/server": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

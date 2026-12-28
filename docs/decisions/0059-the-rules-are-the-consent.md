@@ -24,7 +24,7 @@ The standard distribution configures how nixie handles consent.
   covers the next ten minutes in that browser. Opening a locked secret, removing a passkey and
   changing the automatic lock each take a tap of their own.
 - A deny you write after your answer stops later attempts.
-- Only you can undo a change to a job definition.
+- Only you can undo a change to a task definition.
 - A rule change has no Undo action.
 
 nixie keeps your secrets from outsiders itself. When a secret would reach a place its binding

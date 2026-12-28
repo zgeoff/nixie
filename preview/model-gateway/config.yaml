@@ -3,9 +3,8 @@
 listen: { hostname: 127.0.0.1, port: 8082 }
 store: /data/count.json
 periods: { zone: UTC }
-control: { listen: { port: 8084 }, tokenFile: /data/control-token }
 providers:
-  anthropic: { limits: { day: 2, month: 2, dayCap: 2 } }
+  anthropic: { limits: { day: 2, month: 2 } }
 routes:
   preview:
     provider: anthropic

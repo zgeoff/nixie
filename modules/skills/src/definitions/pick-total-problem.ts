@@ -1,6 +1,6 @@
 import { MAX_TOTAL_BYTES } from './constants.ts';
 
-// The limit on a skill's files, and on the whole skills folder, in all.
+// Count all the files of one skill toward its byte limit.
 export function pickTotalProblem(
   byteLengths: readonly number[],
   maxTotalBytes: number = MAX_TOTAL_BYTES,

@@ -7,11 +7,13 @@
 ## Decision
 
 The backup job counts up from the highest publish number it can read in the restic tags. When the
-job writes both snapshots in one publish, it gives them the same number. By default, nixie requires
-a unique match by publish number when you fetch a numbered pair. If you name an older data snapshot,
-nixie checks whether the keys cover it.
+job writes both snapshots in one publish, it gives them the same number.
 
-See the
+When you fetch a [managed backup](../architecture/platform/backups.md), the job selects the newest
+keys. By default, exactly one data snapshot must match both their publish number and their copy ID.
+If you name an older data snapshot, the job checks that the newest keys cover it.
+
+See the original
 [backup pairing rules](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/platform/backups.md#backup-pairs).
 
 ## Why

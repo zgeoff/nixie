@@ -190,7 +190,7 @@ export type PickedSkills =
     };
 
 // A time of a task's trigger that came late, or that passed and never came.
-export interface PassedStart {
+interface PassedStart {
   readonly dueAtMs: number;
 
   // null: it never came, and reason says why.

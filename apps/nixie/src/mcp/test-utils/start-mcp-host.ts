@@ -1,5 +1,4 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
@@ -9,7 +8,6 @@ import { resolveHostAddresses } from '@heynixie/network';
 import { openTestNetwork } from '@heynixie/network/test-utils';
 import { ruleBodySchema } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -19,8 +17,8 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../../start/test-utils/stop-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
-import { openNewInlineStore } from '../../test-utils/open-new-inline-store.ts';
-import { installWithToolServer } from '../../test-utils/recover/install-with-tool-server.ts';
+import { connectToolServer } from '../../test-utils/recover/connect-tool-server.ts';
+import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { SignInDoor } from './start-sign-in-door.ts';
 
 const offeredSchema = z.object({
@@ -42,25 +40,9 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const store = { dataPath: join(folder, 'nixie.db'), rootKeyPath: join(folder, 'root.key') };
+  const store = await writeInstalledStore(folder);
+
   const origin = server.origin;
-
-  await writeFile(store.rootKeyPath, crypto.getRandomValues(new Uint8Array(32)), { mode: 0o600 });
-
-  await installWithToolServer(
-    store,
-    {
-      name,
-      url: server.url,
-      about: 'Looks after the trees.',
-      clientID: 'nixie-orchard',
-      scopes: ['trees.read'],
-      site: { issuer: origin, authorizeURL: `${origin}/authorize`, tokenURL: `${origin}/token` },
-      refreshToken: 'quince-quince-quince-quince',
-    },
-    { clock: systemClock, log: throwHookFailure, openStore: openNewInlineStore },
-  );
-
   const scripted = buildScriptedProvider([]);
   const lines: string[] = [];
 
@@ -69,6 +51,7 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
       config: { dataPath: store.dataPath, rootKeyPath: store.rootKeyPath, homeZone: 'UTC' },
       deps: {
         clock: systemClock,
+        origin: 'https://nixie.example',
         ids: systemIDs,
         log: (kind, fields) => {
           lines.push(JSON.stringify([kind, fields]));
@@ -115,6 +98,14 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
 
   let nixie = await running;
 
+  const setup = await connectToolServer(nixie, {
+    name,
+    url: server.url,
+    about: 'Looks after the trees.',
+    clientID: 'nixie-orchard',
+    scopes: ['trees.read'],
+  });
+
   const readTurnsEnded = async () => {
     const transcript = await nixie.you.act('agent.transcript', {
       threadID: CONVERSATION_THREAD_ID,
@@ -147,8 +138,26 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
     // The operations whose name starts with the server's, as they are now.
     listTools: () =>
       [...nixie.host.effects().keys()].filter((operation) => operation.startsWith(`${name}.`)),
+    replaceServer: async (url: string) => {
+      const tapped = await setup.tap(nixie, 'mcp.connect');
+
+      return nixie.youOn(setup.sessionID).act(
+        'mcp.connect',
+        {
+          server: name,
+          url,
+          signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
+          replaces: true,
+        },
+        tapped,
+      );
+    },
     writeRule: async (body: RuleBody) => {
-      const written = await nixie.you.act('rules.change', { kind: 'write', body });
+      const tapped = await setup.tap(nixie, 'rules.change');
+
+      const written = await nixie
+        .youOn(setup.sessionID)
+        .act('rules.change', { kind: 'write', body }, tapped);
 
       invariant(written.kind === 'done', `the rule write ended ${JSON.stringify(written)}`);
     },
@@ -211,7 +220,7 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
 
     // Your yes to the one open card as it is drawn now, to press at once or later.
     readApproval: async () => {
-      const you = nixie.you;
+      const you = nixie.youOn(setup.sessionID);
 
       const [question] = await readQuestions();
 
@@ -219,12 +228,18 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
 
       const seen = { id: question.id, version: question.description.version };
 
+      const tapped = await setup.tap(nixie, 'kernel.answer');
+
       return () =>
-        you.act('kernel.answer', {
-          questionID: seen.id,
-          choice: 'approve',
-          seenDescriptionVersion: seen.version,
-        });
+        you.act(
+          'kernel.answer',
+          {
+            questionID: seen.id,
+            choice: 'approve',
+            seenDescriptionVersion: seen.version,
+          },
+          tapped,
+        );
     },
 
     // The rule that the open card offers to allow the call from now on.

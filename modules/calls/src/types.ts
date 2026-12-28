@@ -21,7 +21,7 @@ import type { CALL_MESSAGE_TYPES } from './messages/call-message-types.ts';
 // ---------------------------------------------------------------------------------------------
 // The speech service. Its adapter imports nothing from here: its type fits by shape.
 
-export interface SpeechTool {
+interface SpeechTool {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: JsonObject;

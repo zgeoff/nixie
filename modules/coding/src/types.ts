@@ -55,7 +55,7 @@ export type ServiceReply<Value> =
   // The call may have reached it.
   | { readonly kind: 'unknown'; readonly reason: string };
 
-export interface SessionBrief {
+interface SessionBrief {
   readonly name: string;
 
   // The session's first input, with no words of nixie's own around it.

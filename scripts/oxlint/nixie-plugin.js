@@ -111,32 +111,16 @@ function buildChooseInStart() {
           type: 'object',
           properties: {
             allow: { type: 'array', items: { type: 'string' } },
-            ignore: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  files: { type: 'array', items: { type: 'string' } },
-                  movedBy: { type: 'string' },
-                },
-                required: ['files', 'movedBy'],
-                additionalProperties: false,
-              },
-            },
           },
           additionalProperties: false,
         },
       ],
     },
     create(context) {
-      const options = context.options[0] ?? {};
+      const allow = context.options[0]?.allow ?? [];
       const file = pickRepoPath(context);
-      const ignored = (options.ignore ?? []).flatMap((entry) => entry.files);
 
-      if (
-        isTestCode(context) ||
-        [...(options.allow ?? []), ...ignored].some((place) => holdsPath(place, file))
-      ) {
+      if (isTestCode(context) || allow.some((place) => holdsPath(place, file))) {
         return {};
       }
 

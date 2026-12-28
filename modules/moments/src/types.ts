@@ -13,7 +13,7 @@ import type { VersionsTables } from '@heynixie/versions';
 import type { MOMENT_MESSAGE_TYPES } from './messages/moment-message-types.ts';
 import type { MomentItems } from './state/build-moment-items.ts';
 
-export type SubjectType = `${string}.${string}`;
+type SubjectType = `${string}.${string}`;
 
 export type MomentID = SubjectID<'moments.moment'>;
 
@@ -135,8 +135,8 @@ export interface MomentOwnTables {
     moment_id: string;
     seq: number;
 
-    // Its order at that place: 0 for one with a place of its own. An imported one shares the place of
-    // a message, below 0 before it and above 0 after it.
+    // At the same place in the log, negative positions come before the message and positive ones
+    // come after it. A tool use with its own place has position 0.
     position: number;
     at_ms: number;
     action_id: string | null;

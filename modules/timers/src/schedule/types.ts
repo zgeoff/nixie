@@ -1,7 +1,3 @@
-export type Parsed<T> =
-  | { readonly kind: 'valid'; readonly input: T }
-  | { readonly kind: 'invalid'; readonly issue: string };
-
 type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 
 export type ByDay = Weekday | { readonly day: Weekday; readonly nth?: number };
@@ -37,9 +33,6 @@ export interface RepeatSchedule {
 }
 
 export type Schedule = RepeatSchedule;
-
-// A one-shot at an instant with its offset, or a repeating schedule.
-export type Timing = { readonly at: string } | { readonly schedule: Schedule };
 
 export interface NormalizedSchedule {
   readonly repeat: Repeat;

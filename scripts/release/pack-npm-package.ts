@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, symlink } from 'node:fs/promises';
+import { appendFile, copyFile, mkdir, readdir, symlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { isRecord } from '@zgeoff/std';
 import { $ } from 'bun';
@@ -73,6 +73,12 @@ export async function packNpmPackage(options: PackOptions): Promise<string> {
   }
 
   await writeDeclarations(options.folder, outputPath);
+
+  if (options.folder === 'libs/contract') {
+    const operations = await Bun.file(join(ROOT, 'apps/nixie/web/operations.ts')).text();
+
+    await appendFile(join(buildPath, 'dist/index.d.ts'), `\n${operations}`);
+  }
 
   // npm shows it on the package's page
   await copyFile(join(packagePath, 'README.md'), join(buildPath, 'README.md'));

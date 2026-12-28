@@ -22,7 +22,6 @@ Thumbs.db
 # local credentials
 .env
 .env.*
-!.env.example
 
 # the Compose recipe comes with one, which holds an address and a port and no secret
 !deploy/compose/.env

@@ -1,5 +1,4 @@
 import { readInstallation } from '@heynixie/kernel/test-utils';
-import type { ImportSummary } from '@heynixie/kernel/test-utils';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
@@ -7,7 +6,7 @@ import invariant from 'tiny-invariant';
 export type JourneyStoreOrigin =
   | { readonly kind: 'fresh' }
   | { readonly kind: 'staged' }
-  | { readonly kind: 'imported'; readonly summary: ImportSummary };
+  | { readonly kind: 'imported' };
 
 // Whether the store at dataPath came from a fresh install, an unfinished installation, or an
 // activated import. An imported journey checks this before it starts, so a store that fell back to
@@ -31,7 +30,5 @@ export async function readJourneyStoreOrigin(dataPath: string): Promise<JourneyS
     return { kind: 'staged' };
   }
 
-  return installation.summary === null
-    ? { kind: 'fresh' }
-    : { kind: 'imported', summary: installation.summary };
+  return installation.summary === null ? { kind: 'fresh' } : { kind: 'imported' };
 }

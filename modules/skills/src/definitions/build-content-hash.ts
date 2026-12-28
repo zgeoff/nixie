@@ -1,5 +1,5 @@
-// The hash of a skill folder, which a lock entry and a skill's version hold: SHA-256 over a header
-// and one line per file, in path order, of its path, size and SHA-256.
+// A skill version keeps the SHA-256 of a header and one line per file in path order.
+// Each line holds the path, size and SHA-256 of the file.
 export function buildContentHash(files: ReadonlyMap<string, Uint8Array>): string {
   // The default sort compares UTF-16 code units, so the order never depends on the locale.
   const lines = [...files.keys()].toSorted().map((path) => {

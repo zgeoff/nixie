@@ -18,8 +18,7 @@ export interface SkillCheck {
   readonly problems: readonly SkillsProblem[];
 }
 
-// The checks of a skill's folder. The hash covers the bytes with CRLF line ends turned to LF, so a
-// checkout that rewrote them hashes as the commit does.
+// The same skill keeps its version across systems that use different line endings.
 export function checkSkillFolder(
   name: string,
   folder: SkillFolder,

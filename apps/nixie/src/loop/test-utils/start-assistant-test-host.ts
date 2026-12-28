@@ -6,7 +6,7 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
 import type { CodingService } from '@heynixie/coding';
 import { openLocalKeyRing } from '@heynixie/events';
-import type { Clock, IDSource } from '@heynixie/kernel';
+import type { Clock } from '@heynixie/kernel';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
@@ -75,9 +75,6 @@ export interface AssistantTestHostOptions {
   // the model reads. Each sleep still takes as long as it says. Left out, the clock runs on.
   readonly isClockStill?: true;
 
-  // Where the host draws its IDs. Left out, they are random.
-  readonly ids?: IDSource;
-
   // Whether the store stays in memory, on the test's own thread, for a test of what the model reads
   // that needs no file. Left out, the host opens the store as a real start does.
   readonly isStoreInMemory?: true;
@@ -85,38 +82,28 @@ export interface AssistantTestHostOptions {
   // The open pages that follow the host. Left out, nobody watches.
   readonly live?: NixieHostDeps['live'];
 
-  // The data file of a host that stopped, to carry on from in memory. Left out, the host starts on a
-  // fresh install.
-  readonly storeBytes?: Uint8Array;
-
-  // Takes each cleanup, to run in order, from a host that starts outside a test. Left out, the end
-  // of the test runs them.
-  readonly addCleanup?: (cleanup: () => void | Promise<void>) => void;
-
   // The IANA zone the host reads local times in, until a message carries one. Left out, it is UTC.
   readonly homeZone?: string;
 }
 
 // Copies an installed store into a fresh temp folder and starts the standard distribution on it with
 // a model that answers from the script, for tests that drive the assistant through the real start.
-// The host stops and the folder goes when the test ends, or in the cleanups that addCleanup gets.
+// The host stops and the folder goes when the test ends.
 export async function startAssistantTestHost(
   replies: readonly ScriptedReply[] = [],
   options: AssistantTestHostOptions = {},
 ): Promise<AssistantTestHost> {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-assistant-'));
   const held: HeldHost = { nixie: null };
-  const addCleanup = options.addCleanup ?? onTestFinished;
 
   // Cleanups run in the order they were registered, and the host needs its store and its folder to
   // stop. Each is made outside this function, because Bun keeps them, and a function written here
   // would keep the requests of the whole test.
-  addCleanup(makeStopHost(held));
-  addCleanup(makeRemoveFolder(folder));
+  onTestFinished(makeStopHost(held));
+  onTestFinished(makeRemoveFolder(folder));
 
   // Before the clock starts, so a slow install moves no time the test asked for.
-  const isInMemory = options.isStoreInMemory === true || options.storeBytes !== undefined;
-  const files = isInMemory ? null : await writeInstalledStore(folder);
+  const files = options.isStoreInMemory === true ? null : await writeInstalledStore(folder);
   const scripted = buildScriptedProvider(replies);
   const usedModels: string[] = [];
   const startedAtMs = systemClock.now();
@@ -146,7 +133,7 @@ export async function startAssistantTestHost(
 
   const deps = {
     clock,
-    ids: options.ids ?? systemIDs,
+    ids: systemIDs,
     log: throwHookFailure,
   };
 
@@ -180,7 +167,7 @@ export async function startAssistantTestHost(
 
   const started =
     files === null
-      ? await startInMemory(planOptions, hostDeps, options.storeBytes)
+      ? await startInMemory(planOptions, hostDeps)
       : await startInlineNixie({ ...files, ...planOptions }, hostDeps);
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
@@ -215,13 +202,9 @@ function makeRemoveFolder(folder: string): () => void {
   };
 }
 
-async function startInMemory(
-  options: NixiePlanOptions,
-  deps: NixieHostDeps,
-  storeBytes: Uint8Array | undefined,
-): Promise<OpenedHost> {
+async function startInMemory(options: NixiePlanOptions, deps: NixieHostDeps): Promise<OpenedHost> {
   const installed = await readInstalledStore();
-  const store = await createTestStore([], { bytes: storeBytes ?? installed.data });
+  const store = await createTestStore([], { bytes: installed.data });
 
   return openNixieHost(
     store,

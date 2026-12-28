@@ -14,7 +14,7 @@ type CallName = keyof CodingService;
 
 type Failure = Exclude<ServiceReply<never>, { kind: 'ok' }>;
 
-export interface StandInSession {
+interface StandInSession {
   readonly sessionID: string;
   readonly target: string;
   readonly name: string;
@@ -27,7 +27,7 @@ export interface StandInSession {
 }
 
 // One call as it reached the service.
-export interface StandInCall {
+interface StandInCall {
   readonly call: CallName;
   readonly sessionID?: string;
   readonly text?: string;

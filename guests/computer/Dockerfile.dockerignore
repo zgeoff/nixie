@@ -1,16 +1,18 @@
-# The computer image builds its guest from the tracked sources, so its build context leaves out
-# everything local: dependencies, build output, git data, docs, spikes and scratch folders.
+**
+!package.json
+!bun.lock
+!bunfig.toml
+!modules/*/package.json
+!testing/*/package.json
+!libs/*/package.json
+!adapters/*/package.json
+!apps/*/package.json
+!deploy/pulumi-k8s/package.json
+!verify/package.json
+!adapters/computer-guest/src/**/*.ts
+!libs/computer-wire/src/**/*.ts
+!libs/sandbox/src/**/*.ts
+!libs/wire/src/**/*.ts
+**/*.test.ts
+**/test-utils
 **/node_modules
-**/dist
-**/*.tsbuildinfo
-.git
-.worktrees
-.claude
-.reviews
-.turbo
-.scratch
-**/.env
-**/.env.*
-docs
-research
-e2e

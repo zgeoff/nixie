@@ -25,7 +25,7 @@ export function pickQuietEndMs(facts: QuietFacts): number | null {
 function pickNextMs(time: string, facts: QuietFacts): number | null {
   const fire = pickNextFire(
     'quiet-hours',
-    { schedule: { repeat: { frequency: 'daily', at: [time] }, zone: facts.zone, catchUp: 'skip' } },
+    { repeat: { frequency: 'daily', at: [time] }, zone: facts.zone, catchUp: 'skip' },
     facts.nowMs,
     facts.zone,
   );

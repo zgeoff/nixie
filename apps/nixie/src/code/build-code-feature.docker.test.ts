@@ -286,7 +286,11 @@ test.skipIf(process.env['NIXIE_CODE_IMAGE'] === undefined)(
     const result = await ctx.run.act('code.run', {
       language: 'python',
       program: [
-        'import os, pandas',
+        'import importlib.util, os, pandas, platform, shutil',
+        "assert platform.python_version() == '3.15.3'",
+        "assert importlib.util.find_spec('ensurepip') is None",
+        "assert importlib.util.find_spec('pip') is None",
+        "assert shutil.which('pip3.15') is None",
         "frame = pandas.DataFrame({'crop': ['pea', 'bean'], 'rows': [3, 5]})",
         "frame.to_csv('out/rows.csv', index=False)",
         "print(int(frame['rows'].sum()), os.getuid(), sorted(os.listdir('/sys/class/net')))",

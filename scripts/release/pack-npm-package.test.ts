@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { mkdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
@@ -53,5 +54,54 @@ test('it packs the contract of the API, which needs nothing of the repository', 
     name: '@heynixie/contract',
     version: '1.2.3',
     dependencies: { '@orpc/client': expect.any(String), zod: expect.any(String) },
+  });
+});
+
+test('it checks standard operations in a client installed from the contract tarball', async () => {
+  const tarball = await packNpmPackage({
+    folder: 'libs/contract',
+    version: '1.2.3',
+    outputPath: createTempDir('nixie-pack').path,
+    backupImage: 'ghcr.io/example/nixie-backup:1.2.3',
+  });
+
+  const consumer = createTempDir('nixie-client').path;
+  const modules = join(consumer, 'node_modules');
+  const contract = join(modules, '@heynixie/contract');
+
+  await mkdir(contract, { recursive: true });
+  await $`tar -xzf ${tarball} --strip-components=1 -C ${contract}`;
+
+  const dependencies = join(import.meta.dir, '../../libs/contract/node_modules');
+
+  await symlink(join(dependencies, '@orpc'), join(modules, '@orpc'));
+  await symlink(join(dependencies, 'zod'), join(modules, 'zod'));
+
+  await Bun.write(
+    join(consumer, 'client.mts'),
+    `
+    import { buildNixieClient } from '@heynixie/contract';
+    const nixie = buildNixieClient({ baseURL: 'https://api.example.org', fetch, headers: {} });
+    const listed = await nixie.act('tasks.list', {});
+    if (listed.kind === 'done') {
+      const tasks: readonly { taskID: string }[] = listed.value.tasks;
+    }
+    // @ts-expect-error Unknown operation
+    await nixie.act('tasks.missing', {});
+    // @ts-expect-error Invalid filter
+    await nixie.act('tasks.list', { include: 'closed' });
+    // @ts-expect-error Invalid result field
+    if (listed.kind === 'done') listed.value.missing;
+  `,
+  );
+
+  const result = await $`tsc --noEmit --strict --module nodenext client.mts`
+    .cwd(consumer)
+    .quiet()
+    .nothrow();
+
+  expect({ exitCode: result.exitCode, output: result.text() }).toStrictEqual({
+    exitCode: 0,
+    output: '',
   });
 });

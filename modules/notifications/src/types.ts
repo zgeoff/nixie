@@ -29,7 +29,7 @@ export interface WaitingSource {
 }
 
 export interface Ring {
-  // A path of nixie that names the ring, such as /call?ring=cq4t7w.
+  // A path of nixie that names the ring, such as /calls?ring=cq4t7w.
   readonly link: string;
   readonly endsAtMs: number;
 

@@ -6,7 +6,7 @@ import type { EventLog, KeyRing } from '../types.ts';
 import { buildDerivedSealContext } from './build-derived-seal-context.ts';
 
 // Bytes such as search vectors, sealed under their source event's own key, outside the payload's
-// sealed attachment list, and erased with the event. Not an event: no seq, no projection, no import.
+// sealed attachment list, and erased with the event.
 export function createDerivedAttachments(
   keyRing: KeyRing,
   refuseUnboundKeyRing: (tx: ReadTransaction, action: string) => Promise<void>,

@@ -63,7 +63,7 @@ export type LaterTimes = Readonly<z.output<typeof laterTimesSchema>>;
 const baseSchema = z.int().describe('The version of the rule that you read.');
 
 // A change as the code reads it, which holds exactly the fields that its kind takes.
-export const ruleChangeSchema = z.discriminatedUnion('kind', [
+const ruleChangeSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('write'), body: ruleBodySchema }),
   z.strictObject({
     kind: z.literal('edit'),

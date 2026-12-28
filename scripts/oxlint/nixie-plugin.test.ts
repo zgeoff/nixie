@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { readOxcParser } from '@zgeoff/chex/src/test-layout/read-oxc-parser.ts';
-import { isRecord } from '@zgeoff/std';
 import nixiePlugin from './nixie-plugin.js';
 import { collectRuleReports } from './test-utils/collect-rule-reports.ts';
 
@@ -23,37 +22,21 @@ async function setupTest() {
         source: input.source,
         options: input.options,
       }),
-
-    // Each file that the lint config's choose-in-start ignore list names.
-    readIgnoredFiles: async () => {
-      const text = await Bun.file(join(root, '.oxlintrc.json')).text();
-
-      const config: unknown = Bun.JSONC.parse(text);
-      const overrides = [isRecord(config) ? config['overrides'] : []].flat();
-
-      return overrides.flatMap((override) => {
-        const rules = isRecord(override) ? override['rules'] : undefined;
-        const [, options] = [isRecord(rules) ? rules['nixie/choose-in-start'] : []].flat();
-        const entries = [isRecord(options) ? options['ignore'] : []].flat();
-
-        return entries
-          .flatMap((entry) => (isRecord(entry) ? [entry['files']].flat() : []))
-          .map(String);
-      });
-    },
-    probeFile: (file: string) => Bun.file(join(root, file)).exists(),
   };
 }
 
-test('it names only files that exist in the ignore list of choose-in-start', async () => {
+test('it refuses a model adapter at the former settings path outside start', async () => {
   const ctx = await setupTest();
-  const files = await ctx.readIgnoredFiles();
-  const found = await Promise.all(files.map(async (file) => [file, await ctx.probeFile(file)]));
 
-  expect({
-    isFull: files.length > 0,
-    missing: found.filter(([, exists]) => exists === false),
-  }).toStrictEqual({ isFull: true, missing: [] });
+  const reports = ctx.collectReports('choose-in-start', {
+    file: 'apps/nixie/src/model-guest/pick-model-settings.ts',
+    source: "import { parseProviderProfile } from '@heynixie/model-provider';\n",
+    options: { allow: ['apps/nixie/src/start/'] },
+  });
+
+  expect(reports).toStrictEqual([
+    { messageId: 'chosen', data: { what: 'an adapter (`@heynixie/model-provider`)' } },
+  ]);
 });
 
 test.each([

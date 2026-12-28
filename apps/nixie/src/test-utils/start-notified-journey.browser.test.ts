@@ -142,18 +142,26 @@ test('it shows a ring beside the count on screen, and its tap opens the call', a
 
   await ctx.deliverPush({
     text: 'nixie is calling',
-    link: `${ctx.url}/call?ring=cq4t7w`,
+    link: `${ctx.url}/calls?ring=cq4t7w`,
     isLoud: true,
   });
 
   const notices = await ctx.readNotices();
 
-  await ctx.tapNotice(`${ctx.url}/call?ring=cq4t7w`);
+  await ctx.tapNotice(`${ctx.url}/calls?ring=cq4t7w`);
+
+  await waitFor(async () => {
+    const heading: unknown = await ctx.page.view.evaluate(
+      "document.querySelector('main h1')?.innerText",
+    );
+
+    expect(heading).toBe('Calls');
+  });
 
   const path = await waitFor(async () => {
     const shown: unknown = await ctx.page.view.evaluate('location.pathname + location.search');
 
-    expect(shown).toBe('/call?ring=cq4t7w');
+    expect(shown).toBe('/calls?ring=cq4t7w');
 
     return shown;
   });
@@ -161,8 +169,8 @@ test('it shows a ring beside the count on screen, and its tap opens the call', a
   expect([notices, path]).toStrictEqual([
     JSON.stringify([
       ['nixie has 2 things for you.', false, `${ctx.url}/approvals`],
-      ['nixie is calling', false, `${ctx.url}/call?ring=cq4t7w`],
+      ['nixie is calling', false, `${ctx.url}/calls?ring=cq4t7w`],
     ]),
-    '/call?ring=cq4t7w',
+    '/calls?ring=cq4t7w',
   ]);
 });

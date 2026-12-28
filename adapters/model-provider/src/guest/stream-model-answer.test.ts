@@ -363,7 +363,7 @@ test('it reads a Responses refusal as a refusal stop', async () => {
   expect(events.at(-1)).toMatchObject({ kind: 'answer', stop: 'refusal' });
 });
 
-test("it sends a ChatGPT plan request as plain JSON to the gateway's responses path", async () => {
+test('it sends a ChatGPT plan request as plain JSON to the Responses endpoint', async () => {
   const ctx = setupTest([
     buildResponsesStream({
       items: [{ type: 'message', id: 'msg_1', text: 'Kale.' }],
@@ -1851,7 +1851,7 @@ test.each([
     detail: 'the model API answered 403 (model_not_found)',
   },
   {
-    title: 'a spending limit that a model gateway reached',
+    title: 'a spending limit reported by the model API',
     status: 403,
     body: {
       type: 'error',

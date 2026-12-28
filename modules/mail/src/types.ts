@@ -59,10 +59,7 @@ export interface LinkedText {
 }
 
 // Null when the action comes from no conversation, whose links nobody could open.
-export type TagLinks = WiredPort<
-  [action: Pick<ActionOrigin, 'cause'>, read: LinkedText],
-  string | null
->;
+type TagLinks = WiredPort<[action: Pick<ActionOrigin, 'cause'>, read: LinkedText], string | null>;
 
 // The one way to the mail service, which an adapter for each service implements. A failure that the
 // service explains is a SendRefusedError, which may say how long to stay away.
@@ -95,7 +92,7 @@ export interface Outside {
 }
 
 // The service's own words for a place, which only its adapter reads.
-export type HostCursor = JsonValue;
+type HostCursor = JsonValue;
 
 export interface HostChanges {
   readonly cursor: HostCursor;
