@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.194.1](https://github.com/zgeoff/nixie/compare/v0.194.0...v0.194.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* compare releases against the last shipped commit ([#2893](https://github.com/zgeoff/nixie/issues/2893)) ([36f0e3a](https://github.com/zgeoff/nixie/commit/36f0e3ae06d73262c2001870ab6215e04c7f57c4))
+
 ## [0.194.0](https://github.com/zgeoff/nixie/compare/v0.193.0...v0.194.0) (2026-12-28)
 
 
