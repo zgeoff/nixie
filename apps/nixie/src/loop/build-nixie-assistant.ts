@@ -394,7 +394,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const registry = buildNixieAgents(actors, {
     ownerName,
-    listTools,
+    reach,
+    surfaces,
+    collectOperations,
     memory: remembering.feature,
     lapseDays: (parts.ruleSettings ?? RULE_SETTINGS).lapseDays.action,
   });

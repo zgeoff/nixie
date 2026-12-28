@@ -1,14 +1,20 @@
+import type { AgentSurface } from '@heynixie/agent';
 import { agents } from '@heynixie/agents';
 import type { Feature } from '@heynixie/kernel';
-import type { pickTaskTools } from '@heynixie/tasks';
-import { AGENT_KEPT_OPERATIONS } from '../start/constants.ts';
+import { AGENT_KEPT_OPERATIONS, CONVERSATION_FEATURE, NIXIE_TRIGGERS } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
+import { pickAssistantTools } from './pick-assistant-tools.ts';
 
 interface NixieAgentsNeeds {
   readonly ownerName: string;
 
-  // The tools a task may be given now, which are the most an agent may be given.
-  readonly listTools: () => ReturnType<typeof pickTaskTools>;
+  // What each caller reaches and what is installed, read when the registry asks.
+  readonly reach: {
+    readonly forKind: (kind: string) => readonly string[];
+    readonly listFeatures: () => readonly Feature[];
+  };
+  readonly surfaces: readonly Pick<AgentSurface, 'operations'>[];
+  readonly collectOperations: (features: readonly Feature[]) => Feature['operations'];
 
   // The feature whose operations reach the shared memory.
   readonly memory: Pick<Feature, 'operations'>;
@@ -29,12 +35,19 @@ export function buildNixieAgents(
     ownerName: needs.ownerName,
     originalActor: actors.assistant,
     installedActors: Object.values(actors),
-    listPermitted: () =>
-      needs.listTools().map((tool) => ({
-        operation: tool.operation,
-        toolName: tool.name,
-        covers: tool.covers ?? [],
-      })),
+
+    // The tools the assistant has now are the most an agent may be given.
+    listPermitted: () => {
+      const features = needs.reach.listFeatures();
+
+      return pickAssistantTools({
+        column: needs.reach.forKind(CONVERSATION_FEATURE),
+        triggers: NIXIE_TRIGGERS,
+        operations: needs.collectOperations(features),
+        features,
+        surfaces: needs.surfaces,
+      });
+    },
     keptOperations: AGENT_KEPT_OPERATIONS,
     memoryOperations: Object.keys(needs.memory.operations),
     creationQuestionLimitMs: needs.lapseDays * DAY_MS,

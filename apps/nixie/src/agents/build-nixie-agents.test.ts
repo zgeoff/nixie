@@ -289,6 +289,19 @@ test.each([
   expect(set.kind).toBe(expected);
 });
 
+test('it lets an agent have a tool that the assistant has and no task may be given', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['skills_write'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  const read = await nixie.you.act('agents.read', { agentID: agent.agentID });
+
+  invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+  expect(read.value.tools).toStrictEqual(['skills_write']);
+});
+
 test('it refuses an agent a tool it was not given, though its capability reaches it', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: [] });
