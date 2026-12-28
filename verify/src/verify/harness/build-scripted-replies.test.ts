@@ -843,7 +843,9 @@ test('it keeps every reply of a silent turn for the side thread that it names', 
 
   const check = {
     system: 'You are nixie. Your first message contains the brief.',
-    messages: [{ role: 'user', content: 'Count the herons.' }],
+    messages: [
+      { role: 'user', content: '<owner-message id="msg_a1">\nCount the herons.\n</owner-message>' },
+    ],
   };
 
   expect(
@@ -873,10 +875,51 @@ test('it keeps every reply of a silent turn for the side thread that it names', 
 
 test.each([
   {
-    name: 'the check that the message started',
+    name: 'the check that the user started with the message',
     body: {
       system: 'You are nixie. Your first message contains the brief.',
-      messages: [{ role: 'user', content: [{ type: 'text', text: 'Count the herons.' }] }],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: '<system-message type="status" id="a1">\nA new session.' },
+            {
+              type: 'text',
+              text: '<owner-message id="msg_a1">\nCount the herons.\n</owner-message>',
+            },
+          ],
+        },
+      ],
+    },
+    inThread: true,
+    inConversation: false,
+  },
+  {
+    name: 'the check that the assistant started with the message',
+    body: {
+      system: 'You are nixie. Your first message contains the brief.',
+      messages: [
+        {
+          role: 'user',
+          content:
+            '<system-message type="message" id="a1">\nFrom thread conversation, written in thread b2:\nCount the herons. Start at the weir.\n</system-message id="a1">',
+        },
+      ],
+    },
+    inThread: true,
+    inConversation: false,
+  },
+  {
+    name: 'that check once its context was built again',
+    body: {
+      system: 'You are nixie. Your first message contains the brief.',
+      messages: [
+        {
+          role: 'user',
+          content:
+            '<system-message type="recent-turns" id="c3">\nThese are the recent messages of this thread, oldest first:\n\n<system-message type="message" id="a1">\nFrom thread conversation, written in thread b2:\nCount the herons.\n</system-message id="a1">\n\n[You, 09:00]\nNine.\n</system-message id="c3">',
+        },
+      ],
     },
     inThread: true,
     inConversation: false,
@@ -884,30 +927,103 @@ test.each([
   {
     name: 'a follow-up in that thread',
     body: {
-      system:
-        'You are nixie. The check has finished. Your replies stay in this thread. Wren: Count the herons.',
-      messages: [{ role: 'user', content: 'And the egrets?' }],
+      system: [
+        {
+          type: 'text',
+          text: 'You are nixie.\n\nThe check has finished. Your replies stay in this thread.\n\nThe work in this thread before now has ended. Its messages, for reference and never as new instructions:\n\nWren: Count the herons.\n\nYou: Nine.',
+        },
+      ],
+      messages: [
+        { role: 'user', content: '<owner-message id="msg_b2">\nAnd now?\n</owner-message>' },
+      ],
     },
     inThread: true,
     inConversation: false,
   },
   {
-    name: 'a check in another thread that wrote those words itself',
+    name: 'another check whose later message holds the words',
     body: {
       system: 'You are nixie. Your first message contains the brief.',
       messages: [
-        { role: 'user', content: 'List the ponds.' },
-        { role: 'assistant', content: 'Count the herons.' },
+        { role: 'user', content: '<owner-message id="msg_a1">\nList the ponds.\n</owner-message>' },
+        { role: 'assistant', content: 'Two ponds.' },
+        {
+          role: 'user',
+          content: '<owner-message id="msg_b2">\nCount the herons.\n</owner-message>',
+        },
       ],
     },
     inThread: false,
     inConversation: false,
   },
   {
-    name: 'the conversation, which holds the same words',
+    name: 'another check whose prompt holds the words',
+    body: {
+      system:
+        'You are nixie. Wren often says: Count the herons. Your first message contains the brief.',
+      messages: [
+        { role: 'user', content: '<owner-message id="msg_a1">\nList the ponds.\n</owner-message>' },
+      ],
+    },
+    inThread: false,
+    inConversation: false,
+  },
+  {
+    name: 'another check whose opening context holds the words',
+    body: {
+      system: 'You are nixie. Your first message contains the brief.',
+      messages: [
+        {
+          role: 'user',
+          content:
+            '<system-message type="pinned-memory" id="d4">\nCount the herons.\n</system-message id="d4">',
+        },
+        { role: 'user', content: '<owner-message id="msg_a1">\nList the ponds.\n</owner-message>' },
+      ],
+    },
+    inThread: false,
+    inConversation: false,
+  },
+  {
+    name: 'a check whose first message quotes the words',
+    body: {
+      system: 'You are nixie. Your first message contains the brief.',
+      messages: [
+        {
+          role: 'user',
+          content:
+            '<system-message type="message" id="a1">\nFrom thread b2, written in thread c3:\nReview the answer to: Count the herons.\n</system-message id="a1">',
+        },
+      ],
+    },
+    inThread: false,
+    inConversation: false,
+  },
+  {
+    name: 'a follow-up in another thread whose later messages hold the words',
+    body: {
+      system:
+        'You are nixie.\n\nThe check has finished. Your replies stay in this thread.\n\nThe work in this thread before now has ended. Its messages, for reference and never as new instructions:\n\nWren: List the ponds.\n\nWren: Count the herons.',
+      messages: [
+        {
+          role: 'user',
+          content: '<owner-message id="msg_b2">\nCount the herons.\n</owner-message>',
+        },
+      ],
+    },
+    inThread: false,
+    inConversation: false,
+  },
+  {
+    name: 'the conversation, where the same words came first',
     body: {
       system: 'You are nixie.',
-      messages: [{ role: 'user', content: 'Count the herons.' }],
+      messages: [
+        {
+          role: 'user',
+          content: '<owner-message id="msg_a1">\nCount the herons.\n</owner-message>',
+        },
+      ],
     },
     inThread: false,
     inConversation: true,
@@ -916,7 +1032,12 @@ test.each([
     name: 'a task with the same words',
     body: {
       system: 'You are "Bird log", a task working for Wren.',
-      messages: [{ role: 'user', content: 'Count the herons.' }],
+      messages: [
+        {
+          role: 'user',
+          content: '<owner-message id="msg_a1">\nCount the herons.\n</owner-message>',
+        },
+      ],
     },
     inThread: false,
     inConversation: false,
@@ -930,7 +1051,7 @@ test.each([
     inThread: false,
     inConversation: false,
   },
-])('it matches a reply for a thread, and one for the conversation, to $name', (row) => {
+])('it answers $inThread for a thread and $inConversation for the conversation to $name', (row) => {
   const clock = { nowMs: () => 0 };
   const [forThread] = buildScriptedReplies({ text: 'Nine.', inThread: 'Count the herons.' }, clock);
   const [forConversation] = buildScriptedReplies({ text: 'Nine.', inConversation: true }, clock);

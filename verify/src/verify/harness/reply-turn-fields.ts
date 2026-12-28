@@ -6,8 +6,8 @@ export const replyTurnFields = {
   text: z.string().min(1).optional(),
   silent: z.boolean().optional(),
 
-  // whose turn this answers: the open task with that name, the side thread whose first message holds
-  // those words, or the conversation; absent, any turn takes it
+  // whose turn this answers: the open task with that name, the side thread whose first message
+  // starts with those words, or the conversation; absent, any turn takes it
   as: z.string().min(1).optional(),
   inThread: z.string().min(1).optional(),
   inConversation: z.boolean().optional(),

@@ -19,6 +19,7 @@ import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
+import { findFirstThreadMessage } from './find-first-thread-message.ts';
 import { hasText } from './has-text.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
@@ -133,18 +134,12 @@ function buildTaskMatch(name: string) {
     !isWorkingLineRequest(body) && hasText(body.system, `You are "${name}", a task working for `);
 }
 
-// A check holds its first message among the user's. A follow-up opens on a new transcript, whose
-// prompt holds the messages before it.
-function buildThreadMatch(firstMessage: string) {
-  return (body: ScriptedBody) => {
-    const incoming = (body.messages ?? []).filter((message) => message.role === 'user');
-
-    return (
-      isConversationTurn(body) &&
-      isSideThread(body) &&
-      hasText([body.system, incoming], firstMessage)
-    );
-  };
+// Another thread can hold the same words later on, in its prompt, or as a quote in its first message.
+function buildThreadMatch(opening: string) {
+  return (body: ScriptedBody) =>
+    isConversationTurn(body) &&
+    isSideThread(body) &&
+    findFirstThreadMessage(body)?.startsWith(opening) === true;
 }
 
 // Only the prompt of a side thread says that its work is a check, or that its check has finished.
