@@ -80,6 +80,17 @@ test.each([
   expect(collectWatchedOperations(watches, 'events.erased', row.subject)).toStrictEqual(row.reads);
 });
 
+test.each(['computer.asked', 'computer.taken-over'])(
+  'it reads the computer again on a %s event',
+  (eventKind) => {
+    const watches = computerModule.watches ?? [];
+
+    expect(collectWatchedOperations(watches, eventKind, 'computer.desktop')).toStrictEqual([
+      'computer.read',
+    ]);
+  },
+);
+
 test('it refreshes file reads and widget text without refreshing unrelated lists on file erasure', () => {
   const wallet = buildWalletModule({ cardsPage: '/cards', linkPayer: () => null });
 

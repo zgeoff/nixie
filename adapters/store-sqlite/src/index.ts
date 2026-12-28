@@ -32,7 +32,6 @@ export {
 } from './checks/create-disk-check.ts';
 
 export { createFilesCheck } from './checks/create-files-check.ts';
-export { countMissingInFolder } from './files-folder/count-missing-in-folder.ts';
 export { createStoreCheck } from './checks/create-store-check.ts';
 export { openWriterLock, type HeldWriterLock, type WriterLock } from './open-writer-lock.ts';
 export { sqliteWorkerEntry } from './sqlite/sqlite-worker-entry.ts';
