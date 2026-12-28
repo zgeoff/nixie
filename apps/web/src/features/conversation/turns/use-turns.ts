@@ -14,7 +14,6 @@ import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { NixieClient, WireEvent } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
-import { isConversationAction } from '../controls/is-conversation-action.ts';
 import { pickActionRange } from './pick-action-range.ts';
 import { readThreadActions } from './read-thread-actions.ts';
 import { readTurns } from './read-turns.ts';
@@ -133,7 +132,6 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         operation: 'kernel.activity',
         shouldRead: (event) =>
           event.eventKind === 'conversation.stopped' ||
-          event.eventKind === 'kernel.question-answered' ||
           (event.eventKind === ERASED_EVENT_KIND && event.subject.type.startsWith('kernel.')),
         shouldBatch: (event) => event.eventKind !== 'conversation.stopped',
         isReading: () => queryClient.isFetching({ queryKey: stopsKey, type: 'active' }) > 0,
@@ -241,14 +239,6 @@ async function readStops(
 
         stops.push({ id: record.id, atMs: record.atMs, text });
       }
-
-      if (record.operation === 'kernel.answer' && record.result === 'done') {
-        const name = await readStoppedApproval(nixie, record.id);
-
-        if (name !== null) {
-          stops.push({ id: record.id, atMs: record.atMs, text: `Cancelled ${name}.` });
-        }
-      }
     }
 
     if (!page.hasMore || page.nextBeforeSeq === null) {
@@ -323,30 +313,6 @@ async function readStoppedSends(
   }
 
   return names;
-}
-
-// Earlier stops rejected each approval separately, sometimes before the stop itself failed.
-async function readStoppedApproval(nixie: NixieClient, answerID: string): Promise<string | null> {
-  const contents = await runRead(nixie, 'kernel.result', { actionID: answerID });
-
-  const rejected =
-    contents.result?.kind === 'done' ? pickField(contents.result.value, 'result') : null;
-
-  const actionID = pickField(rejected, 'actionID');
-
-  if (
-    typeof actionID !== 'string' ||
-    pickField(rejected, 'kind') !== 'rejected' ||
-    pickField(rejected, 'note') !== 'The conversation was stopped.'
-  ) {
-    return null;
-  }
-
-  const page = await runRead(nixie, 'kernel.activity', { actionID });
-
-  const [record] = page.records;
-
-  return record !== undefined && isConversationAction(record) ? record.operation : null;
 }
 
 const unfinishedResults: ReadonlySet<ActionRecord['result']> = new Set([

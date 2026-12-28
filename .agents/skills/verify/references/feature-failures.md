@@ -12,7 +12,12 @@ user's rules keep background work from. Each entry stays until it clears.
 
 ## How a user reaches it
 
-- Press "See what fails" in the notice, or open `/failures`. The main navigation has no link to it.
+The main navigation has no direct link to `/failures`.
+
+- Open "Activity" in the main navigation, and press "What keeps failing".
+- Press "See what fails" in the notice that nixie shows on every page while background work keeps
+  failing.
+- Open `/failures` by its address.
 
 ## How to drive it
 

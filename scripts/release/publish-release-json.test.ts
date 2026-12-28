@@ -13,17 +13,19 @@ import { createGitCommit, createGitRepo, readGitEnv, runGit } from '@zgeoff/test
 import { run } from '@zgeoff/testing/process';
 
 // A repository with two releases, the second with one more migration and another setting, and a gh
-// that keeps the assets of the second one in a folder.
+// that keeps the assets of the release under test in one folder, and of each earlier one in another.
 async function setupTest() {
   const folder = createTempDir('nixie-publish').path;
   const binPath = join(folder, 'bin');
   const assetsPath = join(folder, 'assets');
+  const releasesPath = join(folder, 'releases');
   const callsPath = join(folder, 'calls');
   const summaryPath = join(folder, 'summary');
   const env = readGitEnv(folder);
 
   mkdirSync(binPath);
   mkdirSync(assetsPath);
+  mkdirSync(join(releasesPath, 'v1.2.2'), { recursive: true });
   mkdirSync(join(folder, 'runner'));
   writeFileSync(summaryPath, '');
 
@@ -55,8 +57,12 @@ async function setupTest() {
     join(binPath, 'gh'),
     [
       '#!/usr/bin/env bash',
+      'if [[ -n $GH_ERROR ]]; then echo "$GH_ERROR" >&2; exit 1; fi',
+      '[[ $3 == "$TAG" ]] || ASSETS="$RELEASES/$3"',
+      'if [[ ! -d $ASSETS ]]; then echo "release not found" >&2; exit 1; fi',
       'if [[ $* == *"--json assets"* ]]; then ls "$ASSETS"; exit 0; fi',
       'if [[ $* == *"--json body"* ]]; then cat "$BODY"; exit 0; fi',
+      'if [[ $2 == download ]]; then cat "$ASSETS/$5"; exit; fi',
       'name=$(basename "$4")',
       '[[ $name == "$FAILS" ]] && exit 1',
       'echo "$name" >> "$CALLS"',
@@ -80,6 +86,22 @@ async function setupTest() {
     assetsPath,
     repoPath: repo.path,
     runGit: (...args: string[]) => runGit(repo.path, env, args),
+
+    // a commit whose nixie has these migrations, and the one setting
+    writeCommit: (migrations: readonly string[], setting: string) =>
+      createGitCommit(repo.path, env, {
+        'apps/nixie/src/schema/revisions.txt': migrations.map((line) => `${line}\n`).join(''),
+        'apps/nixie/config.schema.json': `{"properties":{"${setting}":{}}}\n`,
+      }),
+    writeEmptyReleases: (tags: readonly string[]) => {
+      for (const tag of tags) {
+        mkdirSync(join(releasesPath, tag));
+      }
+    },
+    writeShipped: (tag: string, text: string) => {
+      mkdirSync(join(releasesPath, tag), { recursive: true });
+      writeFileSync(join(releasesPath, tag, 'release.json'), text);
+    },
     runScript: (name: string, extra: Readonly<Record<string, string>> = {}, cwd = repo.path) =>
       run([process.execPath, join(import.meta.dir, name)], {
         cwd,
@@ -87,6 +109,8 @@ async function setupTest() {
           ...env,
           PATH: `${binPath}:${process.env['PATH'] ?? ''}`,
           ASSETS: assetsPath,
+          RELEASES: releasesPath,
+          GH_ERROR: '',
           CALLS: callsPath,
           FAILS: '',
           BODY: join(folder, 'body'),
@@ -156,9 +180,14 @@ test('it publishes nothing when the current tag is the only release tag', async 
 
   const result = await ctx.runScript('publish-release-json.ts');
 
-  expect({ exitCode: result.exitCode, uploads: ctx.readUploads() }).toStrictEqual({
+  expect({
+    exitCode: result.exitCode,
+    uploads: ctx.readUploads(),
+    stderr: result.stderr,
+  }).toStrictEqual({
     exitCode: 1,
     uploads: [],
+    stderr: expect.stringContaining('no release tag comes before v1.2.3'),
   });
 });
 
@@ -207,6 +236,182 @@ test('it compares a rehearsal with the release before the tagged commit', async 
       migrations: [{ owner: 'garden', name: 'add-notes' }],
       settings: { asset: 'config.schema.json', added: ['origin'], removed: ['hue'] },
     },
+  });
+});
+
+test('it leaves out what the last release shipped from a commit after its tag', async () => {
+  const ctx = await setupTest();
+
+  const shipped = await ctx.writeCommit(
+    ['garden 0 create-beds aa11', 'garden 1 add-notes cc33', 'shed 0 create-tools bb22'],
+    'port',
+  );
+
+  ctx.writeShipped('v1.2.3', JSON.stringify({ tag: 'v1.2.3', commit: shipped }));
+
+  await ctx.writeCommit(
+    [
+      'garden 0 create-beds aa11',
+      'garden 1 add-notes cc33',
+      'shed 0 create-tools bb22',
+      'shed 1 add-shelves dd44',
+    ],
+    'colour',
+  );
+
+  await ctx.runGit('tag', 'v1.2.4');
+
+  const result = await ctx.runScript('publish-release-json.ts', { TAG: 'v1.2.4' });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(ctx.readRelease()).toMatchObject({
+    since: 'v1.2.3',
+    migrations: [{ owner: 'shed', name: 'add-shelves' }],
+    settings: { added: ['colour'], removed: ['port'] },
+  });
+});
+
+test.each([
+  ['whose release lacks release.json', ['v1.2.3']],
+  ['with no release', []],
+])('it counts the changes of a skipped version %s', async (_name, released) => {
+  const ctx = await setupTest();
+  const shipped = await ctx.runGit('rev-parse', 'v1.2.2');
+
+  ctx.writeShipped('v1.2.2', JSON.stringify({ tag: 'v1.2.2', commit: shipped.trim() }));
+  ctx.writeEmptyReleases(released);
+
+  await ctx.writeCommit(
+    ['garden 0 create-beds aa11', 'garden 1 add-notes cc33', 'shed 0 create-tools bb22'],
+    'port',
+  );
+
+  await ctx.runGit('tag', 'v1.2.4');
+
+  const result = await ctx.runScript('publish-release-json.ts', { TAG: 'v1.2.4' });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(ctx.readRelease()).toMatchObject({
+    since: 'v1.2.2',
+    migrations: [
+      { owner: 'garden', name: 'add-notes' },
+      { owner: 'shed', name: 'create-tools' },
+    ],
+    settings: { added: ['port'], removed: ['hue'] },
+  });
+});
+
+test('it goes past a skipped version to the nearest shipped one, not the highest', async () => {
+  const ctx = await setupTest();
+  const highest = await ctx.runGit('rev-parse', 'v1.2.3');
+
+  const nearest = await ctx.writeCommit(
+    ['garden 0 create-beds aa11', 'garden 1 add-notes cc33', 'shed 0 create-tools bb22'],
+    'port',
+  );
+
+  await ctx.runGit('tag', 'v1.1.9');
+
+  ctx.writeShipped('v1.2.3', JSON.stringify({ tag: 'v1.2.3', commit: highest.trim() }));
+  ctx.writeShipped('v1.1.9', JSON.stringify({ tag: 'v1.1.9', commit: nearest }));
+
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'port');
+  await ctx.runGit('tag', 'v1.2.4');
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'colour');
+  await ctx.runGit('tag', 'v1.2.5');
+
+  const result = await ctx.runScript('publish-release-json.ts', { TAG: 'v1.2.5' });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(ctx.readRelease()).toMatchObject({
+    since: 'v1.1.9',
+    migrations: [],
+    settings: { added: ['colour'], removed: ['port'] },
+  });
+});
+
+test('it finds a shipped version on a merged branch behind a skipped one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('checkout', '--quiet', '-b', 'side', 'v1.2.2');
+
+  const shipped = await ctx.writeCommit(['garden 0 create-beds aa11'], 'port');
+
+  await ctx.runGit('tag', 'v1.2.9');
+
+  ctx.writeShipped('v1.2.9', JSON.stringify({ tag: 'v1.2.9', commit: shipped }));
+
+  await ctx.runGit('checkout', '--quiet', '-b', 'trunk', 'v1.2.3');
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'hue');
+  await ctx.runGit('tag', 'v1.3.0');
+  await ctx.runGit('merge', '--quiet', '--strategy=ours', '--message=merge the side', 'side');
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'colour');
+  await ctx.runGit('tag', 'v1.3.1');
+
+  const result = await ctx.runScript('publish-release-json.ts', { TAG: 'v1.3.1' });
+
+  expect({ exitCode: result.exitCode, stderr: result.stderr }).toStrictEqual({
+    exitCode: 0,
+    stderr: '',
+  });
+
+  expect(ctx.readRelease()).toMatchObject({
+    since: 'v1.2.9',
+    settings: { added: ['colour'], removed: ['port'] },
+  });
+});
+
+test.each([
+  ['before its own tag', 'v1.2.2~1'],
+  ['after the commit that ships now', 'later'],
+])('it publishes nothing when the last release names a commit %s', async (_name, revision) => {
+  const ctx = await setupTest();
+
+  await ctx.runGit('checkout', '--quiet', '-b', 'later');
+  await ctx.writeCommit(['garden 0 create-beds aa11'], 'port');
+  await ctx.runGit('checkout', '--quiet', 'v1.2.3');
+
+  const commit = await ctx.runGit('rev-parse', revision);
+
+  ctx.writeShipped('v1.2.2', JSON.stringify({ tag: 'v1.2.2', commit: commit.trim() }));
+
+  const result = await ctx.runScript('publish-release-json.ts');
+
+  expect({
+    exitCode: result.exitCode,
+    uploads: ctx.readUploads(),
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 1,
+    uploads: [],
+    stderr: expect.stringContaining('release.json of v1.2.2 names commit'),
+  });
+});
+
+test('it publishes nothing when gh cannot read the last release', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.runScript('publish-release-json.ts', { GH_ERROR: 'HTTP 502' });
+
+  expect({
+    exitCode: result.exitCode,
+    uploads: ctx.readUploads(),
+    stderr: result.stderr,
+  }).toStrictEqual({
+    exitCode: 1,
+    uploads: [],
+    stderr: expect.stringContaining('gh could not read the release v1.2.2: HTTP 502'),
   });
 });
 

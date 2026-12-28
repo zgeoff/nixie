@@ -10,7 +10,8 @@ import { secrets, withSecrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createImages } from '../create-images.ts';
-import type { ImageProfile, ImageProvider } from '../types.ts';
+import { buildImagesSettings } from '../settings/build-images-settings.ts';
+import type { ImageProfile, ImageProvider, ImagesSettings } from '../types.ts';
 import { createScriptedProvider } from './create-scripted-provider.ts';
 import { createShelf } from './create-shelf.ts';
 import { createStubPaid } from './create-stub-paid.ts';
@@ -83,6 +84,14 @@ export async function startImagesHost(
     sleep: (durationMs, signal) => running.host.clock.sleep(durationMs, signal),
   };
 
+  const defaults: ImagesSettings = {
+    defaultProfile: 'main',
+    profiles: {
+      main: buildProfile('main', 'model-a'),
+      second: buildProfile('second', 'model-b'),
+    },
+  };
+
   const createParts = () => {
     const shelf = createShelf();
 
@@ -95,13 +104,7 @@ export async function startImagesHost(
         },
         second.provider,
       ],
-      defaults: {
-        defaultProfile: 'main',
-        profiles: {
-          main: buildProfile('main', 'model-a'),
-          second: buildProfile('second', 'model-b'),
-        },
-      },
+      defaults,
       isOwner: (actor) => actor.id === USER.id,
       isCodeFile: (_wired, fileID) => Promise.resolve(codeFiles.has(fileID)),
       paid: spending.paid,
@@ -239,6 +242,17 @@ export async function startImagesHost(
       const bytes = await encodeTestPicture({ width, height }, 'png');
 
       return writeFile(source, bytes);
+    },
+
+    // Saves profiles with their prices, which images.change-settings takes from nobody.
+    seedProfiles: async (profiles: ImagesSettings['profiles']) => {
+      const settings = buildImagesSettings(defaults);
+
+      const saved = await running.host.write(current.parts.images.feature, (tx) =>
+        settings.change(tx, { profiles }),
+      );
+
+      invariant(saved.kind === 'applied', `saving the profiles ended ${saved.kind}`);
     },
     forget: (subject: Subject) => you('kernel.forget', { subject }),
 

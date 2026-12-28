@@ -356,6 +356,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         coding.reset();
         mail?.reset();
         texts?.messages.splice(0);
+        speech?.setDown(false);
       },
       afterStart: async () => {
         current.session = await openSession();

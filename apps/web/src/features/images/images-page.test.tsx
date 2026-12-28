@@ -790,7 +790,7 @@ test('it says so when nixie does not take a key', async () => {
   expect(form.getByLabelText('API key')).toHaveValue('pear');
 });
 
-test('it saves a changed profile with the others as they were', async () => {
+test('it saves a changed profile with the others as they were, and sends no price', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();
   const rendered = ctx.show('/images');
@@ -813,7 +813,7 @@ test('it saves a changed profile with the others as they were', async () => {
     expect(ctx.readInputs('images.change-settings')).toStrictEqual([
       {
         profiles: {
-          first: ctx.settings.profiles['first'],
+          first: { provider: 'orchard', model: 'orchard-paint' },
           second: {
             provider: 'orchard',
             model: 'orchard-ink',
@@ -842,7 +842,7 @@ test('it refuses an empty model identifier', async () => {
   expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
 });
 
-test('it keeps a saved estimate without asking you to enter any prices', async () => {
+test('it shows a saved estimate, and neither asks you for a price nor sends one', async () => {
   const ctx = setupTest();
   const user = userEvent.setup();
   const rendered = ctx.show('/images');
@@ -860,7 +860,12 @@ test('it keeps a saved estimate without asking you to enter any prices', async (
 
   await waitFor(() => {
     expect(ctx.readInputs('images.change-settings')).toStrictEqual([
-      { profiles: ctx.settings.profiles },
+      {
+        profiles: {
+          first: { provider: 'orchard', model: 'orchard-paint' },
+          second: { provider: 'meadow', model: 'meadow-paint' },
+        },
+      },
     ]);
   });
 });
@@ -1064,7 +1069,8 @@ test('it filters the catalogue and adds the chosen model without copying prices 
     expect(ctx.readInputs('images.change-settings')).toStrictEqual([
       {
         profiles: {
-          ...ctx.settings.profiles,
+          first: { provider: 'orchard', model: 'orchard-paint' },
+          second: { provider: 'meadow', model: 'meadow-paint' },
           'orchard-wash': { provider: 'orchard', model: 'wash' },
         },
       },
@@ -1094,7 +1100,7 @@ test('it removes only the confirmed profile and keeps the default', async () => 
 
   await waitFor(() => {
     expect(ctx.readInputs('images.change-settings')).toStrictEqual([
-      { profiles: { first: ctx.settings.profiles['first'] } },
+      { profiles: { first: { provider: 'orchard', model: 'orchard-paint' } } },
     ]);
   });
 });
@@ -1127,7 +1133,8 @@ test('it refuses a duplicate manual name and adds a new profile with unknown pri
     expect(ctx.readInputs('images.change-settings')).toStrictEqual([
       {
         profiles: {
-          ...ctx.settings.profiles,
+          first: { provider: 'orchard', model: 'orchard-paint' },
+          second: { provider: 'meadow', model: 'meadow-paint' },
           third: {
             provider: 'orchard',
             model: 'graphite',

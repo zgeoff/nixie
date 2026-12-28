@@ -4,6 +4,7 @@ import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { buildUnpricedProfiles } from './build-unpriced-profiles.ts';
 import { ModelFacts } from './model-facts.tsx';
 import { ProfileForm } from './profile-form.tsx';
 import type { ImagesSettings } from './types.ts';
@@ -150,7 +151,7 @@ export function ModelPicker(props: ModelPickerProps): ReactNode {
                     onClick={() => {
                       saving.run({
                         profiles: {
-                          ...settings.profiles,
+                          ...buildUnpricedProfiles(settings.profiles),
                           [name]: {
                             provider: provider.id,
                             model: model.model,
