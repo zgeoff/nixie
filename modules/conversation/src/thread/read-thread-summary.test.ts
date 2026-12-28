@@ -8,9 +8,10 @@ async function setupTest() {
   return {
     ...ctx,
 
-    // Starts as many checks as run at once, and keeps each in its first request.
+    // Starts as many checks as run at once, and keeps each in its first request. You start each one, so
+    // the last takes the slot kept for your messages.
     fillSlots: async () => {
-      const held = ['One.', 'Two.', 'Three.', 'Four.'].map((text) => ({
+      const held = ['One.', 'Two.', 'Three.', 'Four.', 'Five.'].map((text) => ({
         text,
         request: ctx.scriptHeld({ text }),
       }));
@@ -41,14 +42,14 @@ test('it says a check waits, and is not at work, until it has a turn of its own'
   const ctx = await setupTest();
   const slots = await ctx.fillSlots();
 
-  ctx.scriptCheck({ text: 'Five.' });
+  ctx.scriptCheck({ text: 'Six.' });
 
-  const fifth = await ctx.createThread('Count to five.');
+  const sixth = await ctx.createThread('Count to six.');
 
   await ctx.settle();
 
   const queued = await ctx.readStates();
-  const page = await ctx.readThread(fifth.threadID);
+  const page = await ctx.readThread(sixth.threadID);
 
   slots.release();
 
@@ -62,7 +63,8 @@ test('it says a check waits, and is not at work, until it has a turn of its own'
       'Count to Two.': 'active',
       'Count to Three.': 'active',
       'Count to Four.': 'active',
-      'Count to five.': 'waiting',
+      'Count to Five.': 'active',
+      'Count to six.': 'waiting',
     },
     page: 'waiting',
     done: {
@@ -70,7 +72,8 @@ test('it says a check waits, and is not at work, until it has a turn of its own'
       'Count to Two.': 'finished',
       'Count to Three.': 'finished',
       'Count to Four.': 'finished',
-      'Count to five.': 'finished',
+      'Count to Five.': 'finished',
+      'Count to six.': 'finished',
     },
   });
 });
