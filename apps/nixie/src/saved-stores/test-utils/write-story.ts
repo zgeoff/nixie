@@ -130,6 +130,14 @@ export async function writeStory(
 
   let nixie = await start();
 
+  const stop = async () => {
+    try {
+      await desktop[Symbol.asyncDispose]();
+    } finally {
+      await nixie.stop();
+    }
+  };
+
   const added: StoryRead[] = [];
   const reads: SavedRead[] = [];
   let lines: readonly string[] = [];
@@ -163,8 +171,7 @@ export async function writeStory(
         readLastSeen: () => nixie.readLastSeen(),
         restart: async () => {
           await finishRunning();
-
-          await nixie.stop();
+          await stop();
 
           nixie = await start();
         },
@@ -178,9 +185,7 @@ export async function writeStory(
         restoreBackup: async () => {
           await finishRunning();
           await writeStoryBackup(nixie.source.store, place);
-
-          await nixie.stop();
-
+          await stop();
           await writeRestoredBackup(place);
           await rm(place.folder, { recursive: true });
 
@@ -199,7 +204,7 @@ export async function writeStory(
 
     lines = await readEventShapes(nixie.source, dataKeys);
   } finally {
-    await nixie.stop();
+    await stop();
   }
 
   // A write-ahead log left beside the data file holds commits that a copy of the file would miss.

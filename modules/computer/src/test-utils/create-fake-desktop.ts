@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import {
   encodeMessage,
   encodeScreenBytes,
@@ -23,6 +24,7 @@ import { isExpected } from './is-expected.ts';
 import { isInFront } from './is-in-front.ts';
 import { makeScreenAnswerer } from './make-screen-answerer.ts';
 import type { FakeScreen, ScreenAnswerer } from './make-screen-answerer.ts';
+import type { Connection, FakeState, FakeTab } from './types.ts';
 
 export interface FakePage extends Partial<GuestPage> {
   // Where a click on each control leads, by the control's name. A control left out keeps the page.
@@ -32,32 +34,7 @@ export interface FakePage extends Partial<GuestPage> {
   readonly framed?: readonly { readonly origin: string; readonly text: string }[];
 }
 
-interface FakeTab {
-  readonly tab: string;
-  address: string;
-  page: number;
-
-  // what was typed into each control of the page
-  readonly values: Map<string, string>;
-}
-
-interface Connection {
-  readonly hello: Hello;
-  readonly push: (message: FromGuest) => void;
-  readonly pushScreen: (bytes: Uint8Array) => void;
-  isWatching: boolean;
-  readonly answers: Map<number, (answer: NixieAnswer) => void>;
-}
-
-interface FakeState {
-  // which guest runs, and the number of its next tab
-  guest: number;
-  firstTab: number | null;
-  nextQuestion: number;
-  last: Connection | null;
-}
-
-export interface FakeDesktop {
+export interface FakeDesktop extends AsyncDisposable {
   readonly runtime: SandboxRuntime;
   readonly fake: FakeRuntime;
 
@@ -375,6 +352,8 @@ export async function createFakeDesktop(
     };
 
     const stopStream = (): Promise<Awaited<ExecStream['exit']>> => {
+      streams.delete(stopStream);
+
       ended.is = true;
 
       if (connection !== null) {
@@ -517,6 +496,15 @@ export async function createFakeDesktop(
   });
 
   const desktop: FakeDesktop = {
+    // Disconnect this host without losing the guest's tabs on a restart. The last action may
+    // still be opening a stream, and the sandbox release reads the store in microtasks.
+    [Symbol.asyncDispose]: async () => {
+      await setImmediate();
+
+      await Promise.all([...streams].map((stopStream) => stopStream()));
+
+      await setImmediate();
+    },
     fake,
     runtime: {
       ...fake.runtime,
