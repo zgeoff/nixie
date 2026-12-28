@@ -4,17 +4,17 @@ import { collectLockFaults } from './collect-lock-faults.ts';
 test('it finds no fault when every workspace in bun.lock has its folder', () => {
   expect(
     collectLockFaults(
-      ['', 'modules/kernel', 'migration/v1-comparison'],
-      ['modules/kernel', 'migration/v1-comparison'],
+      ['', 'modules/kernel', 'modules/kettle'],
+      ['modules/kernel', 'modules/kettle'],
     ),
   ).toStrictEqual([]);
 });
 
 test('it reports a workspace that bun.lock names after its folder was deleted', () => {
   expect(
-    collectLockFaults(['', 'modules/kernel', 'migration/v1-comparison'], ['modules/kernel']),
+    collectLockFaults(['', 'modules/kernel', 'modules/kettle'], ['modules/kernel']),
   ).toStrictEqual([
-    'bun.lock names the workspace migration/v1-comparison, whose folder is gone; run bun install and commit bun.lock',
+    'bun.lock names the workspace modules/kettle, whose folder is gone; run bun install and commit bun.lock',
   ]);
 });
 

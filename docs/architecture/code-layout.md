@@ -8,18 +8,17 @@ then run `bun run package-map`, which writes the tables.
 
 ## Folders
 
-| Folder       | Holds                                                                                     |
-| ------------ | ----------------------------------------------------------------------------------------- |
-| `modules/`   | core packages and features, one domain area each, with no I/O                             |
-| `libs/`      | code that belongs to no domain, such as the API contract                                  |
-| `adapters/`  | one outside system each, such as SQLite or a model API                                    |
-| `apps/`      | what a person runs: the standard distribution, a smaller one, and the web client          |
-| `guests/`    | what runs inside a sandbox, such as the image for the model's code, outside the workspace |
-| `testing/`   | private packages that only tests import                                                   |
-| `migration/` | the transcript comparison against recorded v1 requests                                    |
-| `verify/`    | the verify CLI, which starts nixie and checks a change in it as the user would            |
-| `preview/`   | the throwaway test build of one pull request, outside the workspace                       |
-| `scripts/`   | repo tooling, such as the boundary checks, outside the workspace                          |
+| Folder      | Holds                                                                                     |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `modules/`  | core packages and features, one domain area each, with no I/O                             |
+| `libs/`     | code that belongs to no domain, such as the API contract                                  |
+| `adapters/` | one outside system each, such as SQLite or a model API                                    |
+| `apps/`     | what a person runs: the standard distribution, a smaller one, and the web client          |
+| `guests/`   | what runs inside a sandbox, such as the image for the model's code, outside the workspace |
+| `testing/`  | private packages that only tests import                                                   |
+| `verify/`   | the verify CLI, which starts nixie and checks a change in it as the user would            |
+| `preview/`  | the throwaway test build of one pull request, outside the workspace                       |
+| `scripts/`  | repo tooling, such as the boundary checks, outside the workspace                          |
 
 ## Packages
 
@@ -120,7 +119,6 @@ events. `./guest-main` is the entry that runs inside a sandbox.
 | `apps/backup-job`            | distribution | the `nixie-backup` bin, a program apart from nixie that encrypts the staged backups, ships them to storage and fetches them back                                       |                                                |
 | `apps/nixie`                 | distribution | the standard distribution, which wires every feature, and the `nixie` bin                                                                                              | `./test-utils`                                 |
 | `apps/small`                 | distribution | a second, smaller distribution with a policy of its own, which proves that the packages serve more than one distribution                                               |                                                |
-| `migration/v1-comparison`    | migration    | the transcript comparison: v1's recorded half, the list of expected differences, and the commands that check v2 against them and record v1 again                       |                                                |
 | `deploy/pulumi-k8s`          | deployment   | the Pulumi component that runs nixie on Kubernetes, with its backups                                                                                                   |                                                |
 | `testing/distribution`       | testing      | starts features in a test beside every core service they can use, for real, with fakes for what is outside nixie                                                       |                                                |
 | `verify`                     | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                                             |                                                |
@@ -135,27 +133,26 @@ tests included.
 
 <!-- generated:edges -->
 
-| Edge            | Files in                                                                                 | May import                                    |
-| --------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `lib`           | `libs/`                                                                                  | lib                                           |
-| `client`        | `apps/web`                                                                               | lib                                           |
-| `backup-job`    | `apps/backup-job`                                                                        | lib                                           |
-| `testing`       | `testing/*`                                                                              | core, lib, sqlite-store                       |
-| `module`        | `modules/`                                                                               | core, lib, testing                            |
-| `storage`       | `modules/storage`                                                                        | lib                                           |
-| `events`        | `modules/events`                                                                         | storage, lib                                  |
-| `kernel`        | `modules/kernel`                                                                         | events, storage, lib                          |
-| `core-service`  | `modules/{devices,files,http-surface,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                  |
-| `threads`       | `modules/threads`                                                                        | kernel, events, storage, search, lib          |
-| `threads-tests` | `modules/threads`                                                                        | kernel, events, storage, search, timers, lib  |
-| `agent`         | `modules/agent`                                                                          | kernel, events, storage, threads, lib         |
-| `tool-surface`  | `modules/tool-surface`                                                                   | kernel, threads, agent, lib                   |
-| `adapter`       | `adapters/`                                                                              | core, lib                                     |
-| `distribution`  | `apps/{nixie,small}`                                                                     | module, lib, adapter                          |
-| `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                   |
-| `migration`     | `migration/`                                                                             | module, lib, adapter, distribution, migration |
-| `verify`        | `verify`                                                                                 | core, lib, adapter, verify, stand-in-google   |
-| `deployment`    | `deploy/`                                                                                | deployment                                    |
+| Edge            | Files in                                                                                 | May import                                   |
+| --------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `lib`           | `libs/`                                                                                  | lib                                          |
+| `client`        | `apps/web`                                                                               | lib                                          |
+| `backup-job`    | `apps/backup-job`                                                                        | lib                                          |
+| `testing`       | `testing/*`                                                                              | core, lib, sqlite-store                      |
+| `module`        | `modules/`                                                                               | core, lib, testing                           |
+| `storage`       | `modules/storage`                                                                        | lib                                          |
+| `events`        | `modules/events`                                                                         | storage, lib                                 |
+| `kernel`        | `modules/kernel`                                                                         | events, storage, lib                         |
+| `core-service`  | `modules/{devices,files,http-surface,sandboxes,search,secrets,settings,timers,versions}` | kernel, events, storage, lib                 |
+| `threads`       | `modules/threads`                                                                        | kernel, events, storage, search, lib         |
+| `threads-tests` | `modules/threads`                                                                        | kernel, events, storage, search, timers, lib |
+| `agent`         | `modules/agent`                                                                          | kernel, events, storage, threads, lib        |
+| `tool-surface`  | `modules/tool-surface`                                                                   | kernel, threads, agent, lib                  |
+| `adapter`       | `adapters/`                                                                              | core, lib                                    |
+| `distribution`  | `apps/{nixie,small}`                                                                     | module, lib, adapter                         |
+| `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                  |
+| `verify`        | `verify`                                                                                 | core, lib, adapter, verify, stand-in-google  |
+| `deployment`    | `deploy/`                                                                                | deployment                                   |
 
 <!-- end generated:edges -->
 
@@ -185,11 +182,10 @@ config. A new core package needs an entry in that file, and a place in the `core
 the tighter zones. A new app needs a place in the `distribution` or `client` zone, and a new client
 needs an entry in `reserved-kinds.ts` too.
 
-Only the `migration` edge allows `migration`, so the runtime never reaches the transcript
-comparison. A feature never depends on another feature or an adapter, so a distribution can leave
-any feature out: a feature declares each port it needs, and the distribution wires an implementation
-in. The verify CLI checks nixie from outside and starts it by its path, so it depends on no feature
-and no app.
+A feature never depends on another feature or an adapter, so a distribution can leave any feature
+out. A feature declares each port it needs, and the distribution wires an implementation in. The
+verify CLI checks nixie from outside and starts it by its path, so it depends on no feature and no
+app.
 
 ## Checks
 
@@ -235,7 +231,6 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
-- the word v1 in an identifier, a string or a comment of product code outside `migration/`;
 - a string that is another package's operation, event kind or subject type, such as `'tasks.task'`,
   or the start of its event kinds, such as `'tasks.'`, in product code whose `package.json` doesn't
   list that package under `dependencies`. The rule, `nixie/declared-names`, reads the names from the
@@ -246,7 +241,7 @@ The web client is one package, so for `nixie/declared-names` each folder under
 `apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its
 dependencies. Every file of the client may name what the core packages declare. The rule also
 refuses a link to a page that another folder under `features/` declares. The rule leaves out the
-distributions, `migration/` and `verify/`, which wire or drive a whole nixie.
+distributions and `verify/`, which wire or drive a whole nixie.
 
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.

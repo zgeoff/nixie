@@ -1,8 +1,7 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   // repo-sync delivers .claude/ verbatim, so no import reaches its files
-  // the comparison's v1 recorder imports v1's packages, and runs only inside a v1 checkout
-  "ignore": [".claude/**", "migration/v1-comparison/recorder/**"],
+  "ignore": [".claude/**"],
   // the Bun plugin takes its test files from a `bun test` script, and rig runs the root's tests
   // and runs each benchmark by its path
   "bun": { "entry": ["**/*.test.{ts,tsx}", "**/*.bench.ts"] },

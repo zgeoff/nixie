@@ -15,7 +15,6 @@
       "libs/*",
       "adapters/*",
       "apps/*",
-      "migration/*",
       "deploy/pulumi-k8s",
       "verify"
     ],
@@ -112,8 +111,6 @@
     "ci:test-docker:pull-image": "bun adapters/sandbox-docker/src/test-utils/pull-test-image.ts",
     "ci:test-e2e:install-restic": "bun scripts/test-e2e/install-restic.ts",
     "ci:test-imp:start-impd": "bun scripts/test-imp/start-impd.ts",
-    "comparison": "rig unit migration/v1-comparison/src/test-utils/run-v2-conversation.test.ts",
-    "comparison:record-v1": "bun migration/v1-comparison/src/recording/run-v1-recording.ts",
     "contract:operations": "bun apps/nixie/src/operation-types/run-operation-types.ts && oxfmt apps/nixie/web/operations.ts",
     "config:schema": "bun apps/nixie/src/config/print-config-schema.ts > apps/nixie/config.schema.json",
     "contract:snapshot": "bun libs/contract/src/test-utils/run-contract-snapshot.ts && bun libs/contract/src/test-utils/run-host-contract-snapshot.ts && oxfmt libs/contract/contract-snapshot.json libs/contract/src/host/host-contract-snapshot.json",

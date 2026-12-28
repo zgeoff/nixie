@@ -113,8 +113,6 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - [Add a feature to the standard distribution](runbooks/add-a-feature.md).
 - [Run the imp isolation tests](runbooks/imp-isolation-tests.md) with real imps in CI or on your own
   impd.
-- [Compare model requests with v1](runbooks/record-v1-for-the-comparison.md) and update the
-  recording.
 
 ## Decisions
 
