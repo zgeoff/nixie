@@ -2,22 +2,16 @@ import type { UnsentDraft, UnsentMessage } from './types.ts';
 
 export function buildUnsentMessage(
   draft: UnsentDraft,
-  sessionID: string,
-  writtenAtMs: number,
   previous: readonly UnsentMessage[],
+  details: Pick<UnsentMessage, 'sessionID' | 'writtenAtMs' | 'clientActionID' | 'zone'>,
 ): UnsentMessage {
-  const clientActionID = crypto.randomUUID();
-
   return {
-    clientActionID,
+    ...details,
     operation: draft.operation,
     about: draft.about,
-    sessionID,
     text: draft.text,
     pasted: draft.pasted ?? [],
-    zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
-    writtenAtMs,
-    filesID: clientActionID,
+    filesID: details.clientActionID,
     files: (draft.files ?? []).map((file) => ({
       name: file.name,
       mediaType: file.type,

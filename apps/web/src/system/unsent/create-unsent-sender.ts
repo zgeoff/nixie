@@ -194,6 +194,10 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       removeMessage(message);
     } else if (found === null) {
       looked.add(message.clientActionID);
+
+      if (message.refusal?.kind === 'asked' && message.failures > 0) {
+        update(message, { failures: 0, retryAtMs: null });
+      }
     } else if (rechecksSoFar === state.rechecks) {
       // otherwise it may be forgotten since, and the round asks again
       settlePost(message, { value: found.value, isEarlier: !sending.has(message.clientActionID) });
@@ -227,15 +231,13 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    if (!(await checkSession())) {
-      return;
-    }
-
     update(message, {
       files: message.files.map((file, at) =>
         at === index ? { ...file, uploadedAs: answer.fileID } : file,
       ),
     });
+
+    await checkSession();
   };
 
   const readFiles = async (message: UnsentMessage): Promise<readonly File[]> => {
@@ -393,14 +395,13 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   const startTimer = (thing: string, delayMs: number): void => {
     timers.get(thing)?.();
 
-    timers.set(
-      thing,
-      nixie.startTimer(() => {
-        timers.delete(thing);
+    const stop = nixie.startTimer(() => {
+      timers.delete(thing);
 
-        runRound(thing);
-      }, delayMs),
-    );
+      runRound(thing);
+    }, delayMs);
+
+    timers.set(thing, stop);
   };
 
   const runRound = (thing: string): void => {
@@ -441,7 +442,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     }
   };
 
-  const runAll = (): void => {
+  const runAll = (reopened = false): void => {
+    refresh(reopened);
+
     for (const thing of new Set(store.list().map((message) => formatThing(message.about)))) {
       runRound(thing);
     }
@@ -478,7 +481,13 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   const add = (draft: UnsentDraft): void => {
     const given = draft.files ?? [];
     const previous = [...store.list(), ...posted.map((entry) => entry.message)];
-    const message = buildUnsentMessage(draft, options.sessionID, nixie.now(), previous);
+
+    const message = buildUnsentMessage(draft, previous, {
+      sessionID: options.sessionID,
+      writtenAtMs: nixie.now(),
+      clientActionID: crypto.randomUUID(),
+      zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
 
     looked.add(message.clientActionID);
 
@@ -505,14 +514,12 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       return;
     }
 
-    const isAnotherSessions = message.sessionID !== options.sessionID;
-
     match(pickUnsentState(message, pickView()))
       .with('waiting', 'held', () => {
-        if (isAnotherSessions) {
-          rename(message, { isChosen: true, hasUploadedAgain: false });
-        } else {
+        if (message.sessionID === options.sessionID) {
           store.update(clientActionID, { isChosen: true, retryAtMs: null });
+        } else {
+          rename(message, { isChosen: true, hasUploadedAgain: false });
         }
       })
       .with('refused', () => {
@@ -539,29 +546,28 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     refresh();
   };
 
+  const retry = (messages: readonly UnsentMessage[]): void => {
+    for (const message of messages) {
+      if (message.retryAtMs !== null) {
+        store.update(message.clientActionID, { retryAtMs: null });
+      }
+    }
+
+    runAll();
+  };
+
   return {
     readFiles,
     list: () => state.entries,
     subscribe: (onChange) => {
       listeners.add(onChange);
 
-      return () => {
-        listeners.delete(onChange);
-      };
+      return () => listeners.delete(onChange);
     },
     add,
     send,
     discard,
-    wake: () => {
-      for (const message of store.list()) {
-        if (message.retryAtMs !== null) {
-          store.update(message.clientActionID, { retryAtMs: null });
-        }
-      }
-
-      refresh();
-      runAll();
-    },
+    wake: () => retry(store.list()),
     lookAtAsked: () => {
       state.asks += 1;
 
@@ -571,7 +577,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         looked.delete(message.clientActionID);
       }
 
-      runAll();
+      retry(asked);
     },
     lookAgain: (messageID) => {
       state.rechecks += 1;
@@ -587,8 +593,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         }
       }
 
-      refresh(messageID === undefined);
-      runAll();
+      runAll(messageID === undefined);
     },
     start: () => {
       state.isOpen = true;
@@ -607,11 +612,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
           return;
         }
 
-        refresh();
         runAll();
       });
 
-      refresh();
       runAll();
 
       return () => {
