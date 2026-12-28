@@ -1,6 +1,7 @@
 import type { agents } from '@heynixie/agents';
 import type { createConversation } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
+import type { TaskStarter } from '@heynixie/tasks';
 import type { ThreadsOptions, ThreadsService } from '@heynixie/threads';
 import type { Actors } from '../start/types.ts';
 import { makeActionAccess } from './make-action-access.ts';
@@ -8,8 +9,11 @@ import type { CanReadAction } from './make-action-access.ts';
 import { makeInboxActor } from './make-inbox-actor.ts';
 import { makeMomentAccess } from './make-moment-access.ts';
 import type { CanReadMoments } from './make-moment-access.ts';
+import { makeProposalAccess } from './make-proposal-access.ts';
+import type { MayInspectProposals } from './make-proposal-access.ts';
 import { makeReadAgentID } from './make-read-agent-id.ts';
 import { makeRecordAccess } from './make-record-access.ts';
+import { makeStartedTaskCheck } from './make-started-task-check.ts';
 import { makeThreadScope } from './make-thread-scope.ts';
 import type { ThreadScope } from './make-thread-scope.ts';
 import type { Inboxes } from './types.ts';
@@ -17,11 +21,14 @@ import type { Inboxes } from './types.ts';
 type Conversation = ReturnType<typeof createConversation>;
 
 export interface ThreadWiringNeeds {
-  readonly actors: Pick<Actors, 'assistant' | 'host'>;
+  readonly actors: Pick<Actors, 'assistant' | 'host' | 'owner'>;
 
-  // All three are built after this, so each is asked for as it is used.
+  // Each is built after this, so it is asked for as it is used.
   readonly threads: () => Pick<ThreadsService, 'readRecord' | 'readThread'>;
   readonly conversation: () => Pick<Conversation, 'isInboxID' | 'readInbox' | 'canReadRecord'>;
+  readonly tasks: () => {
+    readonly readTaskStarter: (wired: WiredRead, taskID: string) => Promise<TaskStarter | null>;
+  };
   readonly registry: () => Pick<ReturnType<typeof agents>, 'readAgent' | 'readByActor'>;
 }
 
@@ -30,6 +37,7 @@ export interface ThreadWiring {
   readonly canReadRecord: NonNullable<ThreadsOptions['canReadRecord']>;
   readonly canReadAction: CanReadAction;
   readonly canReadMoments: CanReadMoments;
+  readonly mayInspectProposals: MayInspectProposals;
   readonly readAgentID: (wired: WiredRead) => Promise<string | null>;
   readonly readScope: (wired: WiredRead, threadID: string) => Promise<ThreadScope>;
 }
@@ -41,9 +49,19 @@ export function buildThreadWiring(needs: ThreadWiringNeeds): ThreadWiring {
     readInbox: (wired, inboxID) => needs.conversation().readInbox(wired, inboxID),
   };
 
+  const readThread: ThreadsService['readThread'] = (wired, threadID) =>
+    needs.threads().readThread(wired, threadID);
+
+  const hasStartedTask = makeStartedTaskCheck({
+    ...inboxes,
+    readThread,
+    readTaskStarter: (wired, taskID) => needs.tasks().readTaskStarter(wired, taskID),
+  });
+
   const canReadRecord = makeRecordAccess({
     ...inboxes,
-    readThread: (wired, threadID) => needs.threads().readThread(wired, threadID),
+    readThread,
+    hasStartedTask,
     canReadRecord: (wired, caller, inboxID) =>
       needs.conversation().canReadRecord(wired, caller, inboxID),
   });
@@ -67,6 +85,10 @@ export function buildThreadWiring(needs: ThreadWiringNeeds): ThreadWiring {
       },
     }),
     canReadMoments: makeMomentAccess({ ...inboxes, canReadRecord }),
+    mayInspectProposals: makeProposalAccess({
+      userIDs: [needs.actors.owner.id, needs.actors.host.id],
+      hasStartedTask,
+    }),
     readAgentID: makeReadAgentID({
       assistantID: needs.actors.assistant.id,
       readByActor: (wired, actorID) => needs.registry().readByActor(wired, actorID),

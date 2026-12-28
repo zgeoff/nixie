@@ -34,6 +34,10 @@ The user can ask in the conversation why a task chose a shop, because the conver
 its tasks said. It doesn't work the other way round. A task that reads mail from strangers can't
 look up what the user told the assistant in the conversation.
 
+A task answers to the work that asked for it. When a check starts a task, the check can read what
+the task said and see which of its proposals wait for the user. The conversation can do neither, and
+only hears the task's report.
+
 When the assistant opens a check with only a few tools, the check also starts without what the other
 tools would have shown it. A check that can't use memory gets no pinned memory, and one that can't
 open skills never hears which skills exist.

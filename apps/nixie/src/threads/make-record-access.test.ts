@@ -16,22 +16,30 @@ async function setupTest() {
     'inbox-check': { agentID: 'usual', isBlind: false },
   };
 
-  const startedBy: Readonly<Record<string, string>> = {
-    'task-1': 'inbox-chat',
-    'call-1': 'inbox-chat',
-  };
+  // What asked for each task, and the thread that started each other thread.
+  const tasks = new Map([
+    ['ferries', 'inbox-chat'],
+    ['fares', 'tasks/ferries'],
+  ]);
+
+  const startedBy = new Map([
+    ['call-1', 'inbox-chat'],
+    ['script-1', 'tasks/ferries'],
+    ['script-2', 'inbox-private'],
+  ]);
 
   const canReadRecord = makeRecordAccess({
     readThread: (_wired, threadID) => {
-      const starter = startedBy[threadID];
+      const starter = startedBy.get(threadID);
 
       const thread =
         starter === undefined
           ? null
-          : { kind: 'tasks.run', state: 'open' as const, startedBy: starter };
+          : { kind: 'scripts.run', state: 'open' as const, startedBy: starter };
 
       return Promise.resolve(thread);
     },
+    hasStartedTask: (_wired, askingID, taskID) => Promise.resolve(tasks.get(taskID) === askingID),
     isInboxID: (threadID) => threadID.startsWith('inbox-'),
     readInbox: (_wired, inboxID) => Promise.resolve(inboxes[inboxID] ?? null),
     canReadRecord: (_wired, _caller, inboxID) => Promise.resolve(inboxID !== 'inbox-private'),
@@ -66,36 +74,36 @@ test.each([
   {
     scenario: 'a task for the inbox that started it',
     askers: ['inbox-chat'],
-    threadID: 'task-1',
+    threadID: 'tasks/ferries',
     expected: true,
   },
   {
     scenario: 'no task for another inbox',
     askers: ['inbox-check'],
-    threadID: 'task-1',
+    threadID: 'tasks/ferries',
     expected: false,
   },
   {
     scenario: 'no thread that is unknown',
     askers: ['inbox-chat'],
-    threadID: 'task-gone',
+    threadID: 'tasks/gone',
     expected: false,
   },
   {
     scenario: 'its own record for a task',
-    askers: ['task-1'],
-    threadID: 'task-1',
+    askers: ['tasks/ferries'],
+    threadID: 'tasks/ferries',
     expected: true,
   },
   {
     scenario: 'no inbox for a task',
-    askers: ['task-1'],
+    askers: ['tasks/ferries'],
     threadID: 'inbox-chat',
     expected: false,
   },
   {
     scenario: 'no inbox for a script that a task started',
-    askers: ['script-1', 'task-1'],
+    askers: ['script-1', 'tasks/ferries'],
     threadID: 'inbox-chat',
     expected: false,
   },
@@ -108,7 +116,7 @@ test.each([
   {
     scenario: "no task's thread for a blind inbox",
     askers: ['inbox-blind'],
-    threadID: 'task-1',
+    threadID: 'tasks/ferries',
     expected: false,
   },
   {
@@ -120,8 +128,44 @@ test.each([
   {
     scenario: 'nothing for an inbox that is unknown',
     askers: ['inbox-gone'],
-    threadID: 'task-1',
+    threadID: 'tasks/ferries',
     expected: false,
+  },
+  {
+    scenario: 'a task for the task that started it',
+    askers: ['tasks/ferries'],
+    threadID: 'tasks/fares',
+    expected: true,
+  },
+  {
+    scenario: 'no task for the chat behind the task that started it',
+    askers: ['inbox-chat'],
+    threadID: 'tasks/fares',
+    expected: false,
+  },
+  {
+    scenario: "a task's script for the inbox that started the task",
+    askers: ['inbox-chat'],
+    threadID: 'script-1',
+    expected: true,
+  },
+  {
+    scenario: "no task's script for another inbox",
+    askers: ['inbox-check'],
+    threadID: 'script-1',
+    expected: false,
+  },
+  {
+    scenario: 'no script of an inbox whose own record is closed',
+    askers: ['inbox-chat'],
+    threadID: 'script-2',
+    expected: false,
+  },
+  {
+    scenario: 'a call for the chat that started it',
+    askers: ['inbox-chat'],
+    threadID: 'call-1',
+    expected: true,
   },
 ])('it reads $scenario', async (row) => {
   const ctx = await setupTest();

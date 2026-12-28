@@ -42,10 +42,17 @@ import { readTaskName } from './state/read-task-name.ts';
 import { readTask } from './state/read-task.ts';
 import { readThreadTask } from './state/read-thread-task.ts';
 import { toTaskID } from './state/to-task-id.ts';
+import { toTaskStarter } from './state/to-task-starter.ts';
 import { WORK_PROJECTION } from './state/work-projection.ts';
 import { writeFired } from './triggers/write-fired.ts';
 import { writeWaitBroken } from './triggers/write-wait-broken.ts';
-import type { CreateTasksOptions, TaskContext, TaskParts, WorkFrame } from './types.ts';
+import type {
+  CreateTasksOptions,
+  TaskContext,
+  TaskParts,
+  TaskStarter,
+  WorkFrame,
+} from './types.ts';
 
 // Background tasks, each on threads that a model runs. A one-off task opens a clean thread for each
 // of its runs, and an ongoing one keeps its one thread. What starts a task is a trigger, which tasks
@@ -179,6 +186,13 @@ export function createTasks(options: CreateTasksOptions) {
       const task = await readTask(tx, toTaskID(threadID));
 
       return task === null ? null : readTaskName(tx, task);
+    }),
+
+    // What asked for a task: the task that did, if one did, and the thread. null for an unknown task.
+    readTaskStarter: kit.readPort(async (tx, taskID: string): Promise<TaskStarter | null> => {
+      const task = await readTask(tx, taskID);
+
+      return task === null ? null : toTaskStarter(task, options.threadID);
     }),
 
     // How many times in a row threads may wake each other. It is the one limit for the threads service

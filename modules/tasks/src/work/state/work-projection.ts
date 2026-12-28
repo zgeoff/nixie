@@ -213,6 +213,7 @@ async function insertTask(
       reply_event_id: null,
       covered: null,
       started_by: created.startedBy,
+      started_in: created.startedIn ?? null,
     })
     .execute();
 

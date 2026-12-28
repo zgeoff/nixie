@@ -99,11 +99,23 @@ test.each([
 test.each([
   ['the main chat', 'conversation'],
   ['a call', 'calls/booking'],
-])('it lets %s read what a task did', async (_reader, threadID) => {
-  const ctx = await setupTest();
+  ['a check', 'inbox-check'],
+])('it lets %s read what a task did when its record is open to it', async (_reader, threadID) => {
+  const ctx = await setupTest(true);
   const isReadable = await ctx.probe(threadID, ['tasks/ferries'], ['task-post']);
 
   expect(isReadable).toBeTrue();
+});
+
+test.each([
+  ['the main chat', 'conversation'],
+  ['a call', 'calls/booking'],
+  ['a check', 'inbox-check'],
+])('it keeps what a task did from %s when its record is closed', async (_reader, threadID) => {
+  const ctx = await setupTest();
+  const isReadable = await ctx.probe(threadID, ['tasks/ferries'], ['task-post']);
+
+  expect(isReadable).toBeFalse();
 });
 
 test("it lets a chat read another inbox's action that its record is open to", async () => {

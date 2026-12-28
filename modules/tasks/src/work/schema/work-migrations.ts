@@ -179,4 +179,10 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX tasks_changes_shown ON tasks_changes (is_on_trigger, seq)`.execute(db);
     },
   },
+  {
+    name: 'keep-asking-threads',
+    up: async (db) => {
+      await sql`ALTER TABLE tasks_tasks ADD COLUMN started_in TEXT`.execute(db);
+    },
+  },
 ];

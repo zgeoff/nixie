@@ -163,6 +163,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     actors,
     threads: () => threading,
     conversation: () => chatting,
+    tasks: () => tasked,
     registry: () => registry,
   });
 
@@ -247,8 +248,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     renderCompaction,
     ownerName,
     readZone,
-    wordForUser: (wired, message): Promise<string | null> =>
-      running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
+    wordForUser: (wired, message) => running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
     readSessionDevice: needs.readDeviceName,
     readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(wakeAfterMs === null
@@ -282,8 +282,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readIsRetired: (wired, action, subject): Promise<boolean> =>
       remembering.readIsRetired(wired, action, subject),
     readShortID: makeReadShortID(words),
-    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
-      running.readThreadModel(wired, threadID),
+    readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
     readZone,
     scrubText: needs.secretsService.scrubText,
     maxNotes: parts.maxNotes,
@@ -397,6 +396,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     settingTools: TASK_SETTING_TOOLS,
     pickSkills: skilling.pickNamed,
     accounts: needs.taskAccounts,
+    mayInspectProposals: agentThreads.mayInspectProposals,
     toToolName: toolLists.toToolName,
     readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>

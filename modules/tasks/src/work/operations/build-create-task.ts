@@ -1,5 +1,6 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ApplyTx, Description, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
+import { findAskingThread } from '@heynixie/threads';
 import type { When } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -230,7 +231,10 @@ async function writePlanned(
       : { kind: 'written', task: plan.task, rules: changed.rules };
   }
 
-  const task = await writeCreated(tx, input, plan);
+  const task = await writeCreated(tx, input, {
+    plan,
+    startedIn: findAskingThread(cause) ?? parts.options.threadID,
+  });
 
   const refused = when === null ? null : await writeTaskWait(tx, parts, task, { when, cause });
 
@@ -245,11 +249,19 @@ async function writePlanned(
   return { kind: 'written', task, rules };
 }
 
+interface Asked {
+  readonly plan: Extract<CreatePlan, { readonly kind: 'new' }>;
+
+  // The thread that asked for the task.
+  readonly startedIn: string;
+}
+
 async function writeCreated(
   tx: WriteTx<TasksScope>,
   input: CreateTaskInput,
-  plan: Extract<CreatePlan, { readonly kind: 'new' }>,
+  asked: Asked,
 ): Promise<TaskItem> {
+  const plan = asked.plan;
   const subject = tx.newSubject(TASK_SUBJECT_TYPE);
 
   await tx.append({
@@ -259,6 +271,7 @@ async function writeCreated(
       isOngoing: input.ongoing === true,
       definition: storedDefinition.parse(plan.definition),
       startedBy: plan.starter?.task_id ?? null,
+      startedIn: asked.startedIn,
     },
     payload: {
       name: input.name,

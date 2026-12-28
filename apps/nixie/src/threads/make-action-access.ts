@@ -158,7 +158,7 @@ async function readReader(
 }
 
 // Its own thread is the caller's to read. Another inbox is read only by an inbox or a call that the
-// record's rule admits, and a task's own thread only by a chat with the user.
+// record's rule admits, and any other thread by whoever that rule admits.
 async function probeReadable(
   needs: ActionAccessNeeds,
   wired: WiredRead,
@@ -173,13 +173,9 @@ async function probeReadable(
     return false;
   }
 
-  if (!needs.isInboxID(threadID)) {
-    return reader.isChatWithUser;
-  }
-
   const isAsker = needs.isInboxID(reader.threadID) || isCallThreadID(reader.threadID);
 
-  if (!isAsker) {
+  if (needs.isInboxID(threadID) && !isAsker) {
     return false;
   }
 

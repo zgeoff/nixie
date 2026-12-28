@@ -57,6 +57,9 @@ export interface TaskItemRow {
 
   // The task that started it, or null for you and the conversation.
   started_by: string | null;
+
+  // The thread that asked for it, or null for a task from before nixie kept that.
+  started_in: string | null;
 }
 
 // Why a task's wait can't start it any more. held: its only start time came while it was held.

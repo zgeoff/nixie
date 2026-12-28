@@ -38,6 +38,28 @@ async function setupTest() {
   };
 }
 
+test('it keeps the thread that asked for a task, live and after a rebuild', async () => {
+  const ctx = await setupTest();
+
+  await ctx.appendTask(
+    TASK_KINDS.created,
+    'task-1',
+    {
+      isOngoing: true,
+      definition: { ...buildMockDefinition() },
+      startedBy: null,
+      startedIn: 'side-chat',
+    },
+    1000,
+  );
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const kept = [{ tasks: [expect.objectContaining({ started_in: 'side-chat' })] }];
+
+  expect(rows).toMatchObject({ live: kept, rebuilt: kept });
+});
+
 test('it builds the same tasks and runs live and after a rebuild', async () => {
   const ctx = await setupTest();
 
@@ -92,6 +114,7 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         wait_break: 'missed' as const,
         reply_event_id: replied.eventID,
         started_by: null,
+        started_in: null,
       },
     ],
     runs: [

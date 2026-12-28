@@ -17,6 +17,10 @@ export const WORK_SCHEMAS = {
     isOngoing: flag,
     definition: storedDefinition,
     startedBy: text.nullable(),
+
+    // The thread that asked for it, which for the user alone is the conversation. A task from before
+    // nixie kept this has none, and only the user, the conversation or a task could start one then.
+    startedIn: text.exactOptional(),
   }),
 
   // covered is what the task still has of what the user's rules last covered, or null before they

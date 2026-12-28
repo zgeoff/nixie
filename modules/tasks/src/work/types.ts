@@ -35,6 +35,15 @@ export interface TaskContext {
   readonly memory: boolean;
 }
 
+// What asked for a task.
+export interface TaskStarter {
+  // The task that did, or null for the user and for a thread that is no task's.
+  readonly taskID: string | null;
+
+  // The thread that did, which for the user alone is the conversation.
+  readonly threadID: string;
+}
+
 // The task a system prompt is rendered for.
 export interface WorkFrame {
   readonly name: string;
