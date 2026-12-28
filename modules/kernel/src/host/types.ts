@@ -526,8 +526,6 @@ export type StartResult<Ops extends OperationMap> =
         | 'migrate'
         | 'newer-store'
         | 'projection'
-        | 'prefix-clash'
-        | 'duplicate-feature'
         | 'not-installed'
         | 'partial'
         | 'already-installed'

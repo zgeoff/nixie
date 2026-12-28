@@ -9,5 +9,3 @@ export { encodeTestPicture } from './encode-test-picture.ts';
 export { startFilesHost, type FilesHost } from './start-files-host.ts';
 export { createOutsideStorage } from './create-outside-storage.ts';
 export type { OutsideStorage, StorageMoment } from './create-outside-storage.ts';
-export { readStoredFiles } from './read-stored-files.ts';
-export type { StoredFiles } from './read-stored-files.ts';
