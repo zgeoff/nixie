@@ -63,7 +63,7 @@ export interface TaskItemRow {
 }
 
 // What asked for a task, by ID alone. It stays once the task is forgotten.
-export type TaskStarterRow = Pick<TaskItemRow, 'task_id' | 'started_by' | 'started_in'>;
+type TaskStarterRow = Pick<TaskItemRow, 'task_id' | 'started_by' | 'started_in'>;
 
 // Why a task's wait can't start it any more. held: its only start time came while it was held.
 export type TaskWaitBreak = WaitBreak | 'held';
