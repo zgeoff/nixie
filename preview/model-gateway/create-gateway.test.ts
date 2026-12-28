@@ -585,28 +585,35 @@ test('it logs a failed request and its bound without request or exception conten
   ]);
 });
 
-test('it logs a lost count when an unbounded request fails upstream', async () => {
-  const ctx = setupTest('2026-03-30');
+test.each(['image', 'document', 'tool_result'])(
+  'it logs a lost count for an unbounded %s on upstream failure',
+  async (type) => {
+    const ctx = setupTest('2026-03-30');
+    const image = { type: 'image', source: { type: 'url', url: 'https://example.invalid/a' } };
+    const document = { type: 'document', source: { type: 'content', content: [image] } };
+    const container = type === 'tool_result' ? { type, content: [document] } : document;
+    const block = type === 'image' ? image : container;
 
-  ctx.setReply(() => {
-    throw new Error('offline');
-  });
+    ctx.setReply(() => {
+      throw new Error('offline');
+    });
 
-  await ctx.post(
-    JSON.stringify({
-      model: ctx.config.model,
-      max_tokens: 20,
-      messages: [{ content: [{ type: 'image', source: { type: 'url' } }] }],
-    }),
-  );
+    await ctx.post(
+      JSON.stringify({
+        model: ctx.config.model,
+        max_tokens: 20,
+        messages: [{ content: [block] }],
+      }),
+    );
 
-  expect(ctx.read()).toMatchObject({ lost: true });
+    expect(ctx.read()).toMatchObject({ lost: true });
 
-  expect(ctx.lines).toStrictEqual([
-    '{"event":"upstream.failed"}',
-    '{"event":"count.lost","reason":"upstream_failed"}',
-  ]);
-});
+    expect(ctx.lines).toStrictEqual([
+      '{"event":"upstream.failed"}',
+      '{"event":"count.lost","reason":"upstream_failed"}',
+    ]);
+  },
+);
 
 test('it forwards again when an operator clears a lost count without restarting', async () => {
   const ctx = setupTest('2026-03-30');
@@ -1242,6 +1249,42 @@ test.each([
   expect(ctx.read()).toMatchObject({
     providers: { anthropic: { month: { micros: row.micros } } },
   });
+});
+
+test.each([
+  { input_tokens: 98_000, cache_creation_input_tokens: 3000, cache_creation: [] },
+  { input_tokens: -1, cache_read_input_tokens: 101_000 },
+  { cache_creation: { ephemeral_5m_input_tokens: 101_000, ephemeral_1h_input_tokens: -1 } },
+])('it keeps valid prompt and output floors in malformed usage, case %#', async (fields) => {
+  const ctx = setupTest('2026-03-30');
+
+  ctx.setReply(() => Response.json({ usage: { ...fields, output_tokens: 40 } }));
+
+  await ctx.post(JSON.stringify({ model: ctx.config.model, max_tokens: 20 }));
+
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 101_100 } } } });
+});
+
+test('it keeps independent counts across malformed stream updates', async () => {
+  const ctx = setupTest('2026-03-30');
+  const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+  const usage = { input_tokens: 98_000, output_tokens: 40, cache_creation: [] };
+
+  const events = [
+    { type: 'message_start', message: { usage } },
+    { type: 'message_delta', usage: { input_tokens: -1, cache_read_input_tokens: 3000 } },
+    { type: 'message_stop' },
+  ];
+
+  const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+
+  ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
+
+  const response = await ctx.post(body);
+
+  await response.text();
+
+  expect(ctx.read()).toMatchObject({ providers: { anthropic: { day: { micros: 101_100 } } } });
 });
 
 test('it keeps the reported prompt size when estimating a decreasing stream', async () => {

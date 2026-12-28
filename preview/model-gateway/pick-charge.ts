@@ -40,6 +40,6 @@ export function pickCharge(
   return (
     (counts !== null && usage.hasInput ? input : Math.max(total, bound.bytes + 4096) * highest) /
       1e6 +
-    (bound.output * Math.max(prices.output, long.output)) / 1e6
+    (Math.max(bound.output, usage.output) * Math.max(prices.output, long.output)) / 1e6
   );
 }

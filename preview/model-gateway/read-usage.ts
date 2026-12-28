@@ -2,24 +2,40 @@ import { isRecord } from './is-record.ts';
 import type { Fields } from './types.ts';
 
 interface PromptBounds {
+  input: number;
+  read: number;
+  output: number;
   writes: number;
   reportedHour: number;
-  total: number;
 }
 
 export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?: PromptBounds) {
   const hasInput = typeof fields['input_tokens'] === 'number' && (!seen || seen.has('start'));
-  const previousWrites = previous?.writes ?? 0;
-  const parsed = parseCounts(fields, previous);
-  const counts = parsed?.counts ?? null;
-  const writes = counts ? counts.short + counts.hour : previousWrites;
-  const total = counts ? counts.input + counts.read + writes : 0;
+  const cache = fields['cache_creation'];
+  const split: Fields = isRecord(cache) ? cache : {};
+  const input = Math.max(previous?.input ?? 0, pickCount(fields['input_tokens']));
+  const read = Math.max(previous?.read ?? 0, pickCount(fields['cache_read_input_tokens']));
+  const output = Math.max(previous?.output ?? 0, pickCount(fields['output_tokens']));
+  const short = pickCount(split['ephemeral_5m_input_tokens']);
+  const hour = pickCount(split['ephemeral_1h_input_tokens']);
+
+  const writes = Math.max(
+    previous?.writes ?? 0,
+    pickCount(fields['cache_creation_input_tokens']),
+    short + hour,
+  );
+
+  const reportedHour = Math.max(previous?.reportedHour ?? 0, hour);
+  const counts = parseCounts(fields, writes, reportedHour);
 
   return {
     counts: seen?.has('decreasing-usage') === true ? null : counts,
+    input,
+    read,
+    output,
     writes,
-    reportedHour: parsed?.reportedHour ?? previous?.reportedHour ?? 0,
-    total: Math.max(previous?.total ?? 0, total),
+    reportedHour,
+    total: input + read + writes,
     hasInput,
     isFinal:
       hasInput &&
@@ -27,7 +43,15 @@ export function readUsage(fields: Fields, seen?: ReadonlySet<string>, previous?:
   };
 }
 
-function parseCounts(fields: Fields, previous?: PromptBounds) {
+function pickCount(value: unknown): number {
+  return isCount(value) ? value : 0;
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function parseCounts(fields: Fields, totalWrites: number, reportedHour: number) {
   const cache = fields['cache_creation'];
 
   if (cache !== undefined && cache !== null && !isRecord(cache)) {
@@ -66,16 +90,7 @@ function parseCounts(fields: Fields, previous?: PromptBounds) {
   }
 
   // A later split can explain unclassified writes, but a zero cannot erase a reported hour count.
-  const totalWrites = Math.max(previous?.writes ?? 0, writes, short + hour);
-  const reportedHour = Math.max(previous?.reportedHour ?? 0, hour);
   const billedHour = Math.max(reportedHour, totalWrites - short);
 
-  return {
-    counts: { input, output, read, short: totalWrites - billedHour, hour: billedHour },
-    reportedHour,
-  };
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+  return { input, output, read, short: totalWrites - billedHour, hour: billedHour };
 }
