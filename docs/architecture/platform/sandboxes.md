@@ -22,16 +22,21 @@ sandbox is awake.
 
 ## What survives between uses
 
-A disposable sandbox lives for one use, such as reading a
-[model provider's reply](../assistant/agent.md#where-the-providers-reply-goes). If the host fails to
-destroy it, nixie keeps counting it against the limit on simultaneous uses. Otherwise a host that
-couldn't remove old machines could run out of memory making new ones.
+A disposable sandbox lives for one use, such as reading a web page. If the host fails to destroy it,
+nixie keeps counting it against the limit on simultaneous uses. Otherwise a host that couldn't
+remove old machines could run out of memory making new ones.
 
 Several actions can share a persistent sandbox. A page the assistant opens can still be there when
 the user starts watching the desktop. The machine stays awake until everyone has finished, sometimes
 with an idle period so the next action can continue right away. Putting it to sleep keeps its files.
 Once a machine has been idle long enough, nixie can discard it if the feature has no files to
 preserve.
+
+The persistent sandbox that reads a
+[model provider's reply](../assistant/agent.md#where-the-providers-reply-goes) can serve later
+requests with the same cache key. A thread can use several keys as its transcript changes. When
+nixie closes the thread or removes its transcript, it requests removal of the sandboxes for all
+those keys because their memory can hold the thread's words.
 
 ## After a crash
 

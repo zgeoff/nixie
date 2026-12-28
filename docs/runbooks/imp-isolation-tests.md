@@ -2,7 +2,8 @@
 
 Run the `*.imp.test.ts` suites when you change the imp runtime in `adapters/sandbox-imp/`, or the
 sandboxes service it runs. The suites create real imps on an impd, and check what a guest can reach,
-what survives a sleep, and how each sandbox kind lives.
+what survives a sleep, and when the runtime releases a sandbox. The runtime suite sets its own
+limits and network policies. It doesn't check which settings each feature uses.
 
 To run every suite on a branch, push the branch and start the `test-imp` job of
 [`main.yml`](../../.github/workflows/main.yml). The job installs an impd on its own runner, so you
@@ -18,11 +19,11 @@ or skipped test. CI also runs the job every day on the default branch.
 To run one suite from your machine, such as while you debug a failure, use an impd of your own as
 the sections below say.
 
-| Suite                                                                                                            | What it checks                                                                           |
-| ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, no network, and a reverse forward over a sleep   |
-| [`start-imp-runtime.imp.test.ts`](../../adapters/sandbox-imp/src/runtime/start-imp-runtime.imp.test.ts)          | the runtime: answers, isolation, files across a sleep, and each sandbox kind's lifecycle |
-| [`start-sandboxes-host.imp.test.ts`](../../apps/nixie/src/sandboxes/test-utils/start-sandboxes-host.imp.test.ts) | a nixie killed at each of six points of an image change leaves one imp, with its files   |
+| Suite                                                                                                            | What it checks                                                                         |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [`build-imp-port.imp.test.ts`](../../adapters/sandbox-imp/src/port/build-imp-port.imp.test.ts)                   | impd itself: sleep and wake keep files, no network, and a reverse forward over a sleep |
+| [`start-imp-runtime.imp.test.ts`](../../adapters/sandbox-imp/src/runtime/start-imp-runtime.imp.test.ts)          | answers, isolation, disposal after use and reuse of persistent sandboxes               |
+| [`start-sandboxes-host.imp.test.ts`](../../apps/nixie/src/sandboxes/test-utils/start-sandboxes-host.imp.test.ts) | a nixie killed at each of six points of an image change leaves one imp, with its files |
 
 ## Set up the impd
 
@@ -83,12 +84,11 @@ Before the first release, also check these by hand:
 
 ## Clean up
 
-When a run is killed before its tests finish, imps can stay behind. List them, and destroy each one
-whose name starts with `nixie-sbx-` or `nixie-test-`:
+An interrupted test can leave imps behind. List them first. Remove only imps you can identify as
+belonging to that test. A name starting with `nixie-sbx-` or `nixie-test-` alone doesn't identify
+the test. A running nixie uses `nixie-sbx-` too.
 
 ```bash
 impz list
 impz remove <imp_name>
 ```
-
-Leave every other imp alone, because another nixie may own it.

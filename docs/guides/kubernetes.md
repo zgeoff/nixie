@@ -31,6 +31,13 @@ follow [Run nixie with Compose](compose.md).
    pulumi config set --secret sandboxToken
    ```
 
+   For the S3 example, enter the access key ID and secret access key for both repositories:
+
+   ```bash
+   pulumi config set --secret storageKeyID
+   pulumi config set --secret storageKey
+   ```
+
 4. Call the component. Set `impd_url` to the address of your sandbox host. Take the image, with its
    digest, from the release notes. Choose the storage as
    [Back up on a schedule](../runbooks/backup-and-restore.md#back-up-on-a-schedule) says:
@@ -123,18 +130,20 @@ wrote since the upgrade.
    `pulumi up --refresh`, and skip the steps below.
 
 2. Do steps 1 to 5 of [Restore a backup](#restore-a-backup), with the `image` of the new release for
-   `<nixie_image>`, that folder as `<copy_folder>` after `--from`, and no `fetch` container.
+   `<nixie_image>`, that folder as `<copy_folder>` after `--from`, and omit the whole
+   `initContainers` section. Use the copy folder in both commands. To cancel, delete the restore pod
+   and leave nixie stopped.
 
    Expect: a last line that starts with `restored /data/nixie.db from <copy_folder>`.
 
 3. In your program, put back the old component version, the old `image`, and each setting that you
    changed for the new release.
-4. Delete the job, then start the old release with Pulumi. Never run `kubectl scale` here, because
-   it would start the new release, which upgrades the store again:
+4. Delete the restore pod, then start the old release with Pulumi. Never run `kubectl scale` here,
+   because it would start the new release, which upgrades the store again:
 
    ```bash
-   kubectl --namespace nixie delete job nixie-restore
-   pulumi up --refresh
+   kubectl --namespace nixie delete pod nixie-restore &&
+     pulumi up --refresh
    ```
 
    Expect: the StatefulSet updated, and `nixie-0` ready on the old image.
@@ -154,8 +163,9 @@ wrote since the upgrade.
 ## Restore a backup
 
 A restore replaces the store, and loses what nixie wrote since the backup. On a new cluster,
-[install](#install) first, with the root key and both passwords you kept, then restore in place of
-the empty store.
+[install](#install) with the saved root key and passwords. Give the installation read-only access to
+the repositories until you verify the restore. Otherwise the empty installation can replace the keys
+you need. Stop the old installation before you start the replacement.
 
 1. Stop nixie and its backup job. When the cluster you lost still runs, stop both there too, because
    a backup job that goes on can replace the keys in storage that you restore from:
@@ -167,125 +177,157 @@ the empty store.
    kubectl --namespace nixie get jobs
    ```
 
-   A backup job that had started still runs. Delete each one that isn't complete with
+   A backup job that had started still runs. Delete each unfinished backup job with
    `kubectl --namespace nixie delete job <job_name> --cascade=foreground`, which returns once its
-   pod has stopped.
+   pod has stopped. Continue only when nixie and all backup pods have stopped.
 
 2. Read the volume claim and the root key Secret from the StatefulSet. Use the first line for
    `<claim_name>` and the second for `<secrets_name>`. Stop if either is empty. With the wrong
-   claim, the job can overwrite another store.
+   claim, the restore can overwrite another store.
 
    ```bash
    kubectl --namespace nixie get statefulset nixie \
      --output jsonpath='{.spec.template.spec.volumes[?(@.name=="data")].persistentVolumeClaim.claimName}{"\n"}{.spec.template.spec.volumes[?(@.name=="secrets")].secret.secretName}{"\n"}'
    ```
 
-3. Save this job as `restore.yaml`, with the images of your release, and run
-   `kubectl apply --filename restore.yaml`:
+3. Save this pod as `restore.yaml` with the images of your release. It fetches the backup once and
+   keeps it until you delete the pod.
 
    ```yaml
-   apiVersion: batch/v1
-   kind: Job
+   apiVersion: v1
+   kind: Pod
    metadata:
      name: nixie-restore
      namespace: nixie
    spec:
-     backoffLimit: 0
-     template:
-       spec:
-         restartPolicy: Never
-         automountServiceAccountToken: false
-         enableServiceLinks: false
-         securityContext:
-           runAsNonRoot: true
-           runAsUser: 10001
-           runAsGroup: 10001
-           fsGroup: 10001
-         initContainers:
-           - name: fetch
-             image: <backup_image>
-             args: ['fetch', '--to', '/restore/newest']
-             securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-             envFrom:
-               - secretRef: { name: nixie-backup }
-             volumeMounts:
-               - { name: restore, mountPath: /restore }
-               - { name: tmp, mountPath: /tmp }
-         containers:
-           - name: restore
-             image: <nixie_image>
-             args: ['restore', '--from', '/restore/newest']
-             securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-             env:
-               - { name: NIXIE_FILES_DIR, value: /data/files }
-               - { name: NIXIE_BACKUP_DIR, value: /data/backup }
-             volumeMounts:
-               - { name: data, mountPath: /data }
-               - { name: root-key, mountPath: /run/secrets, readOnly: true }
-               - { name: restore, mountPath: /restore }
-               - { name: tmp, mountPath: /tmp }
-         volumes:
-           - { name: data, persistentVolumeClaim: { claimName: <claim_name> } }
-           - { name: root-key, secret: { secretName: <secrets_name>, defaultMode: 0440 } }
-           - { name: restore, emptyDir: {} }
-           - { name: tmp, emptyDir: {} }
+     restartPolicy: Never
+     automountServiceAccountToken: false
+     enableServiceLinks: false
+     securityContext:
+       runAsNonRoot: true
+       runAsUser: 10001
+       runAsGroup: 10001
+       fsGroup: 10001
+     initContainers:
+       - name: fetch
+         image: <backup_image>
+         args: ['fetch', '--to', '/restore/newest']
+         securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+         envFrom:
+           - secretRef: { name: nixie-backup }
+         volumeMounts:
+           - { name: restore, mountPath: /restore }
+           - { name: tmp, mountPath: /tmp }
+     containers:
+       - name: restore
+         image: <nixie_image>
+         command: ['sleep', 'infinity']
+         securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+         env:
+           - { name: NIXIE_FILES_DIR, value: /data/files }
+           - { name: NIXIE_BACKUP_DIR, value: /data/backup }
+         volumeMounts:
+           - { name: data, mountPath: /data }
+           - { name: root-key, mountPath: /run/secrets, readOnly: true }
+           - { name: restore, mountPath: /restore }
+           - { name: tmp, mountPath: /tmp }
+     volumes:
+       - { name: data, persistentVolumeClaim: { claimName: <claim_name> } }
+       - { name: root-key, secret: { secretName: <secrets_name>, defaultMode: 0440 } }
+       - { name: restore, emptyDir: {} }
+       - { name: tmp, emptyDir: {} }
    ```
-
-   On a new cluster only, add this container after `fetch`. It moves the empty store aside, because
-   nixie refuses to restore a backup over a store whose keys are newer:
-
-   ```yaml
-   - name: aside
-     image: <nixie_image>
-     command:
-       - sh
-       - -c
-       - '[ -d /data/aside ] || { mkdir /data/aside && mv /data/nixie.db* /data/aside/; }'
-     securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
-     volumeMounts:
-       - { name: data, mountPath: /data }
-   ```
-
-4. Read what the restore would do. It restores nothing yet, and the job fails on purpose:
 
    ```bash
-   kubectl --namespace nixie logs --follow job/nixie-restore --container restore
+   kubectl create --filename restore.yaml
+   kubectl --namespace nixie wait --for=condition=Ready pod/nixie-restore --timeout=30m
    ```
 
-   Expect: a `warning:` line for each thing you lose or that comes back, then
-   `refused unconfirmed:`. On a new cluster, what you forgot after the backup's keys were last sent
-   comes back, so forget it again.
+   Stop if either command fails. If the pod disappears, the fetched copy goes with it. A replacement
+   pod needs a fresh preview before you confirm.
 
-   To cancel, go to step 6. On a new cluster, put the empty store back first, because nixie can't
-   start without one: change the last line of the `aside` container's `command` to
-   `'mv /data/aside/nixie.db* /data/ && rmdir /data/aside'`, then delete the job and apply it again.
-
-5. When you accept every warning, add `'--yes'` to the end of the `restore` container's `args`, and
-   run the job again:
+   On a new cluster only, check that the claim holds just the installation you can discard. Move its
+   store aside once so nixie can use the keys from the backup:
 
    ```bash
-   kubectl --namespace nixie delete job nixie-restore
-   kubectl apply --filename restore.yaml
-   kubectl --namespace nixie logs --follow job/nixie-restore --container restore
+   kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
+     cd /data
+     test -f nixie.db
+     mkdir -m 700 aside
+     mv nixie.db* aside/
+     test -f aside/nixie.db
+   '
    ```
 
-   Expect: a last line that starts with `restored /data/nixie.db from /restore/newest`.
+   If the move fails or you lose the connection, leave nixie stopped. Inspect both folders. Continue
+   only when `aside` holds the entire empty store and no `nixie.db*` remains in `/data`.
 
-6. When you restored the copy from before an upgrade, skip this step and go on from step 3 of
+4. Preview the restore in the same pod:
+
+   ```bash
+   kubectl --namespace nixie exec nixie-restore -c restore -- nixie restore --from /restore/newest
+   ```
+
+   Expect warnings followed by `refused unconfirmed:` and exit code 2. Stop on any other error. On a
+   new cluster, what you forgot after the backup's keys were last sent comes back, so forget it
+   again.
+
+   To cancel a rollback before confirmation, delete the restore pod and leave nixie stopped. To
+   cancel a backup restore on the original cluster, go to step 6.
+
+   To cancel before confirmation on a new cluster, put the empty store back first. If the pod is
+   gone, recreate it without `initContainers` and wait for it to become ready.
+
+   ```bash
+   kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
+     cd /data
+     test -f aside/nixie.db
+     for path in nixie.db*; do
+       test ! -e "$path" && test ! -L "$path" || exit 1
+     done
+     mv -n aside/nixie.db* .
+     rmdir aside
+     test -f nixie.db
+     echo "Store back in place"
+   '
+   ```
+
+   Wait for `Store back in place` and a successful exit. On failure, leave nixie stopped and inspect
+   both folders. On success, skip step 5. Keep the replacement cluster's backups suspended so the
+   empty store can't replace your backup keys.
+
+5. Only when you accept every warning, confirm in that same pod:
+
+   ```bash
+   kubectl --namespace nixie exec nixie-restore -c restore -- nixie restore --from /restore/newest --yes
+   ```
+
+   Expect a successful exit and a last line starting with
+   `restored /data/nixie.db from /restore/newest`. Otherwise leave nixie stopped and inspect the
+   store. Don't use the cancellation commands after confirmation.
+
+6. For a copy from before an upgrade, return to step 3 of
    [Go back to the copy from before an upgrade](#go-back-to-the-copy-from-before-an-upgrade).
-   Otherwise, delete the job, and start nixie and its backup job:
+   Otherwise delete the pod, then start nixie only after deletion succeeds:
 
    ```bash
-   kubectl --namespace nixie delete job nixie-restore
-   kubectl --namespace nixie scale statefulset nixie --replicas=1
-   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
+   kubectl --namespace nixie delete pod nixie-restore &&
+     kubectl --namespace nixie scale statefulset nixie --replicas=1
    ```
+
+   If you cancelled, skip step 7. On the original cluster, restart backups as in step 8.
 
 7. Sign in again with a new code. nixie starts held. Check that this is the backup you want, because
    you can
    [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) only
    until you resume. Then press **Resume nixie** in the banner, or run `nixie resume` in the pod as
    step 6 of [Install](#install) runs `nixie enrol-code`.
+
+8. After a restore on a new cluster, restore write access to both repositories. Restart backups:
+
+   ```bash
+   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
+   ```
 
 ## Remove it
 
