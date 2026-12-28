@@ -39,6 +39,7 @@ async function setupTest() {
   const clock = buildJourneyClock(Date.UTC(2026, 11, 16, 12));
 
   return {
+    clock,
     copyImport: (variant: JourneyVariant) => copyImportedJourneyStore(folder, variant),
     readReachable: readJourneyReachable,
     readOrigin: readJourneyStoreOrigin,
@@ -539,7 +540,7 @@ test('it lets the model read imported notes, tasks and reminders through its reg
   });
 });
 
-test('it resumes the imported schedule without asking and delivers each overdue reminder once across a restart', async () => {
+test('it asks no questions and delivers each overdue reminder once across a restart', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -623,6 +624,69 @@ test('it resumes the imported schedule without asking and delivers each overdue 
       'Noted.',
     ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
+  });
+});
+
+test('it runs the imported task after restart on Saturday at 09:00 and schedules the next Saturday', async () => {
+  const ctx = await setupTest();
+  const reachable = await ctx.readReachable();
+  const imported = await ctx.copyImport('journey');
+
+  const model = createJourneyResponder(
+    Array.from({ length: 8 }, (): JourneyTurn => () => ({
+      blocks: [{ type: 'text', text: 'Seeds checked.' }],
+      stopReason: 'end_turn',
+    })),
+  );
+
+  const dueAtMs = Date.UTC(2027, 0, 2, 9);
+
+  ctx.clock.advance(Date.UTC(2027, 0, 1) - ctx.clock.now());
+
+  const first = await ctx.startDirect(imported, model);
+
+  await first.stop();
+
+  const second = await ctx.startDirect(imported, model);
+
+  const job = await waitFor(async () => {
+    const listed = await second.you.act('tasks.list', {});
+
+    invariant(listed.kind === 'done');
+
+    const task = listed.value.tasks.find((item) => item.name === reachable.job.name);
+
+    invariant(task);
+
+    expect(task.nextAtMs).toBe(dueAtMs);
+
+    return task;
+  });
+
+  ctx.clock.advance(dueAtMs - ctx.clock.now());
+
+  const runs = await waitFor(async () => {
+    const read = await second.you.act('tasks.runs', { taskID: job.taskID });
+
+    invariant(read.kind === 'done');
+
+    expect(read.value.runs).not.toBeEmpty();
+
+    return read.value.runs;
+  });
+
+  const after = await second.you.act('tasks.read', { taskID: job.taskID });
+
+  invariant(after.kind === 'done');
+
+  expect({
+    runs: runs.map((run) => [run.startedBy, run.outcome, run.report]),
+    state: after.value.state,
+    nextDue: after.value.nextAtMs,
+  }).toStrictEqual({
+    runs: [[{ on: 'time.repeats', dueAtMs, isLate: false }, 'done', 'Seeds checked.']],
+    state: 'waiting',
+    nextDue: Date.UTC(2027, 0, 9, 9),
   });
 });
 
