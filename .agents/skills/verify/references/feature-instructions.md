@@ -64,4 +64,4 @@ parallel.
   are "The conversation", "Tasks", "Summaries" and "Calls", in that order.
 - A change holds from the next turn on, so read the system prompt after another message. A change to
   "Calls" holds from the next time a call connects.
-- A change lasts until `up --restart`, and shows in every other feature's turns.
+- A change lasts until `up --restart`, and shows in every other feature that uses the changed text.
