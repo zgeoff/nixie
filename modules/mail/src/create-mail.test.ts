@@ -814,6 +814,52 @@ test('it drops a mail that could not go within 24 hours, and says so', async () 
   });
 });
 
+test('it keeps in Activity the address that you disconnected', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('mail.disconnect', {});
+
+  const activity = await ctx.act('kernel.activity', {});
+
+  expect(activity).toMatchObject({
+    value: {
+      records: expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'mail.disconnect',
+          summary: {
+            sentence: 'Disconnect the mailbox',
+            fields: [{ label: 'Address', value: 'nixie@mail.example' }],
+          },
+        }),
+      ]),
+    },
+  });
+});
+
+test('it keeps none of the words of a mail you forget in the Activity of the forget', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const mail = await ctx.takeIn({ subject: 'The plum order' });
+
+  await ctx.act('mail.forget', { mailID: mail.mailID });
+
+  const activity = await ctx.act('kernel.activity', {});
+
+  expect(activity).toMatchObject({
+    value: {
+      records: expect.arrayContaining([
+        expect.objectContaining({
+          operation: 'mail.forget',
+          summary: { sentence: 'Forget a mail', fields: [] },
+        }),
+      ]),
+    },
+  });
+});
+
 test('it sends a mail that waited out a disconnect once you connect the same address again', async () => {
   const ctx = await startMailHost();
 

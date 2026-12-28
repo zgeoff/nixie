@@ -789,8 +789,6 @@ test('it asks before retrying mail forgotten after the snapshot', async () => {
 
   invariant('actionID' in mail, 'the mail has an action');
 
-  const copiedAtSeq = await original.readHeadSeq();
-
   await original.stop();
   await ctx.backup('saved');
 
@@ -805,7 +803,7 @@ test('it asks before retrying mail forgotten after the snapshot', async () => {
 
   const restored = await ctx.start(3000, { post });
   const questions = await restored.readQuestions();
-  const lastForgetSeq = await restored.readLastForgetSeq();
+  const forgotten = await restored.countForgotten();
 
   await restored.capability.act('kernel.resume', {});
 
@@ -819,8 +817,8 @@ test('it asks before retrying mail forgotten after the snapshot', async () => {
     questions,
     asked: await restored.readQuestions(),
     posted,
-    isPastCopy: lastForgetSeq > copiedAtSeq,
-  }).toStrictEqual({ questions: [], asked: ['unknown-send'], posted: [], isPastCopy: false });
+    forgotten,
+  }).toStrictEqual({ questions: [], asked: ['unknown-send'], posted: [], forgotten: 0 });
 });
 
 test('it expires the copied send question even if the live store later withdrew it', async () => {

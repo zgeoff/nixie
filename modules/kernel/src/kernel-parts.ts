@@ -130,6 +130,9 @@ export interface FeatureTxScope {
   readonly reads: SubjectRef[] | null;
   readonly writes: SubjectRef[] | null;
 
+  // The subjects that an action forgot as it applied, or null outside an apply.
+  readonly forgotten: SubjectRef[] | null;
+
   // Notes an event that the scope appends, so one of a kind its port names passes in a read.
   readonly markAppended: (eventID: string, kind: string) => void;
   readonly wire: (tx: WriteTransaction) => WiredTx;

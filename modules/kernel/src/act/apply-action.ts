@@ -17,6 +17,7 @@ import { collectSources, collectTouched } from './collect-sources.ts';
 import type { Touched } from './collect-sources.ts';
 import { describeError } from './describe-error.ts';
 import { drawDescription } from './draw-description.ts';
+import { hasForgottenItem } from './has-forgotten-item.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
@@ -130,6 +131,7 @@ export async function applyAction(
 
   const recorded = new Set<string>();
 
+  const forgotten: SubjectRef[] = [];
   const intents: unknown[] = [];
   let applied: Done | Waiting;
 
@@ -141,7 +143,7 @@ export async function applyAction(
         const headSeq = await deps.context.log.readHeadSeq(inner);
 
         const outcome = await runApply(
-          buildApplyTx(deps, { ktx, inner, request, reads, writes, recorded, intents }),
+          buildApplyTx(deps, { ktx, inner, request, reads, writes, recorded, forgotten, intents }),
           request,
           {
             reads,
@@ -178,13 +180,9 @@ export async function applyAction(
           );
         }
 
-        // If this operation forgot an item, save the receipt as it looks now. Otherwise
-        // the receipt itself can put a fresh copy of the deleted text in activity.
-        if (
-          drawn !== null &&
-          request.impact.changesData &&
-          (await deps.context.log.readLastForgetSeq(inner)) > headSeq
-        ) {
+        // If this operation forgot its own item, save the receipt as it looks now. Otherwise the
+        // receipt itself can put a fresh copy of the deleted text in activity.
+        if (drawn !== null && hasForgottenItem(request, forgotten)) {
           drawn = await drawDescription(deps, inner, request);
         }
 
@@ -310,6 +308,7 @@ interface ApplyScope {
   readonly reads: SubjectRef[];
   readonly writes: SubjectRef[];
   readonly recorded: Set<string>;
+  readonly forgotten: SubjectRef[];
   readonly intents: unknown[];
 }
 
@@ -330,6 +329,7 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
         reads,
         writes: scope.writes,
         recorded: scope.recorded,
+        forgotten: scope.forgotten,
         recordsUse: installed.operation.recordsUse ?? [],
         cause: request.asker.cause,
         actionID: request.actionID,

@@ -10,6 +10,7 @@ export interface TxScopeRequest {
   readonly reads: SubjectRef[] | null;
   readonly writes: SubjectRef[] | null;
   readonly recorded?: Set<string> | null;
+  readonly forgotten?: SubjectRef[] | null;
 
   // The kinds that the operation or port itself may append for an action that changes nothing.
   readonly recordsUse?: readonly string[];
@@ -43,6 +44,7 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     reads: request.reads,
     writes: request.writes,
     recorded: request.recorded ?? null,
+    forgotten: request.forgotten ?? null,
     actionID: request.actionID ?? null,
   };
 
@@ -56,6 +58,7 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     shortIDPrefixes: deps.env.shortIDPrefixes,
     reads: request.reads,
     writes: request.writes,
+    forgotten: request.forgotten ?? null,
     markAppended: (eventID, kind) => {
       if (request.recordsUse?.includes(kind) === true) {
         request.recorded?.add(eventID);
@@ -64,13 +67,20 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
     wire: (tx) => deps.env.wired.wireWrite(tx, facts),
     wireRead: (tx) => deps.env.wired.wireRead(tx, facts),
     fingerprint: deps.env.fingerprint,
-    forget: (tx, subject) =>
-      deps.env.forget(tx, {
+    forget: async (tx, subject) => {
+      const result = await deps.env.forget(tx, {
         subject,
         actorID: request.actorID,
         atMs: request.nowMs,
         actionID: request.actionID ?? null,
-      }),
+      });
+
+      if (result.erasedEvents > 0) {
+        request.forgotten?.push(subject);
+      }
+
+      return result;
+    },
     dropWords: (tx, subject) =>
       deps.env.dropWords(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
     cause: request.cause ?? [],

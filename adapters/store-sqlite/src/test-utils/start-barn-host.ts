@@ -94,23 +94,17 @@ export async function startBarnHost(plan: BarnPlan) {
 
         return rows.map((row) => row.wrapped);
       }),
-    readLastForgetSeq: () =>
-      opened.withReadTransaction(async (tx) => {
-        const row = await EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_last_forget')
-          .select('seq')
-          .executeTakeFirst();
 
-        return row?.seq ?? 0;
-      }),
-    readHeadSeq: () =>
+    // How many events of the log a forget erased.
+    countForgotten: () =>
       opened.withReadTransaction(async (tx) => {
         const row = await EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
-          .select((eb) => eb.fn.max('seq').as('headSeq'))
-          .executeTakeFirst();
+          .select((eb) => eb.fn.countAll<number>().as('events'))
+          .where('erased_why', '=', 'forget')
+          .executeTakeFirstOrThrow();
 
-        return row?.headSeq ?? 0;
+        return row.events;
       }),
     readSends: async () => {
       const page = await capability.act('kernel.activity', {});

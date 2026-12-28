@@ -297,9 +297,6 @@ export interface EventLog {
     by: Omit<Eraser, 'why'>,
   ) => Promise<EraseResult>;
 
-  // The seq of the log's record of the last forget, or 0 when nothing was ever forgotten.
-  readLastForgetSeq: (tx: ReadTransaction) => Promise<number>;
-
   // Whether each named table projection of the owner holds every event of its kinds. false from the
   // write in which one skipped an event, until a start rebuilds it whole. Throws for a name that the
   // owner has no projection of.
@@ -444,6 +441,8 @@ export interface EventsTables {
   };
   events_derived: { event_id: string; name: string; producer: string; content: Uint8Array };
   events_short_ids: { short_id: string; subject_type: string; subject_id: string };
+
+  // Only a released migration writes it, for a marker that earlier releases kept.
   events_last_forget: { id: number; seq: number };
   events_projections: {
     owner: string;

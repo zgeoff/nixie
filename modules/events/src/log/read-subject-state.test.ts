@@ -35,7 +35,6 @@ async function setupTest() {
   });
 
   return {
-    store,
     drop: () =>
       store.withWriteTransaction((tx) => log.dropWords(tx, note, { actorID: 'actor-a', atMs: 2 })),
     erase: (why: WhyErased) =>
@@ -44,7 +43,6 @@ async function setupTest() {
       ),
     read: () =>
       store.withReadTransaction(async (tx) => ({
-        lastForgetSeq: await log.readLastForgetSeq(tx),
         payload: await log.readPayload(tx, 'e-1'),
         state: await log.readSubjectState(tx, note),
         headSeq: await log.readHeadSeq(tx),
@@ -52,49 +50,35 @@ async function setupTest() {
   };
 }
 
-test('it reads 0 when nothing was ever forgotten', async () => {
+test('it reads a subject that nothing erased as present', async () => {
   const ctx = await setupTest();
   const read = await ctx.read();
 
   expect(read).toStrictEqual({
-    lastForgetSeq: 0,
     payload: { kind: 'present', payload: { text: 'three beds' } },
     state: 'present',
     headSeq: 1,
   });
 });
 
-test('it reads the seq of the record of a forget', async () => {
-  const ctx = await setupTest();
+test.each(['forget', 'expiry'] as const)(
+  'it reads a subject as erased after an erase for %s',
+  async (why) => {
+    const ctx = await setupTest();
 
-  await ctx.erase('forget');
+    await ctx.erase(why);
 
-  const read = await ctx.read();
+    const read = await ctx.read();
 
-  expect(read).toStrictEqual({
-    lastForgetSeq: 2,
-    payload: { kind: 'erased', erasedAtMs: 3, why: 'forget' },
-    state: 'erased',
-    headSeq: 2,
-  });
-});
+    expect(read).toStrictEqual({
+      payload: { kind: 'erased', erasedAtMs: 3, why },
+      state: 'erased',
+      headSeq: 2,
+    });
+  },
+);
 
-test('it stays where it was after an expiry', async () => {
-  const ctx = await setupTest();
-
-  await ctx.erase('expiry');
-
-  const read = await ctx.read();
-
-  expect(read).toStrictEqual({
-    lastForgetSeq: 0,
-    payload: { kind: 'erased', erasedAtMs: 3, why: 'expiry' },
-    state: 'erased',
-    headSeq: 2,
-  });
-});
-
-test('it stays where it was after a drop, which leaves the subject present', async () => {
+test('it reads a subject whose words were dropped as present', async () => {
   const ctx = await setupTest();
 
   await ctx.drop();
@@ -102,14 +86,13 @@ test('it stays where it was after a drop, which leaves the subject present', asy
   const read = await ctx.read();
 
   expect(read).toStrictEqual({
-    lastForgetSeq: 0,
     payload: { kind: 'erased', erasedAtMs: 2, why: 'dropped' },
     state: 'present',
     headSeq: 2,
   });
 });
 
-test('it moves when a forget takes over dropped words, which then read as forgotten', async () => {
+test('it reads a subject as erased when a forget takes over its dropped words', async () => {
   const ctx = await setupTest();
 
   await ctx.drop();
@@ -118,7 +101,6 @@ test('it moves when a forget takes over dropped words, which then read as forgot
   const read = await ctx.read();
 
   expect(read).toStrictEqual({
-    lastForgetSeq: 3,
     payload: { kind: 'erased', erasedAtMs: 2, why: 'forget' },
     state: 'erased',
     headSeq: 3,
@@ -126,7 +108,7 @@ test('it moves when a forget takes over dropped words, which then read as forgot
 });
 
 test.each(['forget', 'expiry'] as const)(
-  'it stays where it was when an erase for %s follows a forget, and writes nothing',
+  'it reads the same after an erase for %s that follows a forget, which writes nothing',
   async (why) => {
     const ctx = await setupTest();
 
@@ -136,26 +118,9 @@ test.each(['forget', 'expiry'] as const)(
     const read = await ctx.read();
 
     expect(read).toStrictEqual({
-      lastForgetSeq: 2,
       payload: { kind: 'erased', erasedAtMs: 3, why: 'forget' },
       state: 'erased',
       headSeq: 2,
     });
   },
 );
-
-test('it reads one row, however many forgets came before', async () => {
-  const ctx = await setupTest();
-
-  await ctx.erase('forget');
-
-  const statements = ctx.store.recordStatements();
-
-  await ctx.read();
-
-  const reads = statements.filter((statement) => statement.sql.includes('events_last_forget'));
-
-  expect(reads.map((statement) => statement.sql)).toStrictEqual([
-    'select "seq" from "events_last_forget" where "id" = ?',
-  ]);
-});

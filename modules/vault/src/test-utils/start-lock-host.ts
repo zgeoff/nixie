@@ -543,16 +543,16 @@ export async function startLockHost(options: LockHostOptions = {}) {
     releaseTask: () => testHost.write(safe, (tx) => tx.release(task, 'limit')),
     stopTask: () => testHost.write(safe, (tx) => tx.stopCause(task)),
 
-    // The position of the last forget in the log.
-    readLastForgetSeq: () =>
+    // How many events of the log a forget erased.
+    countForgotten: () =>
       testHost.store.withReadTransaction(async (tx) => {
         const row = await EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_last_forget')
-          .select('seq')
-          .where('id', '=', 1)
-          .executeTakeFirst();
+          .selectFrom('events_log')
+          .select((eb) => eb.fn.countAll<number>().as('events'))
+          .where('erased_why', '=', 'forget')
+          .executeTakeFirstOrThrow();
 
-        return row?.seq ?? 0;
+        return row.events;
       }),
 
     // Leaves the store as a rebuild that skipped the locked secret does, until a start rebuilds it.

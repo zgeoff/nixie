@@ -213,6 +213,24 @@ test('it removes the text, zone and written time from the message and keeps no p
   });
 });
 
+test('it keeps none of the words of a message in the Activity of its forget', async () => {
+  const ctx = await setupTest();
+  const posted = await ctx.owner.act('conversation.post', { text: 'The plum order is late.' });
+
+  await ctx.owner.act('conversation.forget', { messageID: pickDoneValue(posted).messageID });
+
+  const activity = await ctx.owner.act('kernel.activity', {});
+
+  const record = pickDoneValue(activity).records.find(
+    (listed) => listed.operation === 'conversation.forget',
+  );
+
+  expect(record?.summary).toStrictEqual({
+    sentence: 'Forget this message',
+    fields: [{ label: 'Message', value: 'gone, or already forgotten' }],
+  });
+});
+
 test('it reports a message forgotten twice as already forgotten', async () => {
   const ctx = await setupTest();
   const posted = await ctx.owner.act('conversation.post', { text: 'Morning' });
