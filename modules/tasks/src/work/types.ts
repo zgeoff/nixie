@@ -93,7 +93,7 @@ export interface TaskRules {
   // Before giving a task more, probe coverage of the whole current grant.
   // Other calls keep any restriction on a restored card.
   readonly offer: WiredPort<
-    [task: SubjectRef, grant: TaskGrant, cause: readonly SubjectRef[], probeCoverage?: boolean],
+    [task: SubjectRef, grant: TaskGrant, cause: readonly SubjectRef[], probeCoverage: boolean],
     RuleProposal | null
   >;
 

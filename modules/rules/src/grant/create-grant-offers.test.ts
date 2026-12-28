@@ -121,7 +121,7 @@ async function setupTest() {
     return answerSeen(card, choice);
   };
 
-  const offerGrant = (grant: Grant, cause?: readonly SubjectRef[], probeCoverage?: boolean) =>
+  const offerGrant = (grant: Grant, cause: readonly SubjectRef[], probeCoverage: boolean) =>
     testHost.host.writePorts((wired) =>
       rules.offerGrant(wired, subject, grant, cause, probeCoverage),
     );
@@ -133,10 +133,10 @@ async function setupTest() {
     runCards,
     answer,
     answerSeen,
-    offer: (grant: Grant, cause?: readonly SubjectRef[]) => {
+    offer: (grant: Grant, cause: readonly SubjectRef[] = []) => {
       grants.set('tidy', grant);
 
-      return offerGrant(grant, cause);
+      return offerGrant(grant, cause, false);
     },
     stopBed: (id: string) => testHost.host.writePorts((wired) => stopBed(wired, id)),
     trim: (grant: Grant) =>
@@ -284,7 +284,7 @@ test('it suppresses a refresh when the open card has no basis', async () => {
 
   ctx.grants.delete('tidy');
 
-  const offered = await ctx.offerGrant(ctx.first);
+  const offered = await ctx.offerGrant(ctx.first, [], false);
 
   expect({ offered, cards: await ctx.runCards() }).toStrictEqual({ offered: null, cards: [] });
 });
