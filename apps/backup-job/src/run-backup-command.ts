@@ -27,7 +27,7 @@ export interface BackupCommandIO {
 }
 
 const usage =
-  "usage: nixie-backup run | nixie-backup loop | nixie-backup snapshots | nixie-backup fetch --to <folder> [--data-snapshot <id>], with NIXIE_BACKUP_DATA_REPOSITORY, NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD set; run and loop also need NIXIE_BACKUP_DIR, and NIXIE_FILES_DIR when nixie keeps its files there, and fetch refuses a folder inside either; NIXIE_BACKUP_RESTIC names the restic program, and NIXIE_BACKUP_KEEP_HOURLY, _DAILY, _WEEKLY and _MONTHLY how many backups stay; NIXIE_BACKUP_POLL_SECONDS is how long the loop waits; the storage's own variables go to restic";
+  "usage: nixie-backup run | nixie-backup loop | nixie-backup snapshots | nixie-backup fetch --to <folder> [--data-snapshot <id>], with NIXIE_BACKUP_DATA_REPOSITORY, NIXIE_BACKUP_DATA_PASSWORD, NIXIE_BACKUP_KEY_REPOSITORY and NIXIE_BACKUP_KEY_PASSWORD set; run and loop also need NIXIE_BACKUP_DIR. Set NIXIE_FILES_DIR when nixie keeps files there so older sets can use it and fetch can refuse a destination inside either folder. NIXIE_BACKUP_RESTIC names the restic program, and NIXIE_BACKUP_KEEP_HOURLY, _DAILY, _WEEKLY and _MONTHLY how many backups stay; NIXIE_BACKUP_POLL_SECONDS is how long the loop waits; the storage's own variables go to restic";
 
 // Returns the process exit code: 0 done, 1 refused or failed, 2 a usage mistake.
 export async function runBackupCommand(io: BackupCommandIO): Promise<number> {

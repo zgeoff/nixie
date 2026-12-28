@@ -78,6 +78,7 @@ async function runFolderSteps(context: Context, deps: RoundDeps): Promise<void> 
 }
 
 async function readFolderSteps(context: Context, deps: RoundDeps): Promise<readonly FolderStep[]> {
+  const floor = await deps.staging.readFloor();
   const found = await deps.staging.listSets();
   const lineID = await deps.readLineID();
 
@@ -85,7 +86,7 @@ async function readFolderSteps(context: Context, deps: RoundDeps): Promise<reado
 
   const recorded = await context.read((tx) => readRecordedSets(tx, numbers));
 
-  return collectFolderSteps(found, recorded, lineID);
+  return collectFolderSteps(found, recorded, lineID, floor);
 }
 
 type StagedFacts = Pick<

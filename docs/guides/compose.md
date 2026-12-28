@@ -20,11 +20,9 @@ After you copy the recipe, run every command from its folder, which holds `compo
 
    `secrets/` and `backup.env` will hold secrets, so the last command keeps other users out.
 
-2. Stop the old job with `docker compose stop backup`. If it sends a waiting copy, it can remove
-   older keys. Upgrade the server and job together.
-3. In `compose.yaml`, set each `image` to the release's own, by version and digest. The release
+2. In `compose.yaml`, set each `image` to the release's own, by version and digest. The release
    notes list both. `setup` and `nixie` take the `nixie` image, and `backup` takes `nixie-backup`.
-4. Make the root key that nixie needs to open the store.
+3. Make the root key that nixie needs to open the store.
 
    ```bash
    (umask 077 && openssl rand 32 > secrets/nixie-root-key)
@@ -33,17 +31,17 @@ After you copy the recipe, run every command from its folder, which holds `compo
    Copy it somewhere safe, apart from this host and from your backups. Without it, nobody can open
    the store or a backup.
 
-5. In `config.yaml`, set `origin` to the address your browser opens. Keep the default to open nixie
+4. In `config.yaml`, set `origin` to the address your browser opens. Keep the default to open nixie
    on this host alone. To open it from another machine,
    [put a proxy that ends HTTPS in front](#put-a-proxy-in-front).
-6. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
+5. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
    token of your [sandbox host](sandbox-host.md) in `secrets/impd-token`.
-7. In `backup.env`, give the backup job its storage: two restic repositories, a password for each,
+6. In `backup.env`, give the backup job its storage: two restic repositories, a password for each,
    and the variables that restic needs for them. Put no quotes around a value, because Docker takes
    every character after the `=` as part of it. Choose the storage as
    [Back up on a schedule](../runbooks/backup-and-restore.md#back-up-on-a-schedule) says. Keep both
    passwords beside your copy of the root key.
-8. Make the store, start nixie, and print the code that signs your browser in:
+7. Make the store, start nixie, and print the code that signs your browser in:
 
    ```bash
    docker compose run --rm nixie install
@@ -53,7 +51,7 @@ After you copy the recipe, run every command from its folder, which holds `compo
 
    Expect: `installed /data/nixie.db`, then a code. Open the origin in your browser, and type it.
 
-9. [Connect a model](models.md), because the assistant answers only once it has one. Then see what
+8. [Connect a model](models.md), because the assistant answers only once it has one. Then see what
    the [other features](connect-services.md) need.
 
 ## Change a setting or a secret
@@ -86,10 +84,12 @@ nixie reads its address from `origin` alone, and trusts no forwarded header.
 ## Upgrade
 
 1. Read the release notes for a setting that came or went.
-2. In `compose.yaml`, set each `image` to the new release's, by version and digest. When the
+2. Run `docker compose stop backup` and wait until the job stops. The old job can remove older keys
+   when it publishes a waiting backup.
+3. In `compose.yaml`, set each `image` to the new release's, by version and digest. When the
    repository's `deploy/compose/compose.yaml` changed between the two releases, make the same change
    in yours.
-3. Start the new release:
+4. Start the new release:
 
    ```bash
    docker compose up --detach --wait
@@ -98,7 +98,10 @@ nixie reads its address from `origin` alone, and trusts no forwarded header.
    Expect: nixie healthy, with your browser still signed in. An upgrade that changes the store first
    copies it to `/data/nixie.db.schema-<n>`.
 
-To go back, stop nixie, then follow
+Before rolling back, even if the upgrade failed, stop nixie and copy every complete
+`/data/nixie.db.schema-*` folder to private storage outside the data volume. Check each copy
+includes `keys.db`. Older servers remove these keys on startup. Leave the originals in place for the
+restore. Then follow
 [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run each
 `nixie` command there as `docker compose run --rm nixie <command>`. To start the older release, put
 its server and setup images back in `compose.yaml`. Keep the new backup image so the old job can't

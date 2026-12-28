@@ -3,13 +3,11 @@ import { join } from 'node:path';
 import { SET_FILES } from '@heynixie/backup-set';
 import type { Clock, IDSource, KeyRing, Log } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import { createStore } from '@heynixie/storage';
-import { Kysely } from 'kysely';
 import invariant from 'tiny-invariant';
+import { readCopiedNames } from '../backup/read-copied-names.ts';
 import { readFileIdentity } from '../backup/read-file-identity.ts';
 import { writeFilesCopy } from '../backup/write-files-copy.ts';
 import type { KeptFolder } from '../files-folder/count-missing-in-folder.ts';
-import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect.ts';
 import { checkStoreCopy } from './check-store-copy.ts';
 import { copyStore } from './copy-store.ts';
 import { createFolderStaging } from './create-folder-staging.ts';
@@ -65,8 +63,6 @@ export function createBackupSource(
   };
 }
 
-// Read the copied inventory. A concurrent forget can remove a file from both the live inventory
-// and disk, even though the snapshot still needs it.
 async function writeStagedFiles(folder: string, places: BackupPlaces) {
   const filesDir = places.keptFolder.filesDir;
 
@@ -76,7 +72,7 @@ async function writeStagedFiles(folder: string, places: BackupPlaces) {
     return { lacksFiles: false, stagedFiles: [] };
   }
 
-  const kept = await readCopiedNames(join(folder, SET_FILES.data), places.listKeptFiles);
+  const kept = await readCopiedNames(folder, places.listKeptFiles);
 
   if (filesDir === null) {
     return { lacksFiles: kept.length > 0, stagedFiles: [] };
@@ -97,27 +93,4 @@ async function writeStagedFiles(folder: string, places: BackupPlaces) {
   const names = new Set(copied);
 
   return { lacksFiles: kept.some((name) => !names.has(name)), stagedFiles: copied };
-}
-
-async function readCopiedNames(
-  path: string,
-  list: NonNullable<BackupPlaces['listKeptFiles']>,
-): Promise<readonly string[]> {
-  const openReader = () =>
-    new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(path, { readonly: true }) });
-
-  const copy = createStore({
-    db: openReader(),
-    openReader,
-    openScratch: () => new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(':memory:') }),
-    onCommitHookError: (error) => {
-      throw error;
-    },
-  });
-
-  try {
-    return await list(copy);
-  } finally {
-    await copy.close();
-  }
 }

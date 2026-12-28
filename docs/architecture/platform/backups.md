@@ -32,9 +32,10 @@ store's history.
 
 Before rotating backups, the job checks the keys and confirms that the data snapshot is complete. It
 keeps the new pair and applies the user's retention settings to older data. It removes matching keys
-only for data it removed. An interrupted upload can leave keys behind. When the new backup lacks
-files or reads from a legacy live folder, the job skips rotation because an older backup may hold
-the last copy.
+only for paired data it removed. It keeps older `publish-N` keys because data in another repository
+can still need them. An interrupted upload can leave keys behind. When the new backup lacks files or
+reads from a legacy live folder, the job skips rotation because an older backup may hold the last
+copy.
 
 Earlier releases normally kept only the newest keys. For data tagged `publish-N`, the job looks for
 the original keys first. When the user asks for a specific snapshot whose keys are gone, the job

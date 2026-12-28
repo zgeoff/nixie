@@ -986,7 +986,7 @@ test('#readWayBack names the copy when the refused start had migrated the store'
   const wayBack = await ctx.readWayBack();
 
   expect(wayBack).toBe(
-    `The store was upgraded before this. To go back, run nixie restore --from ${join(dirname(ctx.dataPath), ctx.readUpgradeCopyName())} --yes with this release, then start the release you had.`,
+    `The store was upgraded before this. To go back, run nixie restore --from ${join(dirname(ctx.dataPath), ctx.readUpgradeCopyName())} --yes with this release. Before starting the old release, save complete copies of the schema folders outside the store directory. The old server can remove their keys.`,
   );
 });
 
@@ -1031,7 +1031,8 @@ test('#readWayBack names no copy when the refused start changed nothing, and the
   const older = await ctx.start(3000);
 
   expect({ wayBack, holds: await older.readHolds() }).toStrictEqual({
-    wayBack: 'Nothing in the store was changed. Start the release you had.',
+    wayBack:
+      'Nothing in the store was changed. Before starting the old release, save complete copies of the schema folders outside the store directory. The old server can remove their keys.',
     holds: [],
   });
 });

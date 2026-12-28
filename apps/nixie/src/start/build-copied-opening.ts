@@ -5,7 +5,7 @@ import type { NixieHostDeps, NixieOpening } from './open-nixie-host.ts';
 import type { HeldStore } from './types.ts';
 
 // What opens the installation in a start. An upgrade copies the store beside the data file first,
-// and a good start takes the keys out of every copy, so a forget from then on reaches it. The export of
+// and a successful start keeps the complete snapshots with their keys. The export of
 // the log reads through a second log on the same store, because the host's own is closed to features.
 export function buildCopiedOpening(
   held: HeldStore,

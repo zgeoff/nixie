@@ -9,6 +9,7 @@ import { publishSets } from './publish/publish-sets.ts';
 import type { PublishOptions } from './publish/publish-sets.ts';
 import type { Repositories } from './types.ts';
 import { isInside } from './utils/is-inside.ts';
+import { resolveRealPath } from './utils/resolve-real-path.ts';
 
 export type PublishEnd =
   | {
@@ -29,23 +30,19 @@ export async function runPublish(
   repositories: Repositories,
   options: PublishOptions,
 ): Promise<PublishEnd> {
-  const missing = [options.backupDir, options.filesDir].find(
-    (folder) =>
-      folder !== null && statSync(folder, { throwIfNoEntry: false })?.isDirectory() !== true,
-  );
-
-  if (missing !== undefined && missing !== null) {
+  if (statSync(options.backupDir, { throwIfNoEntry: false })?.isDirectory() !== true) {
     return {
       kind: 'refused',
       reason: 'no-folder',
-      detail: `${missing} is no folder; check that the job sees nixie's folders. nixie makes each one when it starts, but never the files folder while files that it keeps are missing: nixie health says how to put them back`,
+      detail: `${options.backupDir} is no folder. Check that the job sees nixie's backup folder.`,
     };
   }
 
   // A snapshot of a symlink holds the link alone.
   const backupDir = await realpath(options.backupDir);
 
-  const filesDir = options.filesDir === null ? null : await realpath(options.filesDir);
+  // Check separation even when the live folder is missing. Only older sets read from it.
+  const filesDir = options.filesDir === null ? null : resolveRealPath(options.filesDir);
 
   // A snapshot of the files would hold the staged keys, which the data must never sit beside.
   if (filesDir !== null && (isInside(filesDir, backupDir) || isInside(backupDir, filesDir))) {
@@ -63,5 +60,18 @@ export async function runPublish(
     return { receipts, answer: await answerFetchRequest(repositories, backupDir) };
   });
 
-  return locked.kind === 'ran' ? { kind: 'ran', ...locked.value } : { kind: 'locked' };
+  if (locked.kind !== 'ran') {
+    return { kind: 'locked' };
+  }
+
+  const receipts = locked.value.receipts;
+
+  return receipts === null
+    ? {
+        kind: 'refused',
+        reason: 'no-folder',
+        detail:
+          "An older backup needs nixie's live files folder. Check NIXIE_FILES_DIR and run nixie health to see how to restore missing files.",
+      }
+    : { kind: 'ran', receipts, answer: locked.value.answer };
 }

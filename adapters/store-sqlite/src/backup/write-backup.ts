@@ -5,11 +5,10 @@ import type { BackupAnswer } from '@heynixie/contract/host';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
-import { countMissingFiles } from '../files-folder/count-missing-files.ts';
-import type { MissingFiles } from '../files-folder/count-missing-files.ts';
 import { copyStore } from '../staging/copy-store.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { isInside } from './is-inside.ts';
+import { readCopiedNames } from './read-copied-names.ts';
 import { readFileIdentity } from './read-file-identity.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { resolveRealPath } from './resolve-real-path.ts';
@@ -134,10 +133,8 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
-  const listKept = () => request.listKeptFiles?.(store) ?? Promise.resolve([]);
-
   if (request.filesDir === null) {
-    const kept = await listKept();
+    const kept = request.listKeptFiles === undefined ? [] : await request.listKeptFiles(store);
 
     if (kept.length > 0) {
       return {
@@ -167,26 +164,34 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
 
     const filesDir = request.filesDir;
     const copiedFiles = join(copyFolder, BACKUP_FILES_FOLDER);
-    let counted: MissingFiles;
+    let kept: readonly string[];
+    let missing: number;
 
     try {
-      counted = await countMissingFiles(listKept, async () => {
-        await writeFilesCopy(filesDir, copiedFiles, rootKey);
+      kept =
+        request.listKeptFiles === undefined
+          ? []
+          : await readCopiedNames(copyFolder, request.listKeptFiles);
 
-        return readdir(copiedFiles);
-      });
+      await writeFilesCopy(filesDir, copiedFiles, rootKey);
+
+      const files = await readdir(copiedFiles);
+
+      const names = new Set(files);
+
+      missing = kept.filter((name) => !names.has(name)).length;
     } catch (error) {
       rmSync(copyFolder, { recursive: true, force: true });
       throw error;
     }
 
-    if (counted.missing > 0) {
+    if (missing > 0) {
       rmSync(copyFolder, { recursive: true, force: true });
 
       return {
         kind: 'refused',
         reason: 'files-missing',
-        detail: `${filesDir}, which NIXIE_FILES_DIR names, lacks ${String(counted.missing)} of the ${String(counted.kept)} files that nixie keeps; put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again`,
+        detail: `${filesDir}, which NIXIE_FILES_DIR names, lacks ${String(missing)} of the ${String(kept.length)} files that nixie keeps; put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again`,
       };
     }
 

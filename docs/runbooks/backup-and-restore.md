@@ -42,7 +42,9 @@ When the files folder doesn't exist yet, because nixie has kept no files, make a
 
 By default, nixie stages a backup every hour. A separate program, `nixie-backup`, encrypts the
 copies with [restic](https://restic.net) and sends them to storage. It keeps the keys for each
-backup in a separate repository for as long as it keeps the data.
+backup in a separate repository for as long as it keeps the data. Rotation leaves keys from earlier
+releases tagged `publish-N` in place. An older backup in another repository can still need those
+keys.
 
 Stop the old job before upgrading nixie and the job together. An old job can delete older keys when
 it sends a waiting copy, and it refuses copies staged by the new server. Keep old jobs away from
@@ -221,6 +223,11 @@ and [restore](#restore) it over the current store. You lose any changes you made
 restore.
 
 ## Go back after an upgrade
+
+Before starting an older release, even after a failed upgrade, stop nixie and copy every complete
+`<data_path>.schema-*` folder to private storage away from the store. Verify the copies include both
+`nixie.db` and `keys.db`. Leave the originals in place for rollback. Older releases can delete the
+keys beside the store on startup. A new snapshot without its keys can't be restored.
 
 When `nixie start` refuses a store because of the release you changed to, read how to go back in the
 `wayBack` of its `nixie.start_refused` log line.

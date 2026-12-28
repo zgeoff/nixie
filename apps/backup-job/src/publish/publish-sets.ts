@@ -1,3 +1,4 @@
+import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { SET_FILES, SHARED_FILES, parseFloor } from '@heynixie/backup-set';
 import type { Receipt } from '@heynixie/backup-set';
@@ -15,14 +16,20 @@ export interface PublishOptions {
   readonly retention: Retention;
 }
 
-// Ships each set that waits, and leaves a receipt in each. Resolves to the receipts.
+// Leave a receipt for each set shipped. Return null if a set must wait for its live files.
 export async function publishSets(
   repositories: Repositories,
   options: PublishOptions,
-): Promise<readonly Receipt[]> {
+): Promise<readonly Receipt[] | null> {
   const receipts: Receipt[] = [];
 
   const waiting = await listWaitingSets(options.backupDir);
+
+  const lastSelfContained = waiting.findLast(
+    (set) =>
+      set.manifest !== null &&
+      (!set.manifest.hasFilesFolder || set.manifest.stagedFiles !== undefined),
+  );
 
   // An older host could retire a waiting set before removing its directory.
   const text = await readOptionalText(join(options.backupDir, SHARED_FILES.floor));
@@ -40,7 +47,13 @@ export async function publishSets(
       continue;
     }
 
-    const receipt = await publishWaitingSet(repositories, set, options);
+    const canWait = lastSelfContained === undefined || set.set > lastSelfContained.set;
+
+    const receipt = await publishWaitingSet(repositories, set, options, canWait);
+
+    if (receipt === null) {
+      return null;
+    }
 
     await writeTextWhole(join(set.folder, SET_FILES.receipt), JSON.stringify(receipt));
 
@@ -54,7 +67,8 @@ async function publishWaitingSet(
   repositories: Repositories,
   waiting: WaitingSet,
   options: PublishOptions,
-): Promise<Receipt> {
+  canWait: boolean,
+): Promise<Receipt | null> {
   const checked = await readCheckedSet(waiting);
 
   const fail = (failure: string): Receipt => ({
@@ -75,6 +89,17 @@ async function publishWaitingSet(
 
   if (checked.manifest.hasFilesFolder && filesDir === null) {
     return fail("nixie keeps its files in a folder; set the job's NIXIE_FILES_DIR to it");
+  }
+
+  if (
+    checked.manifest.hasFilesFolder &&
+    checked.manifest.stagedFiles === undefined &&
+    filesDir !== null &&
+    lstatSync(filesDir, { throwIfNoEntry: false })?.isDirectory() !== true
+  ) {
+    // Write the failure before shipping a newer set. Retrying this one later would
+    // give it a higher publish number and make it the default restore.
+    return canWait ? null : fail('The live files folder was missing when a newer backup arrived.');
   }
 
   return publishSet(repositories, {

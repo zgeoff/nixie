@@ -46,6 +46,51 @@ test('it numbers a set above the floor after a restore of an older copy', async 
   expect(ctx.staging.readShared().sets).toStrictEqual([42]);
 });
 
+test('it finishes a withdrawal interrupted after an older release raised the floor', async () => {
+  const ctx = await setupTest();
+
+  ctx.putSet(41, ctx.store.lineID);
+
+  await ctx.round();
+  await ctx.staging.writeFloor(41);
+  await ctx.restart();
+  await ctx.round();
+
+  expect({
+    withdrawn: await ctx.readKind('backups.withdrawn'),
+    shared: ctx.staging.readShared(),
+    read: await ctx.read(),
+  }).toMatchObject({
+    withdrawn: [{ kind: 'present', payload: { set: 41 } }],
+    shared: { sets: [42], floor: 41, askedAtMs: null },
+    read: { waiting: { set: 42, stagedAtMs: ctx.startMs } },
+  });
+});
+
+test('it records a receipt even when an older release raised the floor over the set', async () => {
+  const ctx = await setupTest();
+
+  ctx.putSet(41, ctx.store.lineID);
+
+  await ctx.round();
+  await ctx.staging.writeFloor(42);
+
+  ctx.publish(41);
+
+  await ctx.restart();
+  await ctx.round();
+
+  expect({
+    received: await ctx.readKind('backups.received'),
+    withdrawn: await ctx.readKind('backups.withdrawn'),
+    shared: ctx.staging.readShared(),
+  }).toStrictEqual({
+    received: [{ kind: 'present', payload: { set: 41, outcome: 'published', failure: null } }],
+    withdrawn: [],
+    shared: { sets: [], floor: 42, askedAtMs: ctx.startMs },
+  });
+});
+
 test('it drops a set that another line of history staged', async () => {
   const ctx = await setupTest();
 

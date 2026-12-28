@@ -1,9 +1,12 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { EVENTS_OWNER } from '@heynixie/events';
 import { createTempDir } from '@zgeoff/testing/fs';
+import invariant from 'tiny-invariant';
 import { startBarnHost } from '../test-utils/start-barn-host.ts';
 import { writeBackup } from './write-backup.ts';
+import type { BackupRequest } from './write-backup.ts';
 
 async function setupTest() {
   const folder = createTempDir('write-backup').path;
@@ -18,8 +21,12 @@ async function setupTest() {
 
   onTestFinished(() => barn.stop());
 
+  const inventory: { listKeptFiles?: NonNullable<BackupRequest['listKeptFiles']> } = {};
+
   return {
     folder,
+    barn,
+    inventory,
     write: (
       filesDir: string | null,
       rootKeyPath: string,
@@ -27,6 +34,7 @@ async function setupTest() {
       backupDir: string | null = null,
     ) =>
       writeBackup(barn.store, {
+        ...inventory,
         folder: join(folder, to),
         dataPath,
         filesDir,
@@ -40,6 +48,56 @@ async function setupTest() {
       }),
   };
 }
+
+test('it refuses an incomplete snapshot when the live file is forgotten after copying the store', async () => {
+  const ctx = await setupTest();
+
+  const files = join(ctx.folder, 'files');
+  const rootKeyPath = join(ctx.folder, 'root.key');
+
+  const saved = await ctx.barn.capability.act('barn.note', { note: 'sealed file' });
+
+  invariant(saved.kind === 'done');
+  mkdirSync(files);
+  writeFileSync(rootKeyPath, 'a key');
+  writeFileSync(join(files, saved.value), 'sealed bytes');
+
+  ctx.inventory.listKeptFiles = async (copy) => {
+    const forgotten = await ctx.barn.capability.act('kernel.forget', {
+      subject: { type: 'barn.note', id: saved.value },
+    });
+
+    invariant(forgotten.kind === 'done');
+    rmSync(join(files, saved.value));
+
+    const rows = await copy.withReadTransaction((tx) =>
+      EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_log')
+        .select('subject_id')
+        .where('kind', '=', 'barn.noted')
+        .where('erased', '=', 0)
+        .execute(),
+    );
+
+    return rows.map((row) => row.subject_id);
+  };
+
+  const answer = await ctx.write(files, rootKeyPath);
+
+  expect({
+    answer,
+    isWritten: existsSync(join(ctx.folder, 'saved')),
+    isPartial: existsSync(join(ctx.folder, 'saved.partial')),
+  }).toStrictEqual({
+    answer: {
+      kind: 'refused',
+      reason: 'files-missing',
+      detail: expect.stringContaining('lacks 1 of the 1 files'),
+    },
+    isWritten: false,
+    isPartial: false,
+  });
+});
 
 test('it refuses a backup with files once the root key file is gone from under a running host', async () => {
   const ctx = await setupTest();

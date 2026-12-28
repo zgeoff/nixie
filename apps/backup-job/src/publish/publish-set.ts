@@ -254,17 +254,13 @@ async function removeUnusedKeys(
     return;
   }
 
-  const keepsLegacy = kept.some((data) => data.mark?.paired !== true);
-
   const unused = keys.filter((key) => {
     const mark = key.mark;
 
-    if (mark === null || mark.publish >= newest.publish) {
+    // Even after their own data rotates out, legacy keys may be the only way
+    // to open an older backup in a different data repository.
+    if (mark?.paired !== true || mark.publish >= newest.publish) {
       return false;
-    }
-
-    if (mark.paired !== true) {
-      return !keepsLegacy && before.some((data) => data.mark !== null && data.mark.paired !== true);
     }
 
     // A missing data snapshot may belong to a different repository. Remove a key

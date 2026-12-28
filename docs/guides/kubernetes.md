@@ -107,6 +107,13 @@ cause. The component never changes that job once it exists, so delete it with `k
 4. Start the updated job schedule with
    `kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'`.
 
+Before any rollback, even if the upgrade failed, save the startup log as described below. Then
+[stop the server and job](#restore-a-backup) and mount the claim at `/data` in a temporary pod. Copy
+each complete `/data/nixie.db.schema-*` folder to private storage outside the claim. Check each copy
+includes `keys.db`. Leave the originals in place for the restore. Older servers remove these keys on
+startup. If you need to list the copies, use this pod as `<copy_pod>` below. Delete the temporary
+pod before restoring or starting a server so it releases the claim.
+
 If you roll back, keep `backup.image` set to the new backup image so the old job can't remove keys.
 Resume the schedule once the old server starts.
 
@@ -124,10 +131,10 @@ nixie copies the store before it upgrades it. When you go back to that copy, you
 wrote since the upgrade.
 
 1. Find the copy's folder. When the log prints a `nixie restore` command, take the folder after its
-   `--from`. Otherwise list the copies by date, newest first:
+   `--from`. Otherwise list the copies in the temporary pod by date, newest first:
 
    ```bash
-   kubectl --namespace nixie exec nixie-0 --container nixie -- \
+   kubectl --namespace nixie exec <copy_pod> -- \
      sh -c 'ls -lt /data/nixie.db.schema-*[0-9]/nixie.db'
    ```
 

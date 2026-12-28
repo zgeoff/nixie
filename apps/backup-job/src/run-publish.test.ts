@@ -146,19 +146,28 @@ test('it keeps the last complete pair when a file disappears from staging before
   expect(pair).toMatchObject({ kind: 'picked', data: { mark: { set: 1 } } });
 });
 
-test('it ships the files staged with a new set even after they leave the live folder', async () => {
+test('it ships the staged files and answers the restore check after the live folder disappears', async () => {
   const ctx = setupTest();
   const folder = writeStagedSet(ctx.backupDir, { set: 1, logSeq: 100, stagedFiles: ['kettle'] });
   const files = join(folder, 'files');
 
   mkdirSync(files);
   writeFileSync(join(files, 'kettle'), 'sealed kettle');
+  rmSync(ctx.filesDir, { recursive: true });
+  mkdirSync(join(ctx.backupDir, 'restore-check'));
 
-  await ctx.run();
+  writeFileSync(
+    join(ctx.backupDir, 'restore-check', 'request.json'),
+    JSON.stringify({ format: 1, askedAtMs: 5000 }),
+  );
 
-  const [snapshot] = await ctx.data.listSnapshots();
+  const ended = await ctx.run();
 
-  expect(snapshot?.paths).toStrictEqual([join(folder, 'nixie.db'), files]);
+  expect(ended).toStrictEqual({
+    kind: 'ran',
+    receipts: [{ format: 1, set: 1, outcome: 'published', publish: 1 }],
+    answer: { format: 1, askedAtMs: 5000, outcome: 'fetched', fileNames: ['kettle'] },
+  });
 });
 
 test('it ships a legacy set with the live files folder without rotating any older backups', async () => {
@@ -655,21 +664,31 @@ test('it leaves older keys in place when given another data repository', async (
   });
 });
 
-test('it keeps the legacy keys while any older data still needs them', async () => {
+test('it keeps legacy keys that can open older data in a different repository after rotation', async () => {
   const ctx = setupTest();
+  const other = createTestRepository('other');
+
+  other.add({
+    snapshotID: 'older-data',
+    paths: [],
+    isUnfinished: false,
+    mark: buildMockSnapshotMark({ publish: 1, logSeq: 50 }),
+  });
+
+  const mark = buildMockSnapshotMark({ publish: 2, logSeq: 100, copyID: 'copy-2', set: 2 });
 
   ctx.keys.add({
     snapshotID: 'legacy-keys',
     paths: ['/keys.db'],
     isUnfinished: false,
-    mark: buildMockSnapshotMark({ publish: 2, logSeq: 100 }),
+    mark,
   });
 
   ctx.data.add({
     snapshotID: 'legacy-data',
     paths: [],
     isUnfinished: false,
-    mark: buildMockSnapshotMark({ publish: 1, logSeq: 50 }),
+    mark,
   });
 
   ctx.stage(3, 200);
@@ -688,9 +707,19 @@ test('it keeps the legacy keys while any older data still needs them', async () 
 
   await ctx.run();
 
-  expect({ before, after: ctx.keys.readIDs() }).toStrictEqual({
+  const keys = await ctx.keys.listSnapshots();
+  const data = await other.listSnapshots();
+
+  const pair = pickPair(keys, data, 'older-data');
+
+  expect({ before, after: ctx.keys.readIDs(), pair }).toStrictEqual({
     before: ['legacy-keys', 'keys-1'],
-    after: ['keys-1', 'keys-2'],
+    after: ['legacy-keys', 'keys-1', 'keys-2'],
+    pair: {
+      kind: 'picked',
+      keys: expect.objectContaining({ snapshotID: 'legacy-keys' }),
+      data: expect.objectContaining({ snapshotID: 'older-data' }),
+    },
   });
 });
 
@@ -1016,23 +1045,83 @@ test('it fails a set whose files it was not told the folder of', async () => {
   });
 });
 
-test.each([
-  ['the folder that holds the backup folder', '..', 'folders-overlap'],
-  ['a file', 'floor.json', 'no-folder'],
-  ['nothing', 'gone', 'no-folder'],
-])('it refuses when its files folder is %s', async (_name, path, reason) => {
+test.each(['..', 'gone'])(
+  'it refuses overlapping folders even before the folder exists (%s)',
+  async (path) => {
+    const ctx = setupTest();
+
+    ctx.stage(41, 200);
+
+    const ended = await runPublish(
+      { data: ctx.data, keys: ctx.keys },
+      {
+        backupDir: ctx.backupDir,
+        filesDir: join(ctx.backupDir, path),
+        retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+      },
+    );
+
+    expect(ended).toStrictEqual({
+      kind: 'refused',
+      reason: 'folders-overlap',
+      detail: expect.any(String),
+    });
+  },
+);
+
+test('it never publishes an older set after a newer one when the live files return', async () => {
   const ctx = setupTest();
 
-  ctx.writeFloor(1);
+  writeStagedSet(ctx.backupDir, { set: 1, logSeq: 100 });
 
-  const ended = await runPublish(
-    { data: ctx.data, keys: ctx.keys },
-    {
-      backupDir: ctx.backupDir,
-      filesDir: join(ctx.backupDir, path),
-      retention: { hourly: 24, daily: 7, weekly: 4, monthly: 6 },
+  ctx.stage(2, 200);
+
+  rmSync(ctx.filesDir, { recursive: true });
+
+  await ctx.run();
+
+  const older = ctx.readReceipt(1);
+  const newer = ctx.readReceipt(2);
+
+  mkdirSync(ctx.filesDir);
+
+  await ctx.run();
+
+  const pair = await ctx.readPair();
+
+  expect({
+    older,
+    newer,
+    latest: pair.kind === 'picked' ? pair.data.mark.set : pair,
+  }).toStrictEqual({
+    older: {
+      format: 1,
+      set: 1,
+      outcome: 'failed',
+      failure: expect.stringContaining('files folder'),
     },
-  );
-
-  expect(ended).toStrictEqual({ kind: 'refused', reason, detail: expect.any(String) });
+    newer: { format: 1, set: 2, outcome: 'published', publish: 1 },
+    latest: 2,
+  });
 });
+
+test.each(['missing', 'file'])(
+  'it leaves a legacy set waiting when the files folder is a %s path',
+  async (kind) => {
+    const ctx = setupTest();
+
+    writeStagedSet(ctx.backupDir, { set: 41, logSeq: 200 });
+    rmSync(ctx.filesDir, { recursive: true });
+
+    if (kind === 'file') {
+      writeFileSync(ctx.filesDir, 'no folder');
+    }
+
+    const ended = await ctx.run();
+
+    expect({ ended, receipt: ctx.readReceipt(41) }).toStrictEqual({
+      ended: { kind: 'refused', reason: 'no-folder', detail: expect.any(String) },
+      receipt: null,
+    });
+  },
+);
