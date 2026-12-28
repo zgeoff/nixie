@@ -25,3 +25,9 @@ export function createTestIDs(): IDSource {
     bytes: (count) => Uint8Array.from({ length: count }, drawByte),
   };
 }
+
+export function withActorIDs(ids: IDSource, actors: readonly string[]): IDSource {
+  const pending = [...actors];
+
+  return { ...ids, uuid: () => pending.shift() ?? ids.uuid() };
+}

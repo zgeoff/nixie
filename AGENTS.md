@@ -88,7 +88,7 @@ Boundaries:
 - Never import `@heynixie/store-sqlite` in a core or feature package, even in a test, because lint
   refuses it there. Load the `project-testing` skill for how to test on a real store.
 - When `bun run boundaries` or a `zgeoff/import-zones` lint error refuses an import, a `nixie/*`
-  lint rule refuses the word v1, state in a lib, or another package's name in a string, or
+  lint rule refuses state in a lib or another package's name in a string, or
   `bun run check:name-leaks` finds a feature's name in a core or `testing/` package, move the code
   to the package that owns it. For a name in a string, you can also have its owner pass the name in.
   When a PR loosens a zone or an edge, or adds a package to the core, give the reason in its body,

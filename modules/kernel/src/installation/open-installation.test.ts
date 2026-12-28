@@ -10,11 +10,10 @@ import { buildTestCapabilities } from '../test-utils/build-test-capabilities.ts'
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
-import type { Feature, ImportedActor, LogFields, TableFacts } from '../types.ts';
-import { createInstallation } from './create-installation.ts';
+import type { Feature, LogFields, TableFacts } from '../types.ts';
+import { createInstallation, createInstallationAt } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
 import type { OpenedInstallation, Opening } from './open-installation.ts';
-import { stageImport } from './stage-import.ts';
 import { buildTestOrchard } from './test-utils/build-test-orchard.ts';
 
 async function setupTest() {
@@ -55,12 +54,11 @@ async function setupTest() {
         return Promise.resolve();
       },
     }),
-    create: (imported: readonly ImportedActor[] = [], wanted: Record<string, string> = roles) =>
+    create: (wanted: Record<string, string> = roles) =>
       createInstallation(store, {
         ...platform,
         roles: wanted,
         build: () => ({ plan: buildTestPlan({ features: [orchard] }), imports: [] }),
-        importedActors: imported,
       }),
 
     // Starts a feature that is new to the store, so the start upgrades it, whose worker records
@@ -168,22 +166,10 @@ test('#openInstallation reads the actors that the installation made, the same on
   });
 });
 
-test('#openInstallation keeps the IDs of the actors the installation imported', async () => {
-  const ctx = await setupTest();
-
-  await ctx.create([{ role: 'you', id: 'actor-fern-71', label: 'you' }]);
-
-  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
-
-  expect(installation).toMatchObject({
-    actors: { you: { id: 'actor-fern-71' }, assistant: { id: expect.any(String) } },
-  });
-});
-
 test('#openInstallation makes an actor for a role that is new to the installation, and the next start keeps it', async () => {
   const ctx = await setupTest();
 
-  await ctx.create([], { you: 'you' });
+  await ctx.create({ you: 'you' });
 
   const first = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
   const second = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
@@ -219,7 +205,17 @@ test('#openInstallation refuses a store with no installation, and one that anoth
 test('#openInstallation refuses a store whose install or import never finished', async () => {
   const ctx = await setupTest();
 
-  await stageImport(ctx.store, { ...ctx.platform, roles: ctx.roles, features: [] });
+  await expect(
+    createInstallationAt(
+      ctx.store,
+      {
+        ...ctx.platform,
+        roles: ctx.roles,
+        build: () => ({ plan: buildTestPlan({ features: [] }), imports: [] }),
+      },
+      { afterStaging: () => Promise.reject(new Error('stopped')) },
+    ),
+  ).rejects.toThrow('stopped');
 
   const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
 

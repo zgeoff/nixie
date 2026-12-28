@@ -31,7 +31,13 @@ test('it reads a forgotten item as forgotten, leaves it out of every list, and k
     read: {
       read: { kind: 'forgotten' },
       history: [
-        { version: 1, eventID: first.item.eventID, atMs: 0, actorID: 'owner', isForgotten: true },
+        {
+          version: 1,
+          eventID: first.item.eventID,
+          atMs: 0,
+          actorID: ctx.ownerID,
+          isForgotten: true,
+        },
       ],
     },
     all: [],
@@ -185,8 +191,8 @@ test('it rebuilds a forgotten item as forgotten', async () => {
   expect(read).toStrictEqual({
     read: { kind: 'forgotten' },
     history: [
-      { version: 1, eventID: first.item.eventID, atMs: 0, actorID: 'owner', isForgotten: true },
-      { version: 2, eventID: expect.any(String), atMs: 0, actorID: 'owner', isForgotten: true },
+      { version: 1, eventID: first.item.eventID, atMs: 0, actorID: ctx.ownerID, isForgotten: true },
+      { version: 2, eventID: expect.any(String), atMs: 0, actorID: ctx.ownerID, isForgotten: true },
     ],
   });
 });

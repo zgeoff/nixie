@@ -5,7 +5,7 @@ import { writeEdit } from './changes/write-edit.ts';
 import { writeItem } from './changes/write-item.ts';
 import { writeState } from './changes/write-state.ts';
 import { writeUndo } from './changes/write-undo.ts';
-import { KIND_SUFFIXES, versionsKey } from './constants.ts';
+import { KIND_SUFFIXES } from './constants.ts';
 import { buildVersionsProjection } from './projection/build-versions-projection.ts';
 import { buildTableNames } from './schema/build-table-names.ts';
 import { buildVersionsSchema } from './schema/build-versions-schema.ts';
@@ -145,7 +145,6 @@ function buildVersionedType<
         actorID: row.actor_id,
       }));
     },
-    [versionsKey]: { spec, names },
   };
 
   if (!spec.undo) {

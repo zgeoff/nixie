@@ -1,24 +1,29 @@
 # 0059: The standard distribution's rules are the consent
 
 - Date: 2026-12-08
-- Updated: 2026-12-24
+- Updated: 2026-12-28
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-In the standard distribution, you give nixie standing consent through rules. Inside your rules,
-nixie acts without asking and never tries to prove that you asked.
+In the standard distribution, you give nixie standing consent through rules. nixie checks those
+rules without trying to prove that you asked for each action.
 
-The standard distribution's configuration sets these consent choices:
+The standard distribution configures how nixie handles consent.
 
-- An action of the assistant's whose impact widens access always becomes a question. A change you
-  make yourself never does, as [decision 0016](0016-trust-the-definitions-repo.md) says.
+- By default, nixie asks before the assistant widens access or takes certain actions, such as adding
+  a site to a saved password or using a locked entry.
+- Only a [matching allow](../architecture/policy/rules.md) that you last wrote, edited or restored
+  can lift that question. The same rule must explicitly cover widening access or name in full every
+  effect that requires a question. When the action widens access, every effect counts. If there are
+  no names to match, the rule must explicitly cover widening.
+- nixie never asks you to approve a change you make yourself, as
+  [decision 0016](0016-trust-the-definitions-repo.md) says.
 - Widening access yourself, or approving the assistant's widening, needs a passkey tap. One tap
   covers the next ten minutes in that browser. Opening a locked secret, removing a passkey and
   changing the automatic lock each take a tap of their own.
 - A deny you write after your answer stops later attempts.
-- nixie always asks before it adds a site to a saved password and before it uses a locked entry.
 - Only you can undo a change to a job definition.
 - A rule change has no Undo action.
 

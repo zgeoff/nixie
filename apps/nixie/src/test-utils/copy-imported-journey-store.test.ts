@@ -80,7 +80,7 @@ async function setupTest() {
   };
 }
 
-test("it shows you v1's memory, public notes and conversation on the imported store before the model runs, and nothing v1 erased", async () => {
+test('it shows imported memory, public notes and conversation before the model runs and hides erased content', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -125,7 +125,7 @@ test("it shows you v1's memory, public notes and conversation on the imported st
   });
 });
 
-test('it starts an imported v1 install as imported, and signs you in as the owner v1 had across a restart', async () => {
+test('it keeps you signed in with the same user ID after an imported store restarts', async () => {
   const ctx = await setupTest();
   const imported = await ctx.copyImport('empty');
 
@@ -179,7 +179,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
   expect(names).toIncludeSameMembers(shipped.map((rule) => rule.name));
 });
 
-test("it gives the model v1's pinned memory and every v1 item through recall on the imported store, runs its retire of a v1 item, and repeats nothing after a restart", async () => {
+test('it lets the model recall and retire imported memory without replaying messages after restart', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -362,7 +362,7 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
   });
 });
 
-test("it gives the model v1's public note, its own v1 reminders and v1's job through its regular tools on the imported store", async () => {
+test('it lets the model read imported notes, tasks and reminders through its regular tools', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -539,7 +539,7 @@ test("it gives the model v1's public note, its own v1 reminders and v1's job thr
   });
 });
 
-test("it brings v1's schedule over without a question and delivers each v1 reminder once on the imported store, and repeats nothing after a restart", async () => {
+test('it resumes the imported schedule without asking and delivers each overdue reminder once across a restart', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -626,7 +626,7 @@ test("it brings v1's schedule over without a question and delivers each v1 remin
   });
 });
 
-test('it holds a v1 task to one of the two accounts on the imported store, and wakes the task that v1 kept open for your message', async () => {
+test('it keeps one imported task limited to its account and wakes another when you send it a message', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -690,7 +690,7 @@ test('it holds a v1 task to one of the two accounts on the imported store, and w
   });
 });
 
-test("it keeps the memory the model cites your message and v1's imported note for, through from, on the imported store", async () => {
+test('it recalls your message and an imported note as sources for the same memory', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');

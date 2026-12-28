@@ -632,20 +632,6 @@
       "name": "@heynixie/wire",
       "version": "0.0.0",
     },
-    "migration/v1-comparison": {
-      "name": "@heynixie/v1-comparison",
-      "version": "0.0.0",
-      "dependencies": {
-        "@heynixie/agent": "workspace:*",
-        "@heynixie/code": "workspace:*",
-        "@heynixie/kernel": "workspace:*",
-        "@heynixie/nixie": "workspace:*",
-        "@zgeoff/testing": "catalog:",
-        "tiny-invariant": "catalog:",
-        "ts-pattern": "catalog:",
-        "zod": "catalog:",
-      },
-    },
     "modules/agent": {
       "name": "@heynixie/agent",
       "version": "0.0.0",
@@ -1952,8 +1938,6 @@
     "@heynixie/timers": ["@heynixie/timers@workspace:modules/timers"],
 
     "@heynixie/tool-surface": ["@heynixie/tool-surface@workspace:modules/tool-surface"],
-
-    "@heynixie/v1-comparison": ["@heynixie/v1-comparison@workspace:migration/v1-comparison"],
 
     "@heynixie/vault": ["@heynixie/vault@workspace:modules/vault"],
 

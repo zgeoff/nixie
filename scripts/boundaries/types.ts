@@ -4,7 +4,6 @@ export type WorkspaceGroup =
   | 'libs'
   | 'adapters'
   | 'apps'
-  | 'migration'
   | 'deploy'
   | 'testing'
   | 'verify';
@@ -17,7 +16,6 @@ export type PackageKind =
   | 'adapter'
   | 'feature'
   | 'distribution'
-  | 'migration'
   | 'deployment'
   | 'testing'
   | 'verify';

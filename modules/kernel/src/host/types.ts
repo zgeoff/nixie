@@ -453,13 +453,6 @@ export interface ActorRole {
   readonly label: string;
 }
 
-// An actor whose ID came from elsewhere, such as an import or a backup of the installation's actors.
-export interface ImportedActor {
-  readonly role: string;
-  readonly id: string;
-  readonly label: string;
-}
-
 // Each read runs in its own read transaction, or inside the caller's transaction when it passes the
 // wired handle, as a port that renders a short ID inside a write must.
 export interface ShortIDs {

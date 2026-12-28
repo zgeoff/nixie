@@ -978,7 +978,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Forgets one message of this conversation, or the record and the result of one tool call of yours. It erases the selected record. Other records, including past model requests and transcripts, can still repeat those words. Use it when {{ owner.name }} asks you to forget something that was said or read here,. It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.
+    // Forgets one message of this conversation, or the record and the result of one tool call of yours. It erases the selected record. Other records, including past model requests and transcripts, can still repeat those words. Use it when {{ owner.name }} asks you to forget something that was said or read here. It can't be undone. What you wrote to make a call stays, and so does a memory or a note that quotes the words.
     // effects: conversation.forget
     readonly 'conversation.forget': {
       readonly input: {

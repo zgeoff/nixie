@@ -10,7 +10,6 @@ import { holdsPath, pickRepoPath } from './pick-repo-path.js';
 const nixiePlugin = {
   meta: { name: 'nixie' },
   rules: {
-    'no-v1-names': buildNoV1Names(),
     'no-lib-state': buildNoLibState(),
     'choose-in-start': buildChooseInStart(),
     'open-in-entry': buildOpenInEntry(),
@@ -20,75 +19,6 @@ const nixiePlugin = {
 };
 
 export default nixiePlugin;
-
-// The rule checks identifiers, strings and comments in product code. Tests can name v1 when
-// they check historical records.
-function buildNoV1Names() {
-  return {
-    meta: {
-      type: 'problem',
-      messages: {
-        banned:
-          'v2 names no v1 concept outside migration/ (found `{{text}}`). Say what the thing is or does in v2.',
-      },
-      schema: [],
-    },
-    create(context) {
-      if (isTestCode(context)) {
-        return {};
-      }
-
-      const check = (node, text) => {
-        if (holdsV1Word(text)) {
-          context.report({ node, messageId: 'banned', data: { text: text.slice(0, 60) } });
-        }
-      };
-
-      return {
-        Program: () => {
-          for (const comment of context.sourceCode.getAllComments()) {
-            check(comment, comment.value);
-          }
-        },
-        Identifier: (node) => {
-          check(node, node.name);
-        },
-        PrivateIdentifier: (node) => {
-          check(node, node.name);
-        },
-        JSXIdentifier: (node) => {
-          check(node, node.name);
-        },
-        Literal: (node) => {
-          if (typeof node.value === 'string') {
-            check(node, node.value);
-          }
-        },
-        TemplateElement: (node) => {
-          check(node, node.value.cooked ?? node.value.raw);
-        },
-      };
-    },
-  };
-}
-
-// A migration package's name or folder, such as @heynixie/v1-comparison, points into migration/. A
-// version segment of an outside API's path, such as /v1/messages, is not nixie's v1.
-const migrationName = /(?:@heynixie\/|migration\/)v1-[a-z-]+/gu;
-
-function holdsV1Word(text) {
-  const plain = text.replaceAll(migrationName, ' ').replaceAll(/\/v1(?![\w-]|\.\w)/gu, '/');
-
-  return splitWords(plain).some((word) => word.toLowerCase() === 'v1');
-}
-
-function splitWords(text) {
-  return text
-    .replaceAll(/(?<before>[a-z0-9])(?<after>[A-Z])/gu, '$<before> $<after>')
-    .replaceAll(/(?<before>[A-Z]+)(?<after>[A-Z][a-z])/gu, '$<before> $<after>')
-    .split(/[^A-Za-z0-9]+/u)
-    .filter((word) => word !== '');
-}
 
 const registryTypes = new Set(['Map', 'Set', 'WeakMap', 'WeakSet']);
 

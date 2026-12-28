@@ -1,4 +1,4 @@
-import type { ImportRecord } from '@heynixie/events/import';
+import type { ImportRecord } from '@heynixie/events/test-utils';
 import { toServerAddress } from '../address/to-server-address.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { connectInput } from '../operations/connect-input.ts';

@@ -5,8 +5,8 @@ import { openLocalKeyRing } from '../crypto/open-local-key-ring.ts';
 import { EVENTS_OWNER } from '../log/events-owner.ts';
 import { openEventLog } from '../open-event-log.ts';
 import { buildOwnedProjections } from '../projections/build-owned-projections.ts';
-import { NOTES_OWNER, buildNotesProjection } from '../test-utils/build-notes-projection.ts';
 import type { OwnedProjections } from '../types.ts';
+import { NOTES_OWNER, buildNotesProjection } from './build-notes-projection.ts';
 import { importEvents } from './import-events.ts';
 import type { ImportRecord } from './import-events.ts';
 
@@ -82,13 +82,12 @@ async function setupTest() {
   };
 }
 
-test('it imports records with their own IDs, times and gapped order, and native appends continue above them', async () => {
+test('it imports records with their own IDs, times and order, and native appends continue above them', async () => {
   const ctx = await setupTest();
 
   const imported = await ctx.importBatch([
     {
       eventID: 'old-1',
-      seq: 3,
       atMs: 100,
       actorID: 'old-actor',
       kind: 'history.owner_message',
@@ -98,7 +97,6 @@ test('it imports records with their own IDs, times and gapped order, and native 
     },
     {
       eventID: 'old-2',
-      seq: 7,
       atMs: 200,
       actorID: 'old-actor',
       kind: 'history.model.reply',
@@ -126,21 +124,21 @@ test('it imports records with their own IDs, times and gapped order, and native 
   expect(
     events.map((event) => [event.eventID, event.seq, event.atMs, event.origin, event.references]),
   ).toStrictEqual([
-    ['old-1', 3, 100, 'imported', []],
+    ['old-1', 1, 100, 'imported', []],
     [
       'old-2',
-      7,
+      2,
       200,
       'imported',
       [{ role: 'parent', target: { type: 'history.event', id: 'old-1' } }],
     ],
-    ['new-1', 8, 300, 'native', []],
+    ['new-1', 3, 300, 'native', []],
   ]);
 
-  expect(appended.seq).toBe(8);
+  expect(appended.seq).toBe(3);
 });
 
-test('it re-seals an imported payload and attachments so they read back through the normal path', async () => {
+test('it re-seals an imported payload so it reads back through the normal path', async () => {
   const ctx = await setupTest();
 
   await ctx.importBatch([
@@ -153,8 +151,6 @@ test('it re-seals an imported payload and attachments so they read back through 
       content: {
         kind: 'present',
         payload: { text: 'sealed before' },
-        keyID: '6a1f7c1e-0000-4000-8000-000000000001',
-        attachments: [{ attachmentID: 'old-1:0', bytes: new Uint8Array([9, 8, 7]) }],
       },
     },
   ]);
@@ -168,15 +164,13 @@ test('it re-seals an imported payload and attachments so they read back through 
 
     return {
       payload: await ctx.log.readPayload(tx, 'old-1'),
-      attachment: await ctx.log.readAttachment(tx, 'old-1:0'),
       keyID: row.key_id,
     };
   });
 
   expect(read).toStrictEqual({
     payload: { kind: 'present', payload: { text: 'sealed before' } },
-    attachment: { kind: 'present', bytes: new Uint8Array([9, 8, 7]) },
-    keyID: '6a1f7c1e-0000-4000-8000-000000000001',
+    keyID: expect.any(String),
   });
 });
 
@@ -251,7 +245,6 @@ test('it skips a batch it already imported, changing nothing', async () => {
   const batch: ImportRecord[] = [
     {
       eventID: 'old-1',
-      seq: 4,
       atMs: 1,
       actorID: 'old-actor',
       kind: 'history.note',
@@ -259,7 +252,6 @@ test('it skips a batch it already imported, changing nothing', async () => {
       content: {
         kind: 'present',
         payload: { second: 2, first: 1 },
-        attachments: [{ attachmentID: 'x', bytes: new Uint8Array([1]) }],
       },
     },
     {
@@ -280,7 +272,7 @@ test('it skips a batch it already imported, changing nothing', async () => {
 
   const events = await ctx.readEvents();
 
-  expect(events.map((event) => event.seq)).toStrictEqual([4, 5]);
+  expect(events.map((event) => event.seq)).toStrictEqual([1, 2]);
 });
 
 test.each<[string, Partial<ImportRecord>]>([
@@ -315,43 +307,6 @@ test.each<[string, Partial<ImportRecord>]>([
   },
 );
 
-test('it refuses a seq at or below the log head and keeps none of the batch', async () => {
-  const ctx = await setupTest();
-
-  const result = await ctx.importBatch([
-    {
-      eventID: 'old-1',
-      seq: 5,
-      atMs: 1,
-      actorID: 'old-actor',
-      kind: 'notes.written',
-      subject: { type: 'notes.note', id: 'n-1' },
-      content: { kind: 'present', payload: { text: 'first' } },
-    },
-    {
-      eventID: 'old-2',
-      seq: 5,
-      atMs: 2,
-      actorID: 'old-actor',
-      kind: 'history.note',
-      subject: { type: 'history.thread', id: 'main' },
-      content: { kind: 'present', payload: {} },
-    },
-  ]);
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    reason: 'out-of-order',
-    eventID: 'old-2',
-    detail: "seq 5 is not above the log's last seq 5",
-  });
-
-  expect({ events: await ctx.readEvents(), notes: await ctx.readNotes() }).toStrictEqual({
-    events: [],
-    notes: [],
-  });
-});
-
 test('it refuses to import once the log holds an event from a running host', async () => {
   const ctx = await setupTest();
 
@@ -383,8 +338,6 @@ test('it refuses to import once the log holds an event from a running host', asy
 test.each<[string, Partial<ImportRecord>, string]>([
   ['a kind the log reserves', { kind: 'events.erased' }, 'reserved-kind'],
   ['a malformed kind', { kind: 'History Note' }, 'invalid'],
-  ['a seq below 1', { seq: 0 }, 'invalid'],
-  ['a seq that leaves native events no room', { seq: Number.MAX_SAFE_INTEGER }, 'invalid'],
   ['an empty actor', { actorID: '' }, 'invalid'],
   ['a fractional erasure time', { content: { kind: 'erased', erasedAtMs: 1.5 } }, 'invalid'],
 ])('it refuses a record with %s', async (_name, change, reason) => {
@@ -473,64 +426,7 @@ test('it forgets an erased record in the projections as it imports it, as a rebu
   expect(notesAgain).toStrictEqual([{ event_id: 'old-1', seq: 1, text: null, label: 'kept' }]);
 });
 
-test('it refuses a new record that reuses a source key ID already in the log', async () => {
-  const ctx = await setupTest();
-
-  const record: ImportRecord = {
-    eventID: 'old-1',
-    atMs: 1,
-    actorID: 'old-actor',
-    kind: 'history.note',
-    subject: { type: 'history.thread', id: 'main' },
-    content: { kind: 'present', payload: {}, keyID: 'source-key-1' },
-  };
-
-  await ctx.importBatch([record]);
-
-  const result = await ctx.importBatch([{ ...record, eventID: 'old-2' }]);
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    reason: 'conflict',
-    eventID: 'old-2',
-    detail: 'key source-key-1 already belongs to another event in the log',
-  });
-});
-
-test('it refuses a rerun whose source key ID differs from the one stored', async () => {
-  const ctx = await setupTest();
-
-  const record: ImportRecord = {
-    eventID: 'old-1',
-    atMs: 1,
-    actorID: 'old-actor',
-    kind: 'history.note',
-    subject: { type: 'history.thread', id: 'main' },
-    content: { kind: 'present', payload: {}, keyID: 'source-key-1' },
-  };
-
-  await ctx.importBatch([record]);
-
-  const rerun = await ctx.importBatch([
-    { ...record, content: { kind: 'present', payload: {}, keyID: 'source-key-2' } },
-  ]);
-
-  expect(rerun).toStrictEqual({
-    kind: 'refused',
-    reason: 'conflict',
-    eventID: 'old-1',
-    detail: 'event old-1 is already in the log with a different key ID',
-  });
-});
-
-test.each([
-  ['content that is null', { content: null }, 'set content to an object'],
-  [
-    'a key ID that is a number',
-    { content: { kind: 'present', payload: {}, keyID: 42 } },
-    'set keyID to a non-empty string, or leave it out',
-  ],
-])('it refuses a record with %s', async (_name, change, detail) => {
+test('it refuses a record with null content', async () => {
   const ctx = await setupTest();
 
   const record: ImportRecord = {
@@ -542,7 +438,8 @@ test.each([
     content: { kind: 'present', payload: {} },
   };
 
-  const untypedChange: unknown = change;
+  const untypedChange: unknown = { content: null };
+  const detail = 'set content to an object';
 
   // A source system's records reach the importer untyped, so a field can hold any value.
   const result = await ctx.importBatch([Object.assign(record, untypedChange)]);
@@ -587,57 +484,6 @@ test('it skips a rerun whose payload keys differ only in order, including keys t
   ]);
 
   expect(rerun).toStrictEqual({ kind: 'imported', imported: 0, skipped: 1 });
-});
-
-test.each([
-  ['a seq at the cap', [{ seq: 2 ** 48 }]],
-  ['a record with no seq after one just below the cap', [{ seq: 2 ** 48 - 1 }, {}]],
-])('it refuses %s, so native events keep room above the import', async (_name, seqs) => {
-  const ctx = await setupTest();
-
-  const records: ImportRecord[] = seqs.map((seq, index) => ({
-    eventID: `old-${index}`,
-    atMs: 1,
-    actorID: 'old-actor',
-    kind: 'history.note',
-    subject: { type: 'history.thread', id: 'main' },
-    content: { kind: 'present', payload: {} },
-    ...seq,
-  }));
-
-  const result = await ctx.importBatch(records);
-
-  expect(result).toMatchObject({ kind: 'refused', reason: 'invalid' });
-
-  const eventsAgain = await ctx.readEvents();
-
-  expect(eventsAgain).toStrictEqual([]);
-});
-
-test('it refuses a record that reuses an attachment ID another record holds', async () => {
-  const ctx = await setupTest();
-
-  const records = ['old-1', 'old-2'].map((eventID): ImportRecord => ({
-    eventID,
-    atMs: 1,
-    actorID: 'old-actor',
-    kind: 'history.note',
-    subject: { type: 'history.thread', id: 'main' },
-    content: {
-      kind: 'present',
-      payload: {},
-      attachments: [{ attachmentID: 'shared', bytes: new Uint8Array([1]) }],
-    },
-  }));
-
-  const result = await ctx.importBatch(records);
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    reason: 'conflict',
-    eventID: 'old-2',
-    detail: 'attachment shared already belongs to another event in the log',
-  });
 });
 
 test('it refuses a record whose payload refers to itself', async () => {
