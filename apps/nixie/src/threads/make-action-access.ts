@@ -29,7 +29,7 @@ export interface ActionAccessNeeds {
 }
 
 // Which past actions a caller other than the user may read. An action says what it was given and
-// found, so the caller must be able to read every thread it touched.
+// found, so for another thread's the caller must be able to read every thread it touched.
 export function makeActionAccess(needs: ActionAccessNeeds): CanReadAction {
   return async (wired, caller, action) => {
     if (caller.actorID === needs.hostID) {
@@ -40,6 +40,11 @@ export function makeActionAccess(needs: ActionAccessNeeds): CanReadAction {
 
     if (threadID === null) {
       return false;
+    }
+
+    // The thread was given all that its own actions took in and found, wherever they sent it.
+    if (findAskingThread(action.cause) === threadID) {
+      return true;
     }
 
     const touched = await readTouchedThreads(needs, wired, threadID, [

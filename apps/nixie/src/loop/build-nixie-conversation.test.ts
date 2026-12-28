@@ -521,3 +521,24 @@ test('it gives a check that may list actions nothing the user said in the main c
     didCheckFind: JSON.stringify(listed).includes('Marmalade'),
   }).toStrictEqual({ didCheckList: true, didCheckFind: false });
 });
+
+test('it lists for the main chat the check it started, and nothing the check then did', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startCheck();
+
+  const found = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['kernel.activity'], {
+      cause: [{ type: 'threads.thread', id: 'conversation' }],
+    })
+    .act('kernel.activity', {});
+
+  invariant(found.kind === 'done', `the activity read ended ${found.kind}`);
+
+  const listed = new Set(found.value.records.map((record) => record.operation));
+
+  expect({
+    didListStart: listed.has('conversation.create'),
+    didListCheckWork: listed.has('instructions.edit'),
+  }).toStrictEqual({ didListStart: true, didListCheckWork: false });
+});

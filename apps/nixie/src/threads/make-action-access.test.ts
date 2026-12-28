@@ -136,9 +136,20 @@ test("it keeps another inbox's action from a task whatever its record allows", a
 
 test('it keeps an action that touched any thread the caller may not read', async () => {
   const ctx = await setupTest();
-  const isReadable = await ctx.probe('tasks/ferries', ['tasks/ferries'], ['chat-post']);
+  const isReadable = await ctx.probe('tasks/ferries', ['tasks/tides'], ['chat-post']);
 
   expect(isReadable).toBeFalse();
+});
+
+test.each([
+  ['the main chat', 'conversation'],
+  ['a task', 'tasks/ferries'],
+  ['a check', 'inbox-check'],
+])('it lets %s read its own action whatever that touched', async (_reader, threadID) => {
+  const ctx = await setupTest();
+  const isReadable = await ctx.probe(threadID, ['inbox-review', threadID], ['elsewhere']);
+
+  expect(isReadable).toBeTrue();
 });
 
 test('it keeps an action whose message it finds in no thread at hand', async () => {
