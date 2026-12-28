@@ -30,6 +30,9 @@ export type SignedInServer = z.output<typeof signedInServerSchema>;
 interface InstallDeps {
   readonly clock: Clock;
   readonly log: Log;
+
+  // The fault build uses the real worker. A unit test can open the file on its own thread.
+  readonly openStore?: typeof openNewStore;
 }
 
 // Installs a store that a tool server is signed in to already, as if you had signed in to it in a
@@ -40,7 +43,9 @@ export async function installWithToolServer(
   server: SignedInServer,
   deps: InstallDeps,
 ): Promise<void> {
-  const opened = await openNewStore(store, { log: deps.log });
+  const openStore = deps.openStore ?? openNewStore;
+
+  const opened = await openStore(store, { log: deps.log });
 
   invariant(opened.kind !== 'refused', () => `the store did not open: ${JSON.stringify(opened)}`);
 

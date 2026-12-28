@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { recordWorkers } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { startMCPHost } from './start-mcp-host.ts';
@@ -120,16 +121,21 @@ test('it uses a tool of a server from the conversation and disconnects the serve
   });
 });
 
-test('it stays signed in to a server over a restart, with its tools', async () => {
+test('it keeps the signed-in tools over a restart without starting a worker thread', async () => {
+  const workers = recordWorkers();
+
   const ctx = await setupTest();
   const you = await ctx.restart();
   const called = await you.actByName('orchard.count_trees', { row: 5 });
 
-  expect(called).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    sources: [],
-    value: { text: 'twelve trees for {"row":5}', pictures: [] },
+  expect({ called, workers: workers.length }).toStrictEqual({
+    called: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: { text: 'twelve trees for {"row":5}', pictures: [] },
+    },
+    workers: 0,
   });
 });
 

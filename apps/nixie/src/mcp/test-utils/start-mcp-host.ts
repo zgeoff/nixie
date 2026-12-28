@@ -19,6 +19,7 @@ import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../../start/test-utils/stop-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { openNewInlineStore } from '../../test-utils/open-new-inline-store.ts';
 import { installWithToolServer } from '../../test-utils/recover/install-with-tool-server.ts';
 import type { SignInDoor } from './start-sign-in-door.ts';
 
@@ -57,7 +58,7 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
       site: { issuer: origin, authorizeURL: `${origin}/authorize`, tokenURL: `${origin}/token` },
       refreshToken: 'quince-quince-quince-quince',
     },
-    { clock: systemClock, log: throwHookFailure },
+    { clock: systemClock, log: throwHookFailure, openStore: openNewInlineStore },
   );
 
   const scripted = buildScriptedProvider([]);
