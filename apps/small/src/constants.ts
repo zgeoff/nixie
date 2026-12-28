@@ -54,7 +54,7 @@ export const CALLERS = {
   'conversation.stop': ['you'],
   'conversation.quiet': ['conversation'],
 
-  // It keeps to the one conversation.
+  // It keeps to the main chat, so nobody may open another thread or reach one.
   'conversation.create': [],
   'conversation.send': [],
   'conversation.history': [],

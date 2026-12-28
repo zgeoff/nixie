@@ -125,6 +125,9 @@ export function buildSmall(
 
   const chatting = createConversation({
     readAgentID: () => Promise.resolve(AGENT_ID),
+
+    // It has the main chat alone, which runs one turn at a time.
+    slots: 1,
     userIDs: [actors.owner.id, actors.host.id],
     renderSystem: () => Promise.resolve(SYSTEM_PROMPT),
     ownerName: OWNER_NAME,
