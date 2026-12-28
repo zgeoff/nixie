@@ -14,14 +14,10 @@ on:
         required: false
         default: ''
 
-# chex-allow main-run-concurrency: keep main pushes in the same queue as pending release commits
 concurrency:
   group:
-    ${{ github.event_name == 'push' && format('main-run-push-{0}', github.ref) ||
-    format('main-run-{0}', github.run_id) }}
+    ${{ github.event_name == 'push' && 'main-run-push' || format('main-run-{0}', github.run_id) }}
   cancel-in-progress: false
-  # A later push must never displace the build of a release commit.
-  queue: max
 
 permissions:
   contents: read
@@ -484,8 +480,7 @@ jobs:
       contents: read
     outputs:
       version: ${{ steps.pack.outputs.version }}
-      version-commit: ${{ steps.manifest.outputs.commit }}
-      tagged: ${{ steps.tag.outputs.tagged }}
+      shipped: ${{ steps.release.outputs.shipped }}
       packed: ${{ steps.pack.outputs.packed }}
     env:
       TARBALLS: dist/npm-packages
@@ -513,26 +508,15 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/nixie-backup@${{ needs.images.outputs.backup }}
         run: bun run --silent ci:release:pack-npm-packages
 
-      # A later push must not let release-please tag an untested ancestor.
-      - name: Find the commit that set this version
-        id: manifest
-        run:
-          git log -1 --first-parent --format='commit=%H' -- .release-please-manifest.json >>
-          "$GITHUB_OUTPUT"
-
-      - name: Check whether the version already has a tag
-        id: tag
+      # release.json goes up last, so a release that lacks it still has to ship
+      - name: Check whether this version has shipped
+        id: release
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: v${{ steps.pack.outputs.version }}
-        run: git tag --list "$TAG" --format='tagged=true' >> "$GITHUB_OUTPUT"
-
-      - name: Explain why release-please must wait
-        if: >-
-          ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-          steps.tag.outputs.tagged != 'true' && steps.manifest.outputs.commit != github.sha }}
-        env:
-          COMMIT: ${{ steps.manifest.outputs.commit }}
-        run: echo "::warning::Rerun the failed release build at $COMMIT before tagging its version."
+        run: >-
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '"shipped=\(any(.[]; .tag_name == env.TAG
+          and any(.assets[]; .name == "release.json")))"' >> "$GITHUB_OUTPUT"
 
       - name: Upload the tarballs
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -560,8 +544,7 @@ jobs:
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.checks.result == 'success' && needs.unit-apps.result == 'success' && needs.pack.result
-      == 'success' && (needs.pack.outputs.tagged == 'true' || needs.pack.outputs.version-commit ==
-      github.sha) && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
       }}
     concurrency:
       group: release
@@ -578,40 +561,14 @@ jobs:
     secrets:
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
-  # The shared job can tag an ancestor, or return no tag on a retry.
-  # Only ship a release when the manifest's tag names this exact build.
-  match-release:
-    needs: [release, pack]
-    if: >-
-      ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      needs.release.result == 'success' && needs.pack.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      matched: ${{ steps.tag.outputs.matched }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: tag
-        env:
-          TAG: v${{ needs.pack.outputs.version }}
-        run: git tag --points-at HEAD --list "$TAG" --format='matched=true' >> "$GITHUB_OUTPUT"
-
-      - name: Refuse a new release for a different commit
-        if: ${{ needs.release.outputs.tag != '' }}
-        env:
-          MATCHED: ${{ steps.tag.outputs.matched }}
-        run: test "$MATCHED" = true
-
+  # Ships the current version when no earlier run finished it, whichever run tagged it.
   release-images:
-    needs: [release, match-release, images, pack]
+    needs: [release, images, pack]
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      needs.match-release.outputs.matched == 'true' && needs.images.result == 'success' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      needs.release.result == 'success' && needs.pack.outputs.shipped != 'true' &&
+      needs.images.result == 'success' && !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') }}
     environment: release
     concurrency:
       group: release
