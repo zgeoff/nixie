@@ -135,7 +135,14 @@ function foldEvent(held: Fields, event: Fields, seen: Set<string>): Fields {
     return held;
   }
 
-  if (delta && typeof usage['output_tokens'] === 'number') {
+  const previousOutput = held['output_tokens'];
+  const output = usage['output_tokens'];
+
+  if (typeof previousOutput === 'number' && typeof output === 'number' && output < previousOutput) {
+    seen.add('decreasing-output');
+  }
+
+  if (delta && typeof output === 'number') {
     seen.add('final');
   }
 

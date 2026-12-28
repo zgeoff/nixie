@@ -295,6 +295,33 @@ test('it passes split events through and charges the last delta once', async () 
   expect(ctx.lines).toStrictEqual([]);
 });
 
+test.each([{ outputs: [16, 1] }, { outputs: [16, 1, 18] }])(
+  'it estimates the entire reply when cumulative output falls, case %#',
+  async (row) => {
+    const ctx = setupTest('2026-03-30');
+    const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
+
+    const events = [
+      { type: 'message_start', message: { usage: { input_tokens: 100 } } },
+      ...row.outputs.map((output) => ({ type: 'message_delta', usage: { output_tokens: output } })),
+      { type: 'message_stop' },
+    ];
+
+    const text = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('');
+
+    ctx.setReply(() => new Response(text, { headers: { 'content-type': 'text/event-stream' } }));
+
+    const response = await ctx.post(body);
+    const reply = await response.text();
+
+    expect(reply).toBe(text);
+
+    expect(ctx.read()).toMatchObject({
+      providers: { anthropic: { day: { micros: body.length + 4096 + 50 } } },
+    });
+  },
+);
+
 test('it counts a cancelled stream once without logging a provider failure', async () => {
   const ctx = setupTest('2026-03-30');
   const body = JSON.stringify({ model: ctx.config.model, max_tokens: 20 });
