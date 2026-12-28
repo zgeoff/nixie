@@ -1,30 +1,28 @@
 import { expect, test } from 'bun:test';
-import type { RuleBody } from '../types.ts';
 import { renderLimitWords } from './render-limit-words.ts';
 
-test.each<[string, RuleBody, string]>([
-  [
-    'a rule with no condition in one sentence',
-    { name: 'no-mail', ruling: 'deny', effects: ['mail.send'] },
-    'Deny mail.send.',
-  ],
-  [
-    "a condition after the rule, with the actor's label in place of its ID",
+test('it words a rule without a condition as the rule alone', () => {
+  const words = renderLimitWords(
+    { name: 'quiet', ruling: 'deny', effects: ['desk.run'] },
+    { actor: { id: 'actor-7f3a', label: 'the helper' }, zone: 'UTC', names: new Map() },
+  );
+
+  expect(words).toBe('Deny desk.run.');
+});
+
+test('it reads the actor in a condition by its label, with turning marks spelled out', () => {
+  const words = renderLimitWords(
     {
       name: 'quiet',
       ruling: 'deny',
-      effects: ['mail.send'],
-      condition: 'actor == "actor-7"',
-      note: 'Wren sends none.',
+      effects: ['desk.run'],
+      condition: 'actor == "actor-7f3a"',
+      note: 'The helper runs nothing.',
     },
-    'Deny mail.send, when its condition holds. Condition: `actor` is "Wren"',
-  ],
-])('it words %s', (_case, body, expected) => {
-  const words = renderLimitWords(body, {
-    actor: { id: 'actor-7', label: 'Wren' },
-    zone: 'UTC',
-    names: new Map(),
-  });
+    { actor: { id: 'actor-7f3a', label: 'the helper\u{202E}' }, zone: 'UTC', names: new Map() },
+  );
 
-  expect(words).toBe(expected);
+  expect(words).toBe(
+    'Deny desk.run, when its condition holds. Condition: `actor` is "the helperU+202E"',
+  );
 });

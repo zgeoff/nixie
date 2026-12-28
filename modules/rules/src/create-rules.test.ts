@@ -3666,3 +3666,23 @@ test('it gives the cards that wait, without one put off or one that is left out'
     },
   });
 });
+
+test("it words a condition that holds an actor back with the actor's label, its turning marks spelled out", async () => {
+  const ctx = await startDeskHost();
+
+  await ctx.writeRule({
+    name: 'quiet-helper',
+    ruling: 'deny',
+    effects: ['desk.run'],
+    condition: 'actor == "actor-7f3a"',
+    note: 'The helper runs nothing.',
+  });
+
+  const limits = await ctx.testHost.host.readPorts((wired) =>
+    ctx.rules.readLimitsNaming(wired, { id: 'actor-7f3a', label: 'the helper\u{202E}' }),
+  );
+
+  expect(limits).toStrictEqual([
+    'Deny desk.run, when its condition holds. Condition: `actor` is "the helperU+202E"',
+  ]);
+});
