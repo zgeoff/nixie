@@ -12,7 +12,7 @@ interface SpeechServiceContext {
 export const speechServiceAction = {
   name: 'speech-service',
   summary:
-    'Drop the speech service with --state off, which a call then waits for, or bring it back with --state on. Only `local` has the stand-in',
+    'Drop the speech service with --state off, which a call then waits for, or bring it back with --state on. A restart from `up` or `reset-data` brings it back too. Only `local` has the stand-in',
   effect: 'write',
   input: route.input,
   data: route.output,
