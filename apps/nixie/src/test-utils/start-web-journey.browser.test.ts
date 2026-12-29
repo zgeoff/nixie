@@ -15,8 +15,8 @@ test('it opens a page from the menu only once the menu has given focus back to i
   const ctx = await setupTest({ conversation: [] });
 
   // The page calls this binding at its first look at whether the menu is closed while the close event
-  // waits. A view runs one evaluate at a time, so a test that polled the page would hold up openPage's
-  // own steps.
+  // waits. A view runs one evaluate at a time, so the test reaches the page through raw CDP while the
+  // menu opens, and never competes with the steps that open it.
   await ctx.view.cdp('Runtime.enable');
   await ctx.view.cdp('Runtime.addBinding', { name: 'tellMenuAskedByTest' });
 
@@ -34,7 +34,7 @@ test('it opens a page from the menu only once the menu has given focus back to i
     const query = document.querySelector.bind(document);
     globalThis.heldCloseByTest = null;
     document.querySelector = (selector) => {
-      if (globalThis.heldCloseByTest !== null && selector.includes('aria-expanded')) {
+      if (globalThis.heldCloseByTest !== null && selector === 'button[aria-label="Menu"][aria-expanded="false"]') {
         globalThis.tellMenuAskedByTest('');
       }
       return query(selector);
@@ -51,7 +51,10 @@ test('it opens a page from the menu only once the menu has given focus back to i
   // openPage returns while the event waits, or keeps asking whether the menu is closed.
   const before = await Promise.race([opened.then(() => 'returned'), asked]);
 
-  await ctx.view.evaluate(`globalThis.heldCloseByTest?.dispatchEvent(new Event('close'))`);
+  // The binding fires inside an evaluate that may still be running.
+  await ctx.view.cdp('Runtime.evaluate', {
+    expression: `globalThis.heldCloseByTest?.dispatchEvent(new Event('close'))`,
+  });
 
   await opened;
 
