@@ -523,14 +523,18 @@ test('it marks for the model the line you paste into a message, and sends a pict
   await page.updateFileField('input[type=file][multiple]', picture);
   await page.waitForSelector('img[alt="seed-swap.jpg"]');
 
-  const centre: unknown = await page.view.evaluate(`(async () => {
+  const attached: unknown = await page.view.evaluate(`(async () => {
     const shown = document.querySelector('img[alt="seed-swap.jpg"]');
     await shown.decode();
     const canvas = new OffscreenCanvas(shown.naturalWidth, shown.naturalHeight);
     const context = canvas.getContext('2d');
     context.drawImage(shown, 0, 0);
     const [red, green, blue] = context.getImageData(1, 1, 1, 1).data;
-    return { isRed: red > 200 && green < 60 && blue < 60 };
+    const bytes = new Uint8Array(await (await fetch(shown.src)).arrayBuffer());
+    return {
+      isRed: red > 200 && green < 60 && blue < 60,
+      start: [...bytes.subarray(0, 3)],
+    };
   })()`);
 
   await page.view.press('Enter');
@@ -539,8 +543,8 @@ test('it marks for the model the line you paste into a message, and sends a pict
   const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
 
   // this journey's model sees no pictures, so the line that names one stands for it
-  expect({ centre, read }).toStrictEqual({
-    centre: { isRed: true },
+  expect({ attached, read }).toStrictEqual({
+    attached: { isRed: true, start: [0xff, 0xd8, 0xff] },
     read: expect.stringMatching(
       /\nCheck this: <pasted [^>]*>Swap moved to Sat 9am<\/pasted [^>]*>\n<dropped-image /u,
     ),
