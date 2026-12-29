@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
 import {
   existsSync,
@@ -11,11 +12,13 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import { COPY_MARK_TABLE } from '@heynixie/storage';
 import type { Migration, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
+import { UPGRADE_COPY_COLUMN } from './constants.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { removeUpgradeLeftovers } from './remove-upgrade-leftovers.ts';
 import { writeUpgradeCopy } from './write-upgrade-copy.ts';
@@ -93,6 +96,7 @@ async function setupTest() {
     });
 
   return {
+    folder,
     lines,
 
     // Leaves this many bytes free on the volume that holds the store.
@@ -201,6 +205,50 @@ async function setupTest() {
     },
   };
 }
+
+test('it keeps an ordinary backup under a schema name through upgrade copy rotation', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runSheds(ctx.store, 1);
+
+  const backup = `nixie.db.schema-${String(ctx.toVersion(1))}`;
+
+  await ctx.writeBackup(ctx.store, backup);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  ctx.endUpgrade('nixie.db');
+
+  await ctx.runSheds(ctx.store, 2);
+  await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  ctx.endUpgrade('nixie.db');
+
+  await ctx.runSheds(ctx.store, 3);
+
+  const refused = await ctx.writeCopy(ctx.store, 'nixie.db');
+
+  const keys = new Database(join(ctx.folder, backup, COPY_FILES.apart), { readonly: true });
+
+  onTestFinished(() => keys.close());
+
+  expect({
+    refused,
+    copies: readdirSync(ctx.folder)
+      .filter((name) => name.startsWith('nixie.db.schema-'))
+      .toSorted(),
+    upgradeTag: keys
+      .query('select name from pragma_table_info(?) where name = ?')
+      .get(COPY_MARK_TABLE, UPGRADE_COPY_COLUMN),
+  }).toStrictEqual({
+    refused: null,
+    copies: [
+      backup,
+      `nixie.db.schema-${String(ctx.toVersion(2))}`,
+      `nixie.db.schema-${String(ctx.toVersion(3))}`,
+    ].toSorted(),
+    upgradeTag: null,
+  });
+});
 
 test('it keeps the copy of the last working version while starts on the new one fail', async () => {
   const ctx = await setupTest();

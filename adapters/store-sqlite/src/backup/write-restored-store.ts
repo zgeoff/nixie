@@ -1,22 +1,21 @@
-import { Database } from 'bun:sqlite';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
-import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { match } from 'ts-pattern';
+import type { MissingFiles } from '../files-folder/count-missing-files.ts';
 import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { checkLiveStore } from './check-live-store.ts';
-import { RESTORE_STAGE_MARK, RESTORE_STAGE_PREFIX, UPGRADE_COPY_COLUMN } from './constants.ts';
+import { RESTORE_STAGE_PREFIX } from './constants.ts';
 import { formatStoreState } from './format-store-state.ts';
+import { probeUpgradeCopy } from './probe-upgrade-copy.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
 import { readCopiedNames } from './read-copied-names.ts';
-import { removeRestoreLeftovers } from './remove-restore-leftovers.ts';
 import type { BackupRestoreRequest, RefusedRestore, RestoreWork, RestoredBackup } from './types.ts';
 
 // Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
-// the old store or the restored one, whole, and a rerun clears what it left.
+// the old store or the restored one, whole.
 export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBackup> {
   const request = work.request;
   const files = work.files;
@@ -43,27 +42,55 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
     return damaged;
   }
 
-  removeRestoreLeftovers(storePath);
+  const isUpgradeCopy = files.isLocalUpgradePath && probeUpgradeCopy(realpathSync(files.from));
+  const listKept = request.listKeptFiles;
+
+  const kept =
+    isUpgradeCopy || listKept === undefined
+      ? []
+      : await readCopiedNames(files.backupData, listKept);
+
+  const counted = await countMissingInFolder({
+    filesDir: files.filesCopy?.from ?? null,
+    listKept: () => Promise.resolve(kept),
+  });
+
+  if (counted.missing > 0) {
+    return buildFilesRefusal(work, counted);
+  }
 
   const staging = mkdtempSync(`${storePath}${RESTORE_STAGE_PREFIX}`);
 
   try {
-    writeFileSync(join(staging, RESTORE_STAGE_MARK), '', { flag: 'wx' });
-
-    return await writeJoinedStore(work, staging);
+    return await writeJoinedStore(work, staging, isUpgradeCopy, kept);
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
 }
 
-async function writeJoinedStore(work: RestoreWork, staging: string): Promise<RestoredBackup> {
+function buildFilesRefusal(work: RestoreWork, counted: MissingFiles): RefusedRestore {
+  const files = work.files;
+  const request = work.request;
+
+  return {
+    kind: 'refused',
+    reason: 'files-missing',
+    detail: `the restore from ${files.from} would lack ${String(counted.missing)} of the ${String(counted.kept)} files that nixie keeps, and ${formatStoreState(request.dataPath, files.hasLive)}. Use a complete backup that holds those files`,
+  };
+}
+
+async function writeJoinedStore(
+  work: RestoreWork,
+  staging: string,
+  isUpgradeCopy: boolean,
+  kept: readonly string[],
+): Promise<RestoredBackup> {
   const request = work.request;
   const steps = work.steps;
   const files = work.files;
   const storePath = work.lock.realPath;
   const restoring = join(staging, COPY_FILES.data);
-  const keysFolder = join(staging, 'keys');
-  const putsBack = files.hasLive ? await checkLiveStore(work, keysFolder) : false;
+  const putsBack = files.hasLive ? await checkLiveStore(work, isUpgradeCopy) : false;
 
   if (typeof putsBack !== 'boolean') {
     return putsBack;
@@ -81,7 +108,7 @@ async function writeJoinedStore(work: RestoreWork, staging: string): Promise<Res
 
   const joined = await steps.restoreCopy({
     dataPath: files.backupData,
-    apartPath: files.backupKeys ?? join(keysFolder, COPY_FILES.apart),
+    apartPath: files.backupKeys,
     apart: KEY_TABLES,
     storePath: restoring,
     lineID: request.ids.uuid(),
@@ -98,10 +125,12 @@ async function writeJoinedStore(work: RestoreWork, staging: string): Promise<Res
 
   const isHeld = joined.isCopy;
 
-  const filesRefusal = await writeRestoredFiles(work, restoring);
+  if (files.filesCopy !== null) {
+    const counted = await steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to, kept);
 
-  if (filesRefusal !== null) {
-    return filesRefusal;
+    if (counted.missing > 0) {
+      return buildFilesRefusal(work, counted);
+    }
   }
 
   // SQLite would replay the old store's log into the restored file.
@@ -148,55 +177,4 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
         `a file appeared in the restore staging folder for ${request.dataPath}; run the restore again`,
     )
     .exhaustive();
-}
-
-async function writeRestoredFiles(
-  work: RestoreWork,
-  restoring: string,
-): Promise<RefusedRestore | null> {
-  const files = work.files;
-  const request = work.request;
-
-  // Local upgrade copies omit the bytes, including those the user may have forgotten since.
-  if (
-    files.filesCopy === null &&
-    files.isLocalUpgradePath &&
-    (files.backupKeys === null || probeUpgradeKeys(files.backupKeys))
-  ) {
-    return null;
-  }
-
-  const listKept = request.listKeptFiles;
-  const kept = listKept === undefined ? [] : await readCopiedNames(restoring, listKept);
-
-  // Add the files before the database changes line. A restore cut short can then add them again.
-  const counted =
-    files.filesCopy === null
-      ? await countMissingInFolder({
-          filesDir: request.filesDir,
-          listKept: () => Promise.resolve(kept),
-        })
-      : await work.steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to, kept);
-
-  return counted.missing === 0
-    ? null
-    : {
-        kind: 'refused',
-        reason: 'files-missing',
-        detail: `the restore from ${files.from} would lack ${String(counted.missing)} of the ${String(counted.kept)} files that nixie keeps, and ${formatStoreState(request.dataPath, files.hasLive)}. Use a complete backup or put the missing files back in NIXIE_FILES_DIR`,
-      };
-}
-
-function probeUpgradeKeys(keysPath: string): boolean {
-  const keys = new Database(keysPath, { readonly: true });
-
-  try {
-    return (
-      keys
-        .query('select 1 from pragma_table_info(?) where name = ?')
-        .get(COPY_MARK_TABLE, UPGRADE_COPY_COLUMN) !== null
-    );
-  } finally {
-    keys.close();
-  }
 }

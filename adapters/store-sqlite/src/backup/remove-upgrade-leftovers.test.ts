@@ -124,7 +124,7 @@ test('it removes the copy of a killed upgrade at the next good start, and keeps 
   expect({ left, after: ctx.readCopies() }).toStrictEqual({
     left: [
       { isWhole: true, files: ['keys.db', 'nixie.db'] },
-      { isWhole: false, files: ['keys.db', 'nixie.db'] },
+      { isWhole: false, files: ['.nixie-upgrade', 'keys.db', 'nixie.db'] },
     ],
     after: [{ isWhole: true, files: ['keys.db', 'nixie.db'] }],
   });
@@ -157,6 +157,16 @@ test('it leaves the copies of another store whose name starts with the name of t
     { isWhole: true, files: ['keys.db'] },
     { isWhole: false, files: ['keys.db'] },
   ]);
+});
+
+test('it leaves an unmarked folder named like an unfinished upgrade copy at startup', async () => {
+  const ctx = setupTest();
+
+  ctx.writeFolder('nixie.db.schema-12.partial');
+
+  await ctx.start('nixie.db', 1000);
+
+  expect(ctx.readCopies()).toStrictEqual([{ isWhole: false, files: ['keys.db'] }]);
 });
 
 test('it leaves the copies of a store that the symlink is moved to during the start', async () => {

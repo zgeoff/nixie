@@ -4,15 +4,18 @@ import {
   closeSync,
   existsSync,
   fchmodSync,
+  lstatSync,
   mkdirSync,
   openSync,
   renameSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { COPY_MARK_TABLE } from '@heynixie/storage';
 import type { CopyMark, CopyRequest, Store } from '@heynixie/storage';
-import { UPGRADE_COPY_COLUMN } from './backup/constants.ts';
+import { UPGRADE_COPY_COLUMN, UPGRADE_STAGE_MARK } from './backup/constants.ts';
+import { formatUpgradeStageIdentity } from './backup/format-upgrade-stage-identity.ts';
 
 export interface StoreCopyRequest extends Pick<
   CopyRequest,
@@ -37,6 +40,12 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
   mkdirSync(partial, { mode: 0o700 });
 
   try {
+    if (request.isUpgradeCopy === true) {
+      const identity = formatUpgradeStageIdentity(lstatSync(partial, { bigint: true }));
+
+      writeFileSync(join(partial, UPGRADE_STAGE_MARK), identity, { flag: 'wx', flush: true });
+    }
+
     return await writeCopyFiles(store, request, partial);
   } catch (error) {
     rmSync(partial, { recursive: true, force: true });
@@ -84,6 +93,8 @@ async function writeCopyFiles(
     } finally {
       keys.close();
     }
+
+    rmSync(join(partial, UPGRADE_STAGE_MARK));
   }
 
   renameSync(partial, request.folder);

@@ -1,4 +1,4 @@
-import { closeSync, fsyncSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, fsyncSync, openSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import type { UpgradeRefusal } from '@heynixie/kernel';
@@ -6,6 +6,8 @@ import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { writeStoreCopy } from '../write-store-copy.ts';
 import { clearCopyRoom } from './clear-copy-room.ts';
+import { parseCopyName } from './parse-copy-name.ts';
+import { probeUpgradeCopy } from './probe-upgrade-copy.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
 import { readUpgradeCopies } from './read-upgrade-copies.ts';
 import { removePartialCopies } from './remove-partial-copies.ts';
@@ -22,7 +24,7 @@ export async function writeUpgradeCopy(
   const lineID = await store.readLineID();
   const kept = await readMarkedCopy(request.dataPath, lineID);
 
-  if (kept !== null) {
+  if (kept !== null && probeUpgradeCopy(kept.folder)) {
     removeOtherCopies(request, kept.folder);
 
     return null;
@@ -60,8 +62,6 @@ async function writeVersionCopy(store: Store, request: UpgradeCopyRequest): Prom
 
   const folder = resolveFreeFolder(request.dataPath, ledger.ran);
 
-  rmSync(`${folder}.partial`, { recursive: true, force: true });
-
   await writeStoreCopy(store, {
     folder,
     isUpgradeCopy: true,
@@ -92,8 +92,15 @@ async function writeVersionCopy(store: Store, request: UpgradeCopyRequest): Prom
 // the number after the last of them.
 function resolveFreeFolder(dataPath: string, ran: number): string {
   const first = `${dataPath}.schema-${String(ran)}`;
-  const same = readUpgradeCopies(dataPath).filter((copy) => copy.ran === ran);
-  const last = Math.max(0, ...same.map((copy) => copy.taken));
+  const storeName = basename(dataPath);
+
+  const occupied = readdirSync(dirname(dataPath)).map((name) => {
+    const copyName = name.endsWith('.partial') ? name.slice(0, -'.partial'.length) : name;
+
+    return parseCopyName(storeName, copyName);
+  });
+
+  const last = Math.max(0, ...occupied.flatMap((copy) => (copy?.ran === ran ? [copy.taken] : [])));
 
   return last === 0 ? first : `${first}-${String(last + 1)}`;
 }

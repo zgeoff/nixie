@@ -1,8 +1,8 @@
 import { lstatSync, renameSync } from 'node:fs';
 import { chmod, copyFile, mkdtemp, open, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { countMissingFiles } from '../files-folder/count-missing-files.ts';
 import type { MissingFiles } from '../files-folder/count-missing-files.ts';
-import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
 import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 
@@ -16,19 +16,22 @@ export async function writeMissingFiles(
 ): Promise<MissingFiles> {
   const entries = await readdir(from, { withFileTypes: true });
 
-  const missing = entries
+  const available = entries
     .filter((entry) => entry.isFile() && !entry.name.endsWith('.partial'))
-    .map((entry) => entry.name)
-    .filter((name) => lstatSync(join(to, name), { throwIfNoEntry: false }) === undefined);
+    .map((entry) => entry.name);
 
-  const counted = await countMissingInFolder(
-    { filesDir: to, listKept: () => Promise.resolve(kept) },
-    missing,
+  const counted = await countMissingFiles(
+    () => Promise.resolve(kept),
+    () => Promise.resolve(available),
   );
 
   if (counted.missing !== 0) {
     return counted;
   }
+
+  const missing = available.filter(
+    (name) => lstatSync(join(to, name), { throwIfNoEntry: false }) === undefined,
+  );
 
   await createFolderFlushed(to, flushFolder);
 

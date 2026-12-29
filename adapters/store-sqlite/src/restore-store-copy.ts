@@ -8,7 +8,7 @@ import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.t
 export interface RestoreRequest {
   readonly dataPath: string;
 
-  // The matching key file. Only legacy data can use compatible later keys.
+  // The matching key file.
   readonly apartPath: string;
   readonly apart: readonly string[];
   readonly storePath: string;

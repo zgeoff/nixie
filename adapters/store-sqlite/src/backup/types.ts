@@ -75,8 +75,7 @@ export interface BackupFiles {
   readonly from: string;
   readonly backupData: string;
 
-  // Earlier releases removed keys.db after an upgrade started successfully.
-  readonly backupKeys: string | null;
+  readonly backupKeys: string;
   readonly hasLive: boolean;
   readonly isLocalUpgradePath: boolean;
 
