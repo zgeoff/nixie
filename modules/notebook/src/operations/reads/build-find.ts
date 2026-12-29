@@ -128,7 +128,7 @@ function pickSearchFacts(
   vector: QueryVector,
   found: SearchResult,
 ): Pick<FindOutput, 'searchedBy' | 'isMeaningPartial'> {
-  if (input.by === 'words') {
+  if (vector.kind === 'none' && vector.reason === 'no-text') {
     return { searchedBy: 'words', isMeaningPartial: false };
   }
 

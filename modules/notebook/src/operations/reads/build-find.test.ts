@@ -124,6 +124,24 @@ test.each([{ by: 'meaning' }, { by: 'both' }, {}] as const)(
   },
 );
 
+test.each([
+  ['Robin', 'words', false],
+  ['herbs', 'both', true],
+] as const)(
+  'it reports the meaning search coverage for %s while a visible note awaits indexing',
+  async (query, searchedBy, isMeaningPartial) => {
+    const ctx = await startNotebookTestHost({ meanings: { beans: 1, mint: 2, herbs: 2 } });
+
+    await ctx.asAssistant('notebook.write', { title: 'Beds', body: 'Robin sowed beans.' });
+    await ctx.indexAll();
+    await ctx.asAssistant('notebook.write', { title: 'Pots', body: 'Robin planted mint.' });
+
+    const found = await ctx.asOwner('notebook.find', { query });
+
+    expect(found).toStrictEqual({ notes: [], next: null, searchedBy, isMeaningPartial });
+  },
+);
+
 test('it keeps the notes with every tag, in any case, and retired ones only with all', async () => {
   const ctx = await setupTest();
 
