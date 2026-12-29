@@ -78,9 +78,7 @@ test('it opens no card for an imported task on start', async () => {
   });
 });
 
-// The import has no live task thread and the task lacks files.look. These IDs only
-// check the saved sharing rules, including how they apply to a one-off run.
-test('it keeps the file shared with the imported task alone and lets the user read its bytes', async () => {
+test('it opens the imported task file in either thread and lets the user read its original bytes', async () => {
   const ctx = await setupTest();
   const inTask = await ctx.readThreadFile('meterraw01', 'tasks/meterrun01');
   const inConversation = await ctx.readThreadFile('meterraw01', 'conversation');
@@ -88,19 +86,19 @@ test('it keeps the file shared with the imported task alone and lets the user re
 
   expect({ inTask, inConversation, text }).toStrictEqual({
     inTask: expect.objectContaining({ name: 'raw.csv', bytes: 7 }),
-    inConversation: null,
+    inConversation: inTask,
     text: '412,413',
   });
 });
 
-test('it shares a task file with a one-off run of that task alone', async () => {
+test('it opens an imported task file in a one-off run of either task', async () => {
   const ctx = await setupTest();
   const own = await ctx.readThreadFile('meterraw01', 'tasks/meterrun01/once000001');
   const other = await ctx.readThreadFile('meterraw01', 'tasks/otherjob01/once000001');
 
   expect({ own, other }).toStrictEqual({
     own: expect.objectContaining({ name: 'raw.csv', bytes: 7 }),
-    other: null,
+    other: own,
   });
 });
 

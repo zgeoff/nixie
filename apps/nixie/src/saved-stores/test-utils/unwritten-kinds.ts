@@ -8,6 +8,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.limited':
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
   'code.run-imported': 'nixie reads this event from older stores and no longer writes it',
+  'files.opened': 'nixie reads this event from older stores and no longer writes it',
   'instructions.prompt-flagged': 'no operation or worker flags a prompt',
   'instructions.prompt-restored': 'no operation or worker restores a prompt',
   'instructions.prompt-retired': 'no operation or worker retires a prompt',
@@ -34,6 +35,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-taken': 'nixie reads this event from older stores and no longer writes it',
   'moments.moment-flagged': 'no operation or worker flags a moment',
   'notebook.note-flagged': 'no operation or worker flags a note',
+  'notebook.private-opened': 'nixie reads this event from older stores and no longer writes it',
   'notifications.message-deferred':
     'the push service in the story accepts each message at once, so no retry falls in quiet hours',
   'notifications.turned-off':

@@ -520,17 +520,19 @@ test('it lets the scheduled model find moments, read their thread and reflect on
 
   expect(JSON.stringify(start)).toContain('Take at most 3, oldest first.');
 
-  expect(start?.tools.map((tool) => tool.name)).toIncludeSameMembers([
-    'memory_recall',
+  expect(start?.tools.map((tool) => tool.name).toSorted()).toStrictEqual([
+    'log_read',
     'memory_list_unused',
+    'memory_recall',
     'moments_find',
     'moments_read',
     'moments_reflect',
-    'log_read',
     'proposals_withdraw',
     'results_read',
     'tasks_message',
     'time_now',
+    'triggers_postpone',
+    'triggers_skip',
     'turn_end_silently',
   ]);
 
@@ -596,9 +598,13 @@ test.each([
     [
       'moments_edit',
       'moments_find',
+      'moments_find_items',
+      'moments_forget',
       'moments_keep',
       'moments_link',
+      'moments_note',
       'moments_reflect',
+      'moments_remove_reflection',
       'moments_restore',
       'moments_retire',
       'moments_unlink',
