@@ -1,7 +1,8 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SAVED_FILES } from './constants.ts';
 import { listSavedStores } from './list-saved-stores.ts';
 
 async function setupTest() {
@@ -19,6 +20,7 @@ test("it lists each part's store in each whole save, and leaves out a save that 
   await mkdir(join(ctx.folder, '0001', 'reminders'), { recursive: true });
   await mkdir(join(ctx.folder, '0001', 'models'));
   await mkdir(join(ctx.folder, '0003.partial', 'models'), { recursive: true });
+  await writeFile(join(ctx.folder, '0002', SAVED_FILES.pendingShapes), 'shape\n');
 
   const stores = listSavedStores(ctx.folder);
 

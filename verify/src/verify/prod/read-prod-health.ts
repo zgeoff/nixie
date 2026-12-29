@@ -17,10 +17,15 @@ export interface ProdHealth {
 // the network gets no more than the word.
 export async function readProdHealth(env: Env): Promise<ProdHealth> {
   const status = await readStatus(env);
-  const logText = await runProdKubectl(env, ['logs', 'nixie-0', '--container', 'nixie']);
 
   // a log that starts at warn keeps the line of a part that failed, and not of its recovery
-  const downParts = status === 'ready' ? [] : collectDownParts(logText);
+  if (status === 'ready') {
+    return { status, downParts: [] };
+  }
+
+  const logText = await runProdKubectl(env, ['logs', 'nixie-0', '--container', 'nixie']);
+
+  const downParts = collectDownParts(logText);
   const refusal = pickHealthRefusal(status, downParts);
 
   if (refusal !== null) {

@@ -1,5 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { SAVED_FILES } from './constants.ts';
 
 const STORE_NAME = /^\d{4}$/u;
 
@@ -8,6 +9,10 @@ const STORE_NAME = /^\d{4}$/u;
 export function listSavedStores(folder: string): readonly string[] {
   return readdirSync(folder)
     .filter((name) => STORE_NAME.test(name))
-    .flatMap((name) => readdirSync(join(folder, name)).map((feature) => join(name, feature)))
+    .flatMap((name) =>
+      readdirSync(join(folder, name))
+        .filter((feature) => feature !== SAVED_FILES.pendingShapes)
+        .map((feature) => join(name, feature)),
+    )
     .toSorted();
 }

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { DAY_MS } from '../../constants.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import { readDoneValue } from '../../test-utils/read-done.ts';
@@ -122,4 +123,82 @@ test('it goes on after the last item of a page, also when that item left the lis
     second: second.items.map((entry) => (entry.kind === 'item' ? entry.item.text : entry.kind)),
     after: second.after,
   }).toStrictEqual({ first: [50, 52], second: ['Note 1', 'Note 0'], after: null });
+});
+
+test('it resumes among items with the same end time after the cursor item is retired', async () => {
+  const ctx = await setupTest();
+
+  const until = ctx.clock.now() + DAY_MS;
+  const written = [];
+
+  for (let index = 0; index < 52; index += 1) {
+    const item = await ctx.remember(`Ending note ${index}`, { until });
+
+    written.push(item);
+  }
+
+  const ordered = written.toSorted((left, right) => left.itemID.localeCompare(right.itemID));
+  const cursorItem = ordered.at(49);
+
+  invariant(cursorItem !== undefined);
+
+  const first = await readDoneValue(ctx.owner.act('memory.list', { state: 'ending' }));
+
+  invariant(first.after !== null);
+
+  await readDoneValue(ctx.owner.act('memory.retire', { itemID: cursorItem.itemID, version: 1 }));
+
+  const second = await readDoneValue(
+    ctx.owner.act('memory.list', { state: 'ending', after: first.after }),
+  );
+
+  expect({ cursor: first.after, second }).toStrictEqual({
+    cursor: `${until}.${cursorItem.itemID}`,
+    second: {
+      items: ordered.slice(50).map((item) => ({
+        kind: 'item',
+        item: expect.objectContaining({ itemID: item.itemID, untilMs: until }),
+      })),
+      total: 51,
+      after: null,
+      core: first.core,
+    },
+  });
+});
+
+test('it returns the sole later-ending item when the previous page leaves the list', async () => {
+  const ctx = await setupTest();
+
+  const earlierUntil = ctx.clock.now() + DAY_MS;
+  const laterUntil = ctx.clock.now() + 2 * DAY_MS;
+  const earlier = [];
+
+  for (let index = 0; index < 50; index += 1) {
+    const item = await ctx.remember(`Earlier note ${index}`, { until: earlierUntil });
+
+    earlier.push({ itemID: item.itemID, version: 1, state: 'active' as const });
+  }
+
+  const later = await ctx.remember('Later note', { until: laterUntil });
+  const first = await readDoneValue(ctx.owner.act('memory.list', { state: 'ending' }));
+
+  invariant(first.after !== null);
+
+  await readDoneValue(ctx.owner.act('memory.forget', { items: earlier }));
+
+  const second = await readDoneValue(
+    ctx.owner.act('memory.list', { state: 'ending', after: first.after }),
+  );
+
+  expect(second).toStrictEqual({
+    items: [
+      {
+        kind: 'item',
+        item: expect.objectContaining({ itemID: later.itemID, untilMs: laterUntil }),
+      },
+    ],
+    total: 1,
+    after: null,
+    core: first.core,
+  });
 });

@@ -71,7 +71,7 @@ async function runRecipeCheck(folder: string): Promise<number> {
 
   const failures = collectRecipeFailures({
     steps: { install, up, backup, stopped, restarted },
-    served: { url, pageFailures, operations },
+    served: { pageFailures, operations },
     second,
     keptOperations,
   });

@@ -82,14 +82,22 @@ export function createStudio(options: StudioOptions) {
 }
 
 async function carryFiles(from: Guest, to: Guest): Promise<void> {
-  const paths = await from.readFilePaths('/');
+  const paths = await listStudioFiles(from);
   const files = await from.copyOut(paths);
 
   await to.copyIn(files);
 
-  const carried = await to.readFilePaths('/');
+  const carried = await listStudioFiles(to);
 
   if (paths.some((path) => !carried.includes(path))) {
     throw new Error('the new disk lacks a file of the old one');
   }
+}
+
+async function listStudioFiles(guest: Guest): Promise<string[]> {
+  const result = await guest.exec({ argv: ['list-studio-files'] });
+
+  const paths = new TextDecoder().decode(result.stdout.bytes);
+
+  return paths === '' ? [] : paths.split('\0');
 }

@@ -26,7 +26,6 @@ async function runPreviewCheck(url: string): Promise<number> {
   const listed = await buildCheckClient(connection, token).operations.list({});
 
   const failures = collectClientFailures({
-    url,
     ...browser,
     pageFailures: browser.pageFailures.map((failure) => {
       if (failure.startsWith(url)) {

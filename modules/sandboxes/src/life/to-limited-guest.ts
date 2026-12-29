@@ -51,10 +51,6 @@ export function toLimitedGuest(guest: Guest, limits: GuestLimits): Guest {
     },
     copyIn: (entries, signal) => run((stop) => guest.copyIn(entries, toEither(stop, signal))),
     copyOut: (paths, signal) => run((stop) => guest.copyOut(paths, toEither(stop, signal))),
-    readFilePaths: (directory, options) =>
-      run((stop) =>
-        guest.readFilePaths(directory, { ...options, signal: toEither(stop, options?.signal) }),
-      ),
     readMemoryKills: async (signal) => {
       try {
         return await run((stop) => guest.readMemoryKills(toEither(stop, signal)));

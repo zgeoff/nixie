@@ -80,7 +80,6 @@ function setupTest() {
       return Promise.resolve();
     },
     copyOut: () => Promise.reject(new Error('the harness reads no file')),
-    readFilePaths: () => Promise.reject(new Error('the harness reads no file')),
     readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
   });
 

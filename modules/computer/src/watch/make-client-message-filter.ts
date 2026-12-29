@@ -16,9 +16,6 @@ interface ClientFilterResult {
 export interface ClientMessageFilter {
   readonly push: (bytes: Uint8Array) => ClientFilterResult;
 
-  // true for a message that push returned among its key and pointer messages
-  readonly isInputMessage: (message: Uint8Array) => boolean;
-
   // The messages that release every key and button the filter passed as pressed, which it then
   // forgets. The keys come first, and the pointer last at the point where it was.
   readonly collectReleases: () => Uint8Array[];
@@ -46,9 +43,8 @@ interface FilterState {
   readonly pressedKeys: Set<number>;
   pointer: { readonly buttons: number; readonly x: number; readonly y: number } | null;
 
-  // how many key and pointer messages have passed, and which they were
+  // how many key and pointer messages have passed
   inputCount: number;
-  readonly inputMessages: WeakSet<Uint8Array>;
 }
 
 // Reads the viewer's bytes as RFB messages, whatever size the chunks arrive in. A key or pointer
@@ -65,7 +61,6 @@ export function makeClientMessageFilter(options: ClientFilterOptions): ClientMes
     pressedKeys: new Set(),
     pointer: null,
     inputCount: 0,
-    inputMessages: new WeakSet(),
   };
 
   return {
@@ -98,7 +93,6 @@ export function makeClientMessageFilter(options: ClientFilterOptions): ClientMes
         isInput: !state.isMalformed && state.inputCount !== inputBefore,
       };
     },
-    isInputMessage: (message) => state.inputMessages.has(message),
     collectReleases: () => collectReleases(state),
   };
 }
@@ -238,8 +232,6 @@ function takeInput(state: FilterState, type: 4 | 5): Uint8Array | null {
   const view = new DataView(message.buffer, message.byteOffset, message.byteLength);
 
   state.inputCount += 1;
-
-  state.inputMessages.add(message);
 
   if (type === 4) {
     const key = view.getUint32(4);

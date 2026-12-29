@@ -55,11 +55,6 @@ export interface FileSpec {
   readonly content: Uint8Array<ArrayBuffer>;
 }
 
-export interface ReadFilePathsOptions {
-  readonly maxDepth?: number;
-  readonly signal?: AbortSignal;
-}
-
 // A count is the kills since the sandbox started, which never falls. Unsupported means the guest
 // holds no count, and failed means the sandbox is gone, the runtime refused, or the read timed out.
 export type MemoryKillRead =
@@ -88,10 +83,6 @@ export interface Guest {
     paths: readonly string[],
     signal?: AbortSignal,
   ) => Promise<readonly FileSpec[]>;
-  readonly readFilePaths: (
-    directory: string,
-    options?: ReadFilePathsOptions,
-  ) => Promise<readonly string[]>;
 
   // never rejects
   readonly readMemoryKills: (signal?: AbortSignal) => Promise<MemoryKillRead>;

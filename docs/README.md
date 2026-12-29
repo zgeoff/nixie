@@ -96,8 +96,8 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - Fill in six rules and a mandate using the [example rules](guides/examples/rules.md).
 - Copy a persona or standing instructions for the conversation and tasks from the
   [example instructions](guides/examples/instructions.md).
-- Try the [example skills](guides/examples/skills.md). One includes a second file. The assistant
-  always reads the other before using a particular tool.
+- Try the [example skills](guides/examples/skills.md). Use the packing list to try a skill with a
+  second file, or use the invitations example to cover a tool with a skill.
 
 ## Runbooks
 

@@ -48,7 +48,7 @@ export interface FakeRuntime {
   // Runs at each step, so a test can fail one, or never answer as a process that died does.
   at: (moment: RuntimeMoment, id: string) => Promise<void>;
 
-  // Left as it starts, each command exits 0 and prints nothing.
+  // By default, commands exit 0. The studio's file listing prints the files on the disk.
   exec: FakeExec;
 
   // Set, nothing answers at the host, and every call fails with this message.
@@ -94,13 +94,18 @@ export function createFakeRuntime(
     refusedImages: new Set(),
     memoryKills: null,
     at: () => Promise.resolve(),
-    exec: () => {
+    exec: (command, files) => {
       const empty = { bytes: new Uint8Array(0), totalBytes: 0, isCut: false };
+
+      const bytes =
+        command.argv[0] === 'list-studio-files'
+          ? new TextEncoder().encode([...files.keys()].join('\0'))
+          : empty.bytes;
 
       return Promise.resolve({
         code: 0,
         signal: null,
-        stdout: empty,
+        stdout: { bytes, totalBytes: bytes.length, isCut: false },
         stderr: empty,
         durationMs: 0,
       });
@@ -199,7 +204,6 @@ function buildGuest(fake: FakeRuntime, id: string): Guest {
         content: new TextEncoder().encode(readAwake().files.get(path) ?? ''),
       }));
     },
-    readFilePaths: () => Promise.try(() => [...readAwake().files.keys()]),
     readMemoryKills: () => {
       const read: MemoryKillRead =
         fake.memoryKills === null
