@@ -5,7 +5,7 @@ import { formatMessageTime } from '../time/format-message-time.ts';
 import type { EventParts } from './append-loop-event.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './collect-answer-text.ts';
-import { isKeptInCompaction } from './is-kept-in-compaction.ts';
+import { collectCompactionRecords } from './collect-compaction-records.ts';
 import { logSummaryFailure } from './log-summary-failure.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
@@ -54,9 +54,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
   const built = await readModelRequest(
     {
       ...run,
-      records: run.records.filter(
-        (record) => !('turnID' in record && record.turnID === turnID && isKeptInCompaction(record)),
-      ),
+      records: collectCompactionRecords(run.records, turnID),
     },
     { instruction, turnID },
   );

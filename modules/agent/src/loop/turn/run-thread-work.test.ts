@@ -839,6 +839,31 @@ test('it runs tools for a summary and gives their results to the model before ta
   });
 });
 
+test('it gives summary tools only the items shown before the pending input', async () => {
+  const ctx = await setupTest({ contextWindow: 1000, tools: [buildNoteTool()] });
+
+  const usage = { inputTokens: 860, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 };
+
+  ctx.script(
+    { text: 'The pot is ready.', usage },
+    { toolUses: [{ name: 'notes_write', input: {} }] },
+    { text: 'Ready to plant.' },
+    { text: 'Use a stake.' },
+  );
+
+  ctx.hooks.shownItems = ['skills:pots@1'];
+
+  await ctx.tell('Prepare a pot.');
+  await ctx.settle();
+
+  ctx.hooks.shownItems = ['skills:staking@1'];
+
+  await ctx.tell('The stem is tall.');
+  await ctx.settle();
+
+  expect(ctx.uses.map((use) => use.seenItems)).toStrictEqual([['skills:pots@1']]);
+});
+
 test('it gives the model the silent end result and continues summarizing before answering', async () => {
   const ctx = await setupTest({ contextWindow: 1000 });
 
