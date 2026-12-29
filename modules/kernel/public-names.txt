@@ -667,7 +667,6 @@
 @heynixie/kernel OperationsOf['kernel.questions'].actionID
 @heynixie/kernel OperationsOf['kernel.questions'].actorID
 @heynixie/kernel OperationsOf['kernel.questions'].askedAtMs
-@heynixie/kernel OperationsOf['kernel.questions'].by
 @heynixie/kernel OperationsOf['kernel.questions'].cause
 @heynixie/kernel OperationsOf['kernel.questions'].choices
 @heynixie/kernel OperationsOf['kernel.questions'].choices.choice
@@ -707,7 +706,6 @@
 @heynixie/kernel OperationsOf['kernel.questions'].state.kind
 @heynixie/kernel OperationsOf['kernel.questions'].state.presence
 @heynixie/kernel OperationsOf['kernel.questions'].state.source
-@heynixie/kernel OperationsOf['kernel.questions'].tool
 @heynixie/kernel OperationsOf['kernel.result']
 @heynixie/kernel OperationsOf['kernel.result'].actionID
 @heynixie/kernel OperationsOf['kernel.result'].code

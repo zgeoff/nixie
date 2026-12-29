@@ -952,6 +952,172 @@ test('it withdraws the assistant’s waiting proposal during a call', async () =
   });
 });
 
+test('it filters proposals by actor and tool on a call and withdraws only its own', async () => {
+  const ctx = await setupTest();
+
+  const rule = await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'Ask about supply notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  invariant(rule.kind === 'done');
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const read = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(read.kind === 'done');
+
+  const [member] = read.value.thread.participants;
+
+  invariant(member !== undefined);
+
+  const own = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['notebook.write'], {
+      cause: [{ type: 'threads.thread', id: member.inboxID }],
+    })
+    .act('notebook.write', { title: 'Twine', body: 'Two spools.' });
+
+  invariant(own.kind === 'asked', () => JSON.stringify(own));
+
+  const agent = await ctx.desk.act('agents.create', {
+    name: 'Olive',
+    tools: ['notebook_write', 'proposals_list'],
+  });
+
+  invariant(agent.kind === 'done');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: agent.value.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done');
+
+  const [proposal] = waiting.value;
+
+  invariant(proposal !== undefined);
+
+  ctx.speech.script(
+    { use: [{ name: 'notebook_write', input: { title: 'Tape', body: 'Three rolls.' } }] },
+    { use: [{ name: 'tool_search', input: { query: 'proposals_list', limit: 1 } }] },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: { name: 'proposals_list', input: { by: 'me', tool: 'notebook_write' } },
+        },
+        {
+          name: 'tool_call',
+          input: { name: 'proposals_list', input: { by: 'others', tool: 'notebook_write' } },
+        },
+        { name: 'tool_call', input: { name: 'proposals_list', input: { tool: 'notebook_read' } } },
+        { name: 'tool_call', input: { name: 'proposals_list' } },
+      ],
+    },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: { name: 'proposals_withdraw', input: { proposalID: proposal.shortID } },
+        },
+      ],
+    },
+  );
+
+  const peer = await ctx.startCall();
+
+  ctx.speech.hear('Make a supply note and try taking back the twine proposal.');
+
+  const peerSession = ctx.readSession(0);
+
+  await waitFor(() => expect(peerSession.results).toHaveLength(7));
+
+  const waitingInCall = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waitingInCall.kind === 'done');
+
+  const peerProposal = waitingInCall.value.find((one) => one.shortID !== proposal.shortID);
+
+  invariant(peerProposal !== undefined);
+
+  const ended = await ctx.desk.act('calls.hang-up', { callID: peer.callID });
+
+  invariant(ended.kind === 'done');
+
+  const restored = await ctx.desk.act('agents.choose-default', {
+    agentID: field.id('agents.agent').parse(member.agentID),
+  });
+
+  invariant(restored.kind === 'done');
+
+  ctx.speech.script({
+    use: [
+      {
+        name: 'tool_call',
+        input: { name: 'proposals_withdraw', input: { proposalID: proposal.shortID } },
+      },
+    ],
+  });
+
+  await ctx.startCall();
+
+  ctx.speech.hear('Take back your twine proposal.');
+
+  await waitFor(() => expect(ctx.readSession(1).results).toHaveLength(1));
+
+  const remaining = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(remaining.kind === 'done');
+
+  expect({
+    search: peerSession.results[1],
+    ownList: JSON.parse(peerSession.results[2] ?? ''),
+    otherList: JSON.parse(peerSession.results[3] ?? ''),
+    mismatchedTool: JSON.parse(peerSession.results[4] ?? ''),
+    all: JSON.parse(peerSession.results[5] ?? ''),
+    foreign: peerSession.results[6],
+    own: ctx.readSession(1).results[0],
+    waiting: remaining.value.map((card) => card.shortID),
+  }).toStrictEqual({
+    search: expect.stringContaining('proposals_list:'),
+    ownList: {
+      proposals: [
+        expect.objectContaining({
+          shortID: peerProposal.shortID,
+          tool: 'notebook_write',
+          state: 'pending',
+          seen: expect.any(String),
+        }),
+      ],
+    },
+    otherList: {
+      proposals: [
+        expect.objectContaining({
+          shortID: proposal.shortID,
+          tool: 'notebook_write',
+          state: 'pending',
+          seen: expect.any(String),
+        }),
+      ],
+    },
+    mismatchedTool: { proposals: [] },
+    all: {
+      proposals: [
+        expect.objectContaining({
+          shortID: proposal.shortID,
+          actorID: ctx.nixie.actors.assistant.id,
+        }),
+        expect.objectContaining({ shortID: peerProposal.shortID, actorID: peerProposal.actorID }),
+      ],
+    },
+    foreign: expect.stringContaining('You have no proposal with that ID.'),
+    own: '{"status":"withdrawn"}',
+    waiting: [peerProposal.shortID],
+  });
+});
+
 test('it tells the conversation once what you answered to a card, after the call that raised it', async () => {
   const ctx = await setupTest();
 

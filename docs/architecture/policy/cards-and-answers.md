@@ -40,11 +40,10 @@ moves the time the user will see it again, but can't move the action's own deadl
 
 ## Which cards are waiting
 
-The assistant can check `proposals_list` before asking again. Omitting `by` lists every waiting
-card, including questions from tasks and cards the user has already seen. The assistant can use
-`by: me` for its own proposals across threads and calls, or `by: others` for proposals from other
-actors. It can filter any of these lists by tool. Each card carries its short ID, whether the user
-saw it and who asked when that information is available. The assistant can withdraw its own
+An agent can check `proposals_list` before asking again. With no filters, it sees every waiting
+card, including cards the user has seen or put off. Use `by: me` for the calling agent's proposals
+across threads, or `by: others` for everyone else's. Use `tool` to narrow any of those lists. Each
+card carries its short ID, who asked and whether the user saw it. An agent can withdraw its own
 proposals by short ID. The user answers the cards.
 
 ## What the user approved

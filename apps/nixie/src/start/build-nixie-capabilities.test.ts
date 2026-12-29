@@ -60,61 +60,32 @@ test('it lists no group of a feature that is off', async () => {
   }).toStrictEqual({ notebook: true, code: true, names: ['files_send'] });
 });
 
-test('it gives a call its ordinary tools and the protected thread operations', () => {
-  const ctx = setupTest();
-  const capabilities = ctx.build(true, true, true, true);
+test('it gives chat and calls the same tool reach, with goodbye reserved for calls', () => {
+  const capabilities = setupTest().build(true, true, true, true);
+  const chat = capabilities.forKind('conversation');
+  const call = capabilities.forKind('calls');
 
-  expect(capabilities.forKind('calls')).toStrictEqual([
-    'notebook.read',
-    'notebook.find',
-    'notebook.write',
-    'notebook.edit',
-    'skills.read',
-    'time.now',
-    'reminders.set',
-    'reminders.list',
-    'reminders.edit',
-    'reminders.skip',
-    'reminders.snooze',
-    'reminders.cancel',
-    'memory.remember',
-    'memory.edit',
-    'memory.recall',
-    'models.list',
+  expect(call.filter((name) => name !== 'calls.goodbye')).toStrictEqual(chat);
+
+  expect(call).toIncludeAllMembers([
+    'kernel.activity',
     'kernel.list-proposals',
-    'threads.read',
-    'agents.list',
-    'agents.create',
-    'agents.clone',
-    'agents.edit',
-    'agents.retire',
     'kernel.withdraw',
-    'google.calendar-list',
-    'google.calendar-list-events',
-    'google.calendar-read-event',
     'models.read-copy',
-    'models.inspect-reply-reference',
     'models.inspect-request-reference',
-    'notifications.send',
-    'calls.list',
-    'calls.goodbye',
-    'web.fetch',
-    'web.search',
-    'conversation.create',
-    'conversation.post-thread',
-    'conversation.list',
-    'conversation.find',
-    'conversation.history',
-    'conversation.change-own-model',
-    'conversation.add-agent-to-thread',
-    'conversation.remove-agent-from-thread',
-    'conversation.read-wake-limit',
-    'conversation.set-wake-limit',
-    'conversation.schedule',
-    'conversation.list-schedules',
-    'conversation.edit-schedule',
-    'conversation.cancel-schedule',
+    'models.inspect-reply-reference',
     'instructions.render-reference',
+    'calls.goodbye',
+  ]);
+
+  expect(call).not.toIncludeAnyMembers([
+    'agents.choose-default',
+    'agent.interrupt',
+    'kernel.answer',
+    'kernel.questions',
+    'notifications.turn-on',
+    'notifications.turn-off',
+    'secrets.reveal',
   ]);
 });
 
@@ -126,7 +97,7 @@ test('it keeps code runs from the conversation with no code runner, and still le
     conversation: capabilities.forKind('conversation').filter((name) => name.startsWith('code.')),
     you: capabilities.forKind('you').filter((name) => name.startsWith('code.')),
   }).toStrictEqual({
-    conversation: ['code.send-file'],
+    conversation: ['code.send-file', 'code.forget', 'code.read-sent'],
     you: ['code.run', 'code.send-file', 'code.forget', 'code.read-sent'],
   });
 });
@@ -276,7 +247,7 @@ test('it gives the user the operation that interrupts a turn', () => {
   ).toStrictEqual(['you']);
 });
 
-test('it keeps naming a place from the assistant, which may mark one and lift a block', () => {
+test('it lets the assistant propose place changes through the shared catalogue', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -288,12 +259,12 @@ test('it keeps naming a place from the assistant, which may mark one and lift a 
     ),
     host: capabilities.forKind('host').filter((name) => name.startsWith('places.')),
   }).toStrictEqual({
-    assistant: ['places.lift-block', 'places.mark'],
+    assistant: ['places.lift-block', 'places.mark', 'places.rename'],
     host: ['places.list', 'places.remove', 'places.mark'],
   });
 });
 
-test('it keeps forgetting, the notices and their undo from the assistant, and gives each read of the turn context only to it', () => {
+test('it lets the assistant manage memory and reserves its context read for the start of a turn', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -305,7 +276,7 @@ test('it keeps forgetting, the notices and their undo from the assistant, and gi
     ),
     context: capabilities.forKind('context'),
   }).toStrictEqual({
-    assistant: [],
+    assistant: ['memory.forget', 'memory.notices', 'memory.undo'],
     context: ['memory.context', 'google.read-status', 'models.context'],
   });
 });
@@ -352,7 +323,7 @@ test('it gives the conversation scripts only when scripts have a place to run', 
 
   expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
     on: [reached, yours],
-    off: [[], yours],
+    off: [always, yours],
   });
 });
 

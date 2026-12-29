@@ -51,7 +51,9 @@ const mostTokens = z
   );
 
 const chooseInput = z.strictObject({
-  conversation: choiceInput.optional(),
+  conversation: choiceInput
+    .optional()
+    .describe('The model to use for chat. Leave it out to keep the current choice.'),
   small: choiceInput
     .nullable()
     .optional()
@@ -60,7 +62,10 @@ const chooseInput = z.strictObject({
     .record(modelName, namedModelInput.nullable())
     .optional()
     .describe('Models that agents may choose, by name. null removes a name.'),
-  contextWindows: z.strictObject({ conversation: mostTokens }).optional(),
+  contextWindows: z
+    .strictObject({ conversation: mostTokens })
+    .optional()
+    .describe('Set how much text a chat request can hold.'),
 });
 
 const effortList = z.array(z.string());

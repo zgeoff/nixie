@@ -1712,6 +1712,7 @@ test('it asks the model for a readable time only in the fields that carry a time
     'reminders_snooze',
     'rules_change',
     'rules_propose_mandate',
+    'rules_test',
     'threads_edit_schedule',
     'threads_schedule',
     'triggers_postpone',

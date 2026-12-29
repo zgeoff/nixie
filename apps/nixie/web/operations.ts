@@ -4106,8 +4106,6 @@ declare module '@heynixie/contract' {
           readonly id: string;
         };
         readonly state?: 'open' | 'answered' | 'withdrawn' | 'expired';
-        readonly by?: 'me' | 'others';
-        readonly tool?: string;
       };
       readonly output: readonly {
         readonly id: string;

@@ -42,7 +42,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-taken': 'nixie reads this event from older stores and no longer writes it',
   'moments.moment-flagged': 'no operation or worker flags a moment',
   'notebook.note-flagged': 'no operation or worker flags a note',
-  'notebook.private-opened': 'nixie reads this event from older stores and no longer writes it',
   'notifications.message-deferred':
     'the push service in the story accepts each message at once, so no retry falls in quiet hours',
   'notifications.turned-off':
