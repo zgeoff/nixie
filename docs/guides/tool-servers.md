@@ -36,8 +36,9 @@ changes things.
 ## Decide what it may do
 
 nixie asks you each time the assistant uses a tool that changes things. It doesn't ask about a tool
-that only reads. To stop the question, write a rule on the "Rules" page for `garden.*`, or for one
-tool, such as `garden.water`. Copy the example in
+that only reads. To stop the question for one tool, press "Always allow" on its card, which covers
+any use of that tool, whatever it is given. You can also write a rule on the "Rules" page for
+`garden.*`, or for one tool, such as `garden.water`. Copy the example in
 [Example rules](examples/rules.md#let-a-tool-server-work).
 
 After you change the server's address, its client ID or its network, or take a scope away, press

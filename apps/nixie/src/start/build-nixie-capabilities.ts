@@ -244,7 +244,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.propose-mandate': ['you', 'conversation'],
     'rules.end-mandate': ['you', ...threads, 'host'],
 
-    // What lets something new in, a mark or a lift, asks the assistant first.
+    // A mark or a lift lets something new in, so nixie asks first when the assistant calls one.
     'places.list': ['you', ...threads, 'host'],
     'places.block': ['you', ...threads],
     'places.remove': ['you', ...threads, 'host'],

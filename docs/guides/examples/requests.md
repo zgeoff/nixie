@@ -112,5 +112,5 @@ open a pull request. Tell me when it asks something.
 I know sam@shop.example, so stop asking about mail to them. And never open ads.example.
 ```
 
-The assistant can only propose this. The places change once you approve its card. You can also add
-them yourself on the "Places" page.
+The assistant blocks a place at once. It marks places known once you approve one card that lists
+them. You can also add them yourself on the "Places" page.

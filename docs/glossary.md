@@ -43,7 +43,7 @@ as a saved model request, can remain.
 | Card          | A question on the "Approvals" page that shows what nixie wants to do, and waits for your answer. See [Cards and answers](architecture/policy/cards-and-answers.md).                            |
 | Known place   | A site, address or phone number that you marked as known on the "Places" page. The starter rules let mail and texts go there without asking.                                                   |
 | Lapse         | What a card does when nobody answers it in time. nixie then doesn't do the action.                                                                                                             |
-| Mandate       | A set of allow rules for one piece of work, which ends by itself within a day. See the [example](guides/examples/rules.md#give-freedom-for-a-day).                                             |
+| Mandate       | A set of allow rules for one piece of work, which ends by itself. See the [example](guides/examples/rules.md#give-freedom-for-a-while).                                                        |
 | Place         | Where an action goes outside nixie: a site, a mail address, a phone number or a tool server. In a rule, `nowhere` means that it stays inside.                                                  |
 | Routine       | Said of a card that you can approve together with others in one press.                                                                                                                         |
 | Rule          | Your answer in advance to a kind of action: allow it, ask first or refuse it. See the [example rules](guides/examples/rules.md).                                                               |

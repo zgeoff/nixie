@@ -12,11 +12,11 @@ for the places they know.
   when the list held it already.
 - change: on its row, the user blocks a known place, marks a blocked one known, names it or removes
   it. Marking a blocked place known, or removing it, takes a passkey.
-- proposal: the assistant proposes places on one card in Approvals. The user can untick a place
-  before they approve. Each approval takes a passkey.
-- contact: the assistant proposes to know one contact, by a name, on a card of its own.
-- narrowing: the assistant blocks a listed place, or takes a known one off, at once. A line under
-  that turn of the conversation says so.
+- mark: the assistant marks up to 20 places or people known on one card in Approvals, which takes no
+  passkey.
+- lift: the assistant asks to lift a block, on a card that takes a passkey.
+- narrowing: the assistant blocks any place, or takes a known one off, at once. A line under that
+  turn of the conversation says so.
 - host: `nixie places list`, `mark-known` and `unmark` read and change the list on the machine that
   nixie runs on.
 - own: the user's own addresses and numbers stand above the rest, with no buttons. Connect a number
@@ -26,15 +26,13 @@ for the places they know.
   redirects there.
 - browser-reach: a known site opens to the assistant's browser too. A blocked one doesn't, even when
   another site redirects there.
-- card-choice: a card about one place offers to mark it known.
-- closed: while the assistant uses its computer, and for up to 15 seconds after, the page says so
-  and its buttons are off.
+- card-choice: a card offers to mark the places it reaches known, 20 of them at most.
 
 ## How a user reaches it
 
 - Open "Places" in the main navigation.
-- Open "Approvals" for a proposal of the assistant.
-- Ask the assistant in the conversation to block a place or take one off.
+- Open "Approvals" to mark the places that the assistant asks to mark.
+- Ask the assistant in the conversation to mark a place known, block one or take one off.
 - Run `nixie places` on the machine that nixie runs on.
 
 ## How to drive it
@@ -73,31 +71,23 @@ send a message. Then open `/activity`, which shows the open denied and names the
 bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"http://www.tide-shop.example/about"}}]' --text 'That site is blocked.'
 ```
 
-To see the page closed, queue a command that keeps the computer busy. Send a message, and open the
-page while the command runs. Its buttons work again within 15 seconds of the command's end:
-
-```wringer
-bun verify action script-reply --computer '[{"use":"run","input":{"command":"sleep 20"}}]' --text 'I am done.'
-```
-
 To see a card offer to mark its place known, write a rule that asks first for `web.fetch`, as the
 [rules map](feature-rules.md) says. Then queue a fetch of a site on neither list, send a message,
 and open the card in `/approvals`.
 
-Queue a proposal, and send a message as the [chat map](feature-chat.md) says. Queue a second reply
-for the turn that your answer starts, then answer the card in `/approvals`:
+To have the assistant mark places known, queue a reply with `--mark-places`, and send a message as
+the [chat map](feature-chat.md) says. Queue a second reply for the turn that your answer starts,
+then answer the card in `/approvals`:
 
 ```wringer
-bun verify action script-reply --place-proposal '[{"place":"news.example","level":"known","why":"You read it."},{"place":"ads.example","level":"blocked","why":"It follows you around."}]' --text 'The card waits for you.'
+bun verify action script-reply --mark-places '[{"place":"ana@garden.example","name":"Ana"},{"place":"news.example","why":"You read it."}]' --text 'The card waits for you.'
 bun verify action script-reply --text 'Noted.'
 ```
 
-Propose a contact the same way, with `--contact-proposal` in place of `--place-proposal`. To have
-the assistant block a listed place, queue a reply with `--block-place`, then send a message and read
-the line below the reply:
+To have the assistant block a place, queue a reply with `--block-place`, then send a message and
+read the line below the reply:
 
 ```wringer
-bun verify action script-reply --contact-proposal '{"place":"ana@garden.example","name":"Ana"}' --text 'The card waits for you.'
 bun verify action script-reply --block-place 'news.example' --text 'It is blocked.'
 ```
 
@@ -114,8 +104,7 @@ the folder of the store. Run the other two the same way, with these words in pla
 
 ## Gotchas
 
-- Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you lift a block or approve a
-  proposal.
+- Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you lift a block.
 - A block of a site covers its subdomains, and a known site covers itself alone.
 - Read the address, number or host of a place on the page. `db query` gives only its ID, kind and
   level, because the tables hold no address.

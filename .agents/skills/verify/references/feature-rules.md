@@ -100,8 +100,7 @@ bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the 
 ```
 
 To lift that question, write a rule at `/rules/new` that allows `rules.grant`, then queue the task
-again. The task gets its rules at once, and no card opens. Save the rule yourself: when the
-assistant proposes the same rule and the user approves it, the next task still opens a card.
+again. The task gets its rules at once, and no card opens.
 
 To get a suggestion, take `tasks.create` out of the actions of `allow-tasks`. Approve 3 tasks, one
 at a time, as the [approvals map](feature-approvals.md) says. Then press "Edit" on the card "Allow
