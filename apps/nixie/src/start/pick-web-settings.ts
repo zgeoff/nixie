@@ -48,13 +48,15 @@ export function pickWebSettings(
 }
 
 function toSearchAddress(apiURL: string): string {
-  const suffixIndex = apiURL.search(/[?#]|$/u);
-  const base = apiURL.slice(0, suffixIndex).replace(/\/+$/u, '');
-  const suffix = apiURL.slice(suffixIndex);
+  // The URL parser keeps spaces before a query or fragment and strips spaces at the end.
+  const addressWithSpaces = /[?#]/u.test(apiURL)
+    ? apiURL
+    : apiURL.replace(/ +$/u, (spaces) => '%20'.repeat(spaces.length));
 
-  // Parsing the base first would discard spaces at the end of the path.
-  const address = URL.parse(`${base}/search${suffix}`);
+  // Encoded spaces after the host fail to parse.
+  const address = URL.parse(addressWithSpaces) ?? new URL(apiURL);
 
-  // A host with trailing whitespace only parses when the whitespace is at the end of the URL.
-  return (address ?? new URL('/search', apiURL)).href;
+  address.pathname = `${address.pathname.replace(/\/+$/u, '')}/search`;
+
+  return address.href;
 }
