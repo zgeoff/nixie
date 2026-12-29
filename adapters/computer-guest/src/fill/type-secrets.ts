@@ -119,7 +119,7 @@ async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> 
 
   const opened = await run.openFill({
     origin: toOrigin(tab.page.url()),
-    submitPostsTo: plan.submit.facts.postsTo,
+    submitPostsTo: plan.submit.facts.submitOrigin,
     controls: plan.secrets.map((one) => ({
       control: one.control,
       origin: one.origin,

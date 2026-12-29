@@ -22,6 +22,7 @@ const controlSchema = z.strictObject({
 
   // the address of the page or the frame that holds it
   frame: z.string(),
+  frameIndex: z.int().positive().exactOptional(),
   takesPassword: z.boolean(),
 
   // 0 in the page itself, and 1 in a frame directly in it

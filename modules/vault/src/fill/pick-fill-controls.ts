@@ -34,7 +34,7 @@ export function pickFillControls(
 
     const control = view.controls.find((one) => one.control === field.control);
 
-    return submit.frame === undefined || control?.frame === submit.frame;
+    return control?.frameIndex === submit.frameIndex;
   });
 
   const list = (role: string) =>

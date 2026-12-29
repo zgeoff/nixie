@@ -126,6 +126,29 @@ test('it picks no field of the page for a control in a frame', () => {
   });
 });
 
+test('it picks fields from the selected form when sibling frames share the same address', () => {
+  const picked = pickFillControls(
+    { purpose: 'sign-in', hasUsername: true, submit: 'E9' },
+    {
+      origin: 'https://tide.example',
+      controls: [
+        { control: 'E2', depth: 1, frameIndex: 1, form: 0, point: null },
+        { control: 'E3', depth: 1, frameIndex: 2, form: 0, point: null },
+        { control: 'E9', depth: 1, frameIndex: 2, form: 0, point: null },
+      ],
+      fields: [
+        buildPageField({ control: 'E2', role: 'password', depth: 1 }),
+        buildPageField({ control: 'E3', role: 'password', depth: 1 }),
+      ],
+    },
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'picked',
+    controls: { username: [], password: ['E3'], newPassword: [] },
+  });
+});
+
 test.each<{ readonly purpose: FillPurpose; readonly role: string }>([
   { purpose: 'sign-in', role: 'new-password' },
   { purpose: 'sign-up', role: 'username' },

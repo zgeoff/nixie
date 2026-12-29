@@ -5,7 +5,7 @@ import { waitFor } from '@zgeoff/testing';
 import { buildFramePage } from '../test-utils/build-frame-page.ts';
 import { buildShopPages } from '../test-utils/build-shop-pages.ts';
 import { buildTestCard } from '../test-utils/build-test-card.ts';
-import { buildControlAsk } from '../test-utils/find-test-control.ts';
+import { buildControlAsk, findTestControl } from '../test-utils/find-test-control.ts';
 import type { TestBrowserOptions } from '../test-utils/start-test-browser.ts';
 import { startTestFill } from '../test-utils/start-test-fill.ts';
 
@@ -56,6 +56,37 @@ test('it gives no words of another site that the submit leads to', async () => {
   const reply = await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
 
   expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt: null, text: null });
+});
+
+test('it uses the same form destination in the saved view and live reading for a script button', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/script-sign-in': `<form method="post" action="/signed-in">
+        <label>Email <input type="email" autocomplete="username" name="email"></label>
+        <label>Password <input type="password" autocomplete="current-password" name="password"></label>
+        <button type="button" onclick="this.form.requestSubmit()">Sign in</button></form>`,
+    },
+  });
+
+  const page = await ctx.open('/script-sign-in');
+
+  const reply = await ctx.fill(page, {
+    plain: { Email: 'sedge@example.test' },
+    secrets: { Password: 'lichen-window-38' },
+    submit: 'Sign in',
+  });
+
+  expect({
+    saved: findTestControl(page, 'Sign in').postsTo,
+    live: ctx.found.at(-1)?.submitPostsTo,
+    reply,
+    request: ctx.site.arrived.at(-1)?.line,
+  }).toMatchObject({
+    saved: null,
+    live: null,
+    reply: { kind: 'typed-secrets', stoppedAt: null, hasFilled: true },
+    request: 'POST shop.example/signed-in',
+  });
 });
 
 test('it leaves the words of a frame of another site out of the page after a fill', async () => {

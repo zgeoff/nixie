@@ -14,6 +14,7 @@ const identitySchema = z.object({
   type: z.string(),
   autocomplete: z.string(),
   postsTo: z.string().nullable(),
+  submitOrigin: z.string().nullable(),
 });
 
 // Where a control sits on the page.
@@ -46,6 +47,7 @@ export const IDENTITY_SCRIPT = `
       type: kindOf(el),
       autocomplete: (el.getAttribute('autocomplete') || '').trim().toLowerCase(),
       postsTo: postsToOf(el),
+      submitOrigin: submitOriginOf(el),
       name: el.getAttribute('name'),
       id: el.getAttribute('id'),
     });

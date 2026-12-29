@@ -74,4 +74,5 @@ export const ELEMENT_SCRIPT = `
     const action = own ?? form.getAttribute('action') ?? '';
     try { return new URL(action || location.href, document.baseURI).origin; } catch { return 'null'; }
   };
+  const submitOriginOf = (el) => submitsForm(el) ? postsToOf(el) : null;
 `;

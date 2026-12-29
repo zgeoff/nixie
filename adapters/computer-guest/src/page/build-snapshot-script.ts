@@ -74,7 +74,7 @@ export function buildSnapshotScript(names: ControlNames): string {
     if (!skipped.has(tag)) for (const child of node.childNodes) walk(child);
     if (role !== null && controls.length < ${String(names.limit)}) {
       const control = controlOf(node);
-      controls.push({ control, ...readControl(node), postsTo: submitsForm(node) ? postsToOf(node) : null, form: forms.indexOf(formOf(node)), box: boxOf(node) });
+      controls.push({ control, ...readControl(node), postsTo: submitOriginOf(node), form: forms.indexOf(formOf(node)), box: boxOf(node) });
       out.push(open + control + close);
     }
     if (isBlock) out.push('\\n');
