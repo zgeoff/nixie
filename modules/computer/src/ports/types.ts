@@ -53,6 +53,9 @@ export interface WaitingAsks {
     readonly subject: SubjectRef;
     readonly sinceMs: number;
     readonly level: 'alert';
+
+    // What a notice says of it.
+    readonly text: string;
   }[];
   readonly nextAtMs: number | null;
 }

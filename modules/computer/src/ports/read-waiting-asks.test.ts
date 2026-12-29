@@ -24,6 +24,7 @@ test('it shows an ask to take over as waiting for the user until it lapses', asy
           subject: { type: 'computer.desktop', id: expect.any(String) },
           sinceMs: 0,
           level: 'alert',
+          text: 'A code',
         },
       ],
       nextAtMs: 3_600_000,

@@ -656,7 +656,7 @@ test('it tells a browser of a waiting card, unasked, once no page was on screen 
   expect([phone.listReceived(), waitedMs >= 120_000]).toStrictEqual([
     [
       {
-        text: 'nixie has 1 thing for you.',
+        text: 'Allow notebook.write.',
         link: 'https://nixie.example/approvals',
         isLoud: true,
       },
@@ -674,7 +674,7 @@ test('it tells a browser that the assistant asks you to take over the computer',
 
   expect(phone.listReceived()).toStrictEqual([
     {
-      text: 'nixie has 1 thing for you.',
+      text: 'The shop asks a word',
       link: 'https://nixie.example/approvals',
       isLoud: true,
     },
@@ -693,7 +693,7 @@ test('it tells a browser, with no sound, of a sign-up that stayed unfinished for
 
   expect(phone.listReceived()).toStrictEqual([
     {
-      text: 'nixie has 1 thing for you.',
+      text: "Your sign-up at library.example isn't finished.",
       link: 'https://nixie.example/approvals',
       isLoud: false,
     },

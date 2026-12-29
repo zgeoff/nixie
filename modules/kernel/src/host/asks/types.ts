@@ -100,6 +100,10 @@ export interface WaitingQuestion {
   readonly cause: readonly SubjectRef[];
   readonly why: 'ruling' | 'send' | 'unknown-send';
 
+  // What its card asks, in one sentence, or null when the card can't be read. It holds words of the
+  // card, so a reader stores none of it.
+  readonly sentence: string | null;
+
   // The ruling's own, such as the tap an answer takes, or null for a question that a send raised. It
   // can hold words of the card, so a reader takes what it needs and stores none of it.
   readonly detail: RulingReason['detail'] | null;

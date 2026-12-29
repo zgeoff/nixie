@@ -36,6 +36,7 @@ export function createReminders(options: ReminderOptions) {
       deliver: kit.uses.messages.deliver,
       threadID: options.threadID,
       readZone: options.readZone,
+      ...(options.notify === undefined ? {} : { notify: options.notify }),
     });
 
   const ports = { ...options, timers: kit.uses.due };

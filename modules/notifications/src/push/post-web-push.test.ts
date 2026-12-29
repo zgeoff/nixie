@@ -11,7 +11,7 @@ function setupTest() {
 
   const push: WebPush = {
     payload: {
-      text: 'nixie has 3 things for you.',
+      text: 'Water the tomatoes',
       link: 'https://nixie.example.org/approvals',
       isLoud: true,
     },
@@ -80,7 +80,7 @@ test('it posts a push that the browser reads, signed for its push service', asyn
       urgency: 'high',
     },
     read: {
-      text: 'nixie has 3 things for you.',
+      text: 'Water the tomatoes',
       link: 'https://nixie.example.org/approvals',
       isLoud: true,
     },
@@ -104,7 +104,7 @@ test('it keeps the text of the push out of the request', async () => {
 
   invariant(body instanceof Uint8Array, 'the push has a body');
 
-  expect(Buffer.from(body).toString('latin1')).not.toContain('things for you');
+  expect(Buffer.from(body).toString('latin1')).not.toContain('tomatoes');
 });
 
 test('it asks for low urgency for a silent push', async () => {

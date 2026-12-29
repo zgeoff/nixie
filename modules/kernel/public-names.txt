@@ -362,6 +362,7 @@
 @heynixie/kernel KernelPorts.readWaitingQuestions.questionID
 @heynixie/kernel KernelPorts.readWaitingQuestions.raisedAtMs
 @heynixie/kernel KernelPorts.readWaitingQuestions.seenAtMs
+@heynixie/kernel KernelPorts.readWaitingQuestions.sentence
 @heynixie/kernel KernelPorts.readWaitingQuestions.shortID
 @heynixie/kernel KernelPorts.readWaitingQuestions.why
 @heynixie/kernel KeyRing

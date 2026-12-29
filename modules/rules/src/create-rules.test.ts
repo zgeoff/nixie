@@ -3649,6 +3649,7 @@ test('it gives the cards that wait, without one put off or one that is left out'
     subject: { type: 'kernel.question', id: waits.questionID },
     sinceMs: raisedAtMs,
     level: 'silent',
+    text: expect.any(String),
   } as const;
 
   expect({ before, after }).toStrictEqual({
@@ -3660,6 +3661,7 @@ test('it gives the cards that wait, without one put off or one that is left out'
           subject: { type: 'kernel.question', id: putOff.questionID },
           sinceMs: laterUntilMs,
           level: 'alert',
+          text: expect.any(String),
         },
       ],
       nextAtMs: null,

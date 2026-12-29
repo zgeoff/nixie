@@ -1,3 +1,4 @@
+import type { WiredPort } from '@heynixie/kernel';
 import type { FeatureTimers, ReadZone, Schedule } from '@heynixie/timers';
 
 // When a reminder comes: once, at a time, or again and again.
@@ -18,6 +19,10 @@ export interface ReminderOptions {
 
   // The least time between two times of a repeat.
   readonly minGapMinutes: number;
+
+  // Sends the words to the user's phone, in the commit that delivers a reminder. Left out, a due
+  // reminder sends none.
+  readonly notify?: WiredPort<[text: string], unknown>;
 }
 
 export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'minGapMinutes'> {

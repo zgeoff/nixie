@@ -17,7 +17,6 @@ export const NOTIFICATIONS_PROJECTION: Projection<NotificationsTables> = {
   },
   apply: (db, event) => applyEvent(db, event),
 
-  // A browser is the one subject with words, and it goes as soon as it is off.
   forget: async (db, event) => {
     if (event.subject.type === BROWSER_SUBJECT_TYPE) {
       await removeBrowser(db, event.subject.id);
@@ -81,10 +80,34 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
           ends_at_ms: null,
           cause_type: null,
           cause_id: null,
+          event_id: null,
         })
         .execute();
 
       await insertPushes(db, event, decided.clear.browserIDs);
+    })
+    .with({ kind: 'notifications.message-asked' }, async (message) => {
+      await db
+        .insertInto('notifications_notices')
+        .values({
+          notice_id: subjectID,
+          seq: event.seq,
+          kind: 'message',
+          level: 'alert',
+          is_urgent: message.clear.isUrgent ? 1 : 0,
+          count: 0,
+          told_count: null,
+          is_alert_held: null,
+          covers: '[]',
+          link: message.clear.link,
+          ends_at_ms: null,
+          cause_type: null,
+          cause_id: null,
+          event_id: event.eventID,
+        })
+        .execute();
+
+      await insertPushes(db, event, message.clear.browserIDs);
     })
     .with({ kind: 'notifications.held' }, async (held) => {
       await db
@@ -110,10 +133,19 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
           ends_at_ms: ring.clear.endsAtMs,
           cause_type: ring.clear.cause.type,
           cause_id: ring.clear.cause.id,
+          event_id: null,
         })
         .execute();
 
       await insertPushes(db, event, ring.clear.browserIDs);
+    })
+    .with({ kind: 'notifications.message-deferred' }, async (deferred) => {
+      await db
+        .updateTable('notifications_pushes')
+        .set({ resume_id: event.eventID, tries_left: deferred.clear.triesLeft })
+        .where('notice_id', '=', subjectID)
+        .where('browser_id', '=', deferred.clear.browserID)
+        .execute();
     })
     .with({ kind: 'notifications.pushed' }, async (pushed) => {
       await db
@@ -151,6 +183,8 @@ async function insertPushes(
         browser_id: browserID,
         notice_seq: event.seq,
         state: 'asked',
+        resume_id: null,
+        tries_left: null,
       })
       .execute();
   }

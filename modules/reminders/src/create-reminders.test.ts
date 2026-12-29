@@ -18,11 +18,19 @@ async function setupTest() {
   // The reminders of the host that runs now, which each restart and crash builds again.
   const current: { remind: ReturnType<typeof createReminders> | null } = { remind: null };
 
+  // What each due reminder sent to the phone.
+  const notified: string[] = [];
+
   const distribution = await startTestDistribution(
     (given) => {
       const remind = createReminders({
         threadID: given.threadID,
         minGapMinutes: 15,
+        notify: (_wired, text) => {
+          notified.push(text);
+
+          return Promise.resolve();
+        },
         readZone: () => {
           ringing.onRing();
 
@@ -47,6 +55,7 @@ async function setupTest() {
 
   return Object.assign(distribution, {
     ringing,
+    notified,
     readFeature,
     setReminder: async (input: Parameters<typeof distribution.owner.act<'reminders.set'>>[1]) => {
       const set = await distribution.owner.act('reminders.set', input);
@@ -500,6 +509,42 @@ test('it brings a reminder whose words cannot be read, with none of them', async
   expect(messages.map((message) => message.value)).toStrictEqual([
     { name: null, note: null, setFor: 'Wed 16 Dec, 21:00, Sydney', late: null },
   ]);
+});
+
+test('it sends the name of a reminder to the phone as it comes due, and not before', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('reminders.set', {
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  await ctx.advanceTo('2026-12-16T09:59:00Z');
+
+  const before = [...ctx.notified];
+
+  await ctx.advanceTo('2026-12-16T10:00:00Z');
+
+  expect([before, ctx.notified]).toStrictEqual([[], ['Ferns']]);
+});
+
+test('it sends a plain line for a due reminder whose words cannot be read', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Ferns',
+    note: 'Water the ferns',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  const setEventID = await ctx.readSetEventID(reminderID);
+
+  await seedDamagedPayload(ctx.kernel.store, setEventID);
+
+  await ctx.advanceTo('2026-12-16T10:00:00Z');
+
+  expect(ctx.notified).toStrictEqual(['A reminder is due.']);
 });
 
 test('it keeps a reminder to come, and tries again, when its thread has ended', async () => {

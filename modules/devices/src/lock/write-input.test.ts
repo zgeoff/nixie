@@ -113,17 +113,6 @@ test('it takes an input of a browser that never locks itself, and changes nothin
   await ctx.call('devices.set-auto-lock', { afterMinutes: null }, ctx.laptop);
 
   const given = await ctx.input(2);
-  const ports = await ctx.readPorts(ctx.laptop);
 
-  expect({ given, hasLock: ports.hasLock }).toStrictEqual({
-    given: { locksAtMs: null },
-    hasLock: false,
-  });
-});
-
-test('it says that an open browser which locks itself has a lock', async () => {
-  const ctx = await setupTest();
-  const ports = await ctx.readPorts(ctx.laptop);
-
-  expect(ports).toStrictEqual({ isLive: true, isOpen: true, hasLock: true });
+  expect(given).toStrictEqual({ locksAtMs: null });
 });

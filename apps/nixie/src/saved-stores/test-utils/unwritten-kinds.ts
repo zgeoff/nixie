@@ -34,6 +34,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-taken': 'the story sets up no key file',
   'moments.moment-flagged': 'no operation or worker flags a moment',
   'notebook.note-flagged': 'no operation or worker flags a note',
+  'notifications.message-deferred':
+    'the push service in the story accepts each message at once, so no retry falls in quiet hours',
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',

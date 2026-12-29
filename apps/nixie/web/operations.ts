@@ -6461,7 +6461,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. You receive its note in the conversation each time it comes. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.
+    // Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. Each time it comes, you receive its note in the conversation, and nixie sends its name to each phone that has notices on, after quiet hours when they hold, so write a name worth reading there. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.
     // effects: reminders.set
     readonly 'reminders.set': {
       readonly input: {

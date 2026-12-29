@@ -2,7 +2,7 @@
   "name": "@heynixie/notifications",
   "version": "0.0.0",
   "private": true,
-  "description": "notifications, which tell each browser that you turned on how many things wait, and never what they are",
+  "description": "notifications that send waiting cards' questions, reminder names and assistant messages to each browser where the user has turned on notices",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

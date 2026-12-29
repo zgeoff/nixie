@@ -1,5 +1,5 @@
 // The service worker shows each push as a notice and opens the app on its link when you tap it. A
-// push holds a text and a link, and nothing else.
+// push holds a text, a link, whether it is loud, and at times a tag.
 
 const noticeTag = 'nixie-notice';
 
@@ -19,11 +19,12 @@ globalThis.addEventListener('push', (event) => {
   }
 
   // The same tag makes a quiet notice replace the one on screen, and renotify makes a loud one alert.
-  // A ring's link names its call, and the ring takes a tag of its own, so no notice replaces it.
+  // A ring's link names its call, and the ring takes a tag of its own, so no notice replaces it. A
+  // message brings its own tag.
   event.waitUntil(
     globalThis.registration.showNotification('nixie', {
       body: notice.text,
-      tag: pickTag(notice.link),
+      tag: notice.tag ?? pickTag(notice.link),
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
       renotify: notice.isLoud,

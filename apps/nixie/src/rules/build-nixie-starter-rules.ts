@@ -114,7 +114,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       name: 'allow-notifications',
       ruling: 'allow',
       effects: ['notifications.push'],
-      note: 'Telling your own browsers that something waits never asks.',
+      note: 'Sending a notice to your own browsers never asks.',
     },
   ];
 }
@@ -285,6 +285,12 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       effects: ['texts.send'],
       impact: { destinations: [{ kind: 'phone-number', in: ['@known', '@owner'] }] },
       note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
+      name: 'allow-everyday-actions',
+      ruling: 'allow',
+      effects: ['notifications.send'],
+      note: 'An everyday action on your own things never asks.',
     },
   ];
 }

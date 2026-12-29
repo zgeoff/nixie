@@ -3,18 +3,21 @@ export const BED = {
   subject: { type: 'garden.bed', id: 'a' },
   sinceMs: 100,
   level: 'alert',
+  text: 'Water the roses',
 } as const;
 
 export const PATH = {
   subject: { type: 'garden.bed', id: 'b' },
   sinceMs: 200,
   level: 'silent',
+  text: 'Weed the path',
 } as const;
 
 export const GATE = {
   subject: { type: 'garden.bed', id: 'c' },
   sinceMs: 300,
   level: 'urgent',
+  text: 'Close the gate',
 } as const;
 
 export const COVERED_BED = { type: 'garden.bed', id: 'a', sinceMs: 100, isNew: false } as const;

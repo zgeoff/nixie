@@ -4,9 +4,11 @@ import { match } from 'ts-pattern';
 import { KEYS_SUBJECT_TYPE, NOTICE_SUBJECT_TYPE } from '../constants.ts';
 import { pickPlan } from '../decide/pick-plan.ts';
 import type { Plan } from '../decide/pick-plan.ts';
+import { pickQuietHeld } from '../decide/pick-quiet-held.ts';
 import { readHoldFacts } from '../decide/read-hold-facts.ts';
 import { readSources } from '../decide/read-sources.ts';
 import { writePushEnd } from '../push/write-push-end.ts';
+import { readQuietEndMs } from '../settings/read-quiet-end-ms.ts';
 import { readKeys } from '../state/read-keys.ts';
 import { readTellState } from '../state/read-tell-state.ts';
 import type { TellState } from '../state/read-tell-state.ts';
@@ -27,8 +29,8 @@ export function createNotifier(kit: NotificationsKit, options: NotificationsOpti
   return {
     runRound: async (context: WorkerContext<NotificationsScope>): Promise<NextWake> => {
       await writeMissingKeys(kit, context);
-      await runAskedPushes(options, context);
 
+      const heldUntilMs = await runAskedPushes(options, context);
       const looked = await context.read((tx) => readPlan(tx, options, memory.firstDueAtMs));
 
       // Decided again in the write, because something may have changed since the look.
@@ -49,7 +51,7 @@ export function createNotifier(kit: NotificationsKit, options: NotificationsOpti
       }
 
       return {
-        nextAtMs: pickEarliest([decided.nextAtMs, pickPlanTime(decided)]),
+        nextAtMs: pickEarliest([decided.nextAtMs, pickPlanTime(decided), heldUntilMs]),
       };
     },
   };
@@ -81,29 +83,36 @@ async function writeMissingKeys(
 }
 
 // Acts each push with no outcome yet. The key makes a push that was acted before answer as it did, so
-// this also goes on with what a crash left.
+// this also goes on with what a crash left. A message that quiet hours hold isn't acted, so it stays
+// asked, and this returns when they end.
 async function runAskedPushes(
   options: NotificationsOptions,
   context: WorkerContext<NotificationsScope>,
-): Promise<void> {
-  const asked = await context.read((tx) =>
-    tx.db
-      .selectFrom('notifications_pushes')
-      .selectAll()
-      .where('state', '=', 'asked')
-      .orderBy('notice_seq')
-      .orderBy('browser_id')
-      .execute(),
-  );
+): Promise<number | null> {
+  const held = await context.read(async (tx) => {
+    const asked = await tx.db
+      .selectFrom('notifications_pushes as push')
+      .innerJoin('notifications_notices as notice', 'notice.notice_id', 'push.notice_id')
+      .selectAll('push')
+      .select(['notice.kind', 'notice.is_urgent'])
+      .where('push.state', '=', 'asked')
+      .orderBy('push.notice_seq')
+      .orderBy('push.browser_id')
+      .execute();
 
-  for (const push of asked) {
+    const quietEndMs = await readQuietEndMs(tx, options);
+
+    return pickQuietHeld(asked, quietEndMs);
+  });
+
+  for (const push of held.due) {
     const result = await context.act(
       'notifications.push',
       { noticeID: push.notice_id, browserID: push.browser_id },
       { once: buildPushKey(push) },
     );
 
-    if (!isUnderWay(result)) {
+    if (!hasSend(result)) {
       await context.write((tx) =>
         writePushEnd(tx, options, {
           noticeID: push.notice_id,
@@ -114,20 +123,20 @@ async function runAskedPushes(
       );
     }
   }
+
+  return held.untilMs;
 }
 
 function buildPushKey(push: PushRow): string {
-  return `${push.notice_id} ${push.browser_id}`;
+  return push.resume_id ?? `${push.notice_id} ${push.browser_id}`;
 }
 
-// Whether the push has still to go or to end. A send records its own end, and one that nixie's stop
-// cut short goes at the next start.
-function isUnderWay(result: ActionResult): boolean {
+// A send records its own outcome, including a wait for quiet hours to end.
+function hasSend(result: ActionResult): boolean {
   return match(result.kind)
-    .with('sending', 'asked', 'stopped', 'unreachable', () => true)
+    .with('sent', 'sending', 'asked', 'stopped', 'unreachable', () => true)
     .with(
       'done',
-      'sent',
       'refused',
       'denied',
       'rejected',

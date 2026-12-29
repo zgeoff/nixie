@@ -14,7 +14,7 @@ test('it tells the assistant the note, the name, the time it was set for and wha
       'Reminder: Call the dentist about the crown.',
       'Name: Dentist',
       'It was set for Tue 9 Mar, 14:00, Sydney.',
-      'You can handle this now, hand it to a task, set another for later, or snooze or skip it.',
+      'nixie itself sends its name to each phone that has notices on, and holds it through quiet hours, so send no notice for it. You can handle this now, hand it to a task, set another for later, or snooze or skip it.',
     ].join('\n'),
   );
 });

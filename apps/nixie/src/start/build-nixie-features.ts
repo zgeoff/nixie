@@ -282,6 +282,10 @@ export function buildNixieFeatures(
     },
     readDeviceName: devices.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
+
+    // A tap on a due reminder's notice opens the conversation, and quiet hours hold it.
+    notifyDue: (wired, name) =>
+      notifications.notify(wired, { text: name, isUrgent: false, link: '/' }),
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -412,7 +416,6 @@ export function buildNixieFeatures(
     presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
     isSessionLive: devices.isSessionLive,
-    hasLock: devices.hasLock,
     readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
     calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },
   });

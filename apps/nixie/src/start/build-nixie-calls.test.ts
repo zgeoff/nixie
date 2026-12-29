@@ -157,6 +157,7 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'notebook_find',
       'notebook_read',
       'notebook_write',
+      'notifications_send',
       'reminders_list',
       'reminders_set',
       'skills_read',

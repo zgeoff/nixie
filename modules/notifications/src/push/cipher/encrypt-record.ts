@@ -4,6 +4,10 @@ import type { Registration } from '../../types.ts';
 
 const RECORD_BYTES = 4096;
 
+// The most content that a push service's 4096 bytes hold, after the 86 bytes of the header, the 16 of
+// the tag and the 1 that marks the last record.
+export const MAX_CONTENT_BYTES = RECORD_BYTES - 86 - 16 - 1;
+
 interface Made {
   readonly sender: ReturnType<typeof createECDH>;
   readonly salt: Uint8Array;

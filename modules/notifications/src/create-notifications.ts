@@ -5,14 +5,16 @@ import { NOTICE_SUBJECT_TYPE } from './constants.ts';
 import { buildChangeSettings } from './operations/build-change-settings.ts';
 import { buildPush } from './operations/build-push.ts';
 import { buildRead } from './operations/build-read.ts';
+import { buildSend } from './operations/build-send.ts';
 import { buildTurnOn } from './operations/build-turn-on.ts';
 import { buildRingPayload } from './push/build-ring-payload.ts';
+import { writeMessage } from './push/write-message.ts';
 import { NOTIFICATIONS_MIGRATIONS } from './schema/notifications-migrations.ts';
 import { notificationsSettings } from './settings/notifications-settings.ts';
 import { readQuietEndMs } from './settings/read-quiet-end-ms.ts';
 import { NOTIFICATIONS_PROJECTION } from './state/notifications-projection.ts';
 import { readBrowser } from './state/read-browser.ts';
-import type { NotificationsOptions, NotificationsTables, Ring } from './types.ts';
+import type { Message, NotificationsOptions, NotificationsTables, Ring } from './types.ts';
 import { createNotifier } from './worker/create-notifier.ts';
 
 // It wakes on each change of what waits, so this is only how long a missed one can last.
@@ -25,8 +27,9 @@ const OWN_SUBJECT_TYPES = [
   'notifications.settings',
 ];
 
-// Tells each browser that you turned on how many things wait, and never what they are. It knows no
-// other feature: the distribution lists the sources of what can wait.
+// Tells each browser that you turned on what waits for you, and carries the messages that the
+// assistant and the distribution send there. It knows no other feature: the distribution lists the
+// sources of what can wait.
 export function createNotifications(options: NotificationsOptions) {
   const kit = defineFeature<NotificationsTables>()({
     name: 'notifications',
@@ -44,11 +47,13 @@ export function createNotifications(options: NotificationsOptions) {
   const sourceTypes = options.sources.flatMap((source) => source.wakesOn);
 
   const feature = kit.feature({
+    about: 'send a notice to a phone that has notices on.',
     operations: {
       'notifications.read': kit.operation(buildRead(options)),
       'notifications.turn-on': kit.operation(buildTurnOn(options)),
       'notifications.change-settings': kit.operation(buildChangeSettings()),
       'notifications.push': buildPush(kit, options),
+      'notifications.send': kit.operation(buildSend(options)),
     },
     projections: [
       kit.projection(notificationsSettings.projection),
@@ -91,6 +96,10 @@ export function createNotifications(options: NotificationsOptions) {
 
       return browsers.length;
     }),
+
+    // Sends the words to every browser that is on, in the caller's commit, and returns how many
+    // there are.
+    notify: kit.port((tx, message: Message) => writeMessage(tx, message)),
 
     // Rings every browser that is on, for the commit that starts the call.
     ring: kit.port(async (tx, ring: Ring): Promise<void> => {

@@ -43,7 +43,7 @@ async function setupTest() {
   };
 }
 
-test('it stays silent while the page is on screen, then shows a count whose tap opens the approvals', async () => {
+test("it stays silent while the page is on screen, then shows the card's question, whose tap opens the approvals", async () => {
   const ctx = await setupTest();
 
   await ctx.stubPushService(ctx.registration, null);
@@ -95,8 +95,8 @@ test('it stays silent while the page is on screen, then shows a count whose tap 
 
   expect({ sentWhileShown, received, notices }).toStrictEqual({
     sentWhileShown: 0,
-    received: [{ text: 'nixie has 1 thing for you.', link: `${ctx.url}/approvals`, isLoud: true }],
-    notices: JSON.stringify([['nixie has 1 thing for you.', false, `${ctx.url}/approvals`]]),
+    received: [{ text: 'Allow notebook.write.', link: `${ctx.url}/approvals`, isLoud: true }],
+    notices: JSON.stringify([['Allow notebook.write.', false, `${ctx.url}/approvals`]]),
   });
 });
 
@@ -125,7 +125,7 @@ test('it drops a registration that the browser made with another key, and turns 
   expect(held).toBe('null');
 });
 
-test('it shows a ring beside the count on screen, and its tap opens the call', async () => {
+test('it shows a ring beside the notice of what waits, and its tap opens the call', async () => {
   const ctx = await setupTest();
 
   await ctx.stubPushService(ctx.registration, null);
@@ -135,7 +135,7 @@ test('it shows a ring beside the count on screen, and its tap opens the call', a
   await ctx.page.waitForText('Notices are on for this browser.');
 
   await ctx.deliverPush({
-    text: 'nixie has 2 things for you.',
+    text: 'Water the tomatoes',
     link: `${ctx.url}/approvals`,
     isLoud: true,
   });
@@ -168,9 +168,47 @@ test('it shows a ring beside the count on screen, and its tap opens the call', a
 
   expect([notices, path]).toStrictEqual([
     JSON.stringify([
-      ['nixie has 2 things for you.', false, `${ctx.url}/approvals`],
+      ['Water the tomatoes', false, `${ctx.url}/approvals`],
       ['nixie is calling', false, `${ctx.url}/calls?ring=cq4t7w`],
     ]),
     '/calls?ring=cq4t7w',
   ]);
+});
+
+test('it keeps a message on screen when the notice of what waits replaces itself', async () => {
+  const ctx = await setupTest();
+
+  await ctx.stubPushService(ctx.registration, null);
+  await ctx.page.signIn();
+  await ctx.page.view.navigate(`${ctx.url}/notices`);
+  await ctx.page.clickButton('Turn on notices');
+  await ctx.page.waitForText('Notices are on for this browser.');
+
+  await ctx.deliverPush({
+    text: 'The greenhouse is open',
+    link: `${ctx.url}/`,
+    isLoud: true,
+    tag: 'nixie-message-7k2m',
+  });
+
+  await ctx.deliverPush({
+    text: 'Water the tomatoes',
+    link: `${ctx.url}/approvals`,
+    isLoud: true,
+  });
+
+  await ctx.deliverPush({
+    text: 'Nothing waits for you now.',
+    link: `${ctx.url}/approvals`,
+    isLoud: false,
+  });
+
+  const notices = await ctx.readNotices();
+
+  expect(notices).toBe(
+    JSON.stringify([
+      ['The greenhouse is open', false, `${ctx.url}/`],
+      ['Nothing waits for you now.', true, `${ctx.url}/approvals`],
+    ]),
+  );
 });

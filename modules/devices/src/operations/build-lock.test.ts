@@ -25,8 +25,8 @@ test('it locks the browser that asks, tells what a lock ends, and leaves another
     locked: 'done',
     locks: { Laptop: 'by-user', Phone: 'open' },
     lockedByHand: [laptop],
-    phone: { isLive: true, isOpen: true, hasLock: false },
-    laptop: { isLive: true, isOpen: false, hasLock: true },
+    phone: { isLive: true, isOpen: true },
+    laptop: { isLive: true, isOpen: false },
   });
 });
 

@@ -23,8 +23,8 @@ export function NotificationsPage(props: NotificationsPageProps): ReactNode {
       <h1 className={pageStyles.heading}>Notices</h1>
       <p>
         When something waits for you and no client shows nixie, nixie sends this browser a notice
-        with a count. Automatic locking hides the count even when the browser is open. Tap the
-        notice to open the approvals.
+        with its question. Tap it to open the approvals. Due reminders and messages send notices
+        too. A locked screen shows the words, unless your device hides them.
       </p>
       {read.isPending ? <p className={pageStyles.muted}>Loading your notices…</p> : null}
       {read.isError ? (

@@ -1,9 +1,13 @@
 import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import { z } from 'zod';
 import { hasUrgentBrought } from '../decide/has-urgent-brought.ts';
 import { pickHoldUntilMs } from '../decide/pick-hold-until-ms.ts';
+import { pickQuietHeld } from '../decide/pick-quiet-held.ts';
 import { readHoldFacts } from '../decide/read-hold-facts.ts';
 import { readSources } from '../decide/read-sources.ts';
+import { readQuietEndMs } from '../settings/read-quiet-end-ms.ts';
 import { parseCovers } from '../state/parse-notification-event.ts';
 import { readBrowser } from '../state/read-browser.ts';
 import { readKeys } from '../state/read-keys.ts';
@@ -18,9 +22,14 @@ import type {
   PushPayload,
   WaitingItem,
 } from '../types.ts';
-import { buildCountPayload } from './build-count-payload.ts';
+import { buildMessagePayload } from './build-message-payload.ts';
 import { buildRingPayload } from './build-ring-payload.ts';
+import { buildWaitingPayload } from './build-waiting-payload.ts';
 import type { WebPush } from './post-web-push.ts';
+
+interface QuietWait {
+  readonly kind: 'quiet';
+}
 
 export type NextPush =
   | {
@@ -28,18 +37,29 @@ export type NextPush =
       readonly push: WebPush;
       readonly keyRef: string;
 
-      // The count that it tells, or null for a ring.
+      // The count that it tells, or null for a message or a ring.
       readonly toldCount: number | null;
 
       // How often the browser had registered, to tell a late answer.
       readonly registrations: number;
     }
-  | { readonly kind: 'off' | 'nothing' | 'held' };
+  | { readonly kind: 'off' | 'nothing' | 'held' }
+  | QuietWait;
 
 interface AskedPush {
   readonly noticeID: string;
   readonly browserID: string;
 }
+
+type Said =
+  | {
+      readonly kind: 'said';
+      readonly payload: PushPayload;
+      readonly toldCount: number | null;
+      readonly timeToLiveSeconds: number;
+    }
+  | { readonly kind: 'nothing' | 'held' }
+  | QuietWait;
 
 // What to push now. It counts again and asks again whether to hold it, because a push can wait a long
 // time for a busy push service or for nixie to start.
@@ -63,10 +83,14 @@ export async function readNextPush(
     return { kind: 'off' };
   }
 
-  const said =
-    notice.kind === 'ring'
-      ? await readRing(tx, options, notice, options.origin)
-      : await readCount(tx, { options, notice, browser, origin: options.origin });
+  const origin = options.origin;
+
+  const said = await match(notice.kind)
+    .returnType<Promise<Said>>()
+    .with('ring', () => readRing(tx, options, notice, origin))
+    .with('count', () => readCount(tx, { options, notice, browser, origin }))
+    .with('message', () => readMessage(tx, { options, notice, origin }))
+    .exhaustive();
 
   return said.kind === 'said'
     ? {
@@ -85,15 +109,6 @@ export async function readNextPush(
       }
     : said;
 }
-
-type Said =
-  | {
-      readonly kind: 'said';
-      readonly payload: PushPayload;
-      readonly toldCount: number | null;
-      readonly timeToLiveSeconds: number;
-    }
-  | { readonly kind: 'nothing' | 'held' };
 
 async function readRing(
   tx: ReadTx<NotificationsScope>,
@@ -186,10 +201,9 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
 
   return {
     kind: 'said',
-    payload: buildCountPayload({
-      count,
+    payload: buildWaitingPayload({
+      texts: items.map((item) => item.text),
       isLoud,
-      hidesCount: await parts.options.hasLock(tx.wired, parts.browser.session_id),
       origin: parts.origin,
     }),
     toldCount: count,
@@ -208,4 +222,48 @@ async function readItems(
   } catch {
     return null;
   }
+}
+
+// A phone that is off for the night still gets it.
+const MESSAGE_KEPT_FOR_SECONDS = 24 * 3600;
+const storedWords = z.object({ text: z.string() });
+
+interface MessageParts {
+  readonly options: NotificationsOptions;
+  readonly notice: NoticeRow;
+  readonly origin: string;
+}
+
+// The worker holds a new message through quiet hours. A later try asks again here, because quiet
+// hours can start between two tries.
+async function readMessage(tx: ReadTx<NotificationsScope>, parts: MessageParts): Promise<Said> {
+  const notice = parts.notice;
+
+  invariant(notice.link !== null && notice.event_id !== null, 'a message has a link and words');
+
+  const read = await tx.readPayload(notice.event_id);
+
+  if (read.kind !== 'present') {
+    return { kind: 'nothing' };
+  }
+
+  const quietEndMs = await readQuietEndMs(tx, parts.options);
+
+  const held = pickQuietHeld([notice], quietEndMs);
+
+  if (held.untilMs !== null) {
+    return { kind: 'quiet' };
+  }
+
+  return {
+    kind: 'said',
+    payload: buildMessagePayload({
+      noticeID: notice.notice_id,
+      text: storedWords.parse(read.payload).text,
+      link: notice.link,
+      origin: parts.origin,
+    }),
+    toldCount: null,
+    timeToLiveSeconds: MESSAGE_KEPT_FOR_SECONDS,
+  };
 }

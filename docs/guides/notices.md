@@ -1,7 +1,10 @@
 # Get notices on your phone and computer
 
-When no window shows nixie, a notice tells you how many things wait for you, and never what they
-are. When the assistant rings you, a notice says that nixie is calling, even while a window shows.
+When you leave nixie, you get one notice with a question for each card that needs your answer. Even
+while you have nixie open, you can get a reminder by name, a message from the assistant or a notice
+that nixie is calling. Ordinary replies in the conversation don't trigger notices. Your phone shows
+the text on the lock screen unless you turn off notification previews.
+
 Turn notices on in each browser where you want them. nixie makes its own keys for them, so you need
 no account.
 
@@ -23,17 +26,16 @@ Safari sends notices only to a web app on the Home Screen, from iOS and iPadOS 1
 
 ## Set quiet hours
 
-On the "Notices" page, fill in "From" and "Until", and press "Save". Between those times, nixie
-alerts you only to what can't wait.
+On the "Notices" page, fill in "From" and "Until", and press "Save". During quiet hours, nixie
+alerts you only to what can't wait. Reminders and messages the assistant hasn't marked urgent arrive
+when quiet hours end.
 
 ## When no notice comes
 
 - When the page says that notices are blocked, allow them for nixie in the browser's settings.
-- Close or hide every nixie window, and wait 2 minutes. nixie sends no count while a window shows,
-  or just after.
+- To get an alert for a new card, close or hide every nixie window and wait 2 minutes. If you answer
+  a card with a window open, nixie can still update the earlier notice silently.
 - Check that nixie's host can reach the internet. Each notice goes through the push service of the
   browser's maker.
-- Look at "Lock by itself" on the "Passkeys" page. A browser that locks by itself gets a notice with
-  no count.
 
 To turn notices off, block them for nixie in the browser's settings, or sign the browser out.

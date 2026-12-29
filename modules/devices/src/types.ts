@@ -553,8 +553,6 @@ export interface DevicesService extends Service<
   // Whether the session is signed in and not locked now, for whatever only an open browser may get.
   readonly isSessionOpen: WiredReadPort<[sessionID: string], boolean>;
 
-  // Whether the browser is locked now or locks itself, for what shows outside its page.
-  readonly hasLock: WiredReadPort<[sessionID: string], boolean>;
   readonly readDeviceName: WiredReadPort<[sessionID: string], string | null>;
 }
 

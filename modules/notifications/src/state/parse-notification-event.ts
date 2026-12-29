@@ -32,6 +32,15 @@ const storedRing = z.object({
   browserIDs: z.array(z.string()),
 });
 
+// The words are sealed in the event's payload.
+const storedMessage = z.object({
+  isUrgent: z.boolean(),
+  link: z.string(),
+  browserIDs: z.array(z.string()),
+});
+
+const storedDeferred = z.object({ browserID: z.string(), triesLeft: z.int().positive() });
+
 const storedPushed = z.object({
   browserID: z.string(),
   outcome: z.enum(['sent', 'failed', 'held', 'nothing', 'gone', 'off', 'refused']),
@@ -48,6 +57,8 @@ export const NOTIFICATION_KINDS = [
   'notifications.decided',
   'notifications.held',
   'notifications.ring-asked',
+  'notifications.message-asked',
+  'notifications.message-deferred',
   'notifications.pushed',
 ] as const;
 
@@ -59,6 +70,11 @@ export type NotificationClear =
   | { readonly kind: 'notifications.decided'; readonly clear: z.infer<typeof storedDecided> }
   | { readonly kind: 'notifications.held'; readonly clear: z.infer<typeof storedHeld> }
   | { readonly kind: 'notifications.ring-asked'; readonly clear: z.infer<typeof storedRing> }
+  | { readonly kind: 'notifications.message-asked'; readonly clear: z.infer<typeof storedMessage> }
+  | {
+      readonly kind: 'notifications.message-deferred';
+      readonly clear: z.infer<typeof storedDeferred>;
+    }
   | { readonly kind: 'notifications.pushed'; readonly clear: z.infer<typeof storedPushed> };
 
 // The one reader of each event of the feature, and what its writers must fit.
@@ -89,6 +105,14 @@ export function parseNotificationEvent(kind: string, clear: JsonObject): Notific
     .with('notifications.ring-asked', (named) => ({
       kind: named,
       clear: parseStored(named, storedRing, clear),
+    }))
+    .with('notifications.message-asked', (named) => ({
+      kind: named,
+      clear: parseStored(named, storedMessage, clear),
+    }))
+    .with('notifications.message-deferred', (named) => ({
+      kind: named,
+      clear: parseStored(named, storedDeferred, clear),
     }))
     .with('notifications.pushed', (named) => ({
       kind: named,

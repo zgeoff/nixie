@@ -199,7 +199,6 @@ export async function startPasskeyHost(
       testHost.host.readPorts(async (wired) => ({
         isLive: await device.isSessionLive(wired, sessionID),
         isOpen: await device.isSessionOpen(wired, sessionID),
-        hasLock: await device.hasLock(wired, sessionID),
       })),
 
     countEvents: async (kind: string): Promise<number> => {
