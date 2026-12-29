@@ -3,12 +3,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, SealedSecret, WiredRead } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import { secrets } from '@heynixie/secrets';
-import {
-  DEFAULT_WEB_SETTINGS,
-  PAGE_SHORT_ID_PREFIX,
-  PAGE_SUBJECT_TYPE,
-  WEB_KINDS,
-} from './constants.ts';
+import { DEFAULT_WEB_SETTINGS, PAGE_SHORT_ID_PREFIX, WEB_KINDS } from './constants.ts';
 import { buildFetchPage } from './fetch/build-fetch-page.ts';
 import { createSitePauses } from './fetch/create-site-pauses.ts';
 import { buildConnect } from './key/build-connect.ts';
@@ -113,12 +108,7 @@ export function createWebPages(options: WebOptions) {
         const transcript = await options.readTranscript(tx.wired, action);
         const read = await readPage(tx, pageID, transcript?.id ?? null);
 
-        return read.kind === 'page'
-          ? {
-              subject: { type: PAGE_SUBJECT_TYPE, id: pageID },
-              text: read.page.parts.join(''),
-            }
-          : null;
+        return read.kind === 'page' ? { text: read.page.parts.join('') } : null;
       },
     ),
   };

@@ -178,10 +178,7 @@ test.each(['owner', 'assistant'] as const)(
         ? { total: 0, text: null }
         : {
             total: 1,
-            text: {
-              subject: { type: 'notebook.note', id: ctx.secret.noteID },
-              text: 'SECRETBODY quince',
-            },
+            text: { text: 'SECRETBODY quince' },
           };
 
     expect({ total: linking.get(ctx.open.noteID)?.total ?? 0, text }).toStrictEqual(expected);

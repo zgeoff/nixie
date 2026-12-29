@@ -1,5 +1,5 @@
 import type { StagedFile } from '@heynixie/files';
-import type { ActionOrigin, Clock, SubjectRef, WiredReadPort } from '@heynixie/kernel';
+import type { ActionOrigin, Clock, WiredReadPort } from '@heynixie/kernel';
 
 // What a code run calls on its open sandbox, which the sandboxes service's sandbox fits
 // structurally.
@@ -63,7 +63,6 @@ export interface CodeFailure {
 
 // A note or a page that a program reads as a file, in the words its own feature keeps.
 export interface CodeText {
-  readonly subject: SubjectRef;
   readonly text: string;
 }
 
@@ -75,9 +74,6 @@ type ReadCodeText = WiredReadPort<
 >;
 
 export interface CodeSkill {
-  // Null for a skill that a feature brings, which has no record to forget.
-  readonly subject: SubjectRef | null;
-
   // Each file by its path inside the skill's folder, SKILL.md too.
   readonly files: ReadonlyMap<string, string>;
 }

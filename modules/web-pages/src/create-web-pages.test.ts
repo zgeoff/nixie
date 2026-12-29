@@ -93,10 +93,7 @@ test('it gives a program the whole text of a page, and only in the conversation 
   const elsewhere = await ctx.readPageText(pageID);
 
   expect([here, elsewhere]).toStrictEqual([
-    {
-      subject: { type: 'web.page', id: pageID },
-      text: 'High water at six.\nLow water at noon.',
-    },
+    { text: 'High water at six.\nLow water at noon.' },
     null,
   ]);
 });

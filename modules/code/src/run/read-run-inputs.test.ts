@@ -279,13 +279,11 @@ test('it copies each input to the work folder and each skill to /skills', async 
 
   const fileID = wrote.value.files[0]?.fileID ?? '';
 
-  const skillID = await ctx.write('desk.skill', 'charts', {});
   const noteID = await ctx.write('desk.note', 'beds', {});
 
   ctx.skills.set('garden-charts', {
     threadID: 'conversation',
     skill: {
-      subject: { type: 'desk.skill', id: skillID },
       files: new Map([
         ['SKILL.md', 'Draw beds.'],
         ['colours/green.txt', 'moss'],
@@ -295,7 +293,7 @@ test('it copies each input to the work folder and each skill to /skills', async 
 
   ctx.skills.set('screens:widgets', {
     threadID: 'conversation',
-    skill: { subject: null, files: new Map([['SKILL.md', 'Small screens.']]) },
+    skill: { files: new Map([['SKILL.md', 'Small screens.']]) },
   });
 
   const result = await ctx.conversation.act('code.run', {
@@ -325,7 +323,7 @@ test('it refuses a skill that the calling task has not pinned, before it creates
 
   ctx.skills.set('garden-charts', {
     threadID: 'conversation',
-    skill: { subject: null, files: new Map([['SKILL.md', 'Draw beds.']]) },
+    skill: { files: new Map([['SKILL.md', 'Draw beds.']]) },
   });
 
   const result = await ctx.task.act('code.run', {
@@ -350,7 +348,7 @@ test.each([['../../etc/passwd'], ['/etc/passwd'], ['colours//green.txt'], ['./SK
 
     ctx.skills.set('garden-charts', {
       threadID: 'conversation',
-      skill: { subject: null, files: new Map([[path, 'x']]) },
+      skill: { files: new Map([[path, 'x']]) },
     });
 
     const result = await ctx.conversation.act('code.run', {
@@ -477,7 +475,7 @@ test('it names a note, a page and each skill on the card, by kind and never by t
   for (const name of ['garden-charts', 'pruning']) {
     ctx.skills.set(name, {
       threadID: 'conversation',
-      skill: { subject: null, files: new Map([['SKILL.md', 'Draw beds.']]) },
+      skill: { files: new Map([['SKILL.md', 'Draw beds.']]) },
     });
   }
 

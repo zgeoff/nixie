@@ -174,6 +174,5 @@ export type ReadLinksTo = WiredReadPort<
 
 // The whole current version of a note, for a feature that takes a note as its input.
 export interface NoteText {
-  readonly subject: SubjectRef;
   readonly text: string;
 }
