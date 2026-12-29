@@ -1,5 +1,9 @@
 import type { StandInAPI } from '../types.ts';
 
+export type StandInCell = string | number | boolean | null;
+
+export type StandInSheets = Readonly<Record<string, readonly (readonly StandInCell[])[]>>;
+
 export interface StoredFile {
   readonly id: string;
   name: string;
@@ -18,6 +22,7 @@ export interface StoredFile {
   isTrashed: boolean;
   canTrash: boolean;
   appProperties: Readonly<Record<string, string>>;
+  sheets?: StandInSheets;
 }
 
 export type SeededFile = Partial<Omit<StoredFile, 'bytes' | 'modifiedTime' | 'version'>> & {

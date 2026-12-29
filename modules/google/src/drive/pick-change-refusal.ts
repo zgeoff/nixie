@@ -3,12 +3,11 @@ import { DOC_TYPE } from './constants.ts';
 import type { FileFacts } from './file-facts.ts';
 import { pickFileType } from './pick-file-type.ts';
 
-// Why the text of a file can't be replaced, or null when it can. A change of a shared file would reach
-// everyone who can read it.
 export function pickChangeRefusal(
   facts: Pick<FileFacts, 'isShared' | 'isTrashed' | 'mimeType'>,
+  plannedAsShared: boolean,
 ): ItemRefusal | null {
-  if (facts.isShared) {
+  if (facts.isShared && (!plannedAsShared || facts.mimeType !== DOC_TYPE)) {
     return { kind: 'shared-file' };
   }
 

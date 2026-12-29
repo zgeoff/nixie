@@ -103,8 +103,84 @@ test('it keeps the marks of the latest changes, as many as Google takes', async 
 });
 
 test.each([
-  { title: 'a file shared with someone', file: { isShared: true }, kind: 'shared-file' },
-  { title: 'a file in a shared drive', file: { driveID: 'club' }, kind: 'shared-file' },
+  { title: 'a Doc shared with someone', sharing: { isShared: true } },
+  { title: 'a Doc in a shared drive', sharing: { driveID: 'club' } },
+])('it asks before replacing $title under a rule that asks', async (row) => {
+  const ctx = await setupTest();
+
+  const file = await ctx.showFile({
+    name: 'Workshop schedule',
+    mimeType: 'application/vnd.google-apps.document',
+    text: 'Morning session',
+    ...row.sharing,
+  });
+
+  ctx.rules.rule = (input) =>
+    input.effects.includes('google.drive-change-shared') ? 'ask' : 'allow';
+
+  const asked = await ctx.change({ fileID: file.fileID, text: 'Afternoon session' });
+  const cards = await ctx.readCards();
+
+  const before = ctx.readText(file.id);
+  const writesBefore = ctx.listWrites();
+
+  await ctx.approve();
+
+  expect(asked).toMatchObject({ kind: 'asked' });
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence: 'Replace the content of Workshop schedule',
+          fields: expect.arrayContaining([{ label: 'Shared', value: 'Others can read this file' }]),
+        },
+      },
+    },
+  ]);
+
+  expect(before).toBe('Morning session');
+  expect(writesBefore).toStrictEqual([]);
+  expect(ctx.readText(file.id)).toBe('Afternoon session');
+  expect(ctx.listWrites()).toStrictEqual([`PATCH /upload/drive/v3/files/${file.id}`]);
+  expect(ctx.google.requests.at(-1)?.query.get('supportsAllDrives')).toBe('true');
+});
+
+test('it replaces a shared Doc without a card when policy allows the shared effect', async () => {
+  const ctx = await setupTest();
+
+  const file = await ctx.showFile({
+    mimeType: 'application/vnd.google-apps.document',
+    isShared: true,
+    text: 'First draft',
+  });
+
+  ctx.rules.rule = (input) =>
+    input.operation === 'google.drive-change' &&
+    !input.effects.includes('google.drive-change-shared')
+      ? 'ask'
+      : 'allow';
+
+  const changed = await ctx.change({ fileID: file.fileID, text: 'Second draft' });
+
+  const impact = ctx.impacts.at(-1);
+
+  const cards = await ctx.readCards();
+
+  expect(changed).toMatchObject({ kind: 'done', value: { fileID: file.fileID, note: null } });
+  expect(cards).toStrictEqual([]);
+  expect(ctx.readText(file.id)).toBe('Second draft');
+
+  expect(impact).toStrictEqual({
+    effects: ['google.drive-change-shared'],
+    reaches: [],
+    undoable: true,
+  });
+});
+
+test.each([
+  { title: 'a shared text file', file: { isShared: true }, kind: 'shared-file' },
+  { title: 'a text file in a shared drive', file: { driveID: 'club' }, kind: 'shared-file' },
   { title: 'a PDF', file: { mimeType: 'application/pdf' }, kind: 'unwritable-file' },
   {
     title: 'a Sheet',
@@ -126,12 +202,16 @@ test.each([
 });
 
 test.each([
-  { title: 'is shared', change: { isShared: true }, reason: 'shared' },
+  { title: 'is shared', change: { isShared: true }, reason: 'refresh the file with drive_read' },
   { title: 'goes to the trash', change: { isTrashed: true }, reason: 'in the trash' },
   { title: 'becomes a PDF', change: { mimeType: 'application/pdf' }, reason: 'Google Doc' },
 ])('it uploads nothing when the file $title after nixie showed it', async (row) => {
   const ctx = await setupTest();
-  const file = await ctx.showFile({ text: 'old' });
+
+  const file = await ctx.showFile({
+    mimeType: 'application/vnd.google-apps.document',
+    text: 'old',
+  });
 
   ctx.changeFile(file.id, row.change);
 

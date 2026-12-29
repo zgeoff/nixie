@@ -308,6 +308,11 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'google.calendar-cancel-event': { eventID: 'event-1' },
     'google.drive-create': { name: 'Bed plan', text: 'Beans by the wall.', as: 'text' },
     'google.drive-change': { fileID: 'file-1', text: 'Peas by the wall.' },
+    'google.drive-edit-doc': {
+      fileID: 'file-1',
+      changes: [{ find: 'Peas', replace: 'Radishes' }],
+    },
+    'google.drive-edit-sheet': { fileID: 'file-1', range: 'B2', rows: [['Radishes']] },
     'computer.browser-open': { url: 'https://garden.example' },
     'computer.run': { command: 'ls' },
     'computer.write-file': { path: 'beds.txt', text: 'Beans.' },

@@ -50,7 +50,7 @@ export function buildDriveCreate(deps: ServiceDeps) {
   return buildGoogleChange(deps, {
     toolName: 'drive_create',
     description:
-      "Makes a Google Doc or a plain text file at the top of {{ owner.name }}'s Google Drive, shared with nobody, and returns its fileID and link. Use it when {{ owner.name }} wants something written down in Drive. You can't pick a folder. A second call with the same name makes a second file, so to update a file use drive_change.",
+      "Makes a Google Doc or a plain text file at the top of {{ owner.name }}'s Google Drive, shared with nobody, and returns its fileID and link. Use it when {{ owner.name }} wants something written down in Drive. You can't pick a folder. A second call with the same name makes a second file. Use drive_edit_doc to change passages or drive_change to replace the whole text.",
     input: createInput,
     content: ['name', 'text'],
     output: createOutput,

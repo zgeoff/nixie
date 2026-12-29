@@ -16,8 +16,13 @@ export interface GoogleAPI {
 
 const ACCOUNTS_ORIGIN = 'https://accounts.google.com';
 
-// The three that nixie's server asks: the token site, Gmail, and Calendar with Drive.
-const SERVER_HOSTS = ['oauth2.googleapis.com', 'gmail.googleapis.com', 'www.googleapis.com'];
+const SERVER_HOSTS = [
+  'oauth2.googleapis.com',
+  'gmail.googleapis.com',
+  'www.googleapis.com',
+  'docs.googleapis.com',
+  'sheets.googleapis.com',
+];
 
 // A Google on this machine, with a page of its own that asks which invented account to sign in to. The
 // page sends the browser back to nixie as Google does, with a code or with the refusal.
@@ -25,6 +30,25 @@ export function startGoogleAPI(readNowMs: () => number): GoogleAPI {
   const google = startStandInGoogle();
 
   google.gmail.settings.nowMs = readNowMs;
+
+  google.drive.seed('fern@example.org', {
+    name: 'Harbor roster',
+    mimeType: 'application/vnd.google-apps.document',
+    isShared: true,
+    text: 'The launch is at nine.\nBring a lantern.',
+  });
+
+  google.drive.seed('fern@example.org', {
+    name: 'Garden ledger',
+    mimeType: 'application/vnd.google-apps.spreadsheet',
+    sheets: {
+      Orders: [
+        ['Date', 'Item', 'Cost'],
+        ['12 April', 'Seed trays', 18.5],
+      ],
+      Archive: [],
+    },
+  });
 
   const answerPage = async (request: Request): Promise<Response> => {
     const asked = new URL(request.url);

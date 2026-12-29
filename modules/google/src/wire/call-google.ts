@@ -1,5 +1,7 @@
+import { SendRefusedError } from '@heynixie/kernel';
 import type { FeatureNetwork, SealedSecret } from '@heynixie/kernel';
 import { SecretRefusedError } from '@heynixie/secrets';
+import { DOCS_ORIGIN, SHEETS_ORIGIN } from '../constants.ts';
 import { parseRetryAfterMs } from './parse-retry-after-ms.ts';
 import { readGoogleError } from './read-google-error.ts';
 import type { GoogleError } from './read-google-error.ts';
@@ -72,8 +74,21 @@ export async function callGoogle(line: GoogleLine, request: GoogleRequest): Prom
       signal: line.signal,
     });
   } catch (error) {
-    if (error instanceof SecretRefusedError && error.why === 'ended') {
-      return { kind: 'ended' };
+    if (error instanceof SecretRefusedError) {
+      if (error.why === 'ended') {
+        return { kind: 'ended' };
+      }
+
+      if (
+        (url.origin === DOCS_ORIGIN || url.origin === SHEETS_ORIGIN) &&
+        error.message ===
+          `the bound fetch refused a request to ${url.origin}${url.pathname}, outside the binding's origins and paths`
+      ) {
+        throw new SendRefusedError(
+          'Choose “Sign in again” on the Google page to use this account with Google Docs and Sheets.',
+          { changed: 'nothing' },
+        );
+      }
     }
 
     throw error;
