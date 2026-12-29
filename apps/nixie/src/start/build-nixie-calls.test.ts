@@ -196,10 +196,11 @@ test('it finds and lists scheduled threads through deferred call tools', async (
   await waitFor(async () => {
     const lines = await ctx.readLines(call.threadID);
 
-    expect(session.results[0]).toContain('threads_list_schedules');
-    expect(session.results[1]).toContain('"schedules":[]');
     expect(lines).toContainEqual(['assistant', 'I checked the schedules.']);
   });
+
+  expect(session.results[0]).toContain('threads_list_schedules');
+  expect(session.results[1]).toContain('"items":[]');
 });
 
 test('it finds and runs the agent list through deferred call tools', async () => {
