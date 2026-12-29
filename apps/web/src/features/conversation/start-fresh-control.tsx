@@ -24,17 +24,17 @@ export interface StartFreshControlProps {
 }
 
 const row = css({
-  borderBottomWidth: '1px',
   fontSize: 'sm',
   paddingBlock: '1',
 
-  // The button stands at the right end, away from the one that pauses nixie, because a press of it
-  // can't be undone.
+  // The button stands last, because a press of it can't be undone.
   '& > p': {
     alignItems: 'center',
     display: 'flex',
     flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
     gap: '3',
+    justifyContent: 'flex-end',
     marginInline: 'auto',
     maxWidth: '3xl',
     paddingInline: '4',

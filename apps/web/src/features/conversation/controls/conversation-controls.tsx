@@ -142,7 +142,7 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
         </button>
       ))}
       {isConfirming && props.isOrdinary === true ? (
-        <div role="group" aria-label="Stop the conversation">
+        <div aria-label="Stop the conversation" className={pageStyles.actions} role="group">
           <p>Stop interrupts the turn and pauses the conversation.</p>
           <button
             className={pageStyles.button}

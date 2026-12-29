@@ -15,6 +15,7 @@ import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { Composer } from './composer/composer.tsx';
 import { ConversationControls } from './controls/conversation-controls.tsx';
+import { HeldLine } from './controls/held-line.tsx';
 import { useInterrupt } from './controls/use-interrupt.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
@@ -23,6 +24,7 @@ import { ThreadRequestInspection } from './inspector/thread-request-inspection.t
 import { isWorking } from './is-working.ts';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
+import { ThreadTopBar } from './thread-top-bar.tsx';
 import { ParticipantInterrupt } from './threads/participant-interrupt.tsx';
 import { pickParticipantActivity } from './threads/pick-participant-activity.ts';
 import type { Participant } from './threads/types.ts';
@@ -48,6 +50,17 @@ const layout = css({
   flexDirection: 'column',
   inset: '0',
   position: 'absolute',
+});
+
+const participants = css({ paddingInline: '4' });
+
+const switchRow = css({
+  alignItems: 'center',
+  display: 'flex',
+  flexWrap: 'wrap',
+  fontSize: 'sm',
+  gap: '3',
+  paddingInline: '4',
 });
 
 const composerBar = css({
@@ -81,6 +94,9 @@ export interface ThreadConversationProps {
   readonly isOrdinary?: boolean;
   readonly isSendDisabled?: boolean | undefined;
   readonly header?: ReactNode;
+
+  // who takes part, with the controls that change it
+  readonly participants?: ReactNode;
   readonly conversation: ConversationView;
   readonly outbox: Outbox;
   readonly onEarlierWanted: (wanted: boolean) => void;
@@ -310,22 +326,27 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         .map((id) => (
           <InboxApprovals key={id} inboxID={id} />
         ))}
-      {props.header}
-      {threadID === CONVERSATION_THREAD_ID ? (
-        <StartFreshControl
-          hasTurn={hasTurn}
-          isOrdinary={props.isOrdinary}
-          messages={conversation.messages}
-          onStarted={readFreshStart}
-        >
-          {switches}
-        </StartFreshControl>
-      ) : (
-        <div className={notice}>{switches}</div>
-      )}
-      {threadID === CONVERSATION_THREAD_ID ? (
-        <ConversationControls hasTurn={hasTurn} isOrdinary={props.isOrdinary} />
-      ) : null}
+      <ThreadTopBar header={props.header}>
+        {props.participants === undefined ? null : (
+          <div className={participants}>{props.participants}</div>
+        )}
+        {threadID === CONVERSATION_THREAD_ID ? (
+          <StartFreshControl
+            hasTurn={hasTurn}
+            isOrdinary={props.isOrdinary}
+            messages={conversation.messages}
+            onStarted={readFreshStart}
+          >
+            {switches}
+          </StartFreshControl>
+        ) : (
+          <div className={switchRow}>{switches}</div>
+        )}
+        {threadID === CONVERSATION_THREAD_ID ? (
+          <ConversationControls hasTurn={hasTurn} isOrdinary={props.isOrdinary} />
+        ) : null}
+      </ThreadTopBar>
+      {threadID === CONVERSATION_THREAD_ID ? <HeldLine /> : null}
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…

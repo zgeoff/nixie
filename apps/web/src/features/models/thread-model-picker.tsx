@@ -14,14 +14,14 @@ export function ThreadModelPicker(props: ThreadModelPickerProps): ReactNode {
   return (
     <div>
       <label className={pageStyles.check}>
-        Model
+        {props.label ?? 'Model'}
         <select
           value={props.model}
           onChange={(event) => {
             props.onChange(event.currentTarget.value);
           }}
         >
-          <option value="">Agent’s default</option>
+          <option value="">{props.emptyLabel ?? 'Agent’s default'}</option>
           {props.model === '' || choices.some((model) => model.name === props.model) ? null : (
             <option value={props.model}>{props.model}</option>
           )}

@@ -85,9 +85,11 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
         </>
       )}
       {message.replyTo === undefined || message.state !== 'present' ? null : (
-        <a className={muted} href={`#${toMessageAnchor(message.replyTo)}`}>
-          In reply
-        </a>
+        <>
+          <a className={muted} href={`#${toMessageAnchor(message.replyTo)}`}>
+            In reply
+          </a>{' '}
+        </>
       )}
       {match(message)
         .with({ state: 'forgotten' }, () => <span className={muted}>— forgotten</span>)

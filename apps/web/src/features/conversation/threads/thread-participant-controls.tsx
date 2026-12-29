@@ -17,7 +17,6 @@ interface ThreadParticipantControlsProps {
   readonly onRetryAgents: () => void;
 }
 
-const section = css({ maxHeight: '40dvh', minHeight: '0', overflowY: 'auto' });
 const row = css({ alignItems: 'baseline', display: 'flex', flexWrap: 'wrap', gap: '2' });
 const controls = css({ display: 'flex', flexDirection: 'column', gap: '2' });
 
@@ -32,7 +31,7 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
   const isConfirming = target !== undefined && participants.length > 1;
 
   return (
-    <section aria-label="Participants" className={section}>
+    <section aria-label="Participants">
       <ul className={controls}>
         {participants.map((member) => {
           const agent = agents.get(member.agentID);

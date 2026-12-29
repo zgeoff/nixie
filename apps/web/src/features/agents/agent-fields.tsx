@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { css } from '../../styled-system/css';
+import { ThreadModelPicker } from '../../system/modules/thread-model-picker.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAccessField } from './agent-access-field.tsx';
 import type { AgentValues } from './types.ts';
@@ -35,6 +36,8 @@ const accessFields = [
 ] as const;
 
 export interface AgentFieldsProps {
+  // the agent you edit, or undefined for a new one
+  readonly agentID?: string | undefined;
   readonly availableTools: readonly string[];
   readonly base: AgentValues;
   readonly fields: 'create' | 'edit' | 'clone';
@@ -46,7 +49,6 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
   const values = props.values;
   const memoryHintID = useId();
   const toolsHintID = useId();
-  const modelHintID = useId();
 
   const name = (
     <label className={label}>
@@ -71,22 +73,16 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
     <>
       {name}
       {props.fields === 'create' ? <PromptFields {...props} /> : null}
-      <label className={label}>
-        Preferred model
-        <input
-          aria-describedby={modelHintID}
-          className={field}
-          onChange={(event) => {
-            props.onChange({ model: event.target.value });
-          }}
-          placeholder="The usual model"
-          type="text"
-          value={values.model}
-        />
-      </label>
-      <p className={pageStyles.muted} id={modelHintID}>
-        Enter a configured model name, or leave this blank to use the usual model.
-      </p>
+      <ThreadModelPicker
+        agentID={props.agentID}
+        emptyLabel="The usual model"
+        fallback={<ModelNameField {...props} />}
+        label="Preferred model"
+        model={values.model}
+        onChange={(model) => {
+          props.onChange({ model });
+        }}
+      />
       <label className={pageStyles.check}>
         <input
           aria-describedby={memoryHintID}
@@ -163,6 +159,32 @@ function PromptFields(props: AgentFieldsProps): ReactNode {
           value={props.values.instructions}
         />
       </label>
+    </>
+  );
+}
+
+// Takes a model by name in a build that has no list of models to pick from.
+function ModelNameField(props: AgentFieldsProps): ReactNode {
+  const hintID = useId();
+
+  return (
+    <>
+      <label className={label}>
+        Preferred model
+        <input
+          aria-describedby={hintID}
+          className={field}
+          onChange={(event) => {
+            props.onChange({ model: event.target.value });
+          }}
+          placeholder="The usual model"
+          type="text"
+          value={props.values.model}
+        />
+      </label>
+      <p className={pageStyles.muted} id={hintID}>
+        Enter a configured model name, or leave this blank to use the usual model.
+      </p>
     </>
   );
 }

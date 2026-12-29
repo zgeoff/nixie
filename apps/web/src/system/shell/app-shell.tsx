@@ -1,8 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { FailureNotice } from '../failures/failure-notice.tsx';
 import { LockNotice } from '../lock/lock-notice.tsx';
@@ -12,8 +13,10 @@ import { useWebModules } from '../modules/use-web-modules.ts';
 import { RetryNotice } from '../session/retry-notice.tsx';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 import { useUnsentMessages } from '../unsent/use-unsent-messages.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
 import { PauseBanner } from './pause-banner.tsx';
+import { PauseControl } from './pause-control.tsx';
 import { pickNavEntries } from './pick-nav-entries.ts';
 import { ThemePicker } from './theme-picker.tsx';
 import { useFirstStatus } from './use-first-status.ts';
@@ -50,6 +53,16 @@ const barNav = css({
   gap: '5',
   minWidth: '0',
   overflowX: 'auto',
+});
+
+// On a phone these stand in the menu, so the page below keeps the room.
+const barActions = css({ display: { base: 'none', md: 'flex' }, flexShrink: '0', gap: '2' });
+
+const drawerActions = css({
+  alignItems: 'flex-start',
+  display: { base: 'flex', md: 'none' },
+  flexWrap: 'wrap',
+  gap: '2',
 });
 
 const menuButton = css({
@@ -104,7 +117,12 @@ const panel = css({
   padding: '4',
 });
 
-const drawerNav = css({ display: 'flex', flexDirection: 'column', gap: '3' });
+const drawerNav = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: { base: '3', _touch: '0' },
+  '& > a': { _touch: { paddingBlock: '3' } },
+});
 
 const closeButton = css({
   alignSelf: 'flex-end',
@@ -136,7 +154,17 @@ export function AppShell(props: AppShellProps): ReactNode {
   const [isAsking, setAsking] = useState(false);
   const unsent = useUnsentMessages();
   const lost = unsent.entries.filter((entry) => entry.state !== 'sent').length;
+  const nixie = useNixieClient();
+  const holds = useQuery(buildOperationQuery(nixie, 'kernel.status', {})).data?.holds;
   const isStatusSettled = useFirstStatus();
+
+  const startSignOut = (): void => {
+    if (lost === 0) {
+      signOut.mutate();
+    } else {
+      setAsking(true);
+    }
+  };
 
   const handleOpen = (): void => {
     dialogRef.current?.showModal();
@@ -168,21 +196,17 @@ export function AppShell(props: AppShellProps): ReactNode {
           ))}
         </nav>
         <CatchUpNotice />
-        <LockNow className={menuButton} />
-        <button
-          className={menuButton}
-          disabled={signOut.isPending}
-          onClick={() => {
-            if (lost === 0) {
-              signOut.mutate();
-            } else {
-              setAsking(true);
-            }
-          }}
-          type="button"
-        >
-          Sign out
-        </button>
+        <div className={barActions}>
+          <LockNow className={menuButton} />
+          <button
+            className={menuButton}
+            disabled={signOut.isPending}
+            onClick={startSignOut}
+            type="button"
+          >
+            Sign out
+          </button>
+        </div>
         <button
           aria-expanded={isOpen}
           aria-haspopup="dialog"
@@ -210,6 +234,23 @@ export function AppShell(props: AppShellProps): ReactNode {
               Close
             </button>
             <ThemePicker />
+            <div className={drawerActions}>
+              {holds === undefined ? null : (
+                <PauseControl className={menuButton} holds={holds} onPaused={closeDrawer} />
+              )}
+              <LockNow className={menuButton} />
+              <button
+                className={menuButton}
+                disabled={signOut.isPending}
+                onClick={() => {
+                  closeDrawer();
+                  startSignOut();
+                }}
+                type="button"
+              >
+                Sign out
+              </button>
+            </div>
             <nav aria-label="Main" className={drawerNav}>
               {entries.map((entry) => (
                 <Link

@@ -7,8 +7,8 @@ import { readAgain } from '../../../system/act/read-again.ts';
 import { runOperation } from '../../../system/act/run-operation.ts';
 import { usePress } from '../../../system/act/use-press.ts';
 import { describePressError } from '../../../system/errors/describe-press-error.ts';
+import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
-import { ThreadModelPicker } from './thread-model-picker.tsx';
 import type { Participant } from './types.ts';
 
 interface ThreadModelControlProps {

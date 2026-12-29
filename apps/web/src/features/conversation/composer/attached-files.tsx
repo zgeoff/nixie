@@ -19,6 +19,7 @@ const item = css({
   paddingInlineEnd: '2',
 });
 
+const takeOff = css({ minWidth: { _touch: '11' } });
 const name = css({ maxWidth: '48', paddingInlineStart: '2', truncate: true });
 
 export function AttachedFiles(props: AttachedFilesProps): ReactNode {
@@ -37,6 +38,7 @@ export function AttachedFiles(props: AttachedFilesProps): ReactNode {
           )}
           <button
             aria-label={`Take off ${attached.file.name}`}
+            className={takeOff}
             onClick={() => {
               props.onRemove(attached.id);
             }}
