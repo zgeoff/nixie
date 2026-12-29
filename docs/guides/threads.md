@@ -35,8 +35,8 @@ Fern**. Pick a model and press **Use this model**. Read how nixie handles a
 ## Change how often agents wake each other
 
 On **Threads**, open **Thread settings**. Under **Messages between agents**, enter how many times
-agents can wake each other in a row and press **Save**. At the limit, nixie saves the message
-without waking an agent.
+agents can wake each other in a row and press **Save**. Enter 0 for no limit. At the limit, nixie
+saves the message without waking an agent.
 
 ## Schedule a thread
 

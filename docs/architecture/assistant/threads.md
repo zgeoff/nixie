@@ -38,7 +38,8 @@ though the messages no longer look new. A step that failed goes behind other rea
 When someone posts to an ordinary thread, nixie stores the message, its deliveries and its receipt
 together. On a retry, nixie returns the original receipt without delivering the message again. An
 agent's post can wake another inbox in the same thread or in another thread, up to the wake limit.
-At the limit, nixie saves the message and reports in the receipt that nobody woke.
+At the limit, nixie saves the message and reports in the receipt that nobody woke. The user can
+remove the limit by setting it to 0.
 
 ## When a timer comes due
 

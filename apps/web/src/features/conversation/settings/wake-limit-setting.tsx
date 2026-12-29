@@ -33,7 +33,7 @@ export function WakeLimitSetting(props: WakeLimitSettingProps): ReactNode {
       </h2>
       <p className={pageStyles.muted}>
         Agents can wake each other with messages. At the limit, nixie still saves their next message
-        and wakes nobody.
+        and wakes nobody. Write 0 for no limit.
       </p>
       <form
         aria-labelledby={headingID}
@@ -68,7 +68,7 @@ export function WakeLimitSetting(props: WakeLimitSettingProps): ReactNode {
         <button className={pageStyles.button} disabled={!canWrite} type="submit">
           Save
         </button>
-        {times === null ? <p role="status">Write a whole number from 1 to 1000.</p> : null}
+        {times === null ? <p role="status">Write a whole number, or 0 for no limit.</p> : null}
         {props.waitingForPress}
         {write.isSuccess ? <p role="status">Saved.</p> : null}
         {write.isError ? (
@@ -83,5 +83,5 @@ function parseWakeLimit(text: string): number | null {
   const trimmed = text.trim();
   const times = Number(trimmed);
 
-  return /^\d{1,4}$/u.test(trimmed) && times >= 1 && times <= 1000 ? times : null;
+  return /^\d+$/u.test(trimmed) && Number.isSafeInteger(times) ? times : null;
 }

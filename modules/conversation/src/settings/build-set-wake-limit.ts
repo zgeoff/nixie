@@ -8,7 +8,7 @@ import { wakeLimitSettings } from './wake-limit-settings.ts';
 
 const input = z.strictObject({
   times: WAKE_LIMIT_TIMES.describe(
-    'How many times in a row agents may wake each other. Give a whole number from 1 to 1000, such as 20.',
+    'How many times in a row agents may wake each other. Give a whole number, such as 20, or 0 for no limit.',
   ),
 });
 
@@ -25,7 +25,7 @@ export function buildSetWakeLimit(): Operation<ChatScope, z.infer<typeof input>,
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (request) => ({
       sentence: 'Set how often in a row agents may wake each other',
-      fields: [{ label: 'Times', value: String(request.times) }],
+      fields: [{ label: 'Times', value: request.times === 0 ? 'No limit' : String(request.times) }],
     }),
     apply: async (tx, request) => {
       const isWhole = await tx.readIsWhole([wakeLimitSettings.projection.name]);

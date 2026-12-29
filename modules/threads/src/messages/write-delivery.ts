@@ -31,7 +31,7 @@ export interface DeliveryRequest {
 
 export interface WakeLimit {
   // A number, or a read of one that can change while nixie runs. The read is asked in the transaction
-  // that needs the number, and gives a whole number of 1 or more.
+  // that needs the number, and gives a whole number. 0 is no limit.
   readonly times: number | ((wired: WiredRead) => Promise<number>);
   readonly tells: string;
 }

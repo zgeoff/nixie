@@ -115,3 +115,14 @@ test('it keeps the effective limit when a rule requires an agent to ask first', 
     limit: { shown: { times: 20, isDamaged: false }, used: 20 },
   });
 });
+
+test.each([0, 250_000])('it keeps a limit of %p after restart', async (times) => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.set-wake-limit', { times });
+  await ctx.restart();
+
+  const limit = await ctx.read();
+
+  expect(limit).toStrictEqual({ shown: { times, isDamaged: false }, used: times });
+});
