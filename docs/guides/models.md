@@ -17,8 +17,8 @@ choose a different model for the conversation, for tasks and for small requests.
    | OpenAI API    | an API key from OpenAI's platform settings                                |
    | OpenRouter    | a key from OpenRouter's settings                                          |
 
-3. For the ChatGPT plan, open the displayed address on any device. Sign in and type the code. nixie
-   goes on by itself when you finish.
+3. For the ChatGPT plan, use your passkey if prompted. Open the displayed address on any device.
+   Sign in and type the code. nixie goes on by itself when you finish.
 4. For the other providers, paste the token or key. If it expires, fill in "Last day it works, if it
    has one". Press "Save the key" and use your passkey.
 
