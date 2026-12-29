@@ -626,7 +626,7 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
           address: null,
           isPlainLink: false,
           takesPassword: false,
-          postsTo: ctx.shop,
+          postsTo: null,
           form: 0,
           frame: `${ctx.shop}/stays-4242`,
           depth: 0,
