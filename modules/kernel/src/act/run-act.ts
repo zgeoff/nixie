@@ -121,7 +121,12 @@ async function runStarted(
   const key = { operation: installed.name, once };
 
   const ran = await runUnderKey(flights, key, buildSignal(deps, request), async (flight) => {
-    const replay = await deps.context.read((ktx) => readOnceReplay(deps, ktx, key, inputDigest));
+    const replay = await deps.context.read((ktx) =>
+      readOnceReplay(deps, ktx, key, {
+        inputDigest,
+        acceptsMarkedOutput: request.acceptsMarkedOutput === true,
+      }),
+    );
 
     return match(replay)
       .with({ kind: 'none' }, () => runNew(deps, keyed, flight))

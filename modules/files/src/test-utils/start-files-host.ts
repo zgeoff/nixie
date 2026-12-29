@@ -29,8 +29,7 @@ const GIVEN = z.toJSONSchema(z.object({ files: z.array(GIVEN_FILE) }));
 const LISTED_FILE = z.looseObject({ file: z.string(), name: z.string().nullable() });
 const LIST = z.object({ files: z.array(LISTED_FILE), next: z.int().nullable() });
 
-// A host whose shed and attic features save files, in the threads home and task and any other. The
-// thread home opens every upload.
+// A host whose shed and attic features save files.
 export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
   const outside = createOutsideStorage();
   const sent = { messages: 0 };
@@ -40,9 +39,7 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
     attic: createAttic(),
     service: files.create({
       storage: outside.storage,
-      userID: USER.id,
       threadType: 'desk.thread',
-      opensUploads: (threadID) => threadID === 'home',
       scrubBytes: (bytes) => bytes,
       uploads: [{ types: ['image/png', 'image/jpeg'], maxBytes: 25 * 1024 * 1024 }],
       ...changed,

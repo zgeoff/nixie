@@ -11,9 +11,7 @@ function setupTest() {
     read: (request: Pick<AttachRequest, 'picked'> & Partial<AttachRequest>) =>
       readAttachedFiles({
         attached: [],
-        canListen: true,
         readPicture: openFile,
-        readRecording: openFile,
         ...request,
       }),
   };
@@ -73,24 +71,23 @@ test('it takes one recording', async () => {
   }).toStrictEqual({ names: ['one.mp3'], notices: ['A message takes 1 recording.'] });
 });
 
-test('it leaves out a recording that the browser cannot decode, and says why', async () => {
+test('it attaches an unsupported audio format as a file', async () => {
   const ctx = setupTest();
 
-  const read = await ctx.read({
-    picked: [new File(['no sound'], 'broken.wav')],
-    readRecording: () => Promise.reject(new Error('no decoder')),
-  });
+  const file = new File(['sound data'], 'rain.aiff', { type: 'audio/aiff' });
+
+  const read = await ctx.read({ picked: [file] });
 
   expect(read).toStrictEqual({
-    files: [],
-    notices: ['This browser could not open a recording, so it was left out.'],
+    files: [{ file, id: expect.any(String), kind: 'file' }],
+    notices: [],
   });
 });
 
 test('it takes no recording over 50 MB', async () => {
   const ctx = setupTest();
 
-  const long = new File(['x'], 'long.wav');
+  const long = new File(['x'], 'long.wav', { type: 'audio/wav' });
 
   Object.defineProperty(long, 'size', { value: 50 * 1024 * 1024 + 1 });
 
@@ -99,24 +96,33 @@ test('it takes no recording over 50 MB', async () => {
   expect(read).toStrictEqual({ files: [], notices: ['A recording can be up to 50 MB.'] });
 });
 
-test.each([
-  ['frogs.mp3', 'Nothing here can listen to a recording, so it was left out.'],
-  ['seeds.pdf', 'A message takes pictures only, so a file was left out.'],
-])('it leaves %s out when nothing can listen, and says why', async (name, notice) => {
+test('it takes several arbitrary attachments alongside a recording', async () => {
   const ctx = setupTest();
 
-  const read = await ctx.read({ picked: [new File(['x'], name)], canListen: false });
+  const recording = new File(['sound'], 'frogs.mp3', { type: 'audio/mpeg' });
+  const paper = new File(['document'], 'seeds.pdf', { type: 'application/pdf' });
+  const notes = new File(['notes'], 'notes');
 
-  expect(read).toStrictEqual({ files: [], notices: [notice] });
-});
-
-test('it says that a message takes recordings too, while something can listen', async () => {
-  const ctx = setupTest();
-
-  const read = await ctx.read({ picked: [new File(['x'], 'seeds.pdf')] });
+  const read = await ctx.read({ picked: [recording, paper, notes] });
 
   expect(read).toStrictEqual({
-    files: [],
-    notices: ['A message takes pictures and recordings only, so a file was left out.'],
+    files: [
+      { file: recording, id: expect.any(String), kind: 'recording' },
+      { file: paper, id: expect.any(String), kind: 'file' },
+      { file: notes, id: expect.any(String), kind: 'file' },
+    ],
+    notices: [],
   });
+});
+
+test('it leaves out a file over 50 MB', async () => {
+  const ctx = setupTest();
+
+  const file = new File(['x'], 'archive.zip', { type: 'application/zip' });
+
+  Object.defineProperty(file, 'size', { value: 50 * 1024 * 1024 + 1 });
+
+  const read = await ctx.read({ picked: [file] });
+
+  expect(read).toStrictEqual({ files: [], notices: ['A file can be up to 50 MB.'] });
 });

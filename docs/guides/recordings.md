@@ -29,8 +29,8 @@ dollars. Press "Save" below the prices.
 
 ## Ask about a recording
 
-1. In the conversation, press "Recording" and pick a file. You can attach one recording to a
-   message, of up to 20 minutes and 50 MB.
+1. In the conversation, press "Recording" or "File" and pick one recording. You can send one
+   recording per message, up to 20 minutes and 50 MiB.
 2. Write what you want to know, such as "What does the caller ask me to bring?", and press "Send".
 
 The assistant can ask again later about a recording that you sent before.

@@ -1,14 +1,11 @@
+import { PICTURE_LIMITS, RECORDING_LIMITS } from './constants.ts';
+import { isHEICPicture } from './is-heic-picture.ts';
 import type { AttachedFile } from './types.ts';
 
-const pictureNames = /\.hei[cf]$/iu;
-const recordingNames = /\.(?:mp3|m4a|mp4|wav|ogg|oga|flac|aac)$/iu;
-
-// What the message box takes the file for, or null for one it leaves out. A phone can give a photo or a
-// recording with no type, and a browser calls a recording in an MP4 a video, so the name counts too.
-export function pickFileKind(file: Pick<File, 'name' | 'type'>): AttachedFile['kind'] | null {
-  if (file.type.startsWith('image/') || pictureNames.test(file.name)) {
+export function pickFileKind(file: Pick<File, 'name' | 'type'>): AttachedFile['kind'] {
+  if (PICTURE_LIMITS.types.has(file.type) || isHEICPicture(file)) {
     return 'picture';
   }
 
-  return file.type.startsWith('audio/') || recordingNames.test(file.name) ? 'recording' : null;
+  return RECORDING_LIMITS.types.has(file.type) ? 'recording' : 'file';
 }

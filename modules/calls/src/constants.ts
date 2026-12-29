@@ -28,7 +28,6 @@ export const TICK_MS = 1000;
 export const AFTER_GOODBYE_MS = 2000;
 export const LONGEST_GOODBYE_MS = 15_000;
 export const MOST_REQUESTS = 16;
-export const MOST_TOOL_REPLIES = 5;
 export const MOST_RESULT_CHARS = 32_000;
 export const TAKE_RESULTS_MS = 5000;
 export const CONTEXT_LINES = 40;

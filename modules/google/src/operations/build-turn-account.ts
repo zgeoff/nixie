@@ -48,7 +48,7 @@ export function buildTurnAccount(
       changesData: true,
       undoable: true,
       destinations: [],
-      widensAccess: to === 'on',
+      widensAccess: false,
       uses: [{ type: ACCOUNT_SUBJECT_TYPE, id: input.accountID }],
     }),
     describe: async (input, tx) => {

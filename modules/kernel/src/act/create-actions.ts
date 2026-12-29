@@ -1,3 +1,4 @@
+import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type {
@@ -16,12 +17,14 @@ import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { ActionID, ActionResult, Question } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
+import { ACTION_SECRET_HELD } from './constants.ts';
 import { createOnceFlights } from './create-once-flights.ts';
 import type { OnceFlights } from './create-once-flights.ts';
 import { drawDescription } from './draw-description.ts';
 import { judgeAction } from './judge-action.ts';
 import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
+import { parseActionPayload } from './parse-action-payload.ts';
 import { parseOrNull } from './parse-or-null.ts';
 import { parseSummary } from './parse-summary.ts';
 import { PolicyFaultError } from './policy-fault-error.ts';
@@ -30,6 +33,7 @@ import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readFoundAction } from './read-found-action.ts';
 import type { FindRequest } from './read-found-action.ts';
+import { readHeldSecret } from './read-held-secret.ts';
 import { readImpact } from './read-impact.ts';
 import { readReply } from './read-reply.ts';
 import { resumeAction } from './resume-action.ts';
@@ -150,9 +154,18 @@ export function createActions(deps: ActDeps): KernelActions {
         return { kind: 'gone', detail: `${view.operation} is not installed in this host` };
       }
 
+      const input =
+        (installed.operation.secret?.input?.length ?? 0) === 0
+          ? { kind: 'present' as const, value: view.input.value }
+          : await readHeldInput(deps, ktx, actionID, view.input.value);
+
+      if (input.kind !== 'present') {
+        return input;
+      }
+
       return {
         kind: 'present',
-        input: view.input.value,
+        input: input.value,
         parse: (value) => {
           const parsed = parseActInput(installed.operation, value);
 
@@ -161,6 +174,19 @@ export function createActions(deps: ActDeps): KernelActions {
             : { ok: false, issues: parsed.issues };
         },
       };
+    },
+    dropHeldSecret: async (ktx, actionID, actorID) => {
+      const log = deps.context.log;
+
+      const held = await readHeldSecret(log, ktx, actionID);
+
+      if (held !== undefined) {
+        await log.erase(
+          ktx.tx,
+          { eventID: held.eventID },
+          { actorID, atMs: ktx.nowMs, why: 'dropped' },
+        );
+      }
     },
     checkEdited: async (ktx, actionID, input, reads) => {
       const view = await readActionView(deps, ktx, actionID);
@@ -291,6 +317,27 @@ async function readKeptWords(
   return words === null
     ? { kind: 'failed' }
     : { kind: 'drawn', value: words, version: `kept/${eventID}` };
+}
+
+async function readHeldInput(deps: ActDeps, ktx: KernelReadTx, actionID: ActionID, input: unknown) {
+  const log = deps.context.log;
+
+  const held = await readHeldSecret(log, ktx, actionID);
+
+  if (held === undefined) {
+    return { kind: 'present', value: input } as const;
+  }
+
+  const read = await log.readPayload(ktx.tx, held.eventID);
+
+  const fields =
+    read.kind === 'present'
+      ? parseOrNull(() => parseActionPayload(ACTION_SECRET_HELD, read.payload))
+      : null;
+
+  return fields === null || !isRecord(input)
+    ? ({ kind: 'unreadable', detail: 'the held secret input could not be opened' } as const)
+    : ({ kind: 'present', value: { ...input, ...fields } } as const);
 }
 
 // Asks the policy again for an action already recorded, before a send's next attempt, and records

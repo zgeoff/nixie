@@ -438,6 +438,64 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
   ]);
 });
 
+test('it withholds the key of a waiting connection from export and erases it on rejection', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.start();
+
+  const assistant = nixie.host.capability(nixie.actors.assistant, ['web.connect', 'kernel.result']);
+  const key = 'hazel-pollen-web-key-83017';
+
+  const asked = await assistant.act('web.connect', { key });
+
+  invariant(asked.kind === 'asked', `the connection ended ${asked.kind}`);
+
+  const waiting = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done', 'the owner read the card');
+
+  const question = waiting.value.find((card) => card.actionID === asked.actionID);
+
+  invariant(question?.description.kind === 'drawn', 'the connection card has a description');
+
+  const record = await assistant.act('kernel.result', { actionID: asked.actionID });
+  const exported = await ctx.exportLog(nixie);
+
+  expect(JSON.stringify([waiting, record])).not.toContain(key);
+  expect(exported).toMatchObject({ kind: 'written' });
+  expect(ctx.readBytes().includes(key)).toBe(false);
+
+  expect(ctx.readRows()).toContainEqual(
+    expect.objectContaining({
+      kind: 'kernel.action-secret-held',
+      subject_id: asked.actionID,
+      payload_status: 'withheld',
+      payload: null,
+    }),
+  );
+
+  const answer = await nixie.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'reject',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  const after = await ctx.readNextExport(nixie);
+
+  expect(answer).toMatchObject({
+    kind: 'done',
+    value: { kind: 'answered', result: { kind: 'rejected' } },
+  });
+
+  expect(after).toContainEqual(
+    expect.objectContaining({
+      kind: 'kernel.action-secret-held',
+      subject_id: asked.actionID,
+      payload_status: 'erased',
+      payload: null,
+    }),
+  );
+});
+
 test("it leaves the address and the keys of a browser's registration out of every byte of the file", async () => {
   const ctx = await setupTest();
   const nixie = await ctx.start();

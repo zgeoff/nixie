@@ -1,5 +1,6 @@
 import { PlaceRefusedError } from '@heynixie/kernel';
 import type { PageAddress } from '../address/parse-page-address.ts';
+import { MOST_FILE_BYTES } from '../constants.ts';
 import type { WebSettings } from '../types.ts';
 import type { FetchContext } from './types.ts';
 
@@ -20,7 +21,7 @@ export interface OpenedPage {
 export async function openPage(
   address: PageAddress,
   mayTryHTTPS: boolean,
-  limits: Pick<WebSettings, 'pageBytes' | 'pictureBytes'>,
+  limits: Pick<WebSettings, 'pageBytes'>,
   context: Pick<FetchContext, 'network' | 'signal'>,
 ): Promise<OpenedPage> {
   const send = async (url: string): Promise<OpenedPage> => ({
@@ -31,7 +32,7 @@ export async function openPage(
       signal: context.signal,
 
       // The reader stops at its own limit, and the network fails a reply past this one.
-      maxBytes: Math.max(limits.pageBytes, limits.pictureBytes) * 2,
+      maxBytes: Math.max(limits.pageBytes, MOST_FILE_BYTES) * 2,
     }),
   });
 

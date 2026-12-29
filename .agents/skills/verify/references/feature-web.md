@@ -7,10 +7,14 @@ pastes the search key on the "Web search" page, `/web-search`.
 
 - key: the page shows the key's fingerprint, with a form to save or replace the key and a button to
   remove it. The assistant has no search tool until nixie holds a key.
+- key approval: the assistant can ask to connect with a key from chat. The card waits without the
+  key on display.
 - search: each hit has a link ID, such as L1. The service can charge for a search. See the
   [spending map](feature-spending.md).
 - page: a fetch returns one part of the page, with an ID for each link and one for the page. A fetch
   with `find` returns the part that holds the words.
+- download: a binary response up to 25 MiB can become a saved file. An incomplete download yields no
+  file. Can't be driven: the local stand-in serves web pages and redirects.
 - denied site: when a rule denies a site, nixie never sends it a request, even when another page
   redirects there.
 - fresh start: after "Start fresh", the link IDs and page IDs of the last conversation no longer
@@ -36,6 +40,17 @@ bun verify browser type --role textbox --name Key --value 'pear-pear-pear'
 bun verify browser click --role button --name 'Save the key'
 bun verify browser snapshot --until-text 'with the key'
 ```
+
+To check the approval path on a fresh local test build, add a passkey first and queue a connection
+with an invented key:
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"web_connect","input":{"key":"apricot-stand-in"}}]}' --text 'The connection is waiting.'
+```
+
+Send a message and look for the card in "Approvals" while "Web search" still shows the service as
+disconnected. Answer as in the [approvals map](feature-approvals.md). Check that activity and the
+tool result omit the key. If the user typed the key into chat, the message retains it.
 
 Queue a reply that searches and then fetches, and send a message with the steps in the
 [chat map](feature-chat.md). Send one message for each reply that you queue. In `--web-fetches`,

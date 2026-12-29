@@ -74,7 +74,6 @@ async function setupTest() {
     services: [
       files.create({
         storage: createOutsideStorage().storage,
-        userID: 'user',
         threadType: 'desk.thread',
         scrubBytes: (bytes) => bytes,
         uploads: [],
@@ -109,6 +108,17 @@ async function setupTest() {
 
   return {
     inThread,
+    writeTextFile: async (fileName: string, text: string) => {
+      const staged = await shed.files.stage({
+        name: fileName,
+        mediaType: 'text/plain',
+        bytes: new TextEncoder().encode(text),
+      });
+
+      const saved = await testHost.host.writePorts((wired) => shed.files.save(wired, staged, {}));
+
+      return saved.id;
+    },
     paint: async (id: string) => {
       const painted = await inThread(id, 'shed.paint', { subject: 'beans' });
 
@@ -140,14 +150,13 @@ test.each([
   ['one kind of several', 'frame.kinds', (id: string) => ({ kind: 'photo', cover: id })],
   ['the name of a key', 'frame.keys', (id: string) => ({ cover: { [id]: 'front' } })],
 ] as const)(
-  'it refuses in %s a file that only another thread may open',
+  'it refuses a text file where %s expects a picture',
   async (_name, operation, build) => {
     const ctx = await setupTest();
-    const picture = await ctx.paint('home');
-    const own = await ctx.inThread('home', operation, build(picture));
-    const other = await ctx.inThread('task', operation, build(picture));
+    const file = await ctx.writeTextFile('plans.txt', 'Beds and paths');
+    const result = await ctx.inThread('task', operation, build(file));
 
-    expect({ own: own.kind, other: other.kind }).toStrictEqual({ own: 'done', other: 'invalid' });
+    expect(result.kind).toBe('invalid');
   },
 );
 

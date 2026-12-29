@@ -16,7 +16,7 @@ export async function writeFetchEnd(
   intent: FetchIntent,
   end: FetchEnd,
 ): Promise<FetchResult> {
-  if (end.kind === 'page' || end.kind === 'picture') {
+  if (end.kind === 'page' || end.kind === 'picture' || end.kind === 'file') {
     const transcript = await deps.readTranscript(tx.wired, { cause: intent.cause });
 
     if (transcript?.id !== intent.transcriptID) {
@@ -34,24 +34,26 @@ export async function writeFetchEnd(
 
       return pickPageView(stored, intent.view, false);
     })
-    .with({ kind: 'picture' }, async (picture) => {
+    .with({ kind: 'picture' }, { kind: 'file' }, async (download) => {
       const owner = { type: 'kernel.action', id: intent.actionID };
 
       // Leave the staged bytes for file cleanup if the action can no longer own them.
       const isErased = await tx.readIsErased(owner);
 
       if (isErased) {
-        return done(buildBareOutput(picture));
+        return done(buildBareOutput(download));
       }
 
-      const file = await deps.files.save(tx.wired, picture.staged, {
+      const file = await deps.files.save(tx.wired, download.staged, {
         madeWith: owner,
         isListed: false,
       });
 
       return done({
-        ...buildBareOutput(picture),
-        picture: { fileID: file.id, width: picture.width, height: picture.height },
+        ...buildBareOutput(download),
+        ...(download.kind === 'picture'
+          ? { picture: { fileID: file.id, width: download.width, height: download.height } }
+          : { file: file.id }),
       });
     })
     .with({ kind: 'bare' }, (bare) => Promise.resolve(done(buildBareOutput(bare))))

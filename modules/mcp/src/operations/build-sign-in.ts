@@ -55,7 +55,7 @@ export function buildSignIn(
 
   return {
     description:
-      "Begins a sign-in to a connected tool server, and returns the address of the site's own page.",
+      "Begins a sign-in to a connected tool server. Ask {{ owner.name }} to approve the card so the server's sign-in page opens in their browser.",
     input: signInInput,
     output: signInOutput,
     refusal: signInRefusal,

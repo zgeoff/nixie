@@ -34,15 +34,7 @@ test('it opens the speech session once the tab has joined, and charges the first
         model: 'speaker-2',
         voice: 'fern',
         instructions: 'Talk like a gardener.',
-        tools: [
-          'garden.dig',
-          'garden.hoe',
-          'garden.look',
-          'garden.sow',
-          'garden.graft',
-          'calls.goodbye',
-          'calls.list',
-        ],
+        tools: ['calls.goodbye'],
       },
     ],
     charges: [[`${callID}/1`, 0.25]],
@@ -603,21 +595,20 @@ test('it drops the session when the service takes no results for 5 seconds', asy
   expect([before, live.session.isClosed()]).toStrictEqual([false, true]);
 });
 
-test('it drops the session on the sixth reply in a row that asks for tools', async () => {
+test('it keeps the session after six tool replies in a row', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
-
-  const closed: boolean[] = [];
 
   for (const id of ['1', '2', '3', '4', '5', '6']) {
     live.session.emit({ kind: 'asks', id, requests: [{ id, name: 'garden.dig', input: '{}' }] });
 
     await ctx.settle();
-
-    closed.push(live.session.isClosed());
   }
 
-  expect(closed).toStrictEqual([false, false, false, false, false, true]);
+  expect({ closed: live.session.isClosed(), replies: live.session.results.length }).toStrictEqual({
+    closed: false,
+    replies: 6,
+  });
 });
 
 test('it ends the call 2 seconds after the goodbye has played', async () => {
@@ -796,6 +787,17 @@ test('it declines a ring, and not a call that was answered', async () => {
   ]);
 });
 
+test('it records the assistant as ending a ring it declines', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+  const result = await ctx.actAsThread(CONVERSATION, 'calls.decline', { callID });
+
+  expect({ result, endedBy: await ctx.readEndedBy() }).toStrictEqual({
+    result: { endedBy: 'nixie' },
+    endedBy: 'nixie',
+  });
+});
+
 test('it lets the first of two browsers that answer carry the call', async () => {
   const ctx = await setupTest();
   const callID = await ctx.ring();
@@ -952,6 +954,17 @@ test('it lets a locked browser hang up only the live call that it carries', asyn
     other: await ctx.act('calls.hang-up', { callID: live.callID }, 'phone'),
     own: await ctx.act('calls.hang-up', { callID: live.callID }, 'desk'),
   }).toStrictEqual({ other: { refused: { kind: 'locked' } }, own: { endedBy: 'you' } });
+});
+
+test('it records the assistant as ending a live call it hangs up', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+  const result = await ctx.actAsThread(CONVERSATION, 'calls.hang-up', { callID: live.callID });
+
+  expect({ result, endedBy: await ctx.readEndedBy() }).toStrictEqual({
+    result: { endedBy: 'nixie' },
+    endedBy: 'nixie',
+  });
 });
 
 test('it refuses a locked browser that hangs up a ring', async () => {
@@ -1525,9 +1538,11 @@ test('it says of a call that never connected which browser answered it', async (
 
   const here = await ctx.act('calls.read', { callID });
   const other = await ctx.act('calls.read', { callID }, 'phone');
+  const noBrowser = await ctx.actAsThread(CONVERSATION, 'calls.read', { callID });
 
-  expect([here, other]).toMatchObject([
+  expect([here, other, noBrowser]).toMatchObject([
     { asked: { state: 'ended', endedBy: 'you', isHere: true, wasLive: false } },
+    { asked: { state: 'ended', endedBy: 'you', isHere: false, wasLive: false } },
     { asked: { state: 'ended', endedBy: 'you', isHere: false, wasLive: false } },
   ]);
 });

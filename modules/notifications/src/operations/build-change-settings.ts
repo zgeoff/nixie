@@ -7,7 +7,11 @@ import { notificationsSettings } from '../settings/notifications-settings.ts';
 import { notificationsValuesSchema } from '../settings/notifications-values-schema.ts';
 import type { NotificationsScope, NotificationsValues } from '../types.ts';
 
-const changeInput = z.strictObject(notificationsValuesSchema.shape);
+const changeInput = z.strictObject({
+  quietHours: notificationsValuesSchema.shape.quietHours.describe(
+    'Start and end of quiet hours, in local time. Set null to clear them.',
+  ),
+});
 
 export function buildChangeSettings(): Operation<NotificationsScope, NotificationsValues, null> {
   return {

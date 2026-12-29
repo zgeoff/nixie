@@ -187,7 +187,6 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
 
     const fileService = files.create({
       storage: outside.storage,
-      userID: OWNER.id,
       threadType: THREAD.type,
       scrubBytes: (bytes) => {
         const scrubbed = service.scrubBytes(bytes);
@@ -196,7 +195,6 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
 
         return scrubbed;
       },
-      opensUploads: () => true,
       uploads: [],
     });
 

@@ -1,23 +1,17 @@
 import type { WriteTx } from '@heynixie/kernel';
-import { BYTES_SUBJECT_TYPE, FILES_SERVICE, FILE_KINDS } from '../constants.ts';
-import { probeCanOpen } from '../state/probe-can-open.ts';
-import type { OpenRules } from '../state/probe-can-open.ts';
+import { FILES_SERVICE } from '../constants.ts';
 import type { FilesScope, GiveRefusal, GivenFiles, UploadRule } from '../types.ts';
 import type { HeldFiles } from './create-held-files.ts';
 import { isOwnUpload } from './is-own-upload.ts';
+import { pickUploadRule } from './pick-upload-rule.ts';
 import { writeSaved } from './write-saved.ts';
 
-export interface GiveRules extends OpenRules {
-  readonly uploads: readonly UploadRule[];
-}
-
-// Opens each file to the thread that gets the message. A fresh upload becomes a file here, held by
-// the message. Every file is checked before any is given, and only an action's message has a count. A
-// partial request leaves out a file that fails the check.
+// Saves uploads with the message that names them. Check each file before saving any. A partial
+// request leaves out missing files, and the count applies when an action gives the files.
 export async function writeGiven(
   tx: WriteTx<FilesScope>,
   heldFiles: HeldFiles,
-  giveRules: GiveRules,
+  rules: readonly UploadRule[],
   request: GivenFiles,
 ): Promise<GiveRefusal | null> {
   const sureIDs = new Set(request.fileIDs);
@@ -39,7 +33,7 @@ export async function writeGiven(
 
     const row = await tx.db
       .selectFrom('files_files')
-      .select(['state', 'rule_type'])
+      .select(['state', 'rule_type', 'feature'])
       .where('file_id', '=', fileID)
       .executeTakeFirst();
 
@@ -48,7 +42,7 @@ export async function writeGiven(
       continue;
     }
 
-    if (row?.state !== 'saved' || !(await probeCanOpen(tx, giveRules, fileID, from))) {
+    if (row?.state !== 'saved' || (from.kind === 'feature' && from.name !== row.feature)) {
       if (request.isPartial === true) {
         continue;
       }
@@ -56,19 +50,21 @@ export async function writeGiven(
       return { kind: 'no-file', fileID };
     }
 
-    types.set(fileID, row.rule_type ?? '');
+    if (row.rule_type !== null) {
+      types.set(fileID, row.rule_type);
+    }
   }
 
-  const extra = from.kind === 'action' ? findExtra(giveRules.uploads, types) : null;
+  const extra = from.kind === 'action' ? findExtra(rules, types) : null;
 
   if (extra !== null) {
     return { kind: 'too-many-files', fileID: extra };
   }
 
-  for (const fileID of types.keys()) {
+  for (const fileID of uploads) {
     const held = heldFiles.get(fileID);
 
-    if (uploads.has(fileID) && held !== undefined) {
+    if (held !== undefined) {
       const saved = await writeSaved(tx, heldFiles, {
         fileID,
         held,
@@ -80,21 +76,6 @@ export async function writeGiven(
       if (saved === null) {
         return { kind: 'no-file', fileID };
       }
-
-      continue;
-    }
-
-    const isOpen = await probeCanOpen(tx, giveRules, fileID, {
-      kind: 'thread',
-      threadID: request.threadID,
-    });
-
-    if (!isOpen) {
-      await tx.append({
-        kind: FILE_KINDS.opened,
-        subject: { type: BYTES_SUBJECT_TYPE, id: fileID },
-        clear: { threadID: request.threadID },
-      });
     }
   }
 
@@ -107,8 +88,12 @@ function findExtra(
   types: ReadonlyMap<string, string>,
 ): string | null {
   for (const rule of uploads) {
-    const ofRule = [...types].filter(([, type]) => rule.types.includes(type));
-    const extra = ofRule[rule.maxPerMessage ?? ofRule.length];
+    if (rule.maxPerMessage === undefined) {
+      continue;
+    }
+
+    const ofRule = [...types].filter(([, type]) => pickUploadRule(uploads, type) === rule);
+    const extra = ofRule[rule.maxPerMessage];
 
     if (extra !== undefined) {
       return extra[0];

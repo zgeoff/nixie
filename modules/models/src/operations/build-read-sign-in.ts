@@ -6,7 +6,7 @@ import { readSignIn } from '../sign-in/read-sign-in.ts';
 import type { ModelsScope } from '../types.ts';
 
 const readSignInInput = z.strictObject({
-  provider: z.string().describe("The provider's ID, as models.read gives it."),
+  provider: z.string().describe("The provider's ID, as models_read gives it."),
 });
 
 const readSignInOutput = z
@@ -18,19 +18,18 @@ const readSignInOutput = z
   .nullable()
   .describe('null while no code waits to be typed.');
 
-// The one place that shows a code. The log keeps nothing of it.
 export function buildReadSignIn(): Operation<
   ModelsScope,
   z.infer<typeof readSignInInput>,
   z.infer<typeof readSignInOutput>
 > {
   return {
-    description: 'Shows the code to type at a model provider while a sign-in waits for it.',
+    description:
+      'Shows the page and short-lived pairing code for a model provider sign-in. Give both to {{ owner.name }} so they can finish the sign-in.',
     input: readSignInInput,
     output: readSignInOutput,
     impact: () => READS_MODELS,
     describe: () => ({ sentence: 'Show the code of a sign-in', fields: [] }),
-    secret: { output: ['code'] },
     sources: () => [],
     apply: async (tx, input) => {
       const signIn = await readSignIn(tx, input.provider);

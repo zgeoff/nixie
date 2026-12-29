@@ -8,6 +8,7 @@ export type ContentRequest =
   | { readonly kind: 'export'; readonly mimeType: string }
   | { readonly kind: 'text' }
   | { readonly kind: 'picture' }
+  | { readonly kind: 'file' }
   | { readonly kind: 'unsupported' };
 
 const EXPORTS: ReadonlyMap<string, string> = new Map([
@@ -28,5 +29,9 @@ export function pickContentRequest(mimeType: string): ContentRequest {
     return { kind: 'picture' };
   }
 
-  return { kind: pickFileType(mimeType) === 'text' ? 'text' : 'unsupported' };
+  if (mimeType.startsWith('application/vnd.google-apps.')) {
+    return { kind: 'unsupported' };
+  }
+
+  return { kind: pickFileType(mimeType) === 'text' ? 'text' : 'file' };
 }

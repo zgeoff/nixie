@@ -189,7 +189,11 @@ export type KernelOperations = {
     { readonly code: 'not-yours' | 'not-withdrawable'; readonly message: string }
   >;
   readonly 'kernel.mark-seen': Operation<KernelScope, { readonly questionID: QuestionID }, null>;
-  readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
+  readonly 'kernel.questions': Operation<
+    KernelScope,
+    QuestionsFilter,
+    readonly (Question & { readonly tool?: string; readonly seenAtMs?: number | null })[]
+  >;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.result': Operation<
     KernelScope,
@@ -239,6 +243,8 @@ export interface QuestionsFilter {
   readonly questionID?: QuestionID;
   readonly cause?: SubjectRef;
   readonly state?: QuestionState<string>['kind'];
+  readonly by?: 'me';
+  readonly tool?: string;
 }
 
 // ---------------------------------------------------------------------------------------------

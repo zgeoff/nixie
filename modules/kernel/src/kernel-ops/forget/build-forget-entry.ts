@@ -1,5 +1,6 @@
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
+import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { describeForgetRefusal } from './describe-forget-refusal.ts';
 import { readForgetRefusal } from './read-forget-refusal.ts';
@@ -18,6 +19,7 @@ const FORGET_IMPACT = {
 
 export function buildForgetEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.forget'] = {
+    toolName: KERNEL_TOOL_NAMES['kernel.forget'],
     description: DESCRIPTION,
     input: KERNEL_OP_SCHEMAS.forgetRequest,
     output: KERNEL_OP_SCHEMAS.forgetResult,

@@ -32,7 +32,11 @@ export async function runOutside(deps: ActDeps, request: OutsideRequest): Promis
   const ran = await readOutsideResult(deps, request);
 
   const result = ran.result;
-  const stored = pickStoredForm(request.installed, result);
+
+  const stored =
+    ran.storedValue === undefined
+      ? pickStoredForm(request.installed, result)
+      : { kind: 'value' as const, value: ran.storedValue.value };
 
   return deps.context.write(async (ktx) => {
     const isForgotten = await readIsActionForgotten(deps.context.log, ktx, request.actionID);
@@ -57,6 +61,7 @@ interface RanOutside {
   // What the impact read when it was checked again and failed, which Activity shows.
   readonly reads?: readonly SubjectRef[];
   readonly canRetry: boolean;
+  readonly storedValue?: { readonly value: unknown };
 }
 
 async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promise<RanOutside> {
@@ -96,7 +101,11 @@ async function readOutsideResult(deps: ActDeps, request: OutsideRequest): Promis
     const sources = returned.sources.map((source) => ({ type: source.type, id: source.id }));
     const canRetry = returned.canRetry === true;
 
-    return { result: { kind: 'done', actionID, value: applied.value, sources }, canRetry };
+    return {
+      result: { kind: 'done', actionID, value: applied.value, sources },
+      canRetry,
+      ...(returned.storedValue === undefined ? {} : { storedValue: returned.storedValue }),
+    };
   } catch (error) {
     if (error instanceof OutsideDeniedError) {
       const ruling = error.ruling;

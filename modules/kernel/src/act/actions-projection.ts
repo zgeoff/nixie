@@ -5,6 +5,7 @@ import {
   ACTION_DESCRIBED,
   ACTION_EDITED,
   ACTION_RULED,
+  ACTION_SECRET_HELD,
   ACTION_SETTLED,
   ACTION_STARTED,
 } from './constants.ts';
@@ -18,7 +19,14 @@ export const ACTIONS_PROJECTION: Projection<KernelTables> = {
   // A new version makes the next start read every action again. On a busy machine that took 28
   // seconds for a store of 42,598 events, where a plain start took 1.2.
   version: 19,
-  kinds: [ACTION_STARTED, ACTION_RULED, ACTION_SETTLED, ACTION_EDITED, ACTION_DESCRIBED],
+  kinds: [
+    ACTION_STARTED,
+    ACTION_RULED,
+    ACTION_SETTLED,
+    ACTION_EDITED,
+    ACTION_DESCRIBED,
+    ACTION_SECRET_HELD,
+  ],
   reset: async (db) => {
     await db.deleteFrom('kernel_action_reads').execute();
     await db.deleteFrom('kernel_action_sources').execute();
@@ -49,6 +57,10 @@ async function writeActionEvent(
   db: Transaction<KernelTables>,
   event: EventEnvelope,
 ): Promise<void> {
+  if (event.kind === ACTION_SECRET_HELD) {
+    return;
+  }
+
   if (event.kind === ACTION_STARTED) {
     const clear = parseActionClear(ACTION_STARTED, event.clear);
 

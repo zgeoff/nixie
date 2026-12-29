@@ -44,6 +44,8 @@ test('it says that a passkey added with a host code opens no locked secret, whil
   const ctx = setupTest();
 
   ctx.stub.updateValue('vault.read-lock', {
+    isSetUp: true,
+    locked: 1,
     lock: {
       salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
       publicKey: 'cHVibGlj',
@@ -75,7 +77,7 @@ test('it says that a passkey added with a host code opens no locked secret, whil
 test('it closes with no note after a host code added a passkey, when you have no locks', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('vault.read-lock', { lock: null });
+  ctx.stub.updateValue('vault.read-lock', { lock: null, isSetUp: false, locked: 0 });
 
   const rendered = ctx.show();
 

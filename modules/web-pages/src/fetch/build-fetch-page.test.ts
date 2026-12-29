@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startWebHost } from '../test-utils/start-web-host.ts';
 
 test('it returns the text of a page, and its links as IDs', async () => {
@@ -590,19 +592,45 @@ test('it discards a picture that arrives after its fetch action is forgotten', a
   });
 });
 
-test('it returns a file with no text as its type alone', async () => {
+test('it saves a PDF from the web with its original bytes', async () => {
   const ctx = await startWebHost();
 
-  ctx.writePage('https://tides.test/tables.pdf', '%PDF', {
-    headers: { 'content-type': 'application/pdf' },
-  });
+  const bytes = new Uint8Array([37, 80, 68, 70, 0, 255]);
+
+  ctx.writeSite(
+    'https://tides.test/tables.pdf',
+    () => new Response(bytes, { headers: { 'content-type': 'application/pdf' } }),
+  );
 
   const result = await ctx.fetch({ url: 'https://tides.test/tables.pdf' });
 
-  expect([result, ctx.opened]).toMatchObject([
-    { value: { contentType: 'application/pdf', pageID: null, text: null, parts: 0 } },
-    [],
-  ]);
+  invariant(result.kind === 'done');
+
+  const saved = z.object({ file: z.string() }).parse(result.value);
+
+  const opened = await ctx.readOpenedFile(saved.file);
+
+  expect({ value: result.value, opened, sandboxes: ctx.opened }).toStrictEqual({
+    value: {
+      url: 'https://tides.test/tables.pdf',
+      status: 200,
+      contentType: 'application/pdf',
+      pageID: null,
+      part: null,
+      parts: 0,
+      text: null,
+      isTruncated: false,
+      isCached: false,
+      blocked: null,
+      file: saved.file,
+    },
+    opened: {
+      kind: 'read',
+      file: expect.objectContaining({ name: 'tables.pdf', mediaType: 'application/pdf' }),
+      bytes,
+    },
+    sandboxes: [],
+  });
 });
 
 test('it cuts a page at the limit, and says so', async () => {
@@ -613,6 +641,76 @@ test('it cuts a page at the limit, and says so', async () => {
   const result = await ctx.fetch({ url: 'https://tides.test/long' });
 
   expect(result).toMatchObject({ value: { text: 'High water', isTruncated: true } });
+});
+
+test('it returns no file when the site sends no body', async () => {
+  const ctx = await startWebHost();
+
+  const url = 'https://tides.test/empty';
+
+  ctx.writeSite(url, () => new Response(null, { status: 204 }));
+
+  const result = await ctx.fetch({ url });
+
+  invariant(result.kind === 'done');
+
+  expect(result.value).toStrictEqual({
+    url,
+    status: 204,
+    contentType: null,
+    pageID: null,
+    part: null,
+    parts: 0,
+    text: null,
+    isTruncated: false,
+    isCached: false,
+    blocked: null,
+  });
+});
+
+test('it returns no file when a download passes 25 MiB', async () => {
+  const ctx = await startWebHost();
+
+  const url = 'https://tides.test/too-big.zip';
+
+  const chunk = new Uint8Array(1024 * 1024);
+
+  ctx.writeSite(url, () => {
+    let chunks = 0;
+
+    const body = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        if (chunks === 26) {
+          controller.close();
+
+          return;
+        }
+
+        chunks += 1;
+
+        controller.enqueue(chunk);
+      },
+    });
+
+    return new Response(body, { headers: { 'content-type': 'application/zip' } });
+  });
+
+  const result = await ctx.fetch({ url });
+
+  invariant(result.kind === 'done');
+
+  expect(result.value).toStrictEqual({
+    url,
+    status: 200,
+    contentType: 'application/zip',
+    pageID: null,
+    part: null,
+    parts: 0,
+    text: null,
+    isTruncated: true,
+    isCached: false,
+    blocked: null,
+  });
 });
 
 test('it tries a site that fails up to 3 times', async () => {
@@ -1178,7 +1276,7 @@ test('it covers only the URL that the user typed when the setting says so', asyn
   ]);
 });
 
-test('it shows no picture past the limit, and says that it was cut', async () => {
+test('it refuses a picture it cannot fit within the display limit', async () => {
   const ctx = await startWebHost({ settings: { pictureBytes: 10 } });
   const picture = await encodeTestPicture({ width: 30, height: 20 }, 'png');
 
@@ -1190,7 +1288,7 @@ test('it shows no picture past the limit, and says that it was cut', async () =>
   const result = await ctx.fetch({ url: 'https://tides.test/chart.png' });
 
   expect(result).toMatchObject({
-    value: { isTruncated: true, pageID: null, contentType: 'image/png' },
+    refusal: { kind: 'failed', reason: expect.toInclude("can't show") },
   });
 });
 

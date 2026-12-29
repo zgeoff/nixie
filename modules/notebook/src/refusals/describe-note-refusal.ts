@@ -77,7 +77,6 @@ export function describeNoteRefusal(refusal: NoteRefusal): string {
     )
     .with({ kind: 'reason-required' }, () => 'A related link needs a reason.')
     .with({ kind: 'loop' }, () => "A note can't be part of itself through other notes.")
-    .with({ kind: 'not-private' }, () => 'The note is not private, so its page shows its text.')
     .exhaustive();
 }
 

@@ -34,11 +34,18 @@ export const deviceInputs = {
     deviceName,
   }),
   issueCode: (kinds: Pick<SessionKinds, 'byCode'>) =>
-    buildStrictInput({ clientActionID, sessionKind: buildKindField(kinds) }),
+    buildStrictInput({
+      clientActionID: clientActionID.describe(
+        'A new ID for this request. On the same browser, reusing the ID replaces the unspent code and keeps its expiry.',
+      ),
+      sessionKind: buildKindField(kinds).describe(
+        'The kind of device to sign in. Leave it out to sign in a browser.',
+      ),
+    }),
   issueOperatorCode: (kinds: Pick<SessionKinds, 'byCode'>) =>
     buildStrictInput({ sessionKind: buildKindField(kinds) }),
   rename: buildStrictInput({ sessionID, deviceName }),
-  revoke: buildStrictInput({ sessionID }),
+  revoke: buildStrictInput({ sessionID: sessionID.describe('The device ID from devices_list.') }),
   revokePasskey: buildStrictInput({ passkeyID }),
   setAutoLock: buildStrictInput({ afterMinutes }),
   none: buildStrictInput({}),

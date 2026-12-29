@@ -3,6 +3,9 @@
 The user connects model providers, and picks the model that the conversation, tasks and small
 requests run on. The page is `/models`.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - providers: each provider with how it stands, its models and their prices. One whose sign-in ended
@@ -11,7 +14,8 @@ requests run on. The page is `/models`.
   then shows the key's fingerprint and its last day, and never the key. "Save the key" takes a
   passkey.
 - connect with a code: "Connect" on the ChatGPT plan shows an address and a code to type there. A
-  stand-in signs the plan in on `local`, and ends the sign-in again.
+  stand-in signs the plan in on `local`, and ends the sign-in again. The assistant can read and tell
+  the user the short-lived pairing code. The code can appear in the log.
 - disconnect: removes the key after a confirmation, and says to end the key at the provider too.
 - a key that ends soon: the assistant hears of it when a transcript opens, from three days ahead,
   for the key that the conversation runs on. The page gives no warning.
@@ -112,8 +116,10 @@ Read that the request held the line about the key:
 bun verify model received --text 'The key of OpenRouter works until'
 ```
 
-To end a sign-in, add a passkey first, because a sign-in with a code takes one too. Press "Connect"
-on the ChatGPT plan, approve the code, and wait for the page to show the plan as connected:
+To check a sign-in with a code, add a passkey and press "Connect" on the ChatGPT plan. While the
+stand-in sign-in waits for its code, queue `models_read_sign_in` with the provider ID in
+`action script-reply --tool-calls`. Send a message and read `model input`. Match the result's
+pairing code to the one on "Models". Then complete the sign-in:
 
 ```wringer
 bun verify action plan-sign-in --state approved

@@ -193,6 +193,7 @@ export function createDevices(options: DevicesOptions): DevicesService & Passkey
   return {
     key: DEVICES_SERVICE,
     owner: kit.feature({
+      about: 'list signed-in browsers and passkeys, sign a device out and ask for a sign-in code.',
       operations: {
         'devices.issue-code': buildIssueCode(kit, kinds),
         'devices.issue-operator-code': buildIssueOperatorCode(kit, kinds),

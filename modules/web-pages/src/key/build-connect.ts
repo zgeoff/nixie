@@ -36,7 +36,8 @@ export function buildConnect(
   };
 
   return {
-    description: 'Sets the key that web search uses, or replaces it.',
+    description:
+      'Sets or replaces the key for web search. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.',
     input: connectInput,
     output: connectOutput,
     secret: { input: ['key'] },

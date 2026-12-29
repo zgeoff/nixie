@@ -8,6 +8,8 @@ takes a passkey tap.
 
 - set-up: the user sets up locks with a passkey, and nixie shows a recovery code once.
 - lock: the user locks and unlocks an entry. Unlocking takes a tap.
+- read: the assistant can tell whether locks are set up and count the locked entries. It sees a mark
+  for the lock details.
 - open: the user reveals a locked entry, or approves a sign-in or a password change with one. Each
   takes a tap of its own.
 - tap-again: when the user approves a sign-in while nixie is paused, nixie doesn't sign in. Once the
@@ -24,7 +26,10 @@ takes a passkey tap.
 ## How to drive it
 
 Add a passkey on `/passkeys`, as the [devices map](feature-devices.md) says. Add the test account
-from the [sign-in-to-account map](feature-sign-in-to-account.md), then lock it:
+from the [sign-in-to-account map](feature-sign-in-to-account.md). To check what the assistant sees,
+queue `vault_read_lock` with `action script-reply --tool-calls`, send a message and read
+`model input`. Repeat after setting up locks and locking the entry. Compare `isSetUp` and the
+`locked` count with the Vault page. Look for a mark in `lock`.
 
 ```wringer
 bun verify browser goto /vault

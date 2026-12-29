@@ -7,17 +7,19 @@ import type { ActionInput } from '../../act/types.ts';
 import type { JsonValue } from '../../core-tier/types.ts';
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { ActionResult, KernelOperations, OutputOf } from '../../types.ts';
+import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { READ_IMPACT } from './build-activity-entry.ts';
 
 const DESCRIPTION = [
-  'Reads what one past action was given and what it returned, by the ID that kernel.activity lists.',
+  'Reads what one past action was given and what it returned. Secret fields show a mark.',
   'result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which.',
   'input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten or is damaged.',
 ].join(' ');
 
 export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.result'] = {
+    toolName: KERNEL_TOOL_NAMES['kernel.result'],
     description: DESCRIPTION,
     input: KERNEL_OP_SCHEMAS.resultRequest,
     output: KERNEL_OP_SCHEMAS.resultOutput,

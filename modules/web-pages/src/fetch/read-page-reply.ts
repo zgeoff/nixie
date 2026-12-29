@@ -31,12 +31,14 @@ export async function readPageReply(
     blocked: reply.blocked,
   };
 
-  if (kind === 'binary' || (kind === 'picture' && (reply.blocked !== null || reply.isTruncated))) {
-    return { kind: 'bare', ...head };
-  }
+  if (kind === 'binary' || kind === 'picture') {
+    if (!reply.hasBody || reply.blocked !== null || reply.isTruncated) {
+      return { kind: 'bare', ...head };
+    }
 
-  if (kind === 'picture') {
-    return stagePicture(deps, reply, head, context);
+    return kind === 'picture'
+      ? stagePicture(deps, reply, head, context)
+      : stageFile(deps, reply, head, context);
   }
 
   const read = await tryReadText(deps, reply, context);
@@ -85,6 +87,26 @@ async function stagePicture(
   );
 
   return { kind: 'picture', ...head, staged, width: fitted.width, height: fitted.height };
+}
+
+async function stageFile(
+  deps: FetchDeps,
+  reply: SiteReply,
+  head: Head,
+  context: FetchContext,
+): Promise<FetchEnd> {
+  const name = URL.parse(head.url)?.pathname.split('/').at(-1);
+
+  const staged = await deps.files.stage(
+    {
+      name: name || 'download',
+      mediaType: reply.contentType ?? 'application/octet-stream',
+      bytes: reply.bytes,
+    },
+    context,
+  );
+
+  return { kind: 'file', ...head, staged };
 }
 
 // Null when the sandbox or its program fails, or takes too long.

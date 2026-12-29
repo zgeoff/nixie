@@ -24,7 +24,7 @@ import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
-type TappedOperation = 'calls.connect' | 'google.set-client' | 'google.connect' | 'google.turn-on';
+type TappedOperation = 'calls.connect' | 'google.set-client' | 'google.connect';
 
 // The standard distribution on a web address, with a browser that you signed in and gave a passkey. Its
 // requests to Google and to the speech service reach stand-ins on this machine, and any other request
@@ -307,7 +307,7 @@ test('it waits for your passkey before it sets a client, and before it connects 
   ]);
 });
 
-test('it turns an account off with no tap, and on again only with one', async () => {
+test('it turns an account off and on again without a tap', async () => {
   const ctx = await setupTest();
   const connected = await ctx.connect();
 
@@ -318,10 +318,9 @@ test('it turns an account off with no tap, and on again only with one', async ()
   // The tap of the connect covers 10 minutes.
   ctx.advance(60 * 60_000);
 
-  const untapped = await ctx.browser.act('google.turn-on', { accountID });
-  const tapped = await ctx.actWithTap('google.turn-on', { accountID });
+  const on = await ctx.browser.act('google.turn-on', { accountID });
 
-  expect([off, untapped, tapped]).toMatchObject([{ kind: 'done' }, ctx.untapped, { kind: 'done' }]);
+  expect([off, on]).toMatchObject([{ kind: 'done' }, { kind: 'done' }]);
 });
 
 test('it holds a new task to the accounts that are on', async () => {
@@ -379,22 +378,31 @@ test('it lets a mail go at once to your own address and to people you know, and 
   });
 });
 
-test('it gives a call the tools that read a calendar, and no other tool of Google', async () => {
+test('it lets a call find Google tools by search after the account connects', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
 
   const speech = ctx.startSpeech();
 
+  speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'drive_read' } }] },
+    { say: 'I can open the file.' },
+  );
+
   await ctx.startCall();
 
   const offered = speech.sessions[0]?.tools ?? [];
 
-  expect(offered.filter((name) => /^(?:calendar|gmail|drive|google)_/u.test(name))).toStrictEqual([
-    'calendar_list_calendars',
-    'calendar_list_events',
-    'calendar_read_event',
-  ]);
+  expect(offered).toContain('tool_search');
+
+  expect(offered.filter((name) => /^(?:calendar|gmail|drive|google)_/u.test(name))).toStrictEqual(
+    [],
+  );
+
+  speech.hear('Can you open a file in Drive?');
+
+  await waitFor(() => expect(speech.sessions[0]?.results[0]).toContain('drive_read'));
 });
 
 test('it reads an event on a call with its words fenced, because somebody else may have written them', async () => {
@@ -416,8 +424,11 @@ test('it reads an event on a call with its words fenced, because somebody else m
     {
       use: [
         {
-          name: 'calendar_list_events',
-          input: { from: '2027-03-02T00:00:00Z', to: '2027-03-03T00:00:00Z' },
+          name: 'tool_call',
+          input: {
+            name: 'calendar_list_events',
+            input: { from: '2027-03-02T00:00:00Z', to: '2027-03-03T00:00:00Z' },
+          },
         },
       ],
     },

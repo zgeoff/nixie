@@ -294,6 +294,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       testHost.read(parts.notes.feature, (tx) => readWalk(tx, request)),
 
     testHost: () => testHost,
+    notebookFeature: () => parts.notes.feature,
     retireDue: () => testHost.runWorker('notebook.retire-due'),
 
     // The first round opens the encoder, and the next one encodes what waits.

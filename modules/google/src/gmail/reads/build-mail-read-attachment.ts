@@ -41,18 +41,16 @@ const attachmentOutput = z.object({
   type: field.outsideText(),
   bytes: z.int(),
 
-  // null for a picture, and for a type that nixie can't read.
   text: field.outsideText().nullable(),
   part: z.int(),
   parts: z.int(),
   picture: field.file({ types: [...PICTURE_TYPES], isShown: true }).nullable(),
-  unsupported: z.boolean(),
+  file: field.file().nullable(),
 });
 
 type FoundContent =
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'picture'; readonly staged: StagedFile }
-  | { readonly kind: 'unsupported' };
+  | { readonly kind: 'picture' | 'file'; readonly staged: StagedFile };
 
 interface FoundAttachment {
   readonly googleID: string;
@@ -75,7 +73,7 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
   >(deps, {
     toolName: 'gmail_read_attachment',
     description:
-      'Reads one attachment of a message that gmail_read opened. A text or JSON file comes back as text, in parts when it is long. For an image, picture holds its file ID in scripts. Any other type, such as a PDF, comes back with unsupported and no text.',
+      'Reads one Gmail attachment and returns its text in parts or a file ID. Use an attachment ID from gmail_read. For an image, picture holds its file ID in scripts. For other attachments without text, such as PDFs, file holds the file ID. You can read attachments up to 25 MiB.',
     input: attachmentInput,
     output: attachmentOutput,
     sentence: 'Read an attachment of a mail',
@@ -104,16 +102,12 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
       const kind = pickContentKind(file.type);
       const found = { googleID, facts: buildMailFacts(message), file };
 
-      if (kind === 'unsupported') {
-        return { kind: 'found', found: { ...found, content: { kind } } };
-      }
-
       const bytes =
         file.part.attachmentID === null
           ? (file.part.data ?? new Uint8Array())
           : await gmail.readAttachment(googleID, file.part.attachmentID);
 
-      if (kind === 'picture') {
+      if (kind !== 'text') {
         const staged = await deps.files.stage(
           { name: file.name, mediaType: file.type, bytes },
           context,
@@ -144,11 +138,11 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
       }
 
       const saved =
-        content.kind === 'picture'
-          ? await deps.files.save(tx.wired, content.staged, {
+        content.kind === 'text'
+          ? null
+          : await deps.files.save(tx.wired, content.staged, {
               madeWith: { type: MESSAGE_SUBJECT_TYPE, id: ids.messageID },
-            })
-          : null;
+            });
 
       return done({
         accountID: accountIDSchema.parse(asked.accountID),
@@ -158,8 +152,8 @@ export function buildMailReadAttachment(deps: AttachmentDeps) {
         text: content.kind === 'text' ? text : null,
         part: number,
         parts: parts.length,
-        picture: saved?.id ?? null,
-        unsupported: content.kind === 'unsupported',
+        picture: content.kind === 'picture' ? (saved?.id ?? null) : null,
+        file: content.kind === 'file' ? (saved?.id ?? null) : null,
       });
     },
   });
@@ -170,5 +164,5 @@ function pickContentKind(type: string): FoundContent['kind'] {
     return 'picture';
   }
 
-  return type.startsWith('text/') || type === 'application/json' ? 'text' : 'unsupported';
+  return type.startsWith('text/') || type === 'application/json' ? 'text' : 'file';
 }

@@ -105,6 +105,7 @@ export interface ActRequest extends ActionAsker {
   readonly operation: string;
   readonly input: unknown;
   readonly inspection: boolean;
+  readonly acceptsMarkedOutput?: boolean;
   readonly presence: Presence | null;
   readonly once: string | null;
   readonly waitForOutcomeMs: number | null;

@@ -217,8 +217,8 @@ async function readQuestions(
   ktx: KernelReadTx,
   context: KernelContext,
   parts: KernelParts,
-  filter: QuestionsFilter & { readonly uses?: SubjectRef },
-): Promise<readonly Question[]> {
+  filter: QuestionsFilter & { readonly uses?: SubjectRef; readonly includeSeen?: true },
+): Promise<readonly (Question & { readonly seenAtMs?: number | null })[]> {
   const rows = await ktx.db
     .selectFrom('kernel_questions')
     .selectAll()
@@ -230,7 +230,7 @@ async function readQuestions(
     .orderBy('question_id')
     .execute();
 
-  const questions: Question[] = [];
+  const questions: (Question & { readonly seenAtMs?: number | null })[] = [];
   const cause = filter.cause;
   const uses = filter.uses;
 
@@ -272,7 +272,11 @@ async function readQuestions(
           (canRetry || spec.choice !== 'retry'),
       );
 
-      questions.push({ ...question, choices });
+      questions.push({
+        ...question,
+        choices,
+        ...(filter.includeSeen === true ? { seenAtMs: row.seen_at_ms } : {}),
+      });
     }
   }
 

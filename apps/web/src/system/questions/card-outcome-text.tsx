@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { pageStyles } from '../shell/page-styles.ts';
+import { pickField } from '../utils/pick-field.ts';
 import { AnsweredFrom } from './answered-from.tsx';
 import { formatAnswer } from './format-answer.ts';
 import { formatReleased } from './format-released.ts';
@@ -18,6 +19,7 @@ export interface CardOutcomeTextProps {
 
   // Whether the action was forgotten. The question keeps its own description.
   readonly isForgotten: boolean;
+  readonly showsSignInCode?: boolean;
 }
 
 // How a card's question ended, in place of its buttons, and then how the send it approved ends.
@@ -28,6 +30,7 @@ export function CardOutcomeText(props: CardOutcomeTextProps): ReactNode {
         actionID={props.actionID}
         isForgotten={props.isForgotten}
         outcome={outcome}
+        showsSignInCode={props.showsSignInCode === true}
       />
     ))
     .with({ kind: 'unknown' }, () => (
@@ -58,6 +61,7 @@ interface AnsweredOutcomeProps {
   readonly outcome: Extract<CardOutcome, { kind: 'answered' }>;
   readonly actionID: string;
   readonly isForgotten: boolean;
+  readonly showsSignInCode: boolean;
 }
 
 function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
@@ -82,9 +86,23 @@ function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
       ? { ...answer, result: followed }
       : answer;
 
+  const code =
+    props.showsSignInCode &&
+    choice === 'approve' &&
+    answer.kind === 'answered' &&
+    first?.kind === 'done'
+      ? pickField(first.value, 'code')
+      : undefined;
+
   return (
     <p role="status">
       {formatAnswer(shown, choice)}
+      {typeof code === 'string' && /^[A-Z0-9]{5}-[A-Z0-9]{5}$/u.test(code) ? (
+        <>
+          {' '}
+          Sign-in code <code>{code}</code>
+        </>
+      ) : null}
       {answer.kind === 'closed' ? <AnsweredFrom state={answer.state} /> : null}
     </p>
   );

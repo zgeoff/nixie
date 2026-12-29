@@ -1,4 +1,5 @@
 import type { ModelChoice, ModelUsage } from '@heynixie/agent';
+import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import type { PartReport, WiredTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
@@ -82,6 +83,11 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const signInRunner = createSignInRunner(deps);
   const plansWatch = createPlansWatch(deps);
   const copies = options.copies ?? null;
+  const copyFiles = files.use();
+
+  const providerUses = Object.fromEntries(
+    Object.entries(credentials).map(([id, use]) => [`provider:${id}`, use]),
+  );
 
   const kit = defineFeature<ModelsTables>()({
     name: 'models',
@@ -94,8 +100,10 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       copy: { shortIDPrefix: 'cpy', forget: 'never' },
     },
     migrations: MODELS_MIGRATIONS,
-    uses: credentials,
+    uses: { ...providerUses, ...(copies === null ? {} : { files: copyFiles }) },
   });
+
+  const copyPorts = copies === null ? null : createCopyPorts(kit, copies);
 
   const runSignIns = kit.worker({
     name: 'sign-in',
@@ -120,6 +128,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   });
 
   const feature = kit.feature({
+    about: 'connect model providers, choose models and inspect kept model requests.',
     operations: {
       'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock, copies)),
       'models.read-sign-in': kit.operation(buildReadSignIn()),
@@ -131,7 +140,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       'models.context': kit.operation(buildReadWarning(deps)),
       'models.keep-copies': kit.operation(buildKeepCopies(copies)),
       'models.read-copies': kit.operation(buildReadCopies()),
-      'models.read-copy': kit.operation(buildReadCopy()),
+      'models.read-copy': kit.operation(buildReadCopy(copyPorts, copyFiles)),
     },
     projections: [
       kit.projection(modelsSettings.projection),
@@ -195,9 +204,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     },
     hasLooked: () => plansWatch.getLine() !== null,
   } as const;
-
-  // null when nixie keeps no copies.
-  const copyPorts = copies === null ? null : createCopyPorts(kit, copies);
 
   return {
     feature,

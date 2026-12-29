@@ -5,6 +5,9 @@ user opens an image there, and downloads any other file. The Files page shows th
 features saved, and leaves out what the user uploaded. The newest code run stands first, with its
 files in the order of their paths. The user can filter, open, download and forget them.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - sent-file: in the conversation, an image shows inline, and any other file is a button with its
@@ -20,8 +23,8 @@ files in the order of their paths. The user can filter, open, download and forge
 - forget: press "Forget" on a tile, then "Keep" to cancel or "Forget for good" to erase that file
   and remove its tile. nixie keeps the mark if the assistant sent the file. You can still open the
   other files from the same code run.
-- uploads: a photo that the user sent in a message stays off the page. Queue a reply and send a
-  photo with `bun verify action send-upload --path '<photo>' --text 'Here is the pier.'`.
+- uploads: attach any file type in chat. A file sent by the user stays off the Files page. Chat
+  keeps the received bytes. The browser converts HEIC to JPEG before upload.
 - task-link: open the file from the [task handover](feature-tasks.md) and follow its link to the
   task.
 
@@ -30,6 +33,7 @@ files in the order of their paths. The user can filter, open, download and forge
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
   under the reply.
 - Open "Files" in the main navigation, at `/files`.
+- Press "File" in chat to attach a file. Use "Photos", "Camera" or "Recording" to pick media.
 
 ## How to drive it
 
@@ -55,11 +59,9 @@ bun verify browser goto '/files?kind=image'
 bun verify browser snapshot --until-text 'wave.png'
 ```
 
-Keep both short IDs from the same code run (`made_with_id`). The table has 9 bytes and the picture
-is a PNG. Forget the picture on the filtered page. Compare the original events by sequence number.
-Check that only the picture's events lose their payloads and change to `erased = 1`. Look for a new
-`events.erased` row for the picture with `erased = 0`. Check that the full list still shows the
-table with its "Sent to you" mark.
+Keep both short IDs from the same code run (`made_with_id`). Forget the picture on the filtered
+page. Compare both files' events before and after to check which contents nixie erased. Check that
+the full list still shows the table with "Sent to you".
 
 ```wringer
 bun verify db query "select made_with_id, short_id, media_type, bytes from files_files join events_short_ids on subject_id = file_id where subject_type = 'files.file' and made_with_type = 'code.run' order by saved_seq desc"
@@ -72,12 +74,16 @@ bun verify browser snapshot --until-text 'tides.csv'
 bun verify db query "select seq, subject_type, short_id, kind, erased, payload is null as is_empty from events_log join events_short_ids using (subject_type, subject_id) where subject_type in ('code.run', 'code.send', 'files.file') order by seq"
 ```
 
-To check that the table's bytes survived, queue this reply with the table's short ID and send a
-message. Look for `high,low` in the program's output in `bun verify model input`.
+To check that the table's bytes survived, queue a reply with the table's short ID and send a
+message. Look for the table's contents in the program's output in `bun verify model input`. Queue it
+with
+`bun verify action script-reply --code-run '{"language":"bash","program":"cat tides.csv","files":[{"path":"tides.csv","file":"<short ID>"}]}' --text 'I read the table.'`.
 
-```wringer
-bun verify action script-reply --code-run '{"language":"bash","program":"cat tides.csv","files":[{"path":"tides.csv","file":"<short ID>"}]}' --text 'I read the table.'
-```
+To check a chat upload, queue a reply and use
+`bun verify action send-upload --path '<file path>' --text 'Here is the inventory.'` with a small
+table. Find the attachment in the conversation and open its download. Read its file ID in
+`model input`. Use the table-reading example with that ID to check that the assistant can read it.
+Ask for the same file from background work to check access across threads.
 
 To see older files load, queue a code run that writes 32 files, and send a message. Then scroll the
 page to its end. Expect the file `row-32.csv`, the last by path, which the first 30 leave out:
@@ -93,7 +99,9 @@ bun verify browser snapshot --until-text 'row-32.csv'
 
 - `send` sends the first file by path that the program wrote. When the program writes none, the turn
   fails. Read why in the `scripted-model.refused` record.
-- `browser click` shows that the download started with no error on the page. `bun verify` can't open
-  the downloaded file, so say so in `--not-reached`.
-- A user attaches a picture or a recording to a message with "Photos" or "Camera". `bun verify`
-  can't pick a file, so name that path in `--not-reached`.
+- Use `browser click` to check that the download starts without an error on the page. Name opening
+  the downloaded file in `--not-reached` because `bun verify` cannot open it.
+- Name the picker and browser HEIC conversion in `--not-reached` because browser commands cannot
+  pick a file. Use `action send-upload` to check what happens after the user picks one.
+- Use a small file for the upload. Chat takes up to 50 MiB per general file, with no count limit for
+  general files. Pictures and recordings keep their own limits.

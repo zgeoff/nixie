@@ -10,8 +10,8 @@ export function describeUploadRefusal(result: unknown): string {
   }
 
   return match(pickField(result, 'kind'))
-    .with('not-what-it-said', () => 'A file is not of the type its name says.')
-    .with('unreadable', () => 'A file does not open as a picture or a recording.')
+    .with('not-what-it-said', () => 'A file arrived with a different size or type than expected.')
+    .with('unreadable', () => 'A picture could not be opened.')
     .with('empty', () => 'A file is empty.')
     .with('too-big', () => 'A file is too big.')
     .with('too-long', () => 'A recording is too long.')

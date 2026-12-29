@@ -841,6 +841,26 @@ test('it holds a first silent notice while a page is on screen, and replaces a t
   ]);
 });
 
+test('it reads quiet hours without a browser and reports that notifications are off there', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '21:30', until: '06:00' },
+  });
+
+  const read = await ctx.read(null);
+
+  expect(read).toStrictEqual({
+    publicKey: expect.any(String),
+    isOn: false,
+    quietHours: { from: '21:30', until: '06:00' },
+  });
+});
+
 test('it forgets a browser that the push service says is gone', async () => {
   const ctx = await setupTest();
 

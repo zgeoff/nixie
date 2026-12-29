@@ -51,17 +51,17 @@ const readOutput = z.object({
   modifiedAt: z.string().nullable(),
   version: z.string(),
 
-  // null for a picture, and for a type that nixie can't read.
   text: field.outsideText().nullable(),
   part: z.int(),
   parts: z.int(),
   picture: field.file({ types: [...PICTURE_TYPES], isShown: true }).nullable(),
+  file: field.file().nullable(),
   unsupported: z.boolean(),
 });
 
 type FoundContent =
   | { readonly kind: 'text'; readonly text: string; readonly part: number; readonly parts: number }
-  | { readonly kind: 'picture'; readonly staged: StagedFile }
+  | { readonly kind: 'picture' | 'file'; readonly staged: StagedFile }
   | { readonly kind: 'unsupported' };
 
 interface FoundFile {
@@ -87,7 +87,7 @@ export function buildDriveRead(deps: DriveReadDeps) {
   return buildGoogleRead<z.output<typeof readInput>, z.output<typeof readOutput>, FoundFile>(deps, {
     toolName: 'drive_read',
     description:
-      "Reads a file in {{ owner.name }}'s Google Drive, in parts when it is long. A Google Doc comes back as Markdown, the first sheet of a Google Sheet as CSV, Google Slides as plain text, and a text or JSON file as it is. For an image, picture holds its file ID in scripts. Any other type, such as a PDF or a folder, comes back with unsupported and no text. To find a file, or see what a folder holds, use drive_search. A file over 25 MiB can't be read.",
+      "Reads a file in {{ owner.name }}'s Google Drive, in parts when it is long. A Google Doc comes back as Markdown, the first sheet of a Google Sheet as CSV, Google Slides as plain text, and a text or JSON file as it is. For an image, picture holds its file ID in scripts. The file field holds the file ID for other downloadable files, such as PDFs. A folder or a Google file without an export supported here comes back with unsupported. To find a file, or see what a folder holds, use drive_search. A file over 25 MiB can't be read.",
     input: readInput,
     output: readOutput,
     permission: 'drive',
@@ -143,13 +143,13 @@ export function buildDriveRead(deps: DriveReadDeps) {
         throw new SendRefusedError(TOO_BIG, { changed: 'nothing' });
       }
 
-      if (request.kind === 'picture') {
+      if (request.kind === 'picture' || request.kind === 'file') {
         const staged = await deps.files.stage(
           { name: file.facts.name, mediaType: file.facts.mimeType, bytes: reply.bytes },
           line,
         );
 
-        return { file, bytes, content: { kind: 'picture', staged } };
+        return { file, bytes, content: { kind: request.kind, staged } };
       }
 
       const charset = parseContentType(reply.type).parameters.get('charset') ?? 'utf8';
@@ -176,7 +176,7 @@ export function buildDriveRead(deps: DriveReadDeps) {
       const id = await writeSeenFile(tx, asked.accountID, file);
 
       const saved =
-        content.kind === 'picture'
+        content.kind === 'picture' || content.kind === 'file'
           ? await deps.files.save(tx.wired, content.staged, {
               madeWith: { type: FILE_SUBJECT_TYPE, id },
             })
@@ -193,7 +193,8 @@ export function buildDriveRead(deps: DriveReadDeps) {
         text: content.kind === 'text' ? content.text : null,
         part: content.kind === 'text' ? content.part : 1,
         parts: countParts(content),
-        picture: saved?.id ?? null,
+        picture: content.kind === 'picture' ? (saved?.id ?? null) : null,
+        file: content.kind === 'file' ? (saved?.id ?? null) : null,
         unsupported: content.kind === 'unsupported',
       };
     },
@@ -231,5 +232,5 @@ function countParts(content: FoundContent): number {
     return content.parts;
   }
 
-  return content.kind === 'picture' ? 1 : 0;
+  return content.kind === 'unsupported' ? 0 : 1;
 }

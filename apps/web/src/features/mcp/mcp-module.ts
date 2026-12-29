@@ -11,4 +11,5 @@ export const mcpModule: WebModule<'mcp'> = {
     createRoute({ getParentRoute: () => root, path: '/servers', component: ServersPage }),
   ],
   watches: [{ eventKindPrefix: 'mcp.', operations: ['mcp.list-servers'] }],
+  signInOperations: ['mcp.sign-in'],
 };

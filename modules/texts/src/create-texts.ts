@@ -69,7 +69,7 @@ export function createTexts(options: TextsOptions) {
   const keys = kit.uses.keys;
 
   const feature = kit.feature({
-    about: 'send and read texts from your own phone number, such as a sign-up code.',
+    about: 'connect a phone number for nixie, and send and read texts from it.',
     operations: {
       'texts.send': kit.operation(buildSendText(options, keys)),
       'texts.list': kit.operation(buildListTexts()),

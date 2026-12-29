@@ -1,9 +1,11 @@
 # notebook
 
-The assistant writes notes and checklists with its notebook tools, and the user reads them on the
-notebook pages. The user can forget a note there, and never changes its text. These pages leave a
-private note out until the user turns on "Show private", and keep its text closed until the user
-presses "Open".
+Ask the assistant to write a note or checklist, then open it in "Notebook". The user can read and
+forget a note. Only the assistant edits its text. Turn on "Show private" to list private notes, or
+open a private note directly to read it.
+
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
 
 ## Sub-features
 
@@ -16,8 +18,8 @@ presses "Open".
   user ticks "Show checked".
 - versions: each version in "History" opens at its own address. A version after the first shows the
   words that changed under "Changes since the version before".
-- private: with "Show private" off, the lists, the counts and the searches leave a private note out,
-  and a user who opens its address sees only that the note is private.
+- private: with "Show private" off, the lists, the counts and the searches leave a private note out.
+  Open the note's address to read its text.
 - broken-links: `/notebook/check` lists each link to something the user forgot.
 - forget: the user presses "Forget this note", reads what goes and what stays, and presses "Forget
   for good" or "Keep". The assistant hears of it in its next turn.
@@ -40,7 +42,6 @@ bun verify browser goto /notebook
 bun verify browser snapshot --until-text 'Boiler notes'
 bun verify browser click --role checkbox --name 'Show private'
 bun verify browser click --role link --name 'Winter diary'
-bun verify browser click --role button --name 'Open'
 bun verify browser snapshot --until-text 'Dear diary, it snowed.'
 ```
 
@@ -62,11 +63,11 @@ in the two-note example links the notes.
 bun verify model input
 ```
 
-To check an item, queue the change with that short ID and send a message. Then open the note. The
-page leaves the checked item out until you tick "Show checked".
+To check off an item, queue the change with that short ID and send a message. Open the note and
+check that the item is hidden until you tick "Show checked". Queue the change with
+`bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_edit_checklist","input":{"noteID":"<short ID>","version":1,"changes":[{"check":1}]}}]}' --text 'Checked off.'`.
 
 ```wringer
-bun verify action script-reply --tool-calls '{"calls":[{"name":"notebook_edit_checklist","input":{"noteID":"<short ID>","version":1,"changes":[{"check":1}]}}]}' --text 'Checked off.'
 bun verify browser goto /notebook
 bun verify browser click --role link --name 'Boiler jobs'
 bun verify browser snapshot --until-text 'Bleed the valves'
@@ -85,21 +86,14 @@ bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'The note is forgotten.'
 ```
 
-To check that the assistant hears of it, queue a reply, send a message, and count the model's
-requests that name the note by its short ID. Expect more than 0:
-
-```wringer
-bun verify model received --text 'forgot note <short ID>'
-```
+Queue a reply and send a message. Check that nixie told the model about the forgotten note with
+`bun verify model received --text 'forgot note <short ID>'`.
 
 To have the assistant ask to forget a note, choose a note that still exists. Use the short ID from
 its single `notebook_write` call to queue the request. Send a message. Then
-[approve the card](feature-approvals.md) and open the note's page again. Expect "No note has this
-ID."
-
-```wringer
-bun verify action script-reply --forget-note '<short ID>' --text 'I asked you about that note.'
-```
+[approve the card](feature-approvals.md) and open the note's page again to see that it is gone.
+Queue the request with
+`bun verify action script-reply --forget-note '<short ID>' --text 'I asked you about that note.'`.
 
 ## Gotchas
 

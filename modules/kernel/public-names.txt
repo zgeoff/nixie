@@ -322,6 +322,12 @@
 @heynixie/kernel JsonValue
 @heynixie/kernel KERNEL_TOOL_NAMES
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.activity']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.actors']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.forget']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.pause']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.questions']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.result']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.resume']
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.status']
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.withdraw']
 @heynixie/kernel KernelPorts
@@ -634,8 +640,10 @@
 @heynixie/kernel OperationsOf['kernel.pause'].only
 @heynixie/kernel OperationsOf['kernel.pause'].subject
 @heynixie/kernel OperationsOf['kernel.questions']
+@heynixie/kernel OperationsOf['kernel.questions'].by
 @heynixie/kernel OperationsOf['kernel.questions'].cause
 @heynixie/kernel OperationsOf['kernel.questions'].questionID
+@heynixie/kernel OperationsOf['kernel.questions'].seenAtMs
 @heynixie/kernel OperationsOf['kernel.questions'].state
 @heynixie/kernel OperationsOf['kernel.questions'].state.answeredFrom
 @heynixie/kernel OperationsOf['kernel.questions'].state.atMs
@@ -648,6 +656,7 @@
 @heynixie/kernel OperationsOf['kernel.questions'].state.kind
 @heynixie/kernel OperationsOf['kernel.questions'].state.presence
 @heynixie/kernel OperationsOf['kernel.questions'].state.source
+@heynixie/kernel OperationsOf['kernel.questions'].tool
 @heynixie/kernel OperationsOf['kernel.result']
 @heynixie/kernel OperationsOf['kernel.result'].actionID
 @heynixie/kernel OperationsOf['kernel.result'].code

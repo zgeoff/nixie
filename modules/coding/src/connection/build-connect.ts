@@ -121,7 +121,7 @@ export function buildConnect(
 
   return {
     description:
-      'Connects the coding service with a pasted key, so nixie can start and follow sessions there. At the address that is connected already, it replaces the key, the machines and the agent, and keeps the sessions.',
+      'Connects a coding service so you can start and follow sessions. Reconnecting to the same address replaces the key, machines and agent and keeps the sessions. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.',
     input: connectInput,
     output: connectOutput,
     refusal: connectRefusal,

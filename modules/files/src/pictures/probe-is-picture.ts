@@ -1,9 +1,13 @@
 import { isPicture } from '../life/is-picture.ts';
 import { MAX_PIXELS } from './constants.ts';
 
-// Whether the bytes are a picture of the type: they start as one, and they decode. A picture past the
-// pixels that nixie decodes is taken at its header.
-export async function probeIsPicture(mediaType: string, bytes: Uint8Array): Promise<boolean> {
+// Checks a picture's type and decodes it. A large picture passes on its header when pixels are
+// optional.
+export async function probeIsPicture(
+  mediaType: string,
+  bytes: Uint8Array,
+  pixels: 'optional' | 'required' = 'optional',
+): Promise<boolean> {
   if (!isPicture(mediaType, bytes)) {
     return false;
   }
@@ -13,9 +17,11 @@ export async function probeIsPicture(mediaType: string, bytes: Uint8Array): Prom
 
     const size = await image.metadata();
 
-    if (size.width * size.height <= MAX_PIXELS) {
-      await image.resize(1, 1).png().bytes();
+    if (size.width * size.height > MAX_PIXELS) {
+      return pixels === 'optional';
     }
+
+    await image.resize(1, 1).png().bytes();
 
     return true;
   } catch {

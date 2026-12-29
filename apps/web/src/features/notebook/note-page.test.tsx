@@ -400,42 +400,57 @@ test('it says that a note is retired, its tags, and when nixie last read it', as
   ]);
 });
 
-test('it reads the checked items of a checklist once you ask for them', async () => {
-  const user = userEvent.setup();
-  const stub = setupTest();
+test.each([false, true])(
+  'it reads checked items when asked with isPrivate=%p',
+  async (isPrivate) => {
+    const user = userEvent.setup();
+    const stub = setupTest();
 
-  stub.updateValue(
-    'notebook.read',
-    buildMockReadNote({ isChecklist: true, checkedCount: 1, body: '- [ ] 2. Sand the frame' }),
-  );
+    stub.updateValue(
+      'notebook.read',
+      buildMockReadNote({
+        isPrivate,
+        isChecklist: true,
+        checkedCount: 1,
+        body: '- [ ] 2. Sand the frame',
+      }),
+    );
 
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
+    const rendered = renderWithRouter(
+      <NotePage
+        linkedRecords={[]}
+        noteID="note-1"
+        onShowPrivate={() => {}}
+        search={isPrivate ? { private: true } : {}}
+      />,
+      { nixie: stub.nixie },
+    );
 
-  const show = await rendered.findByRole('checkbox', { name: 'Show checked' });
+    const show = await rendered.findByRole('checkbox', { name: 'Show checked' });
 
-  stub.updateValue(
-    'notebook.read',
-    buildMockReadNote({
-      isChecklist: true,
-      checkedCount: 1,
-      body: '- [x] 1. Cut the wood\n- [ ] 2. Sand the frame',
-    }),
-  );
+    stub.updateValue(
+      'notebook.read',
+      buildMockReadNote({
+        isPrivate,
+        isChecklist: true,
+        checkedCount: 1,
+        body: '- [x] 1. Cut the wood\n- [ ] 2. Sand the frame',
+      }),
+    );
 
-  await user.click(show);
+    await user.click(show);
 
-  await expect(rendered.findByText(/Cut the wood/u)).resolves.toBeVisible();
+    await expect(rendered.findByText(/Cut the wood/u)).resolves.toBeVisible();
 
-  expect(stub.calls.findLast((call) => call.operation === 'notebook.read')?.input).toStrictEqual({
-    noteID: 'note-1',
-    version: 1,
-    part: 'all',
-    includeChecked: true,
-  });
-});
+    expect(stub.calls.findLast((call) => call.operation === 'notebook.read')?.input).toStrictEqual({
+      noteID: 'note-1',
+      version: 1,
+      part: 'all',
+      includeChecked: true,
+      ...(isPrivate ? { showPrivate: true } : {}),
+    });
+  },
+);
 
 test('it says only that a private note is private until you turn on "Show private"', async () => {
   const user = userEvent.setup();
@@ -508,27 +523,19 @@ test('it forgets a private note you have not opened, with no title and no count'
   });
 });
 
-test('it keeps the text and the history of a private note closed until you press Open', async () => {
-  const user = userEvent.setup();
+test('it shows the text, changes and history once you choose to see a private note', async () => {
   const stub = setupTest();
 
-  stub.updateValue(
-    'notebook.read',
-    buildMockReadNote({
+  stub.updateValueByInput('notebook.read', (input) => {
+    const isPrevious = pickField(input, 'version') === 1;
+
+    return buildMockReadNote({
       isPrivate: true,
-      version: 2,
+      version: isPrevious ? 1 : 2,
       newestVersion: 2,
       versionCount: 2,
-      body: null,
-    }),
-  );
-
-  stub.updateValue('notebook.open-private', {
-    kind: 'opened',
-    body: 'It is under the red pot.',
-    openItems: null,
-    previousBody: 'It is under the blue pot.',
-    openedBeforeAtMs: null,
+      body: isPrevious ? 'It is under the blue pot.' : 'It is under the red pot.',
+    });
   });
 
   const rendered = renderWithRouter(
@@ -541,30 +548,22 @@ test('it keeps the text and the history of a private note closed until you press
     { nixie: stub.nixie },
   );
 
-  const open = await rendered.findByRole('button', { name: 'Open' });
-
-  const before = {
-    text: rendered.queryByText(/under the/u),
-    history: rendered.queryByRole('region', { name: 'History' }),
-    operations: stub.calls.map((call) => call.operation).filter((name) => name !== 'kernel.actors'),
-  };
-
-  await user.click(open);
+  await rendered.findByText('It is under the red pot.');
 
   const changes = await rendered.findByRole('region', { name: 'Changes since the version before' });
 
   await rendered.findByRole('link', { name: 'Version 1' });
 
   expect({
-    before,
+    open: rendered.queryByRole('button', { name: 'Open' }),
     removed: within(changes).getByRole('deletion').textContent,
     added: within(changes).getByRole('insertion').textContent,
-    opened: stub.calls.find((call) => call.operation === 'notebook.open-private')?.input,
+    opened: stub.calls.find((call) => call.operation === 'notebook.read')?.input,
   }).toStrictEqual({
-    before: { text: null, history: null, operations: ['notebook.read'] },
+    open: null,
     removed: 'blue',
     added: 'red',
-    opened: { noteID: 'note-1', version: 2 },
+    opened: { noteID: 'note-1', part: 'all', showPrivate: true },
   });
 });
 

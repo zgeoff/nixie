@@ -10,6 +10,7 @@ import type { ActDeps } from './types.ts';
 
 export interface FindRequest {
   readonly key: OnceKey;
+  readonly acceptsMarkedOutput?: boolean;
 
   // The actor that looks, when no reach says that it may, as once the operation has gone. Only the
   // one who asked for the action then hears of it. null when the reach allows it.
@@ -28,7 +29,12 @@ export async function readFoundAction(
   const key = request.key;
 
   const ran = await runUnderKey(flights, key, signal, async () => {
-    const replay = await deps.context.read((ktx) => readOnceReplay(deps, ktx, key, null));
+    const replay = await deps.context.read((ktx) =>
+      readOnceReplay(deps, ktx, key, {
+        inputDigest: null,
+        acceptsMarkedOutput: request.acceptsMarkedOutput === true,
+      }),
+    );
 
     // A key that never acted reads as unreachable inside the wait, and as null to the caller.
     return match(replay)

@@ -3,8 +3,10 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { buildSubjectsService } from '../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import type { ActionResult } from '../types.ts';
+import { ACTION_SECRET_HELD } from './constants.ts';
 
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
@@ -15,7 +17,7 @@ async function setupTest() {
 
   const pair = kit.operation({
     description: 'Pairs a watering timer and returns its token.',
-    input: z.object({ code: z.string(), timer: z.string() }),
+    input: z.object({ code: z.string().length(4), timer: z.string() }),
     output: z.object({ token: z.string(), timer: z.string() }),
     secret: { input: ['code'], output: ['token'] },
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
@@ -48,12 +50,18 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [garden],
+    services: [buildSubjectsService('bench', ['session'])],
     scrubText: (text) => text.replaceAll('hose-key-77', '[cut]'),
     policy: (_wired, input) => {
-      if (input.operation === 'garden.pair' && JSON.stringify(input.input).includes('held')) {
+      if (
+        input.operation === 'garden.pair' &&
+        input.check.kind === 'new' &&
+        JSON.stringify(input.input).includes('held')
+      ) {
         return Promise.resolve({
           kind: 'ask',
           reason: { text: 'ask before pairing', credits: [] },
+          expiresAtMs: 5000,
         });
       }
 
@@ -61,10 +69,13 @@ async function setupTest() {
     },
   });
 
+  const atBench = () =>
+    testHost.capability(undefined, { cause: [{ type: 'bench.session', id: 'watering' }] });
+
   return {
     ...testHost,
-    pair: (code: string, timer: string) =>
-      testHost.capability().act('garden.pair', { code, timer }),
+    pair: (code: string, timer: string) => atBench().act('garden.pair', { code, timer }),
+    withdraw: (proposalID: string) => atBench().act('kernel.withdraw', { proposalID }),
     stamp: () => testHost.capability().act('garden.stamp', {}),
     note: (text: string) => testHost.capability().act('garden.note', { text }),
     pairOnce: (code: string, timer: string) =>
@@ -159,20 +170,162 @@ test('it keeps only the routine mark of a routine kernel.questions read', async 
   });
 });
 
-test('it refuses to hold an operation with secret input for an answer, and raises no question', async () => {
+test('it passes the original short secret to the approved action after restarting and erases its held copy', async () => {
   const ctx = await setupTest();
-  const result = await ctx.pair('4417', 'held');
-  const listed = await ctx.listQuestions();
+  const asked = await ctx.pair('4417', 'held');
 
-  expect({ result, listed }).toStrictEqual({
-    result: {
-      kind: 'failed',
-      actionID: expect.any(String),
-      reason:
-        'garden.pair takes secret input that nixie does not keep, so it cannot wait for an answer',
+  invariant(asked.kind === 'asked', 'the policy asks before pairing');
+
+  const restarted = await ctx.restart();
+
+  const owner = restarted.capability();
+
+  const listed = await owner.act('kernel.questions', { questionID: asked.questionID });
+
+  const question = listed.kind === 'done' ? listed.value[0] : undefined;
+
+  invariant(question?.description.kind === 'drawn', 'the held secret lets the card draw');
+
+  const input = {
+    questionID: asked.questionID,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  };
+
+  const approved = await owner.act('kernel.answer', input, { once: 'approval' });
+  const replayed = await owner.act('kernel.answer', input, { once: 'approval' });
+
+  invariant(approved.kind === 'done', 'the approval runs');
+
+  const payloads = await restarted.readActionPayloads(approved.actionID);
+
+  const settled = payloads.settled?.kind === 'present' ? payloads.settled.payload : null;
+
+  expect({
+    answer: approved.value,
+    replayed,
+    storedSecret: JSON.stringify(settled).includes('token-4417'),
+    storedMarker: JSON.stringify(settled).includes('nixie-keeps-no-copy'),
+    held: await restarted.readKindPayloads(ACTION_SECRET_HELD),
+  }).toStrictEqual({
+    answer: {
+      kind: 'answered',
+      result: {
+        kind: 'done',
+        actionID: asked.actionID,
+        value: { token: 'token-4417', timer: 'held' },
+        sources: [],
+      },
     },
-    listed: { kind: 'done', actionID: expect.any(String), value: [], sources: [] },
+    replayed: {
+      kind: 'failed',
+      actionID: approved.actionID,
+      reason: 'this ran, and nixie keeps no copy of its secret result',
+    },
+    storedSecret: false,
+    storedMarker: true,
+    held: [{ kind: 'erased', why: 'dropped', erasedAtMs: 0 }],
   });
+});
+
+test('it holds the secret only in the marked event while it waits for an answer', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.pair('4417', 'held');
+
+  invariant(asked.kind === 'asked', 'the policy asks before pairing');
+
+  const owner = ctx.capability();
+
+  const record = await owner.act('kernel.result', { actionID: asked.actionID });
+  const activity = await owner.act('kernel.activity', { actionID: asked.actionID });
+  const events = await ctx.readOpenedLog();
+
+  const held = events.find((event) => event.envelope.kind === ACTION_SECRET_HELD);
+
+  expect({
+    held: held?.envelope.clear,
+    fields: held?.texts,
+    otherEventsDiscloseIt: events.some(
+      (event) => event !== held && JSON.stringify(event).includes('4417'),
+    ),
+    recordDisclosesIt: JSON.stringify(record).includes('4417'),
+    activityDisclosesIt: JSON.stringify(activity).includes('4417'),
+  }).toStrictEqual({
+    held: { secret: true },
+    fields: ['{"code":"4417"}'],
+    otherEventsDiscloseIt: false,
+    recordDisclosesIt: false,
+    activityDisclosesIt: false,
+  });
+});
+
+test('it keeps held input when the owner puts the question off', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.pair('4417', 'held');
+
+  invariant(asked.kind === 'asked', 'the policy asks before pairing');
+
+  const later = await ctx.capability().act('kernel.answer', {
+    questionID: asked.questionID,
+    choice: 'later',
+    laterUntilMs: 20_000,
+    seenDescriptionVersion: null,
+  });
+
+  invariant(later.kind === 'done' && later.value.kind === 'later', 'the owner puts it off');
+
+  const held = await ctx.readKindPayloads(ACTION_SECRET_HELD);
+
+  expect(held).toStrictEqual([{ kind: 'present', payload: { code: '4417' } }]);
+});
+
+test('it erases held input when the owner rejects the question', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.pair('4417', 'held');
+
+  invariant(asked.kind === 'asked', 'the policy asks before pairing');
+
+  const rejected = await ctx.capability().act('kernel.answer', {
+    questionID: asked.questionID,
+    choice: 'reject',
+    seenDescriptionVersion: null,
+  });
+
+  invariant(rejected.kind === 'done', 'the owner rejects the question');
+
+  const held = await ctx.readKindPayloads(ACTION_SECRET_HELD);
+
+  expect(held).toStrictEqual([{ kind: 'erased', why: 'dropped', erasedAtMs: 0 }]);
+});
+
+test('it erases held input when the question expires', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.pair('4417', 'held');
+
+  invariant(asked.kind === 'asked', 'the policy asks before pairing');
+
+  ctx.clock.advance(5001);
+
+  await ctx.runWorker('kernel.due');
+
+  const held = await ctx.readKindPayloads(ACTION_SECRET_HELD);
+
+  expect(held).toStrictEqual([{ kind: 'erased', why: 'dropped', erasedAtMs: 5001 }]);
+});
+
+test('it erases held input when the asker withdraws the question', async () => {
+  const ctx = await setupTest();
+  const asked = await ctx.pair('4417', 'held');
+
+  invariant(asked.kind === 'asked', 'the policy asks before pairing');
+
+  const withdrawn = await ctx.withdraw(asked.shortID);
+
+  invariant(withdrawn.kind === 'done', 'the asker can withdraw the question');
+
+  const held = await ctx.readKindPayloads(ACTION_SECRET_HELD);
+
+  expect(held).toStrictEqual([{ kind: 'erased', why: 'dropped', erasedAtMs: 0 }]);
 });
 
 test('it reads again for a repeat under its key of an operation that keeps no result', async () => {

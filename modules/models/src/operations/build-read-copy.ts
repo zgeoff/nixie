@@ -1,28 +1,37 @@
-import { done, refuse } from '@heynixie/kernel';
+import type { Files, StagedFile } from '@heynixie/files';
+import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { READS_MODELS } from '../constants.ts';
+import type { CopyPorts } from '../copies/create-copy-ports.ts';
 import { readCopyKey } from '../copies/read-copy-key.ts';
 import type { ModelsScope } from '../types.ts';
 
 const readCopyInput = z.strictObject({
-  requestID: z.string().describe("The request's ID, as models.read-copies gives it."),
+  requestID: z.string().describe("The request's ID, as models_read_copies gives it."),
 });
 
-const readCopyOutput = z.strictObject({ bytes: z.int() });
+const readCopyOutput = z.strictObject({ bytes: z.int(), fileID: field.file() });
 const readCopyRefusal = z.strictObject({ kind: z.enum(['no-copy', 'damaged']) });
 
-// Decides whether whoever asks may have the copy. The web route then sends its bytes, so no record of
-// the action holds them.
-export function buildReadCopy(): Operation<
+type Prepared =
+  | { readonly kind: 'staged'; readonly staged: StagedFile }
+  | { readonly kind: 'no-copy' | 'damaged' };
+
+export function buildReadCopy(
+  copies: Pick<CopyPorts, 'readCopyBody'> | null,
+  files: Pick<Files, 'stage' | 'save'>,
+): Operation<
   ModelsScope,
   z.infer<typeof readCopyInput>,
   z.infer<typeof readCopyOutput>,
-  z.infer<typeof readCopyRefusal>
+  z.infer<typeof readCopyRefusal>,
+  Prepared
 > {
   return {
-    description: 'Opens the copy of a model request, whose bytes the page then downloads.',
+    description:
+      'Opens a kept model request as a JSON file and returns its file ID and size. Use it to inspect what nixie sent to a model. Use models_read_copies to find the request ID.',
     input: readCopyInput,
     output: readCopyOutput,
     refusal: readCopyRefusal,
@@ -31,22 +40,38 @@ export function buildReadCopy(): Operation<
         .with('no-copy', () => 'nixie has no copy of that request.')
         .with('damaged', () => "nixie can't open its record of that copy.")
         .exhaustive(),
-    impact: () => READS_MODELS,
+    impact: () => ({ ...READS_MODELS, changesData: true, undoable: true }),
     describe: () => ({ sentence: 'Open the copy of a model request', fields: [] }),
-    apply: async (tx, input) => {
+    prepare: async (input, context): Promise<Prepared> => {
+      const copy = await copies?.readCopyBody(input.requestID, {
+        read: (work) => context.read((tx) => work(tx.wired)),
+      });
+
+      if (copy?.kind !== 'read') {
+        return { kind: copy?.kind === 'damaged' ? 'damaged' : 'no-copy' };
+      }
+
+      const staged = await files.stage({ ...copy.file, bytes: copy.bytes }, context);
+
+      return { kind: 'staged', staged };
+    },
+    apply: async (tx, input, prepared) => {
+      if (prepared.kind !== 'staged') {
+        return refuse({ kind: prepared.kind });
+      }
+
       const read = await readCopyKey(tx, input.requestID);
 
       if (read === null || read === 'damaged') {
         return refuse({ kind: read === null ? ('no-copy' as const) : ('damaged' as const) });
       }
 
-      const row = await tx.db
-        .selectFrom('models_copies')
-        .select('bytes')
-        .where('request_id', '=', input.requestID)
-        .executeTakeFirstOrThrow();
+      const file = await files.save(tx.wired, prepared.staged, {
+        madeWith: { type: 'kernel.action', id: tx.action.id },
+        isListed: false,
+      });
 
-      return done({ bytes: row.bytes ?? 0 });
+      return done({ bytes: file.bytes, fileID: file.id });
     },
   };
 }

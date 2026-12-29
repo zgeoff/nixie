@@ -13,6 +13,8 @@ function setupTest() {
     // What nixie holds once it stored this recovery copy.
     updateHeldCopy: (recoveryCopy: string) => {
       stub.updateValue('vault.read-lock', {
+        isSetUp: true,
+        locked: 0,
         lock: {
           salt: 'c2FsdA',
           publicKey: 'public-key',

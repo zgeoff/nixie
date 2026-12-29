@@ -6,14 +6,7 @@ import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts, ReadLegacyOwner } from './attach-key.ts';
 import { findAudioInfo } from './audio/find-audio-info.ts';
 import { isAudioReadableType } from './audio/is-audio-readable-type.ts';
-import {
-  BYTES_SUBJECT_TYPE,
-  FILES_SERVICE,
-  FILE_KINDS,
-  FILE_SUBJECT_TYPE,
-  PICTURE_LONG_EDGE,
-  STORED_PICTURE_MAX_BYTES,
-} from './constants.ts';
+import { BYTES_SUBJECT_TYPE, FILES_SERVICE, FILE_KINDS, FILE_SUBJECT_TYPE } from './constants.ts';
 import { collectFileFields } from './fields/collect-file-fields.ts';
 import { makeCheckInputFiles } from './fields/make-check-input-files.ts';
 import { pickInfo } from './fields/pick-info.ts';
@@ -33,17 +26,13 @@ import type { ExpectedUpload } from './operations/build-upload-file.ts';
 import { encodeThumbnail } from './pictures/encode-thumbnail.ts';
 import { fitPicture } from './pictures/fit-picture.ts';
 import { probeIsPicture } from './pictures/probe-is-picture.ts';
-import { readFittingUpload } from './pictures/read-fitting-upload.ts';
 import { FILES_MIGRATIONS } from './schema/files-migrations.ts';
 import { FILES_PROJECTION } from './state/files-projection.ts';
 import { findOwningThread } from './state/find-owning-thread.ts';
-import type { OpenRules } from './state/probe-can-open.ts';
-import { readOpenFile } from './state/read-open-file.ts';
 import { readPrivateFiles } from './state/read-private-files.ts';
 import { readSavedFile } from './state/read-saved-file.ts';
 import type { DamagedRecord, SavedFile } from './state/read-saved-file.ts';
 import type {
-  FileAsker,
   FileInfo,
   FileRead,
   FileStorage,
@@ -57,7 +46,9 @@ import type {
   UploadRule,
 } from './types.ts';
 
-export interface FilesOptions extends OpenRules {
+export interface FilesOptions {
+  readonly threadType: string;
+
   // null keeps no file: staging one throws, no client uploads one, and none is ever read.
   readonly storage: FileStorage | null;
 
@@ -66,9 +57,6 @@ export interface FilesOptions extends OpenRules {
 
   // Cuts every secret nixie knows out of the bytes of a file that a feature stages.
   readonly scrubBytes: (bytes: Uint8Array) => Uint8Array;
-
-  // What an uploaded picture is shrunk to. 1568 pixels on the longer side and 5 MiB, when left out.
-  readonly picture?: { readonly longEdge: number; readonly maxBytes: number };
 }
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- an interface has no index signature, so it fails the operation map
@@ -114,7 +102,7 @@ const CLEAN_UP_EVERY_MS = 10 * 60 * 1000;
 const CLEAN_UP_BACK_OFF_MS = 10_000;
 
 // The files service: it seals each file under a key of its own, notes it before its bytes are
-// stored, opens it only to whom it belongs, and removes what was forgotten or never saved.
+// stored, and removes what was forgotten or never saved.
 export function createFilesService(options: FilesOptions): FilesService {
   const storage = options.storage;
   const heldFiles = createHeldFiles();
@@ -129,14 +117,6 @@ export function createFilesService(options: FilesOptions): FilesService {
   };
 
   const uploads = storage === null ? [] : options.uploads;
-
-  const uploadLimits = {
-    uploads,
-    picture: options.picture ?? {
-      longEdge: PICTURE_LONG_EDGE,
-      maxBytes: STORED_PICTURE_MAX_BYTES,
-    },
-  };
 
   // The staged files whose bytes are being put. Each joins as a write transaction commits, and the
   // clean-up drops a file only in a write transaction that finds it absent, so a put never outlives
@@ -247,20 +227,6 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   const readSaved = kit.readPort(readSavedFile);
 
-  // The user, or the thread the file was made in or given to. A feature asks for whoever it works
-  // for, never in its own name.
-  const readForAsker = kit.readPort((tx, fileID: string, asker: FileAsker) =>
-    readOpenFile(tx, options, fileID, { kind: 'action', action: asker.action }),
-  );
-
-  const readForThread = kit.readPort((tx, threadID: string, fileID: string) =>
-    readOpenFile(tx, options, fileID, { kind: 'thread', threadID }),
-  );
-
-  const readForFeature = kit.readPort((tx, feature: string, fileID: string) =>
-    readOpenFile(tx, options, fileID, { kind: 'feature', name: feature }),
-  );
-
   // Opens the bytes of a file and turns them into what was asked for. The file may be forgotten at any
   // point of that, so it is looked up again at the end, whatever came of it.
   const readContents = async <T>(
@@ -364,27 +330,27 @@ export function createFilesService(options: FilesOptions): FilesService {
     readInfo: async (from, fileID) => {
       const saved =
         'wired' in from
-          ? await readForAsker(from.wired, fileID, from)
-          : await from.read((tx) => readForAsker(tx.wired, fileID, from));
+          ? await readSaved(from.wired, fileID)
+          : await from.read((tx) => readSaved(tx.wired, fileID));
 
       return pickInfo(saved);
     },
     readBytes: async (context, fileID) => {
-      const saved = await context.read((tx) => readForAsker(tx.wired, fileID, context));
+      const saved = await context.read((tx) => readSaved(tx.wired, fileID));
 
       return readContents(saved, toFileRead);
     },
     readOwn: async (context, feature, fileID) => {
-      const saved = await context.read((tx) => readForFeature(tx.wired, feature, fileID));
+      const saved = await context.read((tx) => readSaved(tx.wired, fileID, feature));
 
       return readContents(saved, toFileRead);
     },
   };
 
-  const checkInputFiles = makeCheckInputFiles({ heldFiles, readForAsker, readSaved });
+  const checkInputFiles = makeCheckInputFiles({ heldFiles, readSaved });
 
   const giveFiles = kit.port(async (tx, request: GivenFiles) => {
-    const refused = await writeGiven(tx, heldFiles, options, request);
+    const refused = await writeGiven(tx, heldFiles, uploads, request);
 
     // Nothing was given, even when an earlier file of the same message was.
     return refused === null ? null : declined<GiveRefusal | null>(refused);
@@ -392,30 +358,23 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   const readThreadFile: ThreadFiles = {
     subjectType: FILE_SUBJECT_TYPE,
-    readInfo: async (threadID, fileID, wired) => {
+    readInfo: async (_threadID, fileID, wired) => {
       const saved =
         wired === undefined
-          ? await readContext().read((tx) => readForThread(tx.wired, threadID, fileID))
-          : await readForThread(wired, threadID, fileID);
+          ? await readContext().read((tx) => readSaved(tx.wired, fileID))
+          : await readSaved(wired, fileID);
 
       return pickInfo(saved);
     },
-    readBytes: async (threadID, fileID) => {
-      const saved = await readContext().read((tx) => readForThread(tx.wired, threadID, fileID));
+    readBytes: async (_threadID, fileID) => {
+      const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
 
       return readContents(saved, toFileRead);
     },
-    readPicture: async (threadID, fileID, fit) => {
-      const saved = await readContext().read((tx) => readForThread(tx.wired, threadID, fileID));
+    readPicture: async (_threadID, fileID, fit) => {
+      const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
 
-      return readContents(saved, async (file, bytes) => {
-        const asStored =
-          saved?.kind === 'saved' && saved.isUpload
-            ? await readFittingUpload(bytes, file.mediaType, fit)
-            : null;
-
-        return asStored ?? fitPicture(bytes, fit);
-      });
+      return readContents(saved, (_file, bytes) => fitPicture(bytes, fit));
     },
   };
 
@@ -429,7 +388,7 @@ export function createFilesService(options: FilesOptions): FilesService {
       }
 
       // Before the bytes are marked as coming, so a refusal leaves the clean-up a file to drop.
-      const fitted = await fitUpload(held, upload.bytes, uploadLimits);
+      const fitted = await fitUpload(held, upload.bytes, uploads);
 
       const isStarted = await readContext().write((tx) =>
         writeUploadStart(tx.wired, fileID, held, fitted.kind === 'fitted'),
@@ -479,11 +438,11 @@ export function createFilesService(options: FilesOptions): FilesService {
     // Holds each field.file() of any input to its types and size, and to what the asker may open.
     checkInput: checkInputFiles,
     owner: kit.feature({
-      about: 'look again at a picture, or closer at one part of it.',
+      about: 'Find and open saved files. Look at a picture or enlarge part of it.',
       operations: {
         'files.upload': kit.operation(buildUploadFile({ uploads, expect: expectUpload })),
-        'files.open': kit.operation(buildOpenFile(options)),
-        'files.look': kit.operation(buildLookAtFile(options)),
+        'files.open': kit.operation(buildOpenFile()),
+        'files.look': kit.operation(buildLookAtFile()),
         'files.list': kit.operation(buildListFiles()),
       },
       projections: [kit.projection(FILES_PROJECTION)],

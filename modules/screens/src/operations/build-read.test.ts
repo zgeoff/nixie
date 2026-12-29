@@ -54,3 +54,28 @@ test('it refuses a region that the layout does not have, and names the ones it h
     refusal: { kind: 'no-region', regions: ['main'] },
   });
 });
+
+test('it switches a named screen from a conversation', async () => {
+  const ctx = await setupTest();
+
+  const screenID = ctx.deskTab.screenID;
+
+  await ctx.conversation.run('screens.switch', { screenID, isOn: false });
+
+  const screens = await ctx.conversation.run('screens.list');
+
+  expect(screens).toContainEqual(expect.objectContaining({ screenID, isOn: false }));
+});
+
+test('it keeps a wall screen from switching another screen', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openTab('ses-hall');
+
+  const result = await ctx.hall.act('screens.switch', {
+    screenID: ctx.deskTab.screenID,
+    isOn: false,
+  });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'no-screen' } });
+});

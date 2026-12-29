@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { buildSubjectsService } from '../../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
 import type { PolicyInput, Ruling } from '../../types.ts';
 import { buildTestGarden } from '../test-utils/build-test-garden.ts';
@@ -16,9 +17,24 @@ async function setupTest() {
     return Promise.resolve({ kind, reason: { text: `ruled on ${input.operation}`, credits: [] } });
   };
 
-  const host = await startTestHost({ features: [garden], policy, startMs: 1_000_000 });
+  const assistant = { id: 'helper', label: 'Garden helper' };
 
-  return { judged, capability: host.capability() };
+  const host = await startTestHost({
+    features: [garden],
+    services: [buildSubjectsService('bench', ['session'])],
+    actors: [{ id: 'owner', label: 'Owner' }, assistant],
+    policy,
+    startMs: 1_000_000,
+  });
+
+  return {
+    judged,
+    capability: host.capability(),
+    inSession: (id: string) =>
+      host.host.capability(assistant, ['garden.plant', 'kernel.questions'], {
+        cause: [{ type: 'bench.session', id }],
+      }),
+  };
 }
 
 test('#kernel.questions lists the question an asked action raised', async () => {
@@ -86,4 +102,76 @@ test('#kernel.questions is judged by the policy like any other operation', async
     ['kernel.questions', 'new'],
     ['kernel.questions', 'new'],
   ]);
+});
+
+test('#proposals_list shows waiting cards from every asker with their tool and time seen', async () => {
+  const ctx = await setupTest();
+  const ownerCard = await ctx.capability.act('garden.plant', { name: 'herbs' });
+  const otherCard = await ctx.inSession('pots').act('garden.plant', { name: 'sorrel' });
+  const closed = await ctx.inSession('seeds').act('garden.plant', { name: 'beets' });
+
+  invariant(
+    ownerCard.kind === 'asked' && otherCard.kind === 'asked' && closed.kind === 'asked',
+    'all three actions require a question',
+  );
+
+  await ctx.capability.act('kernel.mark-seen', { questionID: otherCard.questionID });
+
+  await ctx.capability.act('kernel.answer', {
+    questionID: closed.questionID,
+    choice: 'reject',
+    seenDescriptionVersion: null,
+  });
+
+  const found = await ctx.inSession('garden').act('kernel.questions', {});
+  const client = await ctx.capability.act('kernel.questions', {});
+
+  invariant(found.kind === 'done' && client.kind === 'done', 'the two views return cards');
+
+  expect({
+    tool: found.value.map((card) => ({
+      shortID: card.shortID,
+      tool: card.tool,
+      actorID: card.actorID,
+      seenAtMs: card.seenAtMs,
+    })),
+    client: client.value.map((card) => ({
+      shortID: card.shortID,
+      state: card.state.kind,
+      tool: card.tool,
+    })),
+  }).toStrictEqual({
+    tool: [
+      { shortID: ownerCard.shortID, tool: 'garden_plant', actorID: 'owner', seenAtMs: null },
+      { shortID: otherCard.shortID, tool: 'garden_plant', actorID: 'helper', seenAtMs: 1_000_000 },
+    ],
+    client: [
+      { shortID: ownerCard.shortID, state: 'open', tool: undefined },
+      { shortID: otherCard.shortID, state: 'open', tool: undefined },
+      { shortID: closed.shortID, state: 'answered', tool: undefined },
+    ],
+  });
+});
+
+test('#proposals_list finds the cards the caller can withdraw by actor and cause', async () => {
+  const ctx = await setupTest();
+
+  const caller = ctx.inSession('pots');
+
+  const own = await caller.act('garden.plant', { name: 'thyme' });
+
+  await ctx.inSession('seeds').act('garden.plant', { name: 'basil' });
+  await ctx.capability.act('garden.plant', { name: 'mint' });
+
+  invariant(own.kind === 'asked', 'the assistant has a waiting card');
+
+  const listed = await caller.act('kernel.questions', { by: 'me', tool: 'garden_plant' });
+  const missing = await caller.act('kernel.questions', { tool: 'garden_water' });
+
+  invariant(listed.kind === 'done' && missing.kind === 'done', 'the filters return cards');
+
+  expect({
+    mine: listed.value.map((proposal) => proposal.shortID),
+    missing: missing.value,
+  }).toStrictEqual({ mine: [own.shortID], missing: [] });
 });

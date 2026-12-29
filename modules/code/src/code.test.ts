@@ -44,10 +44,8 @@ async function setupTest(image: string | null = 'code-test') {
   const createParts = () => {
     const service = files.create({
       storage: outside.storage,
-      userID: user.id,
       threadType: 'threads.thread',
       scrubBytes: (bytes) => bytes,
-      opensUploads: (threadID) => threadID === 'conversation',
       uploads: [{ types: ['image/png'], maxBytes: 1_000_000 }],
     });
 

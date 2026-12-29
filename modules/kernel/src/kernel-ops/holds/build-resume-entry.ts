@@ -2,6 +2,7 @@ import { EVERYTHING, HOLD_KINDS, PAUSED_REASON, RESTORED_REASON } from '../../ho
 import { writeHold } from '../../holds/write-hold.ts';
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
+import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { HOLD_IMPACT } from './constants.ts';
 import { describeUnknownSubject, readSubjectRefusal } from './read-subject-refusal.ts';
@@ -13,6 +14,7 @@ const DESCRIPTION = [
 
 export function buildResumeEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.resume'] = {
+    toolName: KERNEL_TOOL_NAMES['kernel.resume'],
     description: DESCRIPTION,
     input: KERNEL_OP_SCHEMAS.onlyRequest,
     output: KERNEL_OP_SCHEMAS.nothing,

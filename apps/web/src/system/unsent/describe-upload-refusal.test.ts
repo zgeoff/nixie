@@ -5,11 +5,11 @@ test.each([
   { result: { kind: 'too-big', sentence: 'The disk is full.' }, expected: 'The disk is full.' },
   {
     result: { kind: 'not-what-it-said' },
-    expected: 'A file is not of the type its name says.',
+    expected: 'A file arrived with a different size or type than expected.',
   },
   {
     result: { kind: 'unreadable' },
-    expected: 'A file does not open as a picture or a recording.',
+    expected: 'A picture could not be opened.',
   },
   { result: { kind: 'too-big' }, expected: 'A file is too big.' },
   { result: { kind: 'too-long' }, expected: 'A recording is too long.' },

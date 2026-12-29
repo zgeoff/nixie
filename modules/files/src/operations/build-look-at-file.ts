@@ -2,8 +2,7 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { FILE_SUBJECT_TYPE, READS_FILES } from '../constants.ts';
-import type { OpenRules } from '../state/probe-can-open.ts';
-import { readOpenFile } from '../state/read-open-file.ts';
+import { readSavedFile } from '../state/read-saved-file.ts';
 import type { FilesScope } from '../types.ts';
 import { describeFileRefusal, fileRefusal } from './file-refusal.ts';
 
@@ -41,7 +40,7 @@ type LookOperation = Operation<
 >;
 
 // Names the picture and the part. Whoever shows the result makes the copy, so nothing here holds bytes.
-export function buildLookAtFile(openRules: OpenRules): LookOperation {
+export function buildLookAtFile(): LookOperation {
   return {
     description:
       'Opens a picture. A direct call can enlarge a region to show small details. In a script, use await nixie.scripts.show({ file: result.picture.file }) to see the whole picture.',
@@ -58,10 +57,7 @@ export function buildLookAtFile(openRules: OpenRules): LookOperation {
       fields: [{ label: 'Picture', file: { type: FILE_SUBJECT_TYPE, id: input.fileID } }],
     }),
     apply: async (tx, input) => {
-      const saved = await readOpenFile(tx, openRules, input.fileID, {
-        kind: 'action',
-        action: tx.action,
-      });
+      const saved = await readSavedFile(tx, input.fileID);
 
       if (saved?.kind !== 'saved') {
         return refuse({ kind: saved === null ? ('no-file' as const) : ('damaged' as const) });

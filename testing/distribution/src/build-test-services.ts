@@ -60,9 +60,7 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
 
   const filing = files.create({
     storage: outside.storage,
-    userID: options.owner.id,
     threadType: 'threads.thread',
-    opensUploads: (threadID) => threadID === options.threadID,
     scrubBytes: secretsService.scrubBytes,
     uploads: [{ types: ['image/png', 'image/jpeg', 'text/plain'], maxBytes: 25 * 1024 * 1024 }],
   });

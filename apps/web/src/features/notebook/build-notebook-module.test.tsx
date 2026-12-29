@@ -42,10 +42,14 @@ test('it shows a private note once you turn the switch on, and drops it once the
 
   const show = await rendered.findByRole('button', { name: 'Show private' });
 
-  ctx.updateValue('notebook.read', buildMockReadNote({ isPrivate: true, body: null }));
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({ isPrivate: true, body: 'Beside the gate.' }),
+  );
 
   await user.click(show);
   await rendered.findByRole('heading', { name: 'Spare key' });
+  await rendered.findByText('Beside the gate.');
 
   const href = ctx.router.state.location.href;
 
@@ -57,9 +61,14 @@ test('it shows a private note once you turn the switch on, and drops it once the
 
   await rendered.findByRole('heading', { name: 'This note is private' });
 
-  expect({ href, title: rendered.queryByText('Spare key') }).toStrictEqual({
+  expect({
+    href,
+    title: rendered.queryByText('Spare key'),
+    body: rendered.queryByText('Beside the gate.'),
+  }).toStrictEqual({
     href: '/notebook/note-1?private=true',
     title: null,
+    body: null,
   });
 });
 

@@ -1,5 +1,6 @@
 import { buildActionOrigin } from '../act/build-action-origin.ts';
 import { buildInputDigest } from '../act/build-input-digest.ts';
+import { buildStoredFields } from '../act/build-stored-fields.ts';
 import type { KernelActions } from '../act/create-actions.ts';
 import { parseActInput } from '../act/parse-act-input.ts';
 import { readStoppedCause } from '../act/read-stopped-cause.ts';
@@ -8,7 +9,7 @@ import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
-import type { ActOptions, Actor, Listing, UntypedCapability } from '../types.ts';
+import type { ActOptions, ActionResult, Actor, Listing, UntypedCapability } from '../types.ts';
 import { buildListing, isEntryResultKept } from './build-listing.ts';
 import { buildToolName } from './build-tool-name.ts';
 import { buildUnknownCauseIssue } from './build-unknown-cause-issue.ts';
@@ -31,6 +32,7 @@ export interface CapabilityGrant {
   // The stretch of work the capability lasts for. What the user rejects in it is not asked again.
   readonly run: SubjectRef | null;
   readonly inspection: boolean;
+  readonly marksSecretOutput?: boolean;
 
   // The transport a presence must come through, such as a client's push; null accepts none.
   readonly transport: string | null;
@@ -113,23 +115,31 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
 
     return isReached || hasGone(name)
       ? deps.actions.findAction(
-          { key: { operation: name, once }, askerID },
+          {
+            key: { operation: name, once },
+            askerID,
+            acceptsMarkedOutput: grant.marksSecretOutput === true,
+          },
           AbortSignal.any([deps.context.signal, stopped]),
         )
       : Promise.resolve(null);
   };
 
-  const actByName = (name: string, input: unknown, options: ActOptions = {}) => {
+  const actByName = async (
+    name: string,
+    input: unknown,
+    options: ActOptions = {},
+  ): Promise<ActionResult> => {
     const reached = findReached(name);
 
     if (reached === undefined && !hasGone(name)) {
-      return Promise.resolve({ kind: 'unreachable', operation: name } as const);
+      return { kind: 'unreachable', operation: name };
     }
 
     const presence = options.presence ?? null;
 
     if (presence !== null && presence.transport !== grant.transport) {
-      return Promise.resolve({
+      return {
         kind: 'invalid',
         issues: [
           {
@@ -137,10 +147,10 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
             message: `this capability takes no presence from ${presence.transport}`,
           },
         ],
-      } as const);
+      };
     }
 
-    return deps.actions.act({
+    const acted = deps.actions.act({
       actor: grant.actor,
       cause: grant.cause,
       onlyUses: grant.onlyUses,
@@ -150,6 +160,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       input,
       inspection: grant.inspection,
       presence,
+      acceptsMarkedOutput: grant.marksSecretOutput === true,
 
       // The log keeps no page of a live view, and a repeat of one does no harm, so it runs again.
       once: reached?.storesResult === false ? null : (options.once ?? null),
@@ -157,6 +168,18 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       signal: options.signal ?? null,
       onStarted: options.onStarted ?? null,
     });
+
+    const fields = reached?.operation.secret?.output ?? [];
+
+    if (grant.marksSecretOutput !== true || fields.length === 0) {
+      return acted;
+    }
+
+    const result = await acted;
+
+    return result.kind === 'done'
+      ? { ...result, value: buildStoredFields(result.value, fields) }
+      : result;
   };
 
   return {
@@ -195,7 +218,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         const isOffered = await readIsOffered(deps, wired, entry);
 
         if (isOffered) {
-          offered.push(buildListing(entry));
+          offered.push(buildListing(entry, grant.marksSecretOutput));
         }
       }
 
@@ -211,12 +234,12 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
           .flatMap((by) => listBrought(by))
           .find((entry) => buildToolName(entry.name, entry.operation.toolName) === name);
 
-      return found === undefined ? null : buildListing(found);
+      return found === undefined ? null : buildListing(found, grant.marksSecretOutput);
     },
     isResultKept: (name) => {
       const entry = findReached(name);
 
-      return entry === undefined || isEntryResultKept(entry);
+      return entry === undefined || isEntryResultKept(entry, grant.marksSecretOutput);
     },
     mayReachOutside: (name) => {
       const operation = findReached(name)?.operation;
@@ -242,6 +265,9 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         run: grant.run,
         inspection: grant.inspection,
         transport: grant.transport,
+        ...(grant.marksSecretOutput === undefined
+          ? {}
+          : { marksSecretOutput: grant.marksSecretOutput }),
       });
     },
     findAction: readFoundAction,

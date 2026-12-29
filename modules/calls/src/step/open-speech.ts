@@ -66,7 +66,7 @@ async function tryOpenSpeech(
   const read = await step.commit(async (tx) => ({
     key: await readKey(tx),
     instructions: await parts.options.renderInstructions(tx.wired),
-    tools: await options.tools.readTools({ wired: tx.wired, canLoad: false, carried: [] }),
+    tools: await options.tools.readTools({ wired: tx.wired, canLoad: true, carried: [] }),
   }));
 
   if (read.key === null) {

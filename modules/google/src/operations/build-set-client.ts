@@ -32,7 +32,7 @@ export function buildSetClient(
 
   return {
     description:
-      'Sets the OAuth client of your own Google project, which nixie signs you in to Google with. The client that is set already takes the new secret.',
+      'Sets the Google OAuth client nixie uses for sign-in. Setting the same client replaces its secret. {{ owner.nameAtSentenceStart }} can approve it on a card. A secret pasted in chat stays in that transcript.',
     input: clientInput,
     output: clientOutput,
     refusal: clientInUse,

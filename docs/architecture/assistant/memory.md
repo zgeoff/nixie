@@ -50,9 +50,10 @@ conversation it came from stays.
 
 ## Notes and their links
 
-The assistant can mark a note private. The user can still open it and can see its words in activity
-and tool details. When the user leaves private notes out, the notebook leaves them out of incoming
-link counts too. Otherwise even a list of ordinary notes could reveal a private connection.
+The assistant can mark a note private. The user can choose "Show private" in the notebook and open
+the note's page to read its text. The user can see its words in activity and tool details. When the
+user leaves private notes out, the notebook leaves them out of incoming link counts too. Otherwise
+even a list of ordinary notes could reveal a private connection.
 
 Retiring a note leaves it available to read but closes it to new links. A note can retire on a date
 in a particular zone. The notebook uses the first instant of that date, since the clock can skip

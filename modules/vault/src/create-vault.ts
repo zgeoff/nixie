@@ -369,7 +369,7 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
 
   return {
     feature: kit.feature({
-      about: 'sign in to sites, sign up and change passwords, with no password ever shown to you.',
+      about: 'manage saved logins and their locks, and use the logins on websites.',
       operations: {
         'vault.list': buildListAccounts(kit, plan),
         'vault.inspect': buildInspect(kit, plan),

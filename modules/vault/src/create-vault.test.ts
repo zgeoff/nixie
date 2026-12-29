@@ -848,6 +848,8 @@ test('it reads the public half and the encrypted copies of your locks with no ta
       // the parts of the lock that it read, which the web server leaves out
       sources: expect.any(Array),
       value: {
+        isSetUp: true,
+        locked: 1,
         lock: {
           salt: expect.any(String),
           publicKey: ctx.client.publicKey,

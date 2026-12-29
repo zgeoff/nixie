@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
+import { field } from '@heynixie/kernel';
 import type { LongHostAnswer } from '@heynixie/local-server';
-import { toTagged } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -19,7 +19,7 @@ async function setupTest() {
   const you = testHost.nixie.you;
 
   const readProblem = async (taskID: string) => {
-    const read = await you.act('tasks.read', { taskID: toTagged(taskID) });
+    const read = await you.act('tasks.read', { taskID: field.id('tasks.task').parse(taskID) });
 
     invariant(read.kind === 'done', `the read ended ${read.kind}`);
 

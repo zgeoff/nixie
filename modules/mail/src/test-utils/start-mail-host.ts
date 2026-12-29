@@ -135,9 +135,7 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
       secretsService,
       files.create({
         storage: outside.storage,
-        userID: YOU.id,
         threadType: 'threads.thread',
-        opensUploads: () => true,
         scrubBytes: (bytes) => bytes,
         uploads: [{ types: ['text/csv'], maxBytes: 30 * 1024 * 1024 }],
       }),

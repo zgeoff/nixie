@@ -46,10 +46,8 @@ export function buildVaultParts(given: VaultPartsOptions = {}) {
 
   const fileService = files.create({
     storage: outside.storage,
-    userID: 'user',
     threadType: 'threads.thread',
     scrubBytes: given.scrubBytes ?? ((bytes) => bytes),
-    opensUploads: () => true,
     uploads: [],
   });
 

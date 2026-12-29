@@ -37,7 +37,7 @@ export function buildConnect<Profile>(
 
   return {
     description:
-      'Connects a model provider with a pasted key, or starts a sign-in whose code models.read-sign-in shows. The old key or sign-in works until the new one is kept.',
+      'Connects a model provider with a pasted key or starts a plan sign-in. The current connection works until the new one takes its place. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.',
     input: connectInput,
     output: z.null(),
     refusal: connectRefusal,

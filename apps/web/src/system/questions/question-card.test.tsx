@@ -1,4 +1,5 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
@@ -12,6 +13,109 @@ import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { render } from '../test-utils/render.tsx';
 import type { CardOutcome } from './pick-question-cards.ts';
 import { QuestionCard } from './question-card.tsx';
+
+test.each([
+  ['google', 'google.connect'],
+  ['mcp', 'mcp.sign-in'],
+] as const)(
+  'it opens a %s sign-in from the approval without caching its address',
+  async (name, operation) => {
+    const ctx = setupTest();
+    const address = 'https://accounts.example/sign-in?state=pear';
+    const leave = spyOn(globalThis.location, 'assign').mockImplementation(() => {});
+
+    onTestFinished(() => {
+      leave.mockRestore();
+    });
+
+    const queryClient = new QueryClient();
+
+    const cache = queryClient.getMutationCache();
+
+    const question = buildMockQuestion({
+      operation,
+      choices: [{ choice: 'approve', label: 'Approve' }],
+    });
+
+    ctx.updateValue('kernel.answer', {
+      kind: 'answered',
+      result: { kind: 'done', actionID: question.actionID, value: { authorizeURL: address } },
+    });
+
+    const page = render(
+      <QueryClientProvider client={queryClient}>
+        <QuestionCard areNamesSettled onSettled={() => {}} outcome={null} question={question} />
+      </QueryClientProvider>,
+      { nixie: ctx.nixie, modules: [{ name, signInOperations: [operation] }] },
+    );
+
+    const approve = await page.findByRole('button', { name: 'Approve' });
+
+    await ctx.user.click(approve);
+
+    await waitFor(() => {
+      expect(cache.getAll()[0]?.state.status).toBe('success');
+    });
+
+    expect(leave.mock.calls).toStrictEqual([[address]]);
+
+    expect(cache.getAll()[0]?.state.data).toStrictEqual({
+      kind: 'answered',
+      result: { kind: 'done', actionID: question.actionID, value: null },
+    });
+  },
+);
+
+test('it shows the sign-in code on the card even when it folds after approval', async () => {
+  const ctx = setupTest();
+
+  const question = buildMockQuestion({
+    operation: 'devices.issue-code',
+    choices: [{ choice: 'approve', label: 'Issue code' }],
+  });
+
+  const code = 'H7JK4-2W9M6';
+
+  ctx.updateValue('kernel.answer', {
+    kind: 'answered',
+    result: {
+      kind: 'done',
+      actionID: question.actionID,
+      value: { kind: 'issued', code, expiresAtMs: 1_800_000_900_000 },
+    },
+  });
+
+  const CodeCard = (): ReactNode => {
+    const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+    return (
+      <QuestionCard
+        areNamesSettled
+        fold={{ isOpen: outcome === null, onToggle: () => {} }}
+        onSettled={(_question, answer) => {
+          if (answer.kind === 'answered') {
+            setOutcome(answer);
+          }
+        }}
+        outcome={outcome}
+        question={question}
+      />
+    );
+  };
+
+  const page = render(<CodeCard />, {
+    nixie: ctx.nixie,
+    modules: [{ name: 'devices', signInCodeOperations: ['devices.issue-code'] }],
+  });
+
+  const issue = await page.findByRole('button', { name: 'Issue code' });
+
+  await ctx.user.click(issue);
+
+  const status = await page.findByRole('status');
+
+  expect(status).toHaveTextContent(`Sign-in code ${code}`);
+});
 
 test.each(['expired', 'damaged'] as const)(
   'it keeps the approval reason when the result is %s and the question description fails',

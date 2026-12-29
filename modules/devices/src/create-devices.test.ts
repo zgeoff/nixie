@@ -101,7 +101,7 @@ async function setupTest() {
   };
 
   const issueCode = async (
-    sessionID: string,
+    sessionID: string | undefined,
     input: InputOf<DeviceOperations['devices.issue-code']>,
   ) => {
     const issued = await call('devices.issue-code', input, sessionID);
@@ -633,11 +633,22 @@ test('it refuses a code to a session that is not of the first kind', async () =>
   });
 });
 
-test('it refuses a code to an action that no session asked for', async () => {
+test('it issues separate codes for actions from no session that name the same client action ID', async () => {
   const ctx = await setupTest();
-  const issued = await ctx.act('devices.issue-code', { clientActionID: 'i-1' });
+  const first = await ctx.issueCode(undefined, { clientActionID: 'i-1' });
+  const second = await ctx.issueCode(undefined, { clientActionID: 'i-1' });
 
-  expect(issued).toMatchObject({ kind: 'refused', refusal: { kind: 'wrong-session' } });
+  await ctx.enrol({ clientActionID: 'a-1', code: first.code, deviceName: 'Phone' });
+  await ctx.enrol({ clientActionID: 'a-2', code: second.code, deviceName: 'Laptop' });
+
+  const listed = await ctx.call('devices.list', {});
+
+  expect(
+    listed.map((session) => [session.deviceName, session.issuedOn, session.isThisOne]),
+  ).toIncludeSameMembers([
+    ['Phone', null, false],
+    ['Laptop', null, false],
+  ]);
 });
 
 test('it revokes a session, names it, and refuses its token under its ID', async () => {

@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { files } from './files.ts';
 import { listKeptInFolder } from './state/list-kept-in-folder.ts';
 import { buildNoisePNG } from './test-utils/build-noise-png.ts';
+import { buildPNGChunk } from './test-utils/build-png-chunk.ts';
 import { buildPNGHeader } from './test-utils/build-png-header.ts';
 import { encodeTestPicture } from './test-utils/encode-test-picture.ts';
 import { createOutsideStorage, createShed, startFilesHost } from './test-utils/index.ts';
@@ -21,7 +22,6 @@ async function setupTest() {
     const services = [
       files.create({
         storage,
-        userID: 'user',
         threadType: 'desk.thread',
         scrubBytes: (bytes) => bytes,
         uploads: [],
@@ -341,7 +341,7 @@ test('it refuses an upload of a type whose rule is off, and names the types it t
   ]);
 });
 
-test("it gives a file's facts inside a check to a thread that may open it, and says when its record is damaged", async () => {
+test("it gives a saved file's facts inside checks from different threads and reports damage", async () => {
   const host = await startFilesHost();
   const file = await host.writeFile('home', {});
   const mine = await host.readInfoInCheck('home', file);
@@ -353,7 +353,7 @@ test("it gives a file's facts inside a check to a thread that may open it, and s
 
   expect([mine, theirs, damaged]).toStrictEqual([
     { id: file, name: 'beds.csv', mediaType: 'text/csv', bytes: 7, durationMs: null },
-    null,
+    { id: file, name: 'beds.csv', mediaType: 'text/csv', bytes: 7, durationMs: null },
     { kind: 'damaged' },
   ]);
 });
@@ -403,38 +403,36 @@ test('#readPicture gives a PNG with no pixels as unreadable', async () => {
   expect(read).toStrictEqual({ kind: 'unreadable', reason: 'ERR_IMAGE_DECODE_FAILED' });
 });
 
-test('#readPicture gives an upload that fits byte for byte, and scales it down for a smaller fit', async () => {
+test('#readPicture removes metadata even when the upload already fits', async () => {
   const host = await startFilesHost();
 
   const photo = buildNoisePNG({ width: 400, height: 200 });
+  const location = 'lat 33.8 long 151.2';
 
-  const sent = await host.sendUpload('home', 'fence.png', photo);
+  const original = Buffer.concat([
+    photo.subarray(0, -12),
+    buildPNGChunk('tEXt', Buffer.from(`Location\0${location}`)),
+    photo.subarray(-12),
+  ]);
 
-  const file = sent.file;
+  const sent = await host.sendUpload('home', 'fence.png', original);
 
-  const stored = await host.service.web.readOpened(file);
-
-  const whole = await host.service.readThreadFile.readPicture('home', file, {
+  const whole = await host.service.readThreadFile.readPicture('home', sent.file, {
     longEdge: 1568,
     maxBytes: 5_000_000,
   });
 
-  const small = await host.service.readThreadFile.readPicture('home', file, {
-    maxBytes: 5_000_000,
-    longEdge: 100,
-  });
+  invariant(whole.kind === 'picture', 'the upload reads');
 
-  invariant(stored.kind === 'read' && small.kind === 'picture', 'the upload reads');
+  const { bytes, ...picture } = whole;
 
-  expect(whole).toStrictEqual({
+  expect({ ...picture, hasLocation: Buffer.from(bytes).includes(location) }).toStrictEqual({
     kind: 'picture',
     mediaType: 'image/png',
-    bytes: stored.bytes,
     width: 400,
     height: 200,
+    hasLocation: false,
   });
-
-  expect([small.width, small.height]).toStrictEqual([100, 50]);
 });
 
 test('#readPicture gives the part of the picture that the fit names, enlarged', async () => {

@@ -122,8 +122,8 @@ async function runTalk(
     type: 'response.function_call_arguments.done',
     response_id: 'reply-1',
     call_id: 'use-1',
-    name: 'calls_list',
-    arguments: '{}',
+    name: 'tool_call',
+    arguments: JSON.stringify({ name: 'calls_list' }),
   });
 
   socket.emit({ type: 'response.done', response: { id: 'reply-1', status: 'completed' } });

@@ -21,7 +21,7 @@ const runningCall = z.object({
   threadID: z.string(),
   state: z.enum(['ringing', 'connecting', 'live']),
 
-  // Some tab of the browser that asks carries it.
+  // Whether a tab of the browser that asks carries it. False without a browser.
   isHere: z.boolean(),
 
   // When it was first live, or null before.
@@ -33,7 +33,7 @@ const askedCall = z.object({
   state: z.enum(['ringing', 'connecting', 'live', 'ended']),
   endedBy: z.enum(CALL_ENDS).nullable(),
 
-  // The browser that asks carries it, or carried it.
+  // Whether the browser that asks carries it or carried it. False without a browser.
   isHere: z.boolean(),
   wasLive: z.boolean(),
 });
@@ -58,7 +58,7 @@ export function buildRead(
 
   return {
     description:
-      'Gives the call that is going on, the settings of calls and the voices, and how one call stands.',
+      'Reads the active call, call settings, available voices and the state of a specified call. Use it to check whether do not disturb is on or a call is still going. Use calls_list for earlier calls. The isHere field is false when there is no browser session.',
     input,
     content: [],
     output,

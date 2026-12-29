@@ -36,12 +36,16 @@ export function buildReadLock(
 ) {
   return kit.operation({
     description:
-      'Gives what nixie keeps of your locks, each part public or encrypted, and how many secrets are locked. lock is null while no locks are set up.',
+      'Shows whether {{ owner.name }} set up vault locks and how many entries are locked.',
     input: z.object({}),
-    output: z.object({ lock: lockView.nullable() }),
+    output: z.object({ lock: lockView.nullable(), isSetUp: z.boolean(), locked: z.int() }),
     secret: { output: ['lock'] },
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'Read your locks', fields: [] }),
-    apply: async (tx) => done({ lock: await readLockView(tx, entries, options) }),
+    apply: async (tx) => {
+      const lock = await readLockView(tx, entries, options);
+
+      return done({ lock, isSetUp: lock !== null, locked: lock?.locked ?? 0 });
+    },
   });
 }

@@ -16,7 +16,7 @@ export function buildDisconnect(
   const speech = parts.options.speech;
 
   return {
-    description: `Erases your key for ${speech.name}, and ends a call that is going on.`,
+    description: `Disconnects ${speech.name} by removing its saved key, and returns whether a key was kept. Use it to stop using the speech service. It also ends any active call. To end a call while keeping the service connected, use calls_hang_up.`,
     input,
     output: z.boolean().describe('Whether a key was kept.'),
     impact: () => ({

@@ -1,16 +1,15 @@
 import invariant from 'tiny-invariant';
-import { PICTURE_LIMITS } from './constants.ts';
+import { isHEICPicture } from './is-heic-picture.ts';
 
-// The picture as nixie takes it. It throws for one that this browser can't open. A type that nixie
-// doesn't take, such as a phone's HEIC, becomes a JPEG at full size, and nixie shrinks every picture.
+// Converts a phone's HEIC picture to a JPEG at full size.
 export async function readPicture(file: File): Promise<File> {
+  if (!isHEICPicture(file)) {
+    return file;
+  }
+
   const bitmap = await createImageBitmap(file);
 
   try {
-    if (PICTURE_LIMITS.types.has(file.type)) {
-      return file;
-    }
-
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
 
     const context = canvas.getContext('2d');

@@ -1,5 +1,6 @@
 import type { Asks, ToolListOptions, ToolStep, ToolSurface } from '@heynixie/agent';
 import type {
+  Actor,
   Clock,
   EventID,
   FeatureNetwork,
@@ -138,6 +139,7 @@ export interface CallsOptions {
 
   // What the assistant's texts call the user.
   readonly ownerName: string;
+  readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
 
   // The assistant's own tools, with a fixed list for a model whose list can't change.
   readonly openTools: (step: ToolStep, options?: ToolListOptions) => ToolSurface;

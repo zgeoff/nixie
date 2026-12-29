@@ -281,7 +281,8 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     fixed.set(name, {
       name,
       feature: 'kernel',
-      about: 'look up what nixie did and why, and what is held or keeps failing.',
+      about:
+        'review actions and proposals, see what is held or failing, and pause or resume nixie.',
       operation: entry.operation,
       effects: entry.operation.effects ?? [name],
       outside: entry.outside,

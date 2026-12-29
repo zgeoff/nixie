@@ -67,7 +67,7 @@ export function createImages(options: ImagesOptions) {
   const profiles = { settings, providers: options.providers };
 
   const feature = kit.feature({
-    about: 'draw a picture, or change one that nixie keeps.',
+    about: 'draw and edit pictures, and configure the service that draws them.',
     operations: {
       'images.draw': kit.operation(buildDraw(parts, profiles)),
       'images.import': kit.operation(buildImport(parts)),

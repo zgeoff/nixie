@@ -61,7 +61,7 @@ export const writeInputSchema = z.strictObject({
   version: z
     .string()
     .describe(
-      'The version you read with skills_read. When the skill has changed since, nothing is written, and the refusal names the current version. Leave it out for a new skill.',
+      'The version you read. When the skill has changed since, nothing is written, and the refusal names the current version. Leave it out for a new skill.',
     )
     .optional(),
   files: z
@@ -130,7 +130,7 @@ export const editInputSchema = z.strictObject({
   version: z
     .string()
     .describe(
-      'The version you read with skills_read. When the skill has changed since, nothing is written, and the refusal names the current version.',
+      'The version you read. When the skill has changed since, nothing is written, and the refusal names the current version.',
     ),
   path: z
     .string()
@@ -207,13 +207,32 @@ export type ListedSkillView = z.infer<typeof listedSkillSchema>;
 
 export const listOutputSchema = z.strictObject({ skills: z.array(listedSkillSchema) });
 
-export const openInputSchema = z.union([
+const openSkill = z.union([
   z.strictObject({
     skillID: field.id(SKILL_SUBJECT_TYPE),
     version: z.int().positive().describe('Left out, the newest.').optional(),
   }),
   z.strictObject({ name: z.string().describe('The name of a skill that a feature brings.') }),
 ]);
+
+export const openInputSchema = z
+  .strictObject({
+    skillID: z
+      .string()
+      .meta({ field: 'id', subjectType: SKILL_SUBJECT_TYPE })
+      .optional()
+      .describe('The ID of a saved skill. Give this or name.'),
+    version: z
+      .int()
+      .positive()
+      .optional()
+      .describe('The version of the saved skill. Leave it out for the newest.'),
+    name: z
+      .string()
+      .optional()
+      .describe('The name of a skill that a feature brings. Give this or skillID.'),
+  })
+  .pipe(openSkill);
 
 const fileViewSchema = z.strictObject({ path: z.string(), text: z.string() });
 
@@ -244,13 +263,23 @@ export type OpenOutput = z.infer<typeof openOutputSchema>;
 const notFoundSchema = z.strictObject({ kind: z.literal('not-found') });
 
 export const openRefusalSchema = notFoundSchema;
-export const switchInputSchema = z.strictObject({ name: z.string(), isOn: z.boolean() });
+
+export const switchInputSchema = z.strictObject({
+  name: z.string().describe('The name of the skill to switch.'),
+  isOn: z.boolean().describe('Whether the skill is on.'),
+});
+
 export const switchOutputSchema = z.strictObject({ isOn: z.boolean() });
 export const switchRefusalSchema = notFoundSchema;
 export const NOTICES_LIMIT = { most: 200, default: 50 } as const;
 
 export const noticesInputSchema = z.strictObject({
-  limit: z.int().min(1).max(NOTICES_LIMIT.most).optional(),
+  limit: z
+    .int()
+    .min(1)
+    .max(NOTICES_LIMIT.most)
+    .optional()
+    .describe('The most skill changes to return. Defaults to 50.'),
 });
 
 const noticeSchema = z.strictObject({

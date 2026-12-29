@@ -57,6 +57,8 @@ async function setupTest() {
 
   // nixie holds the copy that it got last
   stub.updateValueByInput('vault.read-lock', () => ({
+    isSetUp: true,
+    locked: 2,
     lock: {
       ...view,
       recoveryCopy: String(pickField(listSent().at(-1)?.input, 'recoveryCopy')),

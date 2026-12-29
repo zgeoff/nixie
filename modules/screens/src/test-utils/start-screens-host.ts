@@ -150,10 +150,8 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const createParts = () => {
     const filing = files.create({
       storage: stored.storage,
-      userID: user.id,
       threadType: 'threads.thread',
       scrubBytes: (bytes) => bytes,
-      opensUploads: (threadID) => threadID === 'conversation',
       uploads: [{ types: ['image/png'], maxBytes: MIB }],
     });
 

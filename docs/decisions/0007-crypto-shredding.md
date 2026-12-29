@@ -24,7 +24,7 @@ When you forget an item, you erase its own contents. Other records keep their wo
 nixie erases the result, each send outcome and each event that quotes the result. The standard
 distribution sets that limit to a year. An old result in a
 [damaged record](../architecture/platform/event-log.md#what-the-root-key-protects) stays until you
-forget the record because only you may destroy it.
+forget the record or approve the assistant's request to forget it.
 
 ## Why
 

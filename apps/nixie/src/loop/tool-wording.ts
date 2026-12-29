@@ -14,7 +14,7 @@ export const TOOL_WORDING = {
       "You can't withdraw a proposal that another task made.",
     ].join(' '),
     alongside: {
-      'tasks.questions': 'To find the ID of a proposal, use proposals_list.',
+      'kernel.questions': 'To find the ID of a proposal, use proposals_list.',
     },
     fields: {
       proposalID: "The proposal's ID, such as qst_7k2m, as the call that waits gave it.",
@@ -35,6 +35,9 @@ export const TOOL_WORDING = {
       'threads.read': 'To find what was said, use log_read.',
       'agent.read-results': 'To read what your own tools returned, use results_read.',
     },
+  },
+  'kernel.result': {
+    alongside: { 'kernel.activity': 'Find the action ID with actions_list.' },
   },
   'agent.read-results': {
     alongside: {
@@ -115,7 +118,11 @@ export const TOOL_WORDING = {
     },
   },
   'rules.end-mandate': {
-    alongside: { 'rules.list-standing': 'rules_list gives the mandate its ID.' },
+    alongside: {
+      'rules.list-standing': 'rules_list gives the ID for each of the newest 50 mandates.',
+      'rules.list':
+        'For an older mandate, find the mandateID on one of its rules in rules_list_all.',
+    },
   },
   'places.mark': {
     alongside: {
@@ -187,6 +194,17 @@ export const TOOL_WORDING = {
   'files.look': {
     alongside: {
       'code.send-file': 'To show a picture to {{ owner.name }}, use files_send.',
+    },
+  },
+  'files.open': {
+    alongside: {
+      'code.run': 'To read another type of file, pass its fileID to code_run.',
+    },
+  },
+  'models.connect': {
+    alongside: {
+      'models.read-sign-in':
+        'For a plan sign-in, use models_read_sign_in to read the pairing code.',
     },
   },
   'vault.sign-in': {

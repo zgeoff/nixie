@@ -148,7 +148,6 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
     speaks: true,
     tools: [
       'calls_goodbye',
-      'calls_list',
       'log_read',
       'memory_edit',
       'memory_recall',
@@ -157,16 +156,42 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'notebook_find',
       'notebook_read',
       'notebook_write',
-      'notifications_send',
       'reminders_list',
       'reminders_set',
       'skills_read',
-      'tasks_create',
       'tasks_list',
       'tasks_message',
       'time_now',
+      'tool_call',
+      'tool_search',
       'web_fetch',
     ],
+  });
+});
+
+test('it finds and runs a deferred spending tool on a call', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'spending_read' } }] },
+    { use: [{ name: 'tool_call', input: { name: 'spending_read' } }] },
+    { say: 'I checked the spending.' },
+  );
+
+  const call = await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect(session.tools).not.toContain('spending_read');
+
+  ctx.speech.hear('What has this month cost?');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(session.results[0]).toContain('spending_read');
+    expect(session.results[1]).toContain('month');
+    expect(lines).toContainEqual(['assistant', 'I checked the spending.']);
   });
 });
 

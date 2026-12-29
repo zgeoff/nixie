@@ -6,14 +6,15 @@ import type { InstalledOperation } from '../kernel-parts.ts';
 import type { Listing } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
 
-export function buildListing(entry: InstalledOperation): Listing {
-  return { ...buildLazyListing(entry, {}) };
+export function buildListing(entry: InstalledOperation, acceptsMarkedOutput = false): Listing {
+  return { ...buildLazyListing(entry, {}, acceptsMarkedOutput) };
 }
 
 // A listing whose schemas are worked out when they are first read.
 export function buildLazyListing<Extra extends object>(
   entry: InstalledOperation,
   extra: Extra,
+  acceptsMarkedOutput = false,
 ): Listing & Extra {
   const operation = entry.operation;
 
@@ -38,7 +39,7 @@ export function buildLazyListing<Extra extends object>(
     effects: entry.effects,
     content: operation.content ?? null,
     pins: operation.pins ?? {},
-    keepsResult: isEntryResultKept(entry),
+    keepsResult: isEntryResultKept(entry, acceptsMarkedOutput),
   };
 }
 
@@ -73,7 +74,7 @@ function resolveSchema(
 }
 
 // Whether a repeat under the same key gives a result again: what the first became, or a new read of a
-// live view. A secret comes back only once.
-export function isEntryResultKept(entry: InstalledOperation): boolean {
-  return (entry.operation.secret?.output?.length ?? 0) === 0;
+// live view. A caller that takes the full secret output sees it only once.
+export function isEntryResultKept(entry: InstalledOperation, acceptsMarkedOutput = false): boolean {
+  return acceptsMarkedOutput || (entry.operation.secret?.output?.length ?? 0) === 0;
 }

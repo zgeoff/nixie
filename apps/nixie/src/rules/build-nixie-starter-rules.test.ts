@@ -117,6 +117,11 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         }),
     ownerWriteSkill: (text: string) =>
       nixie.you.act('skills.write', { name: 'garden', files: [{ path: 'SKILL.md', text }] }),
+    startMandate: (title: string) =>
+      nixie.you.act('rules.propose-mandate', {
+        title,
+        rules: [{ ruling: 'allow', effects: ['notebook.write'], note: title }],
+      }),
     post: (text: string) => nixie.you.act('conversation.post', { text }),
     remember: (text: string) =>
       nixie.host
@@ -140,6 +145,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'skills.retire'
         | 'memory.forget'
         | 'rules.change'
+        | 'rules.list'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
         | 'rules.end-mandate'
@@ -660,6 +666,40 @@ test('it lets the assistant end a mandate longer than a day without asking', asy
   const ended = await ctx.actAsAssistant('rules.end-mandate', { mandate: mandate.mandate });
 
   expect({ approved, ended: ended.kind }).toStrictEqual({ approved: 'done', ended: 'done' });
+});
+
+test('it finds and ends an active mandate behind 51 newer ones', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.startMandate('Planting notes');
+
+  invariant(first.kind === 'done', `the first mandate ended ${first.kind}`);
+
+  for (let index = 1; index <= 51; index += 1) {
+    const newer = await ctx.startMandate(`Watering notes ${index}`);
+
+    invariant(newer.kind === 'done', `the newer mandate ended ${newer.kind}`);
+  }
+
+  const standing = await ctx.actAsAssistant('rules.list-standing', {});
+  const all = await ctx.actAsAssistant('rules.list', {});
+
+  invariant(standing.kind === 'done' && all.kind === 'done', 'the assistant can list its rules');
+
+  const mandate = z.object({ mandate: z.string().nullable() });
+  const rule = z.object({ mandateID: z.string().nullable() });
+  const latest = z.object({ mandates: z.array(mandate) });
+  const active = z.array(rule);
+  const recent = latest.parse(standing.value).mandates;
+  const original = active.parse(all.value).find((row) => row.mandateID === first.value.mandate);
+
+  expect(recent).toHaveLength(50);
+  expect(recent).not.toContainEqual({ mandate: first.value.mandate });
+
+  invariant(typeof original?.mandateID === 'string', 'the full list includes the original mandate');
+
+  const ended = await ctx.actAsAssistant('rules.end-mandate', { mandate: original.mandateID });
+
+  expect(ended).toMatchObject({ kind: 'done', value: { retired: [expect.any(String)], kept: [] } });
 });
 
 test("it says on the card of a change to a starter rule that the rule's note is nixie's", async () => {

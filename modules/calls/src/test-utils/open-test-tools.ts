@@ -1,14 +1,15 @@
-import type { ToolOutcome, ToolStep, ToolSurface } from '@heynixie/agent';
+import type { ToolListOptions, ToolOutcome, ToolStep, ToolSurface } from '@heynixie/agent';
 import type { ActionResult } from '@heynixie/kernel';
 import type { OverLimit } from '@heynixie/threads';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
 // The item that a tool's instructions show, which a use must have seen first.
 const HOE_INSTRUCTIONS = 'garden:hoe@1';
 
-// Every offered operation under its own name, and one whose instructions the model has to read first.
-// The words are plain, because the app's tests cover the real ones.
-export function openTestTools(step: ToolStep): ToolSurface {
+export function openTestTools(step: ToolStep, options?: ToolListOptions): ToolSurface {
+  invariant(options?.list === 'fixed', 'the call asks for the fixed tool surface');
+
   const runUse: ToolSurface['use'] = async (use) => {
     if (use.name === 'garden.hoe' && !use.seenItems.includes(HOE_INSTRUCTIONS)) {
       return {
@@ -44,8 +45,10 @@ export function openTestTools(step: ToolStep): ToolSurface {
     readTools: async (asked) => {
       const listings = await step.capability.listOffered(asked.wired);
 
+      const loaded = listings.filter((listing) => listing.operation === 'calls.goodbye');
+
       return {
-        loaded: listings.map((listing) => ({
+        loaded: loaded.map((listing) => ({
           name: listing.operation,
           description: listing.description,
           inputSchema: {},

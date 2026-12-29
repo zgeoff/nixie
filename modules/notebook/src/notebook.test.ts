@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { NOTE_SUBJECT_TYPE, PRIVATE_OPENED_KIND } from './constants.ts';
 import { startNotebookTestHost } from './test-utils/start-notebook-test-host.ts';
 
 // A private note with a word of its own in each place that can hold one, beside an ordinary note that
@@ -138,7 +139,7 @@ test('it keeps earlier words of a private note in activity or in a kept result o
   await ctx.asAssistant('notebook.read', { noteID });
   await ctx.asAssistant('notebook.find', { query: 'quince' });
   await ctx.asAssistant('notebook.walk', { noteID });
-  await ctx.asOwner('notebook.open-private', { noteID });
+  await ctx.asOwner('notebook.read', { noteID, showPrivate: true });
 
   const readWords = async () => {
     const activity = await ctx.owner().act('kernel.activity', {});
@@ -200,7 +201,7 @@ test('it shows the assistant everything, whatever showPrivate says', async () =>
   }).toStrictEqual({ listed: 3, body: 'SECRETBODY quince' });
 });
 
-test('it shows the user the title and links of a private note with showPrivate, and never its text', async () => {
+test('it shows private text and links in an explicit read while search keeps private excerpts hidden', async () => {
   const ctx = await setupTest();
   const read = await ctx.asOwner('notebook.read', { noteID: ctx.secret.noteID, showPrivate: true });
 
@@ -218,24 +219,24 @@ test('it shows the user the title and links of a private note with showPrivate, 
     showPrivate: true,
   });
 
-  const shown = JSON.stringify([read, listRead, found, near]);
-
   expect({
     title: read.kind === 'note' ? read.title : null,
     body: read.kind === 'note' ? read.body : 'missing',
     links: read.kind === 'note' ? read.links?.length : 0,
+    matches: listRead.kind === 'note' ? listRead.matches : null,
     found: found.notes.map((note) => [note.title, note.match]),
     near: near.notes.map((note) => note.title).toSorted(),
-    hidden: ['SECRETBODY', 'SECRETITEM', 'SECRETDETAIL', 'SECRETSECTION'].filter((word) =>
-      shown.includes(word),
+    searchText: JSON.stringify([found, near]).match(
+      /SECRETBODY|SECRETITEM|SECRETDETAIL|SECRETSECTION/gu,
     ),
   }).toStrictEqual({
     title: 'SECRETTITLE quince',
-    body: null,
+    body: 'SECRETBODY quince',
     links: 2,
+    matches: [{ part: 1, text: expect.stringContaining('SECRETITEM') }],
     found: [['SECRETTITLE quince', null]],
     near: ['Orchard', 'SECRETTITLE quince'],
-    hidden: [],
+    searchText: null,
   });
 });
 
@@ -262,8 +263,7 @@ test.each([
   ['notebook.read', { version: 9 }],
   ['notebook.read', { version: 1, showPrivate: true }],
   ['notebook.versions', {}],
-  ['notebook.open-private', { version: 1 }],
-  ['notebook.open-private', { version: 9 }],
+  ['notebook.read', { version: 9, showPrivate: true }],
 ] as const)(
   'it reads a damaged private note as unknown in %s with %p',
   async (operation, input) => {
@@ -297,53 +297,27 @@ test('it lists no private note that is damaged', async () => {
   expect(listed.notes).toStrictEqual([]);
 });
 
-test('it opens a private note on purpose, and records when without a word of it', async () => {
+test('it reads a private note on purpose without recording a new opening', async () => {
   const ctx = await setupTest();
+  const before = await ctx.countNotebookEvents();
 
-  const openedAtMs = ctx.clock.now();
-
-  const first = await ctx.asOwner('notebook.open-private', { noteID: ctx.secret.noteID });
-
-  ctx.clock.advance(60_000);
-
-  const second = await ctx.asOwner('notebook.open-private', { noteID: ctx.secret.noteID });
-  const seen = await ctx.asAssistant('notebook.read', { noteID: ctx.secret.noteID });
+  const read = await ctx.asOwner('notebook.read', {
+    noteID: ctx.secret.noteID,
+    part: 'all',
+    showPrivate: true,
+  });
 
   expect({
-    first,
-    openedBeforeAtMs: second.openedBeforeAtMs,
-    privateOpenedAtMs: seen.kind === 'note' ? seen.privateOpenedAtMs : null,
+    read,
+    newEvents: (await ctx.countNotebookEvents()) - before,
   }).toStrictEqual({
-    first: {
-      kind: 'opened',
+    read: expect.objectContaining({
+      kind: 'note',
       body: 'SECRETBODY quince',
-      openItems: null,
-      previousBody: null,
-      openedBeforeAtMs: null,
-    },
-    openedBeforeAtMs: openedAtMs,
-    privateOpenedAtMs: openedAtMs + 60_000,
+      privateOpenedAtMs: null,
+    }),
+    newEvents: 0,
   });
-});
-
-test('it moves the mark of an opened note once for a repeat of the same request', async () => {
-  const ctx = await setupTest();
-
-  const key = { once: 'open-1' };
-  const input = { noteID: ctx.secret.noteID };
-  const openedAtMs = ctx.clock.now();
-
-  await ctx.owner().act('notebook.open-private', input, key);
-
-  ctx.clock.advance(60_000);
-
-  await ctx.owner().act('notebook.open-private', input, key);
-
-  const seen = await ctx.asAssistant('notebook.read', input);
-
-  const markedAtMs = seen.kind === 'note' ? seen.privateOpenedAtMs : null;
-
-  expect(markedAtMs).toStrictEqual(openedAtMs);
 });
 
 test('it opens a checklist with and without its checked items, and the text before it', async () => {
@@ -357,39 +331,52 @@ test('it opens a checklist with and without its checked items, and the text befo
     changes: [{ check: 1 }, { add: 'Prune' }],
   });
 
-  const opened = await ctx.asOwner('notebook.open-private', { noteID });
+  const latest = await ctx.asOwner('notebook.read', { noteID, showPrivate: true });
 
-  expect(opened).toStrictEqual({
-    kind: 'opened',
-    body: '- [ ] 2. Prune\n\n## SECRETSECTION\n- [x] 1. SECRETITEM\n  SECRETDETAIL',
-    openItems: '- [ ] 2. Prune',
-    previousBody: '## SECRETSECTION\n- [ ] 1. SECRETITEM\n  SECRETDETAIL',
-    openedBeforeAtMs: null,
+  const checked = await ctx.asOwner('notebook.read', {
+    noteID,
+    showPrivate: true,
+    includeChecked: true,
+  });
+
+  const previous = await ctx.asOwner('notebook.read', { noteID, showPrivate: true, version: 1 });
+
+  expect({ latest, checked, previous }).toStrictEqual({
+    latest: expect.objectContaining({ kind: 'note', body: '- [ ] 2. Prune' }),
+    checked: expect.objectContaining({
+      kind: 'note',
+      body: '- [ ] 2. Prune\n\n## SECRETSECTION\n- [x] 1. SECRETITEM\n  SECRETDETAIL',
+    }),
+    previous: expect.objectContaining({
+      kind: 'note',
+      body: '## SECRETSECTION\n- [ ] 1. SECRETITEM\n  SECRETDETAIL',
+    }),
   });
 });
 
-test('it refuses to open a note that is not private, is gone, has no such version, or is damaged', async () => {
+test('it refuses to open a private note that is gone, has no such version, or is damaged', async () => {
   const ctx = await setupTest();
 
   const noteID = ctx.secret.noteID;
 
-  const missing = await ctx.asOwnerRefused('notebook.open-private', { noteID, version: 9 });
-  const open = await ctx.asOwnerRefused('notebook.open-private', { noteID: ctx.open.noteID });
+  const missing = await ctx.asOwnerRefused('notebook.read', {
+    noteID,
+    version: 9,
+    showPrivate: true,
+  });
 
   await ctx.damageNote(noteID);
 
-  const damaged = await ctx.asOwnerRefused('notebook.open-private', { noteID });
+  const damaged = await ctx.asOwnerRefused('notebook.read', { noteID, showPrivate: true });
 
   await ctx.asOwner('notebook.forget', { noteID: ctx.list.noteID });
 
   expect({
     missing,
-    open,
     damaged,
-    gone: await ctx.asOwnerRefused('notebook.open-private', { noteID: ctx.list.noteID }),
+    gone: await ctx.asOwnerRefused('notebook.read', { noteID: ctx.list.noteID, showPrivate: true }),
   }).toStrictEqual({
     missing: { kind: 'no-version', version: 1 },
-    open: { kind: 'not-private' },
     damaged: { kind: 'not-found' },
     gone: { kind: 'not-found' },
   });
@@ -528,7 +515,17 @@ test('it rebuilds the same notes and links from the log', async () => {
   await ctx.asAssistant('notebook.link', { fromNoteID: noteID, to: letter, type: 'cites' });
   await ctx.asAssistant('notebook.link', { fromNoteID: noteID, to: letter, type: 'disputes' });
   await ctx.asAssistant('notebook.unlink', { fromNoteID: noteID, to: letter.id, type: 'cites' });
-  await ctx.asOwner('notebook.open-private', { noteID });
+
+  const openedAtMs = ctx.clock.now();
+
+  await ctx.testHost().write(ctx.notebookFeature(), (tx) =>
+    tx.append({
+      kind: PRIVATE_OPENED_KIND,
+      subject: { type: NOTE_SUBJECT_TYPE, id: noteID },
+      clear: { version: 2 },
+    }),
+  );
+
   await ctx.asAssistant('notebook.read', { noteID });
 
   const live = await ctx.asOwner('notebook.read', { noteID, showPrivate: true });
@@ -537,5 +534,7 @@ test('it rebuilds the same notes and links from the log', async () => {
 
   const rebuilt = await ctx.asOwner('notebook.read', { noteID, showPrivate: true });
 
-  expect(rebuilt).toStrictEqual(live);
+  expect(rebuilt).toStrictEqual(
+    expect.objectContaining({ ...live, privateOpenedAtMs: openedAtMs }),
+  );
 });

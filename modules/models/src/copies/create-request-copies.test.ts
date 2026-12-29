@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
+import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { createRequestCopies } from './create-request-copies.ts';
@@ -12,10 +14,18 @@ async function setupTest(
   options: { bytes?: number; known?: readonly string[]; startsOn?: boolean } = {},
 ) {
   const outside = createOutsideStorage();
+  const savedFiles = createOutsideStorage();
 
   const createParts = () => {
     const secretsService = secrets.create({
       alsoKnown: new Set(options.known),
+    });
+
+    const filing = files.create({
+      storage: savedFiles.storage,
+      threadType: 'garden.note',
+      uploads: [],
+      scrubBytes: (bytes) => bytes,
     });
 
     const models = createModels({
@@ -49,14 +59,14 @@ async function setupTest(
       ],
     });
 
-    return { secretsService, models, garden };
+    return { services: [secretsService, filing] as const, filing, models, garden };
   };
 
   let parts = createParts();
 
   let testHost = await startTestHost({
     features: [parts.models.feature, parts.garden],
-    services: [parts.secretsService],
+    services: parts.services,
     startMs: 1_000_000,
     workers: 'running',
   });
@@ -71,6 +81,7 @@ async function setupTest(
     testHost,
     outside,
     act,
+    readOpenedFile: (fileID: string) => parts.filing.web.readOpened(fileID),
     clock: testHost.clock,
     keep: (forHours: number | 'always' | null) => act('models.keep-copies', { forHours }),
     drop: () => act('models.keep-copies', { forHours: null, drop: true }),
@@ -136,17 +147,14 @@ async function setupTest(
     restart: async () => {
       parts = createParts();
 
-      testHost = await testHost.restart(
-        [parts.models.feature, parts.garden],
-        [parts.secretsService],
-      );
+      testHost = await testHost.restart([parts.models.feature, parts.garden], parts.services);
 
       await waitForQuiet();
     },
     crash: async () => {
       parts = createParts();
 
-      testHost = await testHost.crash([parts.models.feature, parts.garden], [parts.secretsService]);
+      testHost = await testHost.crash([parts.models.feature, parts.garden], parts.services);
 
       await waitForQuiet();
     },
@@ -560,20 +568,39 @@ test('it lists the copies kept up to a time', async () => {
   expect(list).toStrictEqual([{ requestID: 'first', atMs: 1_000_000, bytes: 3 }]);
 });
 
-test('it opens the copy of a request by its ID, and refuses one it has no copy of', async () => {
+test('it opens a kept request as a stored JSON file', async () => {
   const ctx = await setupTest();
 
   await ctx.write('gate');
   await ctx.keep('always');
-  await ctx.send('first', 'one');
+  await ctx.send('first', '{"query":"apple"}');
 
   const opened = await ctx.act('models.read-copy', { requestID: 'first' });
+
+  invariant(opened.kind === 'done', JSON.stringify(opened));
+
+  const saved = z.object({ fileID: z.string() }).parse(opened.value);
+
+  const file = await ctx.readOpenedFile(saved.fileID);
+
+  expect({ value: opened.value, file }).toStrictEqual({
+    value: { bytes: 17, fileID: saved.fileID },
+    file: {
+      kind: 'read',
+      file: expect.objectContaining({
+        name: 'request-first.json',
+        mediaType: 'application/json',
+      }),
+      bytes: new TextEncoder().encode('{"query":"apple"}'),
+    },
+  });
+});
+
+test('it refuses to open an unknown request copy', async () => {
+  const ctx = await setupTest();
   const refused = await ctx.act('models.read-copy', { requestID: 'other' });
 
-  expect([opened, refused]).toStrictEqual([
-    expect.toContainEntry(['value', { bytes: 3 }]),
-    expect.toContainEntry(['refusal', { kind: 'no-copy' }]),
-  ]);
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'no-copy' } });
 });
 
 test('it removes the record of a copy that a restore brought back without its file, and no other file', async () => {

@@ -13,7 +13,7 @@ export function buildDisconnect(
   keys: Keys,
 ): Operation<RecordingsScope, z.output<typeof disconnectInput>, boolean> {
   return {
-    description: `Erases your key for ${listener.name}. nixie then takes no more recordings.`,
+    description: `Disconnects ${listener.name} and erases its key. nixie still accepts recordings as files.`,
     input: disconnectInput,
     output: z.boolean().describe('Whether a key was kept.'),
     impact: () => ({

@@ -3,6 +3,9 @@
 The user types a message into the conversation page and presses Send. nixie records the message,
 runs a turn of the model, records the reply, and shows the reply under the message.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - turn: the "Conversation" list shows the message after "You", then the reply after "nixie ·
@@ -46,7 +49,7 @@ runs a turn of the model, records the reply, and shows the reply under the messa
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
   yours at nixie’s request." Type the curved apostrophe when you wait for that text.
-- start-fresh: the button "Start fresh" stands in a row of its own above the messages. After a
+- start-fresh: press "Start fresh" above the messages or ask the assistant to start fresh. After a
   press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
   none of the messages before it. The button is off with no messages, right after a fresh start, and
   while "Interrupt" shows.
@@ -241,7 +244,6 @@ Press "Forget" on the card at `/approvals`, and read the conversation again.
 - When you interrupt a turn while its tool runs, the closing reply stays in the queue, and your next
   message takes it. A held reply has left the queue by the time you see its words.
 - A reload drops the words of an answer that was cut off, because nixie stores whole replies only.
-- Only the user can start fresh: the model has no tool for it, so no scripted reply can do it.
 - To check that nixie told the model of a fresh start, count the requests that say so with
   `model received --text 'started afresh. Earlier history'`. `model input` prints only the newest
   message the model was sent, and nixie says it in an earlier one. Start the text at "started

@@ -14,7 +14,7 @@ import { unknownSessionRefusal } from './unknown-session-refusal.ts';
 export function buildRevoke(kit: DeviceKit, endParts: EndParts) {
   return kit.operation({
     description:
-      'Signs a device out by its session ID from devices.list, with every device that was signed in from it, and names each one signed out.',
+      'Signs out a device and every device that signed in with one of its codes. Returns the names of the devices that signed out.',
     input: deviceInputs.revoke,
     output: endedOutput,
     ...unknownSessionRefusal,

@@ -50,7 +50,7 @@ export function useLockChange(): LockChange {
           read?.lock?.publicKeyDigest === code.view.publicKeyDigest &&
           read.lock.recoveryVersion > code.view.recoveryVersion
             ? read
-            : { lock: code.view },
+            : { lock: code.view, isSetUp: true, locked: code.view.locked },
         );
       }
     },

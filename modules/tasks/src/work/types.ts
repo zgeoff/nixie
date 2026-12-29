@@ -221,9 +221,6 @@ export interface CreateTasksOptions {
   // server's tools come and go while nixie runs.
   readonly listTools: () => readonly TaskTool[];
 
-  // The name of the tool that runs an operation.
-  readonly toToolName: (operation: string) => string;
-
   // The triggers that a task may wait for.
   readonly listTriggers: () => readonly TaskTrigger[];
 

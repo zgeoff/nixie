@@ -146,7 +146,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Keeps your key for Grok Voice, in place of an earlier one, so you can call nixie.
+    // Connects Grok Voice for calls with {{ owner.name }}, replacing any earlier key. Use it when {{ owner.name }} supplies a key for the service. If the key was pasted in chat, it stays in the conversation.
     // effects: calls.connect
     readonly 'calls.connect': {
       readonly input: {
@@ -156,7 +156,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Declines a ring, on every browser.
+    // Declines a ringing call on every browser and says who ended it. Use calls_list to find the call. To end a call once it is answered, use calls_hang_up.
     // effects: calls.decline
     readonly 'calls.decline': {
       readonly input: {
@@ -175,7 +175,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Erases your key for Grok Voice, and ends a call that is going on.
+    // Disconnects Grok Voice by removing its saved key, and returns whether a key was kept. Use it to stop using the speech service. It also ends any active call. To end a call while keeping the service connected, use calls_hang_up.
     // effects: calls.disconnect
     readonly 'calls.disconnect': {
       readonly input: Readonly<Record<string, never>>;
@@ -183,7 +183,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Ends the call, and says who ended it.
+    // Ends a call and says who ended it. Use calls_list to find the call. To decline a call that is still ringing, use calls_decline.
     // effects: calls.hang-up
     readonly 'calls.hang-up': {
       readonly input: {
@@ -223,7 +223,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Gives the call that is going on, the settings of calls and the voices, and how one call stands.
+    // Reads the active call, call settings, available voices and the state of a specified call. Use it to check whether do not disturb is on or a call is still going. Use calls_list for earlier calls. The isHere field is false when there is no browser session.
     // effects: calls.read
     readonly 'calls.read': {
       readonly input: {
@@ -445,7 +445,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Connects the coding service with a pasted key, so nixie can start and follow sessions there. At the address that is connected already, it replaces the key, the machines and the agent, and keeps the sessions.
+    // Connects a coding service so you can start and follow sessions. Reconnecting to the same address replaces the key, machines and agent and keeps the sessions. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
     // effects: coding.connect
     readonly 'coding.connect': {
       readonly input: {
@@ -1103,7 +1103,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Issues a code that enrols one more device within 15 minutes. A retry with the same clientActionID replaces the code and keeps its expiry.
+    // Issues a code that enrols one more device within 15 minutes. Ask {{ owner.name }} to approve the card. The code appears on that card and stays hidden from you.
     // effects: devices.issue-code
     readonly 'devices.issue-code': {
       readonly input: {
@@ -1126,7 +1126,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.
+    // Lists signed-in devices, oldest first. isThisOne identifies the browser that requested the list and is false for every device when you ask.
     // effects: devices.list
     readonly 'devices.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -1198,7 +1198,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Signs a device out by its session ID from devices.list, with every device that was signed in from it, and names each one signed out.
+    // Signs out a device and every device that signed in with one of its codes. Returns the names of the devices that signed out.
     // effects: devices.revoke
     readonly 'devices.revoke': {
       readonly input: {
@@ -1291,7 +1291,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Opens a file for whoever asks.
+    // Returns the name, media type and size of a saved file. Use it to check what a file holds before you work with it. To see a picture, pass the same file ID to files_look.
     // effects: files.open
     readonly 'files.open': {
       readonly input: {
@@ -1330,7 +1330,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Begins a sign-in to a Google account, and returns the address of the page where you finish it.
+    // Begins a sign-in to a Google account. Ask {{ owner.name }} to approve the card so Google's sign-in page opens in their browser.
     // effects: google.connect
     readonly 'google.connect': {
       readonly input: {
@@ -1426,7 +1426,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Sets the OAuth client of your own Google project, which nixie signs you in to Google with. The client that is set already takes the new secret.
+    // Sets the Google OAuth client nixie uses for sign-in. Setting the same client replaces its secret. {{ owner.nameAtSentenceStart }} can approve it on a card. A secret pasted in chat stays in that transcript.
     // effects: google.set-client
     readonly 'google.set-client': {
       readonly input: {
@@ -1523,7 +1523,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Connects an image provider with a pasted key, or replaces its key.
+    // Connects an image provider or replaces its key. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
     // effects: images.connect
     readonly 'images.connect': {
       readonly input: {
@@ -2041,7 +2041,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists everyone nixie acts for, each with its actor ID, its role and its label, ordered by role. Use it to name who asked for an action that kernel.activity or kernel.questions shows by actor ID.
+    // Lists everyone nixie acts for, each with its actor ID, its role and its label, ordered by role. Use it to name who asked for an action or proposal that gives you an actor ID.
     // effects: kernel.actors
     readonly 'kernel.actors': {
       readonly input: Readonly<Record<string, never>>;
@@ -2848,6 +2848,7 @@ declare module '@heynixie/contract' {
     // effects: kernel.forget
     readonly 'kernel.forget': {
       readonly input: {
+        // field: subject
         readonly subject: {
           readonly type: string;
           readonly id: string;
@@ -2884,10 +2885,11 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed. Messages still arrive, and what has begun ends on its own. Name one subject to hold only the approved actions and sends that belong to it or use it. A second pause changes nothing.
+    // Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed. Messages still arrive, and what has begun ends on its own. Before pausing everything, tell {{ owner.name }} to resume from the page. Chat stops responding while nixie is paused. Name one subject to hold only the approved actions and sends that belong to it or use it. A second pause changes nothing.
     // effects: kernel.pause
     readonly 'kernel.pause': {
       readonly input: {
+        // field: subject
         readonly only?: {
           readonly type: string;
           readonly id: string;
@@ -2903,16 +2905,21 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the questions nixie asked about actions, each with its description drawn now and its version, the choices it offers, the reason it was asked, the cause the action ran under, its expiry and its state. Filter by state, such as open, or by a cause, or name one question by its ID. To answer one, use kernel.answer with the description version you saw.
+    // Lists every proposal waiting for {{ owner.name }}, with its card text, tool, asker, whether it was seen and when it expires. Use it before proposing something that may already be waiting. To take back one you made, pass its shortID to proposals_withdraw. Only {{ owner.name }} can answer a proposal.
     // effects: kernel.questions
     readonly 'kernel.questions': {
       readonly input: {
+        // field: id of kernel.question
         readonly questionID?: string;
+
+        // field: subject
         readonly cause?: {
           readonly type: string;
           readonly id: string;
         };
         readonly state?: 'open' | 'answered' | 'withdrawn' | 'expired';
+        readonly by?: 'me';
+        readonly tool?: string;
       };
       readonly output: readonly {
         readonly id: string;
@@ -3097,14 +3104,17 @@ declare module '@heynixie/contract' {
               // field: time
               readonly atMs: number;
             };
+        readonly tool?: string;
+        readonly seenAtMs?: number | null;
       }[];
       readonly refusal: never;
     };
 
-    // Reads what one past action was given and what it returned, by the ID that kernel.activity lists. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten or is damaged.
+    // Reads what one past action was given and what it returned. Secret fields show a mark. result is null while the action has not ended. A result that expired or was forgotten reads as failed, and says which. input holds the edit when {{ owner.name }} edited the action, and says when it was forgotten or is damaged.
     // effects: kernel.result
     readonly 'kernel.result': {
       readonly input: {
+        // field: id of kernel.action
         readonly actionID: string;
       };
       readonly output: {
@@ -3333,6 +3343,7 @@ declare module '@heynixie/contract' {
     // effects: kernel.resume
     readonly 'kernel.resume': {
       readonly input: {
+        // field: subject
         readonly only?: {
           readonly type: string;
           readonly id: string;
@@ -3397,7 +3408,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Connects the assistant's own mailbox with a token of its mail service, so the assistant can send and read mail. The mailbox that is connected already takes the new token.
+    // Connects nixie's mailbox or replaces its token. {{ owner.nameAtSentenceStart }} can approve it on a card. A token pasted in chat stays in that transcript.
     // effects: mail.connect
     readonly 'mail.connect': {
       readonly input: {
@@ -3615,7 +3626,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Begins a sign-in to a connected tool server, and returns the address of the site's own page.
+    // Begins a sign-in to a connected tool server. Ask {{ owner.name }} to approve the card so the server's sign-in page opens in their browser.
     // effects: mcp.sign-in
     readonly 'mcp.sign-in': {
       readonly input: {
@@ -4126,19 +4137,16 @@ declare module '@heynixie/contract' {
     // Forgets memory items: erases every version of them and returns their IDs. Other records and conversations stay. It cannot be undone. When any of the items named changed since the page showed it, nothing is forgotten. Supply startedAtMs to forget one item at a time and count those left.
     // effects: memory.forget
     readonly 'memory.forget': {
-      readonly input:
-        | {
-            readonly items: readonly {
-              // field: id of memory.item
-              readonly itemID: string;
-              readonly version: number;
-              readonly state: 'active' | 'retired';
-            }[];
-          }
-        | {
-            readonly all: true;
-            readonly startedAtMs?: number | null;
-          };
+      readonly input: {
+        readonly items?: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly version: number;
+          readonly state: 'active' | 'retired';
+        }[];
+        readonly all?: true;
+        readonly startedAtMs?: number | null;
+      };
       readonly output: {
         readonly kind: 'forgotten';
         readonly itemIDs: readonly string[];
@@ -4966,7 +4974,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Connects a model provider with a pasted key, or starts a sign-in whose code models.read-sign-in shows. The old key or sign-in works until the new one is kept.
+    // Connects a model provider with a pasted key or starts a plan sign-in. The current connection works until the new one takes its place. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
     // effects: models.connect
     readonly 'models.connect': {
       readonly input: {
@@ -5155,7 +5163,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Opens the copy of a model request, whose bytes the page then downloads.
+    // Opens a kept model request as a JSON file and returns its file ID and size. Use it to inspect what nixie sent to a model. Use models_read_copies to find the request ID.
     // effects: models.read-copy
     readonly 'models.read-copy': {
       readonly input: {
@@ -5163,13 +5171,16 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly bytes: number;
+
+        // field: file
+        readonly fileID: string;
       };
       readonly refusal: {
         readonly kind: 'no-copy' | 'damaged';
       };
     };
 
-    // Shows the code to type at a model provider while a sign-in waits for it.
+    // Shows the page and short-lived pairing code for a model provider sign-in. Give both to {{ owner.name }} so they can finish the sign-in.
     // effects: models.read-sign-in
     readonly 'models.read-sign-in': {
       readonly input: {
@@ -5778,35 +5789,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Opens the text of a private note.
-    // effects: notebook.open-private
-    readonly 'notebook.open-private': {
-      readonly input: {
-        // field: id of notebook.note
-        readonly noteID: string;
-        readonly version?: number;
-      };
-      readonly output: {
-        readonly kind: 'opened';
-        readonly body: string;
-        readonly openItems: string | null;
-        readonly previousBody: string | null;
-        readonly openedBeforeAtMs: number | null;
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'no-version';
-            readonly version: number;
-          }
-        | {
-            readonly kind: 'not-private';
-          };
-    };
-
-    // Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time. On a private note, privateOpenedAt is when {{ owner.name }} last opened it, or null.
+    // Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time. On a private note, privateOpenedAt gives the last time nixie recorded {{ owner.name }} opening it, or null.
     // effects: notebook.read
     readonly 'notebook.read': {
       readonly input: {
@@ -5837,7 +5820,7 @@ declare module '@heynixie/contract' {
             readonly isRetired: boolean;
             readonly isChecklist: boolean;
             readonly checkedCount: number;
-            readonly body: string | null;
+            readonly body: string;
             readonly part: number;
             readonly parts: number;
             readonly matches?: readonly {
@@ -5955,7 +5938,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Reads whether this browser gets notifications, and your quiet hours.
+    // Reads quiet hours for {{ owner.name }} and whether notifications are on for the browser session making the request. Use it to check when a notice may arrive. Without a browser session, isOn is false.
     // effects: notifications.read
     readonly 'notifications.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -6259,7 +6242,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Keeps your key for Gemini, in place of an earlier one, so nixie can listen to recordings.
+    // Connects Gemini to listen to recordings, replacing any earlier key. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
     // effects: recordings.connect
     readonly 'recordings.connect': {
       readonly input: {
@@ -6269,7 +6252,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Erases your key for Gemini. nixie then takes no more recordings.
+    // Disconnects Gemini and erases its key. nixie still accepts recordings as files.
     // effects: recordings.disconnect
     readonly 'recordings.disconnect': {
       readonly input: Readonly<Record<string, never>>;
@@ -6866,7 +6849,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version and anything that keeps it from being checked.
+    // Lists the rules that decide which actions run, ask or are refused. Each entry includes its version, what the rule says and any issue with applying it. A rule still held by a mandate includes its mandateID for rules_end_mandate.
     // effects: rules.list
     readonly 'rules.list': {
       readonly input: {
@@ -7821,7 +7804,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Returns every screen: the wall screens of {{ owner.name }} and every browser that is signed in to nixie, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last, and isOnCall the one that carries a live call. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview. The size and what it shows are null while a screen is offline.
+    // Returns every screen: the wall screens of {{ owner.name }} and every browser that is signed in to nixie, with whether each is on and online, its size and what it shows. Call it first to pick a screen. sentLastMessage marks the browser that wrote last, and isOnCall the one that carries a live call. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview. The size and what it shows are null while a screen is offline.
     // effects: screens.list
     readonly 'screens.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -8491,10 +8474,12 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Switches the screen of this session on or off.
+    // Switches a screen on or off and returns its new state. Use screens_list to pick a screen. Without a browser session, give the screen ID.
     // effects: screens.switch
     readonly 'screens.switch': {
       readonly input: {
+        // field: id of screens.screen
+        readonly screenID?: string;
         readonly isOn: boolean;
       };
       readonly output: {
@@ -8682,7 +8667,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Edits one file of a skill, and returns the new version. Use it to correct or extend a file you read with skills_read. Give changes to replace passages, append to add at the end, or body to replace all the text. To create a skill or replace all its files, use skills_write. Each file can hold up to 1 MiB and the skill up to 10 MiB.
+    // Edits one file of a skill and returns the new version. Give changes to replace passages, append to add at the end, or body to replace all the text. To create a skill or replace all its files, use skills_write. Each file can hold up to 1 MiB and the skill up to 10 MiB.
     // effects: skills.edit, skills.write
     readonly 'skills.edit': {
       readonly input: {
@@ -8782,15 +8767,12 @@ declare module '@heynixie/contract' {
     // Opens a skill at any version, with its files, the skill of yours behind it, and its history.
     // effects: skills.open
     readonly 'skills.open': {
-      readonly input:
-        | {
-            // field: id of skills.skill
-            readonly skillID: string;
-            readonly version?: number;
-          }
-        | {
-            readonly name: string;
-          };
+      readonly input: {
+        // field: id of skills.skill
+        readonly skillID?: string;
+        readonly version?: number;
+        readonly name?: string;
+      };
       readonly output: {
         readonly skillID: string | null;
         readonly name: string;
@@ -9389,27 +9371,6 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the proposals that wait for {{ owner.name }}'s review, yours and those of the tasks you started, each with its ID, the tool it would run, the task that made it, when it lapses, whether {{ owner.name }} has seen it and the line its card shows. Use it before you propose something, so you never propose what already waits, and to find one to take back with proposals_withdraw. Only {{ owner.name }} approves or declines a proposal.
-    // effects: tasks.questions
-    readonly 'tasks.questions': {
-      readonly input: {
-        readonly by?: 'me' | 'tasks';
-        readonly tool?: string;
-      };
-      readonly output: {
-        readonly proposals: readonly {
-          readonly shortID: string;
-          readonly tool: string;
-          readonly task: string | null;
-          readonly state: 'pending' | 'deferred';
-          readonly lapsesAt: string | null;
-          readonly seen: string;
-          readonly sentence: string;
-        }[];
-      };
-      readonly refusal: never;
-    };
-
     // Reads one task in full: its whole brief, what starts it, its tools, places, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
     // effects: tasks.read
     readonly 'tasks.read': {
@@ -9670,7 +9631,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Connects the assistant's own phone number with an API key of its provider, so the assistant can send and read texts. The number that is connected already takes the new key.
+    // Connects nixie's phone number for texts or replaces its provider key. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
     // effects: texts.connect
     readonly 'texts.connect': {
       readonly input: {
@@ -9945,32 +9906,20 @@ declare module '@heynixie/contract' {
     // Keeps a password with the sites that it goes to, or a payment card. Only a page that nixie fills gets the value.
     // effects: vault.add
     readonly 'vault.add': {
-      readonly input:
-        | {
-            readonly kind: 'password';
-            readonly label: string;
-            readonly sites: readonly string[];
-            readonly username: string | null;
-            readonly password: string;
-            readonly isAssistantOwned: boolean;
+      readonly input: {
+        readonly kind: 'password' | 'card';
+        readonly label: string;
+        readonly sites?: readonly string[];
+        readonly username?: string | null;
+        readonly password?: string;
+        readonly isAssistantOwned?: boolean;
+        readonly number?: string;
+        readonly expiry?: string;
+        readonly code?: string;
 
-            // field: id of vault.group
-            readonly groupID?: string;
-            readonly number?: unknown;
-            readonly expiry?: unknown;
-            readonly code?: unknown;
-          }
-        | {
-            readonly kind: 'card';
-            readonly label: string;
-            readonly number: string;
-            readonly expiry: string;
-            readonly code: string;
-
-            // field: id of vault.group
-            readonly groupID?: string;
-            readonly password?: unknown;
-          };
+        // field: id of vault.group
+        readonly groupID?: string;
+      };
       readonly output: {
         // field: id of vault.entry
         readonly entryID: string;
@@ -10364,7 +10313,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Gives what nixie keeps of your locks, each part public or encrypted, and how many secrets are locked. lock is null while no locks are set up.
+    // Shows whether {{ owner.name }} set up vault locks and how many entries are locked.
     // effects: vault.read-lock
     readonly 'vault.read-lock': {
       readonly input: Readonly<Record<string, unknown>>;
@@ -10381,6 +10330,8 @@ declare module '@heynixie/contract' {
           readonly recoveryVersion: number;
           readonly locked: number;
         } | null;
+        readonly isSetUp: boolean;
+        readonly locked: number;
       };
       readonly refusal: never;
     };
@@ -10595,7 +10546,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Unlocks an entry with your passkey, so that nixie can open it again without one.
+    // Unlocks a vault entry once {{ owner.name }} taps their passkey, so nixie can use the entry again without a tap.
     // effects: vault.unlock
     readonly 'vault.unlock': {
       readonly input: {
@@ -10744,7 +10695,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sets the key that web search uses, or replaces it.
+    // Sets or replaces the key for web search. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.
     // effects: web.connect
     readonly 'web.connect': {
       readonly input: {

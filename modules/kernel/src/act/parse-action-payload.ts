@@ -6,6 +6,7 @@ import {
   ACTION_DESCRIBED,
   ACTION_EDITED,
   ACTION_RULED,
+  ACTION_SECRET_HELD,
   ACTION_SETTLED,
   ACTION_STARTED,
 } from './constants.ts';
@@ -51,6 +52,7 @@ const payloads = {
   [ACTION_EDITED]: editedPayload,
   [ACTION_RULED]: ruledPayload,
   [ACTION_DESCRIBED]: describedPayload,
+  [ACTION_SECRET_HELD]: z.record(z.string(), z.json()),
   [ACTION_SETTLED]: settledPayload,
 };
 

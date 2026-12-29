@@ -42,9 +42,7 @@ async function setupTest() {
 
     const filesService = files.create({
       storage: outside.storage,
-      userID: you.id,
       threadType: 'desk.thread',
-      opensUploads: () => false,
       scrubBytes: (bytes) => bytes,
       uploads: [],
     });

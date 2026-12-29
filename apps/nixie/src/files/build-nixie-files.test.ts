@@ -261,7 +261,7 @@ test.each([
   });
 });
 
-test('it serves a 12 MB photo uploaded on the web at 1568 pixels with no location, once a message names it', async () => {
+test('it downloads the original uploaded photo once a message names it', async () => {
   const ctx = await setupTest();
   const jpeg = await encodeTestPicture({ width: 2000, height: 1500 }, 'jpeg');
 
@@ -288,15 +288,13 @@ test('it serves a 12 MB photo uploaded on the web at 1568 pixels with no locatio
   expect({
     before: before.status,
     status: opened.status,
-    size: await new Bun.Image(bytes).metadata(),
-    hasLocation: Buffer.from(bytes).includes('lat 51.5'),
+    sameBytes: Buffer.from(bytes).equals(photo),
     type: opened.headers.get('content-type'),
     name: opened.headers.get('content-disposition'),
   }).toStrictEqual({
     before: 403,
     status: 200,
-    size: { width: 1568, height: 1176, format: 'jpeg' },
-    hasLocation: false,
+    sameBytes: true,
     type: 'image/jpeg',
     name: "attachment; filename*=UTF-8''bean.jpg",
   });
@@ -304,27 +302,49 @@ test('it serves a 12 MB photo uploaded on the web at 1568 pixels with no locatio
 
 test.each([
   {
-    title: 'a type nixie takes no files of',
-    type: 'text/html',
-    body: new TextEncoder().encode('<p>'),
+    name: 'pots.csv',
+    type: 'text/csv',
+    body: new TextEncoder().encode('pot,size\nclay,small'),
   },
-  {
-    title: 'a recording while nixie has no key to listen with',
-    type: 'audio/mpeg',
-    body: buildMP3Bytes(3),
-  },
+  { name: 'garden.mp3', type: 'audio/mpeg', body: buildMP3Bytes(3) },
+])('it uploads and downloads $name byte for byte without a listener', async (row) => {
+  const ctx = await setupTest();
+
+  const uploaded = await ctx.answerWeb(`?name=${row.name}`, {
+    method: 'POST',
+    headers: { 'content-type': row.type, 'content-length': String(row.body.length) },
+    body: row.body,
+  });
+
+  const response: unknown = await uploaded.json();
+
+  const file = z.object({ file: z.string() }).parse(response).file;
+
+  await ctx.post([file]);
+
+  const opened = await ctx.answerWeb(file);
+  const bytes = await opened.bytes();
+
+  expect({
+    status: opened.status,
+    body: Buffer.from(bytes).equals(row.body),
+  }).toStrictEqual({ status: 200, body: true });
+});
+
+test.each([
+  { title: 'a file past 50 MiB', type: 'text/csv', length: 50 * 1024 * 1024 + 1 },
   {
     title: 'a picture past 25 MiB as it arrives',
     type: 'image/png',
-    body: new Uint8Array(25 * 1024 * 1024 + 1),
+    length: 25 * 1024 * 1024 + 1,
   },
 ])('it refuses an upload of $title with 403, before reading it', async (row) => {
   const ctx = await setupTest();
 
   const response = await ctx.answerWeb('?name=bean', {
     method: 'POST',
-    headers: { 'content-type': row.type, 'content-length': String(row.body.length) },
-    body: row.body,
+    headers: { 'content-type': row.type, 'content-length': String(row.length) },
+    body: Uint8Array.of(1),
   });
 
   expect(response.status).toBe(403);
@@ -354,12 +374,6 @@ test.each([
     type: 'audio/ogg',
     body: buildOpusBytes({ preSkip: 0, lastGranule: 48_000 * 1201 }),
     refusal: { kind: 'too-long', maxDurationMs: 1_200_000 },
-  },
-  {
-    title: 'a page that says it is a recording',
-    type: 'audio/mpeg',
-    body: new TextEncoder().encode('<script>'),
-    refusal: { kind: 'unreadable' },
   },
 ])('it refuses an upload of $title with 422 and the reason', async (row) => {
   const ctx = await setupTest();
@@ -421,13 +435,9 @@ test('it refuses a message from another session that names an upload of this one
   expect(posted).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file', fileID: file } });
 });
 
-test('it lets the conversation read a picture that you sent to a task, and no other task', async () => {
+test('it lets the conversation and other tasks read a picture you sent to a task', async () => {
   const actors = buildMockActors();
-
-  const service = buildNixieFiles(actors, createOutsideStorage().storage, (bytes) => bytes, {
-    isListening: () => Promise.resolve(false),
-    pickSharedThread: () => Promise.resolve(null),
-  });
+  const service = buildNixieFiles(createOutsideStorage().storage, (bytes) => bytes);
 
   const testHost = await startTestHost({
     features: [],
@@ -471,7 +481,7 @@ test('it lets the conversation read a picture that you sent to a task, and no ot
   expect(reads).toMatchObject({
     task: { kind: 'picture' },
     conversation: { kind: 'picture' },
-    otherTask: { kind: 'missing' },
+    otherTask: { kind: 'picture' },
   });
 });
 
