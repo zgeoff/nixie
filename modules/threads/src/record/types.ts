@@ -140,6 +140,8 @@ export interface RecordQuery {
   readonly fromSeq?: number;
   readonly toSeq?: number;
 
+  readonly types?: readonly string[];
+
   // Only the forgotten messages.
   readonly isForgotten?: true;
 

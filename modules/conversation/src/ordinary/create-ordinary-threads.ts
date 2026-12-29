@@ -9,6 +9,7 @@ import type { ChatKit, ChatScope, CreateConversationOptions } from '../chat/type
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { buildModelOperations } from './build-model-operations.ts';
 import { buildThreadOperations } from './build-thread-operations.ts';
+import { collectChatLine } from './collect-chat-line.ts';
 import { pickPostWords } from './pick-post-words.ts';
 import { readAuthor } from './read-author.ts';
 import { readCanonical } from './read-canonical.ts';
@@ -554,7 +555,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
       return written.receipt;
     }),
     writePost,
-    readRecentChat: kit.readPort(async (tx, limit: number) => {
+    readRecentChat: kit.readPort(async (tx, limit: number, agentID: string | null) => {
       const messages = await readHistoryPage(tx, {
         threadID: CONVERSATION_THREAD_ID,
         isNewest: true,
@@ -562,18 +563,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
         limit,
       });
 
-      return messages.flatMap<{ readonly who: 'user' | 'assistant'; readonly text: string }>(
-        (message) =>
-          message.words === null ||
-          (message.author.kind !== 'user' && message.author.kind !== 'agent')
-            ? []
-            : [
-                {
-                  who: message.author.kind === 'user' ? 'user' : 'assistant',
-                  text: message.words.text,
-                },
-              ],
-      );
+      return messages.flatMap((message) => collectChatLine(message, agentID));
     }),
     readHistory: readHistoryPage,
   };

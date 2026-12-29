@@ -29,11 +29,20 @@ export function makeReadCallOpening(reads: CallOpeningReads): CallsOptions['read
           })
         : null;
 
-    const chat = await reads.readChat(wired, query.limit);
+    const agentID =
+      profile === null || profile.kind === 'missing' ? null : profile.identity.agentID;
+
+    const chat = await reads.readChat(wired, query.limit, agentID);
 
     return {
       pinned,
-      chat: chat.map((line) => ({ who: line.who, text: reads.scrubText(line.text) })),
+      chat: chat.map((line) => {
+        const text = reads.scrubText(line.text);
+
+        return line.who === 'others'
+          ? { who: line.who, text, sentBy: line.sentBy }
+          : { who: line.who, text };
+      }),
     };
   };
 }

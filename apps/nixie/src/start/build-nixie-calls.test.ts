@@ -37,8 +37,8 @@ async function setupTest() {
 
   const installed = await writeInstalledStore(folder);
 
-  const noted = Array.from({ length: 8 }, () => ({ text: 'Noted.' }));
-  const scripted = buildScriptedProvider(noted);
+  const noted = buildScriptedProvider(Array.from({ length: 8 }, () => ({ text: 'Noted.' })));
+  const scripted = buildScriptedProvider();
 
   // The summary asks the conversation's model too, with no tools, and at no fixed time beside its turns.
   const summaries = buildScriptedProvider([]);
@@ -54,7 +54,8 @@ async function setupTest() {
         ...buildScriptedModels(),
         harness: () => ({
           stream: (request, signal) => {
-            const asked = request.tools.length === 0 ? summaries : scripted;
+            const chat = scripted.countLeft() > 0 ? scripted : noted;
+            const asked = request.tools.length === 0 ? summaries : chat;
 
             return asked.provider.stream(request, signal);
           },
@@ -98,6 +99,7 @@ async function setupTest() {
     nixie,
     desk,
     speech,
+    scripted,
     summaries,
     clock,
     readSession,
@@ -111,7 +113,7 @@ async function setupTest() {
 
       return page.parse(read.value).entries.map((entry) => [entry.who, entry.text]);
     },
-    readLastRequest: () => JSON.stringify(scripted.requests.at(-1)?.messages ?? []),
+    readLastRequest: () => JSON.stringify(noted.requests.at(-1)?.messages ?? []),
 
     // Opens the screen page of the browser that calls, and of a second one.
     openScreens: async () => {
@@ -286,6 +288,138 @@ test('it gives a new speech session pinned instructions and the recent chat as b
       '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
       '{"who":"assistant","text":"Noted."}',
   });
+});
+
+test('it keeps failed turns out of speech and attributes another agent’s cross-thread post', async () => {
+  const ctx = await setupTest();
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  ctx.scripted.push({ text: 'The brushes are drying by the sink.' });
+
+  const first = await ctx.desk.act('conversation.send', {
+    threadID,
+    membershipVersion: 1,
+    message: 'Where are the brushes?',
+  });
+
+  invariant(first.kind === 'done');
+
+  await waitFor(async () => {
+    const history = await ctx.desk.act('conversation.read-thread', { threadID });
+
+    invariant(history.kind === 'done');
+
+    invariant(
+      history.value.messages.some(
+        (message) => message.text === 'The brushes are drying by the sink.',
+      ),
+      'the first agent’s reply is visible in thread history',
+    );
+  });
+
+  ctx.scripted.push({
+    fail: { error: 'invalid_request', detail: 'The model refused this draft.' },
+  });
+
+  const sent = await ctx.desk.act('conversation.send', {
+    threadID,
+    membershipVersion: 1,
+    message: 'Which brushes are still wet?',
+  });
+
+  invariant(sent.kind === 'done');
+
+  const failure = await waitFor(async () => {
+    const history = await ctx.desk.act('conversation.read-thread', { threadID });
+
+    invariant(history.kind === 'done');
+
+    const failed = history.value.messages.find((message) => message.turnID !== null);
+
+    invariant(failed?.text, 'the failed turn is visible in thread history');
+
+    return failed.text;
+  });
+
+  const origin = await ctx.desk.act('conversation.create-thread', { message: 'Brush inventory' });
+
+  invariant(origin.kind === 'done');
+
+  const originThreadID = field.id('conversation.thread').parse(origin.value.threadID);
+
+  const history = await ctx.desk.act('conversation.read-thread', { threadID: originThreadID });
+
+  invariant(history.kind === 'done');
+
+  const [sender] = history.value.thread.participants;
+
+  invariant(sender !== undefined);
+
+  const assistant = ctx.nixie.host.capability(
+    ctx.nixie.actors.assistant,
+    ['conversation.post-thread'],
+    { cause: [{ type: 'threads.thread', id: sender.inboxID }] },
+  );
+
+  const post = await assistant.actByName('conversation.post-thread', {
+    threadID,
+    message: 'The flat brush is dry.',
+  });
+
+  invariant(post.kind === 'asked', () => JSON.stringify(post));
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done');
+
+  const approval = waiting.value.find((question) => question.id === post.questionID);
+
+  invariant(approval?.description.kind === 'drawn');
+
+  const approved = await ctx.desk.act('kernel.answer', {
+    questionID: approval.id,
+    choice: 'approve',
+    seenDescriptionVersion: approval.description.version,
+  });
+
+  invariant(approved.kind === 'done');
+
+  const added = await ctx.desk.act('agents.create', { name: 'Alder' });
+
+  invariant(added.kind === 'done');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  await ctx.startCall();
+
+  const told = await waitFor(() => {
+    const [background] = ctx.readSession(0).told;
+
+    invariant(background !== undefined, 'the new session has no background yet');
+
+    return background;
+  });
+
+  expect({
+    includesFailure: told.includes(failure),
+    includesPeerReply: told.includes(
+      JSON.stringify({
+        who: 'others',
+        text: 'The brushes are drying by the sink.',
+        sentBy: { agentID: sender.agentID },
+      }),
+    ),
+    includesPeer: told.includes(
+      JSON.stringify({
+        who: 'others',
+        text: 'The flat brush is dry.',
+        sentBy: { agentID: sender.agentID, thread: originThreadID },
+      }),
+    ),
+  }).toStrictEqual({ includesFailure: false, includesPeerReply: true, includesPeer: true });
 });
 
 test('it gives a call the selected agent’s tools and omits pins when shared memory is off', async () => {

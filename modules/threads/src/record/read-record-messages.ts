@@ -56,6 +56,10 @@ export async function readRecordMessages(
     select = select.where('type', 'not in', hidden);
   }
 
+  if (query.types !== undefined) {
+    select = select.where('type', 'in', query.types);
+  }
+
   if (query.isForgotten === true) {
     select = select.where('is_forgotten', '=', 1);
   }

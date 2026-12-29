@@ -1,6 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { findMessageType, text as threadText } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage } from '@heynixie/threads';
+import { sql } from 'kysely';
 import { CHAT_MESSAGE_TYPES } from '../chat/chat-message-types.ts';
 import { parsePostedFiles } from '../chat/operations/parse-posted-files.ts';
 import { pickMessageAuthor } from '../chat/operations/pick-message-author.ts';
@@ -34,6 +35,47 @@ export async function readHistory(
   reads: HistoryReads,
 ): Promise<OrdinaryMessage[]> {
   const limit = query.limit ?? HISTORY_LIMIT + 1;
+
+  if (limit <= 0) {
+    return [];
+  }
+
+  const [canonical, memberships] = await Promise.all([
+    readCanonicalHistory(tx, query, limit),
+    tx.db
+      .selectFrom('conversation_participants')
+      .select(['inbox_id', 'agent_id'])
+      .where('thread_id', '=', query.threadID)
+      .execute(),
+  ]);
+
+  const recent = query.isChatOnly === true && query.isNewest === true ? canonical : [];
+  const oldestChat = recent.length === limit ? recent[0] : undefined;
+
+  const legacyQuery = {
+    ...query,
+    limit,
+    recent,
+    ...(oldestChat === undefined ? {} : { afterSeq: oldestChat.seq }),
+  };
+
+  const records = await Promise.all(
+    memberships.map((membership) =>
+      readLegacyHistory(
+        tx,
+        legacyQuery,
+        { inboxID: membership.inbox_id, agentID: membership.agent_id },
+        reads,
+      ),
+    ),
+  );
+
+  const ordered = [...canonical, ...records.flat()].toSorted((left, right) => left.seq - right.seq);
+
+  return query.isNewest === true ? ordered.slice(-limit) : ordered.slice(0, limit);
+}
+
+async function readCanonicalHistory(tx: ReadTx<ChatScope>, query: HistoryQuery, limit: number) {
   const direction = query.isNewest === true ? 'desc' : 'asc';
 
   let select = tx.db
@@ -63,32 +105,39 @@ export async function readHistory(
     select = select.where('seq', '<', query.beforeSeq);
   }
 
-  const [rows, memberships] = await Promise.all([
-    select.execute(),
-    tx.db
-      .selectFrom('conversation_participants')
-      .select(['inbox_id', 'agent_id'])
-      .where('thread_id', '=', query.threadID)
-      .execute(),
-  ]);
+  if (query.isChatOnly !== true) {
+    const rows = await select.execute();
 
-  const [canonical, records] = await Promise.all([
-    readCanonical(tx, rows),
-    Promise.all(
-      memberships.map((membership) =>
-        readLegacyHistory(
-          tx,
-          { ...query, limit },
-          { inboxID: membership.inbox_id, agentID: membership.agent_id },
-          reads,
-        ),
-      ),
-    ),
-  ]);
+    return readCanonical(tx, rows);
+  }
 
-  const ordered = [...canonical, ...records.flat()].toSorted((left, right) => left.seq - right.seq);
+  select = select
+    .where(sql`json_extract(metadata, '$.author.kind')`, 'in', ['user', 'agent'])
+    .where(sql`json_extract(metadata, '$.turnID')`, 'is', null);
 
-  return query.isNewest === true ? ordered.slice(-limit) : ordered.slice(0, limit);
+  const visible: OrdinaryMessage[] = [];
+  const past = query.isNewest === true ? '<' : '>';
+  let next = select;
+
+  while (visible.length < limit) {
+    const rows = await next.execute();
+
+    const last = rows.at(-1);
+
+    const messages = await readCanonical(tx, rows);
+
+    visible.push(...messages.filter((message) => message.words !== null));
+
+    if (last === undefined || rows.length < limit) {
+      break;
+    }
+
+    next = select.where('seq', past, last.seq);
+  }
+
+  const page = visible.slice(0, limit);
+
+  return query.isNewest === true ? page.toReversed() : page;
 }
 
 interface LegacyHistory {
@@ -98,7 +147,7 @@ interface LegacyHistory {
 
 async function readLegacyHistory(
   tx: ReadTx<ChatScope>,
-  query: HistoryQuery & { readonly limit: number },
+  query: HistoryQuery & { readonly limit: number; readonly recent: readonly OrdinaryMessage[] },
   member: LegacyHistory,
   reads: HistoryReads,
 ): Promise<OrdinaryMessage[]> {
@@ -107,6 +156,7 @@ async function readLegacyHistory(
   const recordQuery: RecordQuery = {
     limit,
     omitsReferenceTypes: true,
+    ...(query.isChatOnly === true ? { types: ['conversation.posted', 'threads.text'] } : {}),
     ...(query.messageID === undefined ? {} : { messageID: query.messageID }),
     ...(query.afterSeq === undefined ? {} : { fromSeq: query.afterSeq + 1 }),
     ...(query.beforeSeq === undefined ? {} : { toSeq: query.beforeSeq - 1 }),
@@ -132,7 +182,13 @@ async function readLegacyHistory(
 
     visible.push(...candidates.filter((entry) => !mirrored.has(entry.id)));
 
-    if (query.messageID !== undefined || entries.length < limit) {
+    const newerCanonical = query.recent.filter((message) => message.seq > last.seq).length;
+
+    if (
+      visible.length + newerCanonical >= limit ||
+      query.messageID !== undefined ||
+      entries.length < limit
+    ) {
       break;
     }
 
@@ -169,10 +225,12 @@ async function readLegacyHistory(
 function isLegacyVisible(entry: RecordedMessage, query: HistoryQuery): boolean {
   if (query.isChatOnly === true) {
     return (
-      (entry.from.kind === 'user' && CHAT_MESSAGE_TYPES.posted.is(entry)) ||
-      (entry.from.kind === 'thread' &&
-        entry.from.threadID === entry.threadID &&
-        threadText.is(entry))
+      entry.state === 'present' &&
+      pickMessageText(entry) !== null &&
+      ((entry.from.kind === 'user' && CHAT_MESSAGE_TYPES.posted.is(entry)) ||
+        (entry.from.kind === 'thread' &&
+          entry.from.threadID === entry.threadID &&
+          threadText.is(entry)))
     );
   }
 

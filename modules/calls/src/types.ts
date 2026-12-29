@@ -186,10 +186,13 @@ interface CallOpening {
   readonly chat: readonly ChatLine[];
 }
 
-export interface ChatLine {
-  readonly who: 'user' | 'assistant';
-  readonly text: string;
-}
+export type ChatLine =
+  | { readonly who: 'user' | 'assistant'; readonly text: string }
+  | {
+      readonly who: 'others';
+      readonly text: string;
+      readonly sentBy: { readonly agentID: string; readonly thread?: string };
+    };
 
 // ---------------------------------------------------------------------------------------------
 // The calls.

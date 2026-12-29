@@ -212,9 +212,9 @@ export function createConversation(options: CreateConversationOptions) {
     return isOpen ? chat.readRecord(wired, CONVERSATION_THREAD_ID, query) : [];
   };
 
-  const readRecentChat = async (wired: WiredRead, limit: number) => {
+  const readRecentChat = async (wired: WiredRead, limit: number, agentID: string | null) => {
     if (ordinary !== undefined) {
-      return ordinary.readRecentChat(wired, limit);
+      return ordinary.readRecentChat(wired, limit, agentID);
     }
 
     const messages = await readMessages(wired, { isNewest: true, limit });
