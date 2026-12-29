@@ -1,24 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect } from 'react';
-import { P, match } from 'ts-pattern';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { PermissionRow } from './permission-row.tsx';
 import { resolveBrowserState } from './resolve-browser-state.ts';
 import type { BrowserPush } from './types.ts';
 
 export interface BrowserControlProps {
   readonly push: BrowserPush;
-
-  // The key this browser registers with. null until nixie has made its keys.
-  readonly publicKey: string | null;
 }
 
-// Says whether notices reach this browser, with the one button that turns them on.
 export function BrowserControl(props: BrowserControlProps): ReactNode {
   const push = props.push;
-  const publicKey = props.publicKey;
+  const read = useQuery(buildOperationQuery(useNixieClient(), 'notifications.read', {}));
+  const publicKey = read.data?.publicKey ?? null;
   const queryClient = useQueryClient();
   const press = usePress('notifications.turn-on', publicKey);
   const stateKey = ['notifications-browser', publicKey];
@@ -30,7 +28,7 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
         ? null
         : resolveBrowserState(push, publicKey, (registration) => runOperation(press, registration)),
 
-    // Each visit asks the browser once, because each ask writes to nixie.
+    // A fresh read writes the subscription to nixie.
     staleTime: Number.POSITIVE_INFINITY,
 
     refetchOnWindowFocus: false,
@@ -38,77 +36,94 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
     retry: false,
   });
 
-  const isBlocked = state.data === 'blocked';
   const refetch = state.refetch;
 
-  // You unblock nixie in the browser's settings: in another tab, which hides this one, or in a popover
-  // beside the page, which only takes the focus.
+  const change = useMutation({
+    mutationFn: async (registration: ReturnType<BrowserPush['register']> | null) => {
+      if (registration === null) {
+        await push.unregister();
+
+        queryClient.setQueryData(stateKey, 'off');
+
+        return;
+      }
+
+      const registered = await registration;
+
+      if (registered === null) {
+        await refetch();
+
+        return;
+      }
+
+      await runOperation(press, registered);
+
+      queryClient.setQueryData(stateKey, 'on');
+    },
+    onError: async () => {
+      await refetch();
+    },
+  });
+
+  const pending = change.isPending;
+
   useEffect(() => {
     const readState = (): void => {
-      if (isBlocked) {
+      if (!pending && !document.hidden) {
         void refetch({ cancelRefetch: false });
       }
     };
 
     globalThis.addEventListener('focus', readState);
-    globalThis.document.addEventListener('visibilitychange', readState);
+    document.addEventListener('visibilitychange', readState);
 
     return () => {
       globalThis.removeEventListener('focus', readState);
-      globalThis.document.removeEventListener('visibilitychange', readState);
+      document.removeEventListener('visibilitychange', readState);
     };
-  }, [isBlocked, refetch]);
+  }, [pending, refetch]);
 
-  const readAgain = (): Promise<void> => queryClient.invalidateQueries({ queryKey: stateKey });
-
-  const turnOn = useMutation({
-    mutationFn: async (key: string) => {
-      const registration = await push.register(key);
-
-      if (registration === null) {
-        await readAgain();
-
-        return;
-      }
-
-      await runOperation(press, registration);
-
-      queryClient.setQueryData(stateKey, 'on');
-    },
-    onError: readAgain,
-  });
+  const isOn = state.data === 'on';
 
   return (
-    <section aria-label="This browser" className={pageStyles.stack}>
-      {match(state.data)
-        .with('unsupported', () => (
-          <p>This browser cannot receive notices. Install nixie as an app, or use another one.</p>
-        ))
-        .with('blocked', () => (
-          <p>This browser blocks notices from nixie. Allow them in its site settings.</p>
-        ))
-        .with('on', () => <p>Notices are on for this browser.</p>)
-        .with(P.union('off', null, undefined), (shown) => (
-          <button
-            className={pageStyles.button}
-            disabled={publicKey === null || shown !== 'off' || turnOn.isPending}
-            onClick={() => {
-              if (publicKey !== null) {
-                turnOn.mutate(publicKey);
-              }
-            }}
-            type="button"
-          >
-            Turn on notices
-          </button>
-        ))
-        .exhaustive()}
-      {state.isError ? (
-        <p role="alert">This browser did not say whether notices are on. Load the page again.</p>
+    <PermissionRow
+      name="Notifications"
+      description="Get alerts for messages, reminders, calls and approvals."
+      isOn={isOn}
+      isDisabled={pending || state.isFetching || (!isOn && state.data !== 'off')}
+      onChange={() => {
+        if (publicKey !== null) {
+          const registration = isOn ? null : push.register(publicKey);
+
+          change.mutate(registration);
+        }
+      }}
+    >
+      {read.isError || state.isError ? (
+        <p role="alert">Couldn’t check notifications. Reload the page to try again.</p>
       ) : null}
-      {turnOn.isError && state.data === 'off' ? (
+      {read.data?.publicKey === null ? (
+        <p>Notifications aren’t ready yet. Try again later.</p>
+      ) : null}
+      {state.data === 'unsupported' ? (
+        <p>This browser cannot receive notices. Try another browser.</p>
+      ) : null}
+      {state.data === 'install' ? (
+        <p>
+          In Safari, tap Share, then Add to Home Screen. Open nixie from that icon to turn on
+          notifications.
+        </p>
+      ) : null}
+      {state.data === 'blocked' ? (
+        <p>This browser blocks notices from nixie. Allow them in its site settings.</p>
+      ) : null}
+      {isOn ? <p>Notices are on for this browser.</p> : null}
+      {change.isError && state.data === 'off' && change.variables !== null ? (
         <p role="alert">Notices did not turn on. Try again.</p>
       ) : null}
-    </section>
+      {change.isError && isOn && change.variables === null ? (
+        <p role="alert">Notices did not turn off. Try again.</p>
+      ) : null}
+    </PermissionRow>
   );
 }

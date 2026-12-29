@@ -11,8 +11,7 @@ conversation.
 - enrol-form: the start page shows the heading "Enrol this browser", the textboxes "Enrolment code"
   and "Device name", and the button "Enrol". A wrong code leaves the form up, with an alert that
   asks for a new code.
-- session: after the first visit, the page shows the textbox "Message", and nixie lists a device
-  with the name the user typed.
+- After "Continue", the user can type in "Message" and find the device by name on the Devices page.
 - kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
   after nixie itself stopped and started again.
 - passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press

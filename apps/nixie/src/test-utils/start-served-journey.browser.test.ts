@@ -2395,6 +2395,7 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.enrol(code);
   await laptop.clickButton('Add a passkey');
   await laptop.waitForSelector('body:not(:has([role=dialog]))');
+  await laptop.clickButton('Continue');
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
   await laptop.waitForSelector('main textarea');
   await laptop.countSheets();

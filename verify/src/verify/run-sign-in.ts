@@ -57,13 +57,17 @@ const pageWaitMs = 10_000;
 const pagePollMs = 250;
 
 async function readSignInPage(
-  browser: Pick<BrowserClient, 'snapshot'>,
+  browser: Pick<BrowserClient, 'snapshot' | 'click'>,
   accepted: readonly SignInPage[],
 ): Promise<SignInPage> {
   const deadlineMs = performance.now() + pageWaitMs;
 
   for (;;) {
     const read = await browser.snapshot();
+
+    if (/^\s*- heading "Device permissions"/mu.test(read.snapshot)) {
+      await browser.click({ role: 'button', name: 'Continue' });
+    }
 
     const page = pickSignInPage(read.snapshot);
 

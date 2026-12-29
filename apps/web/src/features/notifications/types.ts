@@ -7,6 +7,7 @@ export type PushRegistration = InputOf<'notifications.turn-on'>;
 
 // What the browser holds of its own, before nixie is asked anything.
 export type HeldPush =
+  | { readonly kind: 'install' }
   | { readonly kind: 'unsupported' }
 
   // The user blocked notices of this site.
@@ -30,4 +31,4 @@ export interface BrowserPush {
   readonly unregister: () => Promise<void>;
 }
 
-export type BrowserState = 'unsupported' | 'blocked' | 'off' | 'on';
+export type BrowserState = 'install' | 'unsupported' | 'blocked' | 'off' | 'on';
