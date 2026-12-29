@@ -33,7 +33,10 @@ export function BrowserRow(props: BrowserRowProps): ReactNode {
       <span className={pageStyles.muted}>{session.isThisOne ? 'This browser' : kind}</span>
       {session.isThisOne ? (
         <span className={pageStyles.muted}>
-          {['To sign it out, press Sign out at the top.', ...listSentences(props)].join(' ')}
+          {[
+            'To sign it out, press Sign out in the page header or its Menu.',
+            ...listSentences(props),
+          ].join(' ')}
         </span>
       ) : null}
       {session.isThisOne || isOpen ? null : (

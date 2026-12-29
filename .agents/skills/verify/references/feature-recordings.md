@@ -4,8 +4,8 @@ Use `local` for the listening service stand-in. A preview has no stand-in even w
 replies.
 
 The user sends a recording in the conversation, and the assistant asks a listening service about it.
-The user saves one key to turn this on, on the page `/recordings`. Voice typing is a control beside
-the composer, and needs no key.
+The user saves one key to turn this on, on the page `/recordings`. Voice typing is behind "+" in the
+composer, and needs no key.
 
 ## Sub-features
 
@@ -24,7 +24,7 @@ the composer, and needs no key.
 ## How a user reaches it
 
 - Open "Recordings" in the main navigation.
-- In the conversation, press "Recording" under the message box.
+- In the conversation, press "+", then "Recording".
 
 ## How to drive it
 

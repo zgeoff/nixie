@@ -15,6 +15,13 @@ export default defineConfig({
       _touch: { minHeight: '11' },
     },
     summary: { _touch: { alignContent: 'center' } },
+
+    // The reset takes the outline off a text box, which leaves nothing on the page to tap.
+    'input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea': {
+      borderColor: 'borderStrong',
+      borderWidth: '1px',
+      paddingInline: '2',
+    },
     'input[type=checkbox], input[type=radio]': {
       _touch: { flexShrink: '0', height: '5', width: '5' },
     },
