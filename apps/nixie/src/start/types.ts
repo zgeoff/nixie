@@ -59,7 +59,10 @@ export interface HostRefusal {
 }
 
 // How a request to a model goes out, and what the deployment sets up until the user chooses a model.
-export interface NixieModelDeps extends Partial<ModelsOptions<ProviderProfile>> {
+export interface NixieModelDeps extends Pick<
+  Partial<ModelsOptions<ProviderProfile>>,
+  'providers' | 'first'
+> {
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.

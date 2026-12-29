@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
+import type { KeptFile } from '../files-folder/count-missing-files.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { writeMissingFiles } from './write-missing-files.ts';
 
@@ -21,8 +22,11 @@ function setupTest() {
     from,
     to,
     flushed,
-    writeMissing: () =>
-      writeMissingFiles({ from, to }, [], storeStage, {
+    writeMissing: (
+      kept: readonly KeptFile[] = [],
+      options: Parameters<typeof writeMissingFiles>[3] = {},
+    ) =>
+      writeMissingFiles({ from, to }, kept, storeStage, {
         flushFolder: async (flushedPath) => {
           const names = readdirSync(flushedPath).toSorted();
 
@@ -30,6 +34,7 @@ function setupTest() {
 
           flushed.push({ folder: flushedPath, names });
         },
+        ...options,
       }),
   };
 }
@@ -59,4 +64,24 @@ test('it lets no other user read a restored file when something opened the backu
   await ctx.writeMissing();
 
   expect(statSync(join(ctx.to, 'fle-1')).mode & 0o777).toBe(0o600);
+});
+
+test('it publishes no attachment when a required staged copy is truncated', async () => {
+  const ctx = setupTest();
+
+  mkdirSync(ctx.from);
+  writeFileSync(join(ctx.from, 'fle-1'), 'a picture');
+
+  const counted = await ctx.writeMissing([{ name: 'fle-1', sealedBytes: 9 }], {
+    copyAttachment: (_source, staged) => {
+      writeFileSync(String(staged), 'a');
+
+      return Promise.resolve();
+    },
+  });
+
+  expect({ counted, destination: readdirSync(ctx.to) }).toStrictEqual({
+    counted: { missing: 1, kept: 1 },
+    destination: [],
+  });
 });

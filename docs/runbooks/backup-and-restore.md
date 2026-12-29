@@ -28,8 +28,8 @@ When `nixie start` refuses, look for the cause in its output:
    nixie backup --to <backup_folder>
    ```
 
-   Expect: `backed up <data_path> into <backup_folder>`, with how long the copy took, and exit
-   code 0.
+   Expect: `backed up <data_path> into <backup_folder>`, with the time to copy the store and any
+   separate files, and exit code 0.
 
 2. Keep a copy of the root key file at `NIXIE_ROOT_KEY_PATH` somewhere safe, apart from the backup.
    The backup holds no root key, and opens only with that key.
@@ -45,8 +45,8 @@ out, the command refuses.
 The backup folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it.
 Keep the two files together. When the backup copies the files folder, the backup folder also holds
 `files`, with each whole file from the files folder. The backup leaves out each half-written file,
-whose name ends in `.partial`. When nixie has kept files and their folder is gone, the backup
-refuses. Put the folder back, or fix `NIXIE_FILES_DIR`.
+whose name ends in `.partial`. The backup refuses when a kept file is missing or the wrong size. Put
+the folder back, fix `NIXIE_FILES_DIR`, or recover the affected files from an older backup.
 
 ## Back up on a schedule
 
@@ -189,7 +189,8 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
    ```
 
    Check that the `files` part reports `"isReady":true`. Repeat the command if the check has yet to
-   run. If the check reports missing files, keep your older backups and try a complete backup.
+   run. If the check reports missing files or files of the wrong size, keep your older backups and
+   try a complete backup.
 
 5. Press Ctrl+C to stop the trial.
 
@@ -260,12 +261,17 @@ regular backup requirements. If `keys.db` is missing, use a complete backup.
    ls -lt <data_path>.schema-*[0-9]/nixie.db
    ```
 
-   Take the folder on the first line, `<copy_folder>` below, whatever its number. A second copy at
-   one version gets a number of its own at the end, so `nixie.db.schema-104-2` is newer than
-   `nixie.db.schema-104`. Of two copies at one version with the same date, take the higher number.
-   After a restore of older data, the newest copy can have a lower version than the others. When
-   there is no copy, or the first line is older than your upgrade, the upgrade changed nothing in
-   the store. In that case, stop nixie, start the release you had, and skip the steps below.
+   Take the folder with the newest `nixie.db` as `<copy_folder>`. When the displayed times match,
+   run `test "<first_copy>/nixie.db" -nt "<second_copy>/nixie.db"` in both orders. Exit code 0 means
+   the first file is newer.
+
+   When both checks exit 1, take the higher schema number. If that also ties, take the higher copy
+   number, so `nixie.db.schema-104-10` comes before `nixie.db.schema-104-2`. The folder with no
+   second number is copy 1. After a restore of older data, the newest copy can have a lower schema
+   number than the others.
+
+   When there is no copy, or the newest copy is older than your upgrade, the upgrade changed nothing
+   in the store. In that case, stop nixie, start the release you had, and skip the steps below.
 
 2. Stop nixie. With the new release, restore the copy:
 

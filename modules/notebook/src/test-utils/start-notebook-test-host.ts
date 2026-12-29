@@ -31,6 +31,7 @@ export interface NotebookTestHostOptions {
 
   // words that share a number mean the same; without it, search has no meaning
   readonly meanings?: Readonly<Record<string, number>>;
+  readonly failingWord?: string;
 }
 
 export interface LetterRef {
@@ -63,13 +64,20 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     });
 
     const meanings = options.meanings;
+    const failingWord = options.failingWord;
 
     const encoder =
       meanings === undefined
         ? null
         : {
             id: 'test-encoder',
-            open: () => Promise.resolve(buildFakeEncoderSession({ meanings })),
+            open: () =>
+              Promise.resolve(
+                buildFakeEncoderSession({
+                  meanings,
+                  ...(failingWord === undefined ? {} : { failingWord }),
+                }),
+              ),
           };
 
     const searching = search.create({

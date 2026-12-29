@@ -2,7 +2,8 @@ import { lstatSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { chmod, copyFile, mkdtemp, open, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { countMissingFiles } from '../files-folder/count-missing-files.ts';
-import type { MissingFiles } from '../files-folder/count-missing-files.ts';
+import type { KeptFile, MissingFiles } from '../files-folder/count-missing-files.ts';
+import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
 import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { RESTORE_FILES_MARK, RESTORE_STAGE_PREFIX } from './constants.ts';
@@ -18,7 +19,7 @@ interface WriteMissingFilesOptions {
 // removes one there. Check that every kept file is available before writing any.
 export async function writeMissingFiles(
   copy: NonNullable<BackupFiles['filesCopy']>,
-  kept: readonly string[],
+  kept: readonly KeptFile[],
   storeStage: string,
   options: WriteMissingFilesOptions = {},
 ): Promise<MissingFiles> {
@@ -47,7 +48,20 @@ export async function writeMissingFiles(
   await createFolderFlushed(copy.to, flushFolder);
 
   if (missing.length > 0) {
-    await writeStagedFiles(copy, missing, storeStage, copyAttachment);
+    const names = new Set(missing);
+
+    const required = kept.filter((file) => names.has(file.name));
+
+    const incomplete = await writeStagedFiles(
+      copy,
+      { names: missing, required },
+      storeStage,
+      copyAttachment,
+    );
+
+    if (incomplete > 0) {
+      return { missing: incomplete, kept: counted.kept };
+    }
   }
 
   await flushFolder(copy.to);
@@ -55,12 +69,17 @@ export async function writeMissingFiles(
   return counted;
 }
 
+interface FilesToRestore {
+  readonly names: readonly string[];
+  readonly required: readonly KeptFile[];
+}
+
 async function writeStagedFiles(
   copy: NonNullable<BackupFiles['filesCopy']>,
-  names: readonly string[],
+  files: FilesToRestore,
   storeStage: string,
   copyAttachment: typeof copyFile,
-): Promise<void> {
+): Promise<number> {
   const destination = realpathSync(copy.to);
 
   const staging = await mkdtemp(join(destination, RESTORE_STAGE_PREFIX));
@@ -70,21 +89,32 @@ async function writeStagedFiles(
 
     writeFileSync(
       join(storeStage, RESTORE_FILES_MARK),
-      JSON.stringify({ folder: staging, identity, names }),
+      JSON.stringify({ folder: staging, identity, names: files.names }),
       { flag: 'wx', flush: true },
     );
 
-    for (const name of names) {
+    for (const name of files.names) {
       await writeStagedFile(join(copy.from, name), join(staging, name), copyAttachment);
     }
 
-    for (const name of names) {
+    const counted = await countMissingInFolder({
+      filesDir: staging,
+      listKept: () => Promise.resolve(files.required),
+    });
+
+    if (counted.missing > 0) {
+      return counted.missing;
+    }
+
+    for (const name of files.names) {
       const target = join(destination, name);
 
       if (lstatSync(target, { throwIfNoEntry: false }) === undefined) {
         renameSync(join(staging, name), target);
       }
     }
+
+    return 0;
   } finally {
     await rm(staging, { recursive: true, force: true });
   }

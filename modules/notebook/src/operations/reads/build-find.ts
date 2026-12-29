@@ -134,6 +134,6 @@ function pickSearchFacts(
 
   return {
     searchedBy: vector.kind === 'none' || found.mode === 'keyword' ? 'words' : (input.by ?? 'both'),
-    isMeaningPartial: found.fallback !== undefined,
+    isMeaningPartial: found.fallback !== undefined || found.hasFailedDocuments === true,
   };
 }

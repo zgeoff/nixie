@@ -1312,7 +1312,7 @@ test('it keeps a subject whose older event alone is erased, the same live as aft
   });
 });
 
-test('it reports a text that fails to encode and leaves it out, so search stops saying rebuilding', async () => {
+test('it reports a visible text that failed to encode without counting it as rebuilding', async () => {
   const ctx = await setupTest();
   const host = await ctx.openHost(ctx.encoder);
 
@@ -1330,11 +1330,15 @@ test('it reports a text that fails to encode and leaves it out, so search stops 
 
   const query = await host.garden.encodeQuery('heating');
 
+  const request = ctx.buildRequest('', query);
+
   expect({
-    found: host.garden.readHits(ctx.buildRequest('', query)),
+    found: host.garden.readHits(request),
+    hidden: host.garden.readHits({ ...request, isVisible: () => false }),
     reported: ctx.reported,
   }).toStrictEqual({
-    found: { hits: [], mode: 'hybrid' },
+    found: { hits: [], mode: 'hybrid', hasFailedDocuments: true },
+    hidden: { hits: [], mode: 'hybrid' },
     reported: [{ kind: 'document-encode', eventID: 'e-1', detail: 'Error' }],
   });
 });

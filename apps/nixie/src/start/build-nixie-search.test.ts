@@ -485,7 +485,11 @@ test('it reports a note whose text fails to encode, and still finds it by its wo
   const found = await ctx.readNoteHits('boiler');
 
   expect({ found, reported: ctx.readReported() }).toStrictEqual({
-    found: { hits: [{ subject: note, score: expect.any(Number) }], mode: 'hybrid' },
+    found: {
+      hits: [{ subject: note, score: expect.any(Number) }],
+      mode: 'hybrid',
+      hasFailedDocuments: true,
+    },
     reported: [{ kind: 'document-encode', eventID: expect.any(String), detail: 'Error' }],
   });
 });

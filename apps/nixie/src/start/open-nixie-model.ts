@@ -1,6 +1,4 @@
 import { createSandboxHarness } from '@heynixie/model-provider';
-import type { ProviderProfile } from '@heynixie/model-provider';
-import type { ModelsOptions } from '@heynixie/models';
 import { createPageReader } from '@heynixie/page-reader';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
 import { createScriptProcess } from '@heynixie/script-process';
@@ -8,7 +6,7 @@ import { systemClock } from '@zgeoff/std';
 import type { NixieRuntime } from '../types.ts';
 import type { NixieModelSettings } from './pick-model-settings.ts';
 import { toPinnedImage } from './to-pinned-image.ts';
-import type { MountedFiles, NixieHostDeps } from './types.ts';
+import type { MountedFiles, NixieHostDeps, NixieModelDeps } from './types.ts';
 
 export interface NixieSandboxImages {
   readonly model: PinnedImage;
@@ -43,7 +41,7 @@ export interface NixieModelPorts {
   readonly mounted: MountedFiles;
 
   // Model options supplied by the caller, such as a scripted provider in tests.
-  readonly model?: Partial<ModelsOptions<ProviderProfile>>;
+  readonly model?: Pick<NixieModelDeps, 'providers' | 'first'>;
 }
 
 // Each request goes out from a sandbox, and gets the provider's key on its way out of nixie.

@@ -1,15 +1,16 @@
 import { existsSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { BackupAnswer } from '@heynixie/contract/host';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
+import type { KeptFile, MissingFiles } from '../files-folder/count-missing-files.ts';
+import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { copyStore } from './copy-store.ts';
 import { isInside } from './is-inside.ts';
-import { readCopiedNames } from './read-copied-names.ts';
+import { readCopiedFiles } from './read-copied-files.ts';
 import { readFileIdentity } from './read-file-identity.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { resolveRealPath } from './resolve-real-path.ts';
@@ -29,9 +30,8 @@ export interface BackupRequest {
   // without one.
   readonly rootKeyPath: string | null;
 
-  // The name of each file that the store keeps in the files folder, which the backup must hold. Left
-  // out for a distribution that keeps no files.
-  readonly listKeptFiles?: (store: Store) => Promise<readonly string[]>;
+  // Left out for a distribution that keeps no files.
+  readonly listKeptFiles?: (store: Store) => Promise<readonly KeptFile[]>;
 }
 
 // Copies the store with its keys in a file apart, as an upgrade copy does, so a backup never holds
@@ -146,49 +146,45 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     ids: request.ids,
   });
 
-  const copyMs = request.clock.now() - startedAtMs;
-
   // After the store, so each file the copied store names was in the folder before the copy began.
   if (request.filesDir !== null) {
     invariant(rootKey !== null, 'a backup with files refuses with no root key');
 
     const filesDir = request.filesDir;
     const copiedFiles = join(copyFolder, BACKUP_FILES_FOLDER);
-    let kept: readonly string[];
-    let missing: number;
+    let counted: MissingFiles;
 
     try {
-      kept =
+      const kept =
         request.listKeptFiles === undefined
           ? []
-          : await readCopiedNames(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
+          : await readCopiedFiles(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
 
       await writeFilesCopy(filesDir, copiedFiles, rootKey);
 
-      const files = await readdir(copiedFiles);
-
-      const names = new Set(files);
-
-      missing = kept.filter((name) => !names.has(name)).length;
+      counted = await countMissingInFolder({
+        filesDir: copiedFiles,
+        listKept: () => Promise.resolve(kept),
+      });
     } catch (error) {
       rmSync(copyFolder, { recursive: true, force: true });
       throw error;
     }
 
-    if (missing > 0) {
+    if (counted.missing > 0) {
       rmSync(copyFolder, { recursive: true, force: true });
 
       return {
         kind: 'refused',
         reason: 'files-missing',
-        detail: `${filesDir}, which NIXIE_FILES_DIR names, lacks ${String(missing)} of the ${String(kept.length)} files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again`,
+        detail: `${filesDir}, which NIXIE_FILES_DIR names, lacks ${String(counted.missing)} of the ${String(counted.kept)} files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again`,
       };
     }
 
     renameSync(copyFolder, realFolder);
   }
 
-  return { kind: 'written', copyID: mark.copyID, copyMs };
+  return { kind: 'written', copyID: mark.copyID, copyMs: request.clock.now() - startedAtMs };
 }
 
 // A restore refuses a folder that ends in .partial, and nixie removes or reuses what sits beside the

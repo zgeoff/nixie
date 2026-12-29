@@ -11,7 +11,10 @@ interface PassageChange {
   readonly all?: boolean | undefined;
 }
 
-const documentBody = z.object({ tabs: z.array(z.unknown()).min(1) });
+const documentBody = z.object({
+  revisionId: z.string().min(1).optional(),
+  tabs: z.array(z.unknown()).min(1),
+});
 
 const replaceReply = z.object({
   replaceAllText: z.object({ occurrencesChanged: z.int().nonnegative().default(0) }),
@@ -46,10 +49,19 @@ export async function writeDocPassages(
     throw new SendRefusedError(refusal, { changed: 'nothing' });
   }
 
+  const requiredRevisionId = document.data.revisionId;
+
+  if (requiredRevisionId === undefined) {
+    throw new SendRefusedError('Google gave no editable revision for this document.', {
+      changed: 'nothing',
+    });
+  }
+
   const reply = await line.ask({
     url: `${url}:batchUpdate`,
     method: 'POST',
     json: {
+      writeControl: { requiredRevisionId },
       requests: changes.map((change) => ({
         replaceAllText: {
           containsText: { text: change.find, matchCase: true },

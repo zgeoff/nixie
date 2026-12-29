@@ -6,12 +6,18 @@ import { FILES_MIGRATIONS } from '../schema/files-migrations.ts';
 import type { FileContentsTables, FilesTables } from '../types.ts';
 
 const owner = buildOwner<FilesTables & FileContentsTables>(FILES_SERVICE, FILES_MIGRATIONS);
+const SEAL_OVERHEAD_BYTES = 28;
 
-// The ID of every file that is saved and still kept, and whose bytes the store itself doesn't hold.
+interface KeptFile {
+  readonly name: string;
+  readonly sealedBytes: number | null;
+}
+
+// The name and sealed size of each saved file whose bytes the store itself doesn't hold.
 // It reads the store with no host, so a backup of a stopped nixie can ask it too.
 export async function listKeptInFolder(
   store: Pick<Store, 'withReadTransaction'>,
-): Promise<readonly string[]> {
+): Promise<readonly KeptFile[]> {
   const rows = await store.withReadTransaction(async (tx) => {
     const tables = owner.toTables(tx);
 
@@ -24,12 +30,15 @@ export async function listKeptInFolder(
 
     return tables
       .selectFrom('files_files')
-      .select('file_id')
+      .select(['file_id', 'bytes'])
       .where('state', '=', 'saved')
       .where('file_id', 'not in', (query) => query.selectFrom('files_contents').select('file_id'))
       .orderBy('file_id')
       .execute();
   });
 
-  return rows.map((row) => row.file_id);
+  return rows.map((row) => ({
+    name: row.file_id,
+    sealedBytes: row.bytes === null ? null : row.bytes + SEAL_OVERHEAD_BYTES,
+  }));
 }

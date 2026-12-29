@@ -1,14 +1,4 @@
-export { startWeb, type WebOptions } from './start-web.tsx';
-
-export {
-  startConnection,
-  type Connection,
-  type ConnectionOptions,
-} from './system/connections/start-connection.ts';
-
-export type { ConnectionChange, ConnectionEnd } from './system/connections/types.ts';
-export { Thumbnail } from './system/files/thumbnail.tsx';
-export { useMicrophoneAccess } from './system/microphone/use-microphone-access.ts';
+export { startWeb } from './start-web.tsx';
 export { PressWait } from './system/act/press-wait.tsx';
 export { runForValue } from './system/act/run-for-value.ts';
 export { useReveal } from './system/secrets/use-reveal.ts';

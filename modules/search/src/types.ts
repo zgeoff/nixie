@@ -163,6 +163,7 @@ export interface SearchResult {
   readonly hits: readonly SearchHit[];
   readonly mode: SearchMode;
   readonly fallback?: SearchFallback;
+  readonly hasFailedDocuments?: true;
 }
 
 // One owner's view: it finds only subjects of the owner's declared kinds. Hits carry no text.

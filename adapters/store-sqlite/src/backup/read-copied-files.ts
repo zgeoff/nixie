@@ -1,13 +1,14 @@
 import type { Store } from '@heynixie/storage';
 import { createStore } from '@heynixie/storage';
 import { Kysely } from 'kysely';
+import type { KeptFile } from '../files-folder/count-missing-files.ts';
 import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect.ts';
 
 // A live forget can remove both a file and its inventory row while the copy still needs the file.
-export async function readCopiedNames(
+export async function readCopiedFiles(
   path: string,
-  list: (store: Store) => Promise<readonly string[]>,
-): Promise<readonly string[]> {
+  list: (store: Store) => Promise<readonly KeptFile[]>,
+): Promise<readonly KeptFile[]> {
   const openReader = () =>
     new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(path, { readonly: true }) });
 
