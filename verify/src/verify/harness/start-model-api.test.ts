@@ -38,6 +38,7 @@ function setupTest() {
     refused,
     model,
     upstreamHost: real.url.host,
+    stopReal: () => real.stop(true),
     ask: () =>
       fetch(`${model.url}/v1/messages`, {
         method: 'POST',
@@ -64,6 +65,20 @@ test('it keeps a request, and passes it to the real model and the answer back', 
     text: 'the plums are ripe',
     asked: ['Bearer placeholder {"messages":[{"role":"user","content":"Are the plums ripe?"}]}'],
     kept: [{ messages: [{ role: 'user', content: 'Are the plums ripe?' }] }],
+  });
+});
+
+test('it answers 502 when it cannot reach the real model', async () => {
+  const ctx = setupTest();
+
+  await ctx.stopReal();
+
+  const answer = await ctx.ask();
+  const body = await answer.json();
+
+  expect({ status: answer.status, body }).toStrictEqual({
+    status: 502,
+    body: { type: 'error', error: { type: 'api_error', message: 'could not reach the model API' } },
   });
 });
 

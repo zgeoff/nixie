@@ -1,5 +1,6 @@
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
+import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { holdAnswer } from './hold-answer.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
@@ -184,16 +185,27 @@ async function sendToReal(request: Request, text: string, realURL: string): Prom
   real.pathname = asked.pathname;
   real.search = asked.search;
 
-  const answer = await fetch(real, {
-    method: request.method,
-    headers: collectPassedHeaders(request.headers),
-    signal: request.signal,
-    redirect: 'manual',
+  const sent = await toSettledResult(
+    fetch(real, {
+      method: request.method,
+      headers: collectPassedHeaders(request.headers),
+      signal: request.signal,
+      redirect: 'manual',
 
-    // the bytes go on as they came, with the header that says how to read them
-    decompress: false,
-    ...(text === '' ? {} : { body: text }),
-  });
+      // the bytes go on as they came, with the header that says how to read them
+      decompress: false,
+      ...(text === '' ? {} : { body: text }),
+    }),
+  );
+
+  if (sent.status === 'rejected') {
+    return Response.json(
+      { type: 'error', error: { type: 'api_error', message: 'could not reach the model API' } },
+      { status: 502 },
+    );
+  }
+
+  const answer = sent.value;
 
   return new Response(answer.body, {
     status: answer.status,

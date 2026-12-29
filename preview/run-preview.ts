@@ -4,6 +4,7 @@
 import type { NixieRunner } from '../verify/src/verify/harness/create-nixie-runner.ts';
 import { runControlProgram } from '../verify/src/verify/harness/run-control-program.ts';
 import { answerPageCheck } from './answer-page-check.ts';
+import { collectNixieEnv } from './collect-nixie-env.ts';
 
 type SignInNixie = Pick<NixieRunner, 'issueCode' | 'readLocalURL'>;
 
@@ -20,15 +21,8 @@ process.once('SIGTERM', () => {
   stopped.abort();
 });
 
-// The way out through a preview host's credential broker. Only this program takes it, for the model
-// requests that it sends on, so nixie reaches the internet as any installation does.
-const BROKER_VARIABLES = new Set(['HTTPS_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS']);
-
 const { PREVIEW_COMMIT: commit, PREVIEW_MODEL: model, ...settings } = process.env;
-
-const env = Object.fromEntries(
-  Object.entries(settings).filter(([name]) => !BROKER_VARIABLES.has(name)),
-);
+const env = collectNixieEnv(settings);
 
 if (model === undefined || model === '') {
   throw new Error('PREVIEW_MODEL must name the model that answers');

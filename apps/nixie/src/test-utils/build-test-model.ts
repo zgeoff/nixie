@@ -1,3 +1,4 @@
+import { createAnthropicKey } from '@heynixie/model-provider';
 import { createTestProvider } from '@heynixie/model-provider/test-utils';
 import type { NixieModelDeps } from '../start/types.ts';
 import type { TestModelOptions } from './types.ts';
@@ -5,6 +6,8 @@ import type { TestModelOptions } from './types.ts';
 export function buildTestModel(
   options: TestModelOptions,
 ): Required<Pick<NixieModelDeps, 'providers' | 'first'>> {
+  const listed = createAnthropicKey().models.find((model) => model.id === options.model);
+
   const provider = createTestProvider({
     profile: {
       api: 'anthropic-messages',
@@ -15,6 +18,7 @@ export function buildTestModel(
       cacheLifetime: 'short',
     },
     contextWindow: options.contextWindow,
+    ...(listed?.prices ? { prices: listed.prices } : {}),
   });
 
   return {

@@ -29,7 +29,7 @@ async function setupTest() {
       return notes.value.notes.length;
     },
 
-    // The model of these tests has no price, so each request that nixie counts is one more.
+    // Each answered request has a price, so nixie counts here only one that it knows no cost of.
     countUnpriced: async (you: NixieClient) => {
       const spending = await you.act('spending.read', {});
 
@@ -149,6 +149,5 @@ test('it counts a request that a kill cut before its price as one with no known 
 
   await readAnsweredTurn(you);
 
-  // the answered request before the kill, the cut one, and the one that asked again
-  expect([before, await ctx.countUnpriced(you)]).toStrictEqual([1, 3]);
+  expect([before, await ctx.countUnpriced(you)]).toStrictEqual([0, 1]);
 });
