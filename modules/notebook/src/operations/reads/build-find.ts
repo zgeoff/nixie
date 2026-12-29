@@ -7,8 +7,6 @@ import { findInput } from '../../inputs/find-input.ts';
 import type { FindInput } from '../../inputs/find-input.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { hasEveryTag } from '../../notes/has-every-tag.ts';
-import { buildReader } from '../../reads/build-reader.ts';
-import { isNoteShown } from '../../reads/is-note-shown.ts';
 import { buildNoteSummary, noteSummary, readLinkedFromCounts } from '../../reads/note-summary.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
 import { readNoteContents } from '../../reads/read-note-contents.ts';
@@ -17,8 +15,8 @@ import { pickMatchPassage } from '../../text/pick-match-passage.ts';
 import type { NotebookParts, NotebookScope } from '../../types.ts';
 
 const foundNote = noteSummary.extend({
-  // the text around the best match, or null for the user's own search of a private note
-  match: z.string().nullable(),
+  // the text around the best match
+  match: z.string(),
   score: z.number().optional(),
   similarity: z.number().optional(),
 });
@@ -57,14 +55,9 @@ export function buildFind(
     prepare: (input) =>
       input.by === 'words' ? Promise.resolve(NO_VECTOR) : parts.search.encodeQuery(input.query),
     apply: async (tx, input, vector) => {
-      const reader = buildReader(parts, tx.action, input.showPrivate);
-
       const rows = await readNoteRows(tx);
 
-      const listed = [...rows.values()].filter(
-        (row) => isNoteShown(reader, row) && (input.include === 'all' || !row.isRetired),
-      );
-
+      const listed = [...rows.values()].filter((row) => input.include === 'all' || !row.isRetired);
       const tags = input.tags ?? [];
 
       const tagged =
@@ -103,7 +96,7 @@ export function buildFind(
         hits.map((hit) => hit.subject.id),
       );
 
-      const counts = await readLinkedFromCounts(tx, reader, rows);
+      const counts = await readLinkedFromCounts(tx, rows);
 
       const notes = hits.flatMap((hit) => {
         const row = rows.get(hit.subject.id);
@@ -114,10 +107,7 @@ export function buildFind(
           : [
               {
                 ...buildNoteSummary(row, content, counts),
-                match:
-                  reader.isOwner && row.isPrivate
-                    ? null
-                    : pickMatchPassage(parts.scrubText(getNoteText(content)), input.query),
+                match: pickMatchPassage(parts.scrubText(getNoteText(content)), input.query),
                 ...(hit.score === undefined ? {} : { score: hit.score }),
                 ...(hit.similarity === undefined ? {} : { similarity: hit.similarity }),
               },

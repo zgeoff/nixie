@@ -5,14 +5,12 @@ import { NOTES_PER_PAGE, READS_NOTES } from '../../constants.ts';
 import { listInput } from '../../inputs/list-input.ts';
 import type { ListInput } from '../../inputs/list-input.ts';
 import { hasEveryTag } from '../../notes/has-every-tag.ts';
-import { buildReader } from '../../reads/build-reader.ts';
-import { isNoteShown } from '../../reads/is-note-shown.ts';
 import { buildNoteSummary, noteSummary, readLinkedFromCounts } from '../../reads/note-summary.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
 import { readNoteContents } from '../../reads/read-note-contents.ts';
 import { readNoteRows } from '../../reads/read-note-row.ts';
 import type { CurrentNote } from '../../reads/read-note.ts';
-import type { NoteRow, NotebookParts, NotebookScope } from '../../types.ts';
+import type { NoteRow, NotebookScope } from '../../types.ts';
 
 const listOutput = z.strictObject({
   notes: z.array(noteSummary),
@@ -23,9 +21,7 @@ const listOutput = z.strictObject({
 
 type ListOutput = z.infer<typeof listOutput>;
 
-// Private notes go first, by the table alone, so none of them is opened or counted for a reader who
-// doesn't see them.
-export function buildList(parts: NotebookParts): Operation<NotebookScope, ListInput, ListOutput> {
+export function buildList(): Operation<NotebookScope, ListInput, ListOutput> {
   return {
     description:
       'Lists the notes in your notebook by their last edit, 20 a page, and returns each with its ID, title, tags, version and how many notes link to it. Use it to see what the notebook holds, or to find old notes to tidy with order oldest. To look for something, use notebook_find. When next is not null, more notes are left.',
@@ -40,21 +36,23 @@ export function buildList(parts: NotebookParts): Operation<NotebookScope, ListIn
         output.notes.map((note) => note.noteID),
       ),
     apply: async (tx, input) => {
-      const reader = buildReader(parts, tx.action, input.showPrivate);
-
       const rows = await readNoteRows(tx);
 
       const compare = input.order === 'oldest' ? compareOldest : compareNewest;
 
       const listed = [...rows.values()]
-        .filter((row) => isNoteShown(reader, row) && (input.include === 'all' || !row.isRetired))
+        .filter(
+          (row) =>
+            (input.isPrivate === undefined || row.isPrivate === input.isPrivate) &&
+            (input.include === 'all' || !row.isRetired),
+        )
         .toSorted(compare);
 
       const left = await readMatching(tx, pickAfter(listed, input), input.tags ?? []);
 
       const page = left.slice(0, NOTES_PER_PAGE);
 
-      const counts = await readLinkedFromCounts(tx, reader, rows);
+      const counts = await readLinkedFromCounts(tx, rows);
 
       const last = page.at(-1);
 

@@ -32,6 +32,7 @@ export const checklistChange = z.union([
       error: 'give the item a new text or detail',
     }),
   z.strictObject({ move: number, section: section.nullable() }),
+  z.strictObject({ remove: number }),
 ]);
 
 export type ChecklistChange = z.infer<typeof checklistChange>;

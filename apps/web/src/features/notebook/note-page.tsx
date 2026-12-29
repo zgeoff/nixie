@@ -2,12 +2,12 @@ import type { InputOf } from '@heynixie/contract';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { match } from 'ts-pattern';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { OWN_NOTES_LABEL } from './constants.ts';
 import { NoteForgetControl } from './note-forget-control.tsx';
 import { NoteHistory } from './note-history.tsx';
 import { NoteLinks } from './note-links.tsx';
@@ -19,21 +19,17 @@ export interface NotePageProps {
   readonly noteID: string;
   readonly linkedRecords: readonly LinkedRecord[];
   readonly search: NoteSearch;
-  readonly onShowPrivate: () => void;
 }
 
-// One note, which you can read and forget. With "Show private" off, a private note says only that it
-// is one.
+// One note, which you can read and forget.
 export function NotePage(props: NotePageProps): ReactNode {
   const [forgotten, setForgotten] = useState<true | null>(null);
   const search = props.search;
-  const isPrivateShown = search.private === true;
 
   const input: InputOf<'notebook.read'> = {
     noteID: props.noteID,
     part: 'all',
     ...(search.version === undefined ? {} : { version: search.version }),
-    ...(isPrivateShown ? { showPrivate: true } : {}),
   };
 
   const read = useVisitRead({
@@ -43,11 +39,7 @@ export function NotePage(props: NotePageProps): ReactNode {
   });
 
   const back = (
-    <Link
-      className={pageStyles.link}
-      search={isPrivateShown ? { private: true } : {}}
-      to="/notebook"
-    >
+    <Link className={pageStyles.link} to="/notebook">
       Notebook
     </Link>
   );
@@ -69,7 +61,7 @@ export function NotePage(props: NotePageProps): ReactNode {
   const forget = (
     <NoteForgetControl
       noteID={props.noteID}
-      note={found?.kind === 'note' ? found : null}
+      note={found}
       onForgotten={() => {
         setForgotten(true);
       }}
@@ -85,27 +77,9 @@ export function NotePage(props: NotePageProps): ReactNode {
       {read.isError && !isGone && !hasNoVersion ? (
         <p role="alert">The note did not load. {describeRequestError(read.error)}</p>
       ) : null}
-      {found === null
-        ? null
-        : match(found)
-            .with({ kind: 'private' }, () => (
-              <>
-                <h1 className={pageStyles.heading}>This note is private</h1>
-                <button className={pageStyles.button} onClick={props.onShowPrivate} type="button">
-                  Show private
-                </button>
-                {forget}
-              </>
-            ))
-            .with({ kind: 'note' }, (note) => (
-              <NoteView
-                forget={forget}
-                linkedRecords={props.linkedRecords}
-                note={note}
-                search={search}
-              />
-            ))
-            .exhaustive()}
+      {found === null ? null : (
+        <NoteView forget={forget} linkedRecords={props.linkedRecords} note={found} />
+      )}
     </main>
   );
 }
@@ -116,12 +90,10 @@ interface NoteViewProps {
 
   // comes before the history, which loads later and grows
   readonly forget: ReactNode;
-  readonly search: NoteSearch;
 }
 
 function NoteView(props: NoteViewProps): ReactNode {
   const note = props.note;
-  const search = props.search.private === true ? { private: true as const } : {};
 
   return (
     <article aria-label={note.title} className={pageStyles.stack}>
@@ -129,7 +101,7 @@ function NoteView(props: NoteViewProps): ReactNode {
       <p className={pageStyles.muted}>
         {[
           `Version ${String(note.version)} of ${String(note.newestVersion)}`,
-          note.isPrivate ? 'Private' : null,
+          note.isPrivate ? OWN_NOTES_LABEL : null,
           note.isRetired ? 'Retired' : null,
           note.shortID,
         ]
@@ -149,18 +121,11 @@ function NoteView(props: NoteViewProps): ReactNode {
             nixie last read it <ShownTime atMs={note.readAtMs} />.
           </>
         )}
-        {note.privateOpenedAtMs === null ? null : (
-          <>
-            {' '}
-            nixie recorded you opening it <ShownTime atMs={note.privateOpenedAtMs} />.
-          </>
-        )}
       </p>
-      {note.isPrivate ? <p className={pageStyles.muted}>nixie marked this note private.</p> : null}
       <NoteText key={note.version} note={note} />
-      <NoteLinks linkedRecords={props.linkedRecords} note={note} search={search} />
+      <NoteLinks linkedRecords={props.linkedRecords} note={note} />
       {props.forget}
-      <NoteHistory noteID={note.noteID} search={search} shownVersion={note.version} />
+      <NoteHistory noteID={note.noteID} shownVersion={note.version} />
     </article>
   );
 }

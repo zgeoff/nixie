@@ -1,11 +1,10 @@
 import type { ListedSkill } from '../types.ts';
 
-// A skill of yours as skills.list answers it.
+// A saved skill as skills.list answers it.
 export function buildMockListedSkill(overrides: Partial<ListedSkill> = {}): ListedSkill {
   return {
     skillID: 'skill-kites',
     name: 'kites',
-    layer: 'yours',
     state: 'in-force',
     isOn: true,
     description: 'Picks a kite for the wind.',

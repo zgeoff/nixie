@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
 import { buildSkills } from '../test-utils/build-skills.ts';
+import { listSkills } from '../test-utils/list-skills.ts';
 import { openThread } from '../test-utils/open-thread.ts';
 import { readSkill } from '../test-utils/read-skill.ts';
 import { writeSkill } from '../test-utils/write-skill.ts';
@@ -31,7 +32,6 @@ test('it gives each write of the assistant newest first, and none of yours', asy
       version: expect.stringMatching(/^[0-9a-f]{64}$/u),
       number: 1,
       isNew: true,
-      hasYours: false,
       isInForce: true,
     },
     {
@@ -41,9 +41,8 @@ test('it gives each write of the assistant newest first, and none of yours', asy
       name: 'garden',
       atMs: expect.any(Number),
       version: expect.stringMatching(/^[0-9a-f]{64}$/u),
-      number: 1,
+      number: 2,
       isNew: false,
-      hasYours: true,
       isInForce: true,
     },
   ]);
@@ -94,7 +93,7 @@ test('it gives one for a skill that the assistant writes again under the name it
   ]);
 });
 
-test('it gives one for a skill that the assistant restores, and none for one that you restore', async () => {
+test('it offers Undo on neither older notice after you restore the skill', async () => {
   const ctx = await setupTest();
 
   await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
@@ -107,9 +106,70 @@ test('it gives one for a skill that the assistant restores, and none for one tha
   const notices = await ctx.owner.act('skills.notices', {});
 
   expect(notices.map((notice) => [notice.isNew, notice.isInForce])).toStrictEqual([
-    [false, true],
-    [true, true],
+    [false, false],
+    [true, false],
   ]);
+});
+
+test('it leaves a later edit in force when Undo of a new skill reaches retirement', async () => {
+  const ctx = await setupTest();
+
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
+
+  const [notice] = await ctx.owner.act('skills.notices', {});
+
+  invariant(notice !== undefined, 'the write yielded an Undo notice');
+
+  await writeSkill(ctx, 'you', 'garden', 'Water at dusk.');
+
+  const undo = await ctx.owner.attempt('skills.retire', {
+    name: 'garden',
+    changeID: notice.changeID,
+  });
+
+  const [current] = await listSkills(ctx);
+  const words = await readSkill(ctx, 'conversation', 'garden');
+
+  expect({
+    result: undo.kind,
+    sentence: undo.kind === 'refused' ? undo.sentence : null,
+    skill: [current?.state, current?.number, words],
+  }).toStrictEqual({
+    result: 'refused',
+    sentence: 'The skill has changed since then. Nothing was undone.',
+    skill: ['in-force', 2, 'Water at dusk.\n'],
+  });
+});
+
+test('it tells you the skill changed when you press Undo on a forgotten skill', async () => {
+  const ctx = await setupTest();
+
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
+
+  const [notice] = await ctx.owner.act('skills.notices', {});
+
+  invariant(notice !== undefined, 'the write yielded an Undo notice');
+
+  await ctx.kernel.capability().act('kernel.forget', {
+    subject: { type: 'skills.skill', id: notice.skillID },
+  });
+
+  const undo = await ctx.owner.attempt('skills.retire', {
+    name: notice.name,
+    changeID: notice.changeID,
+  });
+
+  const skills = await listSkills(ctx);
+
+  expect({
+    result: undo.kind,
+    sentence: undo.kind === 'refused' ? undo.sentence : null,
+    skills,
+  }).toStrictEqual({
+    result: 'refused',
+    sentence: 'The skill has changed since then. Nothing was undone.',
+    skills: [],
+  });
 });
 
 test('it says that a version is no longer in force once you retire the skill, across a restart too', async () => {
@@ -126,6 +186,6 @@ test('it says that a version is no longer in force once you retire the skill, ac
 
   expect({ inForce: notices.map((notice) => notice.isInForce), words }).toStrictEqual({
     inForce: [false],
-    words: 'Water at dawn.\n',
+    words: 'not-listed',
   });
 });

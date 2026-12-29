@@ -15,7 +15,7 @@ import { buildReadSkill } from './operations/build-read-skill.ts';
 import { buildRetirement } from './operations/build-retirement.ts';
 import { buildSwitchSkill } from './operations/build-switch-skill.ts';
 import { buildWriteSkill } from './operations/build-write-skill.ts';
-import { readOutputSchema } from './schema/constants.ts';
+import { readOutputSchema, restoreInputSchema, retireInputSchema } from './schema/constants.ts';
 import type { ReadOutput } from './schema/constants.ts';
 import { buildShownSkill } from './state/build-shown-skill.ts';
 import { createHeldSkills } from './state/create-held-skills.ts';
@@ -33,12 +33,11 @@ import type {
   SkillsOptions,
 } from './types.ts';
 
-// The skills of every layer: the user's, and the assistant's own, which stand in for the user's of the
-// same name, and the ones that features bring. A name means the skill in force, for everyone. Policy decides whether a change of the
-// assistant's waits for the user. The gate and the catalog read the committed state.
+// The gate and the catalog read the committed skills. Policy decides whether a change waits
+// for the user.
 export function skills(options: SkillsOptions) {
   const versions = createSkillVersions();
-  const held = createHeldSkills(options.isOwner, options.included);
+  const held = createHeldSkills(options.included);
   const kit = defineSkillsKit(versions);
   const readAsker = makeAskerRead(options);
   const parts = { versions, held, isOwner: options.isOwner, readAsker };
@@ -49,18 +48,27 @@ export function skills(options: SkillsOptions) {
     'skills.open': buildOpenSkill(kit, parts),
     'skills.write': buildWriteSkill(kit, parts),
     'skills.edit': buildEditSkill(kit, parts),
-    'skills.retire': buildRetirement(kit, parts, {
-      retired: true,
-      toolName: 'skills_retire',
-      description:
-        "Retires a skill you wrote. Use it to take a procedure you no longer follow off your skill list without losing its files. To bring it back, use skills_restore. You can't retire a skill that {{ owner.name }} wrote, your own version of such a skill, or one whose words {{ owner.name }} changed.",
-    }),
-    'skills.restore': buildRetirement(kit, parts, {
-      retired: false,
-      toolName: 'skills_restore',
-      description:
-        'Restores a skill you retired, with its files, to your skill list. Use it when you follow its procedure again. It refuses while another skill on your list has the name, and for a skill that {{ owner.name }} retired.',
-    }),
+    'skills.retire': buildRetirement(
+      kit,
+      parts,
+      {
+        retired: true,
+        toolName: 'skills_retire',
+        description:
+          'Retires a skill, whoever wrote it. Every version stays, and skills_restore brings it back.',
+      },
+      retireInputSchema,
+    ),
+    'skills.restore': buildRetirement(
+      kit,
+      parts,
+      {
+        retired: false,
+        toolName: 'skills_restore',
+        description: 'Restores a retired skill, whoever retired it.',
+      },
+      restoreInputSchema,
+    ),
     'skills.switch': buildSwitchSkill(kit, parts),
     'skills.notices': buildListNotices(kit, parts),
   } as const;
@@ -74,11 +82,7 @@ export function skills(options: SkillsOptions) {
 
   const listInForce = () => pickInForce(held.listAll());
   const pickCatalog = skillsContext({ list: listInForce });
-
-  const pickDecision = skillsGate({
-    list: held.listAll,
-    renderOutsideText: options.renderOutsideText,
-  });
+  const pickDecision = skillsGate({ list: held.listAll });
 
   // The shown items a tool result gives the model: one for the instructions of a skill, so the gate knows
   // the model holds them, and none for a file or a miss.

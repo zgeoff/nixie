@@ -25,7 +25,6 @@ export const readInput = z.strictObject({
     .boolean()
     .optional()
     .describe('true shows the checked items of a checklist too. Leave it out for the open ones.'),
-  showPrivate: noteFields.showPrivate,
 });
 
 export type ReadInput = z.infer<typeof readInput>;

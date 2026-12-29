@@ -408,14 +408,14 @@ test('it keeps the gist of a forgotten fact in an earlier answer that listed its
   });
 });
 
-test('it shows the assistant each note that links to a fact, and leaves the private one out for you', async () => {
+test('it shows both readers every note that links to a fact', async () => {
   const ctx = await setupTest([]);
   const key = await ctx.rememberAsYou('Ola has the spare key', ctx.thread);
 
   await ctx.rememberAsYou('Ola lives next door', ctx.thread);
 
   const open = await ctx.linkNote('Keys', 'cites', key.itemID, false);
-  const hidden = await ctx.linkNote('Doubts', 'disputes', key.itemID, true);
+  const own = await ctx.linkNote('Doubts', 'disputes', key.itemID, true);
   const seen = await ctx.recallAsAssistant();
   const yours = await ctx.readItems();
 
@@ -430,7 +430,7 @@ test('it shows the assistant each note that links to a fact, and leaves the priv
         {
           notes: [
             { note: open, title: 'Keys', item: null, type: 'cites' },
-            { note: hidden, title: 'Doubts', item: null, type: 'disputes' },
+            { note: own, title: 'Doubts', item: null, type: 'disputes' },
           ],
           total: 2,
           disputes: 1,
@@ -443,9 +443,12 @@ test('it shows the assistant each note that links to a fact, and leaves the priv
       [
         'Ola has the spare key',
         {
-          notes: [{ note: open, title: 'Keys', item: null, type: 'cites' }],
-          total: 1,
-          disputes: 0,
+          notes: [
+            { note: open, title: 'Keys', item: null, type: 'cites' },
+            { note: own, title: 'Doubts', item: null, type: 'disputes' },
+          ],
+          total: 2,
+          disputes: 1,
           supersedes: 0,
         },
       ],

@@ -15,9 +15,9 @@ test('it finds notes by your words', () => {
   });
 });
 
-test('it asks for private notes only with the switch on', () => {
-  expect(buildNotesRead({ private: true })).toStrictEqual({
+test('it lists current notes by default', () => {
+  expect(buildNotesRead({})).toStrictEqual({
     operation: 'notebook.list',
-    input: { include: 'current', showPrivate: true },
+    input: { include: 'current' },
   });
 });

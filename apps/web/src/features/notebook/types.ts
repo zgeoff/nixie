@@ -6,13 +6,11 @@ export interface NotebookSearch {
   // the tags a note must hold, joined by commas
   readonly tags?: string;
   readonly retired?: true;
-  readonly private?: true;
 }
 
 export interface NoteSearch {
   // the version to show, or left out for the current one
   readonly version?: number;
-  readonly private?: true;
 }
 
 // A kind of record of another feature that a note can link to.

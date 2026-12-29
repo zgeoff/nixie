@@ -9,7 +9,7 @@ export const editChecklistInput = z.strictObject({
     .array(checklistChange)
     .min(1)
     .describe(
-      'The changes, in order, such as [{"add":"Book a table","section":"Dinner"},{"check":3},{"edit":4,"detail":null},{"move":5,"section":null}]. A null detail clears it, and a null section takes the item out of its section.',
+      'The changes, in order, such as [{"add":"Book a table","section":"Dinner"},{"check":3},{"edit":4,"detail":null},{"move":5,"section":null},{"remove":6}]. A null detail clears it, and a null section takes the item out of its section.',
     ),
 });
 

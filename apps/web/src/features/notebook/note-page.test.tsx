@@ -74,8 +74,7 @@ test('it groups the links by type, with each reason, item and record that is gon
         {
           type: 'part-of',
           item: null,
-          reason: null,
-          isReasonHidden: true,
+          reason: 'The beds go with the plan.',
           fromNoteID: 'note-3',
           title: 'Garden plan',
           isPrivate: false,
@@ -88,7 +87,7 @@ test('it groups the links by type, with each reason, item and record that is gon
     <NotePage
       linkedRecords={[{ type: 'memory.item', words: 'a memory', to: '/memory' }]}
       noteID="note-1"
-      onShowPrivate={() => {}}
+
       search={{}}
     />,
     { nixie: stub.nixie },
@@ -115,7 +114,7 @@ test('it groups the links by type, with each reason, item and record that is gon
       'you, 3 May 2031 14:02: "Where is the key?"',
       "Gone (a memory) — its reason can't be read",
     ],
-    linkedFrom: 'Garden plan · Part of this — turn on “Show private” to read its reason',
+    linkedFrom: 'Garden plan · Part of this — The beds go with the plan.',
   });
 });
 
@@ -160,7 +159,7 @@ test('it opens a linked record from its title when the record has a page, and sh
         { type: 'moments.moment', words: 'a moment' },
       ]}
       noteID="note-1"
-      onShowPrivate={() => {}}
+
       search={{}}
     />,
     { nixie: stub.nixie },
@@ -211,10 +210,9 @@ test('it calls a linked note with no title "A note"', async () => {
     }),
   );
 
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: stub.nixie,
+  });
 
   const links = await rendered.findAllByRole('link', { name: 'A note' });
 
@@ -225,10 +223,9 @@ test('it calls a linked note with no title "A note"', async () => {
 });
 
 test('it lists each version with its writer, model and length, at an address of its own', async () => {
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: setupTest().nixie },
-  );
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: setupTest().nixie,
+  });
 
   const version = await rendered.findByRole('link', { name: 'Version 1' });
 
@@ -258,10 +255,9 @@ test('it shows the older versions below the newer ones on "Load older versions"'
       : { versions: [{ ...version, version: 2 }], next: 2 }),
   }));
 
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: stub.nixie,
+  });
 
   const older = await rendered.findByRole('button', { name: 'Load older versions' });
 
@@ -297,10 +293,9 @@ test('it takes a note off the page at once when "Load older versions" finds it f
     next: 2,
   });
 
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: stub.nixie,
+  });
 
   const older = await rendered.findByRole('button', { name: 'Load older versions' });
 
@@ -350,7 +345,7 @@ test('it keeps what it read of the other notes when "Load older versions" finds 
 
   const rendered = renderWithRouter(
     <QueryClientProvider client={queryClient}>
-      <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />
+      <NotePage linkedRecords={[]} noteID="note-1" search={{}} />
     </QueryClientProvider>,
     { nixie: stub.nixie },
   );
@@ -384,10 +379,9 @@ test('it says that a note is retired, its tags, and when nixie last read it', as
     }),
   );
 
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: stub.nixie,
+  });
 
   const note = await rendered.findByRole('article', { name: 'Spare key' });
 
@@ -420,8 +414,8 @@ test.each([false, true])(
       <NotePage
         linkedRecords={[]}
         noteID="note-1"
-        onShowPrivate={() => {}}
-        search={isPrivate ? { private: true } : {}}
+
+        search={{}}
       />,
       { nixie: stub.nixie },
     );
@@ -447,83 +441,11 @@ test.each([false, true])(
       version: 1,
       part: 'all',
       includeChecked: true,
-      ...(isPrivate ? { showPrivate: true } : {}),
     });
   },
 );
 
-test('it says only that a private note is private until you turn on "Show private"', async () => {
-  const user = userEvent.setup();
-  const stub = setupTest();
-  const asked: string[] = [];
-
-  stub.updateValue('notebook.read', { kind: 'private', noteID: 'note-1' });
-
-  const rendered = renderWithRouter(
-    <NotePage
-      linkedRecords={[]}
-      noteID="note-1"
-      onShowPrivate={() => {
-        asked.push('private');
-      }}
-      search={{}}
-    />,
-    { nixie: stub.nixie },
-  );
-
-  await rendered.findByRole('heading', { name: 'This note is private' });
-
-  const shown = rendered.getByRole('main').textContent;
-
-  await user.click(rendered.getByRole('button', { name: 'Show private' }));
-
-  expect({
-    shown,
-    asked,
-    operations: [...new Set(stub.calls.map((call) => call.operation))],
-  }).toStrictEqual({
-    shown: 'NotebookThis note is privateShow privateForget this note',
-    asked: ['private'],
-    operations: ['notebook.read'],
-  });
-});
-
-test('it forgets a private note you have not opened, with no title and no count', async () => {
-  const user = userEvent.setup();
-  const stub = setupTest();
-
-  stub.updateValue('notebook.read', { kind: 'private', noteID: 'note-1' });
-  stub.updateValue('notebook.forget', { kind: 'forgotten' });
-
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
-
-  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
-
-  await user.click(ask);
-
-  const question = rendered.getByRole('group', { name: 'Forget this note' });
-
-  await waitFor(() => {
-    expect(within(question).getByRole('button', { name: 'Forget for good' })).toBeEnabled();
-  });
-
-  const asked = question.textContent;
-
-  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
-
-  await expect(rendered.findByRole('status')).resolves.toHaveTextContent('The note is forgotten.');
-
-  expect(asked).toStartWith('Forget this note for good? It goes with all its versions and links.');
-
-  expect(stub.calls.find((call) => call.operation === 'notebook.forget')?.input).toStrictEqual({
-    noteID: 'note-1',
-  });
-});
-
-test('it shows the text, changes and history once you choose to see a private note', async () => {
+test('it opens an own note directly with its text, changes and history', async () => {
   const stub = setupTest();
 
   stub.updateValueByInput('notebook.read', (input) => {
@@ -542,8 +464,8 @@ test('it shows the text, changes and history once you choose to see a private no
     <NotePage
       linkedRecords={[]}
       noteID="note-1"
-      onShowPrivate={() => {}}
-      search={{ private: true }}
+
+      search={{}}
     />,
     { nixie: stub.nixie },
   );
@@ -555,15 +477,15 @@ test('it shows the text, changes and history once you choose to see a private no
   await rendered.findByRole('link', { name: 'Version 1' });
 
   expect({
-    open: rendered.queryByRole('button', { name: 'Open' }),
+    badge: rendered.getByText(/The assistant's own notes/u).textContent,
     removed: within(changes).getByRole('deletion').textContent,
     added: within(changes).getByRole('insertion').textContent,
     opened: stub.calls.find((call) => call.operation === 'notebook.read')?.input,
   }).toStrictEqual({
-    open: null,
+    badge: expect.stringContaining("The assistant's own notes"),
     removed: 'blue',
     added: 'red',
-    opened: { noteID: 'note-1', part: 'all', showPrivate: true },
+    opened: { noteID: 'note-1', part: 'all' },
   });
 });
 
@@ -582,7 +504,7 @@ test('it asks what a forget takes, then forgets the version you were asked about
     <NotePage
       linkedRecords={[]}
       noteID="note-1"
-      onShowPrivate={() => {}}
+
       search={{ version: 1 }}
     />,
     { nixie: stub.nixie },
@@ -732,10 +654,9 @@ test('it warns of older backups once a note is forgotten, and not before', async
 
   stub.updateValue('notebook.forget', { kind: 'forgotten' });
 
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: stub.nixie,
+  });
 
   const ask = await rendered.findByRole('button', { name: 'Forget this note' });
 
@@ -772,10 +693,9 @@ test('it asks you to read a note again when it changed after you pressed Forget'
     sentence: 'The note is at version 2 now, so nothing was forgotten.',
   });
 
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: stub.nixie,
+  });
 
   const ask = await rendered.findByRole('button', { name: 'Forget this note' });
 
@@ -803,10 +723,9 @@ test('it takes a note off the page once a later read finds it forgotten', async 
   const stub = setupTest();
   const gone = { kind: 'not-found' };
 
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: stub.nixie,
+  });
 
   const ask = await rendered.findByRole('button', { name: 'Forget this note' });
 

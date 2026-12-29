@@ -25,7 +25,7 @@
 - [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
-- [notebook](feature-notebook.md): Read notes, open a private one, and forget one
+- [notebook](feature-notebook.md): Read notes, find the assistant's own notes, and forget a note
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
 - [calls](feature-calls.md): Talk with the assistant on a call, and answer when it rings
 - [screens](feature-screens.md): Sign a screen in with a code, and show something on it

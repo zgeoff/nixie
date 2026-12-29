@@ -3,8 +3,6 @@ import {
   agent,
   createModelWords,
   formatClockText,
-  makeFenceSource,
-  renderOutsideText,
   toSentenceStart,
 } from '@heynixie/agent';
 import type {
@@ -158,7 +156,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const ownerName = parts.ownerName ?? DEFAULT_OWNER_NAME;
   const owner = { name: ownerName };
   const wakeAfterMs = parts.wakeAfterMs ?? null;
-  const newFence = makeFenceSource(() => parts.ids.uuid());
   const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
 
@@ -228,7 +225,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         ? Promise.resolve('all')
         : tasked.readTaskSkills(wired, threadID),
     included: [WIDGET_SKILL],
-    renderOutsideText: (text) => renderOutsideText(text, newFence()),
   });
 
   const hostReads = buildHostReads(parts.clock);

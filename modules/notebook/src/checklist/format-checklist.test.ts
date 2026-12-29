@@ -34,3 +34,15 @@ test('it leaves the checked items out, and a section with no other', () => {
     ),
   ).toBe('- [ ] 2. Weed\n  by hand\n\n## Spring\n- [ ] 3. Mend the vent');
 });
+
+test('it leaves a gap for a removed item even when checked items are included', () => {
+  const items = [
+    { text: 'Pack a map', detail: null, section: null, isChecked: true },
+    { text: '', detail: null, section: null, isChecked: false, isRemoved: true as const },
+    { text: 'Pack a bottle', detail: null, section: null, isChecked: false },
+  ];
+
+  expect(formatChecklist(items, { includesChecked: true })).toBe(
+    '- [x] 1. Pack a map\n- [ ] 3. Pack a bottle',
+  );
+});

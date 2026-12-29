@@ -52,7 +52,7 @@ export function buildEdit(
     describe: async (input, tx) => {
       const note = await readCardNote(tx, input.noteID);
 
-      const isPrivate = note?.row.isPrivate !== false || input.isPrivate === true;
+      const isPrivate = note?.row.isPrivate === true || input.isPrivate === true;
 
       const lines: readonly NoteLine[] = [
         { label: 'Note', value: note?.title ?? 'gone' },
@@ -62,7 +62,7 @@ export function buildEdit(
       ];
 
       return {
-        sentence: isPrivate ? 'Change a private note' : 'Change a note',
+        sentence: isPrivate ? 'Change a note of your own' : 'Change a note',
         fields: buildNoteLines(lines),
         approveLabel: 'Change note',
       };
@@ -148,5 +148,5 @@ function collectEditLines(input: EditInput): readonly NoteLine[] {
 function collectPrivacyLines(input: EditInput): readonly NoteLine[] {
   return input.isPrivate === undefined
     ? []
-    : [{ label: 'Private from now on', value: input.isPrivate ? 'yes' : 'no' }];
+    : [{ label: 'One of your own notes from now on', value: input.isPrivate ? 'yes' : 'no' }];
 }

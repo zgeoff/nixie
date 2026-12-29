@@ -2,7 +2,9 @@ import { done } from '@heynixie/kernel';
 import type { SkillsKit } from '../define-skills-kit.ts';
 import { writeInputSchema, writeOutputSchema, writeRefusalSchema } from '../schema/constants.ts';
 import type { WriteInput } from '../schema/constants.ts';
+import { isSkillChangeCurrent } from '../state/is-skill-change-current.ts';
 import type { SkillAsker, SkillsParts } from '../types.ts';
+import { SKILL_CHANGED } from './constants.ts';
 import { describeSkillRefusal } from './describe-skill-refusal.ts';
 import { pickSkillWrite } from './pick-skill-write.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
@@ -12,12 +14,21 @@ import { writeSkill } from './write-skill.ts';
 export function buildWriteSkill(kit: SkillsKit, parts: SkillsParts) {
   const listNamed = (name: string) => parts.held.list().filter((skill) => skill.name === name);
 
-  const pickStep = (input: WriteInput, asker: SkillAsker): SkillWriteStep =>
-    pickSkillWrite(parts.held.list(), asker, {
+  const pickStep = (input: WriteInput, asker: SkillAsker): SkillWriteStep => {
+    const step = pickSkillWrite(parts.held.list(), asker, {
       name: input.name,
       base: input.version ?? null,
       files: input.files,
     });
+
+    if (step.kind === 'refused' && step.refusal.kind === 'not-listed') {
+      return step;
+    }
+
+    return isSkillChangeCurrent(parts.held, input.name, input.changeID)
+      ? step
+      : { kind: 'refused', refusal: { kind: 'refused', problems: [SKILL_CHANGED] } };
+  };
 
   return kit.operation({
     toolName: 'skills_write',

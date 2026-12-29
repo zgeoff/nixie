@@ -2,7 +2,7 @@ import { done } from '@heynixie/kernel';
 import { z } from 'zod';
 import type { SkillsKit } from '../define-skills-kit.ts';
 import { listOutputSchema } from '../schema/constants.ts';
-import type { AnySkill, SkillsParts } from '../types.ts';
+import type { SkillsParts } from '../types.ts';
 import { READ_IMPACT } from './constants.ts';
 import { toListedView } from './to-listed-view.ts';
 
@@ -20,18 +20,11 @@ export function buildListSkills(kit: SkillsKit, parts: SkillsParts) {
       const skills = parts.held.listAll();
 
       return done({
-        skills: skills.toSorted(compareForPage).map((skill) => toListedView(skills, skill)),
+        skills: skills
+          .toSorted((left, right) => (left.name < right.name ? -1 : 1))
+          .map((skill) => toListedView(skill)),
       });
     },
     sources: () => [],
   });
-}
-
-// By name, with the assistant's before the one of yours that it stands in front of.
-function compareForPage(left: AnySkill, right: AnySkill): number {
-  if (left.name !== right.name) {
-    return left.name < right.name ? -1 : 1;
-  }
-
-  return left.layer === 'assistant' ? -1 : 1;
 }

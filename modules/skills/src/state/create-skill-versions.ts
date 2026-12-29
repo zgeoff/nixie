@@ -12,7 +12,7 @@ export interface SkillsScope {
 
 export type SkillVersions = ReturnType<typeof createSkillVersions>;
 
-// Each skill of each layer as one versioned item, whose body holds every file. A change names the
+// Each saved skill as one versioned item, whose body holds every file. A change names the
 // version it read.
 export function createSkillVersions() {
   return versioned<SkillsTables>()({

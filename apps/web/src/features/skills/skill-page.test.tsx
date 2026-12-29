@@ -202,52 +202,6 @@ test('it drops your text for the new version when you take that one', async () =
 });
 
 test.each([
-  ['you have none of the name', [], {}],
-  [
-    'you have one behind it',
-    [buildMockListedSkill({ state: 'stood-in-for', version: 'v-yours' })],
-    { version: 'v-yours' },
-  ],
-])("it saves your edit of the assistant's skill as your own when %s", async (_case, own, base) => {
-  const ctx = setupTest({ layer: 'assistant', version: 'v-theirs' });
-
-  ctx.stub.updateValue('skills.list', {
-    skills: [
-      buildMockListedSkill({ skillID: 'skill-theirs', layer: 'assistant', version: 'v-theirs' }),
-      ...own,
-    ],
-  });
-
-  const rendered = renderWithRouter(<SkillPage skillID="skill-theirs" />, {
-    nixie: ctx.stub.nixie,
-  });
-
-  await rendered.findByText(/The assistant's stays in front until you retire it/u);
-
-  await waitFor(() => {
-    expect(rendered.getByRole('button', { name: 'Edit' })).toBeEnabled();
-  });
-
-  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
-  await ctx.user.type(rendered.getByRole('textbox', { name: 'Text of SKILL.md' }), ' Twice.');
-  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
-
-  const saved = await rendered.findByText(/Saved as/u);
-
-  expect({
-    saved: saved.textContent,
-    input: ctx.stub.calls.find((call) => call.operation === 'skills.write')?.input,
-  }).toStrictEqual({
-    saved: 'Saved as your own skill, version aaaabbbbcccc.',
-    input: {
-      name: 'kites',
-      files: [{ path: 'SKILL.md', text: 'Check the wind. Twice.' }],
-      ...base,
-    },
-  });
-});
-
-test.each([
   ['Retire', 'in-force', 'skills.retire'],
   ['Bring back', 'retired', 'skills.restore'],
 ] as const)('it runs the change that %s names', async (label, state, operation) => {
@@ -270,28 +224,8 @@ test.each([
   });
 });
 
-test("it sends you to your own retired skill before the assistant's comes back", async () => {
-  const ctx = setupTest({ layer: 'assistant', state: 'retired' });
-
-  ctx.stub.updateValue('skills.list', {
-    skills: [buildMockListedSkill({ skillID: 'skill-yours', state: 'retired' })],
-  });
-
-  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, {
-    nixie: ctx.stub.nixie,
-  });
-
-  const link = await rendered.findByRole('link', { name: 'Bring yours back' });
-
-  expect(link).toHaveAttribute('href', '/skills/skill-yours');
-  expect(rendered.queryByRole('button', { name: 'Bring back' })).toBeNull();
-});
-
-test('it forgets the skill after it says which one then comes back', async () => {
-  const ctx = setupTest({
-    layer: 'assistant',
-    yours: [{ path: 'SKILL.md', text: 'Check the sky.' }],
-  });
+test('it forgets the skill after you confirm that every version will be erased', async () => {
+  const ctx = setupTest();
 
   const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, {
     nixie: ctx.stub.nixie,
@@ -303,7 +237,7 @@ test('it forgets the skill after it says which one then comes back', async () =>
 
   const asked = rendered.getByRole('group', { name: 'Forget this skill' });
 
-  expect(asked).toHaveTextContent('Your own skill kites then comes back into force.');
+  expect(asked).toHaveTextContent('nixie erases every version of it.');
 
   await waitFor(() => {
     expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeEnabled();
@@ -359,19 +293,17 @@ test('it warns of older backups once a skill is forgotten, and not before', asyn
   expect(line).toBeInTheDocument();
 });
 
-test('it marks the changed words of a version against the one before, or against yours', async () => {
+test('it marks the changed words of a version against the preceding version', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValueByInput('skills.open', (input) =>
     buildMockOpenedSkill({
-      layer: 'assistant',
       contents: [
         {
           path: 'SKILL.md',
           text: pickField(input, 'version') === 1 ? 'Check the wind.' : 'Check the gusts.',
         },
       ],
-      yours: [{ path: 'SKILL.md', text: 'Check the sky.' }],
       history: [
         {
           changeID: 'change-2',
@@ -394,18 +326,8 @@ test('it marks the changed words of a version against the one before, or against
 
   const changed = await rendered.findByRole('list', { name: 'Changed words' });
 
-  const againstBefore = changed.querySelector('del')?.textContent;
-
-  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Compare with your skill' }));
-
-  const againstYours = rendered
-    .getByRole('list', { name: 'Changed words' })
-    .querySelector('del')?.textContent;
-
-  expect({ againstBefore, againstYours }).toStrictEqual({
-    againstBefore: 'wind.',
-    againstYours: 'sky.',
-  });
+  expect(changed.querySelector('del')?.textContent).toBe('wind.');
+  expect(changed.querySelector('ins')?.textContent).toBe('gusts.');
 });
 
 test('it shows the files with no editor for a retired skill', async () => {
@@ -419,20 +341,6 @@ test('it shows the files with no editor for a retired skill', async () => {
 
   expect(rendered.getByRole('listitem', { name: 'SKILL.md' })).toHaveTextContent('Check the wind.');
   expect(rendered.queryByRole('textbox')).toBeNull();
-});
-
-test("it edits yours while the assistant's stands in for it, and says which is in front", async () => {
-  const ctx = setupTest({ state: 'stood-in-for' });
-
-  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, {
-    nixie: ctx.stub.nixie,
-  });
-
-  await rendered.findByText(
-    "The assistant's skill of this name stays in front of yours until you retire it.",
-  );
-
-  expect(rendered.getByRole('textbox', { name: 'Text of SKILL.md' })).toBeEnabled();
 });
 
 test('it says that a skill is gone when no skill has the ID', async () => {
@@ -584,7 +492,6 @@ test('it opens a skill that comes with nixie by its name, to read and not to edi
     skillID: null,
     number: null,
     name: 'screens:widgets',
-    layer: 'included',
     contents: [{ path: 'SKILL.md', text: 'Draw once.' }],
     history: [],
   });

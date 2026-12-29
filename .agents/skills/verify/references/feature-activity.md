@@ -10,9 +10,9 @@ you can open each tool it used, and forget the action's input and result.
   allowed or refused. A forgotten action shows the name of its operation in place of its words.
 - contents: press a row to open what the action was given and what came back. The opened row also
   shows the site that a send contacts, such as the push service of a notification. Lines that the
-  row shows already are left out. The opened row of a written note shows the note's words, even when
-  the note is private. An opened row also says when a program waits for the user's approval, and
-  when an approved program has not finished. An opened row has no "Forget".
+  row shows already are left out. For a note write, check the note's text. For a program, check
+  whether it is waiting for approval or still running after approval. The details have no "Forget"
+  button.
 - forget: in the conversation, open a completed turn's work summary, open a tool, and press
   "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list. Check that Activity
   hides the action's input and result.

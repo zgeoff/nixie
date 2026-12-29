@@ -26,7 +26,6 @@ export function buildMockReadNote(overrides: Partial<ReadNote> = {}): ReadNote {
     retireAtMs: null,
     retiredAtMs: null,
     readAtMs: null,
-    privateOpenedAtMs: null,
     ...overrides,
   };
 }

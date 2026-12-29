@@ -3,12 +3,13 @@ import { userEvent } from '@testing-library/user-event';
 import { buildMockActionRecord } from '../../system/test-utils/build-mock-action-record.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { SkillNotice } from './skill-notice.tsx';
 import { buildMockOpenedSkill } from './test-utils/build-mock-opened-skill.ts';
 import { buildMockSkillNotice } from './test-utils/build-mock-skill-notice.ts';
 
 function setupTest() {
-  return buildStubNixie({
+  const stub = buildStubNixie({
     'kernel.activity': {
       records: [
         buildMockActionRecord({
@@ -34,12 +35,22 @@ function setupTest() {
       hasMore: false,
       isStoppedEarly: false,
     },
-    'skills.open': buildMockOpenedSkill({
-      contents: [{ path: 'SKILL.md', text: 'Check the gusts.' }],
-      yours: [{ path: 'SKILL.md', text: 'Check the wind.' }],
-    }),
     'skills.retire': { name: 'kites', retired: true },
+    'skills.write': { kind: 'applied', name: 'kites', version: 'restored' },
   });
+
+  stub.updateValueByInput('skills.open', (input) =>
+    buildMockOpenedSkill({
+      contents: [
+        {
+          path: 'SKILL.md',
+          text: pickField(input, 'version') === 1 ? 'Check the wind.' : 'Check the gusts.',
+        },
+      ],
+    }),
+  );
+
+  return stub;
 }
 
 test.each([
@@ -71,16 +82,16 @@ test.each([
   );
 });
 
-test('it shows every word of a skill when you have none of that name', async () => {
+test('it shows every word of a new skill', async () => {
   const stub = setupTest();
-
-  stub.updateValue('skills.open', buildMockOpenedSkill({ yours: null }));
-
   const user = userEvent.setup();
 
-  const rendered = renderWithRouter(<SkillNotice notice={buildMockSkillNotice()} />, {
-    nixie: stub.nixie,
-  });
+  const rendered = renderWithRouter(
+    <SkillNotice notice={buildMockSkillNotice({ isNew: true, number: 1 })} />,
+    {
+      nixie: stub.nixie,
+    },
+  );
 
   const opener = await rendered.findByRole('button', { name: 'View' });
 
@@ -94,7 +105,7 @@ test('it shows every word of a skill when you have none of that name', async () 
   }).toStrictEqual({ removed: null, added: 'Check the wind.' });
 });
 
-test('it shows the words that differ from your version when the view opens', async () => {
+test('it shows the words that differ from the previous version', async () => {
   const stub = setupTest();
   const user = userEvent.setup();
 
@@ -114,24 +125,71 @@ test('it shows the words that differ from your version when the view opens', asy
   }).toStrictEqual({ removed: 'wind.', added: 'gusts.' });
 });
 
-test.each([
-  ['puts back your version', true, 'Undo puts back your version. Undo'],
-  ['removes the skill', false, 'Undo removes the skill. Undo'],
-])('it says that Undo %s, retires the skill and says so', async (_case, hasYours, sentence) => {
+test('it undoes an edit by saving the preceding files against the version in the notice', async () => {
   const stub = setupTest();
   const user = userEvent.setup();
-
-  const rendered = renderWithRouter(<SkillNotice notice={buildMockSkillNotice({ hasYours })} />, {
-    nixie: stub.nixie,
-  });
+  const notice = buildMockSkillNotice();
+  const rendered = renderWithRouter(<SkillNotice notice={notice} />, { nixie: stub.nixie });
 
   const opener = await rendered.findByRole('button', { name: 'View' });
 
   await user.click(opener);
 
-  const undo = rendered.getByRole('button', { name: 'Undo' });
+  const undo = await rendered.findByRole('button', { name: 'Undo' });
 
-  expect(undo.parentElement).toHaveTextContent(sentence);
+  await user.click(undo);
+
+  const status = await rendered.findByRole('status');
+
+  expect(status).toHaveTextContent('Undone.');
+
+  expect(stub.calls).toContainEqual({
+    operation: 'skills.write',
+    input: {
+      name: 'kites',
+      version: notice.version,
+      changeID: notice.changeID,
+      files: [{ path: 'SKILL.md', text: 'Check the wind.' }],
+    },
+    clientActionID: expect.any(String),
+  });
+});
+
+test.each([
+  ['a new skill', buildMockSkillNotice({ isNew: true, number: 1 }), 'write'],
+  ['a restored skill', buildMockSkillNotice({ isNew: false, number: 1 }), 'restore'],
+] as const)('it undoes %s by retiring it', async (_case, notice, kind) => {
+  const stub = setupTest();
+  const user = userEvent.setup();
+
+  stub.updateValue(
+    'skills.open',
+    buildMockOpenedSkill({
+      history: [
+        {
+          changeID: notice.changeID,
+          kind,
+          version: 1,
+          atMs: notice.atMs,
+          actorID: 'actor-assistant',
+        },
+      ],
+    }),
+  );
+
+  const rendered = renderWithRouter(<SkillNotice notice={notice} />, { nixie: stub.nixie });
+
+  const opener = await rendered.findByRole('button', { name: 'View' });
+
+  await user.click(opener);
+
+  const undo = await rendered.findByRole('button', { name: 'Undo' });
+
+  expect(undo.parentElement).toHaveTextContent('Undo retires the skill. Undo');
+
+  expect(
+    stub.calls.filter((call) => call.operation === 'skills.open').map((call) => call.input),
+  ).toStrictEqual([{ skillID: notice.skillID, version: 1 }]);
 
   await user.click(undo);
 
@@ -141,7 +199,7 @@ test.each([
 
   expect(stub.calls).toContainEqual({
     operation: 'skills.retire',
-    input: { name: 'kites' },
+    input: { name: 'kites', changeID: notice.changeID },
     clientActionID: expect.any(String),
   });
 });
@@ -158,33 +216,41 @@ test('it offers no Undo for a version that is no longer in force', async () => {
   const opener = await rendered.findByRole('button', { name: 'View' });
 
   await user.click(opener);
-  await rendered.findByText('This version is no longer in force.');
+  await rendered.findByText('The skill has changed since then.');
 
   expect(rendered.queryByRole('button', { name: 'Undo' })).toBeNull();
 });
 
-test('it keeps Undo and says why when the undo is refused', async () => {
+test('it tells you when the skill changed between opening its notice and pressing Undo', async () => {
   const stub = setupTest();
 
   stub.updateResult('skills.retire', {
     kind: 'refused',
     actionID: 'action-1',
-    refusal: { kind: 'refused', reason: 'No skill in force has that name.' },
+    refusal: { kind: 'refused', reason: 'The skill has changed since then. Nothing was undone.' },
+    sentence: 'The skill has changed since then. Nothing was undone.',
   });
 
   const user = userEvent.setup();
 
-  const rendered = renderWithRouter(<SkillNotice notice={buildMockSkillNotice()} />, {
-    nixie: stub.nixie,
-  });
+  const rendered = renderWithRouter(
+    <SkillNotice notice={buildMockSkillNotice({ isNew: true, number: 1 })} />,
+    {
+      nixie: stub.nixie,
+    },
+  );
 
   const opener = await rendered.findByRole('button', { name: 'View' });
 
   await user.click(opener);
-  await user.click(rendered.getByRole('button', { name: 'Undo' }));
+
+  const undo = await rendered.findByRole('button', { name: 'Undo' });
+
+  await user.click(undo);
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert).toHaveTextContent('The undo did not finish.');
+  expect(alert).toHaveTextContent('The skill has changed since then. Nothing was undone.');
+  expect(rendered.queryByText('Undone.')).toBeNull();
   expect(rendered.getByRole('button', { name: 'Undo' })).toBeEnabled();
 });

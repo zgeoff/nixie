@@ -150,6 +150,6 @@ test('it shows each passage beside its replacement on the card', async () => {
     ['Add at the end', ' Water.'],
     ['Tags', 'none'],
     ['Retires', '1 July 2031 at 00:00'],
-    ['Private from now on', 'no'],
+    ['One of your own notes from now on', 'no'],
   ]);
 });

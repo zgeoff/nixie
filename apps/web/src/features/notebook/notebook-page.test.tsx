@@ -8,54 +8,60 @@ import { NotebookPage } from './notebook-page.tsx';
 import type { NotebookSearch } from './types.ts';
 
 function setupTest() {
-  return buildStubNixie({
-    'notebook.list': {
-      notes: [
-        {
-          noteID: 'note-1',
-          shortID: 'nte1',
-          version: 2,
-          editedAtMs: 1_800_000_000_000,
-          isPrivate: true,
-          isRetired: true,
-          linkedFromCount: 1,
-          title: 'Garden plan',
-          tags: ['garden', 'beds'],
-          isChecklist: false,
-        },
-        {
-          noteID: 'note-2',
-          shortID: 'nte2',
-          version: 1,
-          editedAtMs: 1_800_000_000_000,
-          isPrivate: false,
-          isRetired: false,
-          linkedFromCount: 0,
-          title: 'Shed plan',
-          tags: [],
-          isChecklist: false,
-        },
-      ],
-      next: null,
+  const notes = [
+    {
+      noteID: 'note-1',
+      shortID: 'nte1',
+      version: 2,
+      editedAtMs: 1_800_000_000_000,
+      isPrivate: true,
+      isRetired: true,
+      linkedFromCount: 1,
+      title: 'Garden plan',
+      tags: ['garden', 'beds'],
+      isChecklist: false,
     },
-  });
+    {
+      noteID: 'note-2',
+      shortID: 'nte2',
+      version: 1,
+      editedAtMs: 1_800_000_000_000,
+      isPrivate: false,
+      isRetired: false,
+      linkedFromCount: 0,
+      title: 'Shed plan',
+      tags: [],
+      isChecklist: false,
+    },
+  ];
+
+  const stub = buildStubNixie({});
+
+  stub.updateValueByInput('notebook.list', (input) => ({
+    notes: notes.filter((note) => note.isPrivate === pickField(input, 'isPrivate')),
+    next: null,
+  }));
+
+  return stub;
 }
 
-test('it shows what each note is', async () => {
+test('it lists the assistant’s own notes below the other notes', async () => {
   const rendered = renderWithRouter(
-    <NotebookPage onSearch={() => {}} search={{ private: true, retired: true }} />,
+    <NotebookPage onSearch={() => {}} search={{ retired: true }} />,
     { nixie: setupTest().nixie },
   );
 
-  await rendered.findByRole('link', { name: 'Garden plan' });
+  const ownNotes = await rendered.findByRole('region', { name: "The assistant's own notes" });
+
+  await within(ownNotes).findByRole('link', { name: 'Garden plan' });
 
   const rows = rendered.getAllByRole('listitem').map((row) => row.textContent);
 
   expect(rows).toStrictEqual([
-    expect.stringMatching(
-      /^Garden planPrivate · Retired · Tags: garden, beds · 1 note links here · edited /u,
-    ),
     expect.stringMatching(/^Shed plan0 notes link here · edited /u),
+    expect.stringMatching(
+      /^Garden planRetired · Tags: garden, beds · 1 note links here · edited /u,
+    ),
   ]);
 });
 
@@ -74,7 +80,7 @@ test.each([
           shortID: 'nte1',
           version: 1,
           editedAtMs: 1_800_000_000_000,
-          isPrivate: false,
+          isPrivate: true,
           isRetired: false,
           linkedFromCount: 0,
           title: 'Garden plan',
@@ -96,6 +102,7 @@ test.each([
     await expect(rendered.findByText('Sow the beans in May.')).resolves.toBeVisible();
 
     expect(rendered.getByText(row.expected)).toBeVisible();
+    expect(rendered.getByText(/The assistant's own notes/u)).toBeVisible();
   },
 );
 
@@ -114,11 +121,15 @@ test('it shows the next notes below the first ones on "Load more"', async () => 
     isChecklist: false,
   };
 
-  stub.updateValueByInput('notebook.list', (input) =>
-    pickField(input, 'after') === 'page-2'
+  stub.updateValueByInput('notebook.list', (input) => {
+    if (pickField(input, 'isPrivate') === true) {
+      return { notes: [], next: null };
+    }
+
+    return pickField(input, 'after') === 'page-2'
       ? { notes: [{ ...note, noteID: 'note-2', title: 'Shed plan' }], next: null }
-      : { notes: [{ ...note, noteID: 'note-1', title: 'Garden plan' }], next: 'page-2' },
-  );
+      : { notes: [{ ...note, noteID: 'note-1', title: 'Garden plan' }], next: 'page-2' };
+  });
 
   const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={{}} />, {
     nixie: stub.nixie,
@@ -161,7 +172,7 @@ test('it searches for the words and tags you type, without the spaces around the
 });
 
 test.each<[string, NotebookSearch, string]>([
-  ['no note', {}, 'No notes to show. A note appears here once nixie writes one.'],
+  ['no note', {}, 'No notes to show.'],
   ['no note that matches', { query: 'beans' }, 'No note matches.'],
 ])('it says so when there is %s', async (_case, search, sentence) => {
   const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={search} />, {
@@ -180,9 +191,12 @@ test('it says that the notes did not load, and loads them on a press', async () 
   const user = userEvent.setup();
   const stub = buildStubNixie({});
 
-  const rendered = renderWithRouter(<NotebookPage onSearch={() => {}} search={{}} />, {
-    nixie: stub.nixie,
-  });
+  const rendered = renderWithRouter(
+    <NotebookPage onSearch={() => {}} search={{ tags: 'garden' }} />,
+    {
+      nixie: stub.nixie,
+    },
+  );
 
   const alert = await rendered.findByRole('alert');
 
@@ -191,7 +205,7 @@ test('it says that the notes did not load, and loads them on a press', async () 
   stub.updateValue('notebook.list', { notes: [], next: null });
 
   await user.click(rendered.getByRole('button', { name: 'Load them again' }));
-  await rendered.findByText(/^No notes to show/u);
+  await rendered.findByText('No note matches.');
 
   expect({ ...said, after: rendered.queryByRole('alert') }).toStrictEqual({
     alert: expect.toStartWith('The notes did not load.'),
@@ -200,7 +214,7 @@ test('it says that the notes did not load, and loads them on a press', async () 
   });
 });
 
-test('it keeps the words, the tags and the other switch when you turn on a switch', async () => {
+test('it keeps the words and tags when you include retired notes', async () => {
   const user = userEvent.setup();
   const searches: NotebookSearch[] = [];
 
@@ -209,7 +223,7 @@ test('it keeps the words, the tags and the other switch when you turn on a switc
       onSearch={(search) => {
         searches.push(search);
       }}
-      search={{ retired: true }}
+      search={{}}
     />,
     { nixie: setupTest().nixie },
   );
@@ -218,11 +232,9 @@ test('it keeps the words, the tags and the other switch when you turn on a switc
 
   await user.type(words, 'beans');
   await user.type(rendered.getByRole('textbox', { name: 'Tags' }), 'garden');
-  await user.click(rendered.getByRole('checkbox', { name: 'Show private' }));
+  await user.click(rendered.getByRole('checkbox', { name: 'Show retired' }));
 
-  expect(searches).toStrictEqual([
-    { query: 'beans', tags: 'garden', retired: true, private: true },
-  ]);
+  expect(searches).toStrictEqual([{ query: 'beans', tags: 'garden', retired: true }]);
 });
 
 test('it refuses a search of more than 10 tags without sending it', async () => {

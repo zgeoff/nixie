@@ -10,7 +10,6 @@ export const versionsInput = z.strictObject({
     .describe(
       "The page before's next value, such as 51, to list the versions older than it. Leave it out for the newest page.",
     ),
-  showPrivate: noteFields.showPrivate,
 });
 
 export type VersionsInput = z.infer<typeof versionsInput>;

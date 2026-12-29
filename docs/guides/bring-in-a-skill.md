@@ -22,18 +22,20 @@ the assistant can't follow them.
 1. On the "Skills" page, find "Add a skill".
 2. Press "Take it from a folder" and pick the folder. To paste it instead, fill in "Name", and paste
    `SKILL.md` in the box under "Path of file 1". Press "Add a file" for each other file.
-3. Press "Add the skill". When you have a skill of that name, nixie asks before it replaces yours.
+3. Press "Add the skill". If a skill with that name is active, review the replacement prompt and
+   press "Replace it" to save the files.
 
-Expect: "Added", then the name, and the skill in the list with its switch on.
+Look for "Added" followed by the name. A newly created skill appears with its switch on. Replacing
+an active skill keeps its switch setting.
 
 In the conversation, the assistant learns of a new skill when nixie opens a new transcript. To use
 the skill at once, press "Start fresh" on the conversation page.
 
 ## Look after it
 
-- To stop the assistant from using a skill, turn its switch off.
-- To change your skill, open it and edit it in place. "History" keeps each version.
-- The assistant can write a skill too. When both of you have one of the same name, nixie uses the
-  assistant's until you retire it.
+- To stop the assistant from using a skill, turn its switch off. This works for skills that come
+  with nixie too.
+- Open a skill you or the assistant wrote to edit, retire or restore it. You can both change the
+  same skill. Open "History" to see who changed each version.
 
 Copy either of the two [example skills](examples/skills.md).

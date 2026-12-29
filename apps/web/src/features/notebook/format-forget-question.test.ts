@@ -15,15 +15,15 @@ test.each<[string, Partial<ReadNote>, string]>([
     'Forget “Spare key” for good? It goes with its 4 versions and its 1 link. You are looking at version 4, and every version goes.',
   ],
   [
-    'a private note that others link to',
+    'an own note that others link to',
     { isPrivate: true, linkedFromCount: 1 },
-    'Forget “Spare key” for good? It goes with its 1 version and its 0 links. 1 link from other notes stays and reads as gone.',
+    'Forget “Spare key” for good? It goes with its 1 version and its 0 links.',
   ],
 ])('it says what a forget of %s takes', (_case, fields, expected) => {
   expect(formatForgetQuestion(buildMockReadNote(fields))).toBe(expected);
 });
 
-test('it gives neither a title nor a count for a note that the page keeps closed', () => {
+test('it gives neither a title nor a count for a note with no details', () => {
   expect(formatForgetQuestion(null)).toBe(
     'Forget this note for good? It goes with all its versions and links.',
   );

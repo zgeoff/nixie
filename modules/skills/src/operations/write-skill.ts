@@ -7,10 +7,8 @@ import type { ListedSkill } from '../types.ts';
 import { buildStateClear } from './build-state-clear.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
 import { toNameSubject } from './to-name-subject.ts';
-import { writeSwitched } from './write-switched.ts';
 
-// Writes a skill's whole set of files as a new version. A new skill under a name that is switched off
-// starts switched off too, in the same commit.
+// Writes a skill's whole set of files as a new version.
 export async function writeSkill(
   tx: ApplyTx<SkillsScope, NoIntent>,
   versions: SkillVersions,
@@ -21,21 +19,16 @@ export async function writeSkill(
   const target = step.target;
   const action = tx.action;
 
-  const clear: SkillBodyClear = {
+  const clear = {
     actionID: action.id,
-    isUserWorded: action.edits.length > 0,
     isAsked: action.approvedBy !== null,
     isNew: step.isNew,
-  };
+  } satisfies SkillBodyClear;
 
   if (target === null) {
     const written = await versions.write(tx, body, { clear });
 
     invariant(written.kind === 'applied', `a new skill was not written: ${written.kind}`);
-
-    if (step.isNameOff) {
-      await writeSwitched(tx, { isOn: false, skillIDs: [written.item.item.id] });
-    }
   } else {
     const base = await writeRestoredBase(tx, versions, target);
     const edited = await versions.edit(tx, target.item, { base, body }, { clear });

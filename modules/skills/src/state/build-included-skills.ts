@@ -30,7 +30,6 @@ export function buildIncludedSkills(
         one.name,
         {
           item: null,
-          layer: 'included',
           state: 'active',
           name: one.name,
           description: skill.description,

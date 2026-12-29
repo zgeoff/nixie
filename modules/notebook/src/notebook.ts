@@ -28,7 +28,7 @@ import { buildNotebookProjection } from './state/build-notebook-projection.ts';
 import type { NotebookOptions, NotebookParts, NotebookTables } from './types.ts';
 
 // The assistant's notes and checklists, with a version for each edit and typed links. The user reads
-// them, opens a private one on purpose, and forgets them. Each call builds its own kit, so every host
+// them and forgets them. Each call builds its own kit, so every host
 // installs a fresh notebook.
 export function notebook(options: NotebookOptions) {
   const kit = defineFeature<NotebookTables>()({
@@ -60,13 +60,13 @@ export function notebook(options: NotebookOptions) {
       'notebook.edit': kit.operation(buildEdit(parts)),
       'notebook.edit-checklist': kit.operation(buildEditChecklist(parts)),
       'notebook.read': kit.operation(buildRead(parts)),
-      'notebook.list': kit.operation(buildList(parts)),
+      'notebook.list': kit.operation(buildList()),
       'notebook.find': kit.operation(buildFind(parts)),
       'notebook.versions': kit.operation(buildVersions(parts)),
       'notebook.link': kit.operation(buildLink(parts)),
       'notebook.unlink': kit.operation(buildUnlink(parts)),
       'notebook.walk': kit.operation(buildWalk(parts)),
-      'notebook.list-broken-links': kit.operation(buildListBrokenLinks(parts)),
+      'notebook.list-broken-links': kit.operation(buildListBrokenLinks()),
       'notebook.retire': kit.operation(buildChangeState('retire')),
       'notebook.restore': kit.operation(buildChangeState('restore')),
       'notebook.forget': kit.operation(buildForget(parts)),
@@ -83,7 +83,7 @@ export function notebook(options: NotebookOptions) {
 
     // What links to the items of another feature, such as memory's.
     readLinksTo: kit.readPort((tx, action: ActionOrigin, items: readonly SubjectRef[]) =>
-      readLinksTo(tx, options, action, items),
+      readLinksTo(tx, action, items),
     ),
 
     // How many notes dispute or replace each, for a turn's context, which may not read notes.
@@ -91,7 +91,7 @@ export function notebook(options: NotebookOptions) {
 
     // A whole note for a program that takes one as its input.
     readText: kit.readPort((tx, action: ActionOrigin, noteID: string) =>
-      readNoteText(tx, options, action, noteID),
+      readNoteText(tx, action, noteID),
     ),
   };
 }

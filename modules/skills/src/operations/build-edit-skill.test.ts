@@ -77,7 +77,7 @@ test('it names a file by its plain path on the card, and shows the text it repla
   });
 });
 
-test('it shows the text that a new body replaces, and that your skill stays as you wrote it', async () => {
+test('it shows the text that a new body replaces', async () => {
   const ctx = await setupTest();
 
   ctx.hold('skills.edit');
@@ -101,12 +101,11 @@ test('it shows the text that a new body replaces, and that your skill stays as y
     fields: [
       { label: 'New text', value: 'Water at dusk.', edit: { path: ['body'], kind: 'text' } },
       { label: 'Text it replaces', value: 'Water at dawn.\n' },
-      { label: 'Your skill', value: "It stays as you wrote it, behind the assistant's." },
     ],
   });
 });
 
-test('it writes the words you put on the card, and then the assistant cannot retire the skill', async () => {
+test('it writes the words you put on the card, and lets the assistant retire the skill', async () => {
   const ctx = await setupTest();
 
   ctx.hold('skills.edit');
@@ -135,10 +134,7 @@ test('it writes the words you put on the card, and then the assistant cannot ret
 
   expect({ words, retired }).toMatchObject({
     words: 'Water at noon.\n',
-    retired: {
-      kind: 'refused',
-      sentence: "You can't retire this skill, because some of its words aren't yours.",
-    },
+    retired: { kind: 'done', value: { retired: true } },
   });
 });
 
@@ -315,7 +311,7 @@ test('it refuses more changes than one edit holds, as a wrong input', async () =
   expect(edited.kind).toBe('invalid');
 });
 
-test("it writes your edit of the assistant's skill as a skill of your own, behind the assistant's", async () => {
+test('it gives the assistant the new text after the user edits a skill the assistant wrote', async () => {
   const ctx = await setupTest();
   const written = await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
 
@@ -327,55 +323,7 @@ test("it writes your edit of the assistant's skill as a skill of your own, behin
     changes: [{ find: 'dawn', replace: 'dusk' }],
   });
 
-  const inForce = await readSkill(ctx, 'conversation', 'garden');
+  const words = await readSkill(ctx, 'conversation', 'garden');
 
-  await ctx.owner.attempt('skills.retire', { name: 'garden' });
-
-  const yours = await readSkill(ctx, 'conversation', 'garden');
-
-  expect({ inForce, yours }).toStrictEqual({
-    inForce: 'Water at dawn.\n',
-    yours: 'Water at dusk.\n',
-  });
-});
-
-test('it keeps your words on a card yours when you bring the skill back, until the assistant writes it anew', async () => {
-  const ctx = await setupTest();
-
-  ctx.hold('skills.edit');
-
-  const written = await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
-
-  invariant(written.kind === 'done', 'the skill was written');
-
-  await ctx.assistantIn('conversation').act('skills.edit', {
-    name: 'garden',
-    version: written.value.version,
-    changes: [{ find: 'dawn', replace: 'dusk' }],
-  });
-
-  const [card] = await ctx.readOpenCards();
-
-  invariant(card?.description, 'the card was drawn');
-
-  await ctx.answerCard(card, {
-    choice: 'approve',
-    edits: [{ path: ['changes', 0, 'replace'], value: 'noon' }],
-  });
-
-  await ctx.owner.attempt('skills.retire', { name: 'garden' });
-  await ctx.owner.attempt('skills.restore', { name: 'garden' });
-
-  const kept = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
-
-  await ctx.owner.attempt('skills.retire', { name: 'garden' });
-
-  await writeSkill(ctx, 'conversation', 'garden', 'Water twice.');
-
-  const anew = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
-
-  expect({ kept, anew }).toMatchObject({
-    kept: { kind: 'refused' },
-    anew: { kind: 'done', value: { name: 'garden', retired: true } },
-  });
+  expect(words).toBe('Water at dusk.\n');
 });

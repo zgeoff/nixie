@@ -78,6 +78,7 @@ interface SkillViewProps {
 function SkillView(props: SkillViewProps): ReactNode {
   const skill = props.skill;
   const skillID = skill.skillID;
+  const place = formatSkillPlace(skill);
   const written = skillID === null ? null : { ...skill, skillID };
 
   return (
@@ -85,7 +86,7 @@ function SkillView(props: SkillViewProps): ReactNode {
       <h1 className={pageStyles.heading}>{skill.name}</h1>
       <p>{skill.description}</p>
       <p className={pageStyles.muted}>
-        {formatSkillPlace(skill)} · version {formatVersion(skill.version)}
+        {place === null ? null : `${place} · `}Version {formatVersion(skill.version)}
       </p>
       {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
       {written === null ? (

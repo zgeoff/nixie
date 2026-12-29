@@ -12,9 +12,8 @@ import type { SkillAsker, SkillsParts } from '../types.ts';
 import { buildEditedFiles } from './build-edited-files.ts';
 import { INCLUDED_PROBLEM } from './constants.ts';
 import { describeEdit } from './describe-edit.ts';
-import type { EditedText } from './describe-edit.ts';
 import { describeSkillRefusal } from './describe-skill-refusal.ts';
-import { pickReplaced, pickSkillWrite } from './pick-skill-write.ts';
+import { pickSkillWrite } from './pick-skill-write.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
 import { toChangeImpact } from './to-change-impact.ts';
 import { writeSkill } from './write-skill.ts';
@@ -79,7 +78,7 @@ async function readEditChoice(
 ): Promise<EditStep> {
   const isIncluded = parts.held
     .listAll()
-    .some((entry) => entry.layer === 'included' && entry.name === input.name);
+    .some((entry) => entry.item === null && entry.name === input.name);
 
   if (isIncluded) {
     return refuse({ kind: 'refused', problems: [INCLUDED_PROBLEM] });
@@ -104,18 +103,18 @@ async function readEditChoice(
     return edited;
   }
 
-  // Your edit of the assistant's skill goes over your own of the name, if you have one.
-  const named = skills.filter((entry) => entry.name === skill.name);
-  const base = pickReplaced(named, asker)?.version ?? null;
-
-  return pickSkillWrite(skills, asker, { name: skill.name, base, files: edited.files });
+  return pickSkillWrite(skills, asker, {
+    name: skill.name,
+    base: skill.version,
+    files: edited.files,
+  });
 }
 
 async function readEditedText(
   tx: ReadTx<SkillsScope>,
   parts: SkillsParts,
   input: EditInput,
-): Promise<EditedText | null> {
+): Promise<string | null> {
   const skill = pickInForce(parts.held.list()).find((entry) => entry.name === input.name);
 
   if (skill === undefined) {
@@ -126,5 +125,5 @@ async function readEditedText(
 
   const text = input.path === undefined ? whole.body : whole.files.get(normalize(input.path));
 
-  return text === undefined ? null : { text, layer: skill.layer };
+  return text ?? null;
 }

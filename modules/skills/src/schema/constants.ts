@@ -24,8 +24,8 @@ const instructionsReadSchema = z.strictObject({
   kind: z.literal('skill'),
   skill: z.string(),
   version: z.string(),
-  text: field.outsideText(),
-  files: z.array(field.outsideText()),
+  text: z.string(),
+  files: z.array(z.string()),
 });
 
 export const readOutputSchema = z.discriminatedUnion('kind', [
@@ -35,7 +35,7 @@ export const readOutputSchema = z.discriminatedUnion('kind', [
     skill: z.string(),
     version: z.string(),
     path: z.string(),
-    text: field.outsideText(),
+    text: z.string(),
   }),
   z.strictObject({ kind: z.literal('not-listed'), skill: z.string() }),
   z.strictObject({ kind: z.literal('no-file'), skill: z.string(), path: z.string() }),
@@ -52,6 +52,13 @@ const fileInputSchema = z.strictObject({
   text: z.string().describe("The file's whole text."),
 });
 
+const undoChangeID = z
+  .string()
+  .describe(
+    'The changeID from skills_open or skills_notices when you undo a change. If it is no longer the latest change, nothing changes. Leave it out for an ordinary write or retirement.',
+  )
+  .exactOptional();
+
 export const writeInputSchema = z.strictObject({
   name: z
     .string()
@@ -64,6 +71,7 @@ export const writeInputSchema = z.strictObject({
       'The version you read. When the skill has changed since, nothing is written, and the refusal names the current version. Leave it out for a new skill.',
     )
     .optional(),
+  changeID: undoChangeID,
   files: z
     .array(fileInputSchema)
     .min(1)
@@ -174,10 +182,11 @@ export const editRefusalSchema = z.discriminatedUnion('kind', [
 
 export type EditRefusal = z.infer<typeof editRefusalSchema>;
 
-export const retireInputSchema = z.strictObject({
-  name: z.string().describe('The name of a skill you wrote, such as invoice-format.'),
+export const restoreInputSchema = z.strictObject({
+  name: z.string().describe('The name of a skill, such as invoice-format.'),
 });
 
+export const retireInputSchema = restoreInputSchema.extend({ changeID: undoChangeID });
 export const retireOutputSchema = z.strictObject({ name: z.string(), retired: z.boolean() });
 
 export type RetireOutput = z.infer<typeof retireOutputSchema>;
@@ -193,8 +202,7 @@ const listedSkillSchema = z.strictObject({
   // null for a skill that a feature brings, and so is number
   skillID: z.string().nullable(),
   name: z.string(),
-  layer: z.enum(['yours', 'assistant', 'included']),
-  state: z.enum(['in-force', 'stood-in-for', 'retired']),
+  state: z.enum(['in-force', 'retired']),
   isOn: z.boolean(),
   description: z.string(),
   version: z.string(),
@@ -251,9 +259,6 @@ export const openOutputSchema = z.strictObject({
 
   contents: z.array(fileViewSchema),
 
-  // the skill of the user's that it stands in front of, if any
-  yours: z.array(fileViewSchema).nullable(),
-
   // newest first
   history: z.array(skillChangeSchema),
 });
@@ -294,10 +299,7 @@ const noticeSchema = z.strictObject({
   // no skill had the name
   isNew: z.boolean(),
 
-  // one of the user's is behind it, so an undo puts it back
-  hasYours: z.boolean(),
-
-  // whether that version is the one in force for the name
+  // whether this is the change that put the skill in force
   isInForce: z.boolean(),
 });
 

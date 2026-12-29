@@ -162,3 +162,25 @@ test('it retires the other due notes when one is damaged', async () => {
     Object.fromEntries(listed.notes.map((note) => [note.noteID, note.isRetired])),
   ).toStrictEqual({ [good.noteID]: true });
 });
+
+test.each([
+  [undefined, ['Fern', 'Moss']],
+  [true, ['Moss']],
+  [false, ['Fern']],
+] as const)('it lists the notes selected by isPrivate=%p', async (isPrivate, titles) => {
+  const ctx = await startNotebookTestHost();
+
+  await ctx.asAssistant('notebook.write', { title: 'Fern', body: 'Grows in shade.' });
+
+  await ctx.asAssistant('notebook.write', {
+    title: 'Moss',
+    body: 'Grows on stone.',
+    isPrivate: true,
+  });
+
+  const input = isPrivate === undefined ? {} : { isPrivate };
+
+  const listed = await ctx.asOwner('notebook.list', input);
+
+  expect(listed.notes.map((note) => note.title).toSorted()).toStrictEqual([...titles]);
+});

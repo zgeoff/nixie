@@ -9,7 +9,6 @@ async function setupTest() {
   const options = {
     isOwner: (actor: Pick<Actor, 'id'>) => actor.id === 'owner',
     readListed: () => Promise.resolve('all' as const),
-    renderOutsideText: (text: string) => `<outside>\n${text}\n</outside>`,
   };
 
   const skilling = skills(options);

@@ -19,7 +19,6 @@ test.each([
     hops: 1,
     types: undefined,
     maxRecords,
-    isHidden: () => false,
   });
 
   expect([walked.nodes.length, walked.links.length, walked.isCut]).toStrictEqual([

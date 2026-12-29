@@ -5,12 +5,12 @@ import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx
 import { SkillsPage } from './skills-page.tsx';
 import { buildMockListedSkill } from './test-utils/build-mock-listed-skill.ts';
 
-test('it lists each skill with whose it is, and the retired ones only when you ask', async () => {
+test('it lists included skills and shows retired skills when you ask', async () => {
   const stub = buildStubNixie({
     'skills.list': {
       skills: [
-        buildMockListedSkill({ skillID: 'skill-1', layer: 'assistant' }),
-        buildMockListedSkill({ skillID: 'skill-2', state: 'stood-in-for' }),
+        buildMockListedSkill({ skillID: 'skill-1' }),
+        buildMockListedSkill({ skillID: null, name: 'screens:widgets' }),
         buildMockListedSkill({ skillID: 'skill-3', name: 'tides', state: 'retired' }),
       ],
     },
@@ -25,14 +25,14 @@ test('it lists each skill with whose it is, and the retired ones only when you a
 
   await user.click(rendered.getByRole('checkbox', { name: 'Show retired skills' }));
 
-  const places = rendered.getAllByText(/version 9c1f02ab41d0/u).map((place) => place.textContent);
+  const places = rendered.getAllByText(/Version 9c1f02ab41d0/u).map((place) => place.textContent);
 
   expect({ before, places }).toStrictEqual({
     before: null,
     places: [
-      "The assistant's · version 9c1f02ab41d0",
-      "Yours · The assistant's skill of this name stands in for it · version 9c1f02ab41d0",
-      'Yours · Retired · version 9c1f02ab41d0',
+      'Version 9c1f02ab41d0',
+      'Comes with nixie · Version 9c1f02ab41d0',
+      'Retired · Version 9c1f02ab41d0',
     ],
   });
 });

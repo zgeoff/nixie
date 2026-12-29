@@ -8,7 +8,6 @@ function setupTest() {
       buildMockListedSkill({ name: 'garden', coveredTools: ['notebook_write'], number: 2 }),
       buildMockListedSkill({ name: 'orchard', coveredTools: ['notebook_write'], body: 'Prune.' }),
     ],
-    renderOutsideText: (text) => `<outside>\n${text}\n</outside>`,
   });
 }
 
@@ -47,33 +46,6 @@ test('it shows only the covering skills of which the model holds no version', as
   });
 });
 
-test("it lets a covered call run once the model holds yours, though the assistant's version now stands in front", async () => {
-  const gate = skillsGate({
-    list: () => [
-      buildMockListedSkill({ name: 'garden', coveredTools: ['notebook_write'] }),
-      buildMockListedSkill({
-        name: 'garden',
-        item: { type: 'skills.skill', id: 'garden-edited' },
-        layer: 'assistant',
-        coveredTools: ['notebook_write'],
-      }),
-    ],
-    renderOutsideText: (text) => text,
-  });
-
-  const decision = await gate(
-    {
-      listed: 'all',
-      name: 'notebook_write',
-      toolName: 'notebook_write',
-      seenItems: ['skills:garden@1'],
-    },
-    new AbortController().signal,
-  );
-
-  expect(decision).toStrictEqual({ kind: 'run' });
-});
-
 test.each([
   ['a tool no skill covers', 'all', 'time_now', []],
   [
@@ -105,7 +77,6 @@ test('it stops a covered call for a skill that the thread names, though it is of
     list: () => [
       buildMockListedSkill({ name: 'garden', coveredTools: ['notebook_write'], isOn: false }),
     ],
-    renderOutsideText: (text) => text,
   });
 
   const ask = (listed: 'all' | readonly string[]) =>

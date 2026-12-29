@@ -30,7 +30,6 @@ export const findInput = z.strictObject({
     .describe(
       "The page before's next value, to read the page after it, with the same other fields. Leave it out for the first page.",
     ),
-  showPrivate: noteFields.showPrivate,
 });
 
 export type FindInput = z.infer<typeof findInput>;

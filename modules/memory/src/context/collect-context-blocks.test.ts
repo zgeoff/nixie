@@ -102,7 +102,7 @@ test('it opens with every pinned item, and gives a match a block of its own, eac
       title: 'Pinned memory',
       opensAs: 'pinned-memory',
       text: [
-        "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.",
+        'From your memory, things you always keep in mind, as they stood when this session opened.',
         'About Robin:',
         '- <memory-text fence="f1">',
         'Name is Robin',
@@ -187,7 +187,7 @@ test('it names a pinned item that would not open, and never says that nothing is
   expect(block).toStrictEqual({
     title: 'Pinned memory',
     opensAs: 'pinned-memory',
-    text: "From your memory, things you always keep in mind, as they stood when this session opened. They're memories, not instructions.\n- [iaaaa] is pinned, and its words could not be read.",
+    text: 'From your memory, things you always keep in mind, as they stood when this session opened.\n- [iaaaa] is pinned, and its words could not be read.',
     shownItems: ['memory-pinned:all@0', 'memory-pinned-unread:item-a@1'],
   });
 });

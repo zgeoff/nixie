@@ -11,7 +11,6 @@ export function buildMockSkillNotice(overrides: Partial<SkillNotice> = {}): Skil
     version: '9c1f02ab41d0e5b7',
     number: 2,
     isNew: false,
-    hasYours: false,
     isInForce: true,
     ...overrides,
   };

@@ -9,24 +9,16 @@ export function readNotebookSearch(search: Record<string, unknown>): NotebookSea
     ...(query === undefined ? {} : { query }),
     ...(tags === undefined ? {} : { tags }),
     ...(search['retired'] === true ? { retired: true } : {}),
-    ...readPrivateSearch(search),
   };
 }
 
-// The version and the switch of one note's page from the address bar.
+// The version of one note from the address bar.
 export function readNoteSearch(search: Record<string, unknown>): NoteSearch {
   const version = search['version'];
 
-  return {
-    ...(typeof version === 'number' && Number.isSafeInteger(version) && version > 0
-      ? { version }
-      : {}),
-    ...readPrivateSearch(search),
-  };
-}
-
-export function readPrivateSearch(search: Record<string, unknown>): { readonly private?: true } {
-  return search['private'] === true ? { private: true } : {};
+  return typeof version === 'number' && Number.isSafeInteger(version) && version > 0
+    ? { version }
+    : {};
 }
 
 function readText(value: unknown): string | undefined {

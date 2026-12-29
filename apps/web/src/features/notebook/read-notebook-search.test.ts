@@ -8,9 +8,9 @@ test.each<[string, Record<string, unknown>, NotebookSearch]>([
     { query: 'frost', tags: 'garden, beds' },
     { query: 'frost', tags: 'garden, beds' },
   ],
-  ['both switches', { retired: true, private: true }, { retired: true, private: true }],
+  ['the retired switch', { retired: true }, { retired: true }],
   ['empty words', { query: '', tags: '' }, {}],
-  ['switches that are not true', { retired: 'yes', private: 1 }, {}],
+  ['a retired switch that is not true', { retired: 'yes' }, {}],
   ['tags that are not text', { tags: 4 }, {}],
 ])(
   '#readNotebookSearch reads %s from the address bar',
@@ -20,7 +20,7 @@ test.each<[string, Record<string, unknown>, NotebookSearch]>([
 );
 
 test.each<[string, Record<string, unknown>, NoteSearch]>([
-  ['a version and the switch', { version: 3, private: true }, { version: 3, private: true }],
+  ['a version', { version: 3 }, { version: 3 }],
   ['a version of 0', { version: 0 }, {}],
   ['half a version', { version: 2.5 }, {}],
   ['a version in words', { version: 'two' }, {}],

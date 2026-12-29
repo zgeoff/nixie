@@ -3,8 +3,13 @@
 ## [0.199.0](https://github.com/zgeoff/nixie/compare/v0.198.0...v0.199.0) (2026-12-29)
 
 
+### ⚠ BREAKING CHANGES
+
+* **tools:** use `notebook.read` in place of `notebook.open-private` and `kernel.questions` in place of `tasks.questions`.
+
 ### Features
 
+* **tools:** share the assistant's tools across chat, tasks and calls. On existing installations, approve the proposed `allow-everyday-actions` rule once to use the new defaults. ([shared tools change](https://github.com/zgeoff/nixie/pull/2933))
 * **web:** offer device permissions on first open ([#2934](https://github.com/zgeoff/nixie/issues/2934)) ([85cbef4](https://github.com/zgeoff/nixie/commit/85cbef4a35615a7cc683627100d99bdd07b273e1))
 
 ## [0.198.0](https://github.com/zgeoff/nixie/compare/v0.197.0...v0.198.0) (2026-12-29)

@@ -502,7 +502,7 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   });
 });
 
-test('it marks for the model the line you paste into a message, and sends a picture of a type that nixie does not take as one it does', async () => {
+test('it marks pasted text for the model and sends a BMP as a file', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -517,7 +517,7 @@ test('it marks for the model the line you paste into a message, and sends a pict
 
   await page.signIn();
 
-  const picture = await ctx.writeBitmap('seed-swap.bmp');
+  const bitmap = await ctx.writeBitmap('seed-swap.bmp');
 
   // the browser itself cuts and pastes, so the page hears what a person's paste makes it hear
   await page.view.click('textarea');
@@ -526,17 +526,36 @@ test('it marks for the model the line you paste into a message, and sends a pict
   await page.pressEditKeys('cut');
   await page.view.type('  Check this: ');
   await page.pressEditKeys('paste');
-  await page.updateFileField('input[type=file][multiple]', picture);
-  await page.waitForSelector('img[alt="seed-swap.jpg"]');
+  await page.updateFileField('input[type=file][multiple]', bitmap);
+  await page.waitForText('seed-swap.bmp');
   await page.view.press('Enter');
   await page.waitForText('Saturday it is.');
 
+  const laptop = await served.enrol('Laptop');
+
+  const client = served.client(laptop.token);
+
+  const messages = await client.act('conversation.read', {});
+
+  invariant(messages.kind === 'done', `the read ended ${messages.kind}`);
+
+  const sent = messages.value.find(
+    (message) => message.state === 'present' && message.files !== undefined,
+  );
+
+  invariant(sent?.state === 'present' && sent.files !== undefined, 'the message has a file');
+
+  const opened = await client.openFile(sent.files[0] ?? '');
+
+  const bytes = opened.kind === 'opened' ? await opened.file.bytes() : null;
   const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
 
-  // this journey's model sees no pictures, so the line that names one stands for it
-  expect(read).toMatch(
-    /\nCheck this: <pasted [^>]*>Swap moved to Sat 9am<\/pasted [^>]*>\n<dropped-image /u,
-  );
+  expect({ bytes, read }).toStrictEqual({
+    bytes: await Bun.file(bitmap).bytes(),
+    read: expect.stringMatching(
+      /\nCheck this: <pasted [^>]*>Swap moved to Sat 9am<\/pasted [^>]*>\n<dropped-file [^>]*name="seed-swap\.bmp"[^>]*bytes="70"/u,
+    ),
+  });
 });
 
 test.each([
@@ -2129,28 +2148,24 @@ test.each([['robin.m4a'], ['robin.mp4']])(
   },
 );
 
-test('it leaves out a recording that the browser cannot decode, and attaches one that it can', async () => {
+test('it keeps a recording Chrome cannot play until you remove it and attach a playable one', async () => {
   const ctx = await setupTest();
   const served = await ctx.start(null, undefined, 'test-utils/start-garden-web.tsx');
   const page = await openBrowserPage(served.url, served.issueCode);
   const broken = await ctx.writeNoise('broken.wav');
   const robin = await ctx.writeSilence('robin.wav');
 
+  const picker = 'input[accept^="audio/"]';
+
   await page.signIn();
-  await page.updateFileField('input[accept^="audio/"]', broken);
-
-  const refused = await page.waitForText(
-    'This browser could not open a recording, so it was left out.',
-  );
-
-  await page.updateFileField('input[accept^="audio/"]', robin);
-
-  const attached = await page.waitForText('robin.wav');
-
-  expect({
-    isBrokenAttached: refused.includes('broken.wav'),
-    isNoticeGone: !attached.includes('could not open a recording'),
-  }).toStrictEqual({ isBrokenAttached: false, isNoticeGone: true });
+  await page.updateFileField(picker, broken);
+  await page.waitForSelector('[aria-label="Take off broken.wav"]');
+  await page.updateFileField(picker, robin);
+  await page.waitForText('A message takes 1 recording.');
+  await page.view.click('[aria-label="Take off broken.wav"]');
+  await page.waitForSelector('body:not(:has([aria-label="Attached files"]))');
+  await page.updateFileField(picker, robin);
+  await page.waitForSelector('[aria-label="Take off robin.wav"]');
 });
 
 test('it ends the wait for a quiet conversation when you stop the conversation', async () => {

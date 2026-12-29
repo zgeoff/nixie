@@ -5,17 +5,14 @@ import { openInputSchema, openOutputSchema, openRefusalSchema } from '../schema/
 import type { FileView, OpenOutput } from '../schema/constants.ts';
 import type { SkillsScope } from '../state/create-skill-versions.ts';
 import { toFileList } from '../state/to-file-list.ts';
-import type { SkillWithChanges, SkillsParts } from '../types.ts';
+import type { SkillsParts } from '../types.ts';
 import { READ_IMPACT } from './constants.ts';
 import { toListedView } from './to-listed-view.ts';
 
-// One skill in any layer at any version, for your page: its files, the skill of yours behind it, and
-// every change of it.
-
+// The files of one version of a skill, and the skill's full history.
 export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
   return kit.operation({
-    description:
-      'Opens a skill at any version, with its files, the skill of yours behind it, and its history.',
+    description: 'Opens a skill at any version, with its files and its history.',
     input: openInputSchema,
     output: openOutputSchema,
     refusal: openRefusalSchema,
@@ -46,9 +43,8 @@ export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
       }
 
       return done<OpenOutput>({
-        ...toListedView(parts.held.list(), found.skill),
+        ...toListedView(found.skill),
         contents,
-        yours: await readYours(tx, parts, found),
         history: found.changes.toReversed().map((entry) => ({
           changeID: entry.changeID,
           kind: entry.kind,
@@ -64,13 +60,12 @@ export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
 // A skill that a feature brings, which has the one version that came with this nixie.
 function pickIncluded(parts: Pick<SkillsParts, 'held'>, name: string): OpenOutput | null {
   const skills = parts.held.listAll();
-  const skill = skills.find((entry) => entry.layer === 'included' && entry.name === name);
+  const skill = skills.find((entry) => entry.item === null && entry.name === name);
 
-  return skill?.layer === 'included'
+  return skill?.item === null
     ? {
-        ...toListedView(skills, skill),
+        ...toListedView(skill),
         contents: toFileViews(Object.fromEntries(skill.texts)),
-        yours: null,
         history: [],
       }
     : null;
@@ -101,24 +96,4 @@ async function readFiles(
   const read = await parts.versions.read(tx, { type: 'skills.skill', id: skillID }, number);
 
   return read.kind === 'found' ? toFileViews(read.item.body.files) : null;
-}
-
-function readYours(
-  tx: ReadTx<SkillsScope>,
-  parts: SkillsParts,
-  found: SkillWithChanges,
-): Promise<FileView[] | null> {
-  const behind = parts.held
-    .list()
-    .find(
-      (skill) =>
-        skill.layer === 'yours' &&
-        skill.state === 'active' &&
-        skill.name === found.skill.name &&
-        skill.item.id !== found.skill.item.id,
-    );
-
-  return behind === undefined
-    ? Promise.resolve(null)
-    : readFiles(tx, parts, behind.item.id, behind.number);
 }

@@ -1,10 +1,14 @@
 import { done, refuse } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import type { z } from 'zod';
 import type { SkillsKit } from '../define-skills-kit.ts';
-import { retireInputSchema, retireOutputSchema, retireRefusalSchema } from '../schema/constants.ts';
-import type { RetireRefusal } from '../schema/constants.ts';
-import type { SkillsParts } from '../types.ts';
+import { retireOutputSchema, retireRefusalSchema } from '../schema/constants.ts';
+import type { RetireOutput, RetireRefusal } from '../schema/constants.ts';
+import { isSkillChangeCurrent } from '../state/is-skill-change-current.ts';
+import type { SkillAsker, SkillsParts } from '../types.ts';
+import { SKILL_CHANGED } from './constants.ts';
 import { pickRetirementStep } from './pick-retirement-step.ts';
+import type { RetirementStep } from './pick-retirement-step.ts';
 import { toChangeImpact } from './to-change-impact.ts';
 import { writeSkillRetirement } from './write-skill-retirement.ts';
 
@@ -16,13 +20,27 @@ export interface RetirementWords {
 
 // Retiring and restoring differ only in which way the skill goes. Each counts as a write too, so a rule
 // about writing a skill covers it.
-export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: RetirementWords) {
+export function buildRetirement<
+  Input extends { readonly name: string; readonly changeID?: string | undefined },
+>(kit: SkillsKit, parts: SkillsParts, words: RetirementWords, inputSchema: z.ZodType<Input>) {
   const retired = words.retired;
 
-  return kit.operation({
+  const pickStep = (input: Input, asker: SkillAsker): RetirementStep => {
+    const step = pickRetirementStep(parts.held.listAll(), asker, { name: input.name, retired });
+
+    if (!asker.isYou && step.kind === 'refused' && step.refusal.kind === 'not-listed') {
+      return step;
+    }
+
+    return isSkillChangeCurrent(parts.held, input.name, input.changeID)
+      ? step
+      : { kind: 'refused', refusal: { kind: 'refused', reason: SKILL_CHANGED } };
+  };
+
+  return kit.operation<Input, RetireOutput, RetireRefusal>({
     toolName: words.toolName,
     description: words.description,
-    input: retireInputSchema,
+    input: inputSchema,
     output: retireOutputSchema,
     refusal: retireRefusalSchema,
     effects: [retired ? 'skills.retire' : 'skills.restore', 'skills.write'],
@@ -30,7 +48,7 @@ export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: Retir
     check: async (input, tx) => {
       const asker = await parts.readAsker(tx);
 
-      const step = pickRetirementStep(parts.held.listAll(), asker, { name: input.name, retired });
+      const step = pickStep(input, asker);
 
       return step.kind === 'refused' ? refuse(step.refusal) : undefined;
     },
@@ -49,7 +67,7 @@ export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: Retir
 
       const asker = await parts.readAsker(tx);
 
-      const step = pickRetirementStep(parts.held.listAll(), asker, request);
+      const step = pickStep(input, asker);
 
       if (step.kind === 'refused') {
         return refuse(step.refusal);

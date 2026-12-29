@@ -11,12 +11,10 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { readNoteRefusal } from './read-note-refusal.ts';
-import type { NoteSearch } from './types.ts';
 
 export interface NoteHistoryProps {
   readonly noteID: string;
   readonly shownVersion: number;
-  readonly search: NoteSearch;
 }
 
 const newest: number | null = null;
@@ -25,12 +23,7 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const actors = useActors();
-  const isPrivateShown = props.search.private === true;
-
-  const input: InputOf<'notebook.versions'> = {
-    noteID: props.noteID,
-    ...(isPrivateShown ? { showPrivate: true } : {}),
-  };
+  const input: InputOf<'notebook.versions'> = { noteID: props.noteID };
 
   const versions = useInfiniteQuery({
     queryKey: [...buildOperationKey('notebook.versions'), input],
@@ -40,8 +33,7 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
       return runRead(nixie, 'notebook.versions', { ...input, ...after });
     },
     initialPageParam: newest,
-    getNextPageParam: (last) => (last.kind === 'versions' ? last.next : null),
-    ...(isPrivateShown ? { gcTime: 0 } : {}),
+    getNextPageParam: (last) => last.next,
   });
 
   const loadOlder = async (): Promise<void> => {
@@ -55,9 +47,7 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
     }
   };
 
-  const listed = (versions.data?.pages ?? []).flatMap((page) =>
-    page.kind === 'versions' ? page.versions : [],
-  );
+  const listed = (versions.data?.pages ?? []).flatMap((page) => page.versions);
 
   return (
     <section aria-label="History">
@@ -72,7 +62,7 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
               aria-current={version.version === props.shownVersion ? 'true' : undefined}
               className={pageStyles.link}
               params={{ noteID: props.noteID }}
-              search={{ ...props.search, version: version.version }}
+              search={{ version: version.version }}
               to="/notebook/$noteID"
             >
               Version {version.version}

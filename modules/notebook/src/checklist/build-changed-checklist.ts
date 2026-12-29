@@ -37,11 +37,12 @@ export function buildChangedChecklist(
         { uncheck: P.number },
         { edit: P.number },
         { move: P.number },
+        { remove: P.number },
         (itemChange) => {
           const number = getItemNumber(itemChange);
           const item = items[number - 1];
 
-          if (item === undefined) {
+          if (item === undefined || item.isRemoved === true) {
             return number;
           }
 
@@ -62,9 +63,17 @@ export function buildChangedChecklist(
 
 function buildChangedItem(item: ChecklistItem, change: ItemChange): ChecklistItem {
   return match(change)
+    .returnType<ChecklistItem>()
     .with({ check: P.number }, () => ({ ...item, isChecked: true }))
     .with({ uncheck: P.number }, () => ({ ...item, isChecked: false }))
     .with({ move: P.number }, (move) => ({ ...item, section: move.section }))
+    .with({ remove: P.number }, () => ({
+      text: '',
+      detail: null,
+      section: null,
+      isChecked: false,
+      isRemoved: true,
+    }))
     .with({ edit: P.number }, (edit) => ({
       ...item,
       text: edit.text ?? item.text,

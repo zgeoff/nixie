@@ -9,5 +9,6 @@ export function getItemNumber(change: ItemChange): number {
     .with({ uncheck: P.number }, (uncheck) => uncheck.uncheck)
     .with({ edit: P.number }, (edit) => edit.edit)
     .with({ move: P.number }, (move) => move.move)
+    .with({ remove: P.number }, (remove) => remove.remove)
     .exhaustive();
 }

@@ -101,6 +101,82 @@ test('it takes more than 50 changes in one version', async () => {
   });
 });
 
+test('it removes a checked item and its links while keeping the other numbers across a rebuild', async () => {
+  const ctx = await startNotebookTestHost();
+  const letter = await ctx.writeLetter();
+
+  const list = await ctx.asAssistant('notebook.write', {
+    title: 'Packing',
+    checklist: [
+      { text: 'Pack a map' },
+      { text: 'Pack a hat', detail: 'With a chin strap' },
+      { text: 'Pack a torch' },
+    ],
+  });
+
+  const noteID = list.noteID;
+
+  await ctx.asAssistant('notebook.edit-checklist', { noteID, version: 1, changes: [{ check: 2 }] });
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: noteID,
+    to: letter,
+    type: 'cites',
+    item: 2,
+  });
+
+  await ctx.asAssistant('notebook.link', {
+    fromNoteID: noteID,
+    to: letter,
+    type: 'cites',
+    item: 3,
+  });
+
+  const changed = await ctx.asAssistant('notebook.edit-checklist', {
+    noteID,
+    version: 2,
+    changes: [{ remove: 2 }, { add: 'Pack a whistle' }],
+  });
+
+  const current = await ctx.asOwner('notebook.read', { noteID, includeChecked: true });
+  const previous = await ctx.asOwner('notebook.read', { noteID, version: 2, includeChecked: true });
+
+  const refused = await ctx.asAssistantRefused('notebook.link', {
+    fromNoteID: noteID,
+    to: letter,
+    type: 'related',
+    item: 2,
+    reason: 'In the letter',
+  });
+
+  await ctx.rebuild();
+
+  const rebuilt = await ctx.asOwner('notebook.read', { noteID, includeChecked: true });
+
+  expect({
+    changed,
+    current: {
+      body: current.body,
+      checked: current.checkedCount,
+      items: current.links?.map((link) => link.item),
+    },
+    previous: previous.body,
+    refused,
+    rebuilt,
+  }).toStrictEqual({
+    changed: { version: 3, added: [4] },
+    current: {
+      body: '- [ ] 1. Pack a map\n- [ ] 3. Pack a torch\n- [ ] 4. Pack a whistle',
+      checked: 0,
+      items: [3],
+    },
+    previous:
+      '- [ ] 1. Pack a map\n- [x] 2. Pack a hat\n  With a chin strap\n- [ ] 3. Pack a torch',
+    refused: { kind: 'no-item', item: 2 },
+    rebuilt: current,
+  });
+});
+
 test('it counts an emoji as one character of the limit', async () => {
   const ctx = await setupTest();
 

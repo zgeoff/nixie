@@ -5275,7 +5275,6 @@ declare module '@heynixie/contract' {
               | 'not-on-your-thread'
               | 'wrong-order'
               | 'no-such-reflection'
-              | 'not-your-reflection'
               | 'no-model'
               | 'no-such-item'
               | 'already-linked'
@@ -5367,7 +5366,6 @@ declare module '@heynixie/contract' {
               | 'not-on-your-thread'
               | 'wrong-order'
               | 'no-such-reflection'
-              | 'not-your-reflection'
               | 'no-model'
               | 'no-such-item'
               | 'already-linked'
@@ -5404,7 +5402,6 @@ declare module '@heynixie/contract' {
               | 'not-on-your-thread'
               | 'wrong-order'
               | 'no-such-reflection'
-              | 'not-your-reflection'
               | 'no-model'
               | 'no-such-item'
               | 'already-linked'
@@ -5439,7 +5436,6 @@ declare module '@heynixie/contract' {
               | 'not-on-your-thread'
               | 'wrong-order'
               | 'no-such-reflection'
-              | 'not-your-reflection'
               | 'no-model'
               | 'no-such-item'
               | 'already-linked'
@@ -5581,7 +5577,6 @@ declare module '@heynixie/contract' {
               | 'not-on-your-thread'
               | 'wrong-order'
               | 'no-such-reflection'
-              | 'not-your-reflection'
               | 'no-model'
               | 'no-such-item'
               | 'already-linked'
@@ -5616,7 +5611,6 @@ declare module '@heynixie/contract' {
               | 'not-on-your-thread'
               | 'wrong-order'
               | 'no-such-reflection'
-              | 'not-your-reflection'
               | 'no-model'
               | 'no-such-item'
               | 'already-linked'
@@ -5653,7 +5647,6 @@ declare module '@heynixie/contract' {
               | 'not-on-your-thread'
               | 'wrong-order'
               | 'no-such-reflection'
-              | 'not-your-reflection'
               | 'no-model'
               | 'no-such-item'
               | 'already-linked'
@@ -5676,7 +5669,6 @@ declare module '@heynixie/contract' {
         readonly tags?: readonly string[];
         readonly include?: 'current' | 'all';
         readonly after?: number;
-        readonly showPrivate?: boolean;
       };
       readonly output: {
         readonly notes: readonly {
@@ -5693,7 +5685,7 @@ declare module '@heynixie/contract' {
           readonly title: string;
           readonly tags: readonly string[];
           readonly isChecklist: boolean;
-          readonly match: string | null;
+          readonly match: string;
           readonly score?: number;
           readonly similarity?: number;
         }[];
@@ -5733,7 +5725,7 @@ declare module '@heynixie/contract' {
         readonly order?: 'newest' | 'oldest';
         readonly include?: 'current' | 'all';
         readonly after?: string;
-        readonly showPrivate?: boolean;
+        readonly isPrivate?: boolean;
       };
       readonly output: {
         readonly notes: readonly {
@@ -5759,16 +5751,13 @@ declare module '@heynixie/contract' {
     // Lists the links in your notebook whose target was forgotten, up to 50, and how many there are. The links of the note edited longest ago come first. Use it to tidy the notebook. Take each one away with notebook_unlink, or link the note to something else.
     // effects: notebook.list-broken-links
     readonly 'notebook.list-broken-links': {
-      readonly input: {
-        readonly showPrivate?: boolean;
-      };
+      readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly links: readonly {
           readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
           readonly item: number | null;
           readonly reason: string | null;
           readonly isReasonDamaged?: true;
-          readonly isReasonHidden?: true;
 
           // field: id of notebook.note
           readonly fromNoteID: string;
@@ -5789,7 +5778,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time. On a private note, privateOpenedAt gives the last time nixie recorded {{ owner.name }} opening it, or null.
+    // Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time.
     // effects: notebook.read
     readonly 'notebook.read': {
       readonly input: {
@@ -5799,75 +5788,64 @@ declare module '@heynixie/contract' {
         readonly part?: number | 'all';
         readonly find?: string;
         readonly includeChecked?: boolean;
-        readonly showPrivate?: boolean;
       };
-      readonly output:
-        | {
-            readonly kind: 'note';
+      readonly output: {
+        readonly kind: 'note';
 
-            // field: id of notebook.note
-            readonly noteID: string;
-            readonly shortID: string;
-            readonly version: number;
-            readonly newestVersion: number;
-            readonly versionCount: number;
+        // field: id of notebook.note
+        readonly noteID: string;
+        readonly shortID: string;
+        readonly version: number;
+        readonly newestVersion: number;
+        readonly versionCount: number;
 
-            // field: time
-            readonly versionAtMs: number;
-            readonly title: string;
-            readonly tags: readonly string[];
-            readonly isPrivate: boolean;
-            readonly isRetired: boolean;
-            readonly isChecklist: boolean;
-            readonly checkedCount: number;
-            readonly body: string;
-            readonly part: number;
-            readonly parts: number;
-            readonly matches?: readonly {
-              readonly part: number;
-              readonly text: string;
-            }[];
-            readonly links?: readonly {
-              readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
-              readonly item: number | null;
-              readonly reason: string | null;
-              readonly isReasonDamaged?: true;
-              readonly isReasonHidden?: true;
+        // field: time
+        readonly versionAtMs: number;
+        readonly title: string;
+        readonly tags: readonly string[];
+        readonly isPrivate: boolean;
+        readonly isRetired: boolean;
+        readonly isChecklist: boolean;
+        readonly checkedCount: number;
+        readonly body: string;
+        readonly part: number;
+        readonly parts: number;
+        readonly matches?: readonly {
+          readonly part: number;
+          readonly text: string;
+        }[];
+        readonly links?: readonly {
+          readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
+          readonly item: number | null;
+          readonly reason: string | null;
+          readonly isReasonDamaged?: true;
 
-              // field: subject
-              readonly to: {
-                readonly type: string;
-                readonly id: string;
-              };
-              readonly title: string | null;
-              readonly isGone: boolean;
-              readonly isPrivate: boolean;
-            }[];
-            readonly linkCount?: number;
-            readonly linkedFrom?: readonly {
-              readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
-              readonly item: number | null;
-              readonly reason: string | null;
-              readonly isReasonDamaged?: true;
-              readonly isReasonHidden?: true;
-
-              // field: id of notebook.note
-              readonly fromNoteID: string;
-              readonly title: string | null;
-              readonly isPrivate: boolean;
-            }[];
-            readonly linkedFromCount?: number;
-            readonly retireAtMs: number | null;
-            readonly retiredAtMs: number | null;
-            readonly readAtMs: number | null;
-            readonly privateOpenedAtMs: number | null;
-          }
-        | {
-            readonly kind: 'private';
-
-            // field: id of notebook.note
-            readonly noteID: string;
+          // field: subject
+          readonly to: {
+            readonly type: string;
+            readonly id: string;
           };
+          readonly title: string | null;
+          readonly isGone: boolean;
+          readonly isPrivate: boolean;
+        }[];
+        readonly linkCount?: number;
+        readonly linkedFrom?: readonly {
+          readonly type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
+          readonly item: number | null;
+          readonly reason: string | null;
+          readonly isReasonDamaged?: true;
+
+          // field: id of notebook.note
+          readonly fromNoteID: string;
+          readonly title: string | null;
+          readonly isPrivate: boolean;
+        }[];
+        readonly linkedFromCount?: number;
+        readonly retireAtMs: number | null;
+        readonly retiredAtMs: number | null;
+        readonly readAtMs: number | null;
+      };
       readonly refusal:
         | {
             readonly kind: 'not-found';
@@ -5893,33 +5871,25 @@ declare module '@heynixie/contract' {
         // field: id of notebook.note
         readonly noteID: string;
         readonly after?: number;
-        readonly showPrivate?: boolean;
       };
-      readonly output:
-        | {
-            readonly kind: 'versions';
+      readonly output: {
+        readonly kind: 'versions';
 
-            // field: id of notebook.note
-            readonly noteID: string;
-            readonly isPrivate: boolean;
-            readonly versions: readonly {
-              readonly version: number;
+        // field: id of notebook.note
+        readonly noteID: string;
+        readonly isPrivate: boolean;
+        readonly versions: readonly {
+          readonly version: number;
 
-              // field: time
-              readonly atMs: number;
-              readonly actorID: string;
-              readonly writer: string | null;
-              readonly model: string | null;
-              readonly characters: number | null;
-            }[];
-            readonly next: number | null;
-          }
-        | {
-            readonly kind: 'private';
-
-            // field: id of notebook.note
-            readonly noteID: string;
-          };
+          // field: time
+          readonly atMs: number;
+          readonly actorID: string;
+          readonly writer: string | null;
+          readonly model: string | null;
+          readonly characters: number | null;
+        }[];
+        readonly next: number | null;
+      };
       readonly refusal: {
         readonly kind: 'not-found';
       };
@@ -8728,8 +8698,7 @@ declare module '@heynixie/contract' {
         readonly skills: readonly {
           readonly skillID: string | null;
           readonly name: string;
-          readonly layer: 'yours' | 'assistant' | 'included';
-          readonly state: 'in-force' | 'stood-in-for' | 'retired';
+          readonly state: 'in-force' | 'retired';
           readonly isOn: boolean;
           readonly description: string;
           readonly version: string;
@@ -8758,13 +8727,12 @@ declare module '@heynixie/contract' {
         readonly version: string;
         readonly number: number;
         readonly isNew: boolean;
-        readonly hasYours: boolean;
         readonly isInForce: boolean;
       }[];
       readonly refusal: never;
     };
 
-    // Opens a skill at any version, with its files, the skill of yours behind it, and its history.
+    // Opens a skill at any version, with its files and its history.
     // effects: skills.open
     readonly 'skills.open': {
       readonly input: {
@@ -8776,8 +8744,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly skillID: string | null;
         readonly name: string;
-        readonly layer: 'yours' | 'assistant' | 'included';
-        readonly state: 'in-force' | 'stood-in-for' | 'retired';
+        readonly state: 'in-force' | 'retired';
         readonly isOn: boolean;
         readonly description: string;
         readonly version: string;
@@ -8788,12 +8755,6 @@ declare module '@heynixie/contract' {
           readonly path: string;
           readonly text: string;
         }[];
-        readonly yours:
-          | readonly {
-              readonly path: string;
-              readonly text: string;
-            }[]
-          | null;
         readonly history: readonly {
           readonly changeID: string;
           readonly kind: 'write' | 'edit' | 'retire' | 'restore';
@@ -8821,8 +8782,6 @@ declare module '@heynixie/contract' {
             readonly kind: 'skill';
             readonly skill: string;
             readonly version: string;
-
-            // field: outside-text
             readonly text: string;
             readonly files: readonly string[];
           }
@@ -8831,8 +8790,6 @@ declare module '@heynixie/contract' {
             readonly skill: string;
             readonly version: string;
             readonly path: string;
-
-            // field: outside-text
             readonly text: string;
           }
         | {
@@ -8847,7 +8804,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Restores a skill you retired, with its files, to your skill list. Use it when you follow its procedure again. It refuses while another skill on your list has the name, and for a skill that {{ owner.name }} retired.
+    // Restores a retired skill, whoever retired it.
     // effects: skills.restore, skills.write
     readonly 'skills.restore': {
       readonly input: {
@@ -8868,11 +8825,12 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Retires a skill you wrote. Use it to take a procedure you no longer follow off your skill list without losing its files. To bring it back, use skills_restore. You can't retire a skill that {{ owner.name }} wrote, your own version of such a skill, or one whose words {{ owner.name }} changed.
+    // Retires a skill, whoever wrote it. Every version stays, and skills_restore brings it back.
     // effects: skills.retire, skills.write
     readonly 'skills.retire': {
       readonly input: {
         readonly name: string;
+        readonly changeID?: string;
       };
       readonly output: {
         readonly name: string;
@@ -8910,6 +8868,7 @@ declare module '@heynixie/contract' {
       readonly input: {
         readonly name: string;
         readonly version?: string;
+        readonly changeID?: string;
         readonly files: readonly {
           readonly path: string;
           readonly text: string;

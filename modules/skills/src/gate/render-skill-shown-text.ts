@@ -11,17 +11,13 @@ const BATCH_CHARACTERS = 30_000;
 const MAX_SHOWN_CHARACTERS = 64_000;
 
 // The text for a call that waits on skills. It holds as many covering skills as fit in one batch,
-// and always the first unless that one alone is past the limit. Each skill goes in a fenced block.
-export function renderSkillShownText(
-  tool: string,
-  skills: readonly AnySkill[],
-  renderOutsideText: (text: string) => string,
-): SkillShownText {
+// and always the first unless that one alone is past the limit.
+export function renderSkillShownText(tool: string, skills: readonly AnySkill[]): SkillShownText {
   const shown: AnySkill[] = [];
   const blocks: string[] = [];
 
   for (const skill of skills) {
-    const block = renderOutsideText(renderBlock(skill));
+    const block = renderBlock(skill);
     const length = [renderSentence(tool, [...shown, skill]), ...blocks, block].join('\n\n').length;
 
     if (shown.length === 0 && length > MAX_SHOWN_CHARACTERS) {

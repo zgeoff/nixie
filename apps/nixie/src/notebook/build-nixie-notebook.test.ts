@@ -333,16 +333,8 @@ test.each([
     'how you see a note again',
     /You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags/u,
   ],
-  [
-    'notebook_write',
-    'where a private note still shows',
-    /can still see its words in activity and in a tool's details\. Leave it out for false/u,
-  ],
-  [
-    'notebook_edit',
-    'where a private note still shows',
-    /can still see its words in activity and in a tool's details\. false lifts it/u,
-  ],
+  ['notebook_write', 'where your own notes appear', /sees in a section below the other notes/u],
+  ['notebook_edit', 'where your own notes appear', /sees in a section below the other notes/u],
 ])('it tells the model in %s %s', async (name, _what, words) => {
   const ctx = await setupTest([{ text: 'Hello.' }]);
 
