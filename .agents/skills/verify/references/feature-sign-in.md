@@ -94,8 +94,9 @@ bun verify http request --method POST --path /control/devices
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
   a command runs past its deadline. nixie still counts them, so the next tap fails. Run
   `up --restart` to start with no live passkeys.
-- On `preview`, open `/passkeys` to [add a passkey](feature-devices.md). The preview signs in the
-  browser before the page loads, which skips the enrol form and its automatic passkey offer.
+- Use `local` to [add the first live passkey](feature-devices.md) with a code from the host. On
+  `preview`, nixie signs in the browser before the page loads, which skips the enrol form and its
+  automatic passkey offer.
 - Only a browser with no session shows the form. After `up`, the browser has none until the first
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.

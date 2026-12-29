@@ -97,6 +97,33 @@ test('it leaves a shared Doc alone when a collaborator adds another match before
   });
 });
 
+test('it leaves a shared Doc alone when a collaborator removes a match before an all-matches batch', async () => {
+  const ctx = await startDriveHost();
+
+  const file = await ctx.showFile({
+    mimeType: 'application/vnd.google-apps.document',
+    isShared: true,
+    text: 'Basil and Thyme',
+  });
+
+  ctx.runBefore('POST', `/documents/${file.id}:batchUpdate`, () => {
+    ctx.changeFile(file.id, { bytes: new TextEncoder().encode('Basil') });
+  });
+
+  const result = await ctx.act('google.drive-edit-doc', {
+    fileID: file.fileID,
+    changes: [
+      { find: 'Basil', replace: 'Mint', all: true },
+      { find: 'Thyme', replace: 'Sage', all: true },
+    ],
+  });
+
+  expect({ result, text: ctx.readText(file.id) }).toMatchObject({
+    result: { kind: 'sent', outcome: { kind: 'failed' } },
+    text: 'Basil',
+  });
+});
+
 test.each([
   { find: '**Marigold**', reason: 'no match' },
   { find: 'Marigold', reason: 'several matches' },

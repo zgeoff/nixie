@@ -49,10 +49,9 @@ export async function writeDocPassages(
     throw new SendRefusedError(refusal, { changed: 'nothing' });
   }
 
-  const needsRevision = changes.some((change) => change.all !== true);
-  const requiredRevisionId = needsRevision ? document.data.revisionId : undefined;
+  const requiredRevisionId = document.data.revisionId;
 
-  if (needsRevision && requiredRevisionId === undefined) {
+  if (requiredRevisionId === undefined) {
     throw new SendRefusedError('Google gave no editable revision for this document.', {
       changed: 'nothing',
     });
@@ -62,7 +61,7 @@ export async function writeDocPassages(
     url: `${url}:batchUpdate`,
     method: 'POST',
     json: {
-      ...(requiredRevisionId === undefined ? {} : { writeControl: { requiredRevisionId } }),
+      writeControl: { requiredRevisionId },
       requests: changes.map((change) => ({
         replaceAllText: {
           containsText: { text: change.find, matchCase: true },
