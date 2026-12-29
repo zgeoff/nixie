@@ -29,15 +29,19 @@ test('it opens a page from the menu only once the menu has given focus back to i
   });
 
   // Holds back the close event of the menu, which gives focus back to its button, until the test lets
-  // it go.
+  // it go. A look for the closed menu is one that finds nothing on the page while the event waits, but
+  // matches a detached copy of the menu's button as it is once closed, however the selector is written.
   await ctx.view.evaluate(`(() => {
     const query = document.querySelector.bind(document);
+    const closedMenu = query('button[aria-label="Menu"]').cloneNode();
+    closedMenu.setAttribute('aria-expanded', 'false');
     globalThis.heldCloseByTest = null;
     document.querySelector = (selector) => {
-      if (globalThis.heldCloseByTest !== null && selector === 'button[aria-label="Menu"][aria-expanded="false"]') {
+      const found = query(selector);
+      if (globalThis.heldCloseByTest !== null && found === null && closedMenu.matches(selector)) {
         globalThis.tellMenuAskedByTest('');
       }
-      return query(selector);
+      return found;
     };
     globalThis.addEventListener('close', (event) => {
       if (!event.isTrusted) return;
