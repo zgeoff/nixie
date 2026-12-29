@@ -4,18 +4,15 @@ import type { ScriptedReply } from './types.ts';
 
 type PlaceScript = Pick<
   z.output<typeof controlRoutes.addReply.input>,
-  'placeProposal' | 'contactProposal' | 'blockPlace' | 'removePlace'
+  'markPlaces' | 'blockPlace' | 'removePlace'
 >;
 
 // The calls on the list of places that a scripted reply asks for, in the order they run.
 export function buildPlaceReplies(script: PlaceScript): ScriptedReply[] {
   return [
-    ...(script.placeProposal === undefined
+    ...(script.markPlaces === undefined
       ? []
-      : [{ toolUse: { name: 'places_propose', input: { places: script.placeProposal } } }]),
-    ...(script.contactProposal === undefined
-      ? []
-      : [{ toolUse: { name: 'places_propose_contact', input: script.contactProposal } }]),
+      : [{ toolUse: { name: 'places_mark', input: { places: script.markPlaces } } }]),
     ...(script.blockPlace === undefined
       ? []
       : [{ toolUse: { name: 'places_block', input: { place: script.blockPlace } } }]),

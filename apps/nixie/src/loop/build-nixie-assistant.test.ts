@@ -9,6 +9,7 @@ import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import type { ActionID, JsonObject, SubjectID } from '@heynixie/kernel';
 import type { QuestionID } from '@heynixie/kernel/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
+import { ruleBodySchema } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -170,6 +171,22 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
     },
 
+    // The rule that the open card offers to "Always allow", and the words the card gives it.
+    readOfferedWords: async () => {
+      const listed = await readYou().act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
+
+      const reason = listed.value[0]?.reason;
+
+      invariant(reason?.kind === 'ruling', 'a rule or its lack raised the question');
+
+      const detail = z
+        .object({ always: ruleBodySchema, alwaysWords: z.string() })
+        .parse(reason.reason.detail);
+
+      return { rule: detail.always, words: detail.alwaysWords };
+    },
     readAskedOperations: async () => {
       const listed = await readYou().act('kernel.questions', { state: 'open' });
 
@@ -2916,6 +2933,81 @@ test('it asks you about a change that the assistant proposes to its prompt, and 
     before: false,
     after: true,
   });
+});
+
+test('it covers later edits once you always allow a change to its instructions, whichever part they change', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.callTool('instructions_edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    append: 'Name each plant in Latin.',
+    reason: 'Two plants share the name bluebell.',
+  });
+
+  const offered = await ctx.readOfferedWords();
+
+  await ctx.writeRule(offered.rule);
+
+  ctx.reply({ text: 'Latin it is.' });
+
+  await ctx.approveOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.callTool('instructions_edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'You are Wren.',
+    reason: 'You asked for a name.',
+  });
+
+  const asked = await ctx.readAskedOperations();
+
+  expect({ words: offered.words, rule: offered.rule, asked }).toStrictEqual({
+    words: expect.stringContaining('This covers any use of it, whatever it is given.'),
+    rule: {
+      name: 'always instructions.edit',
+      ruling: 'allow',
+      effects: ['instructions.edit'],
+      actors: [expect.any(String)],
+    },
+    asked: [],
+  });
+});
+
+test('it asks again about the next change to its instructions after you approve one', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.callTool('instructions_edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    append: 'Name each plant in Latin.',
+    reason: 'Two plants share the name bluebell.',
+  });
+
+  ctx.reply({ text: 'Latin it is.' });
+
+  await ctx.approveOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.callTool('instructions_edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'You are Wren.',
+    reason: 'You asked for a name.',
+  });
+
+  const asked = await ctx.readAskedOperations();
+
+  expect(asked).toStrictEqual(['instructions.edit']);
 });
 
 test('it asks nothing about your own change to the persona, which opens the next turn', async () => {

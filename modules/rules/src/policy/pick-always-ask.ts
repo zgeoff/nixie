@@ -12,7 +12,7 @@ export interface AskedAction {
 // Why an action of anyone but you asks whatever an allow rule says, or null when the rules decide. They
 // also decide when one of the allow rules that matched it lifts the question.
 export function pickAlwaysAsk(
-  consent: Pick<ConsentOptions, 'alwaysAsk' | 'widenByRule' | 'widensAccess' | 'you'>,
+  consent: Pick<ConsentOptions, 'alwaysAsk' | 'widenByRule' | 'widensAccess'>,
   action: AskedAction,
   ruled: Pick<RulesRuling, 'kind' | 'credits'>,
 ): string | null {
@@ -35,7 +35,7 @@ export function pickAlwaysAsk(
   // widening is a fact of the whole action, so a rule has to name every effect of it
   const asking = isWidening ? [...named, ...action.effects] : named;
 
-  if (ruled.kind === 'allow' && ruled.credits.some((rule) => isLifting(consent, rule, asking))) {
+  if (ruled.kind === 'allow' && ruled.credits.some((rule) => isLifting(rule, asking))) {
     return null;
   }
 

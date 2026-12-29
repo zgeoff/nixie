@@ -6,8 +6,8 @@ import type { NixieRole } from '../start/types.ts';
 // Checked against what is installed, because setup takes operation names as strings.
 const WRITE_RULE = 'rules.change' satisfies keyof NixieOperations;
 
-// Only you can waive a question that always asks. Stop setup if a starter rule would waive
-// one or if writing any rule fails, because sign-in depends on the starter rules.
+// Only a rule of yours may waive a question that always asks. Stop setup if a starter rule would
+// waive one, or if writing any rule fails, because sign-in depends on the starter rules.
 export function makeStarterRules(bodies: readonly RuleBody[], alwaysAsk: readonly string[]) {
   return async (
     act: (role: NixieRole, operation: string, input: unknown) => Promise<ActionResult>,

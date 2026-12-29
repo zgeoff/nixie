@@ -11,7 +11,6 @@ export function buildMockStoredRule(
     version: 1,
     atMs: 0,
     changedSeq: 0,
-    writerID: 'owner',
     body,
     ...overrides,
   };

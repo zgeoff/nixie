@@ -23,8 +23,8 @@ test.each([
   [{ kind: 'not-blocked' }, "This place isn't blocked any more."],
   [{ kind: 'missing' }, 'This place is no longer on the list.'],
   [
-    { kind: 'assistant-acting' },
-    "The assistant is acting in a browser, so nothing changed. Try again when it's done.",
+    { kind: 'refused-places', places: [{ kind: 'public-suffix', place: '*.co.uk' }] },
+    '“*.co.uk” would cover every site that ends in it. Write one site instead.',
   ],
 ])('it says why nixie refused with %j', (refusal, expected) => {
   const error = new ActionFailureError('places.mark', {
@@ -41,11 +41,11 @@ test('it says what did not happen when nixie refused for a reason this page does
     kind: 'refused',
     actionID: 'action-1',
     refusal: { kind: 'twice', place: 'seeds.example' },
-    sentence: 'seeds.example is in the proposal twice.',
+    sentence: 'seeds.example is in the list twice.',
   });
 
   expect(describePlaceError('The place was not added.', error)).toBe(
-    'The place was not added. seeds.example is in the proposal twice.',
+    'The place was not added. seeds.example is in the list twice.',
   );
 });
 

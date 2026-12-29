@@ -7,11 +7,19 @@
 
 ## Outcome
 
-Your rules are still the consent. Rule changes have no general undo. To reverse a change, edit,
-retire or restore the rule.
+Your rules are still the consent. A rule that you approved on a card can lift a question that
+requires your permission, as a rule you last wrote, edited or restored does. A rule that the
+assistant proposed stays the assistant's after you approve it. The rule must still explicitly cover
+widening access, or name in full every effect that requires a question. Under "Decision at the
+time", the limit to a rule that you last wrote, edited or restored no longer applies.
+
+Marking a place known needs no passkey tap, although nixie asks before the assistant marks one.
+
+Rule changes have no general undo. To reverse a change, edit, retire or restore the rule.
 
 On an approved card in the web client, press "Undo" to take back only the rules that the card wrote.
-A rule that you changed after the approval can stay.
+A rule that you changed after the approval can stay. That button is the one exception to the line
+below that says a rule change has no Undo action.
 
 ## Decision at the time
 

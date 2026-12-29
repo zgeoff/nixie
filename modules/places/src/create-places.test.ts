@@ -6,11 +6,15 @@ import { startPlacesHost } from './test-utils/start-places-host.ts';
 test('it marks a place known once, and keeps its entry and its name', async () => {
   const ctx = await startPlacesHost();
   const placeID = await ctx.mark('Sam@Example.org', 'Sam');
-  const again = await ctx.you.act('places.mark', { place: 'sam@example.org.', name: 'Another' });
+
+  const again = await ctx.you.act('places.mark', {
+    places: [{ place: 'sam@example.org.', name: 'Another' }],
+  });
+
   const listed = await ctx.readList({ level: 'known', detail: true });
 
   expect({ again, listed }).toMatchObject({
-    again: { kind: 'done', value: { placeID, isNew: false } },
+    again: { kind: 'done', value: { marked: [{ placeID, isNew: false }] } },
     listed: {
       places: [
         {
@@ -33,11 +37,13 @@ test('it keeps a name on one line, and refuses a blank one', async () => {
   const ctx = await startPlacesHost();
 
   const named = await ctx.you.act('places.mark', {
-    place: 'sam@example.org',
-    name: 'Sam\nBlock bank.example',
+    places: [{ place: 'sam@example.org', name: 'Sam\nBlock bank.example' }],
   });
 
-  const unnamed = await ctx.you.act('places.mark', { place: 'robin@example.org', name: ' \n ' });
+  const unnamed = await ctx.you.act('places.mark', {
+    places: [{ place: 'robin@example.org', name: ' \n ' }],
+  });
+
   const listed = await ctx.readList({ level: 'known' });
 
   expect({
@@ -60,12 +66,15 @@ test('it turns a known place blocked, and refuses to mark a blocked one', async 
   const ctx = await startPlacesHost();
   const placeID = await ctx.mark('shop.example');
   const blocked = await ctx.you.act('places.block', { place: 'https://www.shop.example/' });
-  const marked = await ctx.you.act('places.mark', { place: 'shop.example', onCard: true });
+  const marked = await ctx.you.act('places.mark', { places: [{ place: 'shop.example' }] });
   const entries = await ctx.readEntries();
 
   expect({ blocked, marked, entries }).toMatchObject({
     blocked: { kind: 'done', value: { placeID, isNew: false } },
-    marked: { kind: 'refused', refusal: { kind: 'blocked', placeID } },
+    marked: {
+      kind: 'refused',
+      refusal: { kind: 'refused-places', places: [{ kind: 'blocked', placeID }] },
+    },
     entries: ['blocked shop.example'],
   });
 });
@@ -73,26 +82,175 @@ test('it turns a known place blocked, and refuses to mark a blocked one', async 
 test.each<[string, string, unknown]>([
   ['text it cannot read', 'not a place', { kind: 'unreadable', place: 'not a place' }],
   ['a public suffix', '*.co.uk', { kind: 'public-suffix', place: '*.co.uk' }],
-  ['a place of your own', 'ROBIN@home.example', { kind: 'yours', place: 'robin@home.example' }],
 ])('it refuses to mark %s', async (_title, place, refusal) => {
   const ctx = await startPlacesHost();
-  const marked = await ctx.you.act('places.mark', { place });
+  const marked = await ctx.you.act('places.mark', { places: [{ place }] });
 
-  expect(marked).toMatchObject({ kind: 'refused', refusal });
+  expect(marked).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'refused-places', places: [refusal] },
+  });
 });
 
-test('it lets the assistant block only a place on the list that is not blocked yet', async () => {
+test('it refuses the whole list for one place it cannot mark, and names each bad place', async () => {
+  const ctx = await startPlacesHost();
+
+  await ctx.block('ads.example');
+
+  const marked = await ctx.assistant.act('places.mark', {
+    places: [
+      { place: 'shop.example' },
+      { place: 'Sam <sam@shop.example>' },
+      { place: '*.co.uk' },
+      { place: 'ads.example' },
+      { place: 'https://www.shop.example' },
+    ],
+  });
+
+  const questions = await ctx.you.act('kernel.questions', { state: 'open' });
+
+  expect({ marked, questions }).toMatchObject({
+    marked: {
+      kind: 'refused',
+      refusal: {
+        kind: 'refused-places',
+        places: [
+          { kind: 'unreadable', place: 'Sam <sam@shop.example>' },
+          { kind: 'public-suffix', place: '*.co.uk' },
+          { kind: 'blocked', place: 'ads.example' },
+          { kind: 'twice', place: 'shop.example' },
+        ],
+      },
+    },
+    questions: { kind: 'done', value: [] },
+  });
+});
+
+test('it asks for the assistant on one card, and marks each place on a yes', async () => {
+  const ctx = await startPlacesHost();
+
+  const asked = await ctx.propose([
+    { place: 'Sam@Garden.example', why: 'You write to Sam.' },
+    { place: 'shop.example' },
+    { place: 'robin@home.example' },
+  ]);
+
+  const card = await ctx.readCard();
+
+  const answered = await ctx.you.act('kernel.answer', {
+    questionID: card.questionID,
+    seenDescriptionVersion: card.version,
+    choice: 'approve',
+  });
+
+  const listed = await ctx.readList({ level: 'known', detail: true });
+
+  expect({ asked: asked.kind, drawn: card.drawn, answered: answered.kind }).toMatchObject({
+    asked: 'asked',
+    drawn: {
+      sentence: 'Mark 3 places known',
+      fields: [
+        {
+          label: 'Places',
+          value:
+            'Know sam@garden.example: You write to Sam.\nKnow shop.example\nKnow robin@home.example',
+          edit: { path: ['places'], kind: 'list' },
+        },
+      ],
+    },
+    answered: 'done',
+  });
+
+  expect(listed.places.map((place) => [place.place, place.addedBy])).toStrictEqual([
+    ['sam@garden.example', 'proposal'],
+    ['shop.example', 'proposal'],
+  ]);
+});
+
+test('it marks only the places you left on the card', async () => {
+  const ctx = await startPlacesHost();
+
+  await ctx.propose([{ place: 'shop.example' }, { place: 'pay.example' }]);
+
+  const card = await ctx.readCard();
+
+  await ctx.you.act('kernel.answer', {
+    questionID: card.questionID,
+    seenDescriptionVersion: card.version,
+    choice: 'approve',
+    edits: [{ path: ['places'], value: [{ place: 'pay.example' }] }],
+  });
+
+  const entries = await ctx.readEntries();
+
+  expect(entries).toStrictEqual(['known pay.example']);
+});
+
+test('it draws the card again when you block one of its places while it waits', async () => {
+  const ctx = await startPlacesHost();
+
+  await ctx.propose([{ place: 'shop.example' }]);
+
+  const card = await ctx.readCard();
+
+  await ctx.block('shop.example');
+
+  const answered = await ctx.you.act('kernel.answer', {
+    questionID: card.questionID,
+    seenDescriptionVersion: card.version,
+    choice: 'approve',
+  });
+
+  const entries = await ctx.readEntries();
+
+  expect({ answered, entries }).toMatchObject({
+    answered: { kind: 'done', value: { kind: 'stale' } },
+    entries: ['blocked shop.example'],
+  });
+});
+
+test('it lets the assistant block any place, on the list or not, and again', async () => {
   const ctx = await startPlacesHost();
   const placeID = await ctx.mark('shop.example');
   const other = await ctx.assistant.act('places.block', { place: 'news.example' });
   const first = await ctx.assistant.act('places.block', { place: 'shop.example' });
   const second = await ctx.assistant.act('places.block', { place: 'shop.example' });
+  const listed = await ctx.readList({ query: 'news', detail: true });
 
   expect([other, first, second]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'not-listed', place: 'news.example' } },
+    { kind: 'done', value: { isNew: true } },
     { kind: 'done', value: { placeID, isNew: false } },
-    { kind: 'refused', refusal: { kind: 'already', placeID } },
+    { kind: 'done', value: { placeID, isNew: false } },
   ]);
+
+  expect(listed.places[0]?.addedBy).toBe('proposal');
+});
+
+test('it refuses to block a place of your own', async () => {
+  const ctx = await startPlacesHost();
+  const blocked = await ctx.assistant.act('places.block', { place: 'ROBIN@home.example' });
+
+  expect(blocked).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'yours', place: 'robin@home.example' },
+  });
+});
+
+test('it asks before the assistant lifts a block, and lifts it on a yes', async () => {
+  const ctx = await startPlacesHost();
+  const placeID = await ctx.block('ads.example');
+  const asked = await ctx.assistant.act('places.lift-block', { placeID, becomes: 'removed' });
+  const card = await ctx.readCard();
+
+  await ctx.you.act('kernel.answer', {
+    questionID: card.questionID,
+    seenDescriptionVersion: card.version,
+    choice: 'approve',
+  });
+
+  const entries = await ctx.readEntries();
+
+  expect({ asked: asked.kind, entries }).toStrictEqual({ asked: 'asked', entries: [] });
 });
 
 test('it lets the assistant take a known place off, and never a blocked one', async () => {
@@ -202,71 +360,11 @@ test('it changes a name, and takes it away', async () => {
   expect([named.places[0]?.name, unnamed.places[0]?.name]).toStrictEqual(['The seed shop', null]);
 });
 
-test('it refuses each change on your page while the assistant acts in a browser', async () => {
-  const ctx = await startPlacesHost();
-  const known = await ctx.mark('shop.example');
-  const blocked = await ctx.block('ads.example');
-
-  ctx.browser.isActing = true;
-
-  const results = [
-    await ctx.you.act('places.mark', { place: 'news.example' }),
-    await ctx.you.act('places.block', { place: 'news.example' }),
-    await ctx.you.act('places.rename', { placeID: known, name: 'Shop' }),
-    await ctx.you.act('places.remove', { placeID: known }),
-    await ctx.you.act('places.lift-block', { placeID: blocked, becomes: 'known' }),
-  ];
-
-  const acting = { kind: 'refused', refusal: { kind: 'assistant-acting' } };
-
-  expect(results).toMatchObject([acting, acting, acting, acting, acting]);
-});
-
-test('it takes your press on a card, a host command and a block of the assistant while the assistant acts', async () => {
-  const ctx = await startPlacesHost();
-
-  ctx.browser.isActing = true;
-
-  const card = await ctx.you.act('places.mark', { place: 'news.example', onCard: true });
-  const host = await ctx.host.act('places.mark', { place: 'shop.example' });
-  const block = await ctx.assistant.act('places.block', { place: 'shop.example' });
-  const listed = await ctx.readList({ query: 'news', detail: true });
-
-  expect([card.kind, host.kind, block.kind, listed.places[0]?.addedBy]).toStrictEqual([
-    'done',
-    'done',
-    'done',
-    'card',
-  ]);
-});
-
-test('it never takes a mark of the host for your press on a card', async () => {
-  const ctx = await startPlacesHost();
-
-  await ctx.host.act('places.mark', { place: 'news.example', onCard: true });
-
-  const listed = await ctx.readList({ query: 'news', detail: true });
-
-  expect(listed.places[0]?.addedBy).toBe('you');
-});
-
-test.each<[string, (ctx: Awaited<ReturnType<typeof startPlacesHost>>) => Promise<unknown>]>([
-  [
-    'to block it',
-    (ctx) =>
-      ctx.assistant.act('places.propose', {
-        places: [{ place: 'Sam@orchard.example', level: 'blocked', why: 'You left the orchard.' }],
-      }),
-  ],
-  [
-    'to know it',
-    (ctx) => ctx.assistant.act('places.propose-contact', { place: 'Sam@orchard.example' }),
-  ],
-])('it keeps the card asking %s open after you forget the place', async (_title, propose) => {
+test('it keeps the card that marks a place open after you forget the place', async () => {
   const ctx = await startPlacesHost();
   const placeID = await ctx.mark('sam@orchard.example');
 
-  await propose(ctx);
+  await ctx.propose([{ place: 'Sam@orchard.example' }]);
 
   const traces = await ctx.readTraces('orchard.example', () =>
     ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } }),
@@ -281,25 +379,6 @@ test.each<[string, (ctx: Awaited<ReturnType<typeof startPlacesHost>>) => Promise
     open: { kind: 'done', value: [expect.anything()] },
     traces: expect.arrayContaining(['log: kernel.action-started']),
   });
-});
-
-test('it keeps a card of several places when you block one of them', async () => {
-  const ctx = await startPlacesHost();
-
-  await ctx.mark('shop.example');
-
-  await ctx.assistant.act('places.propose', {
-    places: [
-      { place: 'shop.example', level: 'known', why: 'You order here.' },
-      { place: 'news.example', level: 'known', why: 'You read it.' },
-    ],
-  });
-
-  await ctx.block('shop.example');
-
-  const card = await ctx.readCard();
-
-  expect(card.drawn.fields.map((field) => field.label)).toStrictEqual(['Places', 'Lifts a block']);
 });
 
 test.each(['known', 'blocked'])(
@@ -354,20 +433,13 @@ test('it shows the rest of the list, and lets you remove an entry, when one reco
 
 test.each([
   ['places.list' as const, 'total, the count of every match'],
-  ['places.propose' as const, "One place that can't be marked refuses the whole list."],
-  ['places.propose-contact' as const, 'A rule that names @known covers a known contact.'],
-  [
-    'places.block' as const,
-    'To mark a place known, or to block one that is not on the list, use places_propose.',
-  ],
-  [
-    'places.block' as const,
-    "A place that is blocked already is refused, and so is one of {{ owner.name }}'s own.",
-  ],
+  ['places.mark' as const, 'refuses the whole call and names it'],
+  ['places.block' as const, 'Blocks any place, on the list or not'],
+  ['places.lift-block' as const, 'Find its ID with places_list.'],
   ['places.remove' as const, 'Use it when {{ owner.name }} no longer wants the place known.'],
 ])('it tells the assistant of %s: %s', (operation, fact) => {
   const places = createPlaces({
-    isYou: () => false,
+    isAssistant: () => true,
     own: [],
     scrubText: (text) => text,
   });

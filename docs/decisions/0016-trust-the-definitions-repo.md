@@ -1,7 +1,7 @@
 # 0016: nixie doesn't ask about a rule change you make yourself
 
 - Date: 2026-11-19
-- Updated: 2026-12-23
+- Updated: 2026-12-29
 - Decided by: the user
 - Status: decided
 
@@ -18,7 +18,8 @@ first. Widening access requires a question by default.
 - You control your own rules, so a question about your own change would ask you to authorize it
   twice.
 - The assistant can propose broader rules after reading untrusted content. Only you can give
-  standing permission to skip the question about widening access.
+  standing permission to skip the question about widening access, by writing the rule or approving
+  it.
 
 ## Rejected alternatives
 

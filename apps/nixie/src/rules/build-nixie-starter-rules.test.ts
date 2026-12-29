@@ -9,6 +9,7 @@ import type { InputOf } from '@heynixie/kernel/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 
@@ -86,6 +87,23 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
       return description.value.fields;
     },
+    approve: async (questionID: string) => {
+      const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+      invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
+
+      const question = open.value.find((one) => one.id === questionID);
+
+      invariant(question?.description.kind === 'drawn', 'the question has a description');
+
+      const answered = await nixie.you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+
+      return answered.kind;
+    },
     writeNote: (title: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['notebook.write'], { cause })
@@ -124,6 +142,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'rules.change'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
+        | 'rules.end-mandate'
         | 'rules.grant',
       input: unknown,
     ) =>
@@ -616,6 +635,33 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
   });
 });
 
+test('it lets the assistant end a mandate longer than a day without asking', async () => {
+  const ctx = await setupTest();
+
+  const proposed = await ctx.actAsAssistant('rules.propose-mandate', {
+    title: 'Notes while the move lasts',
+    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+    until: Date.now() + 14 * 24 * 60 * 60 * 1000,
+  });
+
+  invariant(proposed.kind === 'asked', `the mandate proposal ended ${proposed.kind}`);
+
+  const approved = await ctx.approve(proposed.questionID);
+  const listed = await ctx.actAsAssistant('rules.list-standing', {});
+
+  invariant(listed.kind === 'done', 'the assistant lists its mandates');
+
+  const listedMandate = z.object({ mandate: z.string() });
+  const standing = z.object({ mandates: z.array(listedMandate) });
+  const [mandate] = standing.parse(listed.value).mandates;
+
+  invariant(mandate !== undefined, 'a mandate is in force');
+
+  const ended = await ctx.actAsAssistant('rules.end-mandate', { mandate: mandate.mandate });
+
+  expect({ approved, ended: ended.kind }).toStrictEqual({ approved: 'done', ended: 'done' });
+});
+
 test("it says on the card of a change to a starter rule that the rule's note is nixie's", async () => {
   const ctx = await setupTest();
   const rules = await ctx.readRules();
@@ -698,19 +744,19 @@ test('it asks you once by itself for the rules that a task needs', async () => {
   });
 });
 
-test('it says that a task may still ask before it proposes places', async () => {
+test('it gives a task no standing allow that would let it mark places known', async () => {
   const ctx = await setupTest();
 
   const created = await ctx.createTask({
     name: 'Tidy the garden notes',
-    brief: 'Forget old notes, and propose the garden shops that the others name.',
+    brief: 'Forget old notes, and mark the garden shops that the others name.',
     ongoing: true,
-    actions: ['notebook_forget', 'places_propose'],
+    actions: ['notebook_forget', 'places_mark'],
   });
 
+  // the rule leaves out whatever lets nixie do more, so a mark still asks
   expect(created.rules).toMatchObject({
-    changes: [expect.not.stringContaining('places.propose')],
-    mayStillAsk: ['places.propose'],
+    changes: [expect.stringContaining("when it doesn't let nixie do more")],
   });
 });
 

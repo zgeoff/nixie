@@ -101,7 +101,7 @@ export function buildChangeRule(
 
   return {
     description:
-      "Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more goes on a card for {{ owner.name }}, unless a rule that {{ owner.name }} wrote lets you make it without asking. A rule change can't be undone, so change the rule again instead.",
+      "Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more goes on a card for {{ owner.name }}, unless a rule lets you make it without asking. A rule change can't be undone, so change the rule again instead.",
     toolName: 'rules_change',
     input: changeInputSchema,
     output: changeOutputSchema,

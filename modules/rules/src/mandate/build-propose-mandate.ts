@@ -26,8 +26,6 @@ import { toRuleWords } from './to-rule-words.ts';
 import type { MandateInput, MandateRefusal } from './types.ts';
 
 export interface ProposeMandateDeps {
-  readonly maxHours: number;
-
   // your actor's ID, which tells your notes from nixie's
   readonly you: string;
   readonly readZone: WiredReadPort<[], string>;
@@ -42,7 +40,7 @@ const DESCRIPTION = [
   'Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today.',
   'Use it when {{ owner.name }} wants you to act without asking for a while.',
   'Check rules_list first, because a mandate may already cover the calls.',
-  'Unless a rule that {{ owner.name }} wrote lets you start one without asking, {{ owner.name }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.',
+  'Unless a rule lets you start one without asking, {{ owner.name }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.',
 ].join(' ');
 
 // A mandate goes on one card, and writes its rules only on a yes, all of them or none. Each rule
@@ -50,15 +48,12 @@ const DESCRIPTION = [
 export function buildProposeMandate(
   deps: ProposeMandateDeps,
 ): Operation<RulesScope, MandateInput, ProposeMandateOutput, MandateRefusal> {
-  const pickEnd = (input: MandateInput, nowMs: number, zone: string | null) =>
-    pickMandateEnd({ untilMs: input.until, nowMs, zone, maxHours: deps.maxHours });
-
   return {
     description: DESCRIPTION,
     toolName: 'rules_propose_mandate',
     input: mandateInputSchema.extend({
       until: mandateInputSchema.shape.until.describe(
-        `When the mandate ends, at most ${String(deps.maxHours)} hours from now. Leave it out to end it at the next midnight, which is refused when that is further off than the limit.`,
+        'When the mandate ends, however far off. Leave it out to end it at the next midnight.',
       ),
     }),
     output: proposeMandateOutputSchema,
@@ -203,6 +198,10 @@ function collectConditionFaults(rules: MandateInput['rules']): readonly string[]
 
     return checked.ok ? [] : [`rules.${index + 1}.condition: ${checked.fault}: ${checked.detail}`];
   });
+}
+
+function pickEnd(input: MandateInput, nowMs: number, zone: string | null): MandateEnd {
+  return pickMandateEnd({ untilMs: input.until, nowMs, zone });
 }
 
 // The end that the card showed, or null for a mandate that took no card.

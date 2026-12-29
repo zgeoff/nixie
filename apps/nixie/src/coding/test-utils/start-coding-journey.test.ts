@@ -8,7 +8,7 @@ test('it starts a session over the real network with the key you gave, and follo
   const ctx = await startCodingJourney();
 
   await ctx.connect('pear-pear-pear-pear');
-  await ctx.act('places.mark', { place: 'code.example' });
+  await ctx.act('places.mark', { places: [{ place: 'code.example' }] });
 
   const started = await ctx.assistant.act('coding.start', {
     name: 'Fix the gate',

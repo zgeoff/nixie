@@ -127,7 +127,6 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       );
     },
     isShippedNote: (note) => shippedNotes.has(note),
-    maxMandateHours: 24,
     grants: null,
     consent: {
       you: 'owner',
@@ -1194,49 +1193,35 @@ test('it asks before the assistant writes an allow rule, even under a rule that 
   });
 });
 
-test('it lets a rule of yours lift the question, until the assistant is the last to restore it', async () => {
+test('it lets a rule you approved lift the question, as a rule you wrote does', async () => {
   const ctx = await setupTest();
 
-  const lifting = await ctx.owner.act('rules.change', {
+  const proposed = await ctx.assistant.act('rules.change', {
     kind: 'write',
     body: { name: 'rules', ruling: 'allow', impact: { widensAccess: true } },
   });
 
-  invariant(lifting.kind === 'done', `the rule write ended ${lifting.kind}`);
+  invariant(proposed.kind === 'asked', `the rule write ended ${proposed.kind}`);
 
-  const rule = lifting.value.rule;
+  const open = await ctx.owner.act('kernel.questions', { state: 'open' });
 
-  const propose = async (name: string) => {
-    const result = await ctx.assistant.act('rules.change', {
-      kind: 'write',
-      body: { name, ruling: 'allow', effects: ['notebook.write'] },
-    });
-
-    return result.kind;
-  };
-
-  const whenWritten = await propose('one');
-
-  await ctx.owner.act('rules.change', { kind: 'retire', rule, base: 1 });
-
-  const restored = await ctx.assistant.act('rules.change', { kind: 'restore', rule, base: 1 });
-
-  invariant(restored.kind === 'asked', `the restore ended ${restored.kind}`);
+  invariant(open.kind === 'done' && open.value[0] !== undefined, 'no open question');
+  invariant(open.value[0].description.kind === 'drawn', 'the question has no description');
 
   await ctx.readWeakestTap();
 
-  const whenRestoredByAssistant = await propose('two');
+  await ctx.owner.act('kernel.answer', {
+    questionID: open.value[0].id,
+    choice: 'approve',
+    seenDescriptionVersion: open.value[0].description.version,
+  });
 
-  await ctx.owner.act('rules.change', { kind: 'retire', rule, base: 1 });
-  await ctx.owner.act('rules.change', { kind: 'restore', rule, base: 1 });
+  const next = await ctx.assistant.act('rules.change', {
+    kind: 'write',
+    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
+  });
 
-  const whenRestoredByYou = await propose('three');
-
-  expect([whenWritten, whenRestoredByAssistant, whenRestoredByYou]).toStrictEqual([
-    'done',
-    'asked',
-    'done',
-  ]);
+  expect(next.kind).toBe('done');
 });
 
 test('it refuses an edit against a version that is no longer the latest', async () => {
@@ -2824,10 +2809,9 @@ test('it offers a rule that names only the effect of an operation a feature brou
       ruling: 'allow',
       effects: ['stall.wave'],
       actors: ['assistant'],
-      impact: { destinations: 'none' },
     },
     alwaysWords:
-      '**Allow** `stall.wave` when it reaches no place outside nixie and the actor is `the assistant`.',
+      '**Allow** `stall.wave` when the actor is `the assistant`. This covers any use of it, whatever it is given.',
   });
 });
 

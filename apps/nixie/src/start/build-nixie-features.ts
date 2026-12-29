@@ -181,19 +181,14 @@ export function buildNixieFeatures(
     tagLinks: (wired, action, read) => web.tagLinks(wired, action, read),
   });
 
-  // The browser that the assistant drives could be showing your places page.
-  const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
-
   const places = buildNixiePlaces(actors, {
     own: [texts.readOwnPlaces, google.readOwnPlaces],
     scrubText: secretsService.scrubText,
-    readIsActing,
   });
 
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
-    maxMandateHours: ruleSettings.maxMandateHours,
     isShippedNote: makeShippedNoteCheck(buildNixieStarterRules(actors, CAPSOLVER_HOST)),
     placeLists: {
       ...places.lists,

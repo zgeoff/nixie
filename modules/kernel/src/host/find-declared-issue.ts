@@ -18,7 +18,10 @@ export function findDeclaredIssue(
 }
 
 function findPinsIssue(name: string, operation: AnyOperation): string | null {
-  const pins: Readonly<Record<string, unknown>> = operation.pins ?? {};
+  // any names no argument to check
+  const pins: Readonly<Record<string, unknown>> =
+    operation.pins === 'any' ? {} : (operation.pins ?? {});
+
   const pinned = Object.entries(pins).filter(([, pin]) => pin !== undefined);
 
   // Few operations pin, and the schema of each one that does is worked out as nixie starts.

@@ -48,7 +48,8 @@ When the user takes an action directly, nixie can require a [passkey tap](device
 the user to approve the same action again. When the assistant acts, even an allowed action can
 require a [card](cards-and-answers.md) if it widens access. For instance, changing a rule can let
 the assistant do more in future. To skip that question, a matching permission must have been last
-written by the user and explicitly cover the widening or name each effect that requires a question.
+written or approved by the user and explicitly cover the widening or name each effect that requires
+a question.
 
 Some reads supply context to the assistant without interrupting work to ask the user. The server
 skips such a read if a rule forbids it or if the server can't rule out a refusal.
@@ -62,13 +63,15 @@ order.
 
 If no rule covers the action, the card can offer to save a rule allowing similar actions. If an
 existing rule requires a question, the card omits that offer. Adding permission would still leave
-the question in force.
+the question in force. For a tool of a connected server, and for a change to the assistant's
+instructions, the offered rule covers any use of the action, and the card says so.
 
 Repeated approvals can prompt a separate suggestion. A rejection among the similar answers in the
 same period suppresses that suggestion. Repetition alone never grants permission.
 
-A [mandate](../../guides/examples/rules.md#give-freedom-for-a-day) groups permissions for a limited
-time. Approval writes the rules, so later actions face the same checks as any other action. Expiry
-takes effect when the rules are read, even if nobody has cleaned up the expired items. Ending a
-mandate early retires the unchanged rules together. A rule the user has since edited has a different
-[version](../platform/settings-and-versions.md), so ending the mandate leaves that edit alone.
+A [mandate](../../guides/examples/rules.md#give-freedom-for-a-while) groups permissions for a
+limited time. Approval writes the rules, so later actions face the same checks as any other action.
+Expiry takes effect when the rules are read, even if nobody has cleaned up the expired items. Ending
+a mandate early retires the unchanged rules together. A rule the user has since edited has a
+different [version](../platform/settings-and-versions.md), so ending the mandate leaves that edit
+alone.

@@ -18,19 +18,12 @@ export function describePlaceRefusal(refusal: PlaceRefusal): string {
       (bad) =>
         `${bad.place} comes from an account or a number that nixie is connected to, so the list of places can't change it.`,
     )
-    .with({ kind: 'blocked' }, () => 'That place is blocked. The block has to be lifted first.')
+    .with(
+      { kind: 'blocked' },
+      (bad) => `${bad.place ?? 'That place'} is blocked. The block has to be lifted first.`,
+    )
     .with({ kind: 'not-blocked' }, () => "That place isn't blocked.")
     .with({ kind: 'missing' }, () => 'No place on the list has that ID.')
-    .with({ kind: 'twice' }, (bad) => `${bad.place} is in the proposal twice. Name it once.`)
-    .with(
-      { kind: 'not-listed' },
-      (bad) => `${bad.place} isn't on the list, so it takes a proposal. Use places_propose.`,
-    )
-    .with({ kind: 'already' }, () => 'That place is blocked already.')
-    .with(
-      { kind: 'assistant-acting' },
-      () =>
-        'The assistant is acting in a browser, which could be showing this page, so nothing here changes until it is done.',
-    )
+    .with({ kind: 'twice' }, (bad) => `${bad.place} is in the list twice. Name it once.`)
     .exhaustive();
 }

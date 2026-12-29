@@ -321,10 +321,6 @@
       "description": "How many days nixie waits before it proposes a refused rule again. 30 by default.",
       "type": ["integer", "null"]
     },
-    "mandates_max_hours": {
-      "description": "How many hours a mandate may last at most.",
-      "type": ["integer", "null"]
-    },
     "approvals_defer_default_minutes": {
       "description": "How many minutes a card waits when you put it off.",
       "type": ["integer", "null"]

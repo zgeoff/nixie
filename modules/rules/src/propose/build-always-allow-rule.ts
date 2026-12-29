@@ -23,9 +23,9 @@ export interface AlwaysAllowFacts {
   // the arguments that a rule for several actions checks nothing of, because their values differ
   readonly differing?: ReadonlySet<string>;
 
-  // a feature that another brought, such as a connected server's tools, whose rule names its effect
-  // alone, because nobody marked which of its arguments are free text
-  readonly isBrought: boolean;
+  // whether the rule names the operation alone, such as for a connected server's tool or for an edit
+  // of the instructions, so it covers any use of it
+  readonly isNamedAlone: boolean;
   readonly destinations: readonly RuledPlace[];
   readonly contacts: readonly RuledPlace[] | 'any';
   readonly uses: readonly RuledUse[];
@@ -39,10 +39,13 @@ export type AlwaysAllowProposal =
 // A rule reads * as any text, and a name that starts with @ as a list of places.
 const UNPINNABLE_PLACE = /[\s*]|^@|^$/u;
 
-// The rule "allow from now on" proposes: this actor, each argument as the operation pins it, the
-// places reached or contacted, the things used, and a known price as the most it may cost. A part that
-// can't be pinned gets no rule and a reason, so a yes never allows more than this action shows.
+// The rule "allow from now on" proposes. It holds the action to its arguments, places, things used and
+// price, or gets no rule and a reason. One that names the operation alone holds it to neither.
 export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowProposal {
+  if (facts.isNamedAlone) {
+    return buildRule(facts, {});
+  }
+
   const checks = pickChecks(facts);
 
   if (checks.kind === 'none') {
@@ -87,14 +90,24 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
     ...(places === 'unnamed' ? {} : { destinations: buildDestinations(places) }),
   };
 
+  return buildRule(facts, {
+    ...(checks.checks.length === 0 ? {} : { checks: [...checks.checks] }),
+    ...(uses.length === 0 ? {} : { uses }),
+    ...(Object.keys(impact).length === 0 ? {} : { impact }),
+  });
+}
+
+// The allow of this actor for these effects, held to what is given.
+function buildRule(
+  facts: AlwaysAllowFacts,
+  held: Partial<Pick<RuleBody, 'checks' | 'uses' | 'impact'>>,
+): AlwaysAllowProposal {
   const body = ruleBodySchema.safeParse({
     name: `always ${facts.operation}`,
     ruling: 'allow',
     effects: facts.effects.length === 0 ? [facts.operation] : [...facts.effects],
     actors: [facts.actorID],
-    ...(checks.checks.length === 0 ? {} : { checks: [...checks.checks] }),
-    ...(uses.length === 0 ? {} : { uses }),
-    ...(Object.keys(impact).length === 0 ? {} : { impact }),
+    ...held,
   });
 
   return body.success
@@ -122,12 +135,10 @@ function pickChecks(facts: AlwaysAllowFacts): PickedChecks {
   const contentArgs = facts.contentArgs;
 
   if (contentArgs === 'unmarked') {
-    return facts.isBrought
-      ? { kind: 'checks', checks: [], hasCommand: false, hasLooseArgument: false }
-      : {
-          kind: 'none',
-          reason: `${facts.operation} marks none of its arguments as free text, so a rule can't tell which to pin`,
-        };
+    return {
+      kind: 'none',
+      reason: `${facts.operation} marks none of its arguments as free text, so a rule can't tell which to pin`,
+    };
   }
 
   const entries =

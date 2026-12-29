@@ -3,11 +3,7 @@ import { buildMockStoredRule } from '../test-utils/build-mock-stored-rule.ts';
 import { collectDraftRules } from './collect-draft-rules.ts';
 
 test('it puts a draft of an existing rule in its place, at the next version', () => {
-  const notes = buildMockStoredRule(
-    { name: 'notes', ruling: 'ask' },
-    { version: 3, writerID: 'assistant' },
-  );
-
+  const notes = buildMockStoredRule({ name: 'notes', ruling: 'ask' }, { version: 3 });
   const mail = buildMockStoredRule({ name: 'mail', ruling: 'deny' });
 
   const drafted = {
@@ -16,14 +12,13 @@ test('it puts a draft of an existing rule in its place, at the next version', ()
     version: 4,
     atMs: Date.UTC(2031, 2, 3),
     changedSeq: 0,
-    writerID: 'owner',
     body: { name: 'notes', ruling: 'allow' as const },
   };
 
   expect(
     collectDraftRules(
       [notes, mail],
-      { rule: 'u-notes', body: { name: 'notes', ruling: 'allow' }, writerID: 'owner' },
+      { rule: 'u-notes', body: { name: 'notes', ruling: 'allow' } },
       Date.UTC(2031, 2, 3),
     ),
   ).toStrictEqual({ rules: [mail, drafted], draft: drafted });
@@ -34,7 +29,7 @@ test('it adds a draft of a new rule beside the rules in force', () => {
 
   const drafted = collectDraftRules(
     [mail],
-    { rule: null, body: { name: 'notes', ruling: 'allow' }, writerID: 'owner' },
+    { rule: null, body: { name: 'notes', ruling: 'allow' } },
     0,
   );
 
@@ -46,18 +41,13 @@ test('it adds a draft of a new rule beside the rules in force', () => {
       version: 1,
       atMs: 0,
       changedSeq: 0,
-      writerID: 'owner',
       body: { name: 'notes', ruling: 'allow' },
     },
   ]);
 });
 
 test('it returns null for a draft of a rule that is not in force', () => {
-  const draft = {
-    rule: 'u9',
-    body: { name: 'notes', ruling: 'allow' as const },
-    writerID: 'owner',
-  };
+  const draft = { rule: 'u9', body: { name: 'notes', ruling: 'allow' as const } };
 
   expect(collectDraftRules([], draft, 0)).toBeNull();
 });

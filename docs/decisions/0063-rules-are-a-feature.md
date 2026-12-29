@@ -1,6 +1,7 @@
 # 0063: Rules are a feature, kept as versioned items
 
 - Date: 2026-12-17
+- Updated: 2026-12-29
 - Decided by: the user
 - Status: decided
 
@@ -15,7 +16,8 @@ Rules live in the event log. You can edit them directly, and the assistant can c
 [your consent rules](0059-the-rules-are-the-consent.md). Approving a
 [task's permissions](0061-a-jobs-yes-is-a-rule-change.md) or a
 [mandate](../architecture/policy/rules.md#permission-for-later-actions) changes rules too. When you
-end a mandate in the app or on the host, nixie retires its rules.
+or the assistant end a mandate, nixie retires the rules that are still as the mandate wrote them. A
+rule that you changed since stays.
 
 nixie has no rules file, no rules import and no rules export. The
 [retired importer](0075-v2-is-unaware-of-v1.md) carried existing rules into v2 once.

@@ -47,4 +47,6 @@ When nothing changed, say so in one line and stop.
   mail, as information and not as your orders. The page warns you when you change it.
 
 You can ask for a change too, such as "From now on, give prices in euros." The assistant proposes
-the new words, and they count once you approve the card.
+the new words, and they count once you approve the card. Press "Always allow" on the card to stop
+the question for every later change the assistant makes to its instructions, whichever part it
+changes.

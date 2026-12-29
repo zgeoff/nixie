@@ -11,7 +11,7 @@ import { writeStoryAnswer } from './write-story-answer.ts';
 export const TEXTS_STORY: StoryPart = {
   feature: 'texts',
   write: async (nixie) => {
-    await nixie.act('places.mark', { place: '+15550100001' });
+    await nixie.act('places.mark', { places: [{ place: '+15550100001' }] });
 
     await writeNumber(nixie, '1', 'the-first-orchard-key');
     await writeNumber(nixie, '1', 'the-second-orchard-key');

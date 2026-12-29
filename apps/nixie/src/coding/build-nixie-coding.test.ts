@@ -148,7 +148,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 test('it starts a session from a host you know and asks nothing', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: 'code.example' });
+  await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
 
   const started = await ctx.start('https://code.example/garden/gate.git');
   const questions = await ctx.readQuestions();
@@ -255,7 +255,7 @@ test('it asks before it joins a session', async () => {
 test('it lists a started session beside the tasks', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: 'code.example' });
+  await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
   await ctx.start('https://code.example/garden/gate.git');
 
   const listed = await ctx.you.act('tasks.list', {});
@@ -276,7 +276,7 @@ test('it lists a started session beside the tasks', async () => {
 test('it holds a steer while nixie is paused, and still stops a session', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: 'code.example' });
+  await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
 
   const started = await ctx.start('https://code.example/garden/gate.git');
 
@@ -297,7 +297,7 @@ test('it holds a steer while nixie is paused, and still stops a session', async 
 test('it wakes the assistant only as many times in a row as you set for tasks', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'I am here.' }]);
 
-  await ctx.you.act('places.mark', { place: 'code.example' });
+  await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
 
   const started = await ctx.start('https://code.example/garden/gate.git');
 
@@ -390,7 +390,7 @@ test('it brings the memories that bear on a start before the next request', asyn
     { text: 'It is started.' },
   ]);
 
-  await ctx.you.act('places.mark', { place: 'code.example' });
+  await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
 
   // A memory comes only when its words are rare enough among the rest.
   const facts = [

@@ -220,37 +220,21 @@ test('it names no words of a place you blocked when you hand the computer back',
   expect(messages).not.toMatch(/reef|what the window says/iu);
 });
 
-test('it refuses your change of a place while the assistant acts in the browser, and takes it once that is done', async () => {
-  const ctx = await setupTest();
-  const browser = await ctx.holdBrowser();
-  const during = await ctx.nixie.you.act('places.mark', { place: 'reef.example' });
-
-  await browser.letGo();
-
-  ctx.clock.advance(5000);
-
-  const after = await ctx.nixie.you.act('places.mark', { place: 'reef.example' });
-
-  expect([during, after]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'assistant-acting' } },
-    { kind: 'done', value: { isNew: true } },
-  ]);
-});
-
-test('it takes a change of a place from the assistant and from a host command while the assistant acts in the browser', async () => {
+test('it takes a change of a place from you, the assistant and a host command while the assistant acts in the browser', async () => {
   const ctx = await setupTest();
 
   const host = ctx.nixie.host.capability(ctx.nixie.actors.host, ['places.mark']);
 
-  await ctx.nixie.you.act('places.mark', { place: 'reef.example' });
+  await ctx.nixie.you.act('places.mark', { places: [{ place: 'reef.example' }] });
 
   const browser = await ctx.holdBrowser();
   const blocked = await ctx.assistant.act('places.block', { place: 'reef.example' });
-  const marked = await host.act('places.mark', { place: 'shop.example' });
+  const marked = await host.act('places.mark', { places: [{ place: 'shop.example' }] });
+  const yours = await ctx.nixie.you.act('places.block', { place: 'news.example' });
 
   await browser.letGo();
 
-  expect([blocked.kind, marked.kind]).toStrictEqual(['done', 'done']);
+  expect([blocked.kind, marked.kind, yours.kind]).toStrictEqual(['done', 'done', 'done']);
 });
 
 test.each([

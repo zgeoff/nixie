@@ -28,7 +28,6 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
   const places = buildNixiePlaces(actors, {
     own: [],
     scrubText: (text) => text,
-    readIsActing: () => Promise.resolve(false),
   });
 
   const consent = buildNixieConsent(actors, {
@@ -37,7 +36,6 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
   });
 
   const ruling = createRules({
-    maxMandateHours: 24,
     placeLists: places.lists,
     grants: null,
     consent: { ...consent, tapLevels: { ...TAP_LEVELS, ...addedTaps } },
@@ -117,8 +115,8 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
   const assistant = testHost.host.capability(actors.assistant, [
     'post.deliver',
     'rules.change',
-    'places.propose',
-    'places.propose-contact',
+    'places.mark',
+    'places.lift-block',
   ]);
 
   const block = async (place: string) => {
@@ -406,7 +404,7 @@ test('it ends a mail that waits to go again once you block its address', async (
 
 test('it takes no tap to mark a place known or to block one', async () => {
   const ctx = await setupTest();
-  const marked = await ctx.you.act('places.mark', { place: 'shop.example' });
+  const marked = await ctx.you.act('places.mark', { places: [{ place: 'shop.example' }] });
   const blocked = await ctx.you.act('places.block', { place: 'ads.example' });
 
   expect([marked.kind, blocked.kind]).toStrictEqual(['done', 'done']);
@@ -429,44 +427,29 @@ test('it takes a tap to lift a block, and to forget a blocked place', async () =
   expect(results).toMatchObject([untapped, untapped, { kind: 'done' }]);
 });
 
-test('it takes a tap to approve a proposal to know a place', async () => {
+test("it takes no tap to approve the assistant's mark of a place", async () => {
   const ctx = await setupTest();
 
-  await ctx.assistant.act('places.propose', {
-    places: [{ place: 'news.example', level: 'known', why: 'You read it.' }],
+  await ctx.assistant.act('places.mark', {
+    places: [{ place: 'news.example', why: 'You read it.' }],
   });
+
+  const untapped = await ctx.approveOpenQuestion(false);
+
+  expect(untapped).toMatchObject({ kind: 'done', value: { kind: 'answered' } });
+});
+
+test("it takes a tap to approve the assistant's lift of a block", async () => {
+  const ctx = await setupTest();
+  const placeID = await ctx.block('ads.example');
+
+  await ctx.assistant.act('places.lift-block', { placeID, becomes: 'removed' });
 
   const untapped = await ctx.approveOpenQuestion(false);
   const tapped = await ctx.approveOpenQuestion();
 
   expect([untapped, tapped]).toMatchObject([
     { kind: 'denied', canRetry: true, reason: { detail: { level: 'recent' } } },
-    { kind: 'done', value: { kind: 'answered' } },
-  ]);
-});
-
-test('it takes a tap to approve a proposal that only blocks', async () => {
-  const ctx = await setupTest();
-
-  await ctx.assistant.act('places.propose', {
-    places: [{ place: 'ads.example', level: 'blocked', why: 'It follows you around.' }],
-  });
-
-  const untapped = await ctx.approveOpenQuestion(false);
-
-  expect(untapped).toMatchObject({ kind: 'denied', canRetry: true });
-});
-
-test('it takes a tap to approve a proposed contact', async () => {
-  const ctx = await setupTest();
-
-  await ctx.assistant.act('places.propose-contact', { place: 'sam@shop.example', name: 'Sam' });
-
-  const untapped = await ctx.approveOpenQuestion(false);
-  const tapped = await ctx.approveOpenQuestion();
-
-  expect([untapped, tapped]).toMatchObject([
-    { kind: 'denied', canRetry: true },
     { kind: 'done', value: { kind: 'answered' } },
   ]);
 });

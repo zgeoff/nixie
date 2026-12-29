@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildOffer } from '../propose/build-offer.ts';
-import type { OperationArguments, RuledUse, UseNames } from '../types.ts';
+import type { OperationArguments, RuleBody, RuledUse, UseNames } from '../types.ts';
 import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import { isNamed } from './is-named.ts';
 import { pickAlwaysAsk } from './pick-always-ask.ts';
@@ -29,7 +29,7 @@ export interface ConsentFacts {
 
 // The standard consent around the rules: your own action runs, with the tap that approving it would take.
 // An answer stands, with its action's tap, against every rule but a deny changed since. An action that
-// widens access or always asks becomes a question, unless a deny refuses it or a rule of yours lifts it.
+// widens access or always asks becomes a question, unless a deny refuses it or a rule lifts it.
 export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
 
@@ -242,7 +242,7 @@ function buildRuledAsk(
     credits.length > 0 || isNamed(consent.neverStanding, input)
       ? null
       : buildOffer(input, facts.uses, {
-          ...(facts.resolveArguments() ?? { pins: {}, argumentNames: [], isBrought: false }),
+          ...(facts.resolveArguments() ?? { pins: {}, argumentNames: [], isNamedAlone: false }),
           contentArgs: input.contentArgs,
         });
 
@@ -251,14 +251,24 @@ function buildRuledAsk(
     always?.kind === 'rule'
       ? {
           always: always.body,
-          alwaysWords: renderRuleWords(
-            { ...always.body, actors: [input.actor.label] },
-            'UTC',
-            'marked',
-            facts.names,
+          alwaysWords: renderOfferWords(
+            renderRuleWords(
+              { ...always.body, actors: [input.actor.label] },
+              'UTC',
+              'marked',
+              facts.names,
+            ),
+            always.body,
           ),
         }
       : {};
 
   return withDetail(ask, { ...held, ...offered, ...pickErrors(ruled) });
+}
+
+// A rule that names the operation alone holds it to nothing, so the card says how far it reaches.
+function renderOfferWords(words: string, body: RuleBody): string {
+  const isAlone = body.checks === undefined && body.impact === undefined && body.uses === undefined;
+
+  return isAlone ? `${words} This covers any use of it, whatever it is given.` : words;
 }

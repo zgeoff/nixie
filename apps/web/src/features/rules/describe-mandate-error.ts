@@ -18,20 +18,10 @@ export function describeMandateError(error: unknown, zone: string): string {
 function describeRefusal(refusal: unknown, zone: string): string | null {
   const code = pickField(refusal, 'code');
   const nowMs = pickField(refusal, 'nowMs');
-  const maxHours = pickField(refusal, 'maxHours');
-  const latestAtMs = pickField(refusal, 'latestAtMs');
   const faults = pickField(refusal, 'faults');
 
   if (code === 'expires_past' && typeof nowMs === 'number') {
     return `The end must be later than now, ${formatTime(nowMs, zone)}.`;
-  }
-
-  if (
-    code === 'expires_beyond_max' &&
-    typeof maxHours === 'number' &&
-    typeof latestAtMs === 'number'
-  ) {
-    return `A mandate lasts at most ${maxHours} hours. The latest end you can set now is ${formatTime(latestAtMs, zone)}.`;
   }
 
   if (code === 'zone_unknown') {

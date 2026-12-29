@@ -12,7 +12,7 @@ import { NAME_LIMIT } from './constants.ts';
 import { describePlaceError } from './describe-place-error.ts';
 
 export interface PlaceFormProps {
-  // whether nixie would take no change now
+  // whether the list is still catching up
   readonly isOff: boolean;
 
   // the list as nixie last answered it, so a place added again after a change is a new press
@@ -54,6 +54,8 @@ const field = css({
 const wide = css({ flexBasis: 'full' });
 const levels = css({ display: 'flex', gap: '3', minHeight: '9' });
 
+type Added = OutputOf<'places.block'> | OutputOf<'places.mark'>['marked'][number] | undefined;
+
 // Adds a place to know or to block.
 export function PlaceForm(props: PlaceFormProps): ReactNode {
   const queryClient = useQueryClient();
@@ -64,13 +66,19 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
   const [name, setName] = useState('');
 
   const add = useMutation({
-    mutationFn: (draft: PlaceDraft) => {
+    mutationFn: async (draft: PlaceDraft): Promise<Added> => {
       const input = {
         place: draft.place,
         ...(draft.name === '' ? {} : { name: draft.name }),
       };
 
-      return draft.level === 'known' ? runForValue(mark, input) : runForValue(block, input);
+      if (draft.level === 'blocked') {
+        return runForValue(block, input);
+      }
+
+      const added = await runForValue(mark, { places: [input] });
+
+      return added.marked[0];
     },
     onSuccess: () => {
       setPlace('');
@@ -147,9 +155,13 @@ export function PlaceForm(props: PlaceFormProps): ReactNode {
   );
 }
 
-function formatAdded(draft: PlaceDraft, added: OutputOf<'places.mark'>): string {
-  if (added.isNew) {
+function formatAdded(draft: PlaceDraft, added: Added): string {
+  if (added?.isNew === true) {
     return `Added “${draft.place}” as ${draft.level}.`;
+  }
+
+  if (added?.placeID === null) {
+    return `“${draft.place}” is one of your own places, so nothing changed.`;
   }
 
   return draft.level === 'known'

@@ -6,11 +6,14 @@ import { pickField } from '../../system/utils/pick-field.ts';
 // Why nixie changed nothing, in words for this page. The lead says what did not happen, for a failure
 // that is no refusal of the place itself.
 export function describePlaceError(lead: string, error: unknown): string {
-  const refusal =
+  const refused =
     error instanceof ActionFailureError && error.result.kind === 'refused'
       ? error.result.refusal
       : null;
 
+  // marking takes a list, and this page sends it one place
+  const listed = pickField(refused, 'places');
+  const refusal: unknown = Array.isArray(listed) ? listed[0] : refused;
   const place = String(pickField(refusal, 'place'));
 
   return match(pickField(refusal, 'kind'))
@@ -30,9 +33,5 @@ export function describePlaceError(lead: string, error: unknown): string {
     )
     .with('not-blocked', () => "This place isn't blocked any more.")
     .with('missing', () => 'This place is no longer on the list.')
-    .with(
-      'assistant-acting',
-      () => "The assistant is acting in a browser, so nothing changed. Try again when it's done.",
-    )
     .otherwise(() => describePressError(lead, error));
 }

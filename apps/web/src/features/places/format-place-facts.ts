@@ -29,7 +29,7 @@ function formatAddedBy(addedBy: ListedPlace['addedBy']): string | null {
   return match(addedBy)
     .with('you', () => 'Added by you')
     .with('card', () => 'Added from a card')
-    .with('proposal', () => 'Proposed by the assistant')
+    .with('proposal', () => 'Added by the assistant')
     .with(undefined, () => null)
     .exhaustive();
 }

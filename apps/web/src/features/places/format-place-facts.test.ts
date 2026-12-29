@@ -11,7 +11,7 @@ test.each<[Partial<ListedPlace>, string]>([
   ],
   [
     { kind: 'mail-domain', level: 'known', addedBy: 'proposal' },
-    'Mail domain · Known · Proposed by the assistant',
+    'Mail domain · Known · Added by the assistant',
   ],
 ])('it says the kind, the level and who added %j', (overrides, expected) => {
   expect(formatPlaceFacts(buildMockListedPlace(overrides))).toBe(expected);

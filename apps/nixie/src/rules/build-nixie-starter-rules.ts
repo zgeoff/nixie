@@ -289,7 +289,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
     {
       name: 'allow-everyday-actions',
       ruling: 'allow',
-      effects: ['notifications.send'],
+      effects: ['notifications.send', 'rules.end-mandate'],
       note: 'An everyday action on your own things never asks.',
     },
   ];

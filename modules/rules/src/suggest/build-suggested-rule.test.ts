@@ -9,7 +9,7 @@ function setupTest() {
     contentArgs: ['body'],
     pins: {},
     argumentNames: ['to', 'tone', 'copies', 'body'],
-    isBrought: false,
+    isNamedAlone: false,
   };
 
   const kept: KeptAnswer = {
@@ -116,6 +116,19 @@ test('it builds none for an action whose arguments no longer say which are free 
   const suggested = buildSuggestedRule([ctx.buildKept({})], { ...ctx.taken, contentArgs: null });
 
   expect(suggested).toBeNull();
+});
+
+test('it builds a rule that names the operation alone for one that declares it', () => {
+  const ctx = setupTest();
+  const suggested = buildSuggestedRule([ctx.buildKept({})], { ...ctx.taken, isNamedAlone: true });
+
+  expect(suggested?.body).toStrictEqual({
+    name: 'always desk.mail',
+    ruling: 'allow',
+    effects: ['desk.mail'],
+    actors: ['assistant'],
+    cause: ['threads.thread'],
+  });
 });
 
 test('it builds none from no answer', () => {

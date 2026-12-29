@@ -19,7 +19,7 @@ export const CODING_STORY: StoryPart = {
     });
 
     // A start from a known host asks nothing.
-    await nixie.act('places.mark', { place: 'code.example' });
+    await nixie.act('places.mark', { places: [{ place: 'code.example' }] });
 
     await writeStartedSession(nixie);
     await writeJoinedSession(nixie);

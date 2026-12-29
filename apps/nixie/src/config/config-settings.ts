@@ -315,10 +315,6 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many days nixie waits before it proposes a refused rule again. 30 by default.',
   },
-  NIXIE_MANDATES_MAX_HOURS: {
-    shape: 'integer',
-    about: 'How many hours a mandate may last at most.',
-  },
   NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: {
     shape: 'integer',
     about: 'How many minutes a card waits when you put it off.',

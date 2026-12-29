@@ -4,9 +4,6 @@ export interface Draft {
   // the rule the draft would replace, by short ID; null for a new rule
   readonly rule: string | null;
   readonly body: RuleBody;
-
-  // the actor that the draft would be saved by
-  readonly writerID: string;
 }
 
 export interface DraftRules {
@@ -33,7 +30,6 @@ export function collectDraftRules(
     version: (replaced?.version ?? 0) + 1,
     atMs,
     changedSeq: replaced?.changedSeq ?? 0,
-    writerID: draft.writerID,
     body: draft.body,
   };
 

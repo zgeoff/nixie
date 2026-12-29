@@ -27,7 +27,6 @@ async function setupTest() {
     });
 
     const rules = createRules({
-      maxMandateHours: 24,
       grants: null,
       readZone: () => zone.read(),
       news: { threadID: 'home' },

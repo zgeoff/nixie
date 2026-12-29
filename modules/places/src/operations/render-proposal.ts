@@ -1,11 +1,10 @@
 export interface ProposalLine {
   // what the entry would cover, such as shop.example and every subdomain
   readonly words: string;
-  readonly level: 'known' | 'blocked';
-  readonly why: string;
 
-  // whether the place is blocked now
-  readonly isLift: boolean;
+  // what to call it, and why it is marked, or null for neither
+  readonly name: string | null;
+  readonly why: string | null;
 }
 
 export interface DrawnProposal {
@@ -13,37 +12,20 @@ export interface DrawnProposal {
 
   // one for each place, in the order of the input, so a client can match the two
   readonly lines: readonly string[];
-
-  // the places that a yes would let nixie reach again
-  readonly lifted: readonly string[];
 }
 
-// The words of a proposal's card. Each line opens with what nixie read, before the words that the
-// assistant wrote.
+// The words of the card that marks places known. Each line opens with what nixie read, before the words
+// that the caller wrote.
 export function renderProposal(places: readonly ProposalLine[]): DrawnProposal {
-  const known = places.filter((place) => place.level === 'known').length;
+  const count = places.length === 1 ? 'a place' : `${String(places.length)} places`;
 
   return {
-    sentence: renderSentence(known, places.length - known),
+    sentence: `Mark ${count} known`,
     lines: places.map((place) => {
-      const verb = place.level === 'known' ? 'Know' : 'Block';
+      const name = place.name === null ? '' : ` as ${place.name}`;
+      const why = place.why === null ? '' : `: ${place.why}`;
 
-      return `${verb} ${place.words}: ${place.why}`;
+      return `Know ${place.words}${name}${why}`;
     }),
-    lifted: places.filter((place) => place.isLift).map((place) => place.words),
   };
-}
-
-function renderSentence(known: number, blocked: number): string {
-  if (blocked === 0) {
-    return `Mark ${renderCount(known)} known`;
-  }
-
-  return known === 0
-    ? `Block ${renderCount(blocked)}`
-    : `Mark ${renderCount(known)} known and block ${String(blocked)}`;
-}
-
-function renderCount(count: number): string {
-  return count === 1 ? 'a place' : `${String(count)} places`;
 }

@@ -3,38 +3,22 @@ import { buildMockProposalLine } from '../test-utils/build-mock-proposal-line.ts
 import { renderProposal } from './render-proposal.ts';
 
 test.each([
-  ['one to know', [buildMockProposalLine()], 'Mark a place known'],
-  ['two to know', [buildMockProposalLine(), buildMockProposalLine()], 'Mark 2 places known'],
-  ['one to block', [buildMockProposalLine({ level: 'blocked' })], 'Block a place'],
-  [
-    'two to block',
-    [buildMockProposalLine({ level: 'blocked' }), buildMockProposalLine({ level: 'blocked' })],
-    'Block 2 places',
-  ],
-  [
-    'some of each',
-    [
-      buildMockProposalLine(),
-      buildMockProposalLine({ level: 'blocked' }),
-      buildMockProposalLine({ level: 'blocked' }),
-    ],
-    'Mark a place known and block 2',
-  ],
+  ['one place', [buildMockProposalLine()], 'Mark a place known'],
+  ['two places', [buildMockProposalLine(), buildMockProposalLine()], 'Mark 2 places known'],
 ])('#renderProposal says what a card with %s does', (_title, places, expected) => {
   expect(renderProposal(places).sentence).toBe(expected);
 });
 
-test('#renderProposal opens each line with the place, then says why', () => {
+test('#renderProposal opens each line with the place, then gives its name and why', () => {
   const drawn = renderProposal([
-    buildMockProposalLine({ isLift: true }),
-    buildMockProposalLine({ words: 'ads.example and every subdomain', level: 'blocked' }),
+    buildMockProposalLine(),
+    buildMockProposalLine({ words: 'sam@garden.example', name: 'Sam', why: null }),
+    buildMockProposalLine({ words: 'pay.example', why: null }),
   ]);
 
-  expect({ lines: drawn.lines, lifted: drawn.lifted }).toStrictEqual({
-    lines: [
-      'Know shop.example: You order here.',
-      'Block ads.example and every subdomain: You order here.',
-    ],
-    lifted: ['shop.example'],
-  });
+  expect(drawn.lines).toStrictEqual([
+    'Know shop.example: You order here.',
+    'Know sam@garden.example as Sam',
+    'Know pay.example',
+  ]);
 });

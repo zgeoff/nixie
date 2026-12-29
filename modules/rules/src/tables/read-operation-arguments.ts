@@ -14,8 +14,8 @@ export function readOperationArguments(
     ? null
     : {
         contentArgs: listed.content,
-        pins: listed.pins,
+        pins: listed.pins === 'any' ? {} : listed.pins,
         argumentNames: collectArgumentNames(listed.input),
-        isBrought: listed.broughtBy !== undefined,
+        isNamedAlone: listed.broughtBy !== undefined || listed.pins === 'any',
       };
 }

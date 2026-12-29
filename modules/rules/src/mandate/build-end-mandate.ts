@@ -30,7 +30,7 @@ export function buildEndMandate(
 > {
   return {
     description:
-      'Ends a mandate before its time and retires its rules, and returns the ones it retired. A rule that was changed since, or that nixie can not read, is not retired, and is returned as kept.',
+      "Ends a mandate before its time and retires its rules, and returns the ones it retired. Use it when {{ owner.name }} tells you to end a mandate. A rule that was changed since, or that nixie can't read, stays in force and is returned as kept.",
     input: endMandateInputSchema,
     output: endMandateOutputSchema,
     refusal: endMandateRefusalSchema,

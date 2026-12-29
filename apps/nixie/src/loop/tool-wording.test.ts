@@ -83,8 +83,8 @@ test('it says where to find the ID of a message or a tool call to forget', () =>
   });
 });
 
-test('it sends the assistant from a proposal of places to a mandate for a kind of action', () => {
-  const words = TOOL_WORDING['places.propose'].alongside['rules.propose-mandate'];
+test('it sends the assistant from marking places to a mandate for a kind of action', () => {
+  const words = TOOL_WORDING['places.mark'].alongside['rules.propose-mandate'];
 
   expect(words).toBe('To allow a kind of action for a while, use rules_propose_mandate.');
 });

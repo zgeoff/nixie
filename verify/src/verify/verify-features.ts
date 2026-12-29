@@ -97,7 +97,7 @@ export const verifyFeatures = [
   },
   {
     name: 'places',
-    summary: 'Mark a place known, block one, and answer a proposal',
+    summary: 'Mark places known, block one, and answer a card',
     area: 'Approvals',
   },
   {

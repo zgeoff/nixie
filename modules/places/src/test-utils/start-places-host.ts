@@ -3,22 +3,17 @@ import type { Policy } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createPlaces } from '../create-places.ts';
-import { buildProposal } from './build-proposal.ts';
 
 // A host with the places feature alone, one place of your own, and a policy that asks before the
 // assistant widens access, with helpers that throw unless the call ends as the happy path.
 export async function startPlacesHost() {
-  // Whether the assistant acts in a browser now.
-  const browser = { isActing: false };
-
   const secrets = new Set<string>();
 
   const places = createPlaces({
-    isYou: (actor) => actor.id === 'you',
+    isAssistant: (actor) => actor.id === 'assistant',
     scrubText: (text) =>
       [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
     own: [() => Promise.resolve([{ place: 'Robin@home.example', sinceSeq: 7 }])],
-    readIsActing: () => Promise.resolve(browser.isActing),
     hostKinds: ['host', 'repository-host'],
   });
 
@@ -50,8 +45,8 @@ export async function startPlacesHost() {
     'places.list',
     'places.block',
     'places.remove',
-    'places.propose',
-    'places.propose-contact',
+    'places.mark',
+    'places.lift-block',
   ]);
 
   const readList = async (input = {}) => {
@@ -64,7 +59,6 @@ export async function startPlacesHost() {
 
   return {
     running,
-    browser,
     you,
     assistant,
     host: running.host.capability({ id: 'host', label: 'The host' }, [
@@ -88,11 +82,15 @@ export async function startPlacesHost() {
     mark: async (place: string, name?: string) => {
       const input = name === undefined ? { place } : { place, name };
 
-      const marked = await you.act('places.mark', input);
+      const marked = await you.act('places.mark', { places: [input] });
 
       invariant(marked.kind === 'done', `${place} was marked`);
 
-      return marked.value.placeID;
+      const placeID = marked.value.marked[0]?.placeID;
+
+      invariant(placeID, `${place} got an ID`);
+
+      return placeID;
     },
     block: async (place: string) => {
       const blocked = await you.act('places.block', { place });
@@ -125,7 +123,8 @@ export async function startPlacesHost() {
           atMs: 0,
         }),
       ),
-    propose: () => assistant.act('places.propose', buildProposal()),
+    propose: (asked: readonly { readonly place: string; readonly why?: string }[]) =>
+      assistant.act('places.mark', { places: [...asked] }),
     readCard: async () => {
       const questions = await you.act('kernel.questions', { state: 'open' });
 

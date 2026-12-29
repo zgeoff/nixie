@@ -8,7 +8,7 @@ function setupTest() {
     contentArgs: [],
     pins: { command: 'first-words' },
     argumentNames: ['command', 'tone'],
-    isBrought: false,
+    isNamedAlone: false,
   };
 
   const kept: KeptAnswer = {
@@ -82,4 +82,29 @@ test.each<[string, Partial<KeptAnswer>]>([
   expect(toAlikeKey({ ...ctx.kept, ...changed }, ctx.taken)).not.toBe(
     toAlikeKey(ctx.kept, ctx.taken),
   );
+});
+
+test.each<[string, Partial<KeptAnswer>]>([
+  ['reaches another place', { destinations: [{ kind: 'host', id: 'post.example' }] }],
+  ['can contact any site', { contacts: 'any' }],
+  ['uses another thing', { uses: [{ type: 'desk.account', id: 'acc_1' }] }],
+  ['has an unknown price', { price: null }],
+  ['starts with other words', { args: { command: 'git push', tone: 'warm' } }],
+])('it gives an operation that a rule names alone the same key when it %s', (_title, changed) => {
+  const ctx = setupTest();
+  const taken = { ...ctx.taken, isNamedAlone: true };
+
+  expect(toAlikeKey({ ...ctx.kept, ...changed }, taken)).toBe(toAlikeKey(ctx.kept, taken));
+});
+
+test.each<[string, Partial<KeptAnswer>]>([
+  ['is another operation', { operation: 'desk.post' }],
+  ['has another effect', { effects: ['desk.mail'] }],
+  ['comes from another actor', { actor: { id: 'helper', label: 'a helper' } }],
+  ['has another cause type', { causeTypes: ['threads.thread'] }],
+])('it gives an operation that a rule names alone another key when it %s', (_title, changed) => {
+  const ctx = setupTest();
+  const taken = { ...ctx.taken, isNamedAlone: true };
+
+  expect(toAlikeKey({ ...ctx.kept, ...changed }, taken)).not.toBe(toAlikeKey(ctx.kept, taken));
 });

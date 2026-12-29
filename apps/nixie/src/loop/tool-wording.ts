@@ -114,7 +114,10 @@ export const TOOL_WORDING = {
       ].join(' '),
     },
   },
-  'places.propose': {
+  'rules.end-mandate': {
+    alongside: { 'rules.list-standing': 'rules_list gives the mandate its ID.' },
+  },
+  'places.mark': {
     alongside: {
       'rules.propose-mandate': 'To allow a kind of action for a while, use rules_propose_mandate.',
     },

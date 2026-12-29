@@ -77,7 +77,7 @@ assistant can forget a note in the notebook without asking.
 With this rule, the assistant can use every tool of the [tool server](../tool-servers.md) that you
 named `garden`. To allow one tool, write its name in "Actions" too, such as `garden.water`.
 
-## Give freedom for a day
+## Give freedom for a while
 
 A mandate is a set of rules that ends by itself. On the "Rules" page, press "Start a mandate":
 
@@ -87,8 +87,9 @@ A mandate is a set of rules that ends by itself. On the "Rules" page, press "Sta
 | Actions | `mail.send`                                                                       |
 | Places  | `address bookings@hedges.example` and `address office@slates.example`, one a line |
 
-It ends at the next midnight. To choose another end within a day, fill in "Ends", which is in your
-time zone. Then press "Start the mandate", and use your passkey. To stop it early, press "End now".
+It ends at the next midnight. To choose another end, however far off, fill in "Ends", which is in
+your time zone. Then press "Start the mandate", and use your passkey. To stop it early, press "End
+now", or tell the assistant to end it.
 
 The assistant can propose a mandate for you to approve:
 

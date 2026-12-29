@@ -113,7 +113,7 @@ async function setupTest() {
 test('it sends a text to a number you know at once, and asks before one to any other', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: '+44 7700 900123' });
+  await ctx.you.act('places.mark', { places: [{ place: '+44 7700 900123' }] });
 
   const known = await ctx.send('+447700900123');
   const other = await ctx.send('+447700900456');
@@ -183,7 +183,7 @@ test.each([
 test("it judges each request by the provider's own address, which you can block", async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: '+447700900123' });
+  await ctx.you.act('places.mark', { places: [{ place: '+447700900123' }] });
   await ctx.you.act('places.block', { place: 'api.twilio.com' });
 
   const result = await ctx.send('+447700900123');

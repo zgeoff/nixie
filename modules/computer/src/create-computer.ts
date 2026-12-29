@@ -13,12 +13,7 @@ import { buildBrowserRead } from './browser/build-browser-read.ts';
 import { buildBrowserReload } from './browser/build-browser-reload.ts';
 import { buildBrowserScreenshot } from './browser/build-browser-screenshot.ts';
 import { buildBrowserScroll } from './browser/build-browser-scroll.ts';
-import {
-  ACTING_FOR_MS,
-  CLEARING_SUBJECT_TYPE,
-  COMPUTER_KINDS,
-  DESKTOP_SUBJECT_TYPE,
-} from './constants.ts';
+import { CLEARING_SUBJECT_TYPE, COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE } from './constants.ts';
 import { buildCancelHandOver } from './control/build-cancel-hand-over.ts';
 import { buildHandBack, buildTakeBack } from './control/build-hand-back.ts';
 import { buildHandOver } from './control/build-hand-over.ts';
@@ -191,10 +186,6 @@ export function createComputer(options: ComputerOptions) {
 
     // Notes sites whose sign-ins are to go from the browser, which the next opening of it does first.
     clearSite,
-
-    // Whether the assistant uses the desktop now, or did a moment ago.
-    readIsActing: (): boolean =>
-      desktop.acts.open > 0 || desktop.now() - desktop.acts.lastEndedAtMs < ACTING_FOR_MS,
 
     // The open ask to take over, for notifications.
     waiting: {

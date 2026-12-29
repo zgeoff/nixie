@@ -74,7 +74,6 @@ export function buildTestRules(
       const draft = {
         rule: input.draft.rule ?? null,
         body: input.draft.body,
-        writerID: consent.you,
       };
 
       const drafted = collectDraftRules(stored, draft, tx.nowMs);

@@ -280,8 +280,9 @@ export interface Listing {
   // The input's fields that hold free text, or null when the operation marks none.
   readonly content: readonly string[] | null;
 
-  // How a rule offered on a card pins each argument. One it leaves out is pinned exactly.
-  readonly pins: Readonly<Partial<Record<string, Pin>>>;
+  // How a rule offered on a card pins each argument. One it leaves out is pinned exactly. any: the rule
+  // names the operation alone.
+  readonly pins: Readonly<Partial<Record<string, Pin>>> | 'any';
 
   // False when a repeat under the same key can't give the result again, such as a secret one. A
   // caller that may have to repeat its work refuses such an operation before it acts.
