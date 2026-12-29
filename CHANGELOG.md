@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.202.1](https://github.com/zgeoff/nixie/compare/v0.202.0...v0.202.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* address backup and client audit findings ([#2948](https://github.com/zgeoff/nixie/issues/2948)) ([3c6cba9](https://github.com/zgeoff/nixie/commit/3c6cba9ba7dac3f6ebea56adf8ee126fad7ef671))
+* correct notebook search and audit checks ([#2949](https://github.com/zgeoff/nixie/issues/2949)) ([c43651c](https://github.com/zgeoff/nixie/commit/c43651cd41d10c89599792a20ecb2bce979dd0f9))
+
 ## [0.202.0](https://github.com/zgeoff/nixie/compare/v0.201.0...v0.202.0) (2026-12-29)
 
 
