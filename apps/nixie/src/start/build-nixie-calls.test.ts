@@ -1032,7 +1032,9 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
 
   const peerSession = ctx.readSession(0);
 
-  await waitFor(() => expect(peerSession.results).toHaveLength(7));
+  await waitFor(() => {
+    expect(peerSession.results).toHaveLength(7);
+  });
 
   const waitingInCall = await ctx.desk.act('kernel.questions', { state: 'open' });
 
@@ -1065,18 +1067,25 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
 
   ctx.speech.hear('Take back your twine proposal.');
 
-  await waitFor(() => expect(ctx.readSession(1).results).toHaveLength(1));
+  await waitFor(() => {
+    expect(ctx.readSession(1).results).toHaveLength(1);
+  });
 
   const remaining = await ctx.desk.act('kernel.questions', { state: 'open' });
 
   invariant(remaining.kind === 'done');
 
+  const ownList: unknown = JSON.parse(peerSession.results[2] ?? '');
+  const otherList: unknown = JSON.parse(peerSession.results[3] ?? '');
+  const mismatchedTool: unknown = JSON.parse(peerSession.results[4] ?? '');
+  const all: unknown = JSON.parse(peerSession.results[5] ?? '');
+
   expect({
     search: peerSession.results[1],
-    ownList: JSON.parse(peerSession.results[2] ?? ''),
-    otherList: JSON.parse(peerSession.results[3] ?? ''),
-    mismatchedTool: JSON.parse(peerSession.results[4] ?? ''),
-    all: JSON.parse(peerSession.results[5] ?? ''),
+    ownList,
+    otherList,
+    mismatchedTool,
+    all,
     foreign: peerSession.results[6],
     own: ctx.readSession(1).results[0],
     waiting: remaining.value.map((card) => card.shortID),
