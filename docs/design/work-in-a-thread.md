@@ -282,8 +282,8 @@ interface ScheduledThread {
   [design brief](https://linear.app/zgeoff/issue/GEO-3088).
 - Drop today's [cap of 100 model requests](../decisions/0012-spending-stop.md) in a task's turn, and
   its setting. Keep the wake limit you set.
-- Keep thread IDs, action keys, approvals and pending questions. Replaying a store posts, sends and
-  asks nothing new. A restored store
+- Keep thread IDs, action keys, the approvals recorded on actions and pending questions. Replaying a
+  store posts, sends and asks nothing new. A restored store
   [stays held until you resume it](../decisions/0079-a-restored-store-starts-held.md).
 - Leave out of a lookup only what
   [lookups leave out today](work-in-a-thread/ownership.md#reading-a-conversation).
@@ -344,8 +344,8 @@ These defaults are also proposed. Find the open choices in the
    says nobody was woken. Make a turn fail, and expect an agent that reads the thread to see the
    reason. Give a turn work that takes more than 100 model requests, and expect it to finish.
 6. During a live call, have the agent set a reminder, cancel it and add another agent to a thread.
-   Have it find any tool that didn't start loaded with `tool_search`, and use it through
-   `tool_call`. Expect the same rules as in a text thread.
+   Have the calling agent use `tool_search` to find a tool that didn't start loaded, and use that
+   tool through `tool_call`. Expect the same rules as in a text thread.
 7. With live models, ask an agent to check something in another thread and tell you. Record how
    often it forgets, before adding any guarantee.
 

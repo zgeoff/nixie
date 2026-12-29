@@ -226,6 +226,8 @@ history from events, without creating deliveries or new IDs on a rebuild.
 | Missing identity                      | Hold the affected work and show the reason. Never substitute today's agent.                            |
 
 - Keep action keys, so nothing already sent goes out twice.
+- Keep the cause recorded on each old action, even when it names a task. Never name a task in the
+  cause of a new action.
 - Drop a rule that only makes sense for a task or a task run, and put nothing in its place. Every
   other rule still applies, even where it now covers more.
 - Follow the [design brief](https://linear.app/zgeoff/issue/GEO-3088) for pending approvals, running

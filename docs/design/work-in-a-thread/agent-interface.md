@@ -251,10 +251,10 @@ list can't change while the call runs, so the agent finds any other tool with `t
 it through `tool_call`, under the same rules. Use the fixed list that `createFixedTools` builds. The
 agent can then find tools a call lacks today, such as `reminders_cancel` and `proposals_withdraw`.
 
-Check the [design brief](https://linear.app/zgeoff/issue/GEO-3088) for who builds tool search on
-calls, and for which other parts this design shares with separate work. Find the open names there
-too, such as those for listing, editing and cancelling a scheduled thread, and for editing, cloning
-and retiring an agent.
+Build no tool search for calls here, because separate work adds it. Check the
+[design brief](https://linear.app/zgeoff/issue/GEO-3088) for that work, and for the other parts this
+design shares with it. Find the open names there too, such as those for listing, editing and
+cancelling a scheduled thread, and for editing, cloning and retiring an agent.
 
 ## Contracts for review
 
