@@ -110,6 +110,19 @@ export async function startWebJourney(plan: WebJourneyPlan) {
       await page.clickButton('Menu');
 
       await openLink('dialog[aria-label=Menu][open]', label);
+
+      // The menu hands focus back to its button in its close event, a task after the link closes it. A
+      // link that the next step focuses before then loses focus, and its Enter opens the menu again.
+      await waitFor(
+        async () => {
+          const isClosed: unknown = await page.view.evaluate(
+            `document.querySelector('button[aria-label=Menu]')?.getAttribute('aria-expanded') === 'false'`,
+          );
+
+          expect(isClosed).toBe(true);
+        },
+        { label: 'the menu to close' },
+      );
     },
 
     // Types over what the field whose label starts so holds.
