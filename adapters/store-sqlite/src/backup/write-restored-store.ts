@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { match } from 'ts-pattern';
@@ -7,11 +7,13 @@ import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { checkLiveStore } from './check-live-store.ts';
-import { RESTORE_STAGE_PREFIX } from './constants.ts';
+import { RESTORE_STAGE_MARK, RESTORE_STAGE_PREFIX } from './constants.ts';
+import { formatStageIdentity } from './format-stage-identity.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { probeUpgradeCopy } from './probe-upgrade-copy.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
 import { readCopiedNames } from './read-copied-names.ts';
+import { removeRestoreStages } from './remove-restore-stages.ts';
 import type { BackupRestoreRequest, RefusedRestore, RestoreWork, RestoredBackup } from './types.ts';
 
 // Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
@@ -34,6 +36,8 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
       detail: `${change} since the restore warned you; run the restore again to see what it does now`,
     };
   }
+
+  removeRestoreStages(storePath, [files.from, request.filesDir, request.rootKeyPath]);
 
   // A damaged file can still join, and the store it makes doesn't start.
   const damaged = await readBackupDamage(files, request.dataPath);
@@ -62,6 +66,10 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   const staging = mkdtempSync(`${storePath}${RESTORE_STAGE_PREFIX}`);
 
   try {
+    const identity = formatStageIdentity(lstatSync(staging, { bigint: true }), staging);
+
+    writeFileSync(join(staging, RESTORE_STAGE_MARK), identity, { flag: 'wx', flush: true });
+
     return await writeJoinedStore(work, staging, isUpgradeCopy, kept);
   } finally {
     rmSync(staging, { recursive: true, force: true });
@@ -126,7 +134,23 @@ async function writeJoinedStore(
   const isHeld = joined.isCopy;
 
   if (files.filesCopy !== null) {
-    const counted = await steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to, kept);
+    const destination = files.filesCopy.to;
+
+    const blocked = kept.find((name) => {
+      const entry = lstatSync(join(destination, name), { throwIfNoEntry: false });
+
+      return entry?.isFile() === false;
+    });
+
+    if (blocked !== undefined) {
+      return {
+        kind: 'refused',
+        reason: 'files-missing',
+        detail: `${join(destination, blocked)} is in the way of a required file. Move the entry aside, then run the restore again`,
+      };
+    }
+
+    const counted = await steps.writeMissingFiles(files.filesCopy.from, destination, kept);
 
     if (counted.missing > 0) {
       return buildFilesRefusal(work, counted);

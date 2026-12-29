@@ -36,6 +36,7 @@ export interface BarnPlan {
 
   // Copies the store beside it before an upgrade, as nixie start does.
   readonly isUpgradeCopied?: boolean;
+  readonly filesDir?: string;
 }
 
 // One key for every start, so each opens the same log.
@@ -57,7 +58,10 @@ export async function startBarnHost(plan: BarnPlan) {
   };
 
   const barn = buildBarnFeature(plan);
-  const upgrade = createUpgradeCopy(store, { dataPath: plan.path, clock, ids, log: () => {} });
+
+  const upgrade = createUpgradeCopy(store, { dataPath: plan.path, clock, ids, log: () => {} }, [
+    plan.filesDir ?? null,
+  ]);
 
   const started = await startInstalledHost(store, {
     isNew,

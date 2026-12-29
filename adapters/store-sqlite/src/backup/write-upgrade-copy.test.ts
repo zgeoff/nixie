@@ -117,7 +117,7 @@ async function setupTest() {
       for (let taken = 0; taken < count; taken += 1) {
         await writeCopy(store, 'nixie.db');
 
-        removeUpgradeLeftovers(readStoreNames(join(folder, 'nixie.db')));
+        removeUpgradeLeftovers(readStoreNames(join(folder, 'nixie.db')), []);
       }
     },
     writeBackup: (copied: Store, name: string) =>
@@ -130,7 +130,7 @@ async function setupTest() {
         lineID: crypto.randomUUID(),
       }),
     endUpgrade: (name: string) => {
-      removeUpgradeLeftovers(readStoreNames(join(folder, name)));
+      removeUpgradeLeftovers(readStoreNames(join(folder, name)), []);
     },
 
     // Restores the copy taken with this many sheds beside the store, and opens it.

@@ -1,6 +1,6 @@
 import { openEventLog } from '@heynixie/events';
 import { createUpgradeCopy, makeExportFileWriter } from '@heynixie/store-sqlite';
-import type { ExportPlaces } from '@heynixie/store-sqlite';
+import type { ExportPlaces, StoreFiles } from '@heynixie/store-sqlite';
 import type { NixieHostDeps, NixieOpening } from './open-nixie-host.ts';
 import type { HeldStore } from './types.ts';
 
@@ -9,15 +9,14 @@ import type { HeldStore } from './types.ts';
 // the log reads through a second log on the same store, because the host's own is closed to features.
 export function buildCopiedOpening(
   held: HeldStore,
-  places: ExportPlaces,
+  places: ExportPlaces & Partial<Pick<StoreFiles, 'rootKeyPath'>>,
   deps: Pick<NixieHostDeps, 'clock' | 'ids' | 'log'>,
 ): NixieOpening {
-  const upgrade = createUpgradeCopy(held.store, {
-    dataPath: places.dataPath,
-    clock: deps.clock,
-    ids: deps.ids,
-    log: deps.log,
-  });
+  const upgrade = createUpgradeCopy(
+    held.store,
+    { dataPath: places.dataPath, clock: deps.clock, ids: deps.ids, log: deps.log },
+    [places.filesDir, places.webDir, places.rootKeyPath ?? null],
+  );
 
   return {
     keyRing: held.keyRing,

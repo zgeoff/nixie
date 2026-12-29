@@ -32,7 +32,7 @@ export interface JoinRequest {
   readonly putsBack: boolean;
 }
 
-// Both files carry the same mark, including the count of rows kept apart.
+// Both files carry the same mark. Check the count of rows kept apart when the mark records it.
 export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Promise<Joined> {
   await sql`attach ${request.apartPath} as apart`.execute(db);
 
@@ -54,7 +54,10 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
       return { kind: 'refused', reason: 'no-mark' };
     }
 
-    if ((await countRows(db, 'apart', request.tables)) !== apart.apartRows) {
+    if (
+      apart.apartRows !== null &&
+      (await countRows(db, 'apart', request.tables)) !== apart.apartRows
+    ) {
       return { kind: 'refused', reason: 'apart-incomplete' };
     }
 
@@ -79,7 +82,7 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
 }
 
 interface PairMark extends CopyMark {
-  readonly apartRows: number;
+  readonly apartRows: number | null;
 }
 
 // The mark of one file of the copy, or null when the file carries no whole mark.
@@ -99,7 +102,7 @@ async function readPairMark(
     );
 
   if (columns.rows.length === 0) {
-    return null;
+    return { ...mark, apartRows: null };
   }
 
   const counted = await sql`select apart_rows from ${sql.id(schema, COPY_MARK_TABLE)}`.execute(db);

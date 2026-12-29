@@ -300,10 +300,10 @@ see [Compose](../guides/compose.md#replace-the-backup-job-of-an-older-release) o
    `backup_dir` and `backup_every` in the settings file. If you leave one, nixie still starts, and
    logs a `config.unknown_key` warning that scheduled backups have stopped.
 
-To restore from the old repositories, fetch the backup with the old `nixie-backup`, as the
-[runbook of release 0.191.0](https://github.com/zgeoff/nixie/blob/v0.191.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
-says. If the fetched folder holds matching data and keys with a recorded key count, and contains
-every file the database expects, [restore](#restore) it with the release you run now.
+To fetch a backup from the old repositories, use the old `nixie-backup`. Follow
+[Fetch a backup from storage in the 0.191.0 runbook](https://github.com/zgeoff/nixie/blob/v0.191.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage).
+If the fetched folder holds data and keys from the same snapshot and every file the database
+expects, [restore](#restore) it with the release you run now.
 
 nixie never deletes what the old release left in the folder that `NIXIE_BACKUP_DIR` named. Check the
 numbered folders against the restore requirements above before relying on them as backups.

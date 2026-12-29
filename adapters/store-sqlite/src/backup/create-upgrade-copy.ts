@@ -14,7 +14,11 @@ export interface UpgradeCopy {
   readonly end: () => Promise<void>;
 }
 
-export function createUpgradeCopy(store: Store, request: UpgradeCopyRequest): UpgradeCopy {
+export function createUpgradeCopy(
+  store: Store,
+  request: UpgradeCopyRequest,
+  protectedPaths: readonly (string | null)[] = [],
+): UpgradeCopy {
   // Read once, while the store is newly opened: a symlink moved to another store during the start
   // would lead the clean-up to that store's copies.
   const storeNames = readStoreNames(request.dataPath);
@@ -22,7 +26,7 @@ export function createUpgradeCopy(store: Store, request: UpgradeCopyRequest): Up
   return {
     before: () => writeUpgradeCopy(store, request),
     end: () => {
-      removeUpgradeLeftovers(storeNames);
+      removeUpgradeLeftovers(storeNames, protectedPaths);
 
       return Promise.resolve();
     },

@@ -1,4 +1,5 @@
 export const RESTORE_STAGE_PREFIX = '.restoring-';
+export const RESTORE_STAGE_MARK = '.nixie-restore';
 export const UPGRADE_COPY_COLUMN = 'upgrade_copy';
 export const UPGRADE_STAGE_MARK = '.nixie-upgrade';
 

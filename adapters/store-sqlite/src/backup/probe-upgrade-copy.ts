@@ -1,17 +1,25 @@
 import { Database } from 'bun:sqlite';
-import { lstatSync, readdirSync } from 'node:fs';
+import { lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { z } from 'zod';
 import { COPY_FILES } from '../write-store-copy.ts';
-import { UPGRADE_COPY_COLUMN } from './constants.ts';
+import { UPGRADE_COPY_COLUMN, UPGRADE_STAGE_MARK } from './constants.ts';
+import { probeOwnedStage } from './probe-owned-stage.ts';
+
+const COPY_NAMES = new Set<string>(Object.values(COPY_FILES));
 
 export function probeUpgradeCopy(folder: string): boolean {
   try {
+    if (lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() !== true) {
+      return false;
+    }
+
+    // A kill just after the rename can leave the stage marker in the finished copy.
     if (
-      lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() !== true ||
-      readdirSync(folder).some((name) => name !== COPY_FILES.data && name !== COPY_FILES.apart)
+      readdirSync(folder).some((name) => !COPY_NAMES.has(name)) &&
+      !probeOwnedStage(folder, UPGRADE_STAGE_MARK, COPY_NAMES, `${realpathSync(folder)}.partial`)
     ) {
       return false;
     }

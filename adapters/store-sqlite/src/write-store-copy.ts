@@ -7,15 +7,17 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { COPY_MARK_TABLE } from '@heynixie/storage';
 import type { CopyMark, CopyRequest, Store } from '@heynixie/storage';
 import { UPGRADE_COPY_COLUMN, UPGRADE_STAGE_MARK } from './backup/constants.ts';
-import { formatUpgradeStageIdentity } from './backup/format-upgrade-stage-identity.ts';
+import { formatStageIdentity } from './backup/format-stage-identity.ts';
+import { writeFolderFlushed } from './files-folder/write-folder-flushed.ts';
 
 export interface StoreCopyRequest extends Pick<
   CopyRequest,
@@ -41,7 +43,10 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
 
   try {
     if (request.isUpgradeCopy === true) {
-      const identity = formatUpgradeStageIdentity(lstatSync(partial, { bigint: true }));
+      const identity = formatStageIdentity(
+        lstatSync(partial, { bigint: true }),
+        realpathSync(partial),
+      );
 
       writeFileSync(join(partial, UPGRADE_STAGE_MARK), identity, { flag: 'wx', flush: true });
     }
@@ -93,11 +98,15 @@ async function writeCopyFiles(
     } finally {
       keys.close();
     }
-
-    rmSync(join(partial, UPGRADE_STAGE_MARK));
   }
 
   renameSync(partial, request.folder);
+
+  if (request.isUpgradeCopy === true) {
+    await writeFolderFlushed(dirname(request.folder));
+
+    rmSync(join(request.folder, UPGRADE_STAGE_MARK));
+  }
 
   return mark;
 }

@@ -47,7 +47,13 @@ export function startHeldHost(
   wiring: Omit<NixieWiring, 'opening'>,
 ): Promise<OpenedHost> {
   // This start serves nothing and reads no settings, so it has no web folder and no files folder.
-  const places = { dataPath: config.dataPath, webDir: null, filesDir: null };
+  const places = {
+    dataPath: config.dataPath,
+    rootKeyPath: config.rootKeyPath,
+    webDir: null,
+    filesDir: null,
+  };
+
   const opening = buildCopiedOpening(held, places, deps);
 
   return openWiredHost(held.store, { ...wiring, opening }, config, deps);

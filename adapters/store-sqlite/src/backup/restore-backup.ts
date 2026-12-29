@@ -13,6 +13,7 @@ import { isSystemError } from './is-system-error.ts';
 import { parseCopyName } from './parse-copy-name.ts';
 import { readEveryByte } from './read-every-byte.ts';
 import { readFoldersIssue } from './read-folders-issue.ts';
+import { resolveRealPath } from './resolve-real-path.ts';
 import type {
   BackupRestoreRequest,
   RestoreProgress,
@@ -94,7 +95,7 @@ async function runRestoreSteps(
     };
   }
 
-  const isLocalUpgradePath = hasLive && probeLocalUpgradePath(request.dataPath, from);
+  const isLocalUpgradePath = probeLocalUpgradePath(request.dataPath, from);
 
   if (!existsSync(backupKeys)) {
     return {
@@ -209,7 +210,7 @@ function probeLocalUpgradePath(dataPath: string, from: string): boolean {
   const folder = realpathSync(from);
 
   return (
-    dirname(folder) === realpathSync(dirname(dataPath)) &&
+    dirname(folder) === resolveRealPath(dirname(dataPath)) &&
     parseCopyName(basename(dataPath), basename(folder)) !== null
   );
 }
