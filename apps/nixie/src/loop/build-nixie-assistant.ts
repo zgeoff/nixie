@@ -1,9 +1,4 @@
-import {
-  agent,
-  createModelWords,
-  formatClockText,
-  toSentenceStart,
-} from '@heynixie/agent';
+import { agent, createModelWords, formatClockText, toSentenceStart } from '@heynixie/agent';
 import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
 import type { CallsOptions } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
