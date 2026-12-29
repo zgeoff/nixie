@@ -159,6 +159,7 @@ const driveFileSchema = z.strictObject({
 // what the speech service was told in one session of a call
 const speechSessionSchema = z.strictObject({
   voice: z.string(),
+  instructions: z.string(),
   tools: z.array(z.string()),
   told: z.array(z.string()),
   results: z.array(z.string()),

@@ -253,6 +253,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
     speechSessions: () => ({
       sessions: (parts.speech?.sessions ?? []).map((session) => ({
         voice: session.voice,
+        instructions: session.instructions,
         tools: [...session.tools],
         told: [...session.told],
         results: [...session.results],

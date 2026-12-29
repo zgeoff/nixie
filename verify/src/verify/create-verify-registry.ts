@@ -373,7 +373,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .command({
       path: ['speech', 'sessions'],
       summary:
-        'List what the speech service was told in each session since `up`: the voice, the tools, the background, such as a brief, and what each tool returned',
+        'List the voice, instructions, tools, background, and tool results the speech stand-in received in each session since `up`',
       effect: 'read',
       args: z.strictObject({}),
       data: controlRoutes.speechSessions.output,
