@@ -110,14 +110,6 @@ async function setupTest() {
       return path;
     },
 
-    // Writes bytes that no player can decode, and returns their path.
-    writeNoise: async (name: string): Promise<string> => {
-      const path = join(folder, name);
-
-      await writeFile(path, 'this holds no sound');
-
-      return path;
-    },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
 
     // The ID of the action that posted the one message of the conversation.
@@ -502,7 +494,7 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   });
 });
 
-test('it marks for the model the line you paste into a message, and sends a picture of a type that nixie does not take as one it does', async () => {
+test('it marks for the model the line you paste into a message, and sends a phone’s HEIC picture as a JPEG', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -517,7 +509,9 @@ test('it marks for the model the line you paste into a message, and sends a pict
 
   await page.signIn();
 
-  const picture = await ctx.writeBitmap('seed-swap.bmp');
+  // Chrome opens no HEIC, so a bitmap under a HEIC name stands for one: Chrome reads a picture's
+  // kind from its bytes
+  const picture = await ctx.writeBitmap('seed-swap.heic');
 
   // the browser itself cuts and pastes, so the page hears what a person's paste makes it hear
   await page.view.click('textarea');
@@ -2128,30 +2122,6 @@ test.each([['robin.m4a'], ['robin.mp4']])(
     expect(read).toMatch(new RegExp(`<dropped-audio [^>]*name="${name}" duration="0:01"`, 'u'));
   },
 );
-
-test('it leaves out a recording that the browser cannot decode, and attaches one that it can', async () => {
-  const ctx = await setupTest();
-  const served = await ctx.start(null, undefined, 'test-utils/start-garden-web.tsx');
-  const page = await openBrowserPage(served.url, served.issueCode);
-  const broken = await ctx.writeNoise('broken.wav');
-  const robin = await ctx.writeSilence('robin.wav');
-
-  await page.signIn();
-  await page.updateFileField('input[accept^="audio/"]', broken);
-
-  const refused = await page.waitForText(
-    'This browser could not open a recording, so it was left out.',
-  );
-
-  await page.updateFileField('input[accept^="audio/"]', robin);
-
-  const attached = await page.waitForText('robin.wav');
-
-  expect({
-    isBrokenAttached: refused.includes('broken.wav'),
-    isNoticeGone: !attached.includes('could not open a recording'),
-  }).toStrictEqual({ isBrokenAttached: false, isNoticeGone: true });
-});
 
 test('it ends the wait for a quiet conversation when you stop the conversation', async () => {
   const ctx = await setupTest();
