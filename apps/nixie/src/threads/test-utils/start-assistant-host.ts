@@ -41,7 +41,7 @@ const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 
 interface ProposalFilter {
-  readonly by?: 'me';
+  readonly by?: 'me' | 'others';
   readonly tool?: string;
 }
 
