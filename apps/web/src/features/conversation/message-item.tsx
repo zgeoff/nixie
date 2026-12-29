@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
@@ -6,12 +7,14 @@ import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
 import { isModelMessage } from './is-model-message.ts';
 import { MessageForgetControl } from './message-forget-control.tsx';
 import { MessageSource } from './message-source.tsx';
+import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from './schedule/constants.ts';
 import { ThreadMessageItem } from './thread-message-item.tsx';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import type { Message } from './types.ts';
@@ -28,7 +31,10 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   const threadID = message.author.kind === 'sender' ? message.author.threadID : undefined;
   const isAbout = message.author.kind === 'sender' && message.author.isAbout === true;
 
-  return threadID === undefined || isAbout || props.isOrdinary === true ? (
+  return threadID === undefined ||
+    isAbout ||
+    props.isOrdinary === true ||
+    message.scheduleID !== undefined ? (
     <WholeMessageItem {...props} />
   ) : (
     <ThreadMessageItem atMs={message.atMs} messageID={message.messageID} threadID={threadID}>
@@ -46,6 +52,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   const modules = useWebModules();
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
+  const canOpenSchedule = modules.some((module) => module.name === SCHEDULED_THREADS_MODULE);
 
   const sourceThreadID =
     message.originThreadID ??
@@ -63,6 +70,18 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
       <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
       {sourceThreadID === undefined ? null : (
         <MessageSource atMs={message.atMs} threadID={sourceThreadID} />
+      )}
+      {message.scheduleID === undefined || !canOpenSchedule ? null : (
+        <>
+          {' '}
+          <Link
+            className={pageStyles.link}
+            search={{ schedule: message.scheduleID }}
+            to={SCHEDULED_THREADS_PATH}
+          >
+            Schedule
+          </Link>
+        </>
       )}
       {message.replyTo === undefined || message.state !== 'present' ? null : (
         <a className={muted} href={`#${toMessageAnchor(message.replyTo)}`}>

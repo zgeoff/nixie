@@ -29,13 +29,22 @@ export type ThreadDraft =
 // same wait, a caller with other limits changes no wait but its own, and the match stays sealed.
 export async function readThreadDraft(
   tx: ReadTx<ThreadsScope>,
-  deps: Pick<TriggerDeps, 'operationsFor' | 'waits'>,
-  action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
+  deps: Pick<TriggerDeps, 'operationsFor' | 'waits' | 'targets'>,
+  action: ActionOrigin,
   wait: ThreadWait,
 ): Promise<ThreadDraft> {
   const caller = await readCallingThread(tx, action.cause);
 
-  const threadID = wait.threadID ?? caller?.thread_id;
+  const target =
+    deps.targets === undefined || wait.threadID === undefined
+      ? null
+      : await deps.targets.readClientInbox(tx.wired, { threadID: wait.threadID, action });
+
+  if (target?.kind === 'refused') {
+    return { kind: 'refused', path: 'thread', reason: target.reason };
+  }
+
+  const threadID = target?.inboxID ?? wait.threadID ?? caller?.thread_id;
 
   if (threadID === undefined) {
     return {

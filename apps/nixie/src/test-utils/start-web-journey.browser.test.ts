@@ -132,6 +132,7 @@ test('it sets the reminder that you ask for, and brings it to the conversation w
             id: 'toolu_set',
             name: 'reminders_set',
             input: {
+              threadID: 'conversation',
               name: 'Beans',
               note: 'Water the beans',
               when: { at: '2026-12-16T14:00:00.000Z' },

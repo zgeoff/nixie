@@ -8,6 +8,7 @@ import { readReminderFields } from './read-reminder-fields.ts';
 import { WAITING_KINDS, readWaitingReminder } from './read-waiting-reminder.ts';
 import { buildRefusalSchema } from './reminder-refusal.ts';
 import { toReminderID } from './to-reminder-id.ts';
+import { writeReminderCancelled } from './write-reminder-cancelled.ts';
 
 const cancelReminderOutput = z.strictObject({ reminderID: field.id('reminders.reminder') });
 const cancelRefusal = buildRefusalSchema(WAITING_KINDS);
@@ -50,11 +51,7 @@ export function buildCancelReminder(
         return found;
       }
 
-      const reminder = { type: REMINDER_SUBJECT_TYPE, id: input.reminderID } as const;
-
-      await ports.timers.cancel(tx.wired, input.reminderID);
-      await tx.append({ kind: 'reminders.cancelled', subject: reminder });
-      await tx.withdrawQuestions(reminder);
+      await writeReminderCancelled(tx, ports, input.reminderID);
 
       return done({ reminderID: toReminderID(input.reminderID) });
     },

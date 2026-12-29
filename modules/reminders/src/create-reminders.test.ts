@@ -8,8 +8,8 @@ import { readTimers } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { createReminders } from './create-reminders.ts';
 import { reminderDue } from './delivery/reminder-due.ts';
+import { buildSetReminderInput } from './inputs/build-set-reminder-input.ts';
 import { reminderIDInput } from './inputs/reminder-id-input.ts';
-import { setReminderInput } from './inputs/set-reminder-input.ts';
 
 async function setupTest() {
   // Runs as a reminder comes due, before anything of it commits.
@@ -1209,7 +1209,11 @@ test('it offers a skip, a snooze and a cancel to the rules as changes that canno
 
     return {
       set: await operations['reminders.set'].impact(
-        setReminderInput.parse({ name: 'Ferns', note: 'Water the ferns', when: { at: untilMs } }),
+        buildSetReminderInput(undefined).parse({
+          name: 'Ferns',
+          note: 'Water the ferns',
+          when: { at: untilMs },
+        }),
         tx,
       ),
       edit: await operations['reminders.edit'].impact({ reminderID, name: 'Plants' }, tx),

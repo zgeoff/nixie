@@ -126,6 +126,7 @@ async function setupTest(
     },
     setReminder: async (text: string, at: string) => {
       const set = await you.act('reminders.set', {
+        threadID: 'conversation',
         name: 'Errand',
         note: text,
         when: { at: Date.parse(at) },

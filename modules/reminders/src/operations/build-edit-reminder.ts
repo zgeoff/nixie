@@ -19,7 +19,7 @@ import { PAST, buildRefusalSchema } from './reminder-refusal.ts';
 import { toStoredContent } from './to-stored-content.ts';
 import { writeReminderTimer } from './write-reminder-timer.ts';
 
-const editRefusal = buildRefusalSchema([...WAITING_KINDS, 'past']);
+const editRefusal = buildRefusalSchema([...WAITING_KINDS, 'past', 'held']);
 
 type EditInput = z.infer<typeof editReminderInput>;
 
@@ -126,14 +126,26 @@ async function readEditedReminder(
 ): Promise<
   Found<
     { readonly before: ReminderContent; readonly after: ReminderContent },
-    (typeof WAITING_KINDS)[number]
+    (typeof WAITING_KINDS)[number] | 'held'
   >
 > {
   const found = await readWaitingReminder(tx, input.reminderID);
 
-  return found.kind === 'refused'
-    ? found
-    : { kind: 'found', before: found.content, after: mergeEdit(found.content, input) };
+  if (found.kind === 'refused') {
+    return found;
+  }
+
+  if (found.row.held_reason !== null) {
+    return {
+      kind: 'refused',
+      refusal: {
+        kind: 'held',
+        sentence: 'That reminder is held. Cancel it and set a new reminder in an available thread.',
+      },
+    };
+  }
+
+  return { kind: 'found', before: found.content, after: mergeEdit(found.content, input) };
 }
 
 function mergeEdit(before: ReminderContent, input: EditInput): ReminderContent {

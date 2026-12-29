@@ -5,6 +5,7 @@ export { codingModule } from '../features/coding/coding-module.tsx';
 export { computerModule } from '../features/computer/computer-module.tsx';
 export { conversationModule } from '../features/conversation/conversation-module.tsx';
 export { threadsModule } from '../features/conversation/threads/threads-module.tsx';
+export { scheduledThreadsModule } from '../features/conversation/schedule/scheduled-threads-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.tsx';
 export { googleModule } from '../features/google/google-module.ts';

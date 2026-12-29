@@ -5,42 +5,20 @@ import {
   formatClockText,
   toSentenceStart,
 } from '@heynixie/agent';
-import type {
-  AgentOptions,
-  AgentService,
-  AgentSurface,
-  ContextSource,
-  PricedRequest,
-  SummaryTarget,
-  ThreadToolUses,
-} from '@heynixie/agent';
+import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
 import { CALL_PROMPT } from '@heynixie/calls';
-import type { CodingOptions } from '@heynixie/coding';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
-import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, collectFeatureNames, instructions } from '@heynixie/instructions';
-import type {
-  Actor,
-  Feature,
-  KernelPorts,
-  Log,
-  ShortIDs,
-  WiredRead,
-  WiredTx,
-} from '@heynixie/kernel';
+import type { Actor, WiredRead } from '@heynixie/kernel';
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
-import type { createModels } from '@heynixie/models';
 import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
 import { createReminders } from '@heynixie/reminders';
 import { renderHeld } from '@heynixie/rules';
-import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
-import type { SandboxHost } from '@heynixie/sandboxes';
 import { WIDGET_SKILL } from '@heynixie/screens';
 import { createExecuteSurface } from '@heynixie/script-surface';
-import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { toTaskID } from '@heynixie/tasks';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
@@ -49,7 +27,6 @@ import { buildOrdinaryOptions } from '../agents/build-ordinary-options.ts';
 import { buildProfilePorts } from '../agents/build-profile-ports.ts';
 import { readInboxSkills } from '../agents/read-inbox-skills.ts';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
-import type { CodeWiring } from '../code/build-code-feature.ts';
 import { buildNixieCoding } from '../coding/build-nixie-coding.ts';
 import { buildNixieMemory } from '../memory/build-nixie-memory.ts';
 import { buildLinkedMemory } from '../moments/build-linked-memory.ts';
@@ -69,14 +46,13 @@ import {
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
-import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieThreads } from './build-nixie-threads.ts';
+import { buildNixieTimedInput } from './build-nixie-timed-input.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { collectNixieOperations } from './collect-nixie-operations.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
-import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
 import { logUnusedPrompts } from './log-unused-prompts.ts';
 import { makeContextReader } from './make-context-reader.ts';
@@ -86,80 +62,9 @@ import { openNixieConversation } from './open-nixie-conversation.ts';
 import { pickNixieTaskTools } from './pick-nixie-task-tools.ts';
 import { SESSION_PARTS } from './session-parts.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
+import type { NixieAssistantNeeds, StartedHost } from './types.ts';
 
-// What the capabilities table gives each caller, read at each use, because the table is made over the
-// features.
-export interface NixieReach {
-  // Each caller's operations and triggers, in the order of the table's rows.
-  readonly forKind: (kind: string) => readonly string[];
-  readonly isKindNamed: (kind: string) => boolean;
-
-  // A task keeps permission to use a tool even while this host lacks the service to run it.
-  readonly listGrantable: () => readonly string[];
-
-  // Every feature installed, some of which bring tools of their own.
-  readonly listFeatures: () => readonly Feature[];
-}
-
-export interface NixieAssistantNeeds {
-  readonly files: FilesService;
-  readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<
-    ReturnType<typeof createRules>,
-    | 'readLimitsNaming'
-    | 'collectWiderPlaces'
-    | 'offerGrant'
-    | 'parseGrantPlaces'
-    | 'takeBackGrant'
-    | 'trimGrant'
-  >;
-  readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
-
-  // The way to the coding service that you connect.
-  readonly codingService: CodingOptions['service'];
-
-  // Hears what each model request used as it ends.
-  readonly onRequestPriced: (wired: WiredTx, end: PricedRequest) => Promise<void>;
-
-  // Hears of each transcript that a thread opens, with the one that ended.
-  readonly onTranscriptOpened: NonNullable<AgentOptions<ProviderProfile>['onTranscriptOpened']>;
-
-  // The status lines of the Google accounts.
-  readonly googleStatus: ContextSource;
-
-  // The accounts of yours that a task is held to.
-  readonly taskAccounts: NonNullable<NixieTasksOptions['accounts']>;
-
-  // The name of the device that a session signed in on, or null for a session nixie does not know.
-  readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
-
-  // The fetched pages that a code run may read.
-  readonly pages: NonNullable<CodeWiring['pages']>;
-
-  // Each card that waits for the user.
-  readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
-  readonly onRetireAgent: Parameters<typeof buildNixieAgents>[1]['onRetire'];
-
-  // Sends a due reminder's name to the user's phone, in the commit that delivers it.
-  readonly notifyDue: (wired: WiredTx, name: string) => Promise<unknown>;
-
-  // How the host of the model's sandbox is. While it isn't ready, each turn waits for it.
-  readonly readSandboxHost: () => SandboxHost;
-  readonly log: Log;
-
-  // Gets each code run that broke partway.
-  readonly onCodeFailure: CodeWiring['onFailure'];
-
-  // The surfaces that every model of nixie gets.
-  readonly listSurfaces: (execute: NixieExecute) => readonly AgentSurface[];
-  readonly reach: NixieReach;
-}
-
-interface StartedHost {
-  readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
-  readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
-  readonly shortIDs: Pick<ShortIDs, 'readShortID' | 'resolve'>;
-}
+export type { NixieAssistantNeeds, NixieReach } from './types.ts';
 
 // The conversation, the tasks and what both work with, and the services that run every thread on a
 // model with what the capabilities table gives its kind.
@@ -171,6 +76,21 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
 
+  const ordinary = buildOrdinaryOptions({
+    actors,
+    readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
+    models: needs.modelChoice,
+    files: needs.files,
+    scrubText: needs.secretsService.scrubText,
+    ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
+  });
+
+  const timed = buildNixieTimedInput(
+    ordinary,
+    (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
+  );
+
+
   const inboxes = buildNixieThreads({
     actors,
     parts,
@@ -178,6 +98,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
     readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
     readWakeLimit: (wired): Promise<number> => chatting.readWakeLimit(wired),
+    triggerTargets: timed.triggerTargets,
     scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
@@ -230,14 +151,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const hostReads = buildHostReads(parts.clock);
 
   const chatting = createConversation({
-    ordinary: buildOrdinaryOptions({
-      actors,
-      readRegistry: () => registry,
-      models: needs.modelChoice,
-      files: needs.files,
-      scrubText: needs.secretsService.scrubText,
-      ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
-    }),
+    ordinary,
     renderSystem: (_wired, inboxID) => {
       const features = collectFeatureNames(reach.forKind(CONVERSATION_FEATURE));
       const system = instructing.renderSession({ owner, features });
@@ -311,8 +225,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
     readTranscript: (wired, action) => running.readTranscript(wired, action),
-    readTaskOwnNotes: (wired, threadID): Promise<boolean> =>
-      tasked.readOwnNotesGrant(wired, threadID),
+    readTaskOwnNotes: async (wired, threadID): Promise<boolean> => {
+      const participant = await chatting.ordinary?.readParticipation(wired, threadID);
+
+      return participant === null || participant === undefined
+        ? tasked.readOwnNotesGrant(wired, threadID)
+        : true;
+    },
   });
 
   const momentKeeping = buildNixieMoments({
@@ -338,6 +257,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
+    addressing: timed.reminderAddressing,
     notify: needs.notifyDue,
   });
 
@@ -387,7 +307,19 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     lapseDays: (parts.ruleSettings ?? RULE_SETTINGS).lapseDays.action,
     readLimitsNaming: needs.ruling.readLimitsNaming,
     readWaitingQuestions: needs.readWaitingQuestions,
-    onRetire: needs.onRetireAgent,
+    readRetirementWork: async (wired, agentID) => {
+      const schedules = await chatting.readSchedulesForAgent(wired, agentID);
+
+      return schedules.map((item) => ({
+        id: item.scheduleID,
+        label: 'Scheduled thread to cancel',
+        text: item.message,
+      }));
+    },
+    onRetire: async (wired, agentID) => {
+      await needs.onRetireAgent(wired, agentID);
+      await chatting.cancelSchedulesForAgent(wired, agentID);
+    },
   });
 
   const listTriggers = () => {
@@ -505,6 +437,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     agents: registry,
     readParticipation: inboxes.readParticipation,
     threads: threading,
+    timed: {
+      cancelSchedulesForAgent: chatting.cancelSchedulesForAgent,
+      stopTriggersForInbox: threading.stopTriggersForInbox,
+    },
     agent: running,
     readShortID: hostReads.readShortID,
     resolveShortID: hostReads.resolveShortID,

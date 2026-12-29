@@ -159,6 +159,7 @@ try {
       const startedAtMs = performance.now();
 
       const set = await nixie.you.act('reminders.set', {
+        threadID: 'conversation',
         name: 'Ferns',
         note: 'Water the ferns',
         when: { at: 4_000_000_000_000 },

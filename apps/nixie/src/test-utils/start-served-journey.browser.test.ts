@@ -1122,6 +1122,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
           id: 'toolu_set',
           name: 'reminders_set',
           input: {
+            threadID: 'conversation',
             name: 'Ferns',
             note: 'Water the ferns',
             when: { at: '2026-12-17T12:00:00.000Z' },

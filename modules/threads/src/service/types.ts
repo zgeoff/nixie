@@ -5,6 +5,7 @@ import type {
   Service,
   SubjectRef,
   UseLimit,
+  WiredPort,
   WiredRead,
   WiredReadPort,
 } from '@heynixie/kernel';
@@ -16,7 +17,7 @@ import type { ReadRestoredOperation } from '../restores/build-read-restored.ts';
 import type { ListWaitsOperation } from '../triggers/operations/build-list-waits.ts';
 import type { StopWaitOperation } from '../triggers/operations/build-stop-wait.ts';
 import type { WaitOperation } from '../triggers/operations/build-wait.ts';
-import type { WaitDefaults, WordRecent } from '../triggers/types.ts';
+import type { TriggerTargets, WaitDefaults, WordRecent } from '../triggers/types.ts';
 import type { GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
 
 export interface ThreadsOptions {
@@ -46,6 +47,7 @@ export interface ThreadsOptions {
   // The usual window of a wait that a thread sets, how far back a new wait looks for what it just
   // missed, and how much of that it gives. 15 minutes, 10 minutes and 20 when left out.
   readonly waits?: WaitDefaults;
+  readonly triggerTargets?: TriggerTargets;
 
   // Words what a new wait of a thread just missed as its message would read on that thread. Left out,
   // the message's type words it.
@@ -90,6 +92,7 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
 
   // Takes the kernel's late notices.
   readonly outbox: Outbox;
+  readonly stopTriggersForInbox: WiredPort<[inboxID: string], void>;
 
   // What the thread may wait for now: the triggers of its kind's column that its run and its
   // starter were given, and that an installed feature offers. None for a thread nixie doesn't know.

@@ -1,5 +1,6 @@
 export { CONVERSATION_THREAD_ID } from './constants.ts';
 export { createConversation } from './chat/create-conversation.ts';
+export type { createOrdinaryThreads } from './ordinary/create-ordinary-threads.ts';
 
 export type {
   OrdinaryDelivery,

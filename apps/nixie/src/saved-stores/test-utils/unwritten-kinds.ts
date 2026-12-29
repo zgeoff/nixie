@@ -9,6 +9,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
   'agents.agent-flagged': 'no operation or worker flags an agent profile',
   'agents.agent-restored': 'no operation or worker restores an agent profile',
+  'conversation.schedule-held':
+    'only a schedule whose agent is unavailable when it comes due writes it, and retiring an agent cancels its schedules',
   'code.run-imported': 'nixie reads this event from older stores and no longer writes it',
   'files.opened': 'nixie reads this event from older stores and no longer writes it',
   'instructions.prompt-flagged': 'no operation or worker flags a prompt',

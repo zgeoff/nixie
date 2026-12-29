@@ -18,11 +18,25 @@ const storedContent = z.object({
   when: storedWhen,
 });
 
+const storedSet = storedContent.extend({
+  destination: z.object({ threadID: words }).optional(),
+});
+
+const storedHeld = z.object({ reason: words });
+
 // The one reader of each reminders event. It throws UnreadableEventError for one that doesn't fit.
 export function parseReminderEvent(kind: string, payload: JsonObject): ReminderEvent {
   return match(kind)
     .returnType<ReminderEvent>()
-    .with('reminders.set', 'reminders.edited', (named) => ({
+    .with('reminders.set', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedSet, payload),
+    }))
+    .with('reminders.held', (named) => ({
+      kind: named,
+      payload: parseStored(named, storedHeld, payload),
+    }))
+    .with('reminders.edited', (named) => ({
       kind: named,
       payload: parseStored(named, storedContent, payload),
     }))

@@ -287,6 +287,7 @@ test('it returns the same opening for a repeated schedule occurrence', async () 
     const opening = {
       key: 'schedule-1/1800000000000',
       scheduleID: 'schedule-1',
+      dueAtMs: 1_800_000_000_000,
       agentID: 'second-agent',
       author: { kind: 'agent', agentID: 'first-agent' } as const,
       originThreadID: CONVERSATION_THREAD_ID,
@@ -309,14 +310,12 @@ test('it returns the same opening for a repeated schedule occurrence', async () 
   ]);
 });
 
-test('it addresses a due note to one inbox only and retains its original due time', async () => {
+test('it delivers a due note to the thread participants once and retains its original due time', async () => {
   const ctx = await setupTest();
 
   const note = {
     key: 'note-1/1800000000000',
     threadID: CONVERSATION_THREAD_ID,
-    inboxID: CONVERSATION_THREAD_ID,
-    agentID: 'first-agent',
     reminderID: 'note-1',
     dueAtMs: 1_800_000_000_000,
     text: 'Check the greenhouse vents',

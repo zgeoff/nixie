@@ -13,6 +13,7 @@ import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { REMINDER_SUBJECT_TYPE } from './constants.ts';
+import { ReminderDestination } from './reminder-destination.tsx';
 
 type Reminder = OutputOf<'reminders.list'>['reminders'][number];
 
@@ -43,7 +44,13 @@ export function ReminderRow(props: ReminderRowProps): ReactNode {
     <li aria-label={reminder.name} className={pageStyles.row}>
       <span className={nameStyle}>{reminder.name}</span>
       <span className={noteStyle}>{reminder.note}</span>
+      {reminder.threadID === undefined ? null : (
+        <ReminderDestination threadID={reminder.threadID} />
+      )}
       <ReminderTimes reminder={reminder} />
+      {reminder.heldReason === undefined ? null : (
+        <span className={pageStyles.muted}>Held · {reminder.heldReason}</span>
+      )}
       {isForgetOpen ? (
         <ForgetConfirmation
           label="Forget this reminder"
@@ -60,7 +67,7 @@ export function ReminderRow(props: ReminderRowProps): ReactNode {
         />
       ) : (
         <div className={pageStyles.actions}>
-          {reminder.state === 'scheduled' ? (
+          {reminder.state === 'delivered' ? null : (
             <button
               className={pageStyles.button}
               disabled={isCatchingUp || cancel.isPending}
@@ -71,7 +78,7 @@ export function ReminderRow(props: ReminderRowProps): ReactNode {
             >
               Cancel
             </button>
-          ) : null}
+          )}
           <button
             className={pageStyles.button}
             disabled={isCatchingUp}

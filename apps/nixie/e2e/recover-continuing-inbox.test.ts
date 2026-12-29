@@ -7,53 +7,19 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startGoogleTestNixie } from '../src/google/test-utils/start-google-test-nixie.ts';
 
-test('it keeps one inbox through a reminder, active mail trigger, pending calendar approval, restart, and a silent cross-thread send', async () => {
+test('it keeps an ordinary inbox through a thread reminder, approval restart, and silent cross-thread send', async () => {
   const ctx = await startGoogleTestNixie(true);
   const connected = await ctx.connect();
 
   const publicThreadID = field.id('conversation.thread');
-  const threadID = publicThreadID.parse(CONVERSATION_THREAD_ID);
 
-  const readThread = async (id: typeof threadID) => {
+  const readThread = async (id: ReturnType<typeof publicThreadID.parse>) => {
     const read = await ctx.nixie.you.act('conversation.read-thread', { threadID: id });
 
     invariant(read.kind === 'done', () => JSON.stringify(read));
 
     return read.value;
   };
-
-  const original = await readThread(threadID);
-
-  const [source] = original.thread.participants;
-
-  invariant(source, 'the installed conversation has an agent');
-
-  const post = async (message: string) => {
-    const sent = await ctx.nixie.you.act('conversation.send', {
-      threadID,
-      message,
-      membershipVersion: original.thread.membershipVersion,
-    });
-
-    invariant(sent.kind === 'done', () => JSON.stringify(sent));
-  };
-
-  const readHistory = async () => {
-    const read = await readThread(threadID);
-
-    return read.messages.flatMap((message) => (message.text === null ? [] : [message.text]));
-  };
-
-  const waitForReply = (text: string, requestCount: number) =>
-    waitFor(async () => {
-      expect(ctx.requests).toHaveLength(requestCount);
-
-      const history = await readHistory();
-
-      expect(history.at(-1)).toBe(text);
-
-      return history;
-    });
 
   const readCards = async () => {
     const read = await ctx.nixie.you.act('kernel.questions', { state: 'open' });
@@ -96,15 +62,31 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
         request.query.get('timeMin')?.startsWith(day) === true,
     ).length;
 
+  const firstRead = Promise.withResolvers<void>();
+
+  ctx.script({
+    gate: firstRead.promise,
+    toolUses: [
+      {
+        name: 'calendar_list_events',
+        input: { from: '2027-03-01T09:00:00Z', to: '2027-03-02T00:00:00Z' },
+      },
+    ],
+  });
+
+  const openedSource = await ctx.nixie.you.act('conversation.create-thread', { message: opening });
+
+  invariant(openedSource.kind === 'done', () => JSON.stringify(openedSource));
+
+  const threadID = publicThreadID.parse(openedSource.value.threadID);
+
+  const sourceHistory = await readThread(threadID);
+
+  const [source] = sourceHistory.thread.participants;
+
+  invariant(source, 'the new thread has an agent');
+
   ctx.script(
-    {
-      toolUses: [
-        {
-          name: 'calendar_list_events',
-          input: { from: '2027-03-01T09:00:00Z', to: '2027-03-02T00:00:00Z' },
-        },
-      ],
-    },
     {
       toolUses: [
         {
@@ -112,6 +94,7 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
           input: {
             name: 'Shuttle times',
             note: reminder,
+            threadID,
             when: { schedule: { repeat: { frequency: 'daily', at: ['09:15'] }, zone: 'UTC' } },
           },
         },
@@ -132,11 +115,59 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
     { text: comparison },
   );
 
-  await post(opening);
+  firstRead.resolve();
+
+  const post = async (message: string) => {
+    const sent = await ctx.nixie.you.act('conversation.send', {
+      threadID,
+      message,
+      membershipVersion: sourceHistory.thread.membershipVersion,
+    });
+
+    invariant(sent.kind === 'done', () => JSON.stringify(sent));
+  };
+
+  const readHistory = async () => {
+    const read = await readThread(threadID);
+
+    return read.messages.flatMap((message) => (message.text === null ? [] : [message.text]));
+  };
+
+  const waitForReply = (text: string, requestCount: number) =>
+    waitFor(async () => {
+      expect(ctx.requests).toHaveLength(requestCount);
+
+      const history = await readHistory();
+
+      expect(history.at(-1)).toBe(text);
+
+      return history;
+    });
 
   const afterComparison = await waitForReply(comparison, 3);
 
   expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toInclude('Harbor shuttle, evening');
+
+  const setReminders = await ctx.nixie.you.act('reminders.list', {});
+
+  invariant(setReminders.kind === 'done', 'the reminder could be read before it came due');
+
+  const [setReminder] = setReminders.value.reminders;
+
+  invariant(setReminder, 'the agent set the reminder');
+
+  expect(setReminders.value.reminders).toStrictEqual([
+    {
+      reminderID: setReminder.reminderID,
+      name: 'Shuttle times',
+      note: reminder,
+      state: 'scheduled',
+      timing: 'every day at 09:15 (UTC)',
+      threadID,
+      nextAtMs: Date.parse('2027-03-01T09:15:00Z'),
+      cameAtMs: [],
+    },
+  ]);
 
   expect({
     history: afterComparison,
@@ -193,28 +224,31 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
 
   ctx.advance(60_000);
 
-  const duringDraft = await waitFor(async () => {
+  const arrived = await waitFor(async () => {
     const read = await readThread(threadID);
 
     const notes = read.messages.filter((message) => message.text?.includes(reminder) === true);
 
     expect(notes).toHaveLength(1);
 
-    return { arrived: notes[0], messages: read.messages };
+    return notes[0];
   });
 
-  expect(duringDraft.arrived).toMatchObject({
-    author: { kind: 'feature', feature: 'reminders' },
+  expect(arrived).toMatchObject({
+    author: { kind: 'reminder', reminderID: setReminder.reminderID },
+    recipientMembershipIDs: [source.membershipID],
     text: expect.stringContaining('09:15'),
   });
 
-  expect(duringDraft.arrived?.atMs).toBeWithin(
+  expect(arrived?.atMs).toBeWithin(
     Date.parse('2027-03-01T09:15:00Z'),
     Date.parse('2027-03-01T09:16:00Z'),
   );
 
+  const duringDraft = await readHistory();
+
   expect(ctx.requests).toHaveLength(4);
-  expect(duringDraft.messages.some((message) => message.text === draftText)).toBeFalse();
+  expect(duringDraft).not.toInclude(draftText);
 
   await ctx.google.waitForAnswers();
 
@@ -263,7 +297,7 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
     requests: ctx.requests.length,
   }).toStrictEqual({ cards: [card.id], reads: 0, requests: 8 });
 
-  const beforeRestart = await ctx.nixie.you.act('agent.transcript', { threadID });
+  const beforeRestart = await ctx.nixie.you.act('agent.transcript', { threadID: source.inboxID });
 
   invariant(beforeRestart.kind === 'done', 'the saved transcript could be read');
 
@@ -354,14 +388,10 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
   await post(send);
 
   await waitFor(async () => {
-    expect(ctx.requests).toHaveLength(13);
-
     const sourceTurns = await readTurns(source.inboxID);
-
-    expect(sourceTurns.at(-1)).toStrictEqual(silentTurn);
-
     const boardTurns = await readTurns(board.inboxID);
 
+    expect(sourceTurns.at(-1)).toStrictEqual(silentTurn);
     expect(boardTurns).toStrictEqual([silentTurn, silentTurn]);
   });
 
@@ -378,18 +408,28 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
     recipientMembershipIDs: [board.membershipID],
   });
 
+  expect(ctx.requests).toHaveLength(13);
+
+  const followUp = 'Which shuttle was faster when we first checked?';
+  const followUpReply = 'The morning shuttle was fifteen minutes faster.';
+
+  ctx.script({ text: followUpReply });
+
+  await post(followUp);
+  await waitForReply(followUpReply, 14);
+
   await ctx.restart();
 
-  const readSavedRequests = async (publicID: string, inboxID: string) => {
+  const history = await readHistory();
+
+  const readRequestIDs = async (id: string, entries: typeof beforeRestart.value) => {
     const you = ctx.nixie.you;
 
-    const transcript = await you.act('agent.transcript', { threadID: publicID });
-    const copies = await you.act('models.read-copies', { threadID: inboxID });
+    const copies = await you.act('models.read-copies', { threadID: id });
 
-    invariant(transcript.kind === 'done', 'the saved transcript survived restart');
     invariant(copies.kind === 'done', 'the saved copies could be listed');
 
-    const requestIDs = transcript.value
+    const requestIDs = entries
       .filter((item) => item.kind === 'request-started')
       .map((item) => {
         const requestID = item.detail['requestID'];
@@ -403,7 +443,7 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
       requestIDs.toSorted(),
     );
 
-    return { requestIDs, transcript: transcript.value };
+    return requestIDs;
   };
 
   const readSavedBody = async (requestID: string) => {
@@ -420,33 +460,37 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
     return new TextDecoder().decode(copy.bytes);
   };
 
-  const reminders = await ctx.nixie.you.act('reminders.list', {});
-  const result = await ctx.nixie.you.act('kernel.result', { actionID: card.actionID });
+  const you = ctx.nixie.you;
 
+  const [transcript, boardTranscript, reminders, result, listed, restoredSource, currentBoard] =
+    await Promise.all([
+      you.act('agent.transcript', { threadID: source.inboxID }),
+      you.act('agent.transcript', { threadID: board.inboxID }),
+      you.act('reminders.list', {}),
+      you.act('kernel.result', { actionID: card.actionID }),
+      you.act('conversation.list', {}),
+      readThread(threadID),
+      readThread(boardID),
+    ]);
+
+  invariant(transcript.kind === 'done', 'the saved transcript survived restart');
+  invariant(boardTranscript.kind === 'done', 'the board transcript could be read');
   invariant(reminders.kind === 'done', 'the recurring reminder could be read');
   invariant(result.kind === 'done', 'the original calendar action could be read');
 
   const head = await ctx.nixie.host.readHeadSeq();
-  const listed = await ctx.nixie.you.act('conversation.list', {});
 
   invariant(listed.kind === 'done', 'the thread list survived restart');
 
   expect(listed.value.next).toBeNull();
 
   expect(listed.value.items.map((thread) => thread.threadID).toSorted()).toStrictEqual(
-    [threadID, boardID].toSorted(),
-  );
-
-  const restoredSource = await readThread(threadID);
-  const restoredBoard = await readThread(boardID);
-
-  const history = restoredSource.messages.flatMap((message) =>
-    message.text === null ? [] : [message.text],
+    [CONVERSATION_THREAD_ID, threadID, boardID].toSorted(),
   );
 
   expect(restoredSource.thread.participants).toStrictEqual([source]);
-  expect(restoredBoard.thread.participants).toStrictEqual([board]);
-  expect(restoredBoard.messages).toStrictEqual(boardAfterSend.messages);
+  expect(currentBoard.thread.participants).toStrictEqual([board]);
+  expect(currentBoard.messages).toStrictEqual(boardAfterSend.messages);
 
   const silent: string[] = [];
   const peerWakes: unknown[] = [];
@@ -472,16 +516,15 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
   const sourceRequests = ctx.requests.filter((request) => !readsBoard(request));
   const boardRequests = ctx.requests.filter(readsBoard);
 
-  const [{ requestIDs: sourceRequestIDs, transcript }, { requestIDs: boardRequestIDs }] =
-    await Promise.all([
-      readSavedRequests(threadID, source.inboxID),
-      readSavedRequests(board.inboxID, board.inboxID),
-    ]);
-
-  const savedInputs = transcript
+  const savedInputs = transcript.value
     .filter((item) => item.kind === 'input')
     .map((item) => item.text)
     .join('\n');
+
+  const [sourceRequestIDs, boardRequestIDs] = await Promise.all([
+    readRequestIDs(source.inboxID, transcript.value),
+    readRequestIDs(board.inboxID, boardTranscript.value),
+  ]);
 
   const [sourceBodies, boardBodies] = await Promise.all([
     Promise.all(sourceRequestIDs.map((id) => readSavedBody(id))),
@@ -525,10 +568,22 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
       );
     });
 
-    return texts
-      .map((text) => pickVisibleWords(text))
-      .filter((text) => words.some((line) => line.includes(text)));
+    const visibleWords = texts.map((text) => pickVisibleWords(text));
+
+    return words.flatMap((line) =>
+      visibleWords
+        .filter((text) => line.includes(text))
+        .toSorted((left, right) => line.indexOf(left) - line.indexOf(right)),
+    );
   };
+
+  const beforeDraft = [...afterComparison, packing];
+
+  const orderForModel = (texts: readonly string[]) => [
+    ...beforeDraft,
+    draftText,
+    ...texts.slice(beforeDraft.length).filter((text) => text !== draftText),
+  ];
 
   expect({
     source: sourceBodies.map((body) => collectVisibleText(body)),
@@ -538,14 +593,15 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
       afterComparison.slice(0, -1),
       afterComparison.slice(0, -1),
       afterComparison.slice(0, -1),
-      [...afterComparison, packing],
-      afterAsk.slice(0, -1),
-      afterAsk.slice(0, -1),
-      afterUnrelated.slice(0, -1),
-      afterUnrelated.slice(0, -1),
-      afterApproval.slice(0, -1),
-      history,
-      history,
+      beforeDraft,
+      orderForModel(afterAsk.slice(0, -1)),
+      orderForModel(afterAsk.slice(0, -1)),
+      orderForModel(afterUnrelated.slice(0, -1)),
+      orderForModel(afterUnrelated.slice(0, -1)),
+      orderForModel(afterApproval.slice(0, -1)),
+      orderForModel(history.slice(0, -2)),
+      orderForModel(history.slice(0, -2)),
+      orderForModel(history.slice(0, -1)),
     ].map((texts) => texts.map((text) => pickVisibleWords(text))),
     board: [[boardOpening], [boardOpening, posted]],
   });
@@ -561,8 +617,9 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
       unrelated,
       'Harbor shuttle, extra sailing',
       send,
+      followUp,
     ].filter((text) => savedInputs.includes(text)),
-    savedRequests: sourceRequestIDs.length,
+    savedRequests: transcript.value.filter((item) => item.kind === 'request-started').length,
     sourceRequests: sourceRequests.length,
     boardRequests: boardRequests.length,
     reads: countReads('2027-03-02'),
@@ -570,7 +627,7 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
     nextNotes: reminders.value.reminders.map((item) => item.nextAtMs),
     silent: silent.toSorted(),
     peerWakes,
-    toolSets: new Set(sourceRequests.map((request) => JSON.stringify(request.tools))).size,
+    toolSets: new Set(ctx.requests.map((request) => JSON.stringify(request.tools))).size,
   }).toStrictEqual({
     history: [
       opening,
@@ -582,6 +639,8 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
       answer,
       approvedReply,
       send,
+      followUp,
+      followUpReply,
     ],
     reminderNotes: 1,
     savedInputs: [
@@ -592,9 +651,10 @@ test('it keeps one inbox through a reminder, active mail trigger, pending calend
       unrelated,
       'Harbor shuttle, extra sailing',
       send,
+      followUp,
     ],
-    savedRequests: 11,
-    sourceRequests: 11,
+    savedRequests: 12,
+    sourceRequests: 12,
     boardRequests: 2,
     reads: 1,
     approvedInput: {

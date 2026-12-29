@@ -38,6 +38,9 @@ export function buildRetire(
     },
     describe: async (input, tx) => {
       const stored = await readAgent(tx, parts, { kind: 'agent', agentID: input.agentID });
+      const readTimed = await parts.options.readRetirementWork?.(tx.wired, input.agentID);
+
+      const timed = readTimed ?? [];
 
       const withdrawn = await readRetiringQuestions(
         tx,
@@ -48,11 +51,18 @@ export function buildRetire(
 
       return {
         sentence: `Retire the agent ${stored?.body?.name ?? ''}`.trim(),
-        fields: withdrawn.map((question) => ({
-          label: 'Approval to withdraw',
-          value: `${question.operation} (${question.shortID})`,
-        })),
-        basis: JSON.stringify([stored?.version, withdrawn.map((question) => question.questionID)]),
+        fields: [
+          ...withdrawn.map((question) => ({
+            label: 'Approval to withdraw',
+            value: `${question.operation} (${question.shortID})`,
+          })),
+          ...timed.map((item) => ({ label: item.label, value: item.text })),
+        ],
+        basis: JSON.stringify([
+          stored?.version,
+          withdrawn.map((question) => question.questionID),
+          timed.map((item) => item.id),
+        ]),
         approveLabel: 'Retire',
       };
     },

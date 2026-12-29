@@ -15,8 +15,8 @@ flowchart LR
     Due -->|No| Skip[Record why it passed]
 ```
 
-A schedule determines when work is due. A [timer](threads.md#when-a-timer-comes-due) gives the task
-or reminder a chance to act. A [task](tasks.md) can still be busy when that time comes.
+A schedule determines when work is due. nixie uses [timers](threads.md#when-a-timer-comes-due) to
+deliver reminders, open scheduled threads and start [tasks](tasks.md).
 
 ## How a message moves a schedule
 
@@ -60,6 +60,9 @@ expire. When nixie skips a time for lateness or for falling outside the permitte
 the reason. The user can find out why the task didn't start without asking the model to reconstruct
 the day.
 
+An earlier thread can still be active when nixie
+[opens the next scheduled thread](threads.md#when-a-timer-comes-due).
+
 ## Changes that leave a schedule in place
 
 Editing the words of a reminder leaves a skip or a move in place when the schedule stays the same.
@@ -68,8 +71,8 @@ change which days qualify, so nixie treats that as a new schedule.
 
 Pausing all of nixie keeps timers waiting unless the user lets the relevant work through. Pausing
 one part has a different effect. A paused task can skip a start, while a reminder can still deliver
-a message into a paused conversation. When the user forgets a reminder, nixie cancels its schedule.
-Messages the reminder has already delivered stay in the conversation.
+a note into its paused thread. When the user forgets a reminder, nixie cancels its schedule. Notes
+the reminder delivered stay in the thread.
 
 ## A quiet conversation
 

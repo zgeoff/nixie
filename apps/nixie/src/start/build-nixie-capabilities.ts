@@ -31,6 +31,7 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 // begins.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const callers = ['conversation', 'tasks', 'calls'] as const;
+  const ordinaryCallers = ['conversation', 'calls'] as const;
   const coders = options.hasCode ? callers : [];
   const computing = options.hasComputer ? callers : [];
   const scripters = options.hasScripts ? callers : [];
@@ -434,6 +435,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.retry': ['you'],
     'conversation.start-fresh': ['you', ...callers],
     'conversation.stop': ['you'],
+    'conversation.schedule': ['you', ...ordinaryCallers],
+    'conversation.list-schedules': ['you', ...ordinaryCallers],
+    'conversation.edit-schedule': ['you', ...ordinaryCallers],
+    'conversation.cancel-schedule': ['you', ...ordinaryCallers],
     'screens.remove': ['you', ...callers],
     'screens.forget-widget': ['you', ...callers],
     'skills.list': ['you', ...callers],

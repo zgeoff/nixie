@@ -200,6 +200,7 @@ export function createThreadsService(
     readZone: readUserZone,
 
     waits: options.waits ?? WAIT_DEFAULTS,
+    ...(options.triggerTargets === undefined ? {} : { targets: options.triggerTargets }),
     ...(options.wordRecent === undefined ? {} : { wordRecent: options.wordRecent }),
     tellBroken: kit.port((tx, threadID, broken) => writeBrokenNotice(tx, facts, threadID, broken)),
     hear: kit.port((tx, request) => writeHearing(tx, facts, request)),
@@ -364,6 +365,7 @@ export function createThreadsService(
   const noteRestored = kit.port(writeRestored);
 
   const parts: Omit<ThreadsService, 'owner'> = {
+    stopTriggersForInbox: kit.port((tx, id) => writeThreadWaitsStopped(tx, triggerDeps, id)),
     key: THREADS_SERVICE,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
     readTriggers: kit.readPort(async (tx, threadID) => {

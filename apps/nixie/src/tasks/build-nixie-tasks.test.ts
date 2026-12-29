@@ -167,6 +167,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
     setReminderInHalfAnHour: async (text: string) => {
       const set = await readYou().act('reminders.set', {
+        threadID: 'conversation',
         name: 'Garden',
         note: text,
         when: { at: Date.now() + 1_800_000 },

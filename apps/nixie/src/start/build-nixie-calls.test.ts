@@ -176,6 +176,32 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
   });
 });
 
+test('it finds and lists scheduled threads through deferred call tools', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'threads_list_schedules' } }] },
+    { use: [{ name: 'tool_call', input: { name: 'threads_list_schedules' } }] },
+    { say: 'I checked the schedules.' },
+  );
+
+  const call = await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect(session.tools).not.toContain('threads_list_schedules');
+
+  ctx.speech.hear('Which threads are scheduled?');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(session.results[0]).toContain('threads_list_schedules');
+    expect(session.results[1]).toContain('"schedules":[]');
+    expect(lines).toContainEqual(['assistant', 'I checked the schedules.']);
+  });
+});
+
 test('it finds and runs the agent list through deferred call tools', async () => {
   const ctx = await setupTest();
 

@@ -22,6 +22,7 @@ import { readReceipt } from './read-receipt.ts';
 import { readRecordPlaces } from './read-record-places.ts';
 import { showHistoryMessage } from './show-history-message.ts';
 import type { OrdinaryAuthor, OrdinaryOptions, OrdinaryWords, RecordPlaceQuery } from './types.ts';
+import { wireTimedDeliveries } from './wire-timed-deliveries.ts';
 import { writeMessage } from './write-message.ts';
 import { writeThreadOpened } from './write-thread-opened.ts';
 
@@ -35,6 +36,7 @@ interface Opening {
   readonly model?: string | undefined;
   readonly action?: ActionOrigin & SendingAction;
   readonly scheduleID?: string;
+  readonly dueAtMs?: number;
 }
 
 interface Posting {
@@ -58,11 +60,6 @@ interface Dependencies {
   readonly deliver: NonNullable<OrdinaryOptions['deliver']>;
 }
 
-interface AgentDestination {
-  readonly threadID: string;
-  readonly agentID: string;
-}
-
 interface InboxMessageQuery {
   readonly messageID: string;
   readonly inboxID: string;
@@ -80,14 +77,7 @@ interface ScheduledOpening {
   readonly scheduleID: string;
   readonly agentID: string;
   readonly message: string;
-}
-
-interface DueNote extends AgentDestination {
-  readonly key: string;
-  readonly inboxID: string;
-  readonly reminderID: string;
   readonly dueAtMs: number;
-  readonly text: string;
 }
 
 interface Reply {
@@ -146,6 +136,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
         originThreadID: input.originThreadID,
         ...(input.action === undefined ? {} : { action: input.action }),
         ...(input.scheduleID === undefined ? {} : { scheduleID: input.scheduleID }),
+        ...(input.dueAtMs === undefined ? {} : { dueAtMs: input.dueAtMs }),
         isOpening: true,
       },
       deliver,
@@ -355,14 +346,22 @@ export function createOrdinaryThreads(deps: Dependencies) {
         },
       );
     }),
-    resolveParticipant: kit.readPort(async (tx: ReadTx<ChatScope>, input: AgentDestination) => {
-      const participants = await readParticipants(tx, input.threadID);
+    readTriggerInbox: kit.readPort(async (tx: ReadTx<ChatScope>, threadID: string) => {
+      const participants = await readParticipants(tx, threadID);
+      const chosen = await options.resolveAgent(tx.wired, {});
 
-      const participant = participants.find((one) => one.agentID === input.agentID);
+      const preferred = participants.find((participant) => participant.agentID === chosen?.agentID);
 
-      return participant !== undefined &&
-        (await options.resolveAgent(tx.wired, { agentID: input.agentID })) !== null
-        ? participant
+      if (preferred !== undefined) {
+        return preferred.inboxID;
+      }
+
+      const [only] = participants;
+
+      return participants.length === 1 &&
+        only !== undefined &&
+        (await options.resolveAgent(tx.wired, { agentID: only.agentID })) !== null
+        ? only.inboxID
         : null;
     }),
     readAuthor: kit.readPort((tx: ReadTx<ChatScope>, action: ActionOrigin) =>
@@ -445,39 +444,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
         words: { text: input.message },
       }),
     ),
-    writeDueNote: kit.port(async (tx, input: DueNote) => {
-      const key = `reminder/${input.key}`;
-
-      const repeat = await readReceipt(tx, key);
-
-      if (repeat !== null) {
-        return repeat;
-      }
-
-      const recipient = await readParticipation(tx, input.inboxID);
-
-      invariant(
-        recipient?.threadID === input.threadID && recipient.agentID === input.agentID,
-        'a due note requires its resolved membership in the same transaction',
-      );
-
-      const written = await writeMessage(
-        tx,
-        {
-          key,
-          threadID: input.threadID,
-          author: { kind: 'reminder', reminderID: input.reminderID },
-          words: { text: input.text },
-          recipients: [recipient],
-          dueAtMs: input.dueAtMs,
-        },
-        deliver,
-      );
-
-      invariant(written.kind === 'accepted', 'a reminder without files cannot be refused');
-
-      return written.receipt;
-    }),
+    ...wireTimedDeliveries(kit, deliver),
     writeFailure: async (tx: WriteTx<ChatScope>, end: ModelTurnEnd) => {
       const source = await readParticipation(tx, end.threadID);
 

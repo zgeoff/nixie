@@ -201,6 +201,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       const set = await nixie.host
         .capability(nixie.actors.assistant, ['reminders.set'], { cause })
         .act('reminders.set', {
+          threadID: 'conversation',
           name: 'Garden',
           note: text,
           when: { at: Date.now() + 3_600_000 },

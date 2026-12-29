@@ -1335,6 +1335,29 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Cancels future openings and returns the schedule ID. Use this when you need the schedule to stop opening fresh threads. Threads it already opened keep going.
+    // effects: conversation.cancel-schedule
+    readonly 'conversation.cancel-schedule': {
+      readonly input: {
+        // field: id of conversation.schedule
+        readonly scheduleID: string;
+      };
+      readonly output: {
+        // field: id of conversation.schedule
+        readonly scheduleID: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'past'
+          | 'unavailable'
+          | 'unknown-author'
+          | 'unknown-schedule'
+          | 'closed'
+          | 'unreadable';
+        readonly sentence: string;
+      };
+    };
+
     // Changes the model an agent uses in a thread.
     // effects: conversation.change-model
     readonly 'conversation.change-model': {
@@ -1408,6 +1431,74 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Changes the message or timing of future openings and returns the updated timing. Pass message, when or both. If you change the message, you become its author. To change the agent, cancel this schedule and make another. A held schedule stays held after an edit.
+    // effects: conversation.edit-schedule
+    readonly 'conversation.edit-schedule': {
+      readonly input: {
+        // field: id of conversation.schedule
+        readonly scheduleID: string;
+        readonly message?: string;
+        readonly when?:
+          | {
+              // field: time
+              readonly at: number;
+            }
+          | {
+              readonly schedule: {
+                readonly repeat: {
+                  readonly frequency:
+                    | 'minutely'
+                    | 'hourly'
+                    | 'daily'
+                    | 'weekly'
+                    | 'monthly'
+                    | 'yearly';
+                  readonly interval?: number;
+                  readonly byDay?: readonly (
+                    | 'mon'
+                    | 'tue'
+                    | 'wed'
+                    | 'thu'
+                    | 'fri'
+                    | 'sat'
+                    | 'sun'
+                    | {
+                        readonly day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+                        readonly nth?: number;
+                      }
+                  )[];
+                  readonly byMonthDay?: readonly number[];
+                  readonly byMonth?: readonly number[];
+                  readonly at?: readonly string[];
+                  readonly starts?: string;
+                };
+                readonly hours?: {
+                  readonly from: string;
+                  readonly until: string;
+                };
+                readonly zone?: string;
+                readonly catchUp?: 'once' | 'skip';
+              };
+            };
+      };
+      readonly output: {
+        // field: id of conversation.schedule
+        readonly scheduleID: string;
+        readonly timing: string;
+        readonly next: readonly number[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'past'
+          | 'unavailable'
+          | 'unknown-author'
+          | 'unknown-schedule'
+          | 'closed'
+          | 'unreadable';
+        readonly sentence: string;
+      };
+    };
+
     // Finds threads by subject with the agents in each.
     // effects: conversation.find
     readonly 'conversation.find': {
@@ -1474,6 +1565,88 @@ declare module '@heynixie/contract' {
           }[];
           readonly subject: string;
           readonly messageID: string | null;
+        }[];
+        readonly next: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Lists scheduled threads, most recently set first. Each shows its agent, opening message, author, original setter, next time and state. A held schedule shows why it could not open a thread. Pass next as cursor when more schedules remain.
+    // effects: conversation.list-schedules
+    readonly 'conversation.list-schedules': {
+      readonly input: {
+        readonly cursor?: string;
+      };
+      readonly output: {
+        readonly items: readonly {
+          readonly agentID: string;
+          readonly author:
+            | {
+                readonly kind: 'user';
+              }
+            | {
+                readonly kind: 'agent';
+                readonly agentID: string;
+              };
+          readonly setBy:
+            | {
+                readonly kind: 'user';
+              }
+            | {
+                readonly kind: 'agent';
+                readonly agentID: string;
+              };
+          readonly originThreadID: string | null;
+          readonly message: string;
+          readonly when:
+            | {
+                // field: time
+                readonly at: number;
+              }
+            | {
+                readonly schedule: {
+                  readonly repeat: {
+                    readonly frequency:
+                      | 'minutely'
+                      | 'hourly'
+                      | 'daily'
+                      | 'weekly'
+                      | 'monthly'
+                      | 'yearly';
+                    readonly interval?: number;
+                    readonly byDay?: readonly (
+                      | 'mon'
+                      | 'tue'
+                      | 'wed'
+                      | 'thu'
+                      | 'fri'
+                      | 'sat'
+                      | 'sun'
+                      | {
+                          readonly day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+                          readonly nth?: number;
+                        }
+                    )[];
+                    readonly byMonthDay?: readonly number[];
+                    readonly byMonth?: readonly number[];
+                    readonly at?: readonly string[];
+                    readonly starts?: string;
+                  };
+                  readonly hours?: {
+                    readonly from: string;
+                    readonly until: string;
+                  };
+                  readonly zone: string;
+                  readonly catchUp: 'once' | 'skip';
+                };
+              };
+
+          // field: id of conversation.schedule
+          readonly scheduleID: string;
+          readonly timing: string;
+          readonly nextAtMs: number | null;
+          readonly state: 'scheduled' | 'held' | 'opened' | 'cancelled';
+          readonly reason: string | null;
         }[];
         readonly next: string | null;
       };
@@ -1694,6 +1867,75 @@ declare module '@heynixie/contract' {
         readonly kind: 'retrying';
       };
       readonly refusal: never;
+    };
+
+    // Schedules a fresh thread with this message at one time or on a repeat, and returns its ID, timing and up to its next three times. Include the facts the agent needs, because each opening starts a fresh thread.
+    // effects: conversation.schedule
+    readonly 'conversation.schedule': {
+      readonly input: {
+        readonly message: string;
+        readonly when:
+          | {
+              // field: time
+              readonly at: number;
+            }
+          | {
+              readonly schedule: {
+                readonly repeat: {
+                  readonly frequency:
+                    | 'minutely'
+                    | 'hourly'
+                    | 'daily'
+                    | 'weekly'
+                    | 'monthly'
+                    | 'yearly';
+                  readonly interval?: number;
+                  readonly byDay?: readonly (
+                    | 'mon'
+                    | 'tue'
+                    | 'wed'
+                    | 'thu'
+                    | 'fri'
+                    | 'sat'
+                    | 'sun'
+                    | {
+                        readonly day: 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+                        readonly nth?: number;
+                      }
+                  )[];
+                  readonly byMonthDay?: readonly number[];
+                  readonly byMonth?: readonly number[];
+                  readonly at?: readonly string[];
+                  readonly starts?: string;
+                };
+                readonly hours?: {
+                  readonly from: string;
+                  readonly until: string;
+                };
+                readonly zone?: string;
+                readonly catchUp?: 'once' | 'skip';
+              };
+            };
+
+        // field: id of agents.agent
+        readonly agentID?: string;
+      };
+      readonly output: {
+        // field: id of conversation.schedule
+        readonly scheduleID: string;
+        readonly timing: string;
+        readonly next: readonly number[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'past'
+          | 'unavailable'
+          | 'unknown-author'
+          | 'unknown-schedule'
+          | 'closed'
+          | 'unreadable';
+        readonly sentence: string;
+      };
     };
 
     // Posts a message to a thread at the membership version shown in the composer.
@@ -7053,7 +7295,7 @@ declare module '@heynixie/contract' {
         readonly next: readonly string[];
       };
       readonly refusal: {
-        readonly kind: 'not-found' | 'delivered' | 'cancelled' | 'past';
+        readonly kind: 'not-found' | 'delivered' | 'cancelled' | 'past' | 'held';
         readonly sentence: string;
       };
     };
@@ -7074,7 +7316,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the reminders still to come, and the one-time reminders that came in the last 24 hours, the one set last first. Each has its ID, name, note, time in words, state, next time and the last 3 times it came. Use it to answer what reminders {{ owner.name }} has, or to find the ID of one to change. Cancelled reminders are left out. When next is not null, more are left, so pass it as after.
+    // Lists active and held reminders, and one-time reminders that came in the last 24 hours, newest set first. Each has its ID, name, note, timing and recent times. For a reminder sent to a thread, the list gives its thread and any reason it is held. Use the list to answer what reminders {{ owner.name }} has or to find one to change. When next is present, pass it as after to get more.
     // effects: reminders.list
     readonly 'reminders.list': {
       readonly input: {
@@ -7091,7 +7333,11 @@ declare module '@heynixie/contract' {
           // field: model-text
           readonly note: string;
           readonly timing: string;
-          readonly state: 'scheduled' | 'delivered';
+          readonly state: 'scheduled' | 'held' | 'delivered';
+
+          // field: id of conversation.thread
+          readonly threadID?: string;
+          readonly heldReason?: string;
           readonly nextAtMs: number | null;
           readonly cameAtMs: readonly number[];
         }[];
@@ -7100,7 +7346,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. Each time it comes, you receive its note in the conversation, and nixie sends its name to each phone that has notices on, after quiet hours when they hold, so write a name worth reading there. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.
+    // Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. Each time it comes, everyone taking part in the named thread receives the note. nixie sends its name to each phone that has notices on, after quiet hours when they hold, so write a name worth reading there. Use it to remind someone, resume something you intend to do, or revisit a thought at a better time.
     // effects: reminders.set
     readonly 'reminders.set': {
       readonly input: {
@@ -7151,6 +7397,9 @@ declare module '@heynixie/contract' {
                 readonly catchUp?: 'once' | 'skip';
               };
             };
+
+        // field: id of conversation.thread
+        readonly threadID: string;
       };
       readonly output: {
         // field: id of reminders.reminder
@@ -7159,7 +7408,7 @@ declare module '@heynixie/contract' {
         readonly next: readonly string[];
       };
       readonly refusal: {
-        readonly kind: 'past';
+        readonly kind: 'past' | 'destination-unavailable';
         readonly sentence: string;
       };
     };
@@ -10347,7 +10596,7 @@ declare module '@heynixie/contract' {
         // field: id of threads.wait
         readonly triggerID: string;
 
-        // field: id of threads.thread
+        // field: id of conversation.thread
         readonly threadID: string;
         readonly on: string;
         readonly match: unknown;
@@ -10539,7 +10788,7 @@ declare module '@heynixie/contract' {
           readonly match: unknown;
         };
 
-        // field: id of threads.thread
+        // field: id of conversation.thread
         readonly threadID?: string;
 
         // field: time

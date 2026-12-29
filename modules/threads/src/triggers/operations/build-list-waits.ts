@@ -27,13 +27,9 @@ const listedWait = z
   })
   .meta({ field: 'trigger' });
 
-const output = z.array(listedWait);
+type ListedWait = Omit<z.infer<typeof listedWait>, 'threadID'> & { readonly threadID: string };
 
-export type ListWaitsOperation = Operation<
-  ThreadsScope,
-  z.infer<typeof input>,
-  z.infer<typeof output>
->;
+export type ListWaitsOperation = Operation<ThreadsScope, z.infer<typeof input>, ListedWait[]>;
 
 const DESCRIPTION = [
   'Lists the triggers that are set, each with its triggerID, the thread it wakes, what it waits for, when it ends and when it last woke the thread.',
@@ -42,13 +38,24 @@ const DESCRIPTION = [
 
 // Shows the waits of every thread, whoever set them.
 export function buildListWaits(
-  deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor'>,
+  deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor' | 'targets'>,
 ): ListWaitsOperation {
+  const item =
+    deps.targets === undefined
+      ? listedWait
+      : listedWait
+          .extend({
+            threadID: field.id(deps.targets.threadSubjectType),
+          })
+          .meta({ field: 'trigger' });
+
+  const result = z.array(item);
+
   return {
     description: DESCRIPTION,
     toolName: 'triggers_list',
     input,
-    output,
+    output: result,
     impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'List the triggers', fields: [] }),
     apply: async (tx) => {
@@ -64,10 +71,13 @@ export function buildListWaits(
         }
 
         const canFire = await readCanWake(tx, deps, row);
+        const publicThreadID = await deps.targets?.readPublicThreadID(tx.wired, row.thread_id);
+
+        const threadID = publicThreadID ?? row.thread_id;
 
         listed.push({
           triggerID: row.wait_id,
-          threadID: row.thread_id,
+          threadID,
           on: row.trigger_name,
           match,
           windowMinutes: row.window_ms / MINUTE_MS,
@@ -79,7 +89,7 @@ export function buildListWaits(
         });
       }
 
-      return done(output.parse(listed));
+      return done(result.parse(listed));
     },
   };
 }

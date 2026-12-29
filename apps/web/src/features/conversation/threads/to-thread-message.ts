@@ -25,6 +25,7 @@ export function toThreadMessage(
     messageID: message.messageID,
     atMs: message.atMs,
     ...(message.originThreadID === null ? {} : { originThreadID: message.originThreadID }),
+    ...(message.scheduleID === null ? {} : { scheduleID: message.scheduleID }),
     ...(message.replyTo === null ? {} : { replyTo: message.replyTo }),
     ...(message.sourceMessageID === null ? {} : { sourceMessageID: message.sourceMessageID }),
     ...(message.author.kind === 'agent'
