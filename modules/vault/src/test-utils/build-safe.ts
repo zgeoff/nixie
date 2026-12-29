@@ -138,7 +138,10 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
         apply: async (tx, input) => {
           const card = await vault.readCard(tx.wired, input.entryID);
 
-          return tx.send({ ...REFS.parse(card), splitExpiry: input.splitExpiry });
+          return tx.send({
+            ...REFS.parse(card),
+            ...(input.splitExpiry === undefined ? {} : { splitExpiry: input.splitExpiry }),
+          });
         },
         send: {
           intent: CARD_REFS,
@@ -146,8 +149,9 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
           waitMs: 10_000,
           attempt: async (intent, context) => {
             const card = vault.sealCard(intent);
+            const splitExpiry = intent.splitExpiry === true;
 
-            const expiryFields = intent.splitExpiry
+            const expiryFields = splitExpiry
               ? [
                   { control: 'E4', secret: card.expiryMonth },
                   { control: 'E5', secret: card.expiryYear },
@@ -162,7 +166,7 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
                 ...expiryFields,
                 { control: 'E3', secret: card.code },
               ],
-              ...(intent.splitExpiry
+              ...(splitExpiry
                 ? {
                     cardFields: [
                       { control: 'E1', part: 'number' },
