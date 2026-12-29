@@ -796,6 +796,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
 
   const shared = [
     'actions_list',
+    'agents_list',
     'notebook_read',
     'proposals_list',
     'rules_list_all',

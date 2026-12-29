@@ -12,6 +12,10 @@ export function buildSkills(options: Options = {}) {
   return skills({
     isOwner: (actor) => actor.id === 'owner',
     readListed: (_wired, threadID) => {
+      if (threadID === null) {
+        return Promise.resolve(null);
+      }
+
       const listed = lists.has(threadID) ? (lists.get(threadID) ?? null) : 'all';
 
       return Promise.resolve(listed);

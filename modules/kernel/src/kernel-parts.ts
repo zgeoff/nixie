@@ -72,6 +72,7 @@ import type {
   JudgedImpact,
   KernelScope,
   LeftOut,
+  ListedActor,
   Log,
   Outbox,
   Policy,
@@ -328,6 +329,14 @@ export interface KernelContext {
   // The places that the rules keep background work from now.
   readonly refusedPlaces: RefusedPlaces;
 
+  // The subject that all of an added actor's work shares, or null for every other actor.
+  readonly findLifetime: (actorID: string) => SubjectRef | null;
+
+  // Whether work under the cause may go on as the actor, and the added actors to name.
+  readonly isActorBound: (actorID: string, cause: readonly SubjectRef[]) => boolean;
+  readonly isActorRetired: (actorID: string) => boolean;
+  readonly listAddedActors: () => readonly ListedActor[];
+
   // The user's actor ID.
   readonly yourActorID: string;
 
@@ -385,6 +394,9 @@ export interface ResumeRequest {
 
   // When a held answer was given, which an expiry since then doesn't undo; null for an answer now.
   readonly heldAtMs: number | null;
+
+  // Hears that the claimed approval waits for who asked; null when the caller waits with it.
+  readonly onWaiting: (() => void) | null;
 }
 
 // A claim that lost to an earlier answer, an expiry or a withdrawal ends the resume as closed.

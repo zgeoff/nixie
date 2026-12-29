@@ -226,10 +226,12 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
       }
     },
     readHeldBy: (ktx, sendID) => readHeldBy(ktx, context, sendID),
-    readAnswerHolds: async (ktx, sendID) => {
+    readAnswerHolds: async (ktx, sendID, choice) => {
       const row = await readSendRow(ktx, sendID);
 
-      return row === undefined ? [] : readRowHolds(ktx, context, row);
+      return row === undefined
+        ? []
+        : readRowHolds(ktx, context, row, { isSendAgain: choice === 'retry' });
     },
     readCanRetry: async (ktx, sendID) => {
       const row = await readSendRow(ktx, sendID);
@@ -430,12 +432,17 @@ async function readRowHolds(
   ktx: KernelReadTx,
   context: KernelContext,
   row: SendRow,
+  answer: { readonly isSendAgain?: boolean } = {},
 ): Promise<readonly Hold[]> {
   const send = context.operations.get(row.operation)?.operation.send;
 
   const facts = await readHoldFacts(ktx);
 
-  return readSendHolds(ktx, facts, row, send?.runsWhileHeld === true);
+  return readSendHolds(ktx, context, facts, {
+    row,
+    runsWhileHeld: send?.runsWhileHeld === true,
+    ...answer,
+  });
 }
 
 function readSends(ktx: KernelWriteTx, states: readonly SendState[]): Promise<SendRow[]> {

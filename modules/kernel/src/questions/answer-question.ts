@@ -49,7 +49,11 @@ export async function answerQuestion(
               ? []
               : await area
                   .parts()
-                  .sends.readAnswerHolds(ktx, QUESTION_SCHEMAS.sendID.parse(row.send_id)),
+                  .sends.readAnswerHolds(
+                    ktx,
+                    QUESTION_SCHEMAS.sendID.parse(row.send_id),
+                    answer.choice,
+                  ),
         };
   });
 
@@ -143,6 +147,7 @@ export async function answerQuestion(
       ...(heldAtMs === null ? {} : { wasHeld: true }),
     },
     heldAtMs,
+    onWaiting: when.kind === 'held' ? when.onWaiting : null,
   });
 
   if (resumed.kind === 'held') {

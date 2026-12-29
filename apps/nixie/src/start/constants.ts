@@ -55,6 +55,28 @@ export const CONTEXT_OPERATIONS = [
   'models.context',
 ] as const;
 
+// What the work of every added agent may use beside the tools it was given: the reads nixie makes as
+// a turn begins, reading back what its own tools returned, and taking back its own question.
+export const AGENT_KEPT_OPERATIONS = [
+  ...CONTEXT_OPERATIONS,
+  'agent.read-results',
+  'calls.goodbye',
+  'kernel.withdraw',
+] as const satisfies readonly (keyof NixieOperations)[];
+
+// What those reads and that withdrawal let an added agent do, as the card for one words it.
+export const AGENT_KEPT_ACCESS =
+  "It sees which of your Google accounts are connected and whether they work, sees when your model's key ends soon, rereads its own results, ends its calls and takes back its own questions.";
+
+// The assistant's tools that no added agent may have. Each starts or steers a task, whose runs act as
+// the assistant with the task's own tools and keep nothing of who asked, so an agent's limits would
+// not reach them.
+export const AGENT_WITHHELD_OPERATIONS: readonly string[] = [
+  'tasks.create',
+  'tasks.change',
+  'tasks.message',
+] satisfies readonly (keyof NixieOperations)[];
+
 // What a task may wait for.
 export const NIXIE_TRIGGERS = [
   'time.at',
@@ -266,6 +288,7 @@ type WalletEffect = 'wallet.open-locked' | 'wallet.repeat-unconfirmed' | 'wallet
 // What asks whatever a rule says, beside what widens access, such as an act that opens a locked entry
 // and a payment that may be the second one.
 export const ALWAYS_ASK: readonly Effect[] = [
+  'agents.create',
   'tasks.give-own-note',
   'vault.add-site',
   'vault.open-locked',

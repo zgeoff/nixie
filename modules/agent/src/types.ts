@@ -176,6 +176,7 @@ export type ToolStep = Pick<Step, 'thread' | 'capability' | 'act' | 'findAction'
 
 export interface ContextQuery {
   readonly threadID: string;
+  readonly actorID?: string | undefined;
   readonly text: string;
 
   // The user's IANA zone as the thread's step read it, for each time a source writes.
@@ -255,6 +256,7 @@ export type ContextSource = (
 
 export interface GateQuery {
   readonly threadID: string;
+  readonly actorID?: string;
   readonly operation: string;
 
   // The operation as the model wrote it: a tool's name, or a function in a script.

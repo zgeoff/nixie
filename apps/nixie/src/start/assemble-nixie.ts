@@ -1,6 +1,7 @@
 import type { HostPlan } from '@heynixie/kernel';
 import { withSecrets } from '@heynixie/secrets';
 import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
+import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { makeStarterRules } from '../rules/make-starter-rules.ts';
 import type { NixieFeatures } from './build-nixie-features.ts';
@@ -22,6 +23,8 @@ export function assembleNixie(
 ) {
   const capabilities = tables.capabilities;
   const services = built.services;
+  const guarded = built.assistant.guardPolicy(built.ruling.policy);
+  const guardedByAgents = built.assistant.agents.guardPolicy(guarded);
 
   const plan: HostPlan<NixieTables['features'], typeof services> & {
     readonly services: typeof services;
@@ -29,7 +32,11 @@ export function assembleNixie(
     features: tables.features,
     services,
     capabilities,
-    policy: built.assistant.guardPolicy(built.ruling.policy),
+    policy: (wired, input) =>
+      (readAgentsInstalled(wired) ? guardedByAgents : guarded)(wired, input),
+    managedActorID: actors.assistant.id,
+    findActor: built.assistant.agents.directory.findActor,
+    listActors: built.assistant.agents.directory.listActors,
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     yourActorID: actors.owner.id,

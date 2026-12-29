@@ -14,12 +14,19 @@ type HeldPlaces = Pick<RuledAction['impact'], 'destinations' | 'contacts'>;
 // Whether a rule's list of places fits an action. An allow covers one only when each place fits, and
 // reads a host as plain https there and nowhere else. An ask or a deny catches any one place, and
 // reads a host as every way to reach it and its subdomains.
-export function isPlacesMatch(listed: PlaceReach, held: HeldPlaces, isCovering: boolean): boolean {
+export function isPlacesMatch(
+  listed: PlaceReach,
+  held: HeldPlaces,
+  isCovering: boolean,
+  options: { readonly includePaymentFrames?: boolean } = {},
+): boolean {
   if (listed === 'none') {
     return held.destinations.length === 0 && held.contacts !== 'any' && held.contacts.length === 0;
   }
 
-  return isCovering ? isCovered(listed, held) : isCaught(listed, held);
+  return isCovering
+    ? isCovered(listed, held, options.includePaymentFrames === true)
+    : isCaught(listed, held);
 }
 
 type Entry = Exclude<PlaceReach, 'none'>[number];
@@ -28,8 +35,15 @@ type Entry = Exclude<PlaceReach, 'none'>[number];
 // shop needn't.
 const PAYMENT_FRAME = 'payment-frame';
 
-function isCovered(listed: readonly Entry[], held: HeldPlaces): boolean {
-  const destinations = held.destinations.filter((place) => place.kind !== PAYMENT_FRAME);
+function isCovered(
+  listed: readonly Entry[],
+  held: HeldPlaces,
+  includePaymentFrames: boolean,
+): boolean {
+  const destinations = includePaymentFrames
+    ? held.destinations
+    : held.destinations.filter((place) => place.kind !== PAYMENT_FRAME);
+
   const isFit = (place: RuledPlace) => listed.some((entry) => isEntryCovering(entry, place));
   const namesSites = listed.some((entry) => isSiteKind(entry.kind));
   const contacts = held.contacts;

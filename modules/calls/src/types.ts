@@ -1,5 +1,6 @@
 import type { Asks, ToolListOptions, ToolStep, ToolSurface } from '@heynixie/agent';
 import type {
+  ActionOrigin,
   Actor,
   Clock,
   EventID,
@@ -136,6 +137,11 @@ export interface CallsOptions {
   readonly clock: Clock;
   readonly log: Log;
   readonly conversationThreadID: string;
+
+  readonly readAgentSubject?: WiredReadPort<
+    [call: { readonly startedBy: 'you' | 'nixie'; readonly action: ActionOrigin }],
+    SubjectRef | null
+  >;
 
   // What the assistant's texts call the user.
   readonly ownerName: string;

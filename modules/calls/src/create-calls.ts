@@ -1,6 +1,6 @@
 import { agent } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ActionID, ActionOrigin, SubjectRef } from '@heynixie/kernel';
+import type { ActionID, ActionOrigin, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { findAskingThread, threads } from '@heynixie/threads';
 import { toTagged } from '@zgeoff/std';
@@ -174,6 +174,29 @@ export function createCalls(options: CallsOptions) {
 
   return {
     feature,
+    endForAgent: kit.port(
+      async (
+        tx,
+        retiring: SubjectRef,
+        readCause: WiredReadPort<[threadID: string], readonly SubjectRef[]>,
+      ) => {
+        const running = await readRunningCall(tx);
+
+        if (running === null) {
+          return;
+        }
+
+        const cause = await readCause(tx.wired, running.thread_id);
+
+        if (cause.some((subject) => subject.type === retiring.type && subject.id === retiring.id)) {
+          await writeCallEnd(tx, parts, {
+            callID: running.call_id,
+            endedBy: 'nixie',
+            agentRetired: true,
+          });
+        }
+      },
+    ),
 
     // The sound of a call, for the web server. A lock leaves it open, and a lock that the user presses
     // ends the call.

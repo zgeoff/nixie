@@ -1,3 +1,4 @@
+import { field } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import type { NixieHost } from '../open-nixie-host.ts';
@@ -6,8 +7,15 @@ import type { NixieHost } from '../open-nixie-host.ts';
 export async function startTestCall(
   nixie: Pick<NixieHost, 'connections' | 'youOn'>,
   sessionID: string,
+  ringCallID?: string,
 ) {
-  const call = await nixie.youOn(sessionID).act('calls.start', { tabID: 'tab-one-1' });
+  const desk = nixie.youOn(sessionID);
+  const tabID = 'tab-one-1';
+
+  const call =
+    ringCallID === undefined
+      ? await desk.act('calls.start', { tabID })
+      : await desk.act('calls.answer', { callID: field.id('calls.call').parse(ringCallID), tabID });
 
   invariant(call.kind === 'done', `the call ended ${JSON.stringify(call)}`);
 

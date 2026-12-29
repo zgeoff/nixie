@@ -1,3 +1,4 @@
+import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import { createATCCoding } from '@heynixie/coding-atc';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
@@ -26,6 +27,8 @@ import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
+import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
+import { readCallAgent } from '../agents/read-call-agent.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
@@ -181,9 +184,11 @@ export function buildNixieFeatures(
   });
 
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
+  const starterRules = buildNixieStarterRules(actors, CAPSOLVER_HOST);
 
   const ruling = createRules({
-    isShippedNote: makeShippedNoteCheck(buildNixieStarterRules(actors, CAPSOLVER_HOST)),
+    starterRules,
+    isShippedNote: makeShippedNoteCheck(starterRules),
     placeLists: {
       ...places.lists,
       '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
@@ -206,6 +211,20 @@ export function buildNixieFeatures(
       ruleSettings.lapseDays,
     ),
     readZone,
+    readCeiling: (wired, actorID) =>
+      readAgentsInstalled(wired)
+        ? assistant.agents.readCeiling(wired, actorID)
+        : Promise.resolve(null),
+    readPlaceScope: async (wired, actorID) => {
+      if (!readAgentsInstalled(wired)) {
+        return null;
+      }
+
+      const agent = await assistant.agents.readByActor(wired, actorID);
+
+      return agent.kind === 'active' ? agent.profile.places : null;
+    },
+
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {
         const grant = await assistant.readTaskGrant(wired, subject);
@@ -275,6 +294,12 @@ export function buildNixieFeatures(
     },
     readDeviceName: devices.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
+    onRetireAgent: (wired, agentID): Promise<void> =>
+      calls.endForAgent(
+        wired,
+        { type: AGENT_SUBJECT_TYPE, id: agentID },
+        assistant.threads.readCause,
+      ),
 
     // A tap on a due reminder's notice opens the conversation, and quiet hours hold it.
     notifyDue: (wired, name) =>
@@ -389,6 +414,7 @@ export function buildNixieFeatures(
     log,
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     isOwner: (actor) => actor.id === actors.owner.id,
+    readAgentSubject: (wired, call) => readCallAgent(assistant.agents, wired, call),
     openTools: assistant.agent.openTools,
     wordLateResult: assistant.agent.wordForUser,
     renderInstructions: assistant.renderCallPrompt,

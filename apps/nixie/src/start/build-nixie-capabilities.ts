@@ -222,6 +222,13 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'threads.list-waits': ['you', ...callers],
     'threads.stop-wait': ['you', ...callers],
 
+    'agents.choose-default': ['you'],
+    'agents.list': ['you', ...callers],
+    'agents.create': ['you', ...callers],
+    'agents.clone': ['you', ...callers],
+    'agents.edit': ['you', ...callers],
+    'agents.retire': ['you', ...callers],
+
     // What a restore cut, for the page that shows it.
     'threads.read-restored': ['you', 'host'],
 

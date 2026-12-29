@@ -7,7 +7,7 @@ import { buildTestCourier } from '../sends/test-utils/build-test-courier.ts';
 import type { Mailbox } from '../sends/test-utils/build-test-courier.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { IDSource } from '../types.ts';
+import type { IDSource, KernelPorts } from '../types.ts';
 
 async function setupTest(ids: IDSource = createTestIDs()) {
   const mailbox: Mailbox = {
@@ -37,7 +37,9 @@ async function setupTest(ids: IDSource = createTestIDs()) {
   });
 
   const you = testHost.capability();
-  const readWaiting = () => testHost.host.readPorts((wired) => ports.readWaitingQuestions(wired));
+
+  const readWaiting = (withdrawnBy?: Parameters<KernelPorts['readWaitingQuestions']>[1]) =>
+    testHost.host.readPorts((wired) => ports.readWaitingQuestions(wired, withdrawnBy));
 
   return {
     ...testHost,
@@ -161,6 +163,22 @@ test('it leaves out a question once it is answered', async () => {
   const waiting = await ctx.readWaiting();
 
   expect(waiting).toStrictEqual([]);
+});
+
+test('it leaves uncertain sends out of the withdrawal preview even when the cause matches', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = () => Promise.reject(new Error('socket hang up'));
+
+  await ctx.mail();
+  await ctx.waitForCard();
+
+  const preview = await ctx.readWaiting({
+    stop: { type: 'courier.note', id: 'run-1' },
+    change: { type: 'courier.account', id: 'acc-1' },
+  });
+
+  expect(preview).toStrictEqual([]);
 });
 
 test('it gives questions raised in the same millisecond in the order they were raised', async () => {

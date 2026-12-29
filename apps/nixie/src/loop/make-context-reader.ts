@@ -11,6 +11,7 @@ import type { StatusContextOptions } from './make-status-context.ts';
 
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
   readonly readSkills: ContextSource;
+  readonly readSharedMemory?: (wired: WiredRead, threadID: string) => Promise<boolean>;
 
   // How many moments the week has, for the conversation.
   readonly readWeekLine: (wired: WiredRead) => Promise<string>;
@@ -47,13 +48,16 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
   return async (wired, feature, threadID) => {
     if (feature !== TASKS_FEATURE) {
       const weekLine = await needs.readWeekLine(wired);
+      const memory = await needs.readSharedMemory?.(wired, threadID);
+
+      const hasMemory = memory ?? true;
 
       return [
         makeStatusContext({ ...status, version: NIXIE_VERSION }),
         warnOfKey,
         needs.googleStatus,
         needs.readSkills,
-        remember,
+        ...(hasMemory ? [remember] : []),
         makeWeekSource(weekLine),
       ];
     }

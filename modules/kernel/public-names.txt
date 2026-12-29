@@ -235,6 +235,7 @@
 @heynixie/kernel ForgetResult
 @heynixie/kernel ForgetResult.erasedEvents
 @heynixie/kernel GrantOptions
+@heynixie/kernel GrantOptions.onlyOperations
 @heynixie/kernel GrantOptions.onlyUses
 @heynixie/kernel GrantOptions.run
 @heynixie/kernel HealthCheck
@@ -265,7 +266,16 @@
 @heynixie/kernel HostPlan.capabilities.callers
 @heynixie/kernel HostPlan.capabilities.rows
 @heynixie/kernel HostPlan.features
+@heynixie/kernel HostPlan.findActor
+@heynixie/kernel HostPlan.findActor.actor
+@heynixie/kernel HostPlan.findActor.lifetime
+@heynixie/kernel HostPlan.findActor.state
+@heynixie/kernel HostPlan.listActors
+@heynixie/kernel HostPlan.listActors.actor
+@heynixie/kernel HostPlan.listActors.lifetime
+@heynixie/kernel HostPlan.listActors.state
 @heynixie/kernel HostPlan.log
+@heynixie/kernel HostPlan.managedActorID
 @heynixie/kernel HostPlan.network
 @heynixie/kernel HostPlan.onAnswered
 @heynixie/kernel HostPlan.outbox
@@ -361,6 +371,7 @@
 @heynixie/kernel KernelPorts.readWaitingQuestions.actionID
 @heynixie/kernel KernelPorts.readWaitingQuestions.actorID
 @heynixie/kernel KernelPorts.readWaitingQuestions.cause
+@heynixie/kernel KernelPorts.readWaitingQuestions.change
 @heynixie/kernel KernelPorts.readWaitingQuestions.detail
 @heynixie/kernel KernelPorts.readWaitingQuestions.expiresAtMs
 @heynixie/kernel KernelPorts.readWaitingQuestions.laterUntilMs
@@ -370,6 +381,7 @@
 @heynixie/kernel KernelPorts.readWaitingQuestions.seenAtMs
 @heynixie/kernel KernelPorts.readWaitingQuestions.sentence
 @heynixie/kernel KernelPorts.readWaitingQuestions.shortID
+@heynixie/kernel KernelPorts.readWaitingQuestions.stop
 @heynixie/kernel KernelPorts.readWaitingQuestions.why
 @heynixie/kernel KeyRing
 @heynixie/kernel KeyRing.check
@@ -599,6 +611,7 @@
 @heynixie/kernel OperationsOf['kernel.actors'].id
 @heynixie/kernel OperationsOf['kernel.actors'].label
 @heynixie/kernel OperationsOf['kernel.actors'].role
+@heynixie/kernel OperationsOf['kernel.actors'].state
 @heynixie/kernel OperationsOf['kernel.answer']
 @heynixie/kernel OperationsOf['kernel.answer'].by
 @heynixie/kernel OperationsOf['kernel.answer'].by.reason
@@ -1291,7 +1304,15 @@
 @heynixie/kernel/test-utils TestHostOptions.capabilities.callers
 @heynixie/kernel/test-utils TestHostOptions.capabilities.rows
 @heynixie/kernel/test-utils TestHostOptions.features
+@heynixie/kernel/test-utils TestHostOptions.findActor
+@heynixie/kernel/test-utils TestHostOptions.findActor.actor
+@heynixie/kernel/test-utils TestHostOptions.findActor.lifetime
+@heynixie/kernel/test-utils TestHostOptions.findActor.state
 @heynixie/kernel/test-utils TestHostOptions.ids
+@heynixie/kernel/test-utils TestHostOptions.listActors
+@heynixie/kernel/test-utils TestHostOptions.listActors.actor
+@heynixie/kernel/test-utils TestHostOptions.listActors.lifetime
+@heynixie/kernel/test-utils TestHostOptions.listActors.state
 @heynixie/kernel/test-utils TestHostOptions.log
 @heynixie/kernel/test-utils TestHostOptions.network
 @heynixie/kernel/test-utils TestHostOptions.onAnswered

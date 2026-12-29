@@ -1,0 +1,74 @@
+import type { ReactNode } from 'react';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import type { ListedAgent } from './types.ts';
+import { useAgentChange } from './use-agent-change.ts';
+
+interface AgentActionProps {
+  readonly agent: ListedAgent;
+  readonly name: string;
+  readonly action: 'retire' | 'set-default';
+  readonly onClose: () => void;
+}
+
+export function AgentAction(props: AgentActionProps): ReactNode {
+  const isRetiring = props.action === 'retire';
+  const operation = isRetiring ? 'agents.retire' : 'agents.choose-default';
+  const change = useAgentChange(operation, props.agent, props.onClose);
+  const name = props.name;
+  const approvals = props.agent.pendingApprovals ?? [];
+  const label = isRetiring ? `Retire ${name}` : `Make ${name} the default agent`;
+  const failure = isRetiring ? 'Couldn’t retire the agent.' : 'Couldn’t change the default agent.';
+
+  return (
+    <div aria-label={label} className={pageStyles.stack} role="group">
+      {isRetiring ? (
+        <>
+          <p>Retire {name}? You can still read past messages in its threads.</p>
+          {approvals.length === 0 ? (
+            <p>This agent has no pending approvals to withdraw.</p>
+          ) : (
+            <>
+              <p>Nixie will withdraw these pending approvals.</p>
+              <ul aria-label="Approvals to withdraw">
+                {approvals.map((approval) => (
+                  <li key={approval.shortID}>
+                    {approval.operation} ({approval.shortID})
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      ) : (
+        <p>Use {name} for new threads when you don’t choose another agent?</p>
+      )}
+      <div className={pageStyles.actions}>
+        <button
+          className={pageStyles.button}
+          disabled={change.isPending || change.waitsForApproval}
+          onClick={() => {
+            change.mutate({ agentID: props.agent.agentID });
+          }}
+          type="button"
+        >
+          {isRetiring ? 'Retire agent' : 'Make default'}
+        </button>
+        <button
+          className={pageStyles.button}
+          disabled={change.isPending && change.press.state !== 'waiting-for-tap'}
+          onClick={props.onClose}
+          type="button"
+        >
+          Cancel
+        </button>
+      </div>
+      <PressWait press={change.press} />
+      {change.waitsForApproval ? <p role="status">Open Approvals to review this request.</p> : null}
+      {change.error === null ? null : (
+        <p role="alert">{describePressError(failure, change.error)}</p>
+      )}
+    </div>
+  );
+}

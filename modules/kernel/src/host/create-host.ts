@@ -1,6 +1,8 @@
 import { toErrorFields } from '@heynixie/logger';
 import { describeError } from '../act/describe-error.ts';
+import type { ActorDirectory } from '../actors/create-actor-directory.ts';
 import type { Store } from '../core-tier/types.ts';
+import { isCausedBy } from '../questions/decisions/is-caused-by.ts';
 import type { GrantCapability, GrantOptions } from '../service/types.ts';
 import type {
   Actor,
@@ -50,6 +52,9 @@ export interface HostParts {
   // Each declared role's actor, as the installation stores it.
   readonly actors: ReadonlyMap<string, Actor>;
 
+  // The roles' actors and the ones the distribution adds, for each capability the host issues.
+  readonly directory: ActorDirectory;
+
   // held keeps the send worker from starting, so nothing is attempted.
   readonly sends: 'running' | 'held';
   readonly gate: StoreGate;
@@ -65,8 +70,8 @@ export interface CreatedHost<Ops extends OperationMap> {
   // start sweeps are done, so no feature hook runs before bind.
   readonly begin: () => void;
 
-  // A capability for an installed actor by its ID, for work that names its operations as plain
-  // text, such as a service's.
+  // A capability for an installed or added actor by its ID, for work that names its operations as
+  // plain text, such as a service's.
   readonly capability: GrantCapability;
 }
 
@@ -76,15 +81,13 @@ interface HostGrantOptions extends GrantOptions {
   readonly marksSecretOutput?: true;
 }
 
-// The host, with nothing running until begin: a capability only for an installed actor, and one
-// stop that halts the workers and sends, releases each feature's ports, scrubs and closes the store.
+// The host, with nothing running until begin: a capability only for an installed or active added
+// actor, and one stop that halts the workers and sends, releases each feature's ports, scrubs and
+// closes the store.
 export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedHost<Ops> {
   const context = parts.opened.context;
   const areas = parts.opened.parts;
   const plan = parts.plan;
-
-  const actorIDs = new Set([...parts.actors.values()].map((actor) => actor.id));
-
   const causeTypes = collectCauseTypes(plan.features);
 
   const kitDeps: KitBindingDeps = {
@@ -118,21 +121,28 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
   const running = { workers: startWorkerLoops([], loopsDeps) };
 
   const grant = (
-    actor: Parameters<Host<Ops>['capability']>[0],
+    asked: Actor,
     reach: readonly string[],
     cause: Parameters<Host<Ops>['capability']>[2],
     options: HostGrantOptions = {},
   ) => {
-    if (!actorIDs.has(actor.id)) {
-      throw new Error(`the actor ${actor.id} is not installed in this host`);
-    }
+    const grantee = parts.directory.resolve(asked);
+    const given = cause?.cause ?? [];
+
+    // Last, so the subjects a caller gave keep their places. A stop of the lifetime revokes all
+    // that the actor does, work already queued too.
+    const full =
+      grantee.lifetime === null || isCausedBy(given, grantee.lifetime)
+        ? given
+        : [...given, grantee.lifetime];
 
     return createCapability(
       { actions: parts.opened.actions, context, env: parts.opened.env, causeTypes },
       {
-        actor,
+        actor: grantee.actor,
         reach,
-        cause: cause?.cause ?? [],
+        ...(options.onlyOperations === undefined ? {} : { onlyOperations: options.onlyOperations }),
+        cause: full,
         onlyUses: options.onlyUses ?? [],
         run: options.run ?? null,
         inspection: cause?.inspection === true,
@@ -255,11 +265,11 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       running.workers = startWorkerLoops(loops, loopsDeps);
     },
     capability: (actorID, reach, cause, options) => {
-      const actor = [...parts.actors.values()].find((candidate) => candidate.id === actorID);
-
-      if (actor === undefined) {
-        throw new Error(`the actor ${actorID} is not installed in this host`);
-      }
+      // An added actor's label comes from the lookup, so the ID stands in for it here.
+      const actor = [...parts.actors.values()].find((candidate) => candidate.id === actorID) ?? {
+        id: actorID,
+        label: actorID,
+      };
 
       return grant(actor, reach, { cause }, { ...options, marksSecretOutput: true });
     },

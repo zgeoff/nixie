@@ -41,6 +41,12 @@ The operations available to a caller form its capability. A rule can restrict wh
 does with that capability. It can't give the assistant an operation it lacks. Hiding a button or
 leaving a [tool](../assistant/tools.md) out of a model request doesn't withdraw access either.
 
+Each agent has its own identity and tool access. The original agent keeps the installed assistant's
+identity and history. A call keeps the agent it opened with and uses that agent's tool access. Each
+approval stays with the agent that asked. When the user narrows an agent's tool access, the kernel
+withdraws approval requests under the old grant and stops sends that can still be cancelled. If the
+kernel has asked whether a send went out, the question stays open.
+
 In the standard distribution, each operation available at startup needs an explicit choice of
 callers. If that choice is missing, the server refuses to start. A
 [connected tool server](../assistant/tools.md#when-an-outside-tool-changes) can supply tools later.

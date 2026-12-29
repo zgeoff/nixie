@@ -9,7 +9,7 @@ export {
   wakeLimitReached,
 } from './messages/own-types.ts';
 
-export type { ThreadsOptions, ThreadsService, ZoneSource } from './service/types.ts';
+export type { ThreadsOptions, ThreadsService, ZoneSource, ThreadWorker } from './service/types.ts';
 export type { WaitDefaults, WordRecent } from './triggers/types.ts';
 export { pickPageEntries } from './record/pick-page-entries.ts';
 export { pickTextPage } from './record/pick-text-page.ts';

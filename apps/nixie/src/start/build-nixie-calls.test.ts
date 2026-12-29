@@ -102,6 +102,7 @@ async function setupTest() {
     readSession,
 
     startCall: () => startTestCall(nixie, signedIn.sessionID),
+    answerRing: (callID: string) => startTestCall(nixie, signedIn.sessionID, callID),
     readLines: async (threadID: string) => {
       const read = await desk.actByName('threads.read', { threadID });
 
@@ -147,6 +148,11 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
     voice: 'eve',
     speaks: true,
     tools: [
+      'agents_clone',
+      'agents_create',
+      'agents_edit',
+      'agents_list',
+      'agents_retire',
       'calls_goodbye',
       'log_read',
       'memory_edit',
@@ -244,6 +250,29 @@ test('it gives a new speech session pinned instructions and the recent chat as b
       '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
       '{"who":"assistant","text":"Noted."}',
   });
+});
+
+test('it gives a new call the default agent’s tools and keeps the right to end the call', async () => {
+  const ctx = await setupTest();
+
+  const added = await ctx.desk.act('agents.create', {
+    name: 'Fern',
+    memory: false,
+    tools: ['notebook_read'],
+  });
+
+  invariant(added.kind === 'done', 'the added agent was created');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done', 'the added agent is the default');
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect(session.tools).toIncludeAllMembers(['calls_goodbye', 'notebook_read']);
+  expect(session.tools).not.toContain('spending_read');
 });
 
 test('it starts a call with no price set, and asks nobody because of it', async () => {
@@ -590,6 +619,77 @@ test('it lets the conversation ring you with no price set, and asks nobody becau
   expect(rung).toMatchObject({
     kind: 'done',
     value: { callID: expect.any(String), isQuietHours: false },
+  });
+});
+
+test('it keeps the agent that rang when you choose another default before answering', async () => {
+  const ctx = await setupTest();
+
+  const added = await ctx.desk.act('agents.create', {
+    name: 'Pear',
+    memory: false,
+    tools: ['notebook_read'],
+  });
+
+  invariant(added.kind === 'done', 'the added agent was created');
+
+  await ctx.desk.act('notifications.turn-on', {
+    ...createTestBrowser('https://push.orchard.test').registration,
+    endpoint: 'https://push.orchard.test/takes',
+  });
+
+  const rung = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['calls.ring'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('calls.ring', { reason: 'The greenhouse door is open.' });
+
+  invariant(rung.kind === 'done', 'the original agent rang');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done', 'the added agent is the default');
+
+  await ctx.answerRing(rung.value.callID);
+
+  expect(ctx.readSession(0).tools).toContain('memory_recall');
+});
+
+test('it ends a retired agent’s live call and keeps its transcript when another call starts', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.desk.act('agents.list', {});
+  const added = await ctx.desk.act('agents.create', { name: 'Sorrel' });
+
+  invariant(listed.kind === 'done' && listed.value.defaultAgentID !== null);
+  invariant(added.kind === 'done');
+
+  const live = await ctx.startCall();
+
+  ctx.speech.script({ say: 'I’ll be there.' });
+  ctx.speech.hear('Meet by the fountain.');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(live.threadID);
+
+    expect(lines).toContainEqual(['user', 'Meet by the fountain.']);
+  });
+
+  await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  const retired = await ctx.desk.act('agents.retire', { agentID: listed.value.defaultAgentID });
+  const fresh = await ctx.startCall();
+  const read = await ctx.desk.act('calls.read', { callID: live.callID });
+
+  invariant(retired.kind === 'done' && read.kind === 'done');
+
+  expect({
+    previous: read.value.asked,
+    transcript: await ctx.readLines(live.threadID),
+    running: read.value.call?.callID,
+  }).toStrictEqual({
+    previous: { state: 'ended', endedBy: 'nixie', isHere: true, wasLive: true },
+    transcript: expect.arrayContaining([['user', 'Meet by the fountain.']]),
+    running: fresh.callID,
   });
 });
 

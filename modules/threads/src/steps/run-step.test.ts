@@ -3,6 +3,7 @@ import { PlaceRefusedError, defineFeature } from '@heynixie/kernel';
 import type { Ruling } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { toSettledResult } from '@zgeoff/std';
+import type { ThreadWorker } from '../service/types.ts';
 import { buildBench, buildYard, waitForAbort } from '../test-utils/index.ts';
 import type { BenchOptions } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
@@ -11,6 +12,7 @@ async function setupTest() {
   const net = createTestPassNetwork();
   const rules: { kind: Ruling['kind']; judging?: () => Promise<void> } = { kind: 'allow' };
   const seen: string[] = [];
+  const binding: { worker: ThreadWorker } = { worker: { kind: 'unmanaged' } };
 
   const script: { runStep: NonNullable<BenchOptions['runStep']> } = {
     runStep: () => Promise.resolve(),
@@ -48,6 +50,7 @@ async function setupTest() {
 
   const service = threads.create({
     actorID: 'assistant',
+    resolveWorker: () => Promise.resolve(binding.worker),
     userID: 'user',
     operationsFor: () => ['yard.dig', 'yard.fetch', 'yard.plant'],
     isKindNamed: () => true,
@@ -83,6 +86,7 @@ async function setupTest() {
     rules,
     seen,
     script,
+    binding,
     digs,
 
     // Opens a socket in the step and keeps the step going until it is over.
@@ -167,6 +171,50 @@ async function setupTest() {
       testHost.write(bench.feature, (tx) => tx.stopCause({ type: 'bench.job', id: 'job-1' })),
   };
 }
+
+test('it uses the resolved actor and tool reach for a bound inbox', async () => {
+  const ctx = await setupTest();
+
+  ctx.binding.worker = {
+    kind: 'active',
+    actorID: 'user',
+    subject: { type: 'bench.job', id: 'member' },
+    grant: { type: 'bench.job', id: 'grant' },
+    operations: ['yard.fetch'],
+  };
+
+  const read = Promise.withResolvers<unknown>();
+
+  ctx.script.runStep = async (step) => {
+    const unread = await step.unread();
+
+    await step.commit((tx) => tx.take(unread));
+
+    read.resolve({
+      actor: step.capability.actor.id,
+      fetch: step.capability.findListing('yard.fetch')?.operation,
+      plant: step.capability.findListing('yard.plant'),
+      cause: step.capability.cause,
+    });
+  };
+
+  await ctx.openQuiet('Check the greenhouse.');
+  await ctx.ring('Is the door unlocked?');
+
+  const resolved = await read.promise;
+
+  expect(resolved).toStrictEqual({
+    actor: 'user',
+    fetch: 'yard.fetch',
+    plant: null,
+    cause: [
+      { type: 'bench.job', id: 'member' },
+      { type: 'threads.thread', id: 'call' },
+      { type: 'bench.job', id: 'job-1' },
+      { type: 'bench.job', id: 'grant' },
+    ],
+  });
+});
 
 test("it opens a step's network to the places that its runner names and the rules allow", async () => {
   const ctx = await setupTest();

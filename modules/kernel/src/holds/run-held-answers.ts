@@ -1,12 +1,16 @@
+import { toErrorFields } from '@heynixie/logger';
 import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { describeError } from '../act/describe-error.ts';
 import { runApart } from '../act/run-apart.ts';
 import type { JsonObject } from '../core-tier/types.ts';
+import { KERNEL_DUE_LOOP } from '../host/constants.ts';
 import type { KernelContext, KernelParts, KernelReadTx } from '../kernel-parts.ts';
 import { answerQuestion } from '../questions/answer-question.ts';
 import { QUESTION_SCHEMAS } from '../questions/question-schemas.ts';
 import type { QuestionID } from '../types.ts';
 import { parseHeldAnswer } from './parse-held-answer.ts';
+import { readActorHold } from './read-actor-hold.ts';
 import { readHolds } from './read-holds.ts';
 import type { HeldAnswerRow } from './types.ts';
 import { writeHeldAnswerDropped } from './write-held-answer-dropped.ts';
@@ -52,13 +56,32 @@ async function runHeldAnswer(
 
   if (ready.kind === 'present') {
     const given = parseHeldAnswer(ready.payload);
+    const waiting = Promise.withResolvers<null>();
 
-    const result = await answerQuestion(
+    const answering = answerQuestion(
       { context, parts },
       { actor: given.actor, presence: given.presence, cause: given.cause },
       { ...given.answer, questionID: toTagged<QuestionID>(row.question_id) },
-      { kind: 'held', atMs: row.at_ms, seq: ready.seq },
+      {
+        kind: 'held',
+        atMs: row.at_ms,
+        seq: ready.seq,
+        onWaiting: () => {
+          waiting.resolve(null);
+        },
+      },
     );
+
+    const result = await Promise.race([answering, waiting.promise]);
+
+    // A claimed approval that waits for who asked goes on beside the round, so it holds back no
+    // other due work. Its question is closed, so no round gives it again, and a stop still waits
+    // for it as for any action under way.
+    if (result === null) {
+      void recordLaterFailure(context, answering);
+
+      return;
+    }
 
     // The host is going down, or the work was held again meanwhile.
     if (result.kind === 'held' || (result.kind === 'not-run' && result.result.kind === 'stopped')) {
@@ -80,7 +103,7 @@ async function readReadyAnswer(
   parts: KernelParts,
   row: HeldAnswerRow,
 ): Promise<ReadyAnswer | null> {
-  const isReady = await readIsReady(ktx, parts, row);
+  const isReady = await readIsReady(ktx, context, parts, row);
 
   if (!isReady) {
     return null;
@@ -102,6 +125,7 @@ async function readReadyAnswer(
 // Whether nothing holds the work that the answer lets go on.
 async function readIsReady(
   ktx: KernelReadTx,
+  context: KernelContext,
   parts: KernelParts,
   row: HeldAnswerRow,
 ): Promise<boolean> {
@@ -112,9 +136,12 @@ async function readIsReady(
     .executeTakeFirstOrThrow();
 
   if (question.send_id !== null) {
+    const choice = await readHeldChoice(ktx, context, row);
+
     const heldBy = await parts().sends.readAnswerHolds(
       ktx,
       QUESTION_SCHEMAS.sendID.parse(question.send_id),
+      choice,
     );
 
     return heldBy.length === 0;
@@ -126,5 +153,43 @@ async function readIsReady(
 
   const holds = await readHolds(ktx, [...(action?.cause ?? []), ...uses]);
 
-  return holds.length === 0;
+  if (holds.length > 0 || action === null) {
+    return holds.length === 0;
+  }
+
+  const unbound = await readActorHold(ktx, context, {
+    actorID: action.actor.id,
+    cause: action.cause,
+  });
+
+  return unbound === null;
+}
+
+// Null once a forget took the answer's words.
+async function readHeldChoice(
+  ktx: KernelReadTx,
+  context: KernelContext,
+  row: HeldAnswerRow,
+): Promise<string | null> {
+  const read = await context.log.readPayload(ktx.tx, row.event_id);
+
+  return read.kind === 'present' ? parseHeldAnswer(read.payload).answer.choice : null;
+}
+
+// No round awaits the approval any more, so its failure is recorded as the loop's.
+async function recordLaterFailure(context: KernelContext, work: Promise<unknown>): Promise<void> {
+  try {
+    await work;
+  } catch (error) {
+    // A stop cuts work off, which is no failure of it.
+    if (context.signal.aborted) {
+      return;
+    }
+
+    await context.failures.recordFailure({
+      worker: KERNEL_DUE_LOOP,
+      reason: describeError(error),
+      error: toErrorFields(error),
+    });
+  }
 }

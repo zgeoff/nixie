@@ -210,12 +210,18 @@ export function createTasks(options: CreateTasksOptions) {
       return task?.definition.model ?? null;
     }),
 
-    // The skills that the task of a thread was given, by name.
-    readTaskSkills: kit.readPort(async (tx, threadID: string): Promise<readonly string[]> => {
-      const task = await readThreadTask(tx, threadID);
+    // The skills a task thread was given, or null for a thread outside tasks.
+    readTaskSkills: kit.readPort(
+      async (tx, threadID: string): Promise<readonly string[] | null> => {
+        if (!threadID.startsWith(toThreadID(''))) {
+          return null;
+        }
 
-      return task?.definition.skills ?? [];
-    }),
+        const task = await readThreadTask(tx, threadID);
+
+        return task?.definition.skills ?? [];
+      },
+    ),
 
     // Whether the task of a thread may write the assistant's own notes. False for any other thread.
     readOwnNotesGrant: kit.readPort(async (tx, threadID: string): Promise<boolean> => {

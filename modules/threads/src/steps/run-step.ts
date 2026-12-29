@@ -17,8 +17,8 @@ import { readUnread } from '../messages/read-unread.ts';
 import type { WakeLimit } from '../messages/write-delivery.ts';
 import { readIsRestoredSince } from '../restores/read-is-restored-since.ts';
 import { collectLimitedRuns, collectRunLimits } from '../runs/collect-run-limits.ts';
-import { pickAllowed } from '../runs/pick-allowed.ts';
 import { writeActionCounted, writeActionSettled } from '../runs/write-action-counted.ts';
+import type { ThreadsOptions } from '../service/types.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
@@ -27,6 +27,7 @@ import { pickStepScope } from './pick-step-scope.ts';
 import type { StepScope } from './pick-step-scope.ts';
 import { readHasUserWake } from './read-has-user-wake.ts';
 import type { ReservedReply } from './reserve-reply.ts';
+import { resolveStepCapability } from './resolve-step-capability.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Hearing } from './write-heard-words.ts';
 import type { Saying } from './write-said.ts';
@@ -40,6 +41,7 @@ export interface RunningStep {
 }
 
 type MakeCapability = (
+  actorID: string,
   reach: readonly string[],
   cause: readonly SubjectRef[],
   options: GrantOptions,
@@ -52,6 +54,8 @@ export interface StepDeps {
 
   // How many wakes in a row threads may give each other.
   readonly wakeLimit: WakeLimit;
+  readonly actorID: string;
+  readonly resolveWorker?: NonNullable<ThreadsOptions['resolveWorker']>;
   readonly makeCapability: MakeCapability;
   readonly openNetwork: ServiceContext['openNetwork'];
 
@@ -68,9 +72,9 @@ export interface StepDeps {
   readonly hear: WiredPort<[hearing: Hearing], string>;
 }
 
-// revoked: the thread's cause was stopped, so every step of it ends at once, and stepping it again
-// this round would only end the same way.
-export type StepOutcome = 'ended' | 'revoked';
+// revoked: a cause of the step was stopped. held: a hold on its actor's cause keeps it from running.
+// unbound: the host names no actor for it. Stepping it again this round would end the same way.
+export type StepOutcome = 'ended' | 'held' | 'revoked' | 'unbound';
 
 // Runs one step of one thread. Everything it keeps goes through commit, which checks that the thread
 // has not finished, no new run has begun and its cause was not stopped since the step began, so a
@@ -89,25 +93,15 @@ export async function runStep(
   }
 
   const thread = stepping.thread;
+  const capability = stepping.capability;
 
   // The interrupt came while no step could hear it, such as before a restart.
   if (thread.is_interrupted === 1) {
     running.interrupt.abort();
   }
 
-  const run =
-    thread.run_type === null || thread.run_id === null
-      ? null
-      : { type: thread.run_type, id: thread.run_id };
-
-  const cause = collectThreadSubjects(thread);
-  const allowed = pickAllowed(thread, deps.operationsFor, deps.isTrigger);
+  const run = pickRun(thread);
   const limitedRuns = collectLimitedRuns(thread);
-
-  const capability = deps.makeCapability(allowed.operations, cause, {
-    onlyUses: allowed.onlyUses,
-    run,
-  });
 
   // Set once the step finds its cause stopped, though the capability's signal may never hear of a
   // stop that came before it was made.
@@ -132,7 +126,7 @@ export async function runStep(
       }
 
       // A hold keeps a thread from its next step, and never from keeping what this one did.
-      const state = await tx.readCauseState(cause);
+      const state = await tx.readCauseState(capability.cause);
 
       if (state.stopped !== null) {
         isRevoked = true;
@@ -362,12 +356,16 @@ export async function runStep(
 }
 
 type SteppingThread =
-  | { readonly kind: 'open'; readonly thread: ThreadRow }
+  | {
+      readonly kind: 'open';
+      readonly thread: ThreadRow;
+      readonly capability: UntypedCapability;
+    }
   | { readonly kind: 'over'; readonly end: StepOutcome };
 
-// The thread as the step begins, or how the step ends at once: it is no longer open, it is held and
-// nobody interrupted it, or its cause was stopped. The holds and stops are read again here, so one that
-// committed since the listing wins. A thread with no run lets its feature begin one first.
+// The thread as the step begins, or how the step ends at once, such as for no bound actor. Holds and
+// stops are read again here, so one that committed since the listing wins. A thread with no run lets
+// its feature begin one first.
 async function writeSteppingThread(
   deps: StepDeps,
   tx: WriteTx<ThreadsScope>,
@@ -379,7 +377,7 @@ async function writeSteppingThread(
     return { kind: 'over', end: 'ended' };
   }
 
-  const before = await readCauseScope(deps, tx, thread);
+  const before = await readCauseScope(deps, tx, collectThreadSubjects(thread));
 
   if (before === 'revoked' || (before === 'none' && thread.is_interrupted === 0)) {
     return { kind: 'over', end: before === 'revoked' ? 'revoked' : 'ended' };
@@ -395,25 +393,45 @@ async function writeSteppingThread(
   // The feature may have begun a run and held or stopped it in the same transaction. The run it
   // began stays, and the thread steps once that run is free.
   if (stepping.run_id !== thread.run_id) {
-    const after = await readCauseScope(deps, tx, stepping);
+    const after = await readCauseScope(deps, tx, collectThreadSubjects(stepping));
 
     if (after === 'revoked' || after === 'none') {
       return { kind: 'over', end: after === 'revoked' ? 'revoked' : 'ended' };
     }
   }
 
+  const resolved = await resolveStepCapability(deps, tx, stepping);
+
+  if (resolved.kind !== 'ready') {
+    return { kind: 'over', end: resolved.kind === 'held' ? 'unbound' : 'revoked' };
+  }
+
+  const capability = resolved.capability;
+
+  // The capability adds the actor's lifetime to the cause, and its signal may never hear of a stop
+  // that came before it was made. So its whole cause is read before anything runs.
+  const granted = await readCauseScope(deps, tx, capability.cause);
+
+  if (granted === 'revoked') {
+    return { kind: 'over', end: 'revoked' };
+  }
+
+  if (granted === 'none' && stepping.is_interrupted === 0) {
+    return { kind: 'over', end: 'held' };
+  }
+
   await writeStepWoken(tx, stepping);
 
-  return { kind: 'open', thread: stepping };
+  return { kind: 'open', thread: stepping, capability };
 }
 
 // What may start a step of the thread, or revoked once its cause was stopped.
 async function readCauseScope(
   deps: StepDeps,
   tx: WriteTx<ThreadsScope>,
-  thread: ThreadRow,
+  cause: readonly SubjectRef[],
 ): Promise<StepScope | 'revoked'> {
-  const state = await tx.readCauseState(collectThreadSubjects(thread));
+  const state = await tx.readCauseState(cause);
 
   if (state.stopped !== null) {
     return 'revoked';
@@ -464,6 +482,12 @@ async function readIsOnlyTidying(tx: WriteTx<ThreadsScope>, thread: ThreadRow): 
   ];
 
   return wokenBy.length > 0 && wokenBy.every((type) => type === 'threads.runStopped');
+}
+
+function pickRun(thread: ThreadRow): SubjectRef | null {
+  return thread.run_type === null || thread.run_id === null
+    ? null
+    : { type: thread.run_type, id: thread.run_id };
 }
 
 function readReaches(deps: StepDeps, ctx: WorkerContext<ThreadsScope>): Promise<readonly Reach[]> {

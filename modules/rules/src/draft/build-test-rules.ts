@@ -11,6 +11,7 @@ import { pickRuling } from '../match/pick-ruling.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { pickAlwaysAsk } from '../policy/pick-always-ask.ts';
 import { pickUnaskedRuling } from '../policy/pick-unasked-ruling.ts';
+import { readCeilingID } from '../policy/read-ceiling-id.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readContacts } from '../policy/read-contacts.ts';
 import { readPlaces } from '../policy/read-places.ts';
@@ -33,6 +34,7 @@ export interface TestRulesDeps {
   readonly readUseNames: WiredReadPort<[], UseNames>;
   readonly readNames: (wired: WiredRead) => InstalledNames;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
+  readonly readCeiling?: WiredReadPort<[actorID: string], string | null>;
 }
 
 type TestInput = z.output<typeof testInputSchema>;
@@ -112,6 +114,7 @@ export function buildTestRules(
 
       const condition = toConditionInput(action);
 
+      const ceilingID = await readCeilingID(deps.readCeiling, tx.wired, action.actorID);
       const zone = await readWordsZone(deps.readZone, tx.wired);
       const useNames = await deps.readUseNames(tx.wired);
 
@@ -119,7 +122,7 @@ export function buildTestRules(
         const ruled = pickUnaskedRuling(
           consent,
           action,
-          pickRuling(inForce, action, () => ({ condition })),
+          pickRuling(inForce, action, () => ({ condition }), ceilingID),
         );
 
         const always =

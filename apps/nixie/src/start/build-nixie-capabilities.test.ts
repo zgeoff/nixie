@@ -74,6 +74,7 @@ test.each([true, false])(
     });
 
     const shared = [
+      'agents_list',
       'devices_issue_code',
       'files_list',
       'health_read',

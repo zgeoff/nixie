@@ -188,6 +188,7 @@ export type GrantCapability = (
 ) => UntypedCapability;
 
 export interface GrantOptions {
+  readonly onlyOperations?: readonly string[];
   readonly onlyUses?: readonly UseLimit[];
 
   // The stretch of work, which the cause names too.

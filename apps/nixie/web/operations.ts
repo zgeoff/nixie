@@ -96,6 +96,424 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Chooses which agent works in a new thread when you leave the agent out.
+    // effects: agents.choose-default
+    readonly 'agents.choose-default': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-accounts';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'unknown-skills';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-places';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'keeps-default';
+          }
+        | {
+            readonly kind: 'unavailable';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Creates an agent with the source agent's settings and returns its new agentID. Use it to try a variant of an existing agent. To start with your own settings, use agents_create. The new identity has its own rules and actions.
+    // effects: agents.clone
+    readonly 'agents.clone': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly name: string;
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly version: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-accounts';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'unknown-skills';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-places';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'keeps-default';
+          }
+        | {
+            readonly kind: 'unavailable';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. For changes to an existing agent, use agents_edit. Ask only for tools you have and the new agent needs.
+    // effects: agents.create
+    readonly 'agents.create': {
+      readonly input: {
+        readonly name: string;
+        readonly persona?: string;
+        readonly instructions?: string;
+        readonly model?: string;
+        readonly memory?: boolean;
+        readonly tools?: readonly string[];
+        readonly accounts?: readonly string[];
+        readonly skills?: readonly string[];
+        readonly places?: readonly string[];
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly version: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-accounts';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'unknown-skills';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-places';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'keeps-default';
+          }
+        | {
+            readonly kind: 'unavailable';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Changes an agent's settings and returns the new settings version. Use it to adjust the settings of an existing agent. For persona or instructions, use instructions_edit. Leaving a field out keeps its setting. Turning shared memory off removes tools that require it.
+    // effects: agents.edit
+    readonly 'agents.edit': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+        readonly name?: string;
+        readonly model?: string | null;
+        readonly memory?: boolean;
+        readonly accounts?: readonly string[];
+        readonly skills?: readonly string[];
+        readonly places?: readonly string[];
+        readonly tools?: readonly string[];
+      };
+      readonly output: {
+        readonly version: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-accounts';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'unknown-skills';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-places';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'keeps-default';
+          }
+        | {
+            readonly kind: 'unavailable';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
+    // Lists the agents you can address, with their agentID and name. Use it to find the agent for a thread or a settings change. isOriginal marks the first agent.
+    // effects: agents.list
+    readonly 'agents.list': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly agents: readonly {
+          // field: id of agents.agent
+          readonly agentID: string;
+          readonly name: string | null;
+          readonly state: 'active' | 'retired' | 'held';
+          readonly isOriginal: boolean;
+          readonly model?: string | null;
+          readonly memory?: boolean;
+          readonly tools?: readonly string[];
+          readonly accounts?: readonly string[];
+          readonly skills?: readonly string[];
+          readonly places?: readonly string[];
+          readonly pendingApprovals?: readonly {
+            readonly operation: string;
+            readonly shortID: string;
+          }[];
+        }[];
+        readonly defaultAgentID: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Retires an agent and returns its agentID. Use it when an agent should stop working permanently. Its open actions stop and its name stays on what it did.
+    // effects: agents.retire
+    readonly 'agents.retire': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly output: {
+        // field: id of agents.agent
+        readonly agentID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'only-owner';
+          }
+        | {
+            readonly kind: 'unknown-accounts';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'unknown-skills';
+            readonly unknown: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'invalid-places';
+            readonly sentence: string;
+          }
+        | {
+            readonly kind: 'unknown-requester';
+          }
+        | {
+            readonly kind: 'name-taken';
+          }
+        | {
+            readonly kind: 'unknown-tools';
+            readonly tools: readonly string[];
+            readonly available: readonly string[];
+          }
+        | {
+            readonly kind: 'beyond-your-access';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'no-shared-memory';
+          }
+        | {
+            readonly kind: 'needs-shared-memory';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'retired';
+          }
+        | {
+            readonly kind: 'unreadable';
+          }
+        | {
+            readonly kind: 'keeps-default';
+          }
+        | {
+            readonly kind: 'unavailable';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly current: number;
+          }
+        | {
+            readonly kind: 'unchanged';
+          };
+    };
+
     // Answers a ring, and this tab then carries the call.
     // effects: calls.answer
     readonly 'calls.answer': {
@@ -2035,14 +2453,15 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists everyone nixie acts for, each with its actor ID, its role and its label, ordered by role. Use it to name who asked for an action or proposal that gives you an actor ID.
+    // Lists everyone nixie acts for, ordered by role, then each actor added later, retired ones included. Each has its actor ID and label, with a role for the first kind and a state for the second. Use it to name who asked for an action or proposal that gives you an actor ID.
     // effects: kernel.actors
     readonly 'kernel.actors': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: readonly {
         readonly id: string;
-        readonly role: string;
         readonly label: string;
+        readonly role?: string;
+        readonly state?: 'active' | 'retired';
       }[];
       readonly refusal: never;
     };

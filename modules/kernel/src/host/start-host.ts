@@ -1,6 +1,7 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
+import { createActorDirectory } from '../actors/create-actor-directory.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { portsKey } from '../feature-kit/ports-key.ts';
@@ -239,7 +240,18 @@ async function runStart<
     ),
   );
 
+  const directory = createActorDirectory(
+    store.installation.actors.values(),
+    plan.findActor,
+    plan.listActors,
+    plan.managedActorID,
+  );
+
   const opened = openKernel({
+    findLifetime: directory.findLifetime,
+    isActorBound: directory.isBound,
+    isActorRetired: directory.isRetired,
+    listAddedActors: directory.listAdded,
     store: gate.store,
     log: store.log,
     writeLine: plan.log,
@@ -405,6 +417,7 @@ async function runStart<
     workers: setup ? 'manual' : options.workers,
     scrubber,
     actors: store.installation.actors,
+    directory,
     sends: setup ? 'held' : (options.sends ?? 'running'),
     gate,
   });

@@ -12,7 +12,8 @@ export function makeAskerRead(
     }
 
     const threadID = findAskingThread(tx.action.cause);
-    const listed = threadID === null ? null : await options.readListed(tx.wired, threadID);
+
+    const listed = await options.readListed(tx.wired, threadID, tx.action.actor.id);
 
     return { isYou: false, listed };
   };

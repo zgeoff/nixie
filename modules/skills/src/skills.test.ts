@@ -14,6 +14,10 @@ async function setupTest() {
     const skilling = skills({
       isOwner: (actor) => actor.id === given.owner.id,
       readListed: (_wired, threadID) => {
+        if (threadID === null) {
+          return Promise.resolve(null);
+        }
+
         const listed = lists.has(threadID) ? (lists.get(threadID) ?? null) : 'all';
 
         return Promise.resolve(listed);

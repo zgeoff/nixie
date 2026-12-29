@@ -146,7 +146,7 @@ export interface SkillsOptions {
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
 
   // Which skills a thread has.
-  readonly readListed: WiredReadPort<[threadID: string], ThreadSkills>;
+  readonly readListed: WiredReadPort<[threadID: string | null, actorID?: string], ThreadSkills>;
 
   // The skills that features bring. Left out, none does.
   readonly included?: readonly SkillToInclude[];
@@ -155,6 +155,7 @@ export interface SkillsOptions {
 // What the model loop asks the catalog, and the blocks it gives back.
 export interface CatalogQuery {
   readonly threadID: string;
+  readonly actorID?: string | undefined;
 
   // The context window in tokens of the model the next request goes to. The catalog gets 2% of it.
   readonly contextWindow: number;
@@ -177,6 +178,7 @@ export interface CatalogBlock {
 // What the model loop asks the gate before a call runs, and the decision it gets back.
 export interface GateQuery {
   readonly threadID: string;
+  readonly actorID?: string | undefined;
 
   // the use as the model wrote it: a tool's name, or a function in a script
   readonly name: string;
