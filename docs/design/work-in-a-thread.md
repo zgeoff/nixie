@@ -197,9 +197,9 @@ interface ScheduledThread {
 
 - Open a thread as `threads.create` does, with the stored message as its first message and the
   stored agent taking part. Start that agent's turn there.
-- Apply a reminder's recurrence, time zone and
-  [lateness rules](../architecture/assistant/times.md#late-times) first, to find which due times
-  come and which pass. When several times were missed, the newest one comes or passes for them all.
+- Apply a reminder's recurrence, time zone and [lateness rules](../architecture/assistant/times.md)
+  first, to find which due times come and which pass. When several times were missed, the newest one
+  comes or passes for them all.
 - Open one thread for each due time that comes. Store the thread, its message and the timer's
   progress in one transaction, under a key made from the schedule and its due time. A retry or a
   restart then opens nothing twice.
@@ -324,8 +324,8 @@ These defaults are also proposed. Find the open choices in the
 - **An agent can ask twice for the same thing.** This can happen when a reminder or a scheduled
   thread comes due while last week's request still waits. You see both cards, and can decline one.
 - **Two scheduled threads can overlap.** Today a repeating task
-  [never works beside itself](../architecture/assistant/times.md#late-times). As proposed, the next
-  scheduled thread opens on time even if the last one still works, including after an upgrade.
+  [never works beside itself](../architecture/assistant/times.md). As proposed, the next scheduled
+  thread opens on time even if the last one still works, including after an upgrade.
 
 Two agents can also book the same thing twice, because each booking has its own key. That can't
 always be undone, so keep the [proposed approval for each booking](work-in-a-thread/multiplayer.md)
