@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.196.0](https://github.com/zgeoff/nixie/compare/v0.195.3...v0.196.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* re-save search keys for paths ending in a slash ([#2908](https://github.com/zgeoff/nixie/issues/2908))
+
+### Features
+
+* show questions, reminders and messages in phone notices ([#2918](https://github.com/zgeoff/nixie/issues/2918)) ([c70ebe1](https://github.com/zgeoff/nixie/commit/c70ebe1abb32fe4309421bc38a697868b44d6c5d))
+
+
+### Bug Fixes
+
+* **agent:** run tool calls while summarizing conversations ([#2920](https://github.com/zgeoff/nixie/issues/2920)) ([5440787](https://github.com/zgeoff/nixie/commit/54407875f867aac4dc79597d9868685d6c72e8bd))
+* correct memory paging and verification checks ([#2921](https://github.com/zgeoff/nixie/issues/2921)) ([0676627](https://github.com/zgeoff/nixie/commit/0676627ae41e1173ac9c947be67d1d5ecfde166a))
+* re-save search keys for paths ending in a slash ([#2908](https://github.com/zgeoff/nixie/issues/2908)) ([25a84c9](https://github.com/zgeoff/nixie/commit/25a84c92b681145b81527f3435d9fc4606f6b19f))
+
 ## [0.195.3](https://github.com/zgeoff/nixie/compare/v0.195.2...v0.195.3) (2026-12-29)
 
 
