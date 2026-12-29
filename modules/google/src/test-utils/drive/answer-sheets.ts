@@ -105,14 +105,11 @@ function writeValues(sheets: StandInSheets, request: StandInRequest, appendRange
 
     const before = updated[range.title] ?? [];
     const rows = before.map((row) => [...row]);
-
-    const firstRow =
-      appendRange === null ? range.firstRow : Math.max(range.firstRow, before.length);
-
+    const start = appendRange === null ? range : pickAppendStart(before, range);
+    const firstRow = start.firstRow;
+    const firstColumn = start.firstColumn;
     const lastRow = firstRow + change.values.length - 1;
-
-    const lastColumn =
-      range.firstColumn + Math.max(1, ...change.values.map((row) => row.length)) - 1;
+    const lastColumn = firstColumn + Math.max(1, ...change.values.map((row) => row.length)) - 1;
 
     if (
       appendRange === null &&
@@ -122,6 +119,10 @@ function writeValues(sheets: StandInSheets, request: StandInRequest, appendRange
       return null;
     }
 
+    if (appendRange !== null) {
+      rows.splice(firstRow, 0, ...change.values.map(() => []));
+    }
+
     for (const [offset, valuesInRow] of change.values.entries()) {
       const rowIndex = firstRow + offset;
 
@@ -129,12 +130,12 @@ function writeValues(sheets: StandInSheets, request: StandInRequest, appendRange
         rows.push([]);
       }
 
-      rows[rowIndex] = replaceCells(rows[rowIndex] ?? [], range.firstColumn, valuesInRow);
+      rows[rowIndex] = replaceCells(rows[rowIndex] ?? [], firstColumn, valuesInRow);
     }
 
     updated[range.title] = rows;
 
-    const updatedRange = `'${range.title.replaceAll("'", "''")}'!${columnName(range.firstColumn)}${firstRow + 1}:${columnName(lastColumn)}${lastRow + 1}`;
+    const updatedRange = `'${range.title.replaceAll("'", "''")}'!${columnName(firstColumn)}${firstRow + 1}:${columnName(lastColumn)}${lastRow + 1}`;
 
     responses.push({
       updatedRange,
@@ -143,7 +144,7 @@ function writeValues(sheets: StandInSheets, request: StandInRequest, appendRange
         majorDimension: 'ROWS',
         values: rows
           .slice(firstRow, lastRow + 1)
-          .map((row) => row.slice(range.firstColumn, lastColumn + 1)),
+          .map((row) => row.slice(firstColumn, lastColumn + 1)),
       },
     });
   }
@@ -180,6 +181,55 @@ function readChanges(request: StandInRequest, appendRange: string | null) {
     request.query.get('includeValuesInResponse') === 'true'
     ? [{ range: appendRange, values: parsed.data.values }]
     : null;
+}
+
+function pickAppendStart(
+  rows: readonly (readonly StandInCell[])[],
+  range: NonNullable<ReturnType<typeof pickSheetRange>>,
+) {
+  const tables: { firstRow: number; firstColumn: number; lastRow: number; lastColumn: number }[] =
+    [];
+
+  for (const [rowIndex, row] of rows.entries()) {
+    const firstColumn = row.findIndex((value) => hasCell(value));
+
+    if (firstColumn === -1) {
+      continue;
+    }
+
+    const lastColumn = row.findLastIndex((value) => hasCell(value));
+    const previous = tables.at(-1);
+
+    const joinsPrevious =
+      previous !== undefined &&
+      previous.lastRow + 1 === rowIndex &&
+      firstColumn <= previous.lastColumn &&
+      lastColumn >= previous.firstColumn;
+
+    if (joinsPrevious) {
+      previous.lastRow = rowIndex;
+      previous.firstColumn = Math.min(previous.firstColumn, firstColumn);
+      previous.lastColumn = Math.max(previous.lastColumn, lastColumn);
+    } else {
+      tables.push({ firstRow: rowIndex, firstColumn, lastRow: rowIndex, lastColumn });
+    }
+  }
+
+  const table = tables.findLast(
+    (candidate) =>
+      candidate.lastRow >= range.firstRow &&
+      candidate.lastColumn >= range.firstColumn &&
+      candidate.firstRow <= (range.lastRow ?? Infinity) &&
+      candidate.firstColumn <= (range.lastColumn ?? Infinity),
+  );
+
+  return table === undefined
+    ? { firstRow: range.firstRow, firstColumn: range.firstColumn }
+    : { firstRow: table.lastRow + 1, firstColumn: table.firstColumn };
+}
+
+function hasCell(value: StandInCell): boolean {
+  return value !== '' && value !== null;
 }
 
 function replaceCells(row: StandInCell[], firstColumn: number, cells: readonly StandInCell[]) {

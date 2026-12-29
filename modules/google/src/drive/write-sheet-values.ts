@@ -12,7 +12,7 @@ interface SheetWrite {
   readonly append?: boolean | undefined;
 }
 
-const update = z.object({ updatedData: sheetValues });
+const update = z.object({ updatedRange: z.string(), updatedData: sheetValues });
 const batch = z.object({ responses: z.tuple([update]) }).transform((reply) => reply.responses[0]);
 const added = z.object({ updates: update }).transform((reply) => reply.updates);
 
@@ -51,5 +51,73 @@ export async function writeSheetValues(line: Pick<GoogleLine, 'ask'>, plan: Shee
     throw new Error('Google did not return the cells from the write.');
   }
 
-  return written.data.updatedData;
+  return pickUpdatedValues(written.data);
+}
+
+function pickUpdatedValues(written: z.output<typeof update>): z.output<typeof sheetValues> {
+  const updatedRange = written.updatedRange;
+  const updatedData = written.updatedData;
+
+  if (updatedRange === updatedData.range || updatedData.values.length === 0) {
+    return { range: updatedRange, values: updatedData.values };
+  }
+
+  const applied = parseRangeBounds(updatedRange);
+  const returned = parseRangeBounds(updatedData.range);
+
+  if (
+    applied.lastRow === undefined ||
+    applied.lastColumn === undefined ||
+    applied.firstRow < returned.firstRow ||
+    applied.firstColumn < returned.firstColumn
+  ) {
+    throw new Error('Google did not return values for the range it wrote.');
+  }
+
+  const firstRow = applied.firstRow - returned.firstRow;
+  const lastRow = applied.lastRow - returned.firstRow;
+  const firstColumn = applied.firstColumn - returned.firstColumn;
+  const lastColumn = applied.lastColumn - returned.firstColumn;
+
+  return {
+    range: updatedRange,
+    values: updatedData.values
+      .slice(firstRow, lastRow + 1)
+      .map((row) => row.slice(firstColumn, lastColumn + 1)),
+  };
+}
+
+function parseRangeBounds(range: string) {
+  const cells = range.slice(range.lastIndexOf('!') + 1);
+
+  const startsAndEnds =
+    /^(?:\$?(?<startColumn>[A-Z]+))?(?:\$?(?<startRow>\d+))?(?::(?:\$?(?<endColumn>[A-Z]+))?(?:\$?(?<endRow>\d+))?)?$/iu;
+
+  const match = startsAndEnds.exec(cells);
+
+  if (match === null) {
+    return { firstRow: 0, firstColumn: 0, lastRow: undefined, lastColumn: undefined };
+  }
+
+  const [, startColumn, startRow, endColumn, endRow] = match;
+  const firstRow = startRow === undefined ? 0 : Number(startRow) - 1;
+  const firstColumn = parseColumn(startColumn) ?? 0;
+  const singleCell = !cells.includes(':') && startColumn !== undefined && startRow !== undefined;
+  const lastRow = endRow === undefined ? undefined : Number(endRow) - 1;
+
+  return {
+    firstRow,
+    firstColumn,
+    lastRow: singleCell ? firstRow : lastRow,
+    lastColumn: singleCell ? firstColumn : parseColumn(endColumn),
+  };
+}
+
+function parseColumn(letters: string | undefined): number | undefined {
+  return letters === undefined
+    ? undefined
+    : [...letters.toUpperCase()].reduce(
+        (value, letter) => value * 26 + (letter.codePointAt(0) ?? 0) - 64,
+        0,
+      ) - 1;
 }
