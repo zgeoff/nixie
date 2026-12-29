@@ -817,14 +817,18 @@ test.each([
   const speech = ctx.startSpeech();
 
   speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'calendar_list_events' } }] },
     {
       use: [
         {
-          name: 'calendar_list_events',
+          name: 'tool_call',
           input: {
-            accountID: connected.accountID,
-            from: '2027-03-02T00:00:00Z',
-            to: '2027-03-03T00:00:00Z',
+            name: 'calendar_list_events',
+            input: {
+              accountID: connected.accountID,
+              from: '2027-03-02T00:00:00Z',
+              to: '2027-03-03T00:00:00Z',
+            },
           },
         },
       ],
@@ -837,8 +841,9 @@ test.each([
   speech.hear('What is on tomorrow?');
 
   await waitFor(() => {
-    const result = speech.sessions[0]?.results[0];
+    const [search, result] = speech.sessions[0]?.results ?? [];
 
+    expect(search).toContain('calendar_list_events');
     expect(result).toContain(row.response);
     expect(result?.includes('Prune the pears')).toBe(row.accounts.length > 0);
   });

@@ -148,11 +148,6 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
     voice: 'eve',
     speaks: true,
     tools: [
-      'agents_clone',
-      'agents_create',
-      'agents_edit',
-      'agents_list',
-      'agents_retire',
       'calls_goodbye',
       'log_read',
       'memory_edit',
@@ -172,6 +167,32 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'tool_search',
       'web_fetch',
     ],
+  });
+});
+
+test('it finds and runs the agent list through deferred call tools', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'agents_list' } }] },
+    { use: [{ name: 'tool_call', input: { name: 'agents_list' } }] },
+    { say: 'I found the agent list.' },
+  );
+
+  const call = await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect(session.tools).not.toContain('agents_list');
+
+  ctx.speech.hear('Which agents are available?');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(session.results[0]).toContain('agents_list');
+    expect(session.results[1]).toContain('agentID');
+    expect(lines).toContainEqual(['assistant', 'I found the agent list.']);
   });
 });
 
