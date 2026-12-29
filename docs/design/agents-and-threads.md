@@ -42,6 +42,11 @@ You start with one agent and no preset persona. Your default agent answers a new
 pick another. When an agent opens a thread, the same agent works there unless it names another.
 Opening a thread never creates an identity.
 
+An agent can do whatever you can, in any thread and on a live call, as far as its tools and your
+rules allow. It can add or remove agents in a thread, withdraw its own waiting requests, change its
+own model in any thread, and set or cancel a reminder during a call. Only you can view stored
+passwords and keys, add or remove passkeys, and approve an agent's requests.
+
 ```mermaid
 flowchart LR
   you[You] -->|plan| trip[Trip]
@@ -58,11 +63,11 @@ to [work in ordinary threads without tasks](../decisions/0081-conversation-and-w
 
 ## Invite another agent
 
-Choose **Add agent** in Trip to bring in an agent you use elsewhere. Both agents can answer, work at
-the same time or say nothing. When you post, an agent that is still writing always stops to read
-your post first. It does the same for another agent's post until the agents reach the
-[wake limit](work-in-a-thread/multiplayer.md#when-two-agents-speak-at-once), which stops them waking
-each other without end.
+Choose **Add agent** in Trip to bring in an agent you use elsewhere, or ask Rowan to. Both agents
+can answer, work at the same time or say nothing. When you post, an agent that is still writing
+always stops to read your post first. It does the same for another agent's post until the agents
+reach the [wake limit](work-in-a-thread/multiplayer.md#when-two-agents-speak-at-once), which stops
+them waking each other without end.
 
 ```text
 Trip                                Rowan · Slate     [+ Add agent]
@@ -106,13 +111,14 @@ only from your figures. Open the review to see the corrected total of $94 and di
 
 Choose each agent's persona, instructions, preferred model and tools, and turn shared memory on or
 off. With memory off, the agent can neither read nor write shared memory. An agent has the same
-tools in every thread, and your rules apply wherever it uses them. Work from before an upgrade can
-have narrower limits. If nixie can't keep one, it
-[holds that work for you to review](work-in-a-thread/ownership.md#compatibility).
+tools in every thread, and your rules apply wherever it uses them. After an upgrade, a task becomes
+an [ordinary thread](work-in-a-thread.md#existing-installations), where its agent has those same
+tools.
 
 Clone an agent to try different instructions, then retire the clone when you're done. A clone gets a
 new identity. An agent can ask to create another agent, and your distribution can require your
-approval first. An agent gains no permission by asking another agent to act, or by being asked.
+approval first. When one agent asks another to act, nixie checks the action against your rules, as
+it would any other.
 
 ## Leave something running
 
@@ -129,6 +135,10 @@ threads show it as yours.
 Tell Rowan in Ferry fares when you want something different. You can interrupt a reply, cancel an
 action that waits for approval, cancel the reminder or cancel a scheduled thread. Each leaves the
 others alone, and threads already opened stay open.
+
+To hear about something with no set time, such as a reply to an email, ask Rowan to wait for it.
+Rowan sets a [trigger](work-in-a-thread.md#when-a-trigger-fires), and the news arrives in the thread
+where Rowan set it.
 
 [Pick up an overnight comparison](work-in-a-thread/continuity.md) by asking which boat to take.
 Rowan can look up what was said in Ferry fares from any thread.
@@ -154,13 +164,12 @@ For example, an agent might read these words about nixie.
 > Other agents may also exist in nixie. Each has its own identity and configuration.
 
 An agent reads the same explanation however its turn started. Each message shows who wrote it and
-which thread it came from, and a reminder is marked as one. None of these labels grants authority to
-act for you.
+which thread it came from, and a reminder is marked as one. An agent can act on another agent's
+message, and nixie checks what it does against your rules.
 
 With a read tool, an agent can
 [browse, find or search any ordinary thread](work-in-a-thread/continuity.md), including one where
-another agent worked. Reading about an action gives no permission to take it. An agent can inspect
-the parts of its prompt it may read and propose edits.
+another agent worked. An agent can inspect the parts of its prompt it may read and propose edits.
 
 ## Inspect a reply
 

@@ -4,7 +4,8 @@ Invite a second agent to help with a question. Both agents can start at once. Yo
 answered, inspect what each received and remove either one without losing the thread. The
 [decision to let agents join](../../decisions/0082-agents-join-a-thread.md) settles participation.
 For the initial build, [an agent's post interrupts as yours does](#when-two-agents-speak-at-once).
-The other delivery and permission defaults below are proposals for review.
+Your rules apply as they do in a thread with one agent. The other delivery defaults below are
+proposals for review.
 
 ## Shape
 
@@ -25,7 +26,7 @@ flowchart LR
 ## Contracts for review
 
 ```ts
-// Client calls. Only you change membership.
+// Client calls. An agent can add or remove an agent too, with its own tools.
 const slate = await threads.addAgent({ threadID: 'picnic', agentID: 'slate' });
 // → { threadID: 'picnic', agentID: 'slate', membershipID: 'guest', membershipVersion: 2 }
 // Optionally pass share: [quoteID] to deliver an earlier message.
@@ -61,12 +62,11 @@ await threads.removeAgent({ threadID: 'picnic', membershipID: slate.membershipID
   own reading position with its durable turn input. The [delivery rules](../work-in-a-thread.md)
   cover retries, reminders and messages from another thread.
 - Treat an agent's name or a reply to a shared post as showing whom you are addressing. Everyone in
-  the audience still receives the post and decides whether to respond. A name in text cannot grant
-  permissions.
+  the audience still receives the post and decides whether to respond.
 - Give each agent its own transcript, summary, model choice and requests in the thread. Render
-  another agent's words as an attributed message. Never give its tool results, uploads, private
-  instructions or authority to peers just because they can see its reply. Show the audience to the
-  agent. Keep separate memory access settings against the same shared memory.
+  another agent's words as an attributed message. Never give its tool results or private
+  instructions to peers just because they can see its reply. Show the audience to the agent. Keep
+  separate memory access settings against the same shared memory.
 - Remove by membership ID. Reject stale removals and attempts to remove the last participant. Show
   the agent's pending actions and its reminders for this thread in the existing action preview.
 - On removal stop the agent's turn and exclude that membership from later deliveries. Check
@@ -89,8 +89,8 @@ thread that an agent opens with `threads_create`. Your post always interrupts an
 
 - Interrupt a draft for a peer's post only when the post would wake that agent. At the wake limit,
   let the draft finish. An approval answer or a due reminder never interrupts a draft.
-- When a peer interrupts, end only the draft. Never give the peer your authority, answer an approval
-  or stop a tool. Show that peer as the one who interrupted.
+- When a peer interrupts, end only the draft. Never answer an approval or stop a tool. Show that
+  peer as the one who interrupted.
 - Do not wait for everyone before publishing. Two agents can still commit replies before either
   reads the other's. Keep both and deliver each to the other agent. Show each live draft under its
   own author. Only committed messages reach peers.
@@ -99,12 +99,14 @@ thread that an agent opens with `threads_create`. Your post always interrupts an
   thread the same way, even from the same agent or in a thread with one agent.
 - When several agents' posts arrive together, continue from the highest count. The runner uses the
   lowest today. Change that only for agents' posts.
-- Start the count again at a new human post, a due reminder or the opening message of a
-  [scheduled thread](../work-in-a-thread.md#when-a-scheduled-thread-comes-due), even when an agent's
-  post arrives with it. Keep the count through an approval answer, a tool result, a retry, an
-  internal timer and a restart.
-- At the limit, keep the message readable without waking a peer. Show the limit notice to the person
-  only. A pending tool can still finish.
+- Start the count again at a new human post, a due reminder, news from a trigger or the opening
+  message of a [scheduled thread](../work-in-a-thread.md#when-a-scheduled-thread-comes-due), even
+  when an agent's post arrives with it. Keep the count through an approval answer, a tool result, a
+  retry, an internal timer and a restart.
+- At the limit, keep the message readable without waking a peer. Show the limit notice to you, and
+  tell the sending agent [in its receipt](../work-in-a-thread.md#write-to-another-thread) that
+  nobody was woken. A pending tool can still finish.
+- Count wakes only. A turn can make any number of model requests.
 
 ## One request to book, two agents ready
 
@@ -112,20 +114,11 @@ Two agents can submit distinct actions before either sees a reply. Retrying each
 own key still permits two bookings. An announcement that one agent will act helps the conversation
 but reserves nothing.
 
-Start with the existing approval mechanism. In the standard distribution I propose requiring
-one-time approval for external commitments from a thread with several agents, such as sending an
-email, placing an order, booking a ticket or changing an external record. Apply the rule to declared
-operations and effects, including those in scripts. Keep reads concurrent and stricter refusals in
-force. Keep a pending action's approval requirement if an agent leaves.
-
-Show the acting agent, destination and action alongside other pending requests from the thread. Use
-the existing versioned approval card. Approving Rowan's booking authorizes that action only. Slate's
-separate proposal stays unsent unless you approve it too. Preserve action keys across retries and
-follow [send recovery](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) when an
-outcome is uncertain.
-
-You have to approve each booking separately, and can still approve both by mistake. Review the
-proposed rule in the [design brief](https://linear.app/zgeoff/issue/GEO-3088).
+Accept that risk, and add no check for it. Each booking follows the acting agent's rules, as it
+would in a thread with one agent. When a rule asks you first, each agent's booking has its own card,
+and approving Rowan's leaves Slate's waiting. A retry keeps its action's key, and
+[send recovery](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) still applies
+when an outcome is uncertain.
 
 ## What the experiment changed
 
@@ -139,7 +132,7 @@ already in progress finished. No moderator chose who replied.
 | All six pairs combined two private notices through public replies.                                                                               | Give agents independent tools and contexts. Sharing a message is enough to collaborate. |
 | In a four-agent discussion two participants were interrupted five times each without posting.                                                    | You chose interruption for the initial build. Watch for agents that never get to reply. |
 | In two longer four-agent trials, ten replies took 34 request starts with interruptions and 20 with drafts allowed to finish. Both hit the limit. | Measure the extra requests. Keep the wake limit even with silence guidance.             |
-| Two reservations committed before the first confirmation in a pilot. All six pairs booked once when a tool could also publish progress.          | Check authority before a real send even when agents coordinate well.                    |
+| Two reservations committed before the first confirmation in a pilot. All six pairs booked once when a tool could also publish progress.          | Expect a duplicate now and then, even when agents coordinate well.                      |
 
 With extra guidance to stay silent when there was nothing to add, two of four further group
 discussions ended naturally. The other two reached the host limit.
@@ -165,19 +158,21 @@ nor reliable prevention of duplicates.
    old events and expect no delivery to a new participant. Set a reminder in the thread for an agent
    that joined late. Expect one delivery to that agent alone, and none of the earlier posts in its
    context unless you shared them.
-4. Race two bookings from one post, including a nested script and a restart after dispatch. Approve
-   one card only. Expect one authorized send, even after replay. Verify that two independent lookups
-   can still run in parallel. Never count polite model behaviour as enforcement.
+4. Race two bookings from one post under a rule that asks, including a nested script and a restart
+   after dispatch. Approve one card only, and expect only that booking, once, even after replay.
+   Repeat under a rule that allows bookings. Expect both, once each and with no card. Verify that
+   two independent lookups can still run in parallel.
 
 ## Accepted risks
 
+- **Two agents can book the same thing twice.** You see both bookings in the thread. Cancel one if
+  you can. Some bookings can't be undone.
 - **Peers can interrupt an agent several times before it replies.** Each new turn costs another
-  model request. The wake limit bounds how long a chain of replies runs. It sets no limit on
-  interruptions or requests. You can [find the interrupted turns](prompts.md#inspect-the-input) and
-  write again to start a new chain.
+  model request. The wake limit bounds the whole chain, interruptions included. It doesn't count
+  model requests. You can [find the interrupted turns](prompts.md#inspect-the-input) and write again
+  to start a new chain.
 
 ## Builder decides
 
 Choose internal indexes, worker scheduling and how to group visibly pending drafts. Keep the
-[participation defaults and external action policy](https://linear.app/zgeoff/issue/GEO-3088) for
-review.
+[participation defaults](https://linear.app/zgeoff/issue/GEO-3088) for review.

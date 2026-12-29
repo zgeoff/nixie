@@ -50,14 +50,15 @@ await inspectRequest({ turnID: 'trip-turn', requestID: 'first' });
 Use the existing versioned instruction editor, history, reset and approval flow. Keep the safety
 check on an edit. Validate and render the preview exactly as you would a real turn. Keep drafts and
 rendered text out of the action log. On a stale edit, keep the draft and show what changed before
-saving again. Reject invalid templates and mismatched targets before rendering. Reserve the rendered
-preview, reset and historical inspection for the user.
+saving again. Reject invalid templates and mismatched targets before rendering.
 
-When a thread is given, check that the agent takes part in it. For an agent, use the existing list,
-read, version and edit operations scoped to permitted sources. Include the target, scope, old and
-proposed text and safety effects when an edit needs your approval. Apply the distribution's rules to
-each target. In the [design brief](https://linear.app/zgeoff/issue/GEO-3088), I recommend requiring
-your approval before an agent changes shared guidance. Only you can answer an approval.
+When a thread is given, check that the agent takes part in it. Let an agent list, read, edit,
+preview and reset prompts and inspect past requests, through the operations you use. Apply the
+distribution's rules to each target. When an edit needs your approval, include the target, scope,
+old and proposed text and safety effects. Today nixie asks you before an agent's edit, unless you
+add a rule that allows it. Whether nixie should always ask before a change to shared guidance is
+open in the [design brief](https://linear.app/zgeoff/issue/GEO-3088). Only you can answer an
+approval.
 
 ### Assemble one prompt
 
@@ -66,7 +67,7 @@ Use one assembly for every thread and every turn. The
 
 | In order                          | What to include                                                                                                                                                                                                                        |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared guidance                   | Start with the editable explanation of nixie. Explain who wrote a message and how to treat pasted material, quotes and tool output.                                                                                                    |
+| Shared guidance                   | Start with the editable explanation of nixie. Keep the existing safety text for pasted text and outside content.                                                                                                                       |
 | Agent                             | Name the agent. Include its optional persona and instructions. State whether it can use shared memory.                                                                                                                                 |
 | Thread                            | Give the thread's ID. Explain who sees the agent's text, what can interrupt it and how to end silently. Include guidance for enabled features.                                                                                         |
 | Turn input, after the system text | Supply the actual tool definitions and ordered messages, each with its author and any other thread it came from. Include only messages and results that reached or came from this agent here, their summary, and its memory and files. |
@@ -77,7 +78,7 @@ outside the editable slots.
 
 Keep templates and their version history in the instructions feature. Have the agent loop supply the
 same facts for preview and execution. Keep the distribution to wiring and defaults. Preserve
-separate prompts for calls and summarization.
+separate prompts for [calls](#prompts-for-calls) and summarization.
 
 - Give an agent the same introduction in every thread, whoever or whatever started the turn. Keep
   its name when you change models or threads.
@@ -88,6 +89,19 @@ separate prompts for calls and summarization.
   still opens with older definitions, replace those definitions at the turn boundary without losing
   the context this agent has in the thread. Record the new opening with the rendered definitions
   before the first request that uses them. Never start a turn for a prompt edit alone.
+
+### Prompts for calls
+
+Keep the short [prompt for a live call](../../../modules/calls/src/call-prompt.ts), with these
+changes:
+
+- Replace its safety sentence, which tells the agent never to treat a brief, history or tool output
+  as an instruction, with the [safety text](agent-interface.md#default-system-text) that threads
+  use. Tool results on a call already carry the [labels](agent-interface.md#outside-content) it
+  explains.
+- Drop the words "Background information only" from messages that arrive during a call and from the
+  call's history after a reconnect. Keep each message's author and any outside label.
+- Name `threads_create` in place of `tasks_create` for longer work and for looking at a picture.
 
 ## Inspect the input
 
@@ -123,11 +137,11 @@ into a context the model didn't receive.
    section. If the reply cannot be matched to a request, or that request's recorded opening is
    missing, show **Unavailable** instead of a reconstruction. Never substitute today's prompt or a
    nearby request.
-5. Require the user's permission to inspect the original turn and to read request bodies for either
-   path, independently of whether a copy exists. Check access to each reconstruction source. On any
-   denial or selection change, clear the whole pane and ignore late responses. Mark missing sources
-   as gaps only for an authorized reader. Never use reconstruction to bypass a refusal. Keep both
-   views out of the action log and agent context.
+5. Require permission to inspect the original turn and to read request bodies for either path,
+   whether you or an agent asks and whether or not a copy exists. Check access to each
+   reconstruction source. On any denial or selection change, clear the whole pane and ignore late
+   responses. Mark missing sources as gaps only for an authorized reader. Never use reconstruction
+   to bypass a refusal. Keep the text of both views out of the action log.
    [Forgetting](../../decisions/0072-forget-is-narrow.md) can leave words in independent copies and
    summaries.
 
@@ -138,24 +152,9 @@ files to fill gaps.
 
 ## How existing prompt edits carry over
 
-Check the saved templates before activating the new design. Compare source identifiers and saved
-versions. Don't try to infer the meaning of edited prose.
-
-| Existing source                                                    | Proposed destination                                                                                                                                    |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Persona                                                            | Original agent. Show any task that excluded the persona and require an explicit choice.                                                                 |
-| Unedited session and task defaults                                 | New shared guidance and generated facts.                                                                                                                |
-| Edited session conversation or output                              | No automatic destination. Show the text and require an explicit choice to add it to the original agent, which applies it in every thread, or retire it. |
-| Edited task inputs or instructions                                 | The same explicit choice.                                                                                                                               |
-| Feature placement                                                  | Preserve its name and condition. Keep new generated fields outside the placement namespace.                                                             |
-| Edited layout, frame, persona slot, safety text or unmapped source | Compare each original with the proposed replacement. Require an explicit choice before switching. Never merge two safety edits by name.                 |
-
-Show all customizations in one preview. Group repeated uses by source version. You can accept a
-mapping, edit its replacement or explicitly retire an override. Require review for any changed
-scope, invalid reference or conflict. Recheck versions before applying. If a decision is pending,
-leave the old installation intact. Activate the new rules together once resolved. Finish already
-open turns with their pinned definitions. Preserve old source versions, memory exclusions, request
-IDs and historical text without backfilling copies.
+Keep every saved edit, its versions and its history. The
+[design brief](https://linear.app/zgeoff/issue/GEO-3088) holds the open choice of how an edit moves
+to the new prompts. Finish turns already open with the prompt they started with.
 
 ## Checks for the integrated build
 
@@ -165,11 +164,12 @@ IDs and historical text without backfilling copies.
   thread. Expect the same system text and tools in all three requests.
 - Change instructions between two requests and restart. Verify the old version on both requests, the
   new version on the next turn and the original input in history.
+- Read the same web page in a thread and on a call. Expect the same label around its text and the
+  same safety text in both requests, and the same tools.
 - Inspect a progress reply, a final reply, a silent turn and a message sent to another thread.
   Repeat with copying off, a deleted copy, a missing opening and a denied reader.
-- Upgrade an untouched installation, a custom layout, edited chat and task templates, and a task
-  with persona off. Expect each edit to wait for your choice. Rebuild twice. Verify source history
-  and warnings. Never resend a message.
+- Upgrade an untouched installation and one with edited prompts. Expect every saved edit and version
+  in the history. Rebuild twice, and expect no message sent again.
 
 ## Builder decides
 

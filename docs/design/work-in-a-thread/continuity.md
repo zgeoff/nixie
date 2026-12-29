@@ -54,7 +54,8 @@ await nixie.threads.send({ threadID: 'trip', message: 'Morning boat. $42 with th
 // → { threadID: 'trip', messageID: 'fare-note' }
 ```
 
-- Return from both calls once the message is saved. Neither waits for an answer.
+- Return from both calls once the message is saved. Neither waits for an answer. At the wake limit,
+  say in the receipt that the message woke nobody.
 - Show the new thread's agent who wrote the first message and which thread it came from, so it knows
   where to write back.
 - Deliver a sent message as an [ordinary message](../work-in-a-thread.md) to everyone in the
@@ -71,7 +72,8 @@ successful. Send no extra text and make no extra model request to demand a reply
 
 - Keep your message, earlier replies and tool results in the agent's context.
 - Leave pending approvals and messages already sent as they are.
-- Treat a failed, interrupted or empty provider response as a failure, and show its usual notice.
+- Treat a failed, interrupted or empty provider response as a failure, and show its usual notice. An
+  agent that reads the thread sees the failed turn and its reason. The failure wakes nobody.
 - Record the silent finish for inspection. Leave no empty bubble or typing indicator in the
   conversation, and tell no other agent.
 
@@ -80,7 +82,8 @@ successful. Send no extra text and make no extra model request to demand a reply
 ```ts
 // Browse with threads.list({}), or find a thread by its subject.
 await nixie.threads.find({ query: 'ferry fares' });
-// → { items: [{ threadID: 'fares', subject: 'Ferry fares', messageID: 'r1' }], next: null }
+// → { items: [{ threadID: 'fares', subject: 'Ferry fares', messageID: 'r1',
+//       participants: [{ membershipID: 'host', agentID: 'usual' }] }], next: null }
 
 await nixie.threads.read({ threadID: 'fares', messageID: 'r1' });
 // → { messageID: 'r1', author: { kind: 'agent', agentID: 'usual' }, originThreadID: null,
@@ -94,8 +97,9 @@ await nixie.log.read({ query: 'bike' });
 ```
 
 - Let an agent with a read tool look up [any ordinary thread](ownership.md#reading-a-conversation).
-  Leave out what only you can see before counting, ranking or paging. Return the newest first when
-  browsing.
+  Return the newest first when browsing.
+- Let the agent [open by ID](ownership.md#opening-a-file) a file you sent or it made, from any
+  thread.
 - Read the exact message named. Say when a message is unavailable.
 - Put no list of recent work in the agent's input. It has its own history, the messages sent to it
   and lookup.

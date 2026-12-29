@@ -1,10 +1,10 @@
 # How messages and reminders reach a thread
 
-An agent works by taking turns in ordinary threads. A turn starts when a message, a reminder or the
-result of an earlier action arrives. The agent can reply, use its tools, write to another thread,
-set a reminder, schedule a new thread or end silently. Nixie keeps one continuing context for each
-agent in each thread, so the agent that asked for approval on Friday is still there to answer you on
-Monday.
+An agent works by taking turns in ordinary threads. A turn starts when a message, a reminder, news
+the agent set a trigger for, or the result of an earlier action arrives. The agent can reply, use
+its tools, write to another thread, set a reminder, schedule a new thread or end silently. Nixie
+keeps one continuing context for each agent in each thread, so the agent that asked for approval on
+Friday is still there to answer you on Monday.
 
 ## Decisions
 
@@ -14,6 +14,12 @@ Monday.
 - A reminder brings a note to an existing thread. To start in a fresh thread each time, schedule the
   thread with its opening message.
 - One agent can work in many threads and use a different model in each.
+- The rules are the same however many agents are in a thread.
+- An agent can do [whatever you can](agents-and-threads.md#who-does-the-work), in any thread and on
+  a live call, as far as its tools and your rules allow.
+- A turn can make any number of model requests. The wake limit caps how many times in a row agents
+  can wake each other, and doesn't count the requests in a turn.
+- Old tasks become ordinary threads, with their agent's normal tools and accounts.
 - Agents share nixie's memory when you turn it on for them.
 
 ## Shape
@@ -22,6 +28,7 @@ Monday.
 flowchart LR
   message[Message from you or an agent] --> history[Thread history]
   reminder[Due reminder] --> history
+  trigger[News from a trigger] --> rowan
   history --> rowan[Rowan's inbox]
   history -->|messages only| slate[Slate's inbox]
   rowan --> turn[Rowan's turn]
@@ -32,8 +39,8 @@ flowchart LR
   action -->|result, even after a late approval| rowan
 ```
 
-A due reminder goes to one agent's inbox. Slate has turns and actions as Rowan does, and the diagram
-leaves them out.
+A due reminder goes to one agent's inbox, and so does news from a trigger. Slate has turns and
+actions as Rowan does, and the diagram leaves them out.
 
 ## Walkthrough
 
@@ -91,6 +98,7 @@ await nixie.threads.schedule({
 // Rowan, in Ferry fares. The call returns once the message is stored, and waits for no reply.
 await nixie.threads.send({ threadID: 'trip', message: 'Morning boat. $42 with the bike.' });
 // → { threadID: 'trip', messageID: 'm7' }
+// At the wake limit, the receipt also says that nobody was woken.
 
 // You, from the client, on any day.
 await threads.send({
@@ -122,6 +130,7 @@ interface Message {
     | { readonly kind: 'agent'; readonly agentID: string }
     | { readonly kind: 'reminder'; readonly reminderID: string };
   readonly text: string; // For a reminder, today's wording: name, note, set time and any lateness.
+  readonly fileIDs?: readonly string[]; // The files sent with it, as a message keeps them today.
   readonly originThreadID: string | null; // The thread the author wrote from, if another one.
   readonly scheduleID: string | null; // On the opening message of a scheduled thread.
   readonly replyTo: string | null;
@@ -159,7 +168,8 @@ interface ScheduledThread {
 - An agent's own reply joins its history and never wakes that agent.
 - Any turn can end silently. Record the silence as a successful turn, send nothing and ask for
   nothing more.
-- Record the author and origin from the authenticated caller. Neither grants authority.
+- Record the author and origin from the authenticated caller. An agent can act on what another agent
+  asks, in this thread or from another one, and each action goes through your rules.
 
 ### Write to another thread
 
@@ -168,8 +178,8 @@ interface ScheduledThread {
 - Deliver to everyone taking part when the message commits, including the same agent's context
   there. Treat it as another agent's post, and count it toward the wake limit. Count the first
   message of a thread that an agent opens with `threads_create` too.
-- Return a receipt that the message is stored. At the wake limit, wake nobody and show the notice to
-  you only.
+- Return a receipt that the message is stored. At the wake limit, wake nobody, show you the notice
+  and say in the receipt that nobody was woken. Do the same for `threads_create`.
 - Show the author and a link to the origin thread, so a recipient knows where to answer.
 - Never post an agent's reply, result or status in another thread for it. Never wake the agent that
   opened a thread because a turn there ended.
@@ -184,7 +194,8 @@ interface ScheduledThread {
 - Show the note in the thread as a reminder. Never show it as your words, to you or to a model.
 - Refuse to set a reminder without a `threadID`, or for a thread where the agent doesn't take part.
   If the agent has left or the thread is gone by the time the note is due, hold the reminder and
-  tell you why. Never add the agent to the thread or choose another one.
+  tell you why. Give agents the same reason in `reminders_list`. Never add the agent to the thread
+  or choose another one.
 - Retry a delivery that fails. Never retry because the agent's work looks unfinished: nixie knows
   only that it delivered the note.
 - Deliver the next note on time, even if an action from the last one still waits.
@@ -192,6 +203,15 @@ interface ScheduledThread {
   and their pending actions alone.
 - Keep today's recurrence, time zones, lateness, edit, skip and snooze behaviour. Editing the name,
   note or time keeps the destination.
+
+### When a trigger fires
+
+- Keep today's `triggers_set`, `triggers_list` and `triggers_stop`. Stopping a trigger ends its
+  future news.
+- Wake the agent that set the trigger, in the thread where it set it. An email or a text can fire
+  one. When you set a trigger from the client, name the thread in `threadID`, as today.
+- Deliver the news as today, marked as content from outside. It has no author in the thread's
+  messages, and other agents there don't receive it.
 
 ### When a scheduled thread comes due
 
@@ -211,8 +231,8 @@ interface ScheduledThread {
   [as proposed below](#designers-calls-and-assumptions).
 - Start the wake count again, as a due reminder does.
 - Open the next thread on time, even if work in the last one still waits.
-- Let you list, edit and cancel schedules, and let an agent do so only where its tools and your
-  existing rules allow. List each one's agent, message, author, next time and who set it.
+- Let you and any agent with the tool list, edit and cancel schedules, under your rules. List each
+  one's agent, message, author, next time and who set it.
 - When someone edits the message, make them its author. An edit to the time keeps the author.
   Neither edit changes who set the schedule or gives anyone another's authority.
 - Let an edit or a cancellation change only future threads. Leave threads already opened, their
@@ -225,8 +245,11 @@ interface ScheduledThread {
 
 - Give an agent the messages it sent or received in this thread, its own tool results there and its
   own summaries of them. Keep other agents' tool results and instructions out.
-- Let an agent with a read tool look up any ordinary thread. A lookup wakes nobody and grants no
-  tool, account, file or approval. [Reading limits](work-in-a-thread/ownership.md) still apply.
+- Let an agent with a read tool look up any ordinary thread. A lookup wakes nobody.
+  [Reading limits](work-in-a-thread/ownership.md#reading-a-conversation) still apply.
+- Show an agent each failed turn, with its reason, when it reads a thread. A failure wakes nobody.
+- Let an agent use, by ID and from any thread, a file that you sent or that it made. It can bring a
+  photo from Trip into a new thread this way.
 - Choose the agent's model, instructions and tools again at the start of each turn. A change to the
   agent's settings takes effect on its next turn in every thread. A model chosen for one thread
   changes only that agent there, and stays when the preferred model changes.
@@ -236,7 +259,8 @@ interface ScheduledThread {
 - An action belongs to the agent and thread that requested it. Send its result to that agent's inbox
   there, however late you approve it.
 - Keep chatting while an action waits. A chat message, even one that quotes the card, never answers
-  it. Only you can answer, on the card.
+  it. Only you can answer, on the card. An agent can withdraw its own waiting request from any
+  thread.
 - Resume an action after a restart under
   [its original key](../decisions/0068-an-action-runs-once-under-its-callers-key.md). Follow
   [send recovery](../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) when nixie can't
@@ -250,17 +274,19 @@ interface ScheduledThread {
 
 - Keep every existing reminder's destination, and store that thread's ID with it. Do the same for a
   reminder that still waits for approval when you upgrade.
-- Turn a task's future start into a reminder when it reuses a thread, and into a scheduled thread
-  when it starts fresh each time.
-- Never turn an existing recurring task with narrower tools, accounts or spending into a reminder or
-  a scheduled thread with the agent's full tools. Hold it, and
-  [list it for you to review](work-in-a-thread/ownership.md#compatibility) before you resume nixie.
-  Send no notice.
+- Turn each task into an ordinary thread with the same history and agent. The agent works there with
+  its normal tools and accounts, even if the task had fewer. A rule you wrote for the task
+  [still covers that work](work-in-a-thread/ownership.md#rules-that-name-a-task).
+- Turn a task's timed start into a reminder when it reuses a thread, and into a scheduled thread
+  when it starts fresh each time. A start that waits for an event is an open choice in the
+  [design brief](https://linear.app/zgeoff/issue/GEO-3088).
+- Drop today's [cap of 100 model requests](../decisions/0012-spending-stop.md) in a task's turn, and
+  its setting. Keep the wake limit you set.
 - Keep thread IDs, action keys, approvals and pending questions. Replaying a store posts, sends and
   asks nothing new. A restored store
   [stays held until you resume it](../decisions/0079-a-restored-store-starts-held.md).
-- Keep what only you could see before the upgrade
-  [out of every agent's reach](work-in-a-thread/ownership.md).
+- Leave out of a lookup only what
+  [lookups leave out today](work-in-a-thread/ownership.md#reading-a-conversation).
 
 ## Designer's calls and assumptions
 
@@ -310,11 +336,16 @@ These defaults are also proposed. Find the open choices in the
    notice to you and no note in the thread. Make a scheduled thread's agent unavailable before it is
    due. Expect a held schedule, a notice to you and no new thread. Retire an agent and expect its
    schedules cancelled.
-4. Upgrade a store with an existing reminder, a recurring task that starts fresh each time and a
-   recurring task limited to one tool. Expect the same destination for the reminder and a scheduled
-   thread for the first task, with its recorded author. Expect the limited task held and listed
-   before you resume nixie, and no turn that gives its instructions wider tools.
-5. With live models, ask an agent to check something in another thread and tell you. Record how
+4. Upgrade a store with an existing reminder, a recurring task that reuses its thread and one that
+   starts fresh each time. Expect the same destination for the reminder, a reminder in the first
+   task's thread, and a scheduled thread for the second, with its recorded author.
+5. Set a trigger for an email in a thread with two agents. Expect the news to wake only the agent
+   that set it, there. Send a message from one agent at the wake limit, and expect a receipt that
+   says nobody was woken. Make a turn fail, and expect an agent that reads the thread to see the
+   reason. Give a turn work that takes more than 100 model requests, and expect it to finish.
+6. During a live call, have the agent set a reminder, cancel it and add another agent to a thread.
+   Expect the same rules as in a text thread.
+7. With live models, ask an agent to check something in another thread and tell you. Record how
    often it forgets, before adding any guarantee.
 
 ## Accepted risks
@@ -326,11 +357,10 @@ These defaults are also proposed. Find the open choices in the
 - **Two scheduled threads can overlap.** Today a repeating task
   [never works beside itself](../architecture/assistant/times.md). As proposed, the next scheduled
   thread opens on time even if the last one still works, including after an upgrade.
-
-Two agents can also book the same thing twice, because each booking has its own key. That can't
-always be undone, so keep the [proposed approval for each booking](work-in-a-thread/multiplayer.md)
-until you choose another protection. That rule covers only threads with several agents. In separate
-threads, each agent follows its own rules, and two bookings can still happen.
+- **Two agents can book the same thing twice.** Each booking
+  [has its own key](work-in-a-thread/multiplayer.md#one-request-to-book-two-agents-ready), in one
+  thread or in two. You see both bookings, and some can't be undone.
+- **A turn can keep making model requests.** You see it working, and can interrupt it.
 
 ## Builder decides
 
