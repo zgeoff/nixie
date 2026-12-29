@@ -1,4 +1,4 @@
-import type { ModelRequest, RequestEnded } from '../../types.ts';
+import type { RequestEnded } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { toBlockID } from '../render/to-block-id.ts';
 import { formatMessageTime } from '../time/format-message-time.ts';
@@ -6,6 +6,7 @@ import type { EventParts } from './append-loop-event.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './collect-answer-text.ts';
 import { isKeptInCompaction } from './is-kept-in-compaction.ts';
+import { logSummaryFailure } from './log-summary-failure.ts';
 import { readModelRequest } from './read-model-request.ts';
 import { renderCompactionInstruction } from './render-compaction-instruction.ts';
 import type { AnswerEvent } from './run-model-request.ts';
@@ -13,6 +14,7 @@ import { runModelRequest } from './run-model-request.ts';
 import { runRenewal } from './run-renewal.ts';
 import { runTooLargeEnd } from './run-too-large-end.ts';
 import type { Moved, StepRun } from './types.ts';
+import { writeModelMessage } from './write-model-message.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 export interface AskedSummary {
@@ -28,17 +30,14 @@ export interface AskedSummary {
 export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<Moved> {
   const turnID = asked.turnID;
 
-  const built = await readModelRequest({
-    ...run,
-    records: run.records.filter(
-      (record) => !('turnID' in record && record.turnID === turnID && isKeptInCompaction(record)),
-    ),
-  });
+  const first = run.records.find(
+    (record) =>
+      record.kind === 'request-started' &&
+      record.turnID === turnID &&
+      record.purpose === 'compaction',
+  );
 
-  if (built === null) {
-    return runRenewal(run, 'definitions');
-  }
-
+  const atMs = first?.atMs ?? run.ctx.atMs;
   const settings = run.runtime.settings;
   const words = pickSummaryWords(settings.summaryTokens);
 
@@ -49,13 +48,24 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
     words,
     ownerName: run.runtime.ownerName,
     blockID: toBlockID(turnID),
-    at: formatMessageTime(run.ctx.atMs, run.runtime.timeZone, run.ctx.atMs),
+    at: formatMessageTime(atMs, run.runtime.timeZone, atMs),
   });
 
-  const request: ModelRequest = {
-    ...built.request,
-    messages: [...built.request.messages, { role: 'user', text: instruction }],
-  };
+  const built = await readModelRequest(
+    {
+      ...run,
+      records: run.records.filter(
+        (record) => !('turnID' in record && record.turnID === turnID && isKeptInCompaction(record)),
+      ),
+    },
+    { instruction, turnID },
+  );
+
+  if (built === null) {
+    return runRenewal(run, 'definitions');
+  }
+
+  const request = built.request;
 
   const sent = await runModelRequest(
     run,
@@ -69,6 +79,18 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
   }
 
   if (sent.kind === 'too-large') {
+    run.ctx.log(
+      'agent.summary_failed',
+      {
+        threadID: run.thread.threadID,
+        turnID,
+        error: 'request-too-large',
+        bytes: sent.bytes,
+        limitBytes: sent.limitBytes,
+      },
+      'warn',
+    );
+
     return runTooLargeEnd(run, turnID, sent);
   }
 
@@ -82,7 +104,8 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
   const summary = collectAnswerText(sent.event.message);
   const hasCalls = sent.event.message.content.some((block) => block.type === 'tool-use');
-  const isSummary = sent.event.stop === 'end' && !hasCalls && summary !== '';
+  const usesTools = sent.event.stop === 'tool_uses' && hasCalls;
+  const isSummary = sent.event.stop === 'end' && summary !== '';
 
   const ended: RequestEnded = {
     turnID,
@@ -91,10 +114,26 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
     startedSeq: sent.startedSeq,
     sentTo: sent.sentTo,
     purpose: 'compaction',
-    error: isSummary ? null : 'unknown',
+    error: isSummary || usesTools ? null : 'unknown',
     usage: sent.event.usage ?? null,
     isFree: false,
   };
+
+  if (usesTools) {
+    await run.ctx.write(async (tx) => {
+      await writeModelMessage(tx, run.thread.threadID, {
+        turnID,
+        requestID: sent.requestID,
+        event: sent.event,
+        reply: null,
+        isRepeat: false,
+      });
+
+      await writeRequestVerdict(tx, run, ended);
+    });
+
+    return 'continue';
+  }
 
   await run.ctx.write(async (tx) => {
     const kind = isSummary ? LOOP_KINDS.compacted : LOOP_KINDS.requestEnded;
@@ -113,6 +152,12 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
   if (isSummary) {
     await run.runtime.guests.close();
+  } else {
+    logSummaryFailure(run, ended, {
+      stop: sent.event.stop,
+      hasCalls,
+      ...(sent.event.maxTokens === undefined ? {} : { maxTokens: sent.event.maxTokens }),
+    });
   }
 
   return 'continue';

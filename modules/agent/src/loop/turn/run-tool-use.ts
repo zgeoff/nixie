@@ -46,6 +46,17 @@ export async function runToolUse(run: StepRun, turnID: string, ref: ToolUseRef):
 
 // Ends the turn with nothing sent, unless the owner wrote in it: an owner's message gets a reply.
 async function runSilentEnd(run: StepRun, turnID: string, ref: ToolUseRef): Promise<Moved> {
+  const request = run.records.findLast((record) => record.kind === 'request-started');
+
+  if (request?.purpose === 'compaction') {
+    await writeLoopEvent(run, LOOP_KINDS.toolUseEnded, {
+      clear: { turnID, toolUseID: ref.id, outcome: 'invalid' },
+      payload: { text: 'Write the summary before you end the turn.', isError: true },
+    });
+
+    return 'continue';
+  }
+
   const hasOwnerMessage = await run.ctx.read((tx) => readHasOwnerInput(tx, run.records, turnID));
 
   await writeLoopEvent(run, LOOP_KINDS.toolUseEnded, {

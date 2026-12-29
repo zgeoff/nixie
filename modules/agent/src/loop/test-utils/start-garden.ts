@@ -219,6 +219,7 @@ export async function startGarden(options: GardenOptions = {}) {
   let parts = createParts();
 
   let testHost = await startTestHost({
+    ...(options.log === undefined ? {} : { log: options.log }),
     features: [parts.feature],
     services: parts.services,
     actors: [

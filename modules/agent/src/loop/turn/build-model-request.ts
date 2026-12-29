@@ -35,6 +35,8 @@ export interface RequestLayout extends InputFrame {
 }
 
 export interface RequestPlan extends RequestLayout, SentDefinitions {
+  readonly compaction?: { readonly turnID: string; readonly instruction: string };
+
   // The zone the transcript opened in, for a summary that keeps none of its own.
   readonly zone: string;
 
@@ -303,6 +305,8 @@ function collectMessages(
   const toolUseNames = new Map<string, string>();
   const sentTools = new Set(plan.tools.map((tool) => tool.name));
 
+  let compaction = plan.compaction;
+
   for (const record of collectSentOrder(records)) {
     const opened = payloads.get(record.eventID);
 
@@ -318,6 +322,12 @@ function collectMessages(
 
     if (record.kind === 'request-started') {
       messages.push(...buildNotice(plan.notices?.get(record.requestID), plan.zone));
+
+      if (compaction?.turnID === record.turnID && record.purpose === 'compaction') {
+        messages.push({ role: 'user', text: compaction.instruction });
+
+        compaction = undefined;
+      }
     }
 
     if (record.kind === 'news') {
@@ -403,6 +413,10 @@ function collectMessages(
   }
 
   messages.push(...buildNotice(plan.notices?.get(null), plan.zone));
+
+  if (compaction !== undefined) {
+    messages.push({ role: 'user', text: compaction.instruction });
+  }
 
   return messages;
 }

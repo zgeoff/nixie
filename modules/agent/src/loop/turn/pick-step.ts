@@ -491,7 +491,10 @@ function pickRequestStep(
     return { kind: 'change-context', turnID, requestID: changedBy };
   }
 
-  const tokensLeft = requests === 0 && facts.isLasting ? findHeadsUp(records, settings) : null;
+  const isSummarizing = requests === 0 && lastMessage !== undefined && lastCompacted === undefined;
+
+  const tokensLeft =
+    requests === 0 && !isSummarizing && facts.isLasting ? findHeadsUp(records, settings) : null;
 
   if (tokensLeft !== null && !turn.some((record) => record.kind === 'heads-up')) {
     return { kind: 'heads-up', turnID, tokensLeft };
@@ -503,8 +506,9 @@ function pickRequestStep(
     requests === 0 &&
     lastCompacted === undefined &&
     !turn.some((record) => isFailedCompaction(record) && !isUncountedEnd(record)) &&
-    contextTokens !== null &&
-    contextTokens >= settings.compactionThreshold * settings.contextWindow
+    (isSummarizing ||
+      (contextTokens !== null &&
+        contextTokens >= settings.compactionThreshold * settings.contextWindow))
   ) {
     return { kind: 'compact', turnID, contextTokens };
   }
