@@ -13,7 +13,7 @@ export function describePlaceError(lead: string, error: unknown): string {
 
   // marking takes a list, and this page sends it one place
   const listed = pickField(refused, 'places');
-  const refusal = Array.isArray(listed) ? listed[0] : refused;
+  const refusal: unknown = Array.isArray(listed) ? listed[0] : refused;
   const place = String(pickField(refusal, 'place'));
 
   return match(pickField(refusal, 'kind'))
