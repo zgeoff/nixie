@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { waitFor } from '@zgeoff/testing';
+import { $ } from 'bun';
 import { launchBrowser } from '../browser/launch-browser.ts';
 import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
 import { buildCallScript } from '../test-utils/build-call-script.ts';
@@ -118,6 +119,46 @@ test('it keeps in a value in the body of a posted form, and in a script request'
   expect({ outcomes, arrived: ctx.site.readLines() }).toStrictEqual({
     outcomes: ['kept in', 'sent'],
     arrived: ['GET shop.example/', 'POST shop.example/post'],
+  });
+});
+
+test('it scans text fields beside a file and forwards an upload that passes the scan', async () => {
+  const ctx = await setupTest({
+    readRule: (request) => (request.body.includes('purple-finch') ? 'kept-value' : null),
+    pages: {
+      '/upload': '<form><input name="note"><input type="file" name="catalogue"></form>',
+      '/receive': '<p>received',
+    },
+  });
+
+  await ctx.page.goto(`${ctx.shop}/upload`);
+
+  await ctx.page.locator('input[type=file]').setInputFiles({
+    name: 'catalogue.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Clay pots'),
+  });
+
+  const outcomes: unknown = await ctx.page.evaluate(`(async () => {
+    const send = (note) => {
+      const body = new FormData(document.querySelector('form'));
+      body.set('note', note);
+      return fetch('/receive', { method: 'POST', body }).then(
+        (response) => response.text(),
+        () => 'kept in',
+      );
+    };
+    return [await send('purple-finch'), await send('spring stock')];
+  })()`);
+
+  expect({
+    outcomes,
+    uploads: ctx.site.arrived
+      .filter((request) => request.line === 'POST shop.example/receive')
+      .map((request) => request.body),
+  }).toStrictEqual({
+    outcomes: ['kept in', '<p>received'],
+    uploads: [expect.stringMatching(/spring stock.*filename="catalogue\.txt".*Clay pots/su)],
   });
 });
 
@@ -259,23 +300,70 @@ test('it answers no password prompt', async () => {
   });
 });
 
-test('it opens no WebSocket from a page or a worker', async () => {
+test('it opens WebSockets from a page and a worker through the proxy', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'gate-websocket-'));
+
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+
+  const key = join(folder, 'key.pem');
+  const cert = join(folder, 'cert.pem');
+
+  await $`openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout ${key} -out ${cert} -days 1 -subj /CN=socket.example`.quiet();
+
+  const socketSite = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    tls: { key: Bun.file(key), cert: Bun.file(cert) },
+    fetch: (request, server) =>
+      server.upgrade(request) ? undefined : new Response(null, { status: 400 }),
+    websocket: {
+      message: (socket, message) => {
+        socket.send(message);
+      },
+    },
+  });
+
+  onTestFinished(() => socketSite.stop(true));
+
   const ctx = await setupTest({ pages: {} });
 
   await ctx.page.goto(ctx.shop);
 
+  const host = `socket.example:${String(socketSite.port)}`;
+
   const outcomes: unknown = await ctx.page.evaluate(`(() => {
-    const source = "const s = new WebSocket('wss://" + location.host + "/socket'); s.onopen = () => done('open'); s.onerror = () => done('refused');";
-    const worker = new Worker(URL.createObjectURL(new Blob(['const done = postMessage.bind(self);' + source])));
+    const source = ${JSON.stringify(`
+      const socket = new WebSocket('wss://${host}/echo');
+      socket.onopen = () => socket.send(message);
+      socket.onmessage = (event) => {
+        socket.close();
+        done(event.data);
+      };
+      socket.onerror = () => done('refused');
+    `)};
     return Promise.all([
-      new Promise((done) => eval(source)),
-      new Promise((done) => { worker.onmessage = (event) => done(event.data); }),
+      new Promise((done) => {
+        const message = 'from the page';
+        eval(source);
+      }),
+      new Promise((done) => {
+        const worker = new Worker(URL.createObjectURL(new Blob([
+          "const message = 'from the worker'; const done = postMessage.bind(self);",
+          source,
+        ])));
+        worker.onmessage = (event) => {
+          worker.terminate();
+          done(event.data);
+        };
+      }),
     ]);
   })()`);
 
-  expect({ outcomes, arrived: ctx.site.readLines() }).toStrictEqual({
-    outcomes: ['refused', 'refused'],
-    arrived: ['GET shop.example/'],
+  const tunnels = ctx.proxy.opened.filter((target) => target === host);
+
+  expect({ outcomes, tunnels }).toStrictEqual({
+    outcomes: ['from the page', 'from the worker'],
+    tunnels: [host, host],
   });
 });
 

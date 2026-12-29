@@ -13,13 +13,10 @@ const REFUSALS: Record<StopReason, { readonly kind: ActRefusalKind; readonly mes
     kind: 'page-changed',
     message: 'The page or the control is no longer the one in the view. Read the page again.',
   },
-  'posts-elsewhere': {
-    kind: 'posts-elsewhere',
-    message: 'The form sends what it holds to another site, so nixie stopped it.',
-  },
   scan: {
     kind: 'holds-secret',
-    message: 'What the page was about to send holds a secret, so nixie kept it in.',
+    message:
+      'What the page was about to send holds a secret that nixie keeps. If a saved account signs in at a second site, use vault_add_site to add it.',
   },
   unreachable: { kind: 'unreachable', message: 'The site did not answer.' },
   moved: {

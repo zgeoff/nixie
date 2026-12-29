@@ -14,8 +14,8 @@ export interface ProxyPlan {
   // Null for a distribution that gave none, which has no kind with public network.
   readonly exit: GuestExit | null;
 
-  // Whether an account of the kind's guest may open encrypted connections.
-  readonly canTunnel: (kind: string) => boolean;
+  // Whether the kind has a separate account for browser traffic.
+  readonly carriesPages: (kind: string) => boolean;
   readonly log: ServiceContext['log'];
   readonly stopping: AbortSignal;
 }
@@ -60,8 +60,8 @@ export function makeProxiedRuntime(
     const signal = AbortSignal.any([way.cut.signal, plan.stopping]);
     const scan = buildScan(exit.scan, plan.log);
 
-    const startOne = async (guestPort: number, canTunnel: boolean): Promise<HostForward> => {
-      const proxy = await exit.guestProxies.start({ scan, canTunnel, signal });
+    const startOne = async (guestPort: number, carriesPages: boolean): Promise<HostForward> => {
+      const proxy = await exit.guestProxies.start({ scan, carriesPages, signal });
 
       way.closers.push(proxy.close);
 
@@ -70,7 +70,7 @@ export function makeProxiedRuntime(
 
     const forwards = await Promise.all([
       startOne(GUEST_PROXY_PORT, false),
-      ...(plan.canTunnel(kind) ? [startOne(GUEST_TUNNEL_PORT, true)] : []),
+      ...(plan.carriesPages(kind) ? [startOne(GUEST_TUNNEL_PORT, true)] : []),
     ]);
 
     // The sandbox can be given up while they start.

@@ -36,7 +36,11 @@ test('it fills the username and the password, presses submit and reads the page 
   });
 
   expect(ctx.found).toStrictEqual([
-    { origin: ctx.shop, controls: [{ control: 'E2', origin: ctx.shop, depth: 0 }] },
+    {
+      origin: ctx.shop,
+      submitPostsTo: ctx.shop,
+      controls: [{ control: 'E2', origin: ctx.shop, depth: 0 }],
+    },
   ]);
 });
 
@@ -207,15 +211,23 @@ test('it cancels the press when the page redraws its total as the press lands', 
 });
 
 test.each([
-  ['https://other.example/take', { kind: 'submit', control: 'E3' }],
-  ['//other.example/take', { kind: 'submit', control: 'E3' }],
-  ['HTTPS://SHOP.EXAMPLE:PORT/a/../signed-in', null],
-])('it judges a form that posts to %s by the origin it reaches', async (action, stoppedAt) => {
+  { action: 'https://login.example:PORT/signed-in', button: '', host: 'login.example' },
+  { action: '//login.example:PORT/signed-in', button: '', host: 'login.example' },
+  {
+    action: '/signed-in',
+    button: 'formaction="https://login.example:PORT/signed-in"',
+    host: 'login.example',
+  },
+  { action: 'HTTPS://SHOP.EXAMPLE:PORT/a/../signed-in', button: '', host: 'shop.example' },
+])('it opens values for the live submission from $action with $button', async (row) => {
   const ctx = await setupTest({
     pages: {
       '/form': (_request, port) =>
         new Response(
-          `<form method="post" action="${action.replace('PORT', String(port))}"><input aria-label="Email" name="email"><input aria-label="Password" type="password" name="password"><button>Sign in</button></form>`,
+          `<form method="post" action="${row.action}"><input aria-label="Password" type="password" name="password"><button ${row.button}>Sign in</button></form>`.replaceAll(
+            'PORT',
+            String(port),
+          ),
           { headers: { 'Content-Type': 'text/html' } },
         ),
     },
@@ -224,24 +236,30 @@ test.each([
   const page = await ctx.open('/form');
   const reply = await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
 
-  expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt });
-  expect(ctx.found.length === 1).toBe(stoppedAt === null);
+  expect({ reply, asked: ctx.found, arrived: ctx.site.arrived.at(-1) }).toMatchObject({
+    reply: { kind: 'typed-secrets', stoppedAt: null, hasFilled: true },
+    asked: [
+      {
+        origin: ctx.shop,
+        submitPostsTo: `https://${row.host}:${ctx.site.port}`,
+        controls: [{ control: 'E1', origin: ctx.shop, depth: 0 }],
+      },
+    ],
+    arrived: { line: `POST ${row.host}/signed-in`, body: 'password=tide-pool' },
+  });
 });
 
-test.each([
-  { title: 'password', path: '/sign-in', secrets: { Password: 'tide-pool' }, submit: 'Sign in' },
-  { title: 'card', path: '/checkout', secrets: buildTestCard(), submit: 'Pay' },
-])('it types no $title into a form that posts to another site', async (row) => {
+test('it types no card into a form that posts to another site', async () => {
   const pages = buildShopPages();
 
   const ctx = await setupTest({
     pages: {
-      [row.path]: String(pages[row.path]).replace('action="', 'action="https://other.example'),
+      '/checkout': String(pages['/checkout']).replace('action="', 'action="https://other.example'),
     },
   });
 
-  const page = await ctx.open(row.path);
-  const reply = await ctx.fill(page, { secrets: row.secrets, submit: row.submit });
+  const page = await ctx.open('/checkout');
+  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay' });
 
   const typed = await ctx.runScript(
     "[...document.querySelectorAll('input')].map((el) => el.value).join('')",
@@ -251,6 +269,30 @@ test.each([
     reply: { kind: 'typed-secrets', stoppedAt: { kind: 'submit' }, hasFilled: false },
     asked: [],
     typed: '',
+  });
+});
+
+test('it types no password if the submit destination changes while nixie opens it', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-in');
+
+  const reply = await ctx.fill(page, {
+    secrets: { Password: 'orchid-drum' },
+    submit: 'Sign in',
+    onOpening: () =>
+      ctx.runScript(
+        `document.querySelector('button').formAction = 'https://login.example:${ctx.site.port}/signed-in'`,
+      ),
+  });
+
+  expect({
+    reply,
+    typed: await ctx.runScript("document.querySelector('[name=password]').value"),
+    lines: ctx.site.readLines(),
+  }).toMatchObject({
+    reply: { kind: 'typed-secrets', stoppedAt: { kind: 'changed' }, hasFilled: false },
+    typed: '',
+    lines: ['GET shop.example/sign-in'],
   });
 });
 
@@ -266,11 +308,22 @@ test('it types no password into a frame of another site, whose form posts to tha
   });
 
   const page = await ctx.open('/login');
-  const reply = await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
+
+  const reply = await ctx.fill(page, {
+    secrets: { Password: 'tide-pool' },
+    submit: 'Sign in',
+    isRefused: true,
+  });
 
   expect({ reply, asked: ctx.found }).toMatchObject({
-    reply: { kind: 'typed-secrets', stoppedAt: { kind: 'submit' }, hasFilled: false },
-    asked: [],
+    reply: { kind: 'typed-secrets', stoppedAt: { kind: 'site' }, hasFilled: false },
+    asked: [
+      {
+        origin: ctx.shop,
+        submitPostsTo: `https://login.example:${ctx.site.port}`,
+        controls: [{ origin: `https://login.example:${ctx.site.port}`, depth: 1 }],
+      },
+    ],
   });
 });
 
@@ -539,9 +592,15 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
     await ctx.answer({ kind: 'click', ...pay }),
     await ctx.answer({ kind: 'picture-control', ...picture }),
     await ctx.answer({ kind: 'scroll', tab: 't1', to: 'down', withPicture: false }),
+    await ctx.answer({
+      kind: 'upload',
+      ...pay,
+      files: [{ name: 'note.txt', mediaType: 'text/plain', base64: 'YWJj' }],
+    }),
   ];
 
   expect(stopped).toMatchObject([
+    { reason: 'card-held' },
     { reason: 'card-held' },
     { reason: 'card-held' },
     { reason: 'card-held' },
@@ -567,6 +626,7 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
           address: null,
           isPlainLink: false,
           takesPassword: false,
+          postsTo: ctx.shop,
           form: 0,
           frame: `${ctx.shop}/stays-4242`,
           depth: 0,
@@ -580,6 +640,7 @@ test('it gives no picture and takes no act of a tab that holds a card, and still
           address: null,
           isPlainLink: false,
           takesPassword: false,
+          postsTo: ctx.shop,
           form: 0,
           frame: `${ctx.shop}/stays-4242`,
           depth: 0,

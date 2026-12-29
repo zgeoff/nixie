@@ -17,6 +17,12 @@ Marking a place known needs no passkey tap, although nixie asks before the assis
 
 Rule changes have no general undo. To reverse a change, edit, retire or restore the rule.
 
+The assistant can ask to add the site of a sign-in page to a saved password without choosing a
+button. Once the entry names the page's site, the assistant can ask to add the site that receives
+the form. When the page has one destination, the assistant can leave out the button. When it has
+several, nixie shows the assistant which buttons it can choose and waits for a choice. If your rules
+require a card, the card names the exact site and approving it adds only that site.
+
 On an approved card in the web client, press "Undo" to take back only the rules that the card wrote.
 A rule that you changed after the approval can stay. That button is the one exception to the line
 below that says a rule change has no Undo action.

@@ -13,6 +13,7 @@ import { buildBrowserRead } from './browser/build-browser-read.ts';
 import { buildBrowserReload } from './browser/build-browser-reload.ts';
 import { buildBrowserScreenshot } from './browser/build-browser-screenshot.ts';
 import { buildBrowserScroll } from './browser/build-browser-scroll.ts';
+import { buildBrowserUpload } from './browser/build-browser-upload.ts';
 import { CLEARING_SUBJECT_TYPE, COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE } from './constants.ts';
 import { buildCancelHandOver } from './control/build-cancel-hand-over.ts';
 import { buildHandBack, buildTakeBack } from './control/build-hand-back.ts';
@@ -64,7 +65,7 @@ export function createComputer(options: ComputerOptions) {
           image: options.image,
           limits: options.limits,
           network: 'public',
-          tunnelAccount: 'browser',
+          pageAccount: 'browser',
           idleMs: 3 * 60_000,
           carryOver: (from, to) => copyDesktop(guest, from, to),
         });
@@ -103,8 +104,7 @@ export function createComputer(options: ComputerOptions) {
     files: kit.uses.files,
     solver: options.solver,
     scanText: options.scanText,
-    wasTyped: options.wasTyped,
-    passwordFieldText: options.passwordFieldText,
+    readLinkAddress: options.readLinkAddress,
     ownerName: options.ownerName,
     isWatched: () => live.watches.size > 0,
     desktop,
@@ -133,6 +133,7 @@ export function createComputer(options: ComputerOptions) {
       'computer.browser-click': kit.operation(buildBrowserClick(plan)),
       'computer.browser-fill': kit.operation(buildBrowserFill(plan)),
       'computer.browser-download': kit.operation(buildBrowserDownload(plan)),
+      'computer.browser-upload': kit.operation(buildBrowserUpload(plan)),
       'computer.browser-close': kit.operation(buildBrowserClose(plan)),
       'computer.screenshot': kit.operation(buildScreenshot(plan)),
       'computer.screen-click': kit.operation(buildScreenClick(plan)),

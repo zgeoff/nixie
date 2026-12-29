@@ -281,6 +281,16 @@ test('it finds a secret in the form of the URL that it would send', async () => 
   expect([result, ctx.requests]).toMatchObject([{ refusal: { kind: 'refused' } }, []]);
 });
 
+test('it finds a secret in a URL after removing the trailing dot from its host', async () => {
+  const ctx = await startWebHost({
+    scanText: (text) => (text.includes('tides.test/spring') ? { rule: 'kept' } : null),
+  });
+
+  const result = await ctx.fetch({ url: 'https://tides.test./spring' });
+
+  expect([result, ctx.requests]).toMatchObject([{ refusal: { kind: 'refused' } }, []]);
+});
+
 test.each([
   ['user name', 'https://hush@tides.test/spring'],
   ['password', 'https://gate:hush@tides.test/spring'],
@@ -1074,6 +1084,29 @@ test('it gives up on a site that says nothing for 15 seconds', async () => {
   });
 });
 
+test('it keeps an existing browser link tag in the transcript that showed it', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', '[neap](https://tides.test/neap)');
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  const link = await ctx.read(ctx.web.feature, (tx) =>
+    ctx.web.readLinkAddress(tx.wired, { cause: [] }, '[L1 · tides.test/neap]'),
+  );
+
+  ctx.state.transcriptID = 'second';
+
+  const elsewhere = await ctx.read(ctx.web.feature, (tx) =>
+    ctx.web.readLinkAddress(tx.wired, { cause: [] }, 'L1'),
+  );
+
+  expect({ link, elsewhere }).toStrictEqual({
+    link: 'https://tides.test/neap',
+    elsewhere: null,
+  });
+});
+
 test('it opens no page or link of a transcript that ended', async () => {
   const ctx = await startWebHost();
 
@@ -1458,7 +1491,7 @@ test('it opens a link with a user name, and never sends or shows it', async () =
   });
 });
 
-test('it refuses a link with a user name and a password, and sends nothing', async () => {
+test('it follows a link with an unkept password and leaves its login out of the request', async () => {
   const ctx = await startWebHost();
 
   ctx.writePage('https://tides.test/spring', '[neap](https://gate:marrow@quay.test/neap)');
@@ -1469,13 +1502,8 @@ test('it refuses a link with a user name and a password, and sends nothing', asy
   const opened = await ctx.fetch({ linkID: 'L1' });
 
   expect([opened, ctx.requests]).toMatchObject([
-    {
-      refusal: {
-        kind: 'refused',
-        reason: 'the address holds a secret (a password), so nixie did not fetch it',
-      },
-    },
-    ['https://tides.test/spring'],
+    { value: { url: 'https://quay.test/neap', text: 'Low at noon.' } },
+    ['https://tides.test/spring', 'https://quay.test/neap'],
   ]);
 });
 

@@ -15,6 +15,7 @@ const words = z.strictObject({ kind: z.literal('text'), text: z.string() });
 const keyPress = z.strictObject({ kind: z.literal('keys'), keys: z.string() });
 const typedValue = z.strictObject({ control: z.string(), value: z.string() });
 const expectedText = z.strictObject({ control: z.string(), text: z.string() });
+const uploadFile = z.strictObject({ name: z.string(), mediaType: z.string(), base64: z.string() });
 const names = z.array(z.string());
 const point = { x: z.number().int(), y: z.number().int() };
 
@@ -52,6 +53,12 @@ export const guestAsk = z.discriminatedUnion('kind', [
     withPicture,
   }),
   z.strictObject({ kind: z.literal('download'), ...onControl, maxBytes: z.number().int() }),
+  z.strictObject({
+    kind: z.literal('upload'),
+    ...onControl,
+    withPicture,
+    files: z.array(uploadFile),
+  }),
 
   // Hands the page the answer to its challenge, and reads it again.
   z.strictObject({ kind: z.literal('solve'), ...onPage, answer: z.string(), withPicture }),

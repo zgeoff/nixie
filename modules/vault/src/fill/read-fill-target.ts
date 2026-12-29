@@ -13,6 +13,7 @@ import type {
   VaultReadTx,
 } from '../types.ts';
 import { pickFillControls } from './pick-fill-controls.ts';
+import { pickSubmitSite } from './pick-submit-site.ts';
 
 interface PageAsked {
   readonly purpose: FillPurpose;
@@ -82,7 +83,18 @@ export async function readFillTarget<View extends PageView>(
 
   const page = pickPageTarget(view, { ...asked, hasUsername: words.username !== null });
 
-  return page.kind === 'refused' ? page : { ...page, entry, words };
+  if (page.kind === 'refused') {
+    return page;
+  }
+
+  const site = pickSubmitSite(view, asked.submit);
+
+  return site !== null && !entry.sites.includes(site)
+    ? refuseVault(
+        'wrong-site',
+        `The form sends to ${site}, which is no site of “${words.label}”. Use vault_add_site with the same view and submit control to add that site.`,
+      )
+    : { ...page, entry, words };
 }
 
 function refuseGoneView(): Refused {
@@ -115,12 +127,6 @@ function pickPageTarget<View extends PageView>(
       refuseVault(
         'no-field',
         `The form that ${asked.submit} submits holds no field that this may fill. vault_inspect shows the fields of the page, and why each one was skipped.`,
-      ),
-    )
-    .with({ kind: 'posts-elsewhere' }, () =>
-      refuseVault(
-        'posts-elsewhere',
-        'The form sends to another site than the one it is on. Check that this is the real page of the site.',
       ),
     )
     .exhaustive();

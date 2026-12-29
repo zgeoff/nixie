@@ -4,19 +4,16 @@ import type { SecretsService } from '@heynixie/secrets';
 type FindRequestRefusal = SecretsService['unsealing']['pageChecks']['findRequestRefusal'];
 
 // Scans a guest's request as the standard distribution does, which a test distribution can't import.
-// A value nixie knows is refused in any part of it, and a public key shape anywhere but in a page's
-// own traffic. A page may send a value that nixie typed on it to the value's own site.
+// A page may send a value that nixie typed on it to the value's own site.
 export function makeTestGuestScan(
   scanText: SecretsService['scanText'],
   findRequestRefusal: FindRequestRefusal,
 ): GuestScan {
   return (request) => {
-    const options = { shapes: !request.isPage };
-
     const found =
-      scanText(request.url, { ...options, isAddress: true }) ??
-      scanText(request.headers, options) ??
-      scanText(request.body, options);
+      scanText(request.url, { isAddress: true }) ??
+      scanText(request.headers, {}) ??
+      scanText(request.body, {});
 
     if (found === null || !request.isPage) {
       return found;

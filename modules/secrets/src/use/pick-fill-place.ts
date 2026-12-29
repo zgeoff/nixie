@@ -13,6 +13,7 @@ export interface FillTarget {
 interface TopPage extends Pick<FoundPage, 'controls'> {
   // the page's https origin, as its address was parsed
   readonly top: string;
+  readonly submitPostsTo: string | null;
 }
 
 // origins: the only sites that the page may send the value to
@@ -54,7 +55,8 @@ export function pickFillPlace(
   // Each rule that the secret is under has to allow the place.
   if (
     (hasParts && approved === null) ||
-    (!('approvedByAction' in target.sites) && bound === null)
+    (!('approvedByAction' in target.sites) && bound === null) ||
+    (!hasParts && page.submitPostsTo !== null && !bound?.includes(page.submitPostsTo))
   ) {
     return stopped;
   }

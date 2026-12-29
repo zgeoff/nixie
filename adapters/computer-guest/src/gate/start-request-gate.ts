@@ -9,9 +9,8 @@ interface HeldForms {
   hasKept: boolean;
 }
 
-// Holds each request until it was scanned, and again for each redirect. The hold of the whole
-// browser's session sees a new tab's first request, and the cookies. A WebSocket, a WebRTC call and
-// a page that Chromium loads ahead pass no hold, so the launch turns each of them off.
+// Holds HTTP requests for a scan, including redirects and the first request of a new tab.
+// WebSockets go through the proxy, which scans the destination before opening the tunnel.
 export async function startRequestGate(
   context: BrowserContext,
   options: GateOptions,

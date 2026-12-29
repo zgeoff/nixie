@@ -25,7 +25,7 @@ export function parseHop(
 
   next.hash = '';
 
-  return scanText(next.href, { shapes: true, isAddress: true }) === null
+  return scanText(next.href, { isAddress: true }) === null
     ? { kind: 'hop', url: next.href }
     : { kind: 'refused', reason: 'the site sent nixie on to an address that holds a secret' };
 }

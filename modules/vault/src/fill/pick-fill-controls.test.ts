@@ -178,7 +178,7 @@ test('it leaves out a field that the page skips', () => {
   });
 });
 
-test('it says so when the form sends to another site', () => {
+test('it picks a password field from a form that sends to another site', () => {
   const picked = pickFillControls(
     { purpose: 'sign-in', hasUsername: true, submit: 'E9' },
     {
@@ -187,13 +187,15 @@ test('it says so when the form sends to another site', () => {
       fields: [
         buildPageField({
           control: 'E2',
-          role: null,
+          role: 'password',
           postsTo: 'https://reef.example',
-          skipped: 'form posts to another origin',
         }),
       ],
     },
   );
 
-  expect(picked).toStrictEqual({ kind: 'posts-elsewhere' });
+  expect(picked).toStrictEqual({
+    kind: 'picked',
+    controls: { username: [], password: ['E2'], newPassword: [] },
+  });
 });

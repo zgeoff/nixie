@@ -286,6 +286,7 @@ async function writeHeld(
 
     return writeRulingOutcome(deps, ktx, {
       actionID,
+      asker: action.request,
       ruling: held.ruling,
       impact: { ...held.impact, uses: read.uses },
       cardContacts: held.cardContacts,

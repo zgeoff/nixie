@@ -58,8 +58,25 @@ test('it says that a plain request is not encrypted', () => {
 });
 
 test.each([
-  { title: 'a file in its body', change: { hasBody: true, bodyParts: ['YQ==', undefined] } },
-  { title: 'a body of no known parts', change: { hasBody: true, bodyParts: [] } },
+  { title: 'a file beside a text field', bodyParts: ['YQ==', undefined, 'Yg=='], body: 'ab' },
+  { title: 'a body of no known parts', bodyParts: [], body: '' },
+])('it scans the available bytes before sending $title', (row) => {
+  const ctx = setupTest();
+
+  expect(
+    pickPausedVerdict({ ...ctx.paused, method: 'POST', hasBody: true, bodyParts: row.bodyParts }),
+  ).toStrictEqual({
+    kind: 'leaving',
+    isEncrypted: true,
+    request: {
+      url: 'https://shop.example/cart?step=2',
+      headers: 'POST /cart?step=2\r\nHost: shop.example\r\nAccept: */*\r\nCookie: cart=c1',
+      body: row.body,
+    },
+  });
+});
+
+test.each([
   { title: 'a service worker', change: { headers: { 'Service-Worker': 'script' } } },
   { title: 'a name and password', change: { url: 'https://fern:moss@shop.example/' } },
   {

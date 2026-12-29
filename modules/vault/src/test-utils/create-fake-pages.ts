@@ -14,6 +14,7 @@ interface FakePage {
   // https://tide.example by default
   readonly origin?: string;
   readonly fields: readonly PageField[];
+  readonly submits?: PageView['controls'];
 
   // What the page reads once it is filled, with {E2} where the value of a control shows.
   readonly text?: string;
@@ -66,9 +67,10 @@ export function createFakePages(
             control: field.control,
             depth: field.depth,
             form: field.form,
+            postsTo: null,
             point: null,
           })),
-          { control: 'E9', depth: 0, form: 0, point: { x: 0.5, y: 0.75 } },
+          ...(page.submits ?? [{ control: 'E9', depth: 0, form: 0, point: { x: 0.5, y: 0.75 } }]),
         ],
         fields: page.fields,
       });

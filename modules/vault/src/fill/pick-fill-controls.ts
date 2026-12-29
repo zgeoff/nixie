@@ -1,5 +1,5 @@
 import { match } from 'ts-pattern';
-import type { FillControls, FillPurpose, PageField, PageView } from '../types.ts';
+import type { FillControls, FillPurpose, PageView } from '../types.ts';
 
 interface FillAsked {
   readonly purpose: FillPurpose;
@@ -13,10 +13,7 @@ interface FillAsked {
 
 export type PickedControls =
   | { readonly kind: 'picked'; readonly controls: FillControls }
-  | { readonly kind: 'no-field' }
-
-  // the form sends to another site than the page's own
-  | { readonly kind: 'posts-elsewhere' };
+  | { readonly kind: 'no-field' };
 
 // The controls that a fill types into, by what goes in each. Each field of a kind takes the same
 // text, because a page can ask for a new password twice.
@@ -68,15 +65,5 @@ export function pickFillControls(
       ? controls.username.length + controls.password.length > 0
       : controls.newPassword.length > 0;
 
-  if (isUsable) {
-    return { kind: 'picked', controls };
-  }
-
-  return fields.some((field) => isPostedElsewhere(field, view.origin))
-    ? { kind: 'posts-elsewhere' }
-    : { kind: 'no-field' };
-}
-
-function isPostedElsewhere(field: PageField, origin: string): boolean {
-  return field.role === null && field.postsTo !== null && field.postsTo !== origin;
+  return isUsable ? { kind: 'picked', controls } : { kind: 'no-field' };
 }

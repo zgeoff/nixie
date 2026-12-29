@@ -12,18 +12,9 @@ const factsSchema = z.object({
   isPlainLink: z.boolean(),
   text: z.string(),
   isDisabled: z.boolean(),
-
-  // whether a press submits a form
-  isSubmit: z.boolean(),
-
-  // whether the form it submits posts to another origin than the frame's own
-  postsElsewhere: z.boolean(),
-
-  // the origin that a press of it posts to, or null for a control in no form
-  postsTo: z.string().nullable(),
 });
 
-export type ControlFacts = z.infer<typeof factsSchema>;
+type ControlFacts = z.infer<typeof factsSchema>;
 
 export interface FoundControl {
   readonly frame: Frame;
@@ -64,18 +55,10 @@ export async function readControl(tab: Tab, control: string): Promise<FoundContr
   }
 }
 
-// A script string runs as an expression, so it makes the function that then takes the element. The
-// attribute's own text holds the form's address, because a field named action hides the property.
+// A script string runs as an expression, so it makes the function that then takes the element.
 const FACTS_SCRIPT = `(el) => {
   ${ELEMENT_SCRIPT}
   const control = readControl(el);
-  const kind = (el.type || '').toLowerCase();
-  const isSubmit = (el.tagName === 'BUTTON' && kind !== 'button' && kind !== 'reset') ||
-    (el.tagName === 'INPUT' && (kind === 'submit' || kind === 'image'));
-  const form = formOf(el);
-  const own = isSubmit ? el.getAttribute('formaction') : null;
-  const action = own !== null ? own : form ? form.getAttribute('action') || '' : null;
-  const postsTo = action === null ? null : originOf(action);
   return JSON.stringify({
     role: control.role,
     name: control.name,
@@ -83,9 +66,6 @@ const FACTS_SCRIPT = `(el) => {
     isPlainLink: control.isPlainLink,
     text: clean(el.innerText || '').trim().replace(/[^\\S\\n]+/g, ' ').slice(0, 1000),
     isDisabled: el.disabled === true,
-    isSubmit,
-    postsElsewhere: postsTo !== null && postsTo !== location.origin,
-    postsTo,
   });
 }`;
 

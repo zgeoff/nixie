@@ -26,9 +26,9 @@ const input = z.strictObject({
 });
 
 const DESCRIPTION =
-  'Types a value into one control of a page in your browser, such as a search box, and can press Enter in it. It returns a view of the page that follows. A value that holds a secret is refused, and so is a control that takes a password.';
+  'Types a value into one control of a page in your browser and returns the page that follows. Use it for a search box or a password box when {{ owner.name }} gave you the password in chat. To sign in with a stored password, use vault_sign_in. It refuses a value that holds a secret that nixie keeps.';
 
-export type FillPlan = ActPlan & Pick<ComputerOptions, 'passwordFieldText' | 'scanText'>;
+export type FillPlan = ActPlan & Pick<ComputerOptions, 'scanText'>;
 
 export function buildBrowserFill(plan: FillPlan) {
   return buildPageOperation(plan, {
@@ -46,15 +46,9 @@ export function buildBrowserFill(plan: FillPlan) {
         return fault;
       }
 
-      const target = await requirePageTarget(tx, asked);
-
-      if (target.control.takesPassword) {
-        return refuseAct('password-field', plan.passwordFieldText);
-      }
-
-      return plan.scanText(asked.value, { shapes: true }) === null
+      return plan.scanText(asked.value, {}) === null
         ? undefined
-        : refuseAct('holds-secret', 'The value holds a secret, which the site would get.');
+        : refuseAct('holds-secret', 'The value holds a secret that nixie keeps.');
     },
     reach: async (asked, tx) => {
       const target = await requirePageTarget(tx, asked);

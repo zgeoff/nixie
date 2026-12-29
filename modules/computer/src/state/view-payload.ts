@@ -11,6 +11,7 @@ const control = z.object({
   takesPassword: z.boolean(),
   depth: z.int().default(0),
   form: z.int().default(-1),
+  postsTo: z.string().nullable().exactOptional(),
   point: z.object({ x: z.number(), y: z.number() }).nullable(),
 });
 

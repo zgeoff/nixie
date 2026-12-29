@@ -31,6 +31,11 @@ function setupTest() {
 
 test.each([
   { title: 'a password input', overrides: { type: 'password' }, role: 'password' },
+  {
+    title: 'a password whose form posts to another origin',
+    overrides: { type: 'password', postsTo: 'https://login.example' },
+    role: 'password',
+  },
   { title: 'an email input', overrides: { type: 'email' }, role: 'username' },
   { title: 'a text input named user', overrides: { name: 'user' }, role: 'username' },
   {
@@ -53,10 +58,6 @@ test.each([
   { title: 'a checkbox', overrides: { type: 'checkbox', name: 'account' } },
   { title: 'an invisible password', overrides: { type: 'password', isVisible: false } },
   { title: 'a disabled password', overrides: { type: 'password', isDisabled: true } },
-  {
-    title: 'a password whose form posts to another origin',
-    overrides: { type: 'password', postsTo: 'https://evil.example' },
-  },
   { title: 'an unmarked text input', overrides: { name: 'q' } },
 ])('it gives $title no role', (row) => {
   const ctx = setupTest();
@@ -65,7 +66,11 @@ test.each([
 });
 
 test('it says why a field takes no role, and where it sits', () => {
-  const field = buildTestField({ type: 'password', postsTo: 'https://evil.example' });
+  const field = buildTestField({
+    type: 'password',
+    postsTo: 'https://login.example',
+    isDisabled: true,
+  });
 
   expect(
     pickFieldRoles([
@@ -81,9 +86,9 @@ test('it says why a field takes no role, and where it sits', () => {
       role: null,
       origin: 'https://shop.example',
       depth: 0,
-      postsTo: 'https://evil.example',
+      postsTo: 'https://login.example',
       form: 0,
-      skipped: 'form posts to another origin',
+      skipped: 'disabled',
     },
   ]);
 });

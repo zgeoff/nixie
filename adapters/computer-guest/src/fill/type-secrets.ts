@@ -119,6 +119,7 @@ async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> 
 
   const opened = await run.openFill({
     origin: toOrigin(tab.page.url()),
+    submitPostsTo: plan.submit.facts.postsTo,
     controls: plan.secrets.map((one) => ({
       control: one.control,
       origin: one.origin,
@@ -237,8 +238,7 @@ function toPlainText(text: string): string {
 
 const CARD_FIELD = /(?:^|\s)cc-/u;
 
-// Why a fill may not start, from where its controls sit and send. A password goes to the page's own
-// origin alone, and a card to that or to the payment frame that holds its field, which nixie judges.
+// The host checks where a sign-in can send a stored password before the guest opens it.
 function pickPlanRefusal(plan: FillPlan, topOrigin: string): FillStop {
   const cards = plan.secrets.filter((one) => CARD_FIELD.test(one.facts.autocomplete));
 
@@ -248,6 +248,10 @@ function pickPlanRefusal(plan: FillPlan, topOrigin: string): FillStop {
 
   if (stray !== undefined) {
     return { kind: 'control', control: stray.control };
+  }
+
+  if (cards.length === 0) {
+    return null;
   }
 
   const isFieldLeaving = [...plan.plain, ...plan.secrets].some(

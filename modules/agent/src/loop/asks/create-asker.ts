@@ -176,7 +176,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       const picked = pickAskEnd(
         last,
         live.readCut(),
-        (text) => options.scrubber.scanText(text, { shapes: false }) !== null,
+        (text) => options.scrubber.scanText(text, {}) !== null,
       );
 
       const isOpen = opening.isOver;

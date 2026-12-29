@@ -151,14 +151,11 @@ function collectStringEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   );
 }
 
-// A WebSocket passes no request hold, so it gets a proxy that nothing listens on. Chromium asks the
-// SOCKS proxy for every WebSocket and never tries another way when that fails. Playwright's own
-// proxy option takes one proxy for every scheme.
 function buildProxyArgs(port: number): string[] {
   const proxy = `127.0.0.1:${String(port)}`;
 
   return [
-    `--proxy-server=http=${proxy};https=${proxy};socks=127.0.0.1:1`,
+    `--proxy-server=http=${proxy};https=${proxy}`,
 
     // Chromium goes straight to a loopback address by itself without this
     '--proxy-bypass-list=<-loopback>',

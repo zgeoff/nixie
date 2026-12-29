@@ -14,9 +14,8 @@ export type ScanRequest = (request: ScannedRequest) => { readonly rule: string }
 export interface GuestProxyOptions {
   readonly scan: ScanRequest;
 
-  // Whether an encrypted tunnel may open. The proxy can't read what one carries, so only an account
-  // whose driver has each request scanned first may open one.
-  readonly canTunnel: boolean;
+  // Whether this proxy serves the browser account and answers its driver's scan requests.
+  readonly carriesPages: boolean;
 
   // Cuts every connection and lets no more through, while the port stays taken.
   readonly signal: AbortSignal;

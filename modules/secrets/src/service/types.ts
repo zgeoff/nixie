@@ -41,8 +41,7 @@ export interface SecretsService
   // For the plan's scrubPayload: cuts each secret in alsoKnown out of an event.
   readonly scrubPayload: ScrubPayload;
 
-  // What secret a text holds, or null. Each value nixie knows counts, and with shapes the public
-  // shapes of keys too. It names the rule, and never the text that matched.
+  // Which rule matched a value nixie keeps, or null. The match omits the text that held it.
   readonly scanText: (text: string, options: ScanOptions) => SecretMatch | null;
 
   // Whether an event's payload holds a secret, or may hold one, for whoever copies the log.

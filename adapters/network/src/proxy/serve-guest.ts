@@ -47,7 +47,7 @@ export async function serveGuest(socket: Socket, proxy: ServedProxy): Promise<vo
     return;
   }
 
-  if (proxy.canTunnel && head.method === 'POST' && head.target === SCAN_PATH) {
+  if (proxy.carriesPages && head.method === 'POST' && head.target === SCAN_PATH) {
     await serveScanCall(client, head, proxy);
 
     return;
@@ -149,22 +149,13 @@ interface AskedSite {
 }
 
 async function serveTunnel(client: GuestCall, asked: AskedSite, proxy: ServedProxy): Promise<void> {
-  if (!proxy.canTunnel) {
-    refuse(client, {
-      status: '403 Forbidden',
-      reason: 'an encrypted tunnel cannot be scanned for a secret',
-    });
-
-    return;
-  }
-
   const site = await openSite(client, asked.target, proxy, {
     url: asked.target.url,
 
     // The host as the lookup asks for it.
     headers: `Host: ${asked.target.authority}`,
     body: '',
-    isPage: true,
+    isPage: proxy.carriesPages,
   });
 
   if (site !== null) {
@@ -220,7 +211,7 @@ async function serveRequest(
     url: asked.target.url,
     headers: toText(Buffer.from(sent, 'latin1')),
     body: toText(body),
-    isPage: proxy.canTunnel,
+    isPage: proxy.carriesPages,
   });
 
   if (site === null) {

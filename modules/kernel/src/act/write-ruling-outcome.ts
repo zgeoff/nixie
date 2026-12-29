@@ -8,13 +8,14 @@ import { ACTION_SECRET_HELD } from './constants.ts';
 import { drawDescription } from './draw-description.ts';
 import { parseActionPayload } from './parse-action-payload.ts';
 import { readRunRejection } from './read-run-rejection.ts';
-import type { ActDeps, CardContacts } from './types.ts';
+import type { ActDeps, ActionAsker, CardContacts } from './types.ts';
 import { writeDescribed } from './write-described.ts';
 import { writeSettled, writeSettledAs } from './write-settled.ts';
 import type { SettledResult } from './write-settled.ts';
 
 export interface RulingOutcome {
   readonly actionID: ActionID;
+  readonly asker: ActionAsker;
   readonly installed: InstalledOperation;
   readonly value: unknown;
   readonly plain: JsonValue;

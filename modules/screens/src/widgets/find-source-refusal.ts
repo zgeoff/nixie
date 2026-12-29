@@ -20,7 +20,7 @@ export function findSourceRefusal(
   }));
 
   const secret = sources.find(
-    (source) => options.scanText(source.url, { shapes: true, isAddress: true }) !== null,
+    (source) => options.scanText(source.url, { isAddress: true }) !== null,
   );
 
   if (secret !== undefined) {

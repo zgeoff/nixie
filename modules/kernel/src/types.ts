@@ -405,7 +405,7 @@ interface OperationFields<
     | undefined
   >;
   readonly effects?: readonly Effect[];
-  readonly describe: (input: Input, tx: ReadTx<S>) => Awaitable<Description>;
+  readonly describe: (input: Input, tx: ReadTx<S>, action?: ActionOrigin) => Awaitable<Description>;
   readonly expiresAtMs?: (input: Input, tx: ReadTx<S>) => Awaitable<number | null>;
   readonly prepare?: (input: Input, context: PrepareContext<S>) => Promise<Prepared>;
   readonly apply: (

@@ -11,7 +11,7 @@ import type { ScreenPlan } from './run-screen-ask.ts';
 import { SCREEN_ACT_NOTE, SCREEN_NOTE, screenInput } from './screen-input.ts';
 
 const DESCRIPTION =
-  'Types text, or presses one key or key combination, in the window in front on the screen of your computer. Use it for what the browser tools cannot reach, after a click put the cursor where you want it. A text that holds a secret is refused.';
+  'Types text, or presses one key or key combination, in the window in front on the screen of your computer. Use it for what the browser tools cannot reach, after a click put the cursor where you want it. It refuses text that holds a secret that nixie keeps.';
 
 export function buildScreenType(plan: ScreenPlan & Pick<ComputerOptions, 'scanText'>) {
   return buildScreenAct(plan, {
@@ -43,9 +43,9 @@ export function buildScreenType(plan: ScreenPlan & Pick<ComputerOptions, 'scanTe
         return checkKeys(input.keys, front);
       }
 
-      return plan.scanText(input.text ?? '', { shapes: true }) === null
+      return plan.scanText(input.text ?? '', {}) === null
         ? undefined
-        : refuseAct('holds-secret', 'The text holds a secret, which the window would get.');
+        : refuseAct('holds-secret', 'The text holds a secret that nixie keeps.');
     },
     describe: (input, target) => ({
       sentence: `${input.keys === undefined ? 'Type on' : 'Press a key on'} ${nameTarget(target)}`,

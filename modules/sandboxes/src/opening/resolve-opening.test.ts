@@ -40,7 +40,7 @@ async function setupTest() {
     name: 'desktop',
     ...spec,
     network: 'public',
-    tunnelAccount: 'browser',
+    pageAccount: 'browser',
     idleMs: 60_000,
     carryOver: null,
   });
@@ -183,12 +183,12 @@ async function setupTest() {
     },
     removeDesktop: () => testHost.write(feature, (tx) => desktop.remove(tx.wired, 'main')),
 
-    // The guest ports the awake sandboxes leave by, with whether a tunnel may open there.
+    // The guest ports the awake sandboxes leave by, with which one carries browser traffic.
     listWaysOut: () =>
       [...fake.held.values()].flatMap((box) =>
         box.forwards.map((forward) => ({
           guestPort: forward.guestPort,
-          canTunnel: proxies.open.get(forward.hostPort)?.canTunnel ?? 'closed',
+          carriesPages: proxies.open.get(forward.hostPort)?.carriesPages ?? 'closed',
         })),
       ),
   };
@@ -414,8 +414,8 @@ test('it gives a public sandbox a proxy for each account while it is awake, also
   await ctx.uses.desktop.open('main', { action });
 
   const ways = [
-    { guestPort: GUEST_PROXY_PORT, canTunnel: false },
-    { guestPort: GUEST_TUNNEL_PORT, canTunnel: true },
+    { guestPort: GUEST_PROXY_PORT, carriesPages: false },
+    { guestPort: GUEST_TUNNEL_PORT, carriesPages: true },
   ];
 
   expect({ whileOpen, whileIdle, whileAgain: ctx.listWaysOut() }).toStrictEqual({
@@ -425,13 +425,13 @@ test('it gives a public sandbox a proxy for each account while it is awake, also
   });
 });
 
-test('it gives a public kind that names no tunnelling account one proxy, which opens no tunnel', async () => {
+test('it opens only the ordinary proxy when a public kind names no page account', async () => {
   const ctx = await setupTest();
   const action = await ctx.view('any');
 
   await ctx.uses.lane.open({ action });
 
-  expect(ctx.listWaysOut()).toStrictEqual([{ guestPort: GUEST_PROXY_PORT, canTunnel: false }]);
+  expect(ctx.listWaysOut()).toStrictEqual([{ guestPort: GUEST_PROXY_PORT, carriesPages: false }]);
 });
 
 test('it ends the proxies of a sandbox that is removed, and of one that never woke', async () => {

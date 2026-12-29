@@ -26,7 +26,7 @@ export async function runSource(
   url: string,
 ): Promise<SourceRun> {
   // The rules changed or a secret was added since the page was published.
-  if (options.scanText(url, { shapes: true, isAddress: true }) !== null) {
+  if (options.scanText(url, { isAddress: true }) !== null) {
     return { kind: 'refused', reason: 'the address holds a secret' };
   }
 

@@ -177,7 +177,6 @@ export interface ScreensParts {
 export type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
 
 interface SecretScan {
-  readonly shapes: boolean;
   readonly isAddress?: boolean;
 }
 

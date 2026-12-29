@@ -13,7 +13,6 @@ const KINDS = [
   'no-lock',
   'not-locked',
   'page-changed',
-  'posts-elsewhere',
   'site-known',
   'unknown-entry',
   'unknown-group',

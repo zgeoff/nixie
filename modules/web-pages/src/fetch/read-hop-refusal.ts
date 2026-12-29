@@ -58,5 +58,5 @@ export function formatSecretReason(from: string | null, rule: string): string {
 
 // A host that holds a secret itself would put it in the sentence.
 function pickSafeHost(deps: Pick<FetchDeps, 'scanText'>, host: string): string {
-  return deps.scanText(host, { shapes: true, isAddress: true }) === null ? host : 'a site';
+  return deps.scanText(host, { isAddress: true }) === null ? host : 'a site';
 }

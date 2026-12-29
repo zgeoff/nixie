@@ -56,10 +56,11 @@ export interface ActFields<Input extends object> {
     input: Input,
     tx: ActCheckTx,
   ) => Promise<InvalidInput | { kind: 'refused'; refusal: ActRefusal } | undefined>;
-  readonly reach: (input: Input, tx: ReadTx<ComputerScope>) => Promise<ActReach>;
+  readonly reach: (input: Input, tx: ActCheckTx) => Promise<ActReach>;
   readonly describe: (
     input: Input,
     tx: ReadTx<ComputerScope>,
+    action?: ActionOrigin,
   ) => Description | Promise<Description>;
 
   // Left out, a minute.

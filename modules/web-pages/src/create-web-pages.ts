@@ -10,6 +10,8 @@ import { buildConnect } from './key/build-connect.ts';
 import { buildDisconnect } from './key/build-disconnect.ts';
 import { buildReadConnection } from './key/build-read-connection.ts';
 import { readSearchKey } from './key/read-search-key.ts';
+import { parseLinkNumber } from './links/parse-link-number.ts';
+import { readLink } from './links/read-link.ts';
 import { writeTaggedLinks } from './links/write-tagged-links.ts';
 import { readPage } from './pages/read-page.ts';
 import { writeTranscriptEnded } from './pages/write-transcript-ended.ts';
@@ -92,6 +94,22 @@ export function createWebPages(options: WebOptions) {
       (tx, action: Pick<ActionOrigin, 'cause'>, read: LinkedSource) =>
         writeTaggedLinks({ readTranscript: options.readTranscript, settings }, tx, action, read),
       { recordsUse: [WEB_KINDS.linked] },
+    ),
+
+    readLinkAddress: kit.readPort(
+      async (tx, action: Pick<ActionOrigin, 'cause'>, linkID: string) => {
+        const number = parseLinkNumber(linkID);
+
+        const transcript = await options.readTranscript(tx.wired, action);
+
+        if (number === null || transcript === null) {
+          return null;
+        }
+
+        const link = await readLink(tx, number);
+
+        return link?.transcriptID === transcript.id ? link.url : null;
+      },
     ),
 
     // For the distribution to call as a thread opens a new transcript, with the one that ended.

@@ -155,7 +155,7 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
 
     const place = pickFillPlace(
       { control: field.control, sites: use.sites },
-      { top, controls: page.controls },
+      { top, controls: page.controls, submitPostsTo: page.submitPostsTo ?? null },
       fill.attempt.destinations,
     );
 

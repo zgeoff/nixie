@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { $ } from 'bun';
+import { answerShopCheck } from './answer-shop-check.ts';
 import { buildShopPage } from './build-shop-page.ts';
 import { createShopAccounts } from './create-shop-accounts.ts';
 import { createShopTill } from './create-shop-till.ts';
@@ -18,8 +19,9 @@ export interface Shop {
 export async function startShop(folder: string): Promise<Shop> {
   const key = join(folder, 'shop-key.pem');
   const cert = join(folder, 'shop-cert.pem');
+  const names = 'subjectAltName=DNS:tide-shop.example,DNS:tide-signin.example,IP:127.0.0.1';
 
-  await $`openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout ${key} -out ${cert} -days 30 -subj /CN=tide-shop.example`.quiet();
+  await $`openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout ${key} -out ${cert} -days 30 -subj /CN=tide-shop.example -addext ${names}`.quiet();
 
   const accounts = createShopAccounts();
   const till = createShopTill();
@@ -30,6 +32,12 @@ export async function startShop(folder: string): Promise<Shop> {
   ): Promise<Response> => {
     // a payment that the shop never answers stays open
     server.timeout(request, 0);
+
+    const check = await answerShopCheck(request);
+
+    if (check !== null) {
+      return check;
+    }
 
     const paid = await till.answer(request);
 
@@ -42,13 +50,26 @@ export async function startShop(folder: string): Promise<Shop> {
     return account ?? answerShopper(request);
   };
 
+  const answerSecure = (request: Request, server: Bun.Server<undefined>) => {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/live-socket' && url.hostname !== 'tide-signin.example') {
+      return server.upgrade(request)
+        ? undefined
+        : new Response('Open a live connection here.', { status: 400 });
+    }
+
+    return answer(request, server);
+  };
+
   const plain = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answer });
 
   const secure = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     tls: { key: Bun.file(key), cert: Bun.file(cert) },
-    fetch: answer,
+    fetch: answerSecure,
+    websocket: { open: sendLiveReceipt },
   });
 
   return {
@@ -128,4 +149,9 @@ function renderOrder(form: URLSearchParams): string {
   return `<title>Order placed</title>
 <h1>Thank you, ${Bun.escapeHTML(form.get('name') ?? '')}</h1>
 <p>The tide table for ${Bun.escapeHTML(form.get('harbour') ?? '')} is on its way.</p>`;
+}
+
+function sendLiveReceipt(socket: Bun.ServerWebSocket<undefined>): void {
+  socket.send('Live connection received.');
+  socket.close();
 }

@@ -41,16 +41,11 @@ export const IDENTITY_SCRIPT = `
   ${ELEMENT_SCRIPT}
   const textOf = (el) => clean(el.innerText || '').trim().replace(/\\s+/g, ' ');
   const identityOf = (el) => {
-    const pushes = (el.tagName === 'BUTTON' && !['button', 'reset'].includes((el.type || '').toLowerCase())) ||
-      ['submit', 'image'].includes(kindOf(el));
-    const form = formOf(el);
-    const own = pushes ? el.getAttribute('formaction') : null;
-    const action = own !== null ? own : form ? form.getAttribute('action') || '' : null;
     return JSON.stringify({
       tag: el.tagName,
       type: kindOf(el),
       autocomplete: (el.getAttribute('autocomplete') || '').trim().toLowerCase(),
-      postsTo: action === null ? null : originOf(action),
+      postsTo: postsToOf(el),
       name: el.getAttribute('name'),
       id: el.getAttribute('id'),
     });

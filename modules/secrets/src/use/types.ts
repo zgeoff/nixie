@@ -58,6 +58,7 @@ export interface FoundControl {
 export interface FoundPage {
   // the address of the top page
   readonly origin: string;
+  readonly submitPostsTo?: string | null;
 
   // each control of the fill's fields that the browser found
   readonly controls: readonly FoundControl[];

@@ -22,8 +22,6 @@ export type ReadTranscript = WiredReadPort<
 type WasTyped = WiredReadPort<[action: Pick<ActionOrigin, 'cause'>, text: string], boolean>;
 
 interface ScanFor {
-  // the public shapes of keys too, and not the kept secrets alone
-  readonly shapes: boolean;
   readonly isAddress?: boolean;
 }
 

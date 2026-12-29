@@ -3,6 +3,9 @@
 The assistant searches the web and reads public pages, and follows a link by its short ID. The user
 pastes the search key on the "Web search" page, `/web-search`.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - key: the page shows the key's fingerprint, with a form to save or replace the key and a button to
@@ -13,6 +16,8 @@ pastes the search key on the "Web search" page, `/web-search`.
   [spending map](feature-spending.md).
 - page: a fetch returns one part of the page, with an ID for each link and one for the page. A fetch
   with `find` returns the part that holds the words.
+- address check: a query value that looks like a key can pass. Nixie checks the address and each
+  redirect for stored values, with an exception for an address the user typed.
 - download: a binary response up to 25 MiB can become a saved file. An incomplete download yields no
   file. Can't be driven: the local stand-in serves web pages and redirects.
 - denied site: when a rule denies a site, nixie never sends it a request, even when another page
@@ -67,6 +72,12 @@ bun verify model input
 Read which sites nixie asked in the `web-site.asked` records of `conversation turn`. Read what the
 model got back with `model input`.
 
+Invent a 12-character value with mixed-case letters and digits. Add it as the `token` query
+parameter to `https://tides.example/long` and queue a fetch of that URL. Send a message that asks
+for the page without quoting the address, then look for the page in the model's input. Save a
+separate invented value as the search key and try a fetch whose address contains it. Confirm that
+the refusal omits the key.
+
 To check a denied site, write a rule that refuses the harbour site, with the other steps in the
 [rules map](feature-rules.md):
 
@@ -83,6 +94,10 @@ bun verify browser click --role button --name Save
 Then queue a fetch of `https://tides.example/away` and send a message. That page redirects to
 `https://harbour.example/hours`. With "Ask me first" in "What nixie does", a fetch of the harbour
 page waits on "Approvals".
+
+To check that IDs expire, keep the page ID and a link ID from one fetch. Press "Start fresh" and
+queue two `web_fetch` calls with `--tool-calls`. Pass the old `pageID` with `part: 1` in one call
+and the old `linkID` in the other. Check both refusals in the model's input.
 
 ## Gotchas
 

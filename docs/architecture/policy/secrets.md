@@ -53,9 +53,9 @@ prevents the vault from handing out the key under that tap.
 
 ## What the page can reveal
 
-For a password, one binding must cover both the top page and the embedded page that holds the field.
-A familiar sign-in form embedded on an unrelated site doesn't qualify. [Payment fields](payments.md)
-have to match the checkout the action named.
+For a password, one binding must cover the top page, the embedded page that holds the field and the
+site that receives the form. A familiar sign-in form embedded on an unrelated site doesn't qualify.
+[Payment fields](payments.md) have to match the checkout the action named.
 
 Once the browser has the value, a lost reply can't establish that the field stayed empty. The
 service keeps the value available for removing it from returned text while the page might still show

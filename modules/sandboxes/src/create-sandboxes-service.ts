@@ -146,15 +146,15 @@ export function createSandboxesService(options: SandboxesOptions): SandboxesServ
       const clock = context.clock;
       const named = readNamed(uses);
 
-      const tunnelling = new Set(
+      const kindsWithPageAccounts = new Set(
         named.flatMap(([name, use]) =>
-          use[attachKey].kind.tunnelAccount === undefined ? [] : [name],
+          use[attachKey].kind.pageAccount === undefined ? [] : [name],
         ),
       );
 
       const runtime = makeProxiedRuntime(makeWatchedRuntime(host, clock), {
         exit,
-        canTunnel: (kind) => tunnelling.has(kind),
+        carriesPages: (kind) => kindsWithPageAccounts.has(kind),
         log: context.log,
         stopping: stopping.signal,
       });

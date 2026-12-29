@@ -3,20 +3,17 @@ import type { SecretsService } from '@heynixie/secrets';
 
 type FindRequestRefusal = SecretsService['unsealing']['pageChecks']['findRequestRefusal'];
 
-// What keeps a guest's request in: a value nixie knows, in any part of it. The public shapes of keys
-// count too, except in a page's own traffic, which matches them by chance. A page may send a value
+// Keeps a guest's request in when any part holds a value nixie knows. A page may send a value
 // that nixie typed on it to the value's own site, as long as the request holds no other.
 export function makeGuestScan(
   scanText: SecretsService['scanText'],
   findRequestRefusal: FindRequestRefusal,
 ): GuestScan {
   return (request) => {
-    const options = { shapes: !request.isPage };
-
     const found =
-      scanText(request.url, { ...options, isAddress: true }) ??
-      scanText(request.headers, options) ??
-      scanText(request.body, options);
+      scanText(request.url, { isAddress: true }) ??
+      scanText(request.headers, {}) ??
+      scanText(request.body, {});
 
     if (found === null || !request.isPage) {
       return found;

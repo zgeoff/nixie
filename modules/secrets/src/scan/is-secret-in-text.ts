@@ -6,11 +6,7 @@ import type { ScanOptions } from './types.ts';
 
 // Whether a text holds a secret that nixie doesn't keep yet, in any form that a scan finds a kept one
 // in. It looks for one of any length.
-export function isSecretInText(
-  secret: string,
-  text: string,
-  options: Pick<ScanOptions, 'isAddress'> = {},
-): boolean {
+export function isSecretInText(secret: string, text: string, options: ScanOptions = {}): boolean {
   const forms = buildValueForms(secret);
   const hostForms = buildHostForms(secret, forms);
 
@@ -19,5 +15,5 @@ export function isSecretInText(
     isInHost: (host) => scrubText(host, hostForms) !== host,
   });
 
-  return scanText(text, { ...options, shapes: false }) !== null;
+  return scanText(text, options) !== null;
 }

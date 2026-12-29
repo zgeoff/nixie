@@ -267,9 +267,7 @@ function judgeSignIn(frame: FrameFields, field: RawField, facts: SignInFacts): J
     return skip('frame of another origin');
   }
 
-  return field.postsTo === null || field.postsTo === facts.topOrigin
-    ? mark
-    : skip('form posts to another origin');
+  return mark;
 }
 
 const SKIPPED_TYPES: ReadonlySet<string> = new Set([

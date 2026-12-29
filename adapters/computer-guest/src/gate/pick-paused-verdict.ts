@@ -28,9 +28,8 @@ const LOCAL_SCHEMES: ReadonlySet<string> = new Set([
   'devtools:',
 ]);
 
-// What to do with a request that Chromium holds. One that can't be read whole never leaves: a body
-// with a part that has no bytes, a name and password in the address, which go out in a header of
-// their own, and a service worker, whose own requests a page could send after it has gone.
+// Give the scan what Chromium shows. Chromium sends credentials from a URL in a separate header,
+// and a service worker can send requests after the page has gone, so both stay in.
 export function pickPausedVerdict(paused: PausedRequest): PausedVerdict {
   const url = URL.parse(paused.url);
 
@@ -47,9 +46,8 @@ export function pickPausedVerdict(paused: PausedRequest): PausedVerdict {
   }
 
   const headerNames = Object.keys(paused.headers).map((name) => name.toLowerCase());
-  const body = buildBodyText(paused);
 
-  if (body === null || headerNames.includes('service-worker')) {
+  if (headerNames.includes('service-worker')) {
     return { kind: 'unreadable' };
   }
 
@@ -59,7 +57,7 @@ export function pickPausedVerdict(paused: PausedRequest): PausedVerdict {
   return {
     kind: 'leaving',
     isEncrypted: url.protocol === 'https:',
-    request: { url: paused.url, headers: head.join('\r\n'), body },
+    request: { url: paused.url, headers: head.join('\r\n'), body: buildBodyText(paused) },
   };
 }
 
@@ -68,18 +66,13 @@ function isWebAddress(url: URL): boolean {
 }
 
 // The bytes as UTF-8, and as latin1 too when they are no UTF-8, because a site can read them so. No
-// value runs over the zero byte between the two. Null when a part has no bytes to read.
-function buildBodyText(paused: PausedRequest): string | null {
+// value runs over the zero byte between the two. Scan only the parts Chromium gives us.
+function buildBodyText(paused: PausedRequest): string {
   if (!paused.hasBody) {
     return '';
   }
 
   const parts = paused.bodyParts.filter((part) => part !== undefined);
-
-  if (parts.length === 0 || parts.length !== paused.bodyParts.length) {
-    return null;
-  }
-
   const bytes = Buffer.concat(parts.map((part) => Buffer.from(part, 'base64')));
   const text = bytes.toString('utf8');
 

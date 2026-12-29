@@ -27,10 +27,9 @@ redirect needs a fresh destination check. If the next site needs approval, the f
 assistant can ask to fetch that destination in its own right. Otherwise a site the user allows could
 choose another site on the user's behalf.
 
-The server checks for secrets before recording a refusal that names the address. Even the host name
-can contain one. When the server makes an exception for an address the user typed, it has to
-establish where the address came from. Quoting the address in a tool call proves nothing about who
-supplied it.
+Before recording the address in a refusal, nixie checks it for stored secrets, including in the host
+name. When the server makes an exception for an address the user typed, it has to establish where
+the address came from. Quoting the address in a tool call proves nothing about who supplied it.
 
 ## Reading by address or page ID
 
