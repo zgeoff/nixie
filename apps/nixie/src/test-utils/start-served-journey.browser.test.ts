@@ -573,7 +573,7 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
   await page.pressEditKeys('paste');
   await page.updateFileField('input[type=file][multiple]', bitmap);
   await page.waitForText('seed-swap.bmp');
-  await page.view.press('Enter');
+  await page.clickButton('Send');
   await page.waitForText('Saturday it is.');
 
   const laptop = await served.enrol('Laptop');
