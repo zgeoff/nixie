@@ -1,18 +1,21 @@
 # notifications
 
-nixie tells each browser with notices on how many things wait, and never what they are. To a browser
-that locks by itself, it says only that there is an update. It stays silent while the user looks at
-nixie and through quiet hours. The page is `/notices`.
+nixie sends each browser with notices on the words of what waits, one line each. It holds them while
+the user looks at nixie and through quiet hours. A due reminder sends its name, and the model can
+send a message of its own. The page is `/notices`.
 
 ## Sub-features
 
 - turn on: one button for this browser. Signing out ends its notices.
-- alert: a push with a count, sent once no page has been on screen for 2 minutes. A tap opens
-  `/approvals`. Can't be driven: the test build's browser shows no notification, so nobody can tap
-  one.
-- silent change: after an answer, a push that replaces the count and makes no sound.
-- quiet hours: an alert waits until they end, then comes if anything still waits.
-- hidden count: what a browser that locks by itself reads in place of the number.
+- alert: a push with each card's question, sent once no page has been on screen for 2 minutes. A tap
+  opens `/approvals`. Can't be driven: the test build's browser shows no notification, so nobody can
+  tap one.
+- silent change: after an answer, a push that replaces the text and makes no sound.
+- message: `notifications_send` pushes its words at once, with no card. An urgent one passes quiet
+  hours.
+- reminder: a due reminder pushes its name at once, as the [reminders map](feature-reminders.md)
+  says.
+- quiet hours: an alert, a reminder's name or a message that isn't urgent waits until they end.
 - blocked and unsupported browsers: the page says what to do. Can't be driven: the test build's
   browser always gives its permission.
 
@@ -45,9 +48,15 @@ has no push.
 To check quiet hours, fill in "From" and "Until" with hours that include now, press "Save", and
 raise another card. Its push comes once you press "Clear" and move the clock again.
 
-To see a silent change, press "Reject" on the card in `/approvals`, and move the clock. To see the
-hidden count, make the browser lock by itself before you raise a card, as in the
-[lock map](feature-lock.md).
+To see a silent change, open the card in `/approvals` with the button that holds its question, press
+"Reject", and move the clock.
+
+To send a message, queue the call, then send any message in the conversation. Its push comes without
+moving the clock:
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"notifications_send","input":{"text":"The greenhouse is open."}}]}' --text 'I sent it to your phone.'
+```
 
 To check that signing out ends notices, raise a card, press "Sign out" before you move the clock,
 and check that no push comes.

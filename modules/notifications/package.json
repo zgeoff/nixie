@@ -2,7 +2,7 @@
   "name": "@heynixie/notifications",
   "version": "0.0.0",
   "private": true,
-  "description": "notifications, which tell each browser that you turned on how many things wait, and never what they are",
+  "description": "notifications, which tell each browser that you turned on what waits for you, and carry messages to it",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

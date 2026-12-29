@@ -11,7 +11,8 @@ user sees the reminders that wait on the reminders page, and can cancel or forge
   "No reminder waits."
 - came: a one-time reminder stays on the page for a day after it came, and says so.
 - due: the conversation shows the note and the name after "nixie · reminders", with the time it was
-  set for, and how late it came when that is over a minute.
+  set for, and how late it came when that is over a minute. A browser with notices on also gets the
+  name as a push.
 - change: the model edits a reminder, or skips or snoozes the next time of a repeat. The page has no
   button for these.
 - cancel: "Cancel" cancels at the first press. The reminder leaves the page and never comes.
@@ -55,6 +56,9 @@ bun verify action advance-clock --minutes 60 --off
 bun verify browser goto /
 bun verify browser snapshot --until-text 'Time to look at the bees.'
 ```
+
+To check the push, turn notices on first, as the [notifications map](feature-notifications.md) says.
+Then run `bun verify stream read app`, and find the name in a `push.received` line.
 
 ## Gotchas
 
