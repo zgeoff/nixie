@@ -25,11 +25,11 @@ test('it lists the kernel operations with their tool names and input schemas', a
     ['kernel.mark-seen', 'kernel_mark_seen', 'object'],
     ['kernel.questions', 'proposals_list', 'object'],
     ['kernel.activity', 'actions_list', 'object'],
-    ['kernel.result', 'kernel_result', 'object'],
-    ['kernel.forget', 'kernel_forget', 'object'],
-    ['kernel.actors', 'kernel_actors', 'object'],
-    ['kernel.pause', 'kernel_pause', 'object'],
-    ['kernel.resume', 'kernel_resume', 'object'],
+    ['kernel.result', 'log_read_result', 'object'],
+    ['kernel.forget', 'log_forget', 'object'],
+    ['kernel.actors', 'log_list_actors', 'object'],
+    ['kernel.pause', 'nixie_pause', 'object'],
+    ['kernel.resume', 'nixie_resume', 'object'],
     ['kernel.status', 'nixie_status', 'object'],
   ]);
 });

@@ -1126,6 +1126,22 @@ test('it gives the program the refusal of an operation', async () => {
   expect(outcome.text).toContain('refused/shed.open-door/a bolt');
 });
 
+test('it gives a script the mark for a secret result', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return (await nixie.yard.unlock({ bed: 'a' })).code"]);
+
+  const outcome = await ctx.waitForOutcome();
+
+  expect(outcome).toMatchObject({
+    kind: 'done',
+    text: expect.stringContaining(
+      'nixie-keeps-no-copy-of-this-secret-and-no-digest-of-it-only-this-mark',
+    ),
+    isError: false,
+  });
+});
+
 test.each([
   ['a name that is close', 'await nixie.yard.plnt({})', /line 1.*closest is nixie\.yard\.plant/u],
   [
@@ -1133,7 +1149,6 @@ test.each([
     "await nixie.yard.dig({ bed: 'a' })",
     /line 1.*doesn't have/u,
   ],
-  ['one that gives a secret', "await nixie.yard.unlock({ bed: 'a' })", /doesn't have/u],
   ['a script that starts another', "await nixie.scripts.run({ code: '' })", /doesn't have/u],
   ['a hidden use', 'const all = nixie; return all', /line 1/u],
 ])('it stores no script that names %s', async (_what, code, said) => {

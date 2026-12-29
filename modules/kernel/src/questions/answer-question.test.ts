@@ -427,7 +427,7 @@ test('#kernel.answer runs an approval with its edit at an editable field', async
   expect(beds).toStrictEqual(['south']);
 });
 
-test('#kernel.answer records the edited input on the answer and keeps the held input as asked', async () => {
+test('#kernel.answer keeps the edit on the action and the original input as asked', async () => {
   const ctx = await setupTest();
   const asked = await ctx.ask('north');
   const version = await ctx.readVersion(asked.questionID);
@@ -440,10 +440,12 @@ test('#kernel.answer records the edited input on the answer and keeps the held i
   });
 
   const answered = await ctx.readKindPayloads('kernel.question-answered');
+  const edited = await ctx.readKindPayloads('kernel.action-edited');
   const held = await ctx.readActionPayloads(asked.actionID);
 
-  expect({ answered, held: held.started }).toMatchObject({
-    answered: [{ kind: 'present', payload: { inputJSON: JSON.stringify({ name: 'south' }) } }],
+  expect({ answered, edited, held: held.started }).toMatchObject({
+    answered: [{ kind: 'present', payload: { contacts: [] } }],
+    edited: [{ kind: 'present', payload: { input: { name: 'south' } } }],
     held: { kind: 'present', payload: { input: { name: 'north' } } },
   });
 });
