@@ -158,7 +158,12 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
       if (pushed.clear.toldCount !== null) {
         await db
           .updateTable('notifications_notices')
-          .set({ told_count: pushed.clear.toldCount })
+          .set({
+            told_count: pushed.clear.toldCount,
+            ...(pushed.clear.covers === undefined
+              ? {}
+              : { covers: JSON.stringify(pushed.clear.covers) }),
+          })
           .where('notice_id', '=', subjectID)
           .execute();
       }

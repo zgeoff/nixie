@@ -1,5 +1,6 @@
 import { field, refuse } from '@heynixie/kernel';
 import type { ReadTx, WriteTx } from '@heynixie/kernel';
+import { toExactOptional } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { writeBrowserOff } from '../browsers/write-browser-off.ts';
@@ -11,7 +12,13 @@ import type { PushEnded } from '../push/write-push-end.ts';
 import { readBrowser } from '../state/read-browser.ts';
 import { readNotice } from '../state/read-notice.ts';
 import { readRegistration } from '../state/read-registration.ts';
-import type { NotificationsKit, NotificationsOptions, NotificationsScope } from '../types.ts';
+import type {
+  CoveredItem,
+  NoticeRow,
+  NotificationsKit,
+  NotificationsOptions,
+  NotificationsScope,
+} from '../types.ts';
 
 const pushInput = z.strictObject({
   noticeID: field.id('notifications.notice'),
@@ -32,7 +39,11 @@ const pushIntent = z.object({
 
 type Sent =
   | { readonly kind: 'quiet'; readonly triesLeft: number }
-  | { readonly kind: 'sent'; readonly toldCount: number | null }
+  | {
+      readonly kind: 'sent';
+      readonly toldCount: number | null;
+      readonly covers?: readonly CoveredItem[];
+    }
   | { readonly kind: 'gone'; readonly registrations: number }
   | { readonly kind: 'off' | 'nothing' | 'held' };
 
@@ -106,7 +117,11 @@ export function buildPush(kit: NotificationsKit, options: NotificationsOptions) 
         });
 
         return answer === 'sent'
-          ? { kind: 'sent', toldCount: next.toldCount }
+          ? {
+              kind: 'sent',
+              toldCount: next.toldCount,
+              ...toExactOptional({ covers: next.covers }),
+            }
           : { kind: 'gone', registrations: next.registrations };
       },
       record: (tx, intent, outcome) => writeOutcome(tx, options, intent, outcome),
@@ -179,12 +194,10 @@ async function writeOutcome(
 
   const notice = await readNotice(tx, intent.noticeID);
 
-  const noticeCount = notice?.kind === 'count' ? notice.count : null;
-
   await writePushEnd(tx, options, {
     noticeID: intent.noticeID,
     browserID: intent.browserID,
-    ...toPushEnd(outcome, noticeCount),
+    ...toPushEnd(outcome, notice),
   });
 
   if (outcome.kind === 'done' && outcome.sent?.kind === 'gone') {
@@ -199,14 +212,21 @@ async function writeOutcome(
 
 function toPushEnd(
   outcome: PushOutcome,
-  noticeCount: number | null,
-): Pick<PushEnded, 'outcome' | 'toldCount'> {
+  notice: NoticeRow | null,
+): Omit<PushEnded, 'noticeID' | 'browserID'> {
+  const noticeCount = notice?.kind === 'count' ? notice.count : null;
+  const isFirstDelivery = notice?.told_count === null;
+
   return (
     match(outcome)
-      .returnType<Pick<PushEnded, 'outcome' | 'toldCount'>>()
+      .returnType<Omit<PushEnded, 'noticeID' | 'browserID'>>()
       .with({ kind: 'done' }, (done) =>
         done.sent?.kind === 'sent'
-          ? { outcome: 'sent', toldCount: done.sent.toldCount }
+          ? {
+              outcome: 'sent',
+              toldCount: done.sent.toldCount,
+              ...toExactOptional({ covers: isFirstDelivery ? done.sent.covers : undefined }),
+            }
           : {
               outcome: done.sent?.kind === 'quiet' ? 'held' : (done.sent?.kind ?? 'failed'),
               toldCount: null,

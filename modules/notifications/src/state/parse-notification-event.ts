@@ -47,6 +47,7 @@ const storedPushed = z.object({
 
   // The count that the browser got, or null when it got none.
   toldCount: z.int().nonnegative().nullable(),
+  covers: z.array(storedCover).optional(),
 });
 
 export const NOTIFICATION_KINDS = [

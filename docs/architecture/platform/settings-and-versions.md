@@ -32,8 +32,9 @@ answer alone can't tell the user which device made the change.
 
 ## When a setting follows a different rule
 
-The server applies each change to the current settings. Any setting the change leaves out keeps its
-value.
+The server applies each change to the current settings.
+
+Settings the change leaves out keep their values.
 
 A feature uses its default when nobody has set a value or the user has erased it. If an upgrade can
 no longer read a stored value, the feature uses its default and flags the affected setting.

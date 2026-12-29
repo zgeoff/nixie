@@ -1,7 +1,9 @@
 import type { WriteTx } from '@heynixie/kernel';
+import { toExactOptional } from '@zgeoff/std';
 import { NOTICE_SUBJECT_TYPE } from '../constants.ts';
 import { readNotice } from '../state/read-notice.ts';
-import type { NotificationsOptions, NotificationsScope, PushEnd } from '../types.ts';
+import { toStoredCovers } from '../state/to-stored-covers.ts';
+import type { CoveredItem, NotificationsOptions, NotificationsScope, PushEnd } from '../types.ts';
 
 export interface PushEnded {
   readonly noticeID: string;
@@ -10,6 +12,7 @@ export interface PushEnded {
 
   // The count that the browser got, or null when it got none.
   readonly toldCount: number | null;
+  readonly covers?: readonly CoveredItem[];
 }
 
 // Records what came of a push, once. The last push of a ring tells the calls how many it reached.
@@ -36,6 +39,9 @@ export async function writePushEnd(
       browserID: ended.browserID,
       outcome: ended.outcome,
       toldCount: ended.toldCount,
+      ...toExactOptional({
+        covers: ended.covers === undefined ? undefined : toStoredCovers(ended.covers),
+      }),
     },
   });
 
