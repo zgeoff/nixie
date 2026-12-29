@@ -1,8 +1,8 @@
 # reminders
 
 The agent sets a reminder for one time or on a schedule. When the reminder comes due, nixie posts
-its name and note in the destination thread and delivers the note to the agent. The user can see,
-cancel or forget a reminder on the Reminders page.
+its name and note once in the destination thread. Every agent taking part in the thread receives the
+post. The user can see, cancel or forget a reminder on the Reminders page.
 
 ## Sub-features
 
@@ -26,7 +26,7 @@ cancel or forget a reminder on the Reminders page.
 ## How to drive it
 
 Queue a reply that calls `reminders_set` through `action script-reply --tool-calls`. Pass `name`,
-`note`, `threadID` for an existing thread where the agent takes part, and `when`. For one time, pass
+`note`, `threadID` for an existing thread, and `when`. For one time, pass
 `when: { at: "<future ISO 8601 time>" }`. For a repeat, pass
 `when: { schedule: { repeat: { frequency: "weekly", byDay: ["tue"], at: ["19:00"] } } }`. Get a
 thread ID from `threads_list` or the opening receipt in the
