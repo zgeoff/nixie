@@ -64,6 +64,7 @@ async function writeVersionCopy(store: Store, request: UpgradeCopyRequest): Prom
 
   await writeStoreCopy(store, {
     folder,
+    isUpgradeCopy: true,
     copyID: request.ids.uuid(),
     takenAtMs: request.clock.now(),
     apart: KEY_TABLES,

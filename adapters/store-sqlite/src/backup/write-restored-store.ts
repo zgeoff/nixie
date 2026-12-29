@@ -1,14 +1,19 @@
-import { existsSync, rmSync } from 'node:fs';
+import { Database } from 'bun:sqlite';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
+import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { match } from 'ts-pattern';
+import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { checkLiveStore } from './check-live-store.ts';
-import { RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
-import { isSystemError } from './is-system-error.ts';
+import { RESTORE_STAGE_MARK, RESTORE_STAGE_PREFIX, UPGRADE_COPY_COLUMN } from './constants.ts';
+import { formatStoreState } from './format-store-state.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
-import type { BackupRestoreRequest, RestoreWork, RestoredBackup } from './types.ts';
+import { readCopiedNames } from './read-copied-names.ts';
+import { removeRestoreLeftovers } from './remove-restore-leftovers.ts';
+import type { BackupRestoreRequest, RefusedRestore, RestoreWork, RestoredBackup } from './types.ts';
 
 // Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
 // the old store or the restored one, whole, and a rerun clears what it left.
@@ -16,8 +21,6 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   const request = work.request;
   const files = work.files;
   const storePath = work.lock.realPath;
-  const keysFolder = `${storePath}${RESTORE_KEYS_SUFFIX}`;
-  const restoring = `${storePath}${RESTORING_SUFFIX}`;
 
   // Another restore may put a store in place or move it while this one waits for the lock, and
   // then the warning the user confirmed describes the wrong store.
@@ -40,30 +43,27 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
     return damaged;
   }
 
-  for (const path of [keysFolder, `${keysFolder}.partial`, restoring]) {
-    rmSync(path, { recursive: true, force: true });
-  }
+  removeRestoreLeftovers(storePath);
+
+  const staging = mkdtempSync(`${storePath}${RESTORE_STAGE_PREFIX}`);
 
   try {
-    return await writeJoinedStore(work, restoring);
-  } catch (error) {
-    // On a full disk, what is left of the join would keep the room that a rerun needs.
-    removeLeftJoin(restoring);
-    throw error;
+    writeFileSync(join(staging, RESTORE_STAGE_MARK), '', { flag: 'wx' });
+
+    return await writeJoinedStore(work, staging);
   } finally {
-    if (files.backupKeys === null) {
-      rmSync(keysFolder, { recursive: true, force: true });
-      rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
-    }
+    rmSync(staging, { recursive: true, force: true });
   }
 }
 
-async function writeJoinedStore(work: RestoreWork, restoring: string): Promise<RestoredBackup> {
+async function writeJoinedStore(work: RestoreWork, staging: string): Promise<RestoredBackup> {
   const request = work.request;
   const steps = work.steps;
   const files = work.files;
   const storePath = work.lock.realPath;
-  const putsBack = files.hasLive ? await checkLiveStore(work) : false;
+  const restoring = join(staging, COPY_FILES.data);
+  const keysFolder = join(staging, 'keys');
+  const putsBack = files.hasLive ? await checkLiveStore(work, keysFolder) : false;
 
   if (typeof putsBack !== 'boolean') {
     return putsBack;
@@ -81,7 +81,7 @@ async function writeJoinedStore(work: RestoreWork, restoring: string): Promise<R
 
   const joined = await steps.restoreCopy({
     dataPath: files.backupData,
-    apartPath: files.backupKeys ?? join(`${storePath}${RESTORE_KEYS_SUFFIX}`, COPY_FILES.apart),
+    apartPath: files.backupKeys ?? join(keysFolder, COPY_FILES.apart),
     apart: KEY_TABLES,
     storePath: restoring,
     lineID: request.ids.uuid(),
@@ -98,10 +98,10 @@ async function writeJoinedStore(work: RestoreWork, restoring: string): Promise<R
 
   const isHeld = joined.isCopy;
 
-  // Before the swap, which puts the store on a new line: a kill after it would leave a store whose
-  // files a rerun refuses to bring. Adding first only adds, so a rerun is safe.
-  if (files.filesCopy !== null) {
-    await steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to);
+  const filesRefusal = await writeRestoredFiles(work, restoring);
+
+  if (filesRefusal !== null) {
+    return filesRefusal;
   }
 
   // SQLite would replay the old store's log into the restored file.
@@ -144,22 +144,59 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
     )
     .with(
       'store-exists',
-      () => `${request.dataPath}${RESTORING_SUFFIX} exists; run the restore again`,
+      () =>
+        `a file appeared in the restore staging folder for ${request.dataPath}; run the restore again`,
     )
     .exhaustive();
 }
 
-function removeLeftJoin(restoring: string): void {
-  const partial = `${restoring}.partial`;
+async function writeRestoredFiles(
+  work: RestoreWork,
+  restoring: string,
+): Promise<RefusedRestore | null> {
+  const files = work.files;
+  const request = work.request;
 
-  for (const path of [restoring, partial, `${partial}-wal`, `${partial}-shm`]) {
-    try {
-      rmSync(path, { force: true });
-    } catch (error) {
-      // The next restore or good start removes it, and the failure that came first says more.
-      if (!isSystemError(error)) {
-        throw error;
-      }
-    }
+  // Local upgrade copies omit the bytes, including those the user may have forgotten since.
+  if (
+    files.filesCopy === null &&
+    files.isLocalUpgradePath &&
+    (files.backupKeys === null || probeUpgradeKeys(files.backupKeys))
+  ) {
+    return null;
+  }
+
+  const listKept = request.listKeptFiles;
+  const kept = listKept === undefined ? [] : await readCopiedNames(restoring, listKept);
+
+  // Add the files before the database changes line. A restore cut short can then add them again.
+  const counted =
+    files.filesCopy === null
+      ? await countMissingInFolder({
+          filesDir: request.filesDir,
+          listKept: () => Promise.resolve(kept),
+        })
+      : await work.steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to, kept);
+
+  return counted.missing === 0
+    ? null
+    : {
+        kind: 'refused',
+        reason: 'files-missing',
+        detail: `the restore from ${files.from} would lack ${String(counted.missing)} of the ${String(counted.kept)} files that nixie keeps, and ${formatStoreState(request.dataPath, files.hasLive)}. Use a complete backup or put the missing files back in NIXIE_FILES_DIR`,
+      };
+}
+
+function probeUpgradeKeys(keysPath: string): boolean {
+  const keys = new Database(keysPath, { readonly: true });
+
+  try {
+    return (
+      keys
+        .query('select 1 from pragma_table_info(?) where name = ?')
+        .get(COPY_MARK_TABLE, UPGRADE_COPY_COLUMN) !== null
+    );
+  } finally {
+    keys.close();
   }
 }

@@ -174,11 +174,20 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
    ```
 
    Expect: a log line with `"event":"nixie.running"` and `"dataPath":"<trial_folder>/nixie.db"`. You
-   then know that the backup restores and opens with your root key. When nixie prints an error in
-   place of that line, keep your older backups. Fix what the error names, delete `<trial_folder>`,
-   and start again with another new backup.
+   then know that the restored store opens with your root key. If restore or startup fails, keep
+   your older backups. Fix the reported problem. Delete `<trial_folder>`. Start a new trial with
+   another backup.
 
-4. Press Ctrl+C to stop the trial.
+4. While the trial runs, check its health from another terminal:
+
+   ```bash
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db nixie health
+   ```
+
+   Check that the `files` part reports `"isReady":true`. Repeat the command if the check has yet to
+   run. If the check reports missing files, keep your older backups and try a complete backup.
+
+5. Press Ctrl+C to stop the trial.
 
    Expect: a log line with `"event":"nixie.stopped"`.
 

@@ -24,6 +24,7 @@ import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import {
+  createUpgradeCopy,
   openNodeFolder,
   openRootKeyRing,
   openSqliteStore,
@@ -1739,6 +1740,29 @@ test("it adds each of the backup's files that the files folder lacks, and leaves
   });
 });
 
+test('it preserves an existing files folder at the old restore staging path', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const source = ctx.writeFilesFolder('kept-files', { 'fle-saved': 'a saved picture' });
+  const destination = ctx.writeFilesFolder('nixie.db.restoring', { sentinel: 'keep this file' });
+  const saved = join(ctx.folder, 'saved');
+
+  const backedUp = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: source });
+
+  invariant(backedUp === 0, 'the backup did not complete');
+
+  const code = await ctx.run(['restore', '--from', saved, '--yes'], {
+    NIXIE_FILES_DIR: destination,
+  });
+
+  expect({ code, files: ctx.readTexts('nixie.db.restoring') }).toStrictEqual({
+    code: 0,
+    files: { 'fle-saved': 'a saved picture', sentinel: 'keep this file' },
+  });
+});
+
 test('it restores a saved file forgotten after the backup over the live store', async () => {
   const ctx = setupTest();
 
@@ -1770,6 +1794,167 @@ test('it restores a saved file forgotten after the backup over the live store', 
       kind: 'done',
       value: { name: 'beans.png', mediaType: 'image/png', bytes: expect.any(Number) },
     },
+  });
+});
+
+test.each([
+  { lost: 'attachment', missing: 1, target: 'a fresh store', hasStore: false },
+  { lost: 'files folder', missing: 2, target: 'a fresh store', hasStore: false },
+  { lost: 'files folder', missing: 2, target: 'an existing store', hasStore: true },
+])('it refuses to restore a backup that lost its $lost to $target', async (row) => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(filesDir);
+
+  await ctx.writeKeptFile(filesDir);
+
+  const saved = join(ctx.folder, 'saved');
+
+  const backupCode = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: filesDir });
+
+  invariant(backupCode === 0, 'the backup did not complete');
+
+  const lostName = row.lost === 'attachment' ? kept.fileID : '';
+
+  rmSync(join(saved, 'files', lostName), { recursive: true });
+
+  const trial = join(ctx.folder, 'trial');
+
+  mkdirSync(trial);
+
+  const targetFolder = row.hasStore ? ctx.folder : trial;
+  const trialData = join(targetFolder, 'nixie.db');
+  const before = readFileSync(ctx.dataPath);
+
+  const code = await ctx.run(['restore', '--from', saved, '--yes'], {
+    NIXIE_DATA_PATH: trialData,
+    NIXIE_FILES_DIR: join(trial, 'files'),
+  });
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    hasStore: existsSync(trialData),
+    isOriginalKept: readFileSync(ctx.dataPath).equals(before),
+    hasFilesFolder: existsSync(join(trial, 'files')),
+    staging: readdirSync(targetFolder).filter((name) => name.startsWith('nixie.db.restoring')),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringContaining(
+      `refused files-missing: the restore from ${saved} would lack ${String(row.missing)} of the 2 files`,
+    ),
+    hasStore: row.hasStore,
+    isOriginalKept: true,
+    hasFilesFolder: false,
+    staging: [],
+  });
+});
+
+test('it refuses an incomplete backup renamed to match the local upgrade copy path', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  await ctx.writeKeptFile(filesDir);
+
+  const saved = join(ctx.folder, 'saved');
+
+  const backedUp = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: filesDir });
+
+  invariant(backedUp === 0, 'the backup did not complete');
+  rmSync(join(saved, 'files'), { recursive: true });
+
+  const opened = await openSqliteStore(ctx.dataPath, { log: throwHookFailure });
+
+  invariant(opened.kind === 'opened', 'the store did not open');
+
+  const revisions = await opened.store.readMigrations([]).finally(() => opened.store.close());
+
+  const renamed = `${ctx.dataPath}.schema-${String(revisions.ran)}`;
+
+  renameSync(saved, renamed);
+
+  const destination = ctx.writeFilesFolder('restore-files', { sentinel: 'keep this file' });
+  const before = readFileSync(ctx.dataPath);
+
+  const code = await ctx.run(['restore', '--from', renamed, '--yes'], {
+    NIXIE_FILES_DIR: destination,
+  });
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    isOriginalKept: readFileSync(ctx.dataPath).equals(before),
+    files: ctx.readTexts('restore-files'),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringContaining(
+      `refused files-missing: the restore from ${renamed} would lack 1 of the 1 files`,
+    ),
+    isOriginalKept: true,
+    files: { sentinel: 'keep this file' },
+  });
+});
+
+test('it restores a local upgrade copy after a file it names was forgotten', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(filesDir);
+  const opened = await openSqliteStore(ctx.dataPath, { log: throwHookFailure });
+
+  invariant(opened.kind === 'opened', 'the store did not open');
+
+  try {
+    const refused = await createUpgradeCopy(opened.store, {
+      dataPath: ctx.dataPath,
+      clock: systemClock,
+      ids: systemIDs,
+      log: throwHookFailure,
+    }).before();
+
+    invariant(refused === null, 'the upgrade copy was refused');
+  } finally {
+    await opened.store.close();
+  }
+
+  const [copy] = ctx.readUpgradeCopies();
+
+  invariant(copy !== undefined, 'the upgrade left no copy');
+
+  const forgetting = await ctx.startFilesHost(filesDir);
+
+  const forgotten = await forgetting.you.act('kernel.forget', {
+    subject: { type: 'files.file', id: kept.fileID },
+  });
+
+  invariant(forgotten.kind === 'done', 'the file was not forgotten');
+
+  await waitFor(() => {
+    invariant(!existsSync(join(filesDir, kept.fileID)), 'the forgotten file still exists');
+  });
+
+  await forgetting.stop({ graceMs: 0 });
+
+  invariant(!existsSync(`${ctx.dataPath}.upgrading`), 'the upgrade still has a pending mark');
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes'], {
+    NIXIE_FILES_DIR: filesDir,
+  });
+
+  expect({ code, line: ctx.lines.at(-1), files: ctx.readFiles('kept-files') }).toStrictEqual({
+    code: 0,
+    line: expect.stringMatching(/^restored .*; nixie starts held,/u),
+    files: [],
   });
 });
 

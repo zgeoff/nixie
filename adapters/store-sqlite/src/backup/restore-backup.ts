@@ -97,8 +97,9 @@ async function runRestoreSteps(
   }
 
   const hasKeys = existsSync(backupKeys);
+  const isLocalUpgradePath = hasLive && probeLocalUpgradePath(request.dataPath, from);
 
-  if (!hasKeys && !(hasLive && probeEarlierUpgrade(request.dataPath, from, backupData))) {
+  if (!hasKeys && !(isLocalUpgradePath && probeEarlierCopyMark(backupData))) {
     return {
       kind: 'refused',
       reason: 'no-keys',
@@ -188,6 +189,7 @@ async function runRestoreSteps(
         backupData,
         backupKeys: hasKeys ? backupKeys : null,
         hasLive,
+        isLocalUpgradePath,
         filesCopy,
       },
     });
@@ -212,18 +214,18 @@ function readAccessIssue(path: string): string | null {
   }
 }
 
-// Only older upgrade copies lost their keys after a successful start. The join checks
-// the history and rejects a mark that counts its keys again on the actual data it restores.
-function probeEarlierUpgrade(dataPath: string, from: string, data: string): boolean {
+function probeLocalUpgradePath(dataPath: string, from: string): boolean {
   const folder = realpathSync(from);
 
-  if (
-    dirname(folder) !== realpathSync(dirname(dataPath)) ||
-    parseCopyName(basename(dataPath), basename(folder)) === null
-  ) {
-    return false;
-  }
+  return (
+    dirname(folder) === realpathSync(dirname(dataPath)) &&
+    parseCopyName(basename(dataPath), basename(folder)) !== null
+  );
+}
 
+// Only older upgrade copies lost their keys after a successful start. The join checks
+// the history and rejects a mark that counts its keys again on the actual data it restores.
+function probeEarlierCopyMark(data: string): boolean {
   try {
     const copy = new Database(data, { readonly: true });
 

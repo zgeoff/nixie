@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import {
   chmodSync,
   closeSync,
@@ -9,7 +10,9 @@ import {
   rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { COPY_MARK_TABLE } from '@heynixie/storage';
 import type { CopyMark, CopyRequest, Store } from '@heynixie/storage';
+import { UPGRADE_COPY_COLUMN } from './backup/constants.ts';
 
 export interface StoreCopyRequest extends Pick<
   CopyRequest,
@@ -17,6 +20,7 @@ export interface StoreCopyRequest extends Pick<
 > {
   // A folder that doesn't exist yet. It appears only once both files are whole.
   readonly folder: string;
+  readonly isUpgradeCopy?: boolean;
 }
 
 // Returns the mark that both files carry.
@@ -69,6 +73,18 @@ async function writeCopyFiles(
     dataPath,
     apartPath,
   });
+
+  if (request.isUpgradeCopy === true) {
+    const keys = new Database(apartPath);
+
+    try {
+      keys.run(
+        `alter table ${COPY_MARK_TABLE} add column ${UPGRADE_COPY_COLUMN} integer not null default 1`,
+      );
+    } finally {
+      keys.close();
+    }
+  }
 
   renameSync(partial, request.folder);
 

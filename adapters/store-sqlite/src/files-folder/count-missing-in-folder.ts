@@ -11,8 +11,14 @@ export interface KeptFolder {
 }
 
 // Counts the kept files that the folder lacks.
-export function countMissingInFolder(folder: KeptFolder): Promise<MissingFiles> {
-  return countMissingFiles(folder.listKept, () => listFileNames(folder.filesDir));
+export function countMissingInFolder(
+  folder: KeptFolder,
+  available: readonly string[] = [],
+): Promise<MissingFiles> {
+  return countMissingFiles(folder.listKept, async () => [
+    ...(await listFileNames(folder.filesDir)),
+    ...available,
+  ]);
 }
 
 // None for a folder that isn't there or can't be read, so its files count as missing.

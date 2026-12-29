@@ -43,7 +43,7 @@ type Barn = Awaited<ReturnType<typeof startBarnHost>>;
 
 // Where a restore stops: after the join beside the data path or the backup's files, then on either side
 // of the restored store's move into place.
-type StopPoint = 'joined' | 'added-files' | 'moving' | 'moved';
+type StopPoint = 'joining' | 'joined' | 'added-files' | 'moving' | 'moved';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-restore-'));
@@ -255,16 +255,26 @@ function setupTest() {
       const restoring = restore(buildRequest(from, filesDir), {
         ...RESTORE_STEPS,
         restoreCopy: async (request) => {
+          if (point === 'joining') {
+            for (const suffix of ['', '-wal', '-shm']) {
+              writeFileSync(`${request.storePath}.partial${suffix}`, 'a joined store cut short');
+            }
+
+            stopAt('joining');
+          }
+
           const joined = await RESTORE_STEPS.restoreCopy(request);
 
           stopAt('joined');
 
           return joined;
         },
-        writeMissingFiles: async (backupFiles, to) => {
-          await RESTORE_STEPS.writeMissingFiles(backupFiles, to);
+        writeMissingFiles: async (backupFiles, to, kept) => {
+          const counted = await RESTORE_STEPS.writeMissingFiles(backupFiles, to, kept);
 
           stopAt('added-files');
+
+          return counted;
         },
         moveStore: (joined, storePath) => {
           stopAt('moving');
@@ -454,12 +464,6 @@ function setupTest() {
       });
     },
 
-    // What a restore killed inside its join leaves: the joined store before its rename, and its log.
-    writeLeftJoin: () => {
-      for (const suffix of ['', '-wal', '-shm']) {
-        writeFileSync(`${dataPath}.restoring.partial${suffix}`, 'a joined store cut short');
-      }
-    },
     moveFolder: (from: string, to: string) => {
       renameSync(join(folder, from), join(folder, to));
     },
@@ -1486,7 +1490,7 @@ test('it removes the joined database a killed restore left at the next good star
   await ctx.start(3000, { isUpgradeCopied: true });
 
   expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
-    left: ['nixie.db.restoring'],
+    left: [expect.stringMatching(/^nixie\.db\.restoring-\w+$/u)],
     after: [],
   });
 });
@@ -1494,34 +1498,23 @@ test('it removes the joined database a killed restore left at the next good star
 test('it removes the joined store a restore killed inside its join left, with its log, at the next good start', async () => {
   const ctx = setupTest();
 
-  const original = await ctx.start(1000, { isUpgradeCopied: true });
-
-  await original.stop();
-
-  ctx.writeLeftJoin();
+  await ctx.writeBackupThenForget({ before: { isUpgradeCopied: true } });
+  await ctx.stopRestore('joining', 'saved');
 
   const left = ctx.readLeftovers();
 
   await ctx.start(2000, { isUpgradeCopied: true });
 
   expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
-    left: [
-      'nixie.db.restoring.partial',
-      'nixie.db.restoring.partial-shm',
-      'nixie.db.restoring.partial-wal',
-    ],
+    left: [expect.stringMatching(/^nixie\.db\.restoring-\w+$/u)],
     after: [],
   });
 });
 
 test.each([
-  {
-    point: 'joined',
-    leftovers: ['nixie.db.restoring'],
-    restored: false,
-  },
-  { point: 'moving', leftovers: ['nixie.db.restoring'], restored: false },
-  { point: 'moved', leftovers: [], restored: true },
+  { point: 'joined', restored: false },
+  { point: 'moving', restored: false },
+  { point: 'moved', restored: true },
 ] as const)(
   'it leaves a whole store when stopped at $point, and a rerun restores the backup',
   async (row) => {
@@ -1555,7 +1548,7 @@ test.each([
         status: 'rejected',
         reason: new Error(`the restore stopped at ${row.point}`),
       },
-      left: [...row.leftovers],
+      left: [expect.stringMatching(/^nixie\.db\.restoring-\w+$/u)],
       isRestored: row.restored,
       kept: false,
       ended: 'held',
