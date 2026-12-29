@@ -44,7 +44,7 @@ export function WalletPage(props: WalletModuleOptions): ReactNode {
         <h2 className={pageStyles.subheading} id="wallet-purchases">
           Purchases
         </h2>
-        <WalletPurchases linkPayer={props.linkPayer} />
+        <WalletPurchases />
       </section>
     </main>
   );

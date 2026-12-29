@@ -10,6 +10,7 @@ import { readAuthor } from './read-author.ts';
 import type { HistoryQuery } from './read-history.ts';
 import { HISTORY_LIMIT } from './read-history.ts';
 import { readParticipants } from './read-participants.ts';
+import { readParticipation } from './read-participation.ts';
 import { readReceipt } from './read-receipt.ts';
 import { readThreadList } from './read-thread-list.ts';
 import { readThreadSummary } from './read-thread-summary.ts';
@@ -206,7 +207,7 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
       impact: readImpact,
       describe: () => ({ sentence: 'List threads', fields: [] }),
       apply: async (tx, input) => {
-        const page = await readThreadList(tx, input, deps.options.scrubText, deps.readHistory);
+        const page = await readThreadList(tx, input, deps.options, deps.readHistory);
 
         return done(page);
       },
@@ -222,7 +223,7 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
       impact: readImpact,
       describe: () => ({ sentence: 'Find threads', fields: [] }),
       apply: async (tx, input) => {
-        const page = await readThreadList(tx, input, deps.options.scrubText, deps.readHistory);
+        const page = await readThreadList(tx, input, deps.options, deps.readHistory);
 
         return done(page);
       },
@@ -272,7 +273,11 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
           return refuse({ kind: 'unknown-thread' } as const);
         }
 
-        const thread = await readSummary(tx, input.threadID, deps.options);
+        const inbox = await readParticipation(tx, input.threadID, 'historical');
+
+        const threadID = inbox?.threadID ?? input.threadID;
+
+        const thread = await readSummary(tx, threadID, deps.options);
 
         if (thread === null) {
           return refuse({ kind: 'unknown-thread' } as const);
@@ -282,7 +287,7 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
           input.beforeMessageID === undefined
             ? []
             : await deps.readHistory(tx, {
-                threadID: input.threadID,
+                threadID,
                 messageID: input.beforeMessageID,
                 includesUserOnly: true,
               });
@@ -293,7 +298,7 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
           before === undefined && input.beforeMessageID !== undefined
             ? []
             : await deps.readHistory(tx, {
-                threadID: input.threadID,
+                threadID,
                 beforeSeq: before,
                 isNewest: true,
                 includesUserOnly: true,
@@ -417,5 +422,5 @@ async function readSummary(tx: ReadTx<ChatScope>, threadID: string, options: Ord
     .where('thread_id', '=', threadID)
     .executeTakeFirst();
 
-  return row === undefined ? null : readThreadSummary(tx, row, options.scrubText);
+  return row === undefined ? null : readThreadSummary(tx, row, options);
 }

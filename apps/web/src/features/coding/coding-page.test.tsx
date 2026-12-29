@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { isRecord } from '@zgeoff/std';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
 import { CodingPage } from './coding-page.tsx';
 import type { ConnectedService } from './types.ts';
@@ -9,6 +11,7 @@ import type { ConnectedService } from './types.ts';
 function setupTest(service: ConnectedService | null) {
   const stub = buildStubNixie({
     'coding.read-service': { service },
+    'coding.list': { sessions: [] },
     'coding.connect': { serviceID: 'service-1' },
     'coding.disconnect': { letGo: 2 },
   });
@@ -140,4 +143,46 @@ test('it disconnects on a second press', async () => {
   await waitFor(() => {
     expect(ctx.readPresses()).toStrictEqual([{ operation: 'coding.disconnect', input: {} }]);
   });
+});
+
+test('it links open and past coding sessions from Coding', async () => {
+  const user = userEvent.setup();
+  const stub = buildStubNixie({ 'coding.read-service': { service: null } });
+
+  stub.updateValueByInput('coding.list', (input) => ({
+    sessions:
+      isRecord(input) && input['ended'] === true
+        ? [
+            {
+              codingID: 'map',
+              name: 'Draw a trail map',
+              state: 'ended',
+              how: 'started',
+              lastEventAtMs: null,
+            },
+          ]
+        : [
+            {
+              codingID: 'signs',
+              name: 'Replace trail signs',
+              state: 'waiting',
+              how: 'started',
+              lastEventAtMs: null,
+            },
+          ],
+  }));
+
+  const rendered = renderWithRouter(<CodingPage />, {
+    nixie: stub.nixie,
+  });
+
+  const past = await rendered.findByRole('link', { name: 'Draw a trail map' });
+  const active = await rendered.findByRole('link', { name: 'Replace trail signs' });
+
+  await user.click(active);
+
+  expect({
+    path: rendered.router.state.location.pathname,
+    past: past.getAttribute('href'),
+  }).toStrictEqual({ path: '/coding/signs', past: '/coding/map' });
 });

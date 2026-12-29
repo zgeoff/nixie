@@ -3,7 +3,7 @@ import type { Draft } from '../composer/types.ts';
 
 export type ThreadRead = OutputOf<'conversation.read-thread'>;
 
-type ThreadSummary = OutputOf<'conversation.list'>['items'][number];
+type ThreadSummary = ThreadRead['thread'];
 
 export type ThreadMessage = ThreadRead['messages'][number];
 

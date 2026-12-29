@@ -8,8 +8,9 @@ import { pickMessageAuthor } from '../chat/operations/pick-message-author.ts';
 import { pickMessageText } from '../chat/operations/pick-message-text.ts';
 import type { ChatScope, CreateConversationOptions } from '../chat/types.ts';
 import { readCanonical } from './read-canonical.ts';
+import { readParticipation } from './read-participation.ts';
 import { schemas } from './schemas.ts';
-import type { OrdinaryMessage } from './types.ts';
+import type { OrdinaryMessage, Participant, ReadImportedWords } from './types.ts';
 
 export const HISTORY_LIMIT = 50;
 
@@ -27,6 +28,7 @@ export interface HistoryQuery {
 interface HistoryReads {
   readonly readRecord: (inboxID: string, query: RecordQuery) => Promise<readonly RecordedMessage[]>;
   readonly wordForUser: CreateConversationOptions['wordForUser'];
+  readonly readImportedWords?: ReadImportedWords | undefined;
 }
 
 export async function readHistory(
@@ -41,7 +43,7 @@ export async function readHistory(
   }
 
   const [canonical, memberships] = await Promise.all([
-    readCanonicalHistory(tx, query, limit),
+    readCanonicalHistory(tx, query, limit, reads.readImportedWords),
     tx.db
       .selectFrom('conversation_participants')
       .select(['inbox_id', 'agent_id'])
@@ -75,7 +77,12 @@ export async function readHistory(
   return query.isNewest === true ? ordered.slice(-limit) : ordered.slice(0, limit);
 }
 
-async function readCanonicalHistory(tx: ReadTx<ChatScope>, query: HistoryQuery, limit: number) {
+async function readCanonicalHistory(
+  tx: ReadTx<ChatScope>,
+  query: HistoryQuery,
+  limit: number,
+  readImportedWords?: ReadImportedWords,
+) {
   const direction = query.isNewest === true ? 'desc' : 'asc';
 
   let select = tx.db
@@ -108,7 +115,7 @@ async function readCanonicalHistory(tx: ReadTx<ChatScope>, query: HistoryQuery, 
   if (query.isChatOnly !== true) {
     const rows = await select.execute();
 
-    return readCanonical(tx, rows);
+    return readCanonical(tx, rows, readImportedWords);
   }
 
   select = select
@@ -124,7 +131,7 @@ async function readCanonicalHistory(tx: ReadTx<ChatScope>, query: HistoryQuery, 
 
     const last = rows.at(-1);
 
-    const messages = await readCanonical(tx, rows);
+    const messages = await readCanonical(tx, rows, readImportedWords);
 
     visible.push(...messages.filter((message) => message.words !== null));
 
@@ -198,9 +205,30 @@ async function readLegacyHistory(
         : { ...recordQuery, fromSeq: last.seq + 1 };
   }
 
+  const page = visible.slice(0, limit);
+
+  const originIDs = new Set(
+    page.flatMap((entry) =>
+      entry.from.kind === 'thread' && entry.from.threadID !== entry.threadID
+        ? [entry.from.threadID]
+        : [],
+    ),
+  );
+
+  const resolvedOrigins = await Promise.all(
+    [...originIDs].map(async (id) => [id, await readParticipation(tx, id, 'historical')] as const),
+  );
+
+  const origins = new Map(resolvedOrigins);
+
   return Promise.all(
-    visible.slice(0, limit).map(async (entry) => {
+    page.map(async (entry) => {
       const ownText = pickMessageText(entry);
+
+      const origin =
+        entry.from.kind === 'thread' ? (origins.get(entry.from.threadID) ?? null) : null;
+
+      const provenance = { agentID: member.agentID, origin };
 
       if (
         ownText === null &&
@@ -212,12 +240,12 @@ async function readLegacyHistory(
         return toLegacyMessage(
           entry,
           query,
-          member.agentID,
           text ?? (query.includesUserOnly === true ? '' : null),
+          provenance,
         );
       }
 
-      return toLegacyMessage(entry, query, member.agentID, ownText);
+      return toLegacyMessage(entry, query, ownText, provenance);
     }),
   );
 }
@@ -265,13 +293,24 @@ async function readMirroredIDs(
   return new Set(rows.map((row) => row.source_message_id));
 }
 
+interface LegacyProvenance {
+  readonly agentID: string;
+  readonly origin: Participant | null;
+}
+
 function toLegacyMessage(
   entry: RecordedMessage,
   query: Pick<HistoryQuery, 'threadID' | 'includesUserOnly'>,
-  agentID: string,
   text: string | null,
+  provenance: LegacyProvenance,
 ): OrdinaryMessage {
-  const author = pickLegacyAuthor(entry, agentID);
+  const origin = provenance.origin;
+
+  const author: OrdinaryMessage['author'] =
+    origin === null
+      ? pickLegacyAuthor(entry, provenance.agentID)
+      : { kind: 'agent', agentID: origin.agentID };
+
   const value = entry.value;
   const legacyAuthor = query.includesUserOnly === true ? pickMessageAuthor(entry) : null;
 
@@ -299,7 +338,9 @@ function toLegacyMessage(
     atMs: entry.atMs,
     seq: entry.seq,
     author,
-    originThreadID: legacyAuthor?.kind === 'sender' ? (legacyAuthor.threadID ?? null) : null,
+    originThreadID:
+      origin?.threadID ??
+      (legacyAuthor?.kind === 'sender' ? (legacyAuthor.threadID ?? null) : null),
     scheduleID: null,
     replyTo: null,
     recipientMembershipIDs: [],

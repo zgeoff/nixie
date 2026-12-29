@@ -73,7 +73,7 @@ test('it reports a second refusal without enrolling again for the same read', as
 
   ctx.state.accepted = 'Bearer 3';
 
-  await expect(ctx.app.readTasks()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  await expect(ctx.app.readDeviceNames()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
 
   expect(ctx.state.enrolments).toBe(2);
 });

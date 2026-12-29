@@ -101,18 +101,13 @@ export const verifyFeatures = [
     area: 'Approvals',
   },
   {
-    name: 'tasks',
-    summary: 'Create a task, answer its card, and see it ask, start another and report',
-    area: 'Work',
-  },
-  {
     name: 'coding',
     summary: 'Connect a coding service, start or join a session, and hear what it says',
     area: 'Work',
   },
   {
     name: 'triggers',
-    summary: 'Start a task at a time, on a schedule or when it is quiet',
+    summary: 'Wake an agent in its thread when an event matches',
     area: 'Work',
   },
   {

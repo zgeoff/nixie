@@ -8,8 +8,7 @@ export type AskedChoice =
   // Small requests are off.
   | { readonly kind: 'off' }
   | { readonly kind: 'none-chosen' }
-  | { readonly kind: 'name-gone'; readonly name: string }
-  | { readonly kind: 'task-name-gone'; readonly name: string };
+  | { readonly kind: 'name-gone'; readonly name: string };
 
 export function pickAskedChoice(choices: Choices, asked: AskedFor): AskedChoice {
   return match(asked)
@@ -18,16 +17,6 @@ export function pickAskedChoice(choices: Choices, asked: AskedFor): AskedChoice 
       choices.small === null ? { kind: 'off' } : { kind: 'chosen', choice: choices.small },
     )
     .with({ role: 'conversation' }, () => toChosen(choices.conversation))
-    .with({ role: 'task' }, { taskModel: null }, () =>
-      toChosen(choices.task ?? choices.conversation),
-    )
-    .with({ taskModel: P.string }, (named) => {
-      const choice = findNamed(choices.taskModels, named.taskModel);
-
-      return choice === null
-        ? { kind: 'task-name-gone', name: named.taskModel }
-        : { kind: 'chosen', choice };
-    })
     .with({ agentModel: P.string }, (named) => {
       const choice = findNamed(choices.agentModels, named.agentModel);
 

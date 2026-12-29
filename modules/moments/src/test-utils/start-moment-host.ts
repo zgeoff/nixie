@@ -64,10 +64,6 @@ interface ReadMore {
 export async function startMomentHost(options: MomentHostOptions = {}) {
   const calls: { threadID: string; call: ThreadToolUse }[] = [];
 
-  const tasks = new Map<string, { name: string; task: SubjectRef }>([
-    ['plan', { name: 'Garden plan', task: { type: 'garden.plant', id: 'plan' } }],
-  ]);
-
   const models = new Map([
     ['home', { provider: 'brook', model: 'brook-large' }],
     ['plan', { provider: 'brook', model: 'brook-small' }],
@@ -149,7 +145,6 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       readRecord: service.readRecord,
       readToolUses,
       readThreadModel: (_wired, threadID) => Promise.resolve(models.get(threadID) ?? null),
-      readTask: (_wired, threadID) => Promise.resolve(tasks.get(threadID) ?? null),
       wordForUser: (_wired, message) => Promise.resolve(formatMessage(message)),
     });
 
@@ -341,6 +336,31 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       return parseFound(found);
     },
 
+    seedLegacyKeepNotice: (momentID: string) =>
+      current.host.write(current.parts.service.owner, async (tx) => {
+        await tx.append({
+          kind: 'threads.delivered',
+          subject: tx.newSubject('threads.message'),
+          clear: {
+            threadID: 'home',
+            type: 'moments.kept',
+            sender: 'moments',
+            keyDigest: 'legacy-moment-notice',
+            from: { kind: 'feature', id: 'moments', actionID: null },
+            wakes: false,
+            wakesAtMs: 0,
+            wakesInRow: 0,
+            actionID: null,
+            isHeld: false,
+            isForUser: false,
+          },
+          payload: {
+            type: 'moments.kept',
+            value: { momentID, title: 'Water', taskName: 'Garden plan', keptThisWeek: 1 },
+          },
+        });
+      }),
+
     // What the feature told the conversation, in words, or null for a message that was forgotten.
     readTold: async () => {
       const past = await inStep('home', (step) => step.readPast(null, 100));
@@ -478,15 +498,6 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       await seedDamagedPayload(current.host.store, row.event_id);
     },
     forgetModel: (threadID: string) => models.delete(threadID),
-
-    // Names the task of a thread. A plant stands for the task, so pulling it forgets the task.
-    nameTask: async (threadID: string, name: string): Promise<SubjectRef> => {
-      const task = await writePlant();
-
-      tasks.set(threadID, { name, task });
-
-      return task;
-    },
 
     // Another model takes the thread over from here on.
     changeModel: (threadID: string, model: string) => {

@@ -51,29 +51,16 @@ const mostTokens = z
   );
 
 const chooseInput = z.strictObject({
-  conversation: choiceInput
-    .optional()
-    .describe('The model to use for chat. Leave it out to keep the current choice.'),
-  task: choiceInput
-    .nullable()
-    .optional()
-    .describe('null for the same model as the conversation. Left out, it stays as it is.'),
+  conversation: choiceInput.optional(),
   small: choiceInput
     .nullable()
     .optional()
     .describe('The cheap model for small requests. null turns them off.'),
-  taskModels: z
-    .record(modelName, namedModelInput.nullable())
-    .optional()
-    .describe('Models that a task may run on, by name. null removes a name.'),
   agentModels: z
     .record(modelName, namedModelInput.nullable())
     .optional()
     .describe('Models that agents may choose, by name. null removes a name.'),
-  contextWindows: z
-    .strictObject({ conversation: mostTokens, task: mostTokens })
-    .optional()
-    .describe('Set how much text each request can hold in chat and tasks.'),
+  contextWindows: z.strictObject({ conversation: mostTokens }).optional(),
 });
 
 const effortList = z.array(z.string());
@@ -94,7 +81,7 @@ type ChooseInput = z.infer<typeof chooseInput>;
 
 type ChooseRefusal = z.infer<typeof chooseRefusal>;
 
-const CHOICE_FIELDS = ['conversation', 'task', 'small', 'taskModels', 'agentModels'] as const;
+const CHOICE_FIELDS = ['conversation', 'small', 'agentModels'] as const;
 
 // Chooses what everything runs on. It takes a provider that isn't connected yet, and the role then
 // waits for it.
@@ -175,16 +162,11 @@ function listChanges<Profile>(
 
   return [
     ...show('Conversation', input.conversation, ''),
-    ...show('Tasks', input.task, 'the same as the conversation'),
     ...show('Small requests', input.small, 'off'),
-    ...Object.entries(input.taskModels ?? {}).flatMap(([name, model]) =>
-      show(`Tasks on ${name}`, model?.choice ?? null, 'removed'),
-    ),
     ...Object.entries(input.agentModels ?? {}).flatMap(([name, model]) =>
       show(`Agent model ${name}`, model?.choice ?? null, 'removed'),
     ),
     ...showWindow('Window of the conversation', input.contextWindows?.conversation),
-    ...showWindow('Window of tasks', input.contextWindows?.task),
   ];
 }
 
@@ -220,11 +202,10 @@ function mergeChoices<Profile>(
 ): Merged {
   const roles = {
     conversation: current.conversation,
-    task: current.task,
     small: current.small,
   };
 
-  for (const role of ['conversation', 'task', 'small'] as const) {
+  for (const role of ['conversation', 'small'] as const) {
     const asked = input[role];
 
     if (asked === undefined) {
@@ -240,12 +221,6 @@ function mergeChoices<Profile>(
     roles[role] = picked;
   }
 
-  const taskModels = mergeNamed(offers, current.taskModels, input.taskModels);
-
-  if (taskModels.kind !== 'merged') {
-    return taskModels;
-  }
-
   const agentModels = mergeNamed(offers, current.agentModels, input.agentModels);
 
   if (agentModels.kind !== 'merged') {
@@ -254,7 +229,7 @@ function mergeChoices<Profile>(
 
   return {
     kind: 'merged',
-    choices: { ...roles, taskModels: taskModels.models, agentModels: agentModels.models },
+    choices: { ...roles, agentModels: agentModels.models },
   };
 }
 
@@ -327,6 +302,5 @@ function mergeWindows(
 ): ContextWindows {
   return {
     conversation: input.conversation === undefined ? current.conversation : input.conversation,
-    task: input.task === undefined ? current.task : input.task,
   };
 }

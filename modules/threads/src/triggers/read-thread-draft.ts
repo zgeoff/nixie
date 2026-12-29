@@ -94,8 +94,7 @@ export async function readThreadDraft(
       grant,
       cause: caller === null ? action.cause : toLastingCause(action.cause, caller),
 
-      // What the woken thread is for, such as a task. The wait holds through a forget of it, unless the
-      // forget also ends the thread, as a forget of an open task does.
+      // A wait keeps the thread's subjects so their holds also apply to the wait.
       subjects: SUBJECT_LIST.parse(JSON.parse(woken.cause)),
       windowMs: wait.windowMs ?? pickDefaultWindow(deps.waits.windowMs, wait.untilMs, tx.nowMs),
       untilMs: wait.untilMs,

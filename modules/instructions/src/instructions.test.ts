@@ -3,6 +3,7 @@ import type { Policy } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { instructions } from './instructions.ts';
+import { createPromptVersions } from './state/create-prompt-versions.ts';
 import type { PromptProfile, PromptWithoutSafety, ThreadPromptFacts } from './types.ts';
 
 async function setupTest() {
@@ -245,51 +246,6 @@ test('it takes an override of a placement the model lacks now, and shows it once
   ]);
 });
 
-test('it renders the persona and overrides again after a restart, from the log', async () => {
-  const ctx = await setupTest();
-
-  await ctx.owner.act('instructions.edit', {
-    prompt: 'persona',
-    version: null,
-    body: 'Be brief.',
-  });
-
-  await ctx.owner.act('instructions.edit', {
-    prompt: 'task',
-    part: 'frame',
-    version: null,
-    body: 'You are the task {{ task.name }}.',
-  });
-
-  const next = await ctx.upgrade(ctx.release);
-
-  expect(
-    next.instructing.renderTask({
-      owner: { name: 'Robin' },
-      task: { name: 'tidy', brief: 'Sort the inbox.', restsBetweenRuns: false },
-      hasPersona: true,
-    }),
-  ).toStartWith('Be brief.\n\nYou are the task tidy.\n\nA `<system-message>` element');
-});
-
-test('it leaves the persona out of the prompt of a task created without it', async () => {
-  const ctx = await setupTest();
-
-  await ctx.owner.act('instructions.edit', {
-    prompt: 'persona',
-    version: null,
-    body: 'Be brief.',
-  });
-
-  const prompt = ctx.instructing.renderTask({
-    owner: { name: 'Robin' },
-    task: { name: 'tidy', brief: 'Sort the inbox.', restsBetweenRuns: false },
-    hasPersona: false,
-  });
-
-  expect(prompt).toStartWith('You are "tidy", a task working for Robin.');
-});
-
 test("it renders another package's prompt from its values, the persona and the owner's words", async () => {
   const ctx = await setupTest();
 
@@ -394,7 +350,7 @@ test('it refuses to read a prompt or a version that is not there, and says what 
   expect([prompt, version]).toMatchObject([
     {
       kind: 'refused',
-      refusal: { kind: 'no-prompt', prompts: ['persona', 'session', 'task', 'label'] },
+      refusal: { kind: 'no-prompt', prompts: ['persona', 'session', 'label'] },
     },
     { kind: 'refused', refusal: { kind: 'no-version', current: null } },
   ]);
@@ -420,7 +376,6 @@ test('it lists the prompts of this nixie, and one that a release dropped with wo
       value: {
         prompts: [
           { prompt: 'session', version: null, isHere: true, isUsed: true, safety: 'built-in' },
-          { prompt: 'task', version: null, isHere: true, isUsed: true, safety: 'built-in' },
           { prompt: 'label', version: 1, isHere: false, isUsed: false, safety: null },
         ],
       },
@@ -458,7 +413,7 @@ test('it lists a dropped prompt no more once the whole prompt is reset', async (
 
   expect(listed).toMatchObject({
     kind: 'done',
-    value: { prompts: [{ prompt: 'session' }, { prompt: 'task' }] },
+    value: { prompts: [{ prompt: 'session' }] },
   });
 });
 
@@ -1482,6 +1437,199 @@ test('it renders no persona once the persona is forgotten, and takes a new one',
     forgotten: '',
     written: { kind: 'done', value: { version: 1 } },
     now: 'You are Pip.',
+  });
+});
+
+test('it keeps saved conversation and task history without widening either prompt', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    body: 'Use the garden tally in this conversation.',
+  });
+
+  await ctx.owner.act('instructions.edit', { prompt: 'session', version: 1, reset: true });
+
+  await ctx.testHost.write(ctx.instructing.feature, (tx) =>
+    createPromptVersions().write(tx, {
+      kind: 'override',
+      prompt: 'task',
+      parts: {},
+      template: 'Count the jars for {{ task.name }}.',
+      reason: 'The jam needs a count.',
+    }),
+  );
+
+  const previousTaskHistory = await ctx.owner.act('instructions.versions', { prompt: 'task' });
+
+  invariant(previousTaskHistory.kind === 'done', 'the old task history is available');
+
+  const host = await ctx.testHost.restart([ctx.threadInstructions.feature]);
+
+  const owner = host.capability();
+
+  const list = await owner.act('instructions.list', {});
+  const conversation = await owner.act('instructions.read', { prompt: 'session', version: 1 });
+  const task = await owner.act('instructions.read', { prompt: 'task' });
+  const taskHistory = await owner.act('instructions.versions', { prompt: 'task' });
+
+  const edit = await owner.act('instructions.edit', {
+    prompt: 'task',
+    part: '_template',
+    version: 1,
+    body: 'Count the baskets.',
+  });
+
+  invariant(list.kind === 'done', 'the prompt list opens');
+  invariant(conversation.kind === 'done', 'the conversation version opens');
+  invariant(task.kind === 'done', 'the task override opens');
+  invariant(taskHistory.kind === 'done', 'the task history opens');
+  invariant(edit.kind === 'refused', 'the retired prompt cannot take a new edit');
+
+  expect({
+    list: list.value,
+    conversation: conversation.value,
+    task: task.value,
+    taskHistory: { versions: taskHistory.value, sources: taskHistory.sources },
+    edit: edit.refusal,
+  }).toStrictEqual({
+    list: {
+      prompts: [
+        { prompt: 'shared', version: null, isHere: true, isUsed: true, safety: 'built-in' },
+        { prompt: 'label', version: null, isHere: true, isUsed: true, safety: 'built-in' },
+        { prompt: 'session', version: 2, isHere: false, isUsed: false, safety: null },
+        { prompt: 'task', version: 1, isHere: false, isUsed: false, safety: null },
+      ],
+      selection: { defaultAgentID: null, agents: [] },
+    },
+    conversation: expect.objectContaining({
+      version: 1,
+      isUsed: false,
+      parts: [
+        {
+          name: 'conversation',
+          builtIn: null,
+          yours: 'Use the garden tally in this conversation.',
+          values: [],
+        },
+      ],
+    }),
+    task: expect.objectContaining({
+      version: 1,
+      isUsed: false,
+      template: { builtIn: null, yours: 'Count the jars for {{ task.name }}.', values: [] },
+    }),
+    taskHistory: { versions: previousTaskHistory.value, sources: previousTaskHistory.sources },
+    edit: expect.objectContaining({ kind: 'issues' }),
+  });
+});
+
+test('it previews upgrade differences and carries unchanged settings into their original scopes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    body: 'Use the garden tally in this conversation.',
+  });
+
+  await ctx.testHost.write(ctx.instructing.feature, (tx) =>
+    createPromptVersions().write(tx, {
+      kind: 'override',
+      prompt: 'task',
+      parts: {},
+      template: 'Count the jars for {{ task.name }}.',
+      reason: null,
+    }),
+  );
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'You are a cheerful gardener.',
+  });
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'label',
+    part: 'front',
+    version: null,
+    body: 'Write {{ bed.name }} on the tag.',
+  });
+
+  const profile: PromptProfile = {
+    agentID: 'bee',
+    name: 'Bee',
+    version: 1,
+    persona: null,
+    instructions: null,
+    usesLegacyPersona: true,
+  };
+
+  const facts: ThreadPromptFacts = {
+    owner: { name: 'Fern' },
+    profile,
+    thread: { id: 'bed', otherAgents: [] },
+    memory: 'off',
+    canSend: false,
+    canEndSilently: true,
+    hasReminders: false,
+    features: [],
+    tools: [],
+  };
+
+  ctx.profiles.set('bee', profile);
+  ctx.threads.set(JSON.stringify(['bee', 'bed']), facts);
+
+  const host = await ctx.testHost.restart([ctx.threadInstructions.feature]);
+
+  const preview = await host.capability().act('instructions.render', {
+    agentID: 'bee',
+    threadID: 'bed',
+  });
+
+  invariant(preview.kind === 'done', 'the thread prompt previews');
+
+  const duringTurn = await host.read(ctx.threadInstructions.feature, (tx) =>
+    ctx.threadInstructions.renderThread(tx.wired, facts),
+  );
+
+  const forAnotherAgent = await host.read(ctx.threadInstructions.feature, (tx) =>
+    ctx.threadInstructions.renderThread(tx.wired, {
+      ...facts,
+      profile: { ...profile, agentID: 'ant', name: 'Ant', usesLegacyPersona: false },
+    }),
+  );
+
+  expect({
+    system: preview.value.system,
+    warnings: preview.value.warnings,
+    sources: preview.value.versions.map((source) => ({
+      prompt: source.prompt,
+      version: source.version,
+    })),
+    duringTurn: duringTurn.system,
+    conversationEditInTurn: duringTurn.system.includes('Use the garden tally'),
+    taskEditInTurn: duringTurn.system.includes('Count the jars'),
+    personaForAnotherAgent: forAnotherAgent.system.includes('cheerful gardener'),
+    labelPrompt: ctx.threadInstructions.render('label', { 'bed.name': 'Iris' }),
+  }).toStrictEqual({
+    system: expect.stringContaining('You are a cheerful gardener.'),
+    warnings: [
+      'Your old conversation prompt edits are in The conversation in Instructions. New turns use the thread prompt.',
+      'Your old task prompt edits are in Tasks in Instructions. New turns use the thread prompt and the agent’s own persona.',
+    ],
+    sources: [
+      { prompt: 'profile', version: 1 },
+      { prompt: 'persona', version: 1 },
+    ],
+    duringTurn: preview.value.system,
+    conversationEditInTurn: false,
+    taskEditInTurn: false,
+    personaForAnotherAgent: false,
+    labelPrompt: 'You are a cheerful gardener.\nWrite Iris on the tag.\nCopy no price.',
   });
 });
 

@@ -120,8 +120,8 @@ already at the destination. Restore adds files the destination lacks and preserv
 
    Expect: `restored <data_path> from <backup_folder>`.
 
-5. Start nixie. It starts held: until you resume it, no task, timer, approval or send runs, and the
-   conversation keeps your messages without an answer. For the reason, read
+5. Start nixie. Nixie holds thread work, timers, approvals and sends until you resume it. You can
+   still post messages while held. For the reason, read
    [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
 6. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
    device out, so a device that you signed out after the backup can't get back in.

@@ -6,6 +6,7 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { CodingConfirmation } from './coding-confirmation.tsx';
 import { CodingLoadFailure } from './coding-load-failure.tsx';
 import { CodingPressButton } from './coding-press-button.tsx';
+import { CodingSessions } from './coding-sessions.tsx';
 import { ConnectForm } from './connect-form.tsx';
 import type { ConnectedService } from './types.ts';
 
@@ -20,8 +21,9 @@ export function CodingPage(): ReactNode {
       <h1 className={pageStyles.heading}>Coding</h1>
       <p className={pageStyles.muted}>
         The assistant can start coding sessions in this service and follow them. They run outside
-        nixie. The ones that are open stand on the tasks page.
+        nixie.
       </p>
+      <CodingSessions />
       {read.isPending ? <p className={pageStyles.muted}>Loading the coding service…</p> : null}
       {read.isError ? (
         <CodingLoadFailure

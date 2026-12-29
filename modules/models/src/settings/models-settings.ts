@@ -5,7 +5,7 @@ import { modelsValuesSchema } from './models-values-schema.ts';
 const defaults: ModelsValues = {
   choices: null,
   added: [],
-  contextWindows: { conversation: null, task: null },
+  contextWindows: { conversation: null },
   keepCopies: null,
 };
 

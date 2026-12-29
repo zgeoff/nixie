@@ -2,9 +2,7 @@ import type { JsonObject } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { HOUR_MS, STORY_MARK, STORY_START_MS } from './constants.ts';
-import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
-import { writeStoryAnswer } from './write-story-answer.ts';
 import { writeSuggestedRules } from './write-suggested-rules.ts';
 
 // A condition is code, so each one holds the story's mark as a value that changes nothing.
@@ -22,8 +20,8 @@ const FULL_RULE = {
     destinations: [{ kind: 'email', in: ['*@seeds.example'] }, { kind: 'host' }],
     price: { atMost: 40, over: 1 },
   },
-  cause: ['tasks.run'],
-  subjects: [{ type: 'tasks.task', id: 'greenhouse' }],
+  cause: ['threads.thread'],
+  subjects: [{ type: 'conversation.thread', id: 'greenhouse' }],
   uses: [{ type: 'skills.skill', in: ['skl_seed'] }, { type: 'skills.skill' }],
   actors: ['gardener'],
   checks: [
@@ -40,7 +38,7 @@ const FULL_RULE = {
 };
 
 // A rule that uses every field, one that lapsed, one put back, one forgotten, a mandate that was
-// ended and one that ran out, the rules of a task that ended, and a rule that nixie suggested.
+// ended and one that ran out, and a rule that nixie suggested.
 export const RULES_STORY: StoryPart = {
   feature: 'rules',
   write: async (nixie) => {
@@ -114,7 +112,6 @@ export const RULES_STORY: StoryPart = {
 
     await nixie.runWorker('rules.mandate-ends');
 
-    await writeTaskRules(nixie);
     await writeSuggestedRules(nixie);
   },
   reads: [
@@ -174,29 +171,4 @@ async function writeMandateEnded(nixie: StoryNixie, title: string): Promise<void
   invariant(opened !== undefined, 'the list holds the mandate that was just opened');
 
   await nixie.act('rules.end-mandate', { mandate: opened.mandate });
-}
-
-const createdTask = z.object({ taskID: z.string() });
-
-// A yes to the task's card adds an allow rule and excepts the task from an ask rule. The task's end
-// takes both back.
-async function writeTaskRules(nixie: StoryNixie): Promise<void> {
-  await writeRule(nixie, { name: 'forgetting', ruling: 'ask', effects: ['notebook.forget'] });
-
-  const created = await nixie.act('tasks.create', {
-    name: 'Tidy the seed notes',
-    brief: 'Forget the notes on old plantings.',
-    ongoing: true,
-    actions: ['notebook_forget'],
-  });
-
-  const taskID = createdTask.parse(created).taskID;
-
-  await nixie.runWorker('rules.grant-offers');
-
-  const card = await readStoryQuestion(nixie, 'Tidy the seed notes');
-
-  await writeStoryAnswer(nixie, card, { choice: 'approve' });
-
-  await nixie.act('tasks.stop', { taskID });
 }

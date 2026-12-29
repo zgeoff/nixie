@@ -10,10 +10,6 @@ export interface NixieTables {
 
   // What each caller reaches now.
   readonly capabilities: NixieCapabilities;
-
-  // The same with a code runner, a computer, scripts and a renderer, whose tasks column is every tool a
-  // task may be given.
-  readonly grantable: NixieCapabilities;
 }
 
 export function buildNixieTables(
@@ -27,13 +23,6 @@ export function buildNixieTables(
       hasComputer: parts.computer !== undefined,
       hasScripts: parts.scripts !== undefined,
       hasRenderer: parts.render !== undefined,
-      features,
-    }),
-    grantable: buildNixieCapabilities({
-      hasCode: true,
-      hasComputer: true,
-      hasScripts: true,
-      hasRenderer: true,
       features,
     }),
   };

@@ -58,10 +58,8 @@ point. The assistant can still tell which version the user approved, and a secon
 the work again. If the user forgets the action, nixie erases its record of the edits. Earlier
 answers and notices can still contain copies.
 
-If the user rejects an action and the same [task run](../assistant/tasks.md) requests exactly that
-action again, the server returns the rejection if the rules would ask again. For future work,
-similar answers can inform a [suggestion to save a rule](rules.md#permission-for-later-actions). A
-failure to record an answer for suggestions doesn't undo the answer itself.
+Answers can inform a [suggestion to save a rule](rules.md#permission-for-later-actions). A failure
+to record an answer for suggestions doesn't undo the answer itself.
 
 When the user approves a Google or tool server sign-in in the browser, nixie opens the sign-in page
 in that browser. When the user approves device enrolment, nixie shows the code on the card in the

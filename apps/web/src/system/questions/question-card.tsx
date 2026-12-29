@@ -26,7 +26,6 @@ import type { RuleOffer, SavedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
-import { GrantUndoPart } from './grant-undo-part.tsx';
 import { hasClearingEdit } from './has-clearing-edit.ts';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
 import { isEditableField } from './is-editable-field.ts';
@@ -408,13 +407,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       )}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}
-      {question.operation === ruleParts?.grantOperation ? (
-        <GrantUndoPart
-          actionID={question.actionID}
-          GrantUndo={ruleParts.GrantUndo}
-          outcome={outcome}
-        />
-      ) : null}
       {followed.isFailed ? (
         <p role="alert">
           nixie could not check what your change does, so you can&apos;t approve it yet. Change it

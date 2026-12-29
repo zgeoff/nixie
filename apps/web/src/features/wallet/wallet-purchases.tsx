@@ -6,12 +6,9 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildPurchasesQuery } from './build-purchases-query.ts';
 import { PurchaseRow } from './purchase-row.tsx';
 import { ReadProblem } from './read-problem.tsx';
-import type { WalletModuleOptions } from './types.ts';
-
-export type WalletPurchasesProps = Pick<WalletModuleOptions, 'linkPayer'>;
 
 // The purchases, newest first.
-export function WalletPurchases(props: WalletPurchasesProps): ReactNode {
+export function WalletPurchases(): ReactNode {
   const nixie = useNixieClient();
   const [visitID] = useState(() => crypto.randomUUID());
   const read = useInfiniteQuery(buildPurchasesQuery(nixie, visitID));
@@ -51,7 +48,6 @@ export function WalletPurchases(props: WalletPurchasesProps): ReactNode {
           <PurchaseRow
             detail={details.get(purchase.purchaseID) ?? null}
             key={purchase.purchaseID}
-            linkPayer={props.linkPayer}
             purchase={purchase}
           />
         ))}

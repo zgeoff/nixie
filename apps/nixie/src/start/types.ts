@@ -255,9 +255,6 @@ export interface NixiePlanOptions {
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
 
-  // How many tasks work at once. Left out, the tasks feature's own number.
-  readonly taskRunners?: number;
-
   // How much of memory each turn gets. Each one left out takes memory's own default.
   readonly memory?: NixieMemorySettings;
 
@@ -294,6 +291,8 @@ export interface NixiePlanOptions {
 export type NixieMemorySettings = Pick<MemoryOptions, 'pinnedCoreTokens' | 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
+  readonly threadUpgrade?: 'convert' | 'mark' | 'none';
+
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to
   // be listed need.
   readonly network?: Network;

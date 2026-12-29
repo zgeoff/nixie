@@ -37,7 +37,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   assistant's replies.
 - reminder: a reminder that came due shows as plain text, with its name and its time on lines of
   their own. Set one as the [reminders map](feature-reminders.md) says.
-- task-message: a task's message shows as one line that links to `/tasks/<task ID>`.
+- from another thread: read who wrote the message and follow the link to its source thread.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, a message after "nixie · conversation" says why, and
@@ -90,17 +90,23 @@ bun verify browser snapshot --until-text 'The heron left the pond at dawn.'
 bun verify conversation turn
 ```
 
-To see a tool call, queue a reply that makes one, such as a reminder, and send a message. With
-`--say-first` the model writes some words before the call, so the tool stands between two replies.
-In the records, read which tools the turn called and how each call ended:
+To see a tool call, have the agent open another thread from the current one. With `--say-first`, the
+scripted model writes before the call. Queue the reply for the new thread's opening message too,
+then send a message in the current thread. Read the call's result for the new thread's ID.
 
 ```wringer
-bun verify action script-reply --say-first 'Let me set that up.' --text 'I will remind you.' --reminder '{"name":"Heron","note":"Feed the heron","inMinutes":600}'
-bun verify browser type --role textbox --name Message --value 'Remind me to feed the heron.'
-bun verify browser click --role button --name Send
-bun verify browser snapshot --until-text 'I will remind you.'
-bun verify conversation turn
+bun verify action script-reply --say-first 'I will open a thread.' --tool-calls '{"calls":[{"name":"threads_create","input":{"message":"Find the trail markers."}}]}' --text 'The thread is open.'
+bun verify action script-reply --text 'I found a marker by the gate.'
+bun verify action post-message --text 'Open a thread for the trail markers.'
 ```
+
+To write from the first thread into the one you opened, use `threads_send` with its `threadID` and a
+`message`. Queue the receiving thread's reply before you send the message that drives the call.
+
+To open a thread later, call `threads_schedule` with a `message` and `when`. For one time, pass
+`when: { at: "<future ISO 8601 time>" }`. Wait for the schedule to be saved, queue a reply for the
+opening message and move the clock to the due time with `action advance-clock --minutes`. Open the
+new thread and read its first message and the agent's reply.
 
 Read what the model was sent with `bun verify model input`, or count the requests that hold a text:
 

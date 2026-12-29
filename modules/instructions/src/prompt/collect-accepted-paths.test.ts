@@ -32,26 +32,3 @@ test('it accepts each earlier part in a later part', () => {
     'parts.safetyDelivered',
   ]);
 });
-
-test('it accepts every part in the template', () => {
-  expect(collectAcceptedPaths(buildPromptRegistry({}).task, null)).toStrictEqual([
-    'persona',
-    'owner.name',
-    'task.name',
-    'task.brief',
-    'task.asks',
-    'task.endSentences',
-    'parts.persona',
-    'parts.frame',
-    'parts.inputs',
-    'parts.instructions',
-    'parts.safety',
-  ]);
-});
-
-test('it fails on a part that the prompt does not have', () => {
-  expect(() => collectAcceptedPaths(buildPromptRegistry({}).task, 'tone')).toThrowWithMessage(
-    Error,
-    'Invariant failed: the prompt has no part tone',
-  );
-});

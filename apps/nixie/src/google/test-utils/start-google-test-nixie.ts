@@ -2,7 +2,6 @@ import { expect } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ModelRequest } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
@@ -284,7 +283,6 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
       return nixie;
     },
     client: setClient,
-    isTask: (request: ModelRequest) => request.system.includes('Look at the beds'),
 
     // How an action ends that waits for your passkey.
     untapped: { kind: 'denied', canRetry: true, reason: { detail: { level: 'recent' } } },
@@ -381,37 +379,5 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
       return read.value.parts.map((part) => part.part);
     },
     post: (text: string) => nixie.you.act('conversation.post', { text }),
-    createTask: async (name: string) => {
-      const created = await nixie.you.act('tasks.create', {
-        name,
-        brief: 'Say how the beds look.',
-        actions: ['time_now'],
-        ongoing: true,
-      });
-
-      invariant(created.kind === 'done', `the create ended ${created.kind}`);
-
-      return created.value.taskID;
-    },
-    createOneOff: async (name: string, actions?: readonly string[]) => {
-      const created = await nixie.you.act('tasks.create', {
-        name,
-        brief: 'Ask by mail when the seeds come, and say what the answer is.',
-        ...(actions === undefined ? {} : { actions: [...actions] }),
-      });
-
-      invariant(created.kind === 'done', `the create ended ${JSON.stringify(created)}`);
-
-      return created.value.taskID;
-    },
-    readTask: async (taskID: InputOf<NixieOperations['tasks.read']>['taskID']) => {
-      const read = await nixie.you.act('tasks.read', { taskID });
-
-      invariant(read.kind === 'done', `the read ended ${JSON.stringify(read)}`);
-
-      return read.value;
-    },
-    messageTask: (taskID: InputOf<NixieOperations['tasks.post']>['to']) =>
-      nixie.you.act('tasks.post', { to: taskID, text: 'Look once more.' }),
   };
 }

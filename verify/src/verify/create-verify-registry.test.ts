@@ -36,7 +36,13 @@ async function setupTest() {
 
     requests.push(`${request.method} ${path}`);
 
-    return Response.json({ json: { kind: 'done', actionID: 'act', value: { tasks: [{}, {}] } } });
+    return Response.json({
+      json: {
+        kind: 'done',
+        actionID: 'act',
+        value: [{ messageID: 'msg_turn', text: 'The steps are wet.' }],
+      },
+    });
   };
 
   const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerRequest });
@@ -249,17 +255,17 @@ test('it refuses to judge the mailbox within a minute of the check mail', async 
   });
 });
 
-test('it counts the open tasks with one read, and prints nothing of them', async () => {
+test('it counts recent messages with one read and keeps the message text private', async () => {
   const ctx = await setupTest();
 
   ctx.writeKubectl('ready', '{"event":"nixie.running"}');
 
   await ctx.run(['attach']);
 
-  const read = await ctx.run(['prod', 'tasks']);
+  const read = await ctx.run(['prod', 'conversation']);
 
   expect({ data: read.data, requests: ctx.requests }).toStrictEqual({
-    data: { taskCount: 2 },
+    data: { messageCount: 1 },
     requests: ['POST /rpc/operations/act'],
   });
 });

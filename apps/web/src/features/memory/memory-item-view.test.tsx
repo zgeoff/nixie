@@ -416,6 +416,12 @@ test('it lists each version with its writer, its source and the words it changed
 
   const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
     nixie: stub.nixie,
+    modules: [
+      {
+        name: 'threads',
+        describeThread: () => Promise.resolve({ label: 'Fern care', to: '/threads/ferns' }),
+      },
+    ],
   });
 
   const summary = await rendered.findByText('History');
@@ -432,7 +438,7 @@ test('it lists each version with its writer, its source and the words it changed
     rows: [
       expect.stringMatching(/^Version 3 by .*Written by youWaters the ferns on MondaysFridays$/u),
       expect.stringMatching(
-        /^Version 2 by .*Written by nixie in a task with stub-model-1Waters the ferns on Mondays.*“Mondays are fern days\.”$/u,
+        /^Version 2 by .*Written by nixie in Fern care with stub-model-1Waters the ferns on Mondays.*“Mondays are fern days\.”$/u,
       ),
       'Version 1 was removed.',
     ],

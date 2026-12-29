@@ -1,8 +1,8 @@
 # reminders
 
-The model sets a reminder for one time or on a schedule. When a time comes, nixie puts the
-reminder's note and name into the conversation, and the model reads them in a turn of its own. The
-user sees the reminders that wait on the reminders page, and can cancel or forget one there.
+The agent sets a reminder for one time or on a schedule. When the reminder comes due, nixie posts
+its name and note in the destination thread and delivers the note to the agent. The user can see,
+cancel or forget a reminder on the Reminders page.
 
 ## Sub-features
 
@@ -25,14 +25,16 @@ user sees the reminders that wait on the reminders page, and can cancel or forge
 
 ## How to drive it
 
-Queue a reply that sets a reminder, and send a message as the [chat map](feature-chat.md) says. Give
-`inMinutes` for one time, or `schedule` for a repeat. Then read the page, and the reminder's short
-ID in the list of short IDs:
+Queue a reply that calls `reminders_set` through `action script-reply --tool-calls`. Pass `name`,
+`note`, `threadID` for an existing thread where the agent takes part, and `when`. For one time, pass
+`when: { at: "<future ISO 8601 time>" }`. For a repeat, pass
+`when: { schedule: { repeat: { frequency: "weekly", byDay: ["tue"], at: ["19:00"] } } }`. Get a
+thread ID from `threads_list` or the opening receipt in the
+[chat map](feature-chat.md#how-to-drive-it). Send a message to drive the call, then open the page
+and find the reminder's short ID:
 
 ```wringer
-bun verify action script-reply --reminder '{"name":"Bees","note":"Check the bees","schedule":{"repeat":{"frequency":"weekly","byDay":["tue"],"at":["19:00"]}}}' --text 'I will remind you.'
 bun verify browser goto /reminders
-bun verify browser snapshot --until-text 'Check the bees'
 bun verify db query "select short_id from events_short_ids where subject_type = 'reminders.reminder'"
 ```
 
@@ -50,16 +52,16 @@ bun verify action script-reply --skip-reminder rem_4k2p --text 'I skipped one.'
 bun verify action script-reply --snooze-reminder '{"reminderID":"rem_4k2p","inMinutes":12000}' --text 'I moved it.'
 ```
 
-To see one arrive, queue the reply for the turn that the reminder starts, then move the clock past
-the reminder's time. Add `--off` to keep nixie off while the clock moves, so the reminder comes
-late, once. For a reminder set with `"inMinutes":30`, these commands bring it 30 minutes late:
+To check delivery, queue the reply and move the clock past the due time. Add `--off` to keep nixie
+off while the clock moves. If a reminder is due in 30 minutes, advance the clock by 60 to check that
+it arrives once, 30 minutes late.
 
 ```wringer
 bun verify action script-reply --text 'Time to look at the bees.'
 bun verify action advance-clock --minutes 60 --off
-bun verify browser goto /
-bun verify browser snapshot --until-text 'Time to look at the bees.'
 ```
+
+Open the destination thread and read the note and reply there.
 
 Before you move the clock, [turn on notices](feature-notifications.md). After the reminder arrives,
 run `bun verify stream read app` and look for the reminder's name in a `push.received` line.

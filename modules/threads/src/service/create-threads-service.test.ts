@@ -29,6 +29,7 @@ function setupTest() {
       'kernel.answer': ['you'],
       'kernel.withdraw': ['chores'],
       'kernel.mark-seen': ['you'],
+      'kernel.list-proposals': [],
       'kernel.questions': ['you'],
       'kernel.activity': ['you'],
       'kernel.result': ['you'],

@@ -17,7 +17,7 @@ const MESSAGE_KINDS: ReadonlySet<string> = new Set([
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 8,
+  version: 9,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
@@ -50,6 +50,46 @@ async function writeThreadEvent(
   const id = event.subject.id;
 
   await match(parseThreadClear(event.kind, event.clear))
+    .with({ kind: THREAD_KINDS.imported }, async (parsed) => {
+      const clear = parsed.clear;
+
+      await db
+        .updateTable('threads_threads')
+        .set((eb) => ({
+          feature: clear.feature,
+          kind: clear.feature,
+          cause: JSON.stringify([clear.membership]),
+          state: 'open',
+          started_by: null,
+          withheld: '[]',
+          inherited_uses: '[]',
+          run_type: null,
+          run_id: null,
+          operations: null,
+          only_uses: '[]',
+          max_actions: '{}',
+          followed: null,
+          epoch: eb('epoch', '+', 1),
+          is_stepping: 0,
+          is_interrupted: 0,
+          next_at_ms: null,
+          is_turn_open: 0,
+          has_user_input: 0,
+          is_turn_full: 0,
+          wakes_in_row: 0,
+          wakes_in_row_from: null,
+          woken_by: null,
+        }))
+        .where('thread_id', '=', id)
+        .execute();
+
+      await db
+        .updateTable('threads_messages')
+        .set({ wakes: 0 })
+        .where('thread_id', '=', id)
+        .where('state', 'in', ['unread', 'held'])
+        .execute();
+    })
     .with({ kind: THREAD_KINDS.opened }, async (parsed) => {
       const clear = parsed.clear;
 

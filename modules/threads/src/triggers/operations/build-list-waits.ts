@@ -29,14 +29,26 @@ const listedWait = z
 
 type ListedWait = Omit<z.infer<typeof listedWait>, 'threadID'> & { readonly threadID: string };
 
-export type ListWaitsOperation = Operation<ThreadsScope, z.infer<typeof input>, ListedWait[]>;
+const heldWait = z.strictObject({
+  triggerID: field.id(WAIT_SUBJECT_TYPE),
+  threadID: z.null(),
+  on: z.null(),
+  match: z.null(),
+  canFire: z.literal(false),
+  heldReason: z.string(),
+});
+
+type ListedTrigger = ListedWait | z.infer<typeof heldWait>;
+
+export type ListWaitsOperation = Operation<ThreadsScope, z.infer<typeof input>, ListedTrigger[]>;
 
 const DESCRIPTION = [
   'Lists the triggers that are set, each with its triggerID, the thread it wakes, what it waits for, when it ends and when it last woke the thread.',
-  'Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off, and broken then says why.',
+  'Use it before you set a trigger that may already stand, or to find one to end with triggers_stop.',
+  'canFire is false when nothing can set the trigger off. Read broken for a broken trigger or heldReason for a start that the upgrade could not carry over.',
 ].join(' ');
 
-// Shows the waits of every thread, whoever set them.
+// Shows the waits of every thread, whoever set them, and the starts held during upgrade.
 export function buildListWaits(
   deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor' | 'targets'>,
 ): ListWaitsOperation {
@@ -49,7 +61,7 @@ export function buildListWaits(
           })
           .meta({ field: 'trigger' });
 
-  const result = z.array(item);
+  const result = z.array(z.union([item, heldWait]));
 
   return {
     description: DESCRIPTION,
@@ -86,6 +98,19 @@ export function buildListWaits(
           lastWakeAtMs: row.last_wake_at_ms,
           canFire,
           broken: row.broken,
+        });
+      }
+
+      const held = await deps.targets?.readHeldLegacyStarts?.(tx.wired);
+
+      for (const start of held ?? []) {
+        listed.push({
+          triggerID: start.waitID,
+          threadID: null,
+          on: null,
+          match: null,
+          canFire: false,
+          heldReason: start.reason,
         });
       }
 

@@ -5,9 +5,7 @@ export function pickChoices(values: ModelsValues, first: FirstModel | null): Cho
   return (
     values.choices ?? {
       conversation: first?.choice ?? null,
-      task: null,
       small: null,
-      taskModels: {},
       agentModels: {},
     }
   );

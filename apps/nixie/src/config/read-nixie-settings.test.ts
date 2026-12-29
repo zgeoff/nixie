@@ -163,7 +163,6 @@ test.each([
   ],
   ['NIXIE_WAKE_RULES_WINDOW', '1m', 60_000],
   ['NIXIE_WAKE_RULES_REPLY_EXPIRY', '3650d', 315_360_000_000],
-  ['NIXIE_TASKS_RUNNERS', '5', 5],
 ])('it reads the setting %s', (name, written, value) => {
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
@@ -172,9 +171,19 @@ test.each([
   });
 });
 
+test.each(['5', '0'])(
+  'it lists the retired task runner setting with value %s as unknown',
+  (value) => {
+    expect(readNixieSettings({ NIXIE_TASKS_RUNNERS: value })).toStrictEqual({
+      kind: 'read',
+      settings: { NIXIE_OWNER_ZONE: 'UTC' },
+      unknownKeys: [{ key: 'NIXIE_TASKS_RUNNERS' }],
+    });
+  },
+);
+
 test.each([
   ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
-  ['NIXIE_TASKS_RUNNERS', '0', 'must be a whole number from 1 to 1000'],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
   [

@@ -212,15 +212,19 @@ test('it delivers the pinned prompt when a newer version is saved before deliver
 
   const result = ctx.requests[1]?.messages.find((message) => message.role === 'result');
 
-  expect(result).toMatchObject({
-    name: 'instructions_render',
-    isError: false,
-    text: expect.stringContaining(original),
-  });
-
   invariant(result?.role === 'result', 'the model received its preview');
 
-  expect(result.text).not.toContain(updated);
+  expect({
+    name: result.name,
+    isError: result.isError,
+    hasOriginal: result.text.includes(original),
+    hasUpdate: result.text.includes(updated),
+  }).toStrictEqual({
+    name: 'instructions_render',
+    isError: false,
+    hasOriginal: true,
+    hasUpdate: false,
+  });
 });
 
 test.each([true, false])(

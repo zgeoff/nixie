@@ -181,6 +181,7 @@ export interface ThreadsTables {
     gone_since_ms: number | null;
     broken: Exclude<WaitBreak, 'forgotten'> | null;
     is_forgotten: 0 | 1;
+    imported_brief_id?: string | null;
   };
 
   // A digest of each message key a wait heard, since a key may hold words.

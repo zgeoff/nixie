@@ -115,7 +115,7 @@ async function runToolRequest(
     });
 
     return outcome.text.length > MOST_RESULT_CHARS
-      ? { text: 'The result is too long for a call. Ask for a smaller result.', outcome: null }
+      ? { text: RESULT_TOO_LONG, outcome: null }
       : { text: outcome.text, outcome };
   } catch {
     return {

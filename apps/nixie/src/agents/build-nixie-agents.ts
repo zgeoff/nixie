@@ -6,7 +6,6 @@ import type { skills } from '@heynixie/skills';
 import {
   AGENT_KEPT_ACCESS,
   AGENT_KEPT_OPERATIONS,
-  AGENT_WITHHELD_OPERATIONS,
   CONVERSATION_FEATURE,
   NIXIE_TRIGGERS,
 } from '../start/constants.ts';
@@ -63,19 +62,17 @@ export function buildNixieAgents(
     parsePlaces: needs.places.parseGrantPlaces,
     collectWiderPlaces: needs.places.collectWiderPlaces,
 
-    // The tools the assistant has now, without those withheld, are the most an agent may be given.
+    // The tools the assistant has now are the most an agent may be given.
     listPermitted: () => {
       const features = needs.reach.listFeatures();
 
-      const tools = pickAssistantTools({
+      return pickAssistantTools({
         column: needs.reach.forKind(CONVERSATION_FEATURE),
         triggers: NIXIE_TRIGGERS,
         operations: needs.collectOperations(features),
         features,
         surfaces: needs.surfaces,
       });
-
-      return tools.filter((tool) => !AGENT_WITHHELD_OPERATIONS.includes(tool.operation));
     },
     keptOperations: AGENT_KEPT_OPERATIONS,
     keptAccess: AGENT_KEPT_ACCESS,

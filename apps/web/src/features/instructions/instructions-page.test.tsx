@@ -40,12 +40,12 @@ test('it reads the prompts again when you press Load them again', async () => {
   const again = await rendered.findByRole('button', { name: 'Load them again' });
 
   stub.updateValue('instructions.list', {
-    prompts: [{ prompt: 'task', version: null, isHere: true, isUsed: true, safety: 'built-in' }],
+    prompts: [{ prompt: 'call', version: null, isHere: true, isUsed: true, safety: 'built-in' }],
   });
 
   await user.click(again);
 
-  const heading = await rendered.findByRole('heading', { name: 'Tasks' });
+  const heading = await rendered.findByRole('heading', { name: 'Calls' });
 
   expect(heading).toBeInTheDocument();
 });

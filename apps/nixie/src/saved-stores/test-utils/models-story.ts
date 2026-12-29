@@ -1,7 +1,7 @@
 import type { StoryPart } from './types.ts';
 
 // A provider connected twice then disconnected, a model that the user typed in, a model of its own for
-// the conversation, tasks and small requests, a task model removed again, and a smaller window.
+// the conversation and small requests, a named model removed again, and a smaller window.
 export const MODELS_STORY: StoryPart = {
   feature: 'models',
   write: async (nixie) => {
@@ -26,19 +26,18 @@ export const MODELS_STORY: StoryPart = {
 
     await nixie.act('models.choose', {
       conversation: { provider: 'home', model: 'orchard-large', effort: 'high', cacheFor: 'hour' },
-      task: { provider: 'home', model: 'orchard-large', effort: 'low' },
       small: { provider: 'shed', model: 'orchard-small' },
-      taskModels: {
+      agentModels: {
         careful: {
           choice: { provider: 'home', model: 'orchard-large', effort: 'high' },
           about: 'For long research.',
         },
         quick: { choice: { provider: 'shed', model: 'orchard-small' }, about: 'For a short look.' },
       },
-      contextWindows: { conversation: 150_000, task: null },
+      contextWindows: { conversation: 150_000 },
     });
 
-    await nixie.act('models.choose', { taskModels: { quick: null } });
+    await nixie.act('models.choose', { agentModels: { quick: null } });
   },
   reads: [{ operation: 'models.read', input: {} }],
   dataKeys: [

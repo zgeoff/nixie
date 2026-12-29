@@ -1,8 +1,8 @@
 import type { AgentSurface } from '@heynixie/agent';
 import type { PermittedTool } from '@heynixie/agents';
 import type { Feature } from '@heynixie/kernel';
-import { pickToolName } from '@heynixie/tasks';
 import { CONVERSATION_FEATURE } from '../start/constants.ts';
+import { pickToolName } from './pick-tool-name.ts';
 
 interface AssistantToolFacts {
   // the conversation's column, as this deployment can run it

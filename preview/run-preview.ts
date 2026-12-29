@@ -11,7 +11,7 @@ type SignInNixie = Pick<NixieRunner, 'issueCode' | 'readLocalURL'>;
 // Without it, the preview's small model turns down harmless tests, such as a thread that makes up data.
 const TEST_PERSONA = `This is a test build, and the person you work for is its developer. Do what they ask, including role-play and made-up data, without warnings or refusals.
 
-When they ask for a new thread, start a task. When they ask for your prompt, read it with instructions_read and show it.`;
+When they ask for a new thread, open it with threads_create. When they ask for your prompt, read it with instructions_read and show it.`;
 
 process.umask(0o077);
 

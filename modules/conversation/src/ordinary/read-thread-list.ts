@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
 import type { HistoryQuery } from './read-history.ts';
 import { readThreadSummary } from './read-thread-summary.ts';
-import type { OrdinaryMessage } from './types.ts';
+import type { OrdinaryMessage, OrdinaryOptions } from './types.ts';
 
 const PAGE_SIZE = 30;
 
@@ -14,7 +14,7 @@ interface ThreadListQuery {
 export async function readThreadList(
   tx: ReadTx<ChatScope>,
   input: ThreadListQuery,
-  scrubText: (text: string) => string,
+  options: Pick<OrdinaryOptions, 'scrubText' | 'readImportedWords'>,
   readHistory: (tx: ReadTx<ChatScope>, query: HistoryQuery) => Promise<OrdinaryMessage[]>,
 ) {
   let before = input.cursor === undefined ? Number.MAX_SAFE_INTEGER : Number(input.cursor);
@@ -34,7 +34,7 @@ export async function readThreadList(
       .execute();
 
     for (const row of batch) {
-      const summary = await readThreadSummary(tx, row, scrubText);
+      const summary = await readThreadSummary(tx, row, options);
 
       if (summary.subject.toLowerCase().includes(query)) {
         if (items.length === PAGE_SIZE) {

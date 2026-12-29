@@ -1,6 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const ENDED_SIGN_IN = 'nixie drops the words of a sign-in in your browser as it ends';
+const THREAD_UPGRADE = 'nixie writes this during conversion of an old installation';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -10,6 +11,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agents.agent-flagged': 'no operation or worker flags an agent profile',
   'agents.agent-restored': 'no operation or worker restores an agent profile',
   'code.run-imported': 'nixie reads this event from older stores and no longer writes it',
+  'conversation.history-imported': THREAD_UPGRADE,
+  'conversation.history-referenced': THREAD_UPGRADE,
   'conversation.schedule-held':
     'only a schedule whose agent is unavailable when it comes due writes it, and retiring an agent cancels its schedules',
   'files.opened': 'nixie reads this event from older stores and no longer writes it',
@@ -44,8 +47,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'the push service in the story accepts each message at once, so no retry falls in quiet hours',
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
+  'reminders.destination-imported': THREAD_UPGRADE,
   'reminders.held':
     'only a reminder whose thread is unavailable when it comes due writes it, and no operation removes a thread',
+  'rules.rule-archived': THREAD_UPGRADE,
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation or worker flags a widget',
@@ -63,10 +68,12 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'no feature of the standard distribution limits how often a run may act',
   'threads.dropped':
     'only a step that was cut off and repeats its action drops the late message of the result, and no part of the story cuts a step there',
+  'threads.inbox-imported': THREAD_UPGRADE,
   'threads.wait-broken':
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
+  'threads.wait-imported': THREAD_UPGRADE,
   'timers.deferred':
     'only a feature that asks for another try as its time comes defers it, and no feature of the standard distribution asks',
   'timers.failed':

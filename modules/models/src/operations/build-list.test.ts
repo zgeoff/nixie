@@ -27,7 +27,6 @@ test('it lists the model names the caller can choose for the selected agent', as
   const choice = { provider: 'orchard', model: 'pear-1' };
 
   await ctx.owner.act('models.choose', {
-    taskModels: { deep: { choice, about: 'For a long task.' } },
     agentModels: {
       swift: { choice, about: 'For short replies.' },
       steady: { choice, about: 'For detailed checks.' },

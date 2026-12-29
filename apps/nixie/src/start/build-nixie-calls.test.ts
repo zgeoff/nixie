@@ -166,8 +166,6 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'reminders_list',
       'reminders_set',
       'skills_read',
-      'tasks_list',
-      'tasks_message',
       'threads_find',
       'threads_list',
       'threads_send',

@@ -6,18 +6,17 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { findShownModel } from './find-shown-model.ts';
 import { formatPrices } from './format-prices.ts';
 import { NamedModelForm } from './named-model-form.tsx';
-import type { ModelsRead, NamedModelsField, ShownNamedModel } from './types.ts';
+import type { ModelsRead, ShownNamedModel } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
 export interface NamedModelRowProps {
   readonly name: string;
-  readonly field: NamedModelsField;
   readonly addLabel: string;
   readonly model: ShownNamedModel;
   readonly models: ModelsRead;
 }
 
-// One model that a task can ask for, with the buttons that change it and remove it.
+// One model that an agent can choose, with the buttons that change it and remove it.
 export function NamedModelRow(props: NamedModelRowProps): ReactNode {
   const name = props.name;
   const model = props.model;
@@ -35,7 +34,6 @@ export function NamedModelRow(props: NamedModelRowProps): ReactNode {
       <li className={pageStyles.row}>
         <NamedModelForm
           addLabel={props.addLabel}
-          field={props.field}
           models={props.models}
           named={{ name, model }}
           onClose={close}
@@ -56,15 +54,13 @@ export function NamedModelRow(props: NamedModelRowProps): ReactNode {
       {open === 'remove' ? (
         <div aria-label={`Remove ${name}`} className={pageStyles.confirmation} role="group">
           <span>
-            Remove {name}?{' '}
-            {props.field === 'taskModels'
-              ? 'A task that is on it already waits until you give the name back or move the task to another model.'
-              : 'Any thread using it waits on its next turn until you restore the name or choose another model.'}
+            Remove {name}? Any thread using it waits on its next turn until you restore the name or
+            choose another model.
           </span>
           <button
             disabled={saving.isPending}
             onClick={() => {
-              saving.mutate({ [props.field]: { [name]: null } });
+              saving.mutate({ agentModels: { [name]: null } });
             }}
             type="button"
           >

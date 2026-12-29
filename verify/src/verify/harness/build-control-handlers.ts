@@ -4,12 +4,10 @@ import type { StandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import type { AppClient } from './app-client.ts';
 import { buildGoogleHandlers } from './build-google-handlers.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
-import { collectListedTasks } from './collect-listed-tasks.ts';
 import { CODING_SERVICE_ORIGIN } from './constants.ts';
 import type { Log } from './create-log.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { hasText } from './has-text.ts';
-import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
@@ -116,21 +114,6 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       }
 
       return { minutes: advance.minutes };
-    },
-    advanceToTask: async (task) => {
-      const session = parts.readSession();
-
-      const tasks = await session.app.readTasks();
-
-      const move = pickTaskMove(tasks, task.name, readNowMs(), session.seen.events);
-
-      if (move === null) {
-        return { dueAt: null };
-      }
-
-      nixie.advanceClock(move.skipMs);
-
-      return { dueAt: new Date(move.dueAtMs).toISOString() };
     },
     updateSandboxHost: async (host) => {
       await nixie.updateSandboxHost(host.state);
@@ -266,13 +249,6 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       text: readLastModelInput(model.requests),
       system: readLastSystemPrompt(model.requests),
     }),
-    tasks: async () => {
-      const session = parts.readSession();
-
-      const tasks = await session.app.readTasks();
-
-      return { tasks: collectListedTasks(tasks, session.seen.events) };
-    },
     actionProposals: async () => {
       const held = await parts.readSession().app.readHeldActions();
 

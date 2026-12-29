@@ -68,7 +68,7 @@ function setupTest() {
         'devices.revoke',
         'kernel.activity',
         'rules.list',
-        'tasks.list',
+        'conversation.list',
         'conversation.read',
       ],
       refusedStatus: 401,
@@ -203,13 +203,13 @@ test.each<[string, Partial<ServedObservations>, string]>([
   ['serves no web client', { pageFailures: ['missing client module'] }, 'missing client module'],
   [
     'lists no rules to a signed-in device',
-    { operations: ['devices.list', 'kernel.activity', 'tasks.list', 'conversation.read'] },
+    { operations: ['devices.list', 'kernel.activity', 'conversation.list', 'conversation.read'] },
     'a signed-in device did not list rules.list',
   ],
   [
     'omits task and conversation access',
     { operations: ['devices.list', 'kernel.activity', 'rules.list'] },
-    'a signed-in device did not list tasks.list, conversation.read',
+    'a signed-in device did not list conversation.list, conversation.read',
   ],
   ['lets a wrong token in', { refusedStatus: 200 }, 'a wrong session token got 200, not 401'],
   [

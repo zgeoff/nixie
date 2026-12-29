@@ -61,48 +61,34 @@ test('it reads an imported moment with the tool call and its result in conversat
   });
 });
 
-test('it opens no card for an imported task on start', async () => {
+test('it brings forward an ordinary thread for imported work without asking on startup', async () => {
   const ctx = await setupTest();
-  const listed = await ctx.listTasks();
+  const listed = await ctx.listThreads();
   const questions = await ctx.listOpenQuestions();
 
-  invariant(listed.kind === 'done', () => `no tasks: ${JSON.stringify(listed)}`);
+  invariant(listed.kind === 'done', () => `no threads: ${JSON.stringify(listed)}`);
   invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
 
   expect({
-    tasks: listed.value.tasks,
+    participants: listed.value.items
+      .filter((thread) => thread.threadID !== 'conversation')
+      .map((thread) => thread.participants.length),
     asked: questions.value.map((question) => question.operation),
-  }).toStrictEqual({
-    tasks: [expect.objectContaining({ taskID: 'meterrun01', state: 'waiting' })],
-    asked: [],
-  });
+  }).toStrictEqual({ participants: [1], asked: [] });
 });
 
-test('it opens the imported task file in either thread and lets the user read its original bytes', async () => {
+test('it restores the bytes of a file from imported work for the user and preserves its sharing boundary', async () => {
   const ctx = await setupTest();
-  const inTask = await ctx.readThreadFile('meterraw01', 'tasks/meterrun01');
   const inConversation = await ctx.readThreadFile('meterraw01', 'conversation');
   const text = await ctx.readFileText('meterraw01');
 
-  expect({ inTask, inConversation, text }).toStrictEqual({
-    inTask: expect.objectContaining({ name: 'raw.csv', bytes: 7 }),
-    inConversation: inTask,
+  expect({ inConversation, text }).toStrictEqual({
+    inConversation: null,
     text: '412,413',
   });
 });
 
-test('it opens an imported task file in a one-off run of either task', async () => {
-  const ctx = await setupTest();
-  const own = await ctx.readThreadFile('meterraw01', 'tasks/meterrun01/once000001');
-  const other = await ctx.readThreadFile('meterraw01', 'tasks/otherjob01/once000001');
-
-  expect({ own, other }).toStrictEqual({
-    own: expect.objectContaining({ name: 'raw.csv', bytes: 7 }),
-    other: own,
-  });
-});
-
-test('it finds one run for both imported code outputs and exports the run and message payloads', async () => {
+test('it imports both code outputs and keeps the run and message payloads', async () => {
   const ctx = await setupTest();
   const runID = await ctx.readCodeRunID('meterraw01');
   const messageID = await ctx.readMessageID('SYNTH-alpha');

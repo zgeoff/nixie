@@ -3,7 +3,6 @@ import { createRoute, useParams } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
 import type { WebModule } from '../../system/modules/types.ts';
-import { GrantUndo } from './grant-undo.tsx';
 import { nameRuleSubject } from './name-rule-subject.ts';
 import { NewRulePage } from './new-rule-page.tsx';
 import { RuleAdded } from './rule-added.tsx';
@@ -32,8 +31,6 @@ export const rulesModule: WebModule<'rules'> = {
     suggestOperation: 'rules.suggest',
     RuleEditor: SuggestedRuleEditor,
     RuleAdded,
-    grantOperation: 'rules.grant',
-    GrantUndo,
   },
 };
 

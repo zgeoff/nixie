@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-// The field of a scripted reply, and of a task's first turn, that asks about a recording before the
-// reply.
+// Ask about a recording before the scripted model replies.
 export const askRecordingFields = {
   askRecording: z
     .strictObject({

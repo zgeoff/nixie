@@ -26,7 +26,7 @@ export const codingModule: WebModule<'coding'> = {
     {
       eventKindPrefix: 'events.erased',
       subjectPrefixes: ['coding.'],
-      operations: ['coding.open'],
+      operations: ['coding.list', 'coding.open'],
     },
   ],
   erasingOperations: ['coding.forget'],

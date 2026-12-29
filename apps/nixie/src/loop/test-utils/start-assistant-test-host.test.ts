@@ -1,7 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
@@ -83,19 +82,46 @@ test('it wakes only the original Conversation and explains the clock only there'
       /^<system-message type="heartbeat" [^>]+>\n1 minute has passed\.\n<\/system-message [^>]+>$/u,
     ),
   });
+});
+
+test('it previews the same original conversation prompt the model receives with the idle clock on', async () => {
+  const ctx = await setupTest();
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const thread = await ctx.nixie.you.act('conversation.read-thread', { threadID });
+
+  invariant(thread.kind === 'done', 'the original conversation can be read');
+
+  const [participant] = thread.value.thread.participants;
+
+  invariant(participant !== undefined, 'the original conversation has a participant');
 
   const preview = await ctx.nixie.you.act('instructions.render', {
-    agentID: field.id('agents.agent').parse(inbox.agentID),
-    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+    agentID: field.id('agents.agent').parse(participant.agentID),
+    threadID,
   });
 
   invariant(preview.kind === 'done', 'the original conversation prompt is available');
 
-  const [, originalRequest] = ctx.scripted.requests;
+  ctx.scripted.push({ text: 'I have the map.' });
 
-  invariant(originalRequest !== undefined, 'the conversation asked the model');
+  await ctx.nixie.you.act('conversation.post', { text: 'Bring the map.' });
 
-  expect(preview.value.system).toBe(originalRequest.system);
+  const system = await waitFor(() => {
+    const [request] = ctx.scripted.requests;
+
+    invariant(request !== undefined, 'the conversation asked the model');
+
+    return request.system;
+  });
+
+  expect({
+    actual: system,
+    explainsClock: preview.value.system.includes(
+      'The clock occasionally wakes you when nothing else has.',
+    ),
+  }).toStrictEqual({ actual: preview.value.system, explainsClock: true });
 });
 
 test('it starts ordinary chat with thread list, find and send and returns the signed pages to the model', async () => {
@@ -379,128 +405,5 @@ test('it stops the host that replaced its own before the folder goes', async () 
       isFolderThere: [true],
       isFolderLeft: false,
     });
-  });
-});
-
-test('it offers the conversation and a task the code tools when it is given a code runner', async () => {
-  const fake = createFakeCodeRuntime(runFakeLines);
-
-  const testHost = await startAssistantTestHost(
-    [
-      { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
-      { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
-    ],
-    { codeRunner: { runtime: fake.runtime, image: 'code-test' } },
-  );
-
-  await testHost.nixie.you.act('tasks.create', {
-    name: 'Compare kettles',
-    brief: 'Compare three kettles and report the quietest.',
-  });
-
-  await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
-
-  // The conversation asks a third time once it hears the task's report, which this test leaves out.
-  const requests = await waitFor(() => {
-    const first = testHost.scripted.requests.slice(0, 2);
-
-    expect(first).toHaveLength(2);
-
-    return first;
-  });
-
-  const readCodeTools = (isTask: boolean) =>
-    requests
-      .filter((request) => request.system.includes('Compare kettles') === isTask)
-      .flatMap((request) => request.tools.map((tool) => tool.name))
-      .filter((name) => /^(?:code_|files_send)/u.test(name))
-      .toSorted();
-
-  expect({ conversation: readCodeTools(false), task: readCodeTools(true) }).toStrictEqual({
-    conversation: ['code_forget', 'code_read_sent', 'code_run', 'files_send'],
-    task: ['code_forget', 'code_read_sent', 'code_run', 'files_send'],
-  });
-});
-
-test('it offers no code_run with no code runner, even to a task you gave it, and still lets the conversation send a file', async () => {
-  const testHost = await startAssistantTestHost(
-    [
-      { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
-      { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
-    ],
-    {},
-  );
-
-  const created = await testHost.nixie.you.act('tasks.create', {
-    name: 'Compare kettles',
-    brief: 'Compare three kettles and report the quietest.',
-    actions: ['code_run', 'time_now'],
-    when: { on: 'time.at', match: { at: Date.now() + 3_600_000 } },
-  });
-
-  invariant(created.kind === 'done', `the create ended ${created.kind}`);
-
-  // Your yes, without which no start of the task works.
-  const card = await waitFor(async () => {
-    const open = await testHost.nixie.you.act('kernel.questions', { state: 'open' });
-
-    invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
-
-    const [question] = open.value;
-
-    invariant(question?.description.kind === 'drawn', 'the card is open');
-
-    return { id: question.id, version: question.description.version };
-  });
-
-  const answered = await testHost.nixie.you.act('kernel.answer', {
-    questionID: card.id,
-    choice: 'approve',
-    seenDescriptionVersion: card.version,
-  });
-
-  invariant(answered.kind === 'done', `the yes ended ${answered.kind}`);
-
-  await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
-
-  testHost.advanceClock(3_600_000);
-
-  // The conversation asks a third time once it hears the task's report, which this test leaves out.
-  const requests = await waitFor(() => {
-    const first = testHost.scripted.requests.slice(0, 2);
-
-    expect(first).toHaveLength(2);
-
-    return first;
-  });
-
-  const readCodeTools = (isTask: boolean) =>
-    requests
-      .filter((request) => request.system.includes('Compare kettles') === isTask)
-      .flatMap((request) => request.tools.map((tool) => tool.name))
-      .filter((name) => /^(?:code_|files_send)/u.test(name))
-      .toSorted();
-
-  expect({
-    conversation: readCodeTools(false),
-    task: readCodeTools(true),
-  }).toStrictEqual({ conversation: ['code_forget', 'code_read_sent', 'files_send'], task: [] });
-});
-
-test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {
-  const testHost = await startAssistantTestHost([{ text: 'Noted.' }], {});
-
-  const created = await testHost.nixie.you.act('tasks.create', {
-    name: 'Compare kettles',
-    brief: 'Compare three kettles and report the quietest.',
-    actions: ['code_run', 'time_now'],
-  });
-
-  invariant(created.kind === 'done', `the create ended ${created.kind}`);
-
-  // Every task with memory reads it.
-  expect(created.value).toMatchObject({
-    kind: 'created',
-    tools: ['time_now', 'memory_recall', 'memory_list_unused'],
   });
 });

@@ -32,7 +32,6 @@ async function setupTest() {
     'notebook.forget',
     'reminders.forget',
     'reminders.set',
-    'tasks.forget',
   ]);
 
   return {
@@ -69,16 +68,6 @@ async function setupTest() {
         invariant(written.kind === 'done', `the note write ended ${written.kind}`);
 
         return ['notebook.forget', { noteID: written.value.noteID, version: 1 }] as const;
-      },
-      task: async () => {
-        const created = await you.act('tasks.create', {
-          name: 'Marigold census',
-          brief: 'Count them.',
-        });
-
-        invariant(created.kind === 'done', `the task create ended ${created.kind}`);
-
-        return ['tasks.forget', { taskID: created.value.taskID }] as const;
       },
     },
     approveOpenQuestion: async () => {
@@ -190,13 +179,6 @@ test.each([
     },
   ],
   ['note', { sentence: 'Forget a note, for good', fields: [{ label: 'Note', value: 'gone' }] }],
-  [
-    'task',
-    {
-      sentence: 'Forget a task',
-      fields: [{ label: 'Task', value: expect.stringMatching(/^[\da-f-]{36}$/u) }],
-    },
-  ],
 ] as const)(
   'it retains the activity for a %s you forget and records the forget',
   async (item, summary) => {
@@ -251,13 +233,6 @@ test.each([
     },
   ],
   ['note', { sentence: 'Forget a note, for good', fields: [{ label: 'Note', value: 'gone' }] }],
-  [
-    'task',
-    {
-      sentence: 'Forget a task',
-      fields: [{ label: 'Task', value: expect.stringMatching(/^[\da-f-]{36}$/u) }],
-    },
-  ],
 ] as const)(
   'it retains the activity for a %s after you approve forgetting it',
   async (item, summary) => {

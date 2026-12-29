@@ -93,11 +93,32 @@ export interface OrdinaryOptions {
   ) => Promise<FileRefusal | null>;
   readonly stopMembershipTriggers: (wired: WiredTx, participant: Participant) => Promise<void>;
   readonly scrubText: (text: string) => string;
+  readonly readImportedWords?: ReadImportedWords;
   readonly slots?: number;
   readonly userSlots?: number;
 }
 
+export type ReadImportedWords = (
+  wired: WiredRead,
+  eventIDs: readonly string[],
+) => Promise<
+  ReadonlyMap<
+    string,
+    | (OrdinaryWords & {
+        readonly title?: string;
+        readonly brief?: string;
+      })
+    | null
+  >
+>;
+
 export interface OrdinaryTables {
+  conversation_history_imports: {
+    thread_id: string;
+    membership_id: string;
+    source_key: string;
+    title_event_id: string;
+  };
   conversation_threads: {
     thread_id: string;
     membership_version: number;

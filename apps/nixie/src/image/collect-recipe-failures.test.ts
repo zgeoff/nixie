@@ -7,7 +7,7 @@ function setupTest() {
     'devices.list',
     'kernel.activity',
     'rules.list',
-    'tasks.list',
+    'conversation.list',
     'conversation.read',
   ];
 

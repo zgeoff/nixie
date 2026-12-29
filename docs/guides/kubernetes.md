@@ -109,7 +109,8 @@ in nixie's pod, so use it for nothing else.
 1. Read the release notes for a setting that came or went. If your program passes `backup` to the
    component, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If nixie
    read a key file for a supported model provider,
-   [move its setup to Models](models.md#move-model-setup-to-models).
+   [move its setup to Models](models.md#move-model-setup-to-models). If the release removes the
+   **Tasks** page, [prepare for the move to threads](upgrade-to-threads.md) before changing images.
 2. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) by
    running the script from [Back up](#back-up), and write down the snapshot ID that restic prints.
 3. Check that the volume has

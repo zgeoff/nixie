@@ -1,8 +1,7 @@
 # The conversation and its transcript
 
-The user can return to a conversation thread from any signed-in device. Each thread keeps its
-messages across changes to its participants' transcripts. Even before the user writes, another
-feature can leave a message in the home conversation.
+The user can return to the same thread across devices. The thread keeps its messages and each agent
+works from its own transcript. The agent can start a new transcript as the history grows.
 
 ```mermaid
 flowchart LR
@@ -23,10 +22,8 @@ times in one turn. The user can inspect individual requests through
 
 ## Who said what
 
-A task can send a message to the conversation, and nixie can report a failure on that task's behalf.
-Both messages can refer to the same task. The conversation keeps who wrote each one separately from
-the work it describes. Otherwise the user could mistake a report from nixie for an answer from the
-task.
+An agent can post to another thread. The destination records who wrote the post and where it came
+from. If an agent ends a turn silently, the thread stays open for later messages.
 
 When an agent writes to another thread, nixie records the author and the thread it wrote from. Any
 reply stays in the recipient's thread. The recipient can send a separate message back.

@@ -24,8 +24,6 @@ import { buildMockMomentRead } from '../features/moments/test-utils/build-mock-m
 import { RemindersPage } from '../features/reminders/reminders-page.tsx';
 import { RulesPage } from '../features/rules/rules-page.tsx';
 import { buildMockListedRule } from '../features/rules/test-utils/build-mock-listed-rule.ts';
-import { TasksPage } from '../features/tasks/tasks-page.tsx';
-import { buildMockTask } from '../features/tasks/test-utils/build-mock-task.ts';
 import { ActionContents } from '../system/activity/action-contents.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { burstQuietMs } from '../system/live/create-burst-gatherer.ts';
@@ -64,7 +62,6 @@ import {
   rulesModule,
   scheduledThreadsModule,
   screensModule,
-  tasksModule,
   textsModule,
   threadsModule,
 } from './index.ts';
@@ -105,7 +102,7 @@ test.each(['computer.asked', 'computer.taken-over'])(
 );
 
 test('it refreshes file reads and widget text without refreshing unrelated lists on file erasure', () => {
-  const wallet = buildWalletModule({ cardsPage: '/cards', linkPayer: () => null });
+  const wallet = buildWalletModule({ cardsPage: '/cards' });
 
   const watches = [
     filesModule,
@@ -416,13 +413,22 @@ test('it offers to attach a recording in the open conversation before you save a
   expect(offer).toBeInTheDocument();
 });
 
-test('it refreshes the task label and send mark independently on a listed file', async () => {
+test('it keeps the thread link on a listed file when its send mark is erased', async () => {
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
 
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'tasks.list': { tasks: [buildMockTask()], otherWork: [] },
+    'conversation.read-thread': {
+      thread: {
+        threadID: 'fern-care',
+        subject: 'Fern care',
+        membershipVersion: 1,
+        participants: [],
+      },
+      messages: [],
+      next: null,
+    },
     'code.read-sent': { sent: [] },
     'files.list': {
       files: [
@@ -434,7 +440,7 @@ test('it refreshes the task label and send mark independently on a listed file',
           durationMs: null,
           savedAtMs: 0,
           feature: 'code',
-          threadID: 'tasks/task-1/run-1',
+          threadID: 'fern-run',
           madeWith: { type: 'code.run', id: 'run-1' },
         },
       ],
@@ -452,7 +458,7 @@ test('it refreshes the task label and send mark independently on a listed file',
         startTimer: timer.startTimer,
         client: { ...stub.nixie.client, follow: streams.clientFollow },
       },
-      modules: [filesModule, codeModule, tasksModule],
+      modules: [filesModule, codeModule, threadsModule],
     },
   );
 
@@ -492,27 +498,12 @@ test('it refreshes the task label and send mark independently on a listed file',
     expect(rendered.queryByText('Sent to you')).toBeNull();
   });
 
-  await rendered.findByText('From the task “Water the ferns”');
+  const origin = await rendered.findByRole('link', { name: 'From “Fern care”' });
 
-  stub.updateValue('tasks.list', { tasks: [], otherWork: [] });
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({
-      seq: 4,
-      eventKind: 'events.erased',
-      subject: { type: 'tasks.task', id: 'task-1' },
-    }),
+  expect({ href: origin.getAttribute('href'), markBefore }).toStrictEqual({
+    href: '/threads/fern-care',
+    markBefore: null,
   });
-
-  await waitFor(() => {
-    timer.advance(burstQuietMs);
-
-    expect(rendered.getByText('From a task that was since forgotten')).toBeVisible();
-  });
-
-  expect(rendered.queryByText('From the task “Water the ferns”')).toBeNull();
-  expect(markBefore).toBeNull();
 });
 
 test.each<{
@@ -520,16 +511,6 @@ test.each<{
   readonly page: ReactElement;
   readonly updateWords: (stub: StubNixie, words: readonly string[]) => void;
 }>([
-  {
-    title: 'tasks',
-    page: <TasksPage onState={() => {}} state={undefined} />,
-    updateWords: (stub, words) => {
-      stub.updateValue('tasks.list', {
-        otherWork: [],
-        tasks: words.map((name) => buildMockTask({ name })),
-      });
-    },
-  },
   {
     title: 'reminders',
     page: <RemindersPage />,
@@ -540,7 +521,7 @@ test.each<{
           name,
           note: '',
           timing: 'every Friday at 08:00 (Europe/Lisbon)',
-          state: 'scheduled',
+          state: 'scheduled' as const,
           nextAtMs: null,
           cameAtMs: [],
         })),
@@ -577,7 +558,6 @@ test.each<{
 
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'tasks.read-wake-limit': { times: 20, isDamaged: false },
     'rules.list-standing': { mandates: [], rules: [] },
     'instructions.list': { prompts: [] },
     'instructions.versions': { versions: [] },
@@ -591,7 +571,7 @@ test.each<{
       client: { ...stub.nixie.client, follow: streams.clientFollow },
       startTimer: timer.startTimer,
     },
-    modules: [tasksModule, remindersModule, rulesModule, instructionsModule],
+    modules: [remindersModule, rulesModule, instructionsModule],
   });
 
   await rendered.findAllByText(/Tide tables/u);
@@ -940,12 +920,11 @@ test('it takes no approval of a card until it knows how the place it offers to m
   expect(isOffBefore).toBeTrue();
 });
 
-test('it reads only the newest turns and the notices once after a burst during a read', async () => {
+test('it reads only the newest turns once after a burst during a read', async () => {
   const startMs = 1_800_000_000_000;
   const timer = buildStubTimer();
 
   const stub = buildStubNixie({
-    'tasks.notices': { notices: [] },
     'agent.turns': [],
     'agent.transcript': [],
     'kernel.questions': [],
@@ -971,30 +950,26 @@ test('it reads only the newest turns and the notices once after a burst during a
     { ...stub, nixie: { ...stub.nixie, startTimer: timer.startTimer } },
     {
       linkedMessageID: 'old-0',
-      modules: [tasksModule],
     },
   );
 
   await page.rendered.findByText('The first word');
 
   const reads = () =>
-    stub.calls
-      .filter((call) => call.operation === 'agent.turns' || call.operation === 'tasks.notices')
-      .map((call) => call.input);
+    stub.calls.filter((call) => call.operation === 'agent.turns').map((call) => call.input);
 
   await waitFor(() => {
-    expect(reads()).toHaveLength(3);
+    expect(reads()).toHaveLength(2);
   });
 
   const activity = () => stub.calls.filter((call) => call.operation === 'kernel.activity');
   const before = activity().length;
   const turns = stub.hold('agent.turns');
-  const notices = stub.hold('tasks.notices');
 
   page.open();
 
   await waitFor(() => {
-    expect(reads()).toHaveLength(6);
+    expect(reads()).toHaveLength(4);
   });
 
   for (let seq = 2; seq < 12; seq += 1) {
@@ -1023,12 +998,11 @@ test('it reads only the newest turns and the notices once after a burst during a
   const held = reads().length;
 
   turns.resolve();
-  notices.resolve();
 
   await waitFor(() => {
     timer.advance(1000);
 
-    expect(reads()).toHaveLength(8);
+    expect(reads()).toHaveLength(5);
   });
 
   const refreshed = activity()
@@ -1036,14 +1010,11 @@ test('it reads only the newest turns and the notices once after a burst during a
     .map((call) => call.input);
 
   expect(refreshed.filter((input) => isRecord(input) && 'query' in input)).toHaveLength(1);
-  expect(refreshed.filter((input) => isRecord(input) && 'about' in input)).toHaveLength(1);
+  expect(refreshed.filter((input) => isRecord(input) && 'about' in input)).toHaveLength(0);
 
-  expect({ held, trailing: reads().slice(6) }).toStrictEqual({
-    held: 6,
-    trailing: expect.toIncludeSameMembers([
-      { threadID: 'conversation', sinceMs: startMs },
-      { limit: 100 },
-    ]),
+  expect({ held, trailing: reads().slice(4) }).toStrictEqual({
+    held: 4,
+    trailing: [{ threadID: 'conversation', sinceMs: startMs }],
   });
 });
 

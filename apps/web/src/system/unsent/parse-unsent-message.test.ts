@@ -4,9 +4,10 @@ import { parseUnsentMessage } from './parse-unsent-message.ts';
 test('it reads back a message with its files, its age and why nixie refused it', () => {
   const message = {
     clientActionID: 'press-1',
-    operation: 'tasks.post',
-    about: { type: 'tasks.task', id: 'task-7' },
+    operation: 'conversation.send',
+    about: { type: 'conversation.thread', id: 'bed-plan' },
     sessionID: 'session-1',
+    fields: { membershipVersion: 2 },
     text: 'Plant the beans first.',
     pasted: [{ start: 10, end: 15, source: 'pasted' }],
     zone: 'Europe/Lisbon',

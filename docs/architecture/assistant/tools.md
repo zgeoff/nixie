@@ -46,9 +46,9 @@ from search.
 
 The user can edit the persona and individual prompts as separate
 [versioned items](../platform/settings-and-versions.md). A skill can put instructions closer to the
-work by naming the tools it covers. The conversation and calls can draw from enabled skills, while a
-task has its own selection. nixie presents skill text to the model as instructions. The user and the
-assistant share one history for each skill they write.
+work by naming the tools it covers. Each agent can use the enabled skills its profile gives it
+access to. nixie presents skill text to the model as instructions. The user and the assistant share
+one history for each skill they write.
 
 Seeing a skill's description in the catalogue does not count as reading its instructions. If the
 model tries a covered tool without them, nixie answers with the instructions and stops that attempt.

@@ -1,8 +1,12 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
-import { GRANT_OFFERED_KIND, restoredGrantSchema } from '../grant/constants.ts';
-import { causeSchema } from './constants.ts';
+import { GRANT_OFFERED_KIND, causeSchema } from './constants.ts';
+
+const restoredGrantSchema = z.object({
+  operations: z.array(z.string()),
+  places: z.array(z.string()),
+});
 
 const storedOffer = z.object({
   subjectType: z.string(),

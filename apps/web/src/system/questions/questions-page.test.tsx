@@ -1211,7 +1211,7 @@ test('it offers the choices of a card you put off here again the moment the card
   expect(water).toBeEnabled();
 });
 
-test('it lists the cards in parts, with the cards of one task under its name and those put off folded with a count', async () => {
+test('it groups cards by their named subject and folds the cards you put off with a count', async () => {
   const ctx = setupTest();
 
   const reason = {
@@ -1260,7 +1260,7 @@ test('it lists the cards in parts, with the cards of one task under its name and
       { name: 'Put off', cards: 1 },
     ],
     putOff: 'Put off (1)',
-    headings: ['The tomato bed', 'Not part of a task'],
+    headings: ['The tomato bed'],
   });
 });
 

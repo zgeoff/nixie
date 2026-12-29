@@ -14,8 +14,6 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - start: the assistant starts a session from a repository. A start from a known host runs at once,
   and any other start asks on a card, which also offers to mark the host known.
 - join: the assistant finds a session that nixie did not start, and joins it after a card.
-- region: `/tasks` lists the open sessions under "Coding sessions", with the ones that wait for the
-  user first. A joined session shows no state.
 - session: `/coding/<id>` shows the brief, the question that the session waits on and its history.
   The user can write to the session there, pause it, stop it, close it and forget it.
 - told: the assistant hears of each event it watches for, and of each answer to a message.
@@ -25,7 +23,6 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## How a user reaches it
 
 - Open "Coding" in the main navigation.
-- Open "Tasks", then a session under "Coding sessions".
 - Ask the assistant in the conversation to start, join, steer or stop a session.
 - Open "Approvals" for a start from an unknown host, or a join.
 
@@ -73,6 +70,8 @@ To join a session, put one in the service, then queue the search and the join. A
 bun verify action coding-session --name 'Paint the shed' --add
 bun verify action script-reply --tool-calls '{"calls":[{"name":"coding_find_sessions","input":{}},{"name":"coding_start","input":{"name":"Paint the shed","brief":"Say when it is done.","session":{"from":"coding_find_sessions","where":{"name":"Paint the shed"},"field":"codingID"}}}]}' --text 'I asked to join it.'
 ```
+
+To open a session directly, use `/coding/<coding ID>` with the ID from `coding_find_sessions`.
 
 Steer or stop it the same way, with `coding_steer` or `coding_stop` and the `codingID` from
 `coding_list`. A session that nixie joined keeps running in `coding sessions` after the stop.

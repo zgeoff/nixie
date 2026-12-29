@@ -1,30 +1,5 @@
-import type { ModelChoice, ModelUsage } from '@heynixie/agent';
-import type { WiredReadPort } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
 import type { WaitBreak } from '@heynixie/threads';
-
-// What one model request cost in US dollars, or null when nixie knows no price for its model. Tasks
-// calls it inside a write transaction, so it does no outside I/O.
-export type FindPrice = WiredReadPort<
-  [model: Pick<ModelChoice, 'provider' | 'model'>, usage: ModelUsage],
-  number | null
->;
-
-export interface TaskTool {
-  readonly name: string;
-  readonly operation: string;
-
-  // The operations that come with this one, such as those that read and stop what it starts. Left out,
-  // none does.
-  readonly covers?: readonly string[];
-
-  // The feature that brings the operation's own, as one does for each server's tools, or null.
-  readonly broughtBy: string | null;
-
-  // false for a tool this deployment can't run, such as one whose runner it lacks. A task may be
-  // given one, and its runs go without it.
-  readonly canRun: boolean;
-}
 
 // A task on a thread of the threads service. Its name, its brief and what it said stay in its
 // sealed events.
@@ -60,9 +35,9 @@ export interface TaskItemRow {
 }
 
 // Why a task's wait can't start it any more. held: its only start time came while it was held.
-export type TaskWaitBreak = WaitBreak | 'held';
+type TaskWaitBreak = WaitBreak | 'held';
 
-export interface TaskRunRow {
+interface TaskRunRow {
   run_id: string;
   task_id: string;
   thread_id: string;
@@ -105,9 +80,9 @@ export interface TaskRunRow {
 }
 
 // How a task ended. ended: it ended itself. skipped: its only time came while it was held.
-export type TaskEndState = 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
+type TaskEndState = 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
 
-export type RunOutcome = 'done' | 'failed' | 'stopped';
+type RunOutcome = 'done' | 'failed' | 'stopped';
 
 // A start that tasks let go: what the task waits for came while it was held, or worked.
 interface TaskSkippedRow {
@@ -125,7 +100,7 @@ interface TaskWaitRow {
 }
 
 // An open question of a run. asked is a task's ID, or the thread that hears reports.
-export interface TaskAskRow {
+interface TaskAskRow {
   run_id: string;
   task_id: string;
   asked: string;

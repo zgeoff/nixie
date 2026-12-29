@@ -1254,7 +1254,6 @@
       "name": "@heynixie/tasks",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "@heynixie/threads": "workspace:*",
@@ -1264,9 +1263,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
-        "@heynixie/test-distribution": "workspace:*",
       },
     },
     "modules/texts": {

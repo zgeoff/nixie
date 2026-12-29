@@ -164,6 +164,7 @@ const CURSORS = [
   ['before', 'next'],
   ['beforeSeq', 'nextBeforeSeq'],
   ['cursor', 'cursor'],
+  ['cursor', 'next'],
 ] as const;
 
 function isNextPage(previous: ToolResult, page: ToolResult): boolean {
@@ -234,7 +235,8 @@ const BEST_FIRST = new Set([
   'results_read',
   'rules_list',
   'screens_list_widgets',
-  'tasks_runs',
+  'threads_find',
+  'threads_list',
   'texts_list',
   'wallet_read',
   'web_search',
@@ -248,7 +250,7 @@ const BEST_LAST = new Set([
   'places_list',
   'proposals_list',
   'screens_list_layouts',
-  'tasks_list',
+  'threads_read',
   'triggers_list',
 ]);
 

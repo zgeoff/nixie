@@ -39,6 +39,13 @@ const messageMetadata = z.object({
   sourceActionID: z.string().nullable().default(null),
 });
 
+const historySource = z.object({
+  eventID: z.string(),
+  field: z.enum(['brief', 'text']),
+});
+
+const storedMetadata = messageMetadata.extend({ historySource: historySource.optional() });
+
 const receiptSchema = z.object({
   threadID: z.string(),
   messageID: z.string(),
@@ -125,6 +132,8 @@ export const schemas = {
   messageWords,
   replyAuthor,
   messageMetadata,
+  historySource,
+  storedMetadata,
   receiptSchema,
   writeRefusal,
   messageInput,

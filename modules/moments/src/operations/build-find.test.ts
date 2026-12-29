@@ -97,7 +97,7 @@ test('it finds a moment by the meaning of its title and of a reflection, until e
   expect({ before, after }).toStrictEqual({ before: [[momentID], [momentID]], after: [[], []] });
 });
 
-test('it finds the moments of one thread, between two times, with the task that kept each', async () => {
+test('it finds the moments of one thread, between two times', async () => {
   const ctx = await startMomentHost();
   const own = await ctx.post('How is the bean bed?');
   const other = await ctx.post('Draw the plan.', 'plan');
@@ -115,10 +115,18 @@ test('it finds the moments of one thread, between two times, with the task that 
     await ctx.readList({ to: 1000 }),
   ];
 
-  expect(results).toMatchObject([
-    { moments: [{ title: 'Plan', taskName: 'Garden plan', threadID: 'plan' }] },
-    { moments: [{ title: 'Late', taskName: null, keptAtMs: 1000 }] },
-    { moments: [{ title: 'Early' }] },
+  expect(
+    results.map((result) =>
+      result.moments.map((moment) => ({
+        title: moment.title,
+        threadID: moment['threadID'],
+        keptAtMs: moment['keptAtMs'],
+      })),
+    ),
+  ).toStrictEqual([
+    [{ title: 'Plan', threadID: 'plan', keptAtMs: 1000 }],
+    [{ title: 'Late', threadID: 'home', keptAtMs: 1000 }],
+    [{ title: 'Early', threadID: 'home', keptAtMs: 0 }],
   ]);
 });
 
@@ -159,7 +167,6 @@ test.each([
             version: 2,
             state: 'active',
             threadID: 'home',
-            taskName: null,
             keptAtMs: 0,
             editedAtMs: 0,
             reflectionCount: 0,
@@ -190,7 +197,6 @@ test('it ranks a match in both fields above a newer match in one after a rebuild
         version: 2,
         state: 'active',
         threadID: 'home',
-        taskName: null,
         keptAtMs: 0,
         editedAtMs: 0,
         reflectionCount: 0,
@@ -222,7 +228,6 @@ test('it fills the page past a match damaged after indexing', async () => {
         version: 2,
         state: 'active',
         threadID: 'home',
-        taskName: null,
         keptAtMs: 0,
         editedAtMs: 0,
         reflectionCount: 0,

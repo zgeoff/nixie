@@ -33,13 +33,8 @@ import { SCRIPTS_STORY } from './scripts-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
 import { SPENDING_STORY } from './spending-story.ts';
-import { TASK_CARDS_STORY } from './task-cards-story.ts';
-import { TASK_TIMES_STORY } from './task-times-story.ts';
-import { TASK_WORK_STORY } from './task-work-story.ts';
-import { TASKS_STORY } from './tasks-story.ts';
 import { TEXTS_STORY } from './texts-story.ts';
 import { THREAD_APPROVALS_STORY } from './thread-approvals-story.ts';
-import { THREAD_TASKS_STORY } from './thread-tasks-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
 import { TIMERS_STORY } from './timers-story.ts';
@@ -60,7 +55,6 @@ export const STORY_PARTS: readonly StoryPart[] = [
   CALLS_STORY,
   THREADS_STORY,
   THREAD_APPROVALS_STORY,
-  THREAD_TASKS_STORY,
   AGENT_STORY,
   AGENTS_STORY,
   AGENT_TRANSCRIPT_STORY,
@@ -82,10 +76,6 @@ export const STORY_PARTS: readonly StoryPart[] = [
   TIMERS_STORY,
   TIME_STORY,
   CONVERSATION_STORY,
-  TASKS_STORY,
-  TASK_CARDS_STORY,
-  TASK_TIMES_STORY,
-  TASK_WORK_STORY,
   CODE_STORY,
   CODING_STORY,
   COMPUTER_STORY,

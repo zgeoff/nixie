@@ -7,6 +7,7 @@ export const REMINDER_EVENT_KINDS = [
   'reminders.delivered',
   'reminders.cancelled',
   'reminders.held',
+  'reminders.destination-imported',
 ] as const satisfies readonly ReminderEventKind[];
 
 export const REMINDER_SUBJECT_TYPE = 'reminders.reminder';

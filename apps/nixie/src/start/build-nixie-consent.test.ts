@@ -37,7 +37,6 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
 
   const ruling = createRules({
     placeLists: places.lists,
-    grants: null,
     consent: { ...consent, tapLevels: { ...TAP_LEVELS, ...addedTaps } },
     readZone: () => Promise.resolve('UTC'),
   });

@@ -3,7 +3,6 @@ import type {
   Effect,
   InstalledUse,
   ReadTx,
-  Scope,
   ServiceContext,
   WiredTx,
   Worker,
@@ -19,6 +18,7 @@ import {
 } from '../constants.ts';
 import { text } from '../messages/own-types.ts';
 import { readDelivered } from '../messages/read-delivered.ts';
+import { readDeliveriesForUpgrade } from '../messages/read-deliveries-for-upgrade.ts';
 import { readWasTyped } from '../messages/read-was-typed.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
 import type { DeliveryFacts } from '../messages/write-delivery.ts';
@@ -26,11 +26,11 @@ import { writeLateResult } from '../messages/write-late-result.ts';
 import { buildReadRecord } from '../record/build-read-record.ts';
 import { buildRecordReads } from '../record/build-record-reads.ts';
 import { readRecordMessages } from '../record/read-record-messages.ts';
+import { resolveRecordPorts } from '../record/resolve-record-ports.ts';
 import { writeMessageForgotten } from '../record/write-message-forgotten.ts';
 import { buildReadRestored } from '../restores/build-read-restored.ts';
 import { writeRestored } from '../restores/write-restored.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
-import type { Runnable } from '../runners/runner-key.ts';
 import { pickAllowed } from '../runs/pick-allowed.ts';
 import { readThreadsThatMay } from '../runs/read-threads-that-may.ts';
 import { writeInterrupted } from '../runs/write-interrupted.ts';
@@ -49,10 +49,10 @@ import { writeHeardWords } from '../steps/write-heard-words.ts';
 import { writeSaid } from '../steps/write-said.ts';
 import { writeTaken } from '../steps/write-taken.ts';
 import { readOwnThread } from '../thread/read-own-thread.ts';
+import { writeImportedInbox } from '../thread/write-imported-inbox.ts';
 import { writeThreadFinished } from '../thread/write-thread-finished.ts';
 import type { Finishing } from '../thread/write-thread-finished.ts';
 import { writeThreadOpened } from '../thread/write-thread-opened.ts';
-import { collectTriggerListings } from '../triggers/collect-trigger-listings.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import type { KnownTriggers } from '../triggers/collect-triggers.ts';
 import { buildListWaits } from '../triggers/operations/build-list-waits.ts';
@@ -60,10 +60,12 @@ import { buildStopWait } from '../triggers/operations/build-stop-wait.ts';
 import { buildWait } from '../triggers/operations/build-wait.ts';
 import { pickExpiresAtMs } from '../triggers/pick-expires-at-ms.ts';
 import { readMayStop } from '../triggers/read-may-stop.ts';
+import { readTriggerListings } from '../triggers/read-trigger-listings.ts';
 import { readWaitCount } from '../triggers/read-wait-count.ts';
 import { readWaitRefusal } from '../triggers/read-wait-refusal.ts';
 import { readWaitView } from '../triggers/read-wait-view.ts';
 import { readWaiterDraft } from '../triggers/read-waiter-draft.ts';
+import { readWaitsForUpgrade } from '../triggers/read-waits-for-upgrade.ts';
 import { readWhenWords } from '../triggers/read-when-words.ts';
 import { runWaitsCheck } from '../triggers/run-waits-check.ts';
 import type { TriggerDeps, WaitDefaults } from '../triggers/types.ts';
@@ -74,6 +76,7 @@ import { writeBrokenNotice } from '../triggers/write-broken-notice.ts';
 import { writeEndlessWaitsStopped } from '../triggers/write-endless-waits-stopped.ts';
 import { writeFiring } from '../triggers/write-firing.ts';
 import { writeHearing } from '../triggers/write-hearing.ts';
+import { writeImportedWait } from '../triggers/write-imported-wait.ts';
 import { writeOwnedWaitsStopped } from '../triggers/write-owned-waits-stopped.ts';
 import { writeThreadWaitsStopped } from '../triggers/write-thread-waits-stopped.ts';
 import { writeWaiterWaitSet } from '../triggers/write-waiter-wait-set.ts';
@@ -120,6 +123,7 @@ export function createThreadsService(
   options: ThreadsOptions,
 ): ThreadsService<RecordOperations> | ThreadsService {
   const times = options.wakeLimit.times;
+  const prepare = options.prepare;
 
   if (typeof times === 'number' && (!Number.isInteger(times) || times < 1)) {
     throw new Error(`wakeLimit.times is ${String(times)}; give a whole number of 1 or more`);
@@ -368,19 +372,12 @@ export function createThreadsService(
     stopTriggersForInbox: kit.port((tx, id) => writeThreadWaitsStopped(tx, triggerDeps, id)),
     key: THREADS_SERVICE,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
-    readTriggers: kit.readPort(async (tx, threadID) => {
-      const thread = await readThreadRow(tx, threadID);
-
-      return thread === null
-        ? []
-        : collectTriggerListings(
-            pickAllowed(thread, options.operationsFor, isTrigger).triggers,
-            known.triggers.offers,
-          );
-    }),
-    readRecord: kit.readPort((tx, threadID, query) =>
-      readRecordMessages(tx, { threadID, query }, known.types),
-    ),
+    importInbox: kit.port(writeImportedInbox),
+    importWait: kit.port(writeImportedWait),
+    readUpgradeWaits: kit.readPort(readWaitsForUpgrade),
+    readUpgradeDeliveries: kit.readPort(readDeliveriesForUpgrade),
+    readTriggers: kit.readPort((tx, threadID) => readTriggerListings(tx, threadID, triggerDeps)),
+    ...resolveRecordPorts(kit, () => known.types),
     readCause: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
@@ -397,7 +394,11 @@ export function createThreadsService(
     }),
     access: 'feature-code',
     check: (uses) => {
-      known.types = collectMessageTypes(uses);
+      known.types = new Map([
+        ...(options.recordedMessageTypes ?? []),
+        ...collectMessageTypes(uses),
+      ]);
+
       known.fileTypes = collectFileTypes(known.types);
 
       const ungivenTypes = options.giveFiles === undefined ? [...known.fileTypes.keys()] : null;
@@ -427,8 +428,11 @@ export function createThreadsService(
           return [];
         }
 
+        const runner = use[runnerKey];
+
         const deps: StepDeps = {
-          ...pickRunner(use),
+          binding: runner.getBinding(),
+          options: runner.options,
           types: known.types,
           wakeLimit: options.wakeLimit,
           ...stepPorts,
@@ -511,6 +515,7 @@ export function createThreadsService(
 
       return {
         workers: [...workers, waitsWorker],
+        ...(prepare === undefined ? {} : { ready: context.write((tx) => prepare(tx.wired)) }),
         onRestored: () => context.write((tx) => noteRestored(tx.wired)),
         works: uses.flatMap((installed) => listStepWork(installed)),
         stop: () => {
@@ -567,13 +572,6 @@ function refuseTextFiles(_wired: WiredTx, request: GivenFiles): Promise<FileRefu
   const refusal: FileRefusal | null = fileID === undefined ? null : { kind: 'no-file', fileID };
 
   return Promise.resolve(refusal);
-}
-
-// The runner's feature binding and options, read once the host has bound the use.
-function pickRunner(use: Runnable<Scope>): Pick<StepDeps, 'binding' | 'options'> {
-  const runner = use[runnerKey];
-
-  return { binding: runner.getBinding(), options: runner.options };
 }
 
 // What the rules know the steps of a runner by when they go outside.

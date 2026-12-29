@@ -21,7 +21,9 @@ async function setupTest() {
 
   await ctx.owner.act('models.choose', {
     conversation: { provider: 'orchard', model: 'pear-1' },
-    task: { provider: 'meadow', model: 'pear-1' },
+    agentModels: {
+      researcher: { choice: { provider: 'meadow', model: 'pear-1' }, about: 'For research.' },
+    },
   });
 
   const source = makeModelsContext({ ownerName: 'Wren' });
@@ -71,7 +73,7 @@ test('it tells the model that the key it runs on ends soon, once the warning tim
   ]);
 });
 
-test('it tells the model nothing of a key that is more than the warning time from its end, or that only tasks use', async () => {
+test('it tells the model nothing of a key that is more than the warning time from its end, or that only another agent uses', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('models.connect', {

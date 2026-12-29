@@ -5,12 +5,11 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ChoiceFields } from './choice-fields.tsx';
 import { fieldStyles } from './field-styles.ts';
-import type { ModelsRead, NamedModelsField, ShownNamedModel } from './types.ts';
+import type { ModelsRead, ShownNamedModel } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
 export interface NamedModelFormProps {
   readonly models: ModelsRead;
-  readonly field: NamedModelsField;
   readonly addLabel: string;
 
   // The one to change, or null to add one.
@@ -20,7 +19,7 @@ export interface NamedModelFormProps {
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/u;
 
-// Adds or changes a model that a task can ask for by name.
+// Adds or changes a model that an agent can choose by name.
 export function NamedModelForm(props: NamedModelFormProps): ReactNode {
   const models = props.models;
   const nameHintID = useId();
@@ -30,7 +29,7 @@ export function NamedModelForm(props: NamedModelFormProps): ReactNode {
   const [choice, setChoice] = useState(saved?.choice ?? null);
   const [about, setAbout] = useState(saved?.about ?? '');
   const saving = useModelsChange('models.choose', models, props.onClose);
-  const isTaken = props.named === null && Object.hasOwn(models[props.field], name);
+  const isTaken = props.named === null && Object.hasOwn(models.agentModels, name);
 
   return (
     <form
@@ -40,7 +39,7 @@ export function NamedModelForm(props: NamedModelFormProps): ReactNode {
         event.preventDefault();
 
         if (choice !== null) {
-          saving.mutate({ [props.field]: { [name]: { choice, about } } });
+          saving.mutate({ agentModels: { [name]: { choice, about } } });
         }
       }}
     >

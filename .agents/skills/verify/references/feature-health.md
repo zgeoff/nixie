@@ -43,8 +43,7 @@ bun verify action post-message --text 'Are the plums ripe?'
 nixie tries again after 30 seconds, then after twice as long each time. Move the clock past each
 wait with `action advance-clock --minutes 2`. From the third failure in a row, look for "Turns" on
 the page. To clear it, queue a reply, set the service back with `--state on`, and move the clock
-past the next wait. Only the conversation's turns show here, so a task that keeps failing never
-does.
+past the next wait.
 
 To see each part as not checked yet, restart nixie on the same store with
 `action advance-clock --minutes 1 --off`, and open the page at once.

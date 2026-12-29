@@ -1,17 +1,14 @@
 import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ModelRequest } from '@heynixie/agent';
-import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils';
+import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { InputOf } from '@heynixie/kernel/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
-import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 interface RulingRow {
   readonly operation: string;
@@ -136,7 +133,6 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         }),
     actAsAssistant: (
       operation:
-        | 'tasks.create'
         | 'notebook.retire'
         | 'notebook.link'
         | 'notebook.forget'
@@ -149,51 +145,13 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'rules.list'
         | 'rules.list-standing'
         | 'rules.propose-mandate'
-        | 'rules.end-mandate'
-        | 'rules.grant',
+        | 'rules.end-mandate',
       input: unknown,
     ) =>
       nixie.host
         .capability(nixie.actors.assistant, [operation], { cause })
         .actByName(operation, input),
 
-    createTask: async (input: InputOf<NixieOperations['tasks.create']>) => {
-      const created = await nixie.host
-        .capability(nixie.actors.assistant, ['tasks.create'], { cause })
-        .act('tasks.create', input);
-
-      invariant(created.kind === 'done', `the task create ended ${created.kind}`);
-
-      return created.value;
-    },
-
-    // Starts a task whose model makes the calls in its first turn, and hands back what each call
-    // answered once the task's second turn has read them.
-    runTaskCalls: async (toolUses: readonly ScriptedToolUse[]) => {
-      const taskName = 'Tidy the garden notes';
-      const isTaskRequest = (request: ModelRequest) => request.system.includes(taskName);
-
-      testHost.scripted.push(
-        { toolUses, when: isTaskRequest },
-        { text: 'The notes are tidy.', when: isTaskRequest },
-        { text: 'Noted.', when: (request) => !isTaskRequest(request) },
-      );
-
-      const created = await nixie.host
-        .capability(nixie.actors.assistant, ['tasks.create'], { cause })
-        .act('tasks.create', { name: taskName, brief: 'Tidy the notes on the garden.' });
-
-      invariant(created.kind === 'done', `the task create ended ${created.kind}`);
-
-      const readTaskRequests = () =>
-        testHost.scripted.requests.filter((request) => isTaskRequest(request));
-
-      await waitFor(() => {
-        expect(readTaskRequests()).toHaveLength(2);
-      });
-
-      return readTaskRequests()[1]?.messages.filter((message) => message.role === 'result');
-    },
     ownerForgetNote: (noteID: string, version: number) =>
       nixie.you.actByName('notebook.forget', { noteID, version }),
     listNotes: () => nixie.you.act('notebook.list', { include: 'all' }),
@@ -724,225 +682,23 @@ test("it says on the card of a change to a starter rule that the rule's note is 
   });
 });
 
-test('it gives a task the rules it needs at once under your rule that names it, and opens no card', async () => {
-  const ctx = await setupTest();
-
-  const rule = await ctx.writeRule({
-    name: 'grant away',
-    ruling: 'allow',
-    effects: ['rules.grant'],
-  });
-
-  invariant(rule.kind === 'done', `the rule write ended ${rule.kind}`);
-
-  await ctx.createTask({
-    name: 'Tidy the garden notes',
-    brief: 'Forget the notes on old plantings.',
-    ongoing: true,
-    actions: ['notebook_forget'],
-  });
-
-  await waitFor(async () => {
-    const bodies = await ctx.readRuleBodies();
-
-    expect(bodies).toContainEqual(
-      expect.objectContaining({
-        ruling: 'allow',
-        effects: ['notebook.forget', 'memory.recall', 'memory.list-unused'],
-      }),
-    );
-  });
-
-  const questions = await ctx.readQuestions('open');
-
-  expect(questions).toMatchObject({ kind: 'done', value: [] });
-});
-
-test('it asks you once by itself for the rules that a task needs', async () => {
-  const ctx = await setupTest();
-
-  const created = await ctx.createTask({
-    name: 'Tidy the garden notes',
-    brief: 'Forget the notes on old plantings.',
-    ongoing: true,
-    actions: ['notebook_forget'],
-  });
-
-  const questions = await waitFor(async () => {
-    const open = await ctx.readQuestions('open');
-
-    invariant(open.kind === 'done' && open.value.length > 0, 'no card is open yet');
-
-    return open.value;
-  });
-
-  expect({ rules: created.rules, questions }).toStrictEqual({
-    rules: {
-      changes: [expect.stringContaining('notebook.forget')],
-      mayStillAsk: [],
-      refused: [],
-      refusedPlaces: [],
-      elsewhere: expect.stringContaining('a place outside nixie'),
-    },
-    questions: [expect.objectContaining({ operation: 'rules.grant', actorID: 'system/rules' })],
-  });
-});
-
-test('it gives a task no standing allow that would let it mark places known', async () => {
-  const ctx = await setupTest();
-
-  const created = await ctx.createTask({
-    name: 'Tidy the garden notes',
-    brief: 'Forget old notes, and mark the garden shops that the others name.',
-    ongoing: true,
-    actions: ['notebook_forget', 'places_mark'],
-  });
-
-  // the rule leaves out whatever lets nixie do more, so a mark still asks
-  expect(created.rules).toMatchObject({
-    changes: [expect.stringContaining("when it doesn't let nixie do more")],
-  });
-});
-
-test('it lets the assistant create a task, write a skill and retire a note in a new nixie without asking', async () => {
-  const ctx = await setupTest();
-  const note = await ctx.writeNote('Garlic');
-
-  invariant(note.kind === 'done', `the note write ended ${note.kind}`);
-
-  const created = await ctx.actAsAssistant('tasks.create', {
-    name: 'Compare kettles',
-    brief: 'Compare three kettles.',
-  });
-
-  const skill = await ctx.writeSkill(
-    '---\nname: garden\ndescription: Times the watering.\n---\nWater before nine.\n',
-  );
-
-  const retired = await ctx.actAsAssistant('notebook.retire', { noteID: note.value.noteID });
-  const questions = await ctx.readQuestions('open');
-
-  expect({ created, skill, retired, questions }).toStrictEqual({
-    created: {
-      kind: 'done',
-      actionID: expect.any(String),
-      value: {
-        kind: 'created',
-        taskID: expect.any(String),
-        isRepeat: false,
-        firstAtMs: null,
-        rules: null,
-        tools: expect.any(Array),
-      },
-      sources: expect.any(Array),
-      changed: expect.any(String),
-    },
-    skill: {
-      kind: 'done',
-      actionID: expect.any(String),
-      value: { kind: 'applied', name: 'garden', version: expect.any(String) },
-      sources: [
-        { type: 'agents.agent', id: expect.any(String) },
-        { type: 'skills.skill', id: expect.any(String) },
-      ],
-      changed: expect.any(String),
-    },
-    retired: {
-      kind: 'done',
-      actionID: expect.any(String),
-      value: { kind: 'retired' },
-      sources: [{ type: 'notebook.note', id: expect.any(String) }],
-      changed: expect.any(String),
-    },
-    questions: { kind: 'done', actionID: expect.any(String), value: [], sources: [] },
-  });
-});
-
 // Each row gives an operation with the impact it declares.
 test.each<RulingRow>([
-  {
-    operation: 'tasks.create',
-    effects: ['tasks.create'],
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.create (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
-    credits: ['allow-tasks'],
-  },
-  {
-    operation: 'tasks.create',
-    effects: ['tasks.create', 'tasks.give-own-note'],
-    changesData: true,
-    undoable: false,
-    kind: 'ask',
-    text: 'tasks.give-own-note always asks',
-    credits: [],
-  },
-  {
-    operation: 'tasks.change',
-    effects: ['tasks.change'],
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.change (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
-    credits: ['allow-tasks'],
-  },
-  {
-    operation: 'tasks.change',
-    effects: ['tasks.change', 'tasks.give-own-note'],
-    changesData: true,
-    undoable: false,
-    kind: 'ask',
-    text: 'tasks.give-own-note always asks',
-    credits: [],
-  },
-  {
-    operation: 'tasks.message',
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.message (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
-    credits: ['allow-tasks'],
-  },
-  {
-    operation: 'tasks.send',
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.send (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
-    credits: ['allow-tasks'],
-  },
-  {
-    operation: 'tasks.stop',
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.stop (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
-    credits: ['allow-tasks'],
-  },
-  {
-    operation: 'tasks.end',
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: 'the rule allow-tasks allows tasks.end (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
-    credits: ['allow-tasks'],
-  },
   {
     operation: 'time.skip',
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-tasks allows time.skip (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
-    credits: ['allow-tasks'],
+    text: 'the rule allow-trigger-time-changes allows time.skip (Skipping or postponing a trigger occurrence never asks.)',
+    credits: ['allow-trigger-time-changes'],
   },
   {
     operation: 'time.postpone',
     changesData: true,
     undoable: false,
     kind: 'allow',
-    text: 'the rule allow-tasks allows time.postpone (Creating, steering and scheduling a task never asks. What the task does meets the rules itself.)',
-    credits: ['allow-tasks'],
+    text: 'the rule allow-trigger-time-changes allows time.postpone (Skipping or postponing a trigger occurrence never asks.)',
+    credits: ['allow-trigger-time-changes'],
   },
   {
     operation: 'skills.write',
@@ -1317,54 +1073,6 @@ test('it asks before the assistant forgets a note in the conversation, with the 
   });
 });
 
-test('it asks before a task it runs forgets a note, with the title on the card', async () => {
-  const ctx = await setupTest();
-  const note = await ctx.writeNote('Garlic');
-
-  invariant(note.kind === 'done', `the note write ended ${note.kind}`);
-
-  const results = await ctx.runTaskCalls([
-    {
-      name: 'notebook_forget',
-      input: { noteID: note.value.noteID, version: note.value.version },
-    },
-  ]);
-
-  const questions = await ctx.readQuestions('open');
-
-  expect({ results, questions }).toMatchObject({
-    results: [
-      {
-        name: 'notebook_forget',
-        isError: false,
-        text: expect.stringMatching(/^Waiting for your human's approval as `qst_\w+`\./u),
-      },
-    ],
-    questions: {
-      kind: 'done',
-      value: [
-        {
-          operation: 'notebook.forget',
-          description: {
-            kind: 'drawn',
-            value: {
-              sentence: 'Forget a note, for good',
-              fields: [
-                { label: 'Note', value: 'Garlic' },
-                { label: 'Version', value: '1' },
-                { label: 'Versions that go', value: '1' },
-                { label: 'Links that go', value: '0' },
-                { label: 'Links to it that stay', value: '0' },
-              ],
-              approveLabel: 'Forget note',
-            },
-          },
-        },
-      ],
-    },
-  });
-});
-
 test('it erases the note once you approve the forget', async () => {
   const ctx = await setupTest();
   const note = await ctx.writeNote('Garlic');
@@ -1422,39 +1130,6 @@ test('it links and retires a note of the assistant in the conversation without a
   });
 });
 
-test('it links and retires a note in a task it runs without asking', async () => {
-  const ctx = await setupTest();
-  const garlic = await ctx.writeNote('Garlic');
-  const shed = await ctx.writeNote('Shed');
-
-  invariant(garlic.kind === 'done' && shed.kind === 'done', 'both notes are written');
-
-  const results = await ctx.runTaskCalls([
-    {
-      name: 'notebook_link',
-      input: {
-        fromNoteID: garlic.value.noteID,
-        to: shed.value.shortID,
-        type: 'part-of',
-      },
-    },
-    { name: 'notebook_retire', input: { noteID: garlic.value.noteID } },
-  ]);
-
-  expect(results).toMatchObject([
-    {
-      name: 'notebook_link',
-      isError: false,
-      text: expect.stringContaining('"kind":"linked"'),
-    },
-    {
-      name: 'notebook_retire',
-      isError: false,
-      text: expect.stringContaining('"kind":"retired"'),
-    },
-  ]);
-});
-
 test('it cancels a reminder of the assistant in the conversation without asking, and its record says that a cancel cannot be undone', async () => {
   const ctx = await setupTest();
   const reminderID = await ctx.setReminder('Water the beans');
@@ -1470,34 +1145,6 @@ test('it cancels a reminder of the assistant in the conversation without asking,
     reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
   }).toMatchObject({
     cancelled: { kind: 'done', value: { reminderID: expect.any(String) } },
-    reasons: [
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-    ],
-  });
-});
-
-test('it cancels a reminder in a task it runs without asking, and its record says that a cancel cannot be undone', async () => {
-  const ctx = await setupTest();
-  const reminderID = await ctx.setReminder('Water the beans');
-  const results = await ctx.runTaskCalls([{ name: 'reminders_cancel', input: { reminderID } }]);
-  const activity = await ctx.readNewestActivity();
-
-  invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
-
-  const record = activity.value.records.find((entry) => entry.operation === 'reminders.cancel');
-
-  expect({
-    results,
-    reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
-  }).toMatchObject({
-    results: [
-      {
-        name: 'reminders_cancel',
-        isError: false,
-        text: expect.stringContaining('"reminderID":"rem_'),
-      },
-    ],
     reasons: [
       "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
       "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",

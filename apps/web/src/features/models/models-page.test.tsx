@@ -10,13 +10,13 @@ import { buildMockProvider } from './test-utils/build-mock-provider.ts';
 import type { ModelsRead } from './types.ts';
 
 function setupTest(read: Partial<ModelsRead>) {
-  const models: ModelsRead = {
+  const models = {
     providers: [buildMockProvider()],
     conversation: { choice: null, waiting: null },
-    task: { choice: null, waiting: null },
     small: null,
-    taskModels: {},
     agentModels: {},
+    task: { choice: null, waiting: null },
+    taskModels: {},
     contextWindows: { conversation: null, task: null },
     copies: null,
     issues: [],
@@ -271,21 +271,6 @@ test('it promises no summary when you pick a model at another provider', async (
   }).toStrictEqual({ canSave: true, note: null });
 });
 
-test('it gives tasks back the model of the conversation', async () => {
-  const ctx = setupTest({
-    task: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' }, waiting: null },
-  });
-
-  const section = await ctx.page.findByRole('form', { name: 'Tasks' });
-
-  const form = within(section);
-
-  await ctx.user.selectOptions(form.getByLabelText('Model'), 'The same as the conversation');
-  await ctx.user.click(form.getByRole('button', { name: 'Use it' }));
-
-  expect(ctx.readPresses()).toStrictEqual([{ operation: 'models.choose', input: { task: null } }]);
-});
-
 test('it shows why the conversation waits', async () => {
   const ctx = setupTest({
     conversation: {
@@ -370,59 +355,6 @@ test('it sets a window alone, and takes none that the model can’t hold', async
   });
 });
 
-test('it gives the whole window back when you empty the field of tasks', async () => {
-  const ctx = setupTest({
-    providers: [buildMockProvider({ state: 'connected' })],
-    conversation: {
-      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
-      waiting: null,
-    },
-    contextWindows: { conversation: null, task: 60_000 },
-  });
-
-  const section = await ctx.page.findByRole('form', { name: 'Tasks' });
-
-  const form = within(section);
-
-  await ctx.user.clear(form.getByLabelText(/^Most tokens/u));
-  await ctx.user.click(form.getByRole('button', { name: 'Use it' }));
-
-  expect(ctx.readPresses()).toStrictEqual([
-    { operation: 'models.choose', input: { contextWindows: { task: null } } },
-  ]);
-});
-
-test('it adds a model for tasks', async () => {
-  const ctx = setupTest({});
-
-  const add = await ctx.page.findByRole('button', { name: 'Add a model for tasks' });
-
-  await ctx.user.click(add);
-
-  const form = within(ctx.page.getByRole('form', { name: 'Add a model for tasks' }));
-
-  await ctx.user.type(form.getByLabelText(/^Name/u), 'careful');
-  await ctx.user.selectOptions(form.getByLabelText('Model'), 'Pear 1');
-  await ctx.user.selectOptions(form.getByLabelText('Effort'), 'high');
-  await ctx.user.type(form.getByLabelText(/^What it is for/u), 'For a plan.');
-  await ctx.user.click(form.getByRole('button', { name: 'Save it' }));
-  await ctx.page.findByRole('button', { name: 'Add a model for tasks' });
-
-  expect(ctx.readPresses()).toStrictEqual([
-    {
-      operation: 'models.choose',
-      input: {
-        taskModels: {
-          careful: {
-            choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-            about: 'For a plan.',
-          },
-        },
-      },
-    },
-  ]);
-});
-
 test('it saves a model that agents can choose', async () => {
   const ctx = setupTest({});
 
@@ -453,9 +385,9 @@ test('it saves a model that agents can choose', async () => {
   ]);
 });
 
-test('it saves over no model for tasks that has the name already', async () => {
+test('it saves over no model for agents that has the name already', async () => {
   const ctx = setupTest({
-    taskModels: {
+    agentModels: {
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
         about: 'For a plan.',
@@ -464,11 +396,11 @@ test('it saves over no model for tasks that has the name already', async () => {
     },
   });
 
-  const add = await ctx.page.findByRole('button', { name: 'Add a model for tasks' });
+  const add = await ctx.page.findByRole('button', { name: 'Add a model for agents' });
 
   await ctx.user.click(add);
 
-  const form = within(ctx.page.getByRole('form', { name: 'Add a model for tasks' }));
+  const form = within(ctx.page.getByRole('form', { name: 'Add a model for agents' }));
 
   await ctx.user.type(form.getByLabelText(/^Name/u), 'careful');
   await ctx.user.selectOptions(form.getByLabelText('Model'), 'Pear 1');
@@ -480,9 +412,9 @@ test('it saves over no model for tasks that has the name already', async () => {
   ]).toStrictEqual(['There is a model named careful already. Change that one.', true]);
 });
 
-test('it changes what a model for tasks is for, and keeps the rest', async () => {
+test('it changes what a model for agents is for, and keeps the rest', async () => {
   const ctx = setupTest({
-    taskModels: {
+    agentModels: {
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
         about: 'For a plan.',
@@ -505,7 +437,7 @@ test('it changes what a model for tasks is for, and keeps the rest', async () =>
       {
         operation: 'models.choose',
         input: {
-          taskModels: {
+          agentModels: {
             careful: {
               choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
               about: 'For a plan. Slow.',
@@ -517,9 +449,9 @@ test('it changes what a model for tasks is for, and keeps the rest', async () =>
   });
 });
 
-test('it says that a task on the model waits before you remove it', async () => {
+test('it says that a thread using the model waits before you remove it', async () => {
   const ctx = setupTest({
-    taskModels: {
+    agentModels: {
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
         about: 'For a plan.',
@@ -538,8 +470,8 @@ test('it says that a task on the model waits before you remove it', async () => 
   await ctx.user.click(within(confirmation).getByRole('button', { name: 'Remove it' }));
 
   expect({ text, presses: ctx.readPresses() }).toStrictEqual({
-    text: expect.stringContaining('A task that is on it already waits'),
-    presses: [{ operation: 'models.choose', input: { taskModels: { careful: null } } }],
+    text: expect.stringContaining('Any thread using it waits'),
+    presses: [{ operation: 'models.choose', input: { agentModels: { careful: null } } }],
   });
 });
 
@@ -660,7 +592,7 @@ test('it removes only a model that you typed in', async () => {
 test('it saves nothing when you press Cancel or Keep', async () => {
   const ctx = setupTest({
     providers: [buildMockProvider({ state: 'connected', fingerprint: '3f9a11c2' })],
-    taskModels: {
+    agentModels: {
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
         about: 'For a plan.',
@@ -680,7 +612,7 @@ test('it saves nothing when you press Cancel or Keep', async () => {
   const added = within(ctx.page.getByRole('form', { name: 'Add a model to The orchard' }));
 
   await ctx.user.click(added.getByRole('button', { name: 'Cancel' }));
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Add a model for tasks' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Add a model for agents' }));
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Change careful' }));
   await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));

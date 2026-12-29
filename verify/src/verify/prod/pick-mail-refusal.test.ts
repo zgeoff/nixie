@@ -100,7 +100,7 @@ test.each([
     'before the check mail went and has not recovered',
     [
       '{"time":"2027-03-09T04:10:00.000Z","event":"kernel.worker_failed","worker":"mail.poll","error":"Error"}',
-      '{"time":"2027-03-09T04:16:00.000Z","event":"kernel.worker_recovered","worker":"tasks.runner"}',
+      '{"time":"2027-03-09T04:16:00.000Z","event":"kernel.worker_recovered","worker":"timers.runner"}',
     ],
   ],
 ])('it counts a read that failed inside nixie %s', (_, lines) => {
@@ -120,7 +120,7 @@ test('it passes over a failure of another worker, and over one that recovered be
     '{"time":"2027-03-09T04:00:00.000Z","event":"trigger_source.health","source":"mail","health":"running"}',
     '{"time":"2027-03-09T04:10:00.000Z","event":"kernel.worker_failed","worker":"mail.poll","error":"Error"}',
     '{"time":"2027-03-09T04:11:00.000Z","event":"kernel.worker_recovered","worker":"mail.poll"}',
-    '{"time":"2027-03-09T04:16:00.000Z","event":"kernel.worker_failed","worker":"tasks.runner","error":"Error"}',
+    '{"time":"2027-03-09T04:16:00.000Z","event":"kernel.worker_failed","worker":"timers.runner","error":"Error"}',
   ].join('\n');
 
   expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00.000Z'))).toStrictEqual({

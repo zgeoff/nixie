@@ -67,7 +67,7 @@ function setupTest() {
 test('it marks both ends of each text of an input, however deep, and leaves a value with no space in it', async () => {
   const ctx = setupTest();
 
-  await ctx.nixie.act('tasks.create', {
+  await ctx.nixie.act('conversation.schedule', {
     name: 'Count the slugs',
     zone: 'Europe/London',
     when: { at: 5, notes: ['by the wall', null, true] },

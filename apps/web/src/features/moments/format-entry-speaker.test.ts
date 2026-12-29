@@ -28,7 +28,7 @@ test.each<readonly [string, MomentMessage]>([
     },
   ],
   [
-    'nixie · another task',
+    'nixie · another thread',
     {
       messageID: 'message-1',
       who: 'assistant',

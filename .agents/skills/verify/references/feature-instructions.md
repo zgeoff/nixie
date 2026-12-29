@@ -1,7 +1,7 @@
 # instructions
 
-On one page, the user writes the persona and the prompts that the assistant works by, part by part.
-The user also approves a change that the assistant proposes.
+On Instructions, the user edits an agent's persona and guidance and previews the prompt for a
+thread. The user can also approve edits an agent proposes.
 
 ## Sub-features
 
@@ -51,17 +51,12 @@ bun verify action script-reply --text 'Latin it is.'
 Press "Edit safety in The conversation" to replace the safety part, and "Reset safety in The
 conversation" to put it back.
 
-To check a custom task frame or layout, use one scheduled task at a time. Without the default
-introduction, `--as` and the task reply in `--task` can't
-[identify the task](feature-tasks.md#how-to-drive-it). Wait until no other request can take the
-reply. Queue one `script-reply --text 'Checked.'` without `--as`, then use `advance-to-task`. Read
-`bun verify model input` before the next turn. Reset the parts you changed before checking tasks in
-parallel.
+To check an edit for one agent, select that agent and a thread where it takes part in the preview.
+Save the edit, then send a message in that thread. Use `bun verify model input --in-system` to
+compare the preview with the saved request from that turn.
 
 ## Gotchas
 
-- Name the text too when you click "Edit" or "Reset", such as "Reset Layout in Tasks". The prompts
-  are "The conversation", "Tasks", "Summaries" and "Calls", in that order.
 - A change holds from the next turn on, so read the system prompt after another message. A change to
   "Calls" holds from the next time a call connects.
 - A change lasts until `up --restart`, and shows in every other feature that uses the changed text.

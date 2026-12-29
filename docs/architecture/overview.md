@@ -52,9 +52,9 @@ A [thread](assistant/threads.md) holds messages and unfinished work. The convers
 server wakes the thread. The assistant can report the news in the conversation and the user can get
 a [notice](connections/notifications.md) while the browser is closed.
 
-A [task](assistant/tasks.md) gives recurring or separate work its own thread. The user could ask for
-a check every Friday morning instead. The server keeps the [schedule](assistant/times.md) and
-decides when the next Friday morning falls if the user travels.
+For a check every Friday morning, the user can set a reminder in the same thread or schedule a fresh
+thread each week. The server keeps the [schedule](assistant/times.md) and decides when the next
+Friday morning falls if the user travels.
 
 ## Where the work runs
 

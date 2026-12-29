@@ -213,6 +213,11 @@ export interface AgentOptions<Profile>
 
 export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>, AgentReads {
   readonly owner: LoopFeature;
+  readonly eraseTranscript: (
+    wired: WiredTx,
+    feature: string,
+    threadID: string,
+  ) => Promise<ForgetResult>;
 
   // Not ready once a turn of the conversation gives up, or at the first credential a provider refuses,
   // until the model answers again.

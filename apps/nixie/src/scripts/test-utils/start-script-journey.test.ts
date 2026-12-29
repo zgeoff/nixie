@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
-import { z } from 'zod';
 import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
 
@@ -285,53 +284,6 @@ test('it calls off a parcel that a script queued when you stop the turn, through
   }).toStrictEqual({
     sent: [expect.any(String)],
     asked: expect.arrayContaining(['notebook.write']),
-  });
-});
-
-test('it lets the parcel of a task that the assistant started go, also when your stop of the conversation names it', async () => {
-  const ctx = await setupTest([
-    {
-      toolUses: [{ name: 'post_send', input: { to: 'the shed' } }],
-      when: (request) => !JSON.stringify(request.messages).includes('Post seeds to both.'),
-    },
-    { toolUses: [{ name: 'post_send', input: { to: 'the allotment' } }] },
-    { toolUses: [{ name: 'tasks_create', input: { name: 'Shed', brief: 'Post the rest.' } }] },
-    { text: 'Both are on their way.' },
-  ]);
-
-  await ctx.writeRule('allow', 'post.send');
-  await ctx.act('conversation.post', { text: 'Post seeds to both.' });
-
-  await waitFor(() => {
-    expect(ctx.office.sent).toHaveLength(1);
-  });
-
-  // the time that a turn waits for a parcel
-  ctx.clock.advance(30_000);
-
-  const [task] = await waitFor(async () => {
-    const tasks = await ctx.listTasks();
-
-    expect(tasks).toHaveLength(1);
-
-    return tasks;
-  });
-
-  const queued = await waitFor(async () => {
-    const sends = await ctx.readQueuedSends(task?.taskID);
-
-    expect(sends).toHaveLength(1);
-
-    return sends;
-  });
-
-  await ctx.act('kernel.pause', { only: { type: 'threads.thread', id: 'conversation' } });
-  await ctx.act('conversation.stop', { sendIDs: queued });
-
-  ctx.office.answer('receipt 14');
-
-  await waitFor(() => {
-    expect(ctx.office.sent).toStrictEqual(['the allotment', 'the shed']);
   });
 });
 
@@ -644,55 +596,6 @@ test('it keeps the earlier result of a note that a script read once you forget t
   });
 });
 
-test.each([
-  [
-    'a wait',
-    `await nixie.triggers.set({
-      when: { on: 'time.at', match: { at: '2027-01-04T14:00' } },
-    });`,
-    'time.at',
-  ],
-  [
-    'the schedule of a task',
-    `await nixie.tasks.create({
-      name: 'Water',
-      brief: 'Water the marrows.',
-      actions: [],
-      when: {
-        on: 'time.repeats',
-        match: { schedule: { repeat: { frequency: 'daily', at: ['14:00'] } } },
-      },
-    });`,
-    'Water the marrows.',
-  ],
-])('it keeps %s that a script set before nixie stopped the script', async (_what, set, woken) => {
-  const code = `${set}
-    // nothing settles this, so nixie stops the script
-    await new Promise(() => {});`;
-
-  const ctx = await setupTest([
-    { toolUses: [{ name: 'execute', input: { code } }] },
-    { text: 'It is set.' },
-    { text: 'It is time.' },
-    { text: 'Noted.' },
-  ]);
-
-  await ctx.act('conversation.post', { text: 'Do it at two.' });
-  await ctx.waitForReply('It is set.');
-
-  const script = await ctx.readScript();
-
-  // to an hour after the time
-  ctx.clock.advance(4 * 3_600_000);
-
-  const heard = await ctx.waitForRequest(3);
-
-  expect({ script, heard }).toStrictEqual({
-    script: expect.objectContaining({ state: 'stopped' }),
-    heard: expect.stringContaining(woken),
-  });
-});
-
 test('it reads the conversation when a script that the conversation started leaves out the thread', async () => {
   const ctx = await setupTest([
     { toolUses: [{ name: 'execute', input: { code: 'return nixie.log.read({})' } }] },
@@ -704,83 +607,6 @@ test('it reads the conversation when a script that the conversation started leav
   const read = await ctx.waitForResult(2);
 
   expect(read).toContain('When do I sow marrows?');
-});
-
-test("it reads the task's own thread when a script that a task started leaves out the thread", async () => {
-  const code = "return nixie.log.read({ include: ['user', 'assistant', 'others'] })";
-
-  const ctx = await setupTest([
-    { text: 'In May.' },
-    { toolUses: [{ name: 'execute', input: { code } }] },
-    { text: 'Done.' },
-  ]);
-
-  await ctx.act('conversation.post', { text: 'When do I sow marrows?' });
-  await ctx.waitForReply('In May.');
-  await ctx.act('tasks.create', { name: 'Peas', brief: 'Say when to sow peas.' });
-
-  const read = await ctx.waitForResult(3);
-
-  expect({
-    isOwn: read.includes('Say when to sow peas.'),
-    isConversation: read.includes('When do I sow marrows?'),
-  }).toStrictEqual({ isOwn: true, isConversation: false });
-});
-
-test('it refuses a script of a task without ownNotes a fact about the assistant', async () => {
-  const ctx = await setupTest([]);
-
-  const source = await ctx.act('memory.remember', {
-    text: 'The shed is painted green',
-    subject: 'owner',
-    gist: 'the colour of the shed',
-    topic: 'Garden',
-    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
-  });
-
-  const shortID = z.object({ shortID: z.string() }).parse(source).shortID;
-
-  const input = {
-    text: 'I answer too long',
-    subject: 'self',
-    gist: 'the length of answers',
-    topic: 'Talk',
-    sourceIDs: [shortID],
-  };
-
-  const code = `return nixie.memory.remember(${JSON.stringify(input)})`;
-
-  ctx.script({ toolUses: [{ name: 'execute', input: { code } }] }, { text: 'Done.' });
-
-  await ctx.act('tasks.create', { name: 'Peas', brief: 'Say when to sow peas.' });
-
-  const read = await ctx.waitForResult(2);
-  const recalled = await ctx.act('memory.recall', {});
-
-  expect({ read, recalled }).toStrictEqual({
-    read: expect.stringContaining('This task may not write notes about'),
-    recalled: expect.objectContaining({ items: [expect.objectContaining({ shortID })] }),
-  });
-});
-
-test('it lists what waits for you on the conversation and on its tasks, for a script that the conversation started', async () => {
-  const ctx = await setupTest([
-    { toolUses: [{ name: 'notebook_write', input: { title: 'Peas', body: 'In May.' } }] },
-    { text: 'The task waits.' },
-    { toolUses: [{ name: 'notebook_write', input: { title: 'Marrows', body: 'In May.' } }] },
-    { toolUses: [{ name: 'execute', input: { code: 'return nixie.proposals.list({})' } }] },
-    { text: 'Two wait.' },
-  ]);
-
-  await ctx.writeRule('ask', 'notebook.write');
-  await ctx.act('tasks.create', { name: 'Pea watch', brief: 'Note when to sow peas.' });
-  await ctx.waitForRequest(2);
-  await ctx.act('conversation.post', { text: 'Note the marrows, and say what waits.' });
-
-  const listed = await ctx.waitForResult(5);
-
-  expect(listed).toMatch(/"shortID":"qst_[a-z0-9]+"/u);
-  expect(listed.match(/"tool":"notebook_write"/gu)).toHaveLength(2);
 });
 
 test.each([
@@ -938,22 +764,6 @@ test('it runs no script until the model has read the skill that covers a tool th
   }).toStrictEqual({ isScriptStopped: true, isSkillShown: true, after: 1 });
 });
 
-test('it proposes rules for a repeating task that let it stop the scripts it may run', async () => {
-  const ctx = await setupTest([]);
-
-  const made = await ctx.act('tasks.create', {
-    name: 'Sums',
-    brief: 'Add up the beds.',
-    actions: ['scripts.run'],
-    when: {
-      on: 'time.repeats',
-      match: { schedule: { repeat: { frequency: 'daily', at: ['14:00'] } } },
-    },
-  });
-
-  expect(JSON.stringify(made)).toContain('scripts.stop');
-});
-
 test('it starts a script with no card under the starter rules, and asks once for the one change it makes', async () => {
   const ctx = await setupTest([
     {
@@ -1020,122 +830,5 @@ test.each([
     cards: [...row.cards],
     notes: [],
     result: [expect.stringMatching(row.result)],
-  });
-});
-
-test.each([
-  ['a regular tool', { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
-  [
-    'a script',
-    {
-      name: 'execute',
-      input: { code: "return nixie.tasks.create({ name: 'Sow', brief: 'Sow peas.' })" },
-    },
-  ],
-])(
-  'it starts no task that another task creates through %s until you approve, under your ask rule',
-  async (_way, toolUse) => {
-    const ctx = await setupTest([]);
-
-    ctx.script(
-      { toolUses: [toolUse], when: ctx.isFor('Garden') },
-      { text: 'I asked for it.', when: ctx.isFor('Garden') },
-      { text: 'It started.', when: ctx.isFor('Garden') },
-      { text: 'It is over.', when: ctx.isFor('Garden') },
-      { text: 'Sown.', when: ctx.isFor('Sow') },
-    );
-
-    await ctx.writeRule('ask', 'tasks.create');
-
-    await ctx.act('tasks.create', {
-      name: 'Garden',
-      brief: 'Do the garden.',
-      actions: ['scripts.run', 'tasks.create'],
-    });
-
-    const cards = await waitFor(async () => {
-      const open = await ctx.listQuestions();
-
-      expect(open).toHaveLength(1);
-
-      return open.map((card) => card.operation);
-    });
-
-    const before = await ctx.readTaskNames();
-
-    await ctx.answer('approve');
-
-    await waitFor(async () => {
-      const names = await ctx.readTaskNames();
-
-      expect(names).toIncludeSameMembers(['Garden', 'Sow']);
-    });
-
-    expect({ cards, before }).toStrictEqual({ cards: ['tasks.create'], before: ['Garden'] });
-  },
-);
-
-test.each([
-  ['a regular tool', { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
-  [
-    'a script',
-    {
-      name: 'execute',
-      input: { code: "return nixie.tasks.create({ name: 'Sow', brief: 'Sow peas.' })" },
-    },
-  ],
-])(
-  'it starts no task that another task creates through %s under your rule that refuses it',
-  async (_way, toolUse) => {
-    const ctx = await setupTest([{ toolUses: [toolUse] }, { text: 'I tried.' }]);
-
-    await ctx.writeRule('deny', 'tasks.create');
-
-    await ctx.act('tasks.create', {
-      name: 'Garden',
-      brief: 'Do the garden.',
-      actions: ['scripts.run', 'tasks.create'],
-    });
-
-    const result = await ctx.waitForResult(2);
-
-    expect({ result, tasks: await ctx.readTaskNames() }).toStrictEqual({
-      result: expect.stringMatching(/refuses|denied/u),
-      tasks: ['Garden'],
-    });
-  },
-);
-
-test('it gives the script of a task only what the task was given', async () => {
-  const ctx = await setupTest([
-    {
-      toolUses: [
-        {
-          name: 'execute',
-          input: { code: "return nixie.notebook.write({ title: 'Peas', body: 'In March.' })" },
-        },
-        { name: 'execute', input: { code: "return nixie.notebook.find({ query: 'peas' })" } },
-      ],
-    },
-    { text: 'None.' },
-  ]);
-
-  await ctx.act('tasks.create', {
-    name: 'Peas',
-    brief: 'Look for peas.',
-    actions: ['scripts.run', 'notebook.find'],
-  });
-
-  await ctx.waitForRequest(2);
-
-  const notes = await ctx.readNotes('peas');
-
-  // The task goes on after its answer, so a later request may be here by now.
-  const [written, found] = ctx.readResults(2);
-
-  expect({ notes, written, found }).toStrictEqual({
-    notes: [],
-    written: expect.stringContaining("nixie.notebook.write on line 1, which nixie doesn't have"),
-    found: expect.stringContaining('"operation":"notebook.find","became":"done"'),
   });
 });

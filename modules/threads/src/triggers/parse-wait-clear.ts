@@ -36,6 +36,12 @@ const WAIT_SCHEMAS = {
   }),
   gone: z.object({ goneSinceMs: z.int().nullable() }),
   untilSet: z.object({ untilMs: z.int() }),
+  imported: z.object({
+    inboxID: z.string(),
+    kind: z.string(),
+    cause: z.array(subjectRef),
+    briefID: z.string().nullable(),
+  }),
 
   // reason is null when what broke the wait works again.
   broken: z.object({ reason: z.enum(['match', 'source-gone', 'refused', 'missed']).nullable() }),
@@ -73,6 +79,10 @@ export function parseWaitClear(kind: string, clear: unknown): WaitClear {
     .with(WAIT_KINDS.untilSet, (named) => ({
       kind: named,
       clear: parseStored(named, WAIT_SCHEMAS.untilSet, clear),
+    }))
+    .with(WAIT_KINDS.imported, (named) => ({
+      kind: named,
+      clear: parseStored(named, WAIT_SCHEMAS.imported, clear),
     }))
     .with(WAIT_KINDS.broken, (named) => ({
       kind: named,

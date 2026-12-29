@@ -13,8 +13,15 @@ import { buildSetReminder } from './operations/build-set-reminder.ts';
 import { buildSkipReminder } from './operations/build-skip-reminder.ts';
 import { buildSnoozeReminder } from './operations/build-snooze-reminder.ts';
 import { REMINDER_MIGRATIONS } from './schema/reminder-migrations.ts';
+import { readRemindersForUpgrade } from './state/read-reminders-for-upgrade.ts';
 import { reminderProjection } from './state/reminder-projection.ts';
-import type { ReminderOptions, RemindersScope, RemindersTables } from './types.ts';
+import { writeImportedReminder } from './state/write-imported-reminder.ts';
+import type {
+  ReminderDestination,
+  ReminderOptions,
+  RemindersScope,
+  RemindersTables,
+} from './types.ts';
 
 // Reminders that come once or repeat. Each sets a time on the timers service, and comes to its thread
 // as a message once it is due, in the timer's transaction. Each call builds its own kit, so every
@@ -56,5 +63,19 @@ export function createReminders(options: ReminderOptions) {
     projections: [kit.projection(reminderProjection)],
   });
 
-  return { feature };
+  return {
+    feature,
+    importReminder: kit.port((tx, input: Parameters<typeof writeImportedReminder>[2]) =>
+      writeImportedReminder(tx, kit.uses.due, input),
+    ),
+    bindLegacyReminders: kit.port(async (tx, destination: ReminderDestination) => {
+      for (const entry of await readRemindersForUpgrade(tx, destination)) {
+        await tx.append({
+          kind: 'reminders.destination-imported',
+          subject: { type: 'reminders.reminder', id: entry.reminderID },
+          payload: { ...destination },
+        });
+      }
+    }),
+  };
 }

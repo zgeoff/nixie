@@ -27,7 +27,6 @@ async function setupTest() {
     });
 
     const rules = createRules({
-      grants: null,
       readZone: () => zone.read(),
       news: { threadID: 'home' },
       consent: {

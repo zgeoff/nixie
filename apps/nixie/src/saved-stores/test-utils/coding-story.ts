@@ -32,7 +32,6 @@ export const CODING_STORY: StoryPart = {
   reads: [
     { operation: 'coding.list', input: { ended: true } },
     { operation: 'coding.read-service', input: {} },
-    { operation: 'tasks.list', input: {} },
   ],
 };
 

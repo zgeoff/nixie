@@ -40,7 +40,7 @@ export function renderTaskState(kept: readonly KeptAction[], ownerName: string):
   }
 
   return [
-    'This is where the task stands in nixie’s records, which a summary may have lost.',
+    'These are the proposals and actions in nixie’s records, which a summary may have lost.',
     ...(proposals.length === 0 ? [] : ['Proposals:', ...proposals]),
     ...(actions.length === 0 ? [] : ['Actions:', ...actions]),
   ].join('\n');
@@ -89,7 +89,7 @@ function toLabel(shortID: string | null, name: string): string {
 }
 
 const FAILED = 'failed';
-const CANCELLED = 'cancelled, because the task was stopped before it ran';
+const CANCELLED = 'cancelled, because the action was stopped before it ran';
 
 const UNKNOWN =
   "nixie doesn't know whether it happened, so do not report it as done. Check before you do it again";

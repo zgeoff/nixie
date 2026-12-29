@@ -59,6 +59,8 @@ export type ChatTables = SettingsTables<'conversation', 'wake-limit'> &
     // least each hour. Nothing up to after_ms counts, such as a window that had its firing.
     conversation_quiet: { wait_id: string; timer_key: string; after_ms: number };
 
+    conversation_held_legacy_starts: { wait_id: string; reason: string };
+
     // Each send that the user stopped before it went.
     conversation_stopped: { send_id: string };
   };

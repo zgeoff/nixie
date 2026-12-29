@@ -11,7 +11,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## Sub-features
 
 - parts: `/approvals` lists the cards as "Did it happen?", "Waiting for a tap", "Always asks",
-  "Routine" by task, and "Put off". For when a card waits for a tap, read the
+  "Routine", and "Put off". For when a card waits for a tap, read the
   [locked-secrets map](feature-locked-secrets.md).
 - card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
   own name, "Reject" and "Ask me later".
@@ -63,12 +63,10 @@ bun verify model received --text 'approved it at'
 
 Check the name before the approval time in `bun verify model input`. The preview uses Juniper Vale.
 
-To check the assistant's list, leave a card from chat and a question from a task waiting. Use the
-[tasks map](feature-tasks.md) to raise the task question. Queue `proposals_list` with
-`action script-reply --tool-calls` and send a message. Omit `by` to see every waiting card. Compare
-the result in `model input` with a second request using `{"by":"me"}`, which shows the assistant's
-own proposals in the current work. Filter by tool name and compare the returned IDs and seen state
-with the cards you opened.
+To check the assistant's list, leave cards from two agents waiting. Queue `proposals_list` with
+`action script-reply --tool-calls` and send a message. Omit `by` to see every waiting card. Use
+`{"by":"me"}` to see the calling agent's proposals across threads, or `{"by":"others"}` to see the
+rest. Filter by tool name and compare the returned IDs and seen state with the Approvals page.
 
 To check a held key, start the web search connection from chat as the [web map](feature-web.md)
 says. Restart the server with `bun verify action advance-clock --minutes 1 --off` to keep the
@@ -121,8 +119,8 @@ bun verify db query "select question_id from kernel_questions join kernel_action
 - Queue the next reply before you answer a card. Each answer starts a conversation turn, including
   "Ask me later".
 - Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you press "Always allow".
-- Start the next feature with fresh data after changing `allow-tasks` or saving a permission. Other
-  maps use the starter rules.
+- Start the next feature with fresh data after saving a permission. Other maps use the starter
+  rules.
 - The pop-up's buttons that answer or dismiss a card stay off for the first moment that the card is
   in front.
 - "Reject" and "Ask me later" have the same name on every open card, so press them by ref when

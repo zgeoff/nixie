@@ -1,9 +1,8 @@
 # Actions
 
 Sending a message is one kind of work nixie can do, called an operation. Asking nixie to send a
-particular message is an action. The assistant, the user's browser and background tasks can all
-request actions. The same part of the server, the kernel, checks who is asking and keeps track of
-what happened.
+particular message is an action. Agents and the user's browser can both request actions. The same
+part of the server, the kernel, checks who is asking and keeps track of what happened.
 
 ```mermaid
 flowchart TD
@@ -27,9 +26,9 @@ while the assistant carries on with other work.
 
 ## Who can ask
 
-A task can have access to one tool on a connected server. Even a rule that allows all reads can't
-give the task the other tools on that server. The rules can still refuse a particular use of the
-tool the task has.
+An agent can have access to one tool on a connected server. Even a rule that allows all reads can't
+give the agent the other tools on that server. The rules can still refuse a particular use of the
+tool the agent has.
 
 The kernel keeps the caller's limits with a waiting action or a queued [send](sends.md). A later
 change to the thread that asked can't give the action more power while it waits. If the operation
@@ -100,8 +99,8 @@ nixie erases the copy once it settles the card. A card can also wait with a
 ## A pause, a stop or a crash
 
 A pause can hold an approval and delay a queued send. It lets preparation already under way
-continue. Stopping a task takes away its authority to start more actions. It can't recall anything
-that already reached an outside service.
+continue. See
+[what happens when the user stops a turn](../assistant/conversation.md#when-the-user-cuts-in).
 
 For a request with a key or an approval, the kernel records the start before preparation. If the
 server crashes during that work, the record tells the next process it may be too late to try again.

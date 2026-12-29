@@ -16,7 +16,7 @@ test('it matches the committed operation types; run bun run contract:operations 
   );
 });
 
-test('it keeps what a trigger matches open, so a task that repeats type-checks', () => {
+test('it keeps what a trigger matches open, so a wait that repeats type-checks', () => {
   const input = {
     name: 'Garden',
     brief: 'Plan the garden.',
@@ -26,5 +26,5 @@ test('it keeps what a trigger matches open, so a task that repeats type-checks',
     },
   };
 
-  expectTypeOf(input).toExtend<Operations['tasks.create']['input']>();
+  expectTypeOf(input).toExtend<Operations['threads.wait']['input']>();
 });

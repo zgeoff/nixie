@@ -127,7 +127,6 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       );
     },
     isShippedNote: (note) => shippedNotes.has(note),
-    grants: null,
     consent: {
       you: 'owner',
       widensAccess: 'ask',
@@ -380,6 +379,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       return { refused: status.value.refusedPlaces, questions: asked.value };
     },
     runLapses: () => testHost.runWorker('rules.rule-lapses'),
+    operations: Object.keys(ruling.feature.operations),
     readLapses: () =>
       testHost.read(ruling.feature, (tx) =>
         tx.db.selectFrom('rules_lapses').select(['version']).execute(),
@@ -485,6 +485,12 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       ),
   };
 }
+
+test('it registers neither task grant operation', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.operations).not.toIncludeAnyMembers(['rules.grant', 'rules.take-back-grant']);
+});
 
 test('it refuses an action a deny rule matches, crediting the rule at its version', async () => {
   const ctx = await setupTest();

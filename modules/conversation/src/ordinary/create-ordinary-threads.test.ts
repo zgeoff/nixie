@@ -545,6 +545,26 @@ test('it preserves the departing original membership and opens a fresh inbox on 
   expect(memberships.current.membershipID).not.toBe(original.membershipID);
 });
 
+test('it resolves an inbox from file provenance to its public thread for the signed-in reader', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Read the planting record');
+
+  const direct = await ctx.owner.act('conversation.read-thread', {
+    threadID: schemas.threadIDInput.parse(opening.threadID),
+  });
+
+  const page = pickDoneValue(direct);
+  const [participant] = page.thread.participants;
+
+  invariant(participant !== undefined, 'the thread has an inbox');
+
+  const fromInbox = await ctx.owner.act('conversation.read-thread', {
+    threadID: schemas.threadIDInput.parse(participant.inboxID),
+  });
+
+  expect(pickDoneValue(fromInbox)).toStrictEqual(page);
+});
+
 test('it rejects stale membership and returns the same receipt on a keyed repeat', async () => {
   const ctx = await setupTest();
   const opening = await ctx.open('Potting notes');

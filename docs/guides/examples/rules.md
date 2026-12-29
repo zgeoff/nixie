@@ -29,8 +29,7 @@ mail and texts through to everyone there.
 | What nixie does | Ask me first                                    |
 | Actions         | `memory.remember` and `memory.edit`, one a line |
 
-With this rule, nixie also asks before a task, such as
-[Evening notes](tasks.md#keep-notes-on-what-you-say), saves a fact.
+With this rule, nixie also asks before an agent saves a fact while working in another thread.
 
 ## Keep a topic out of memory
 

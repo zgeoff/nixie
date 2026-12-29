@@ -17,8 +17,6 @@ a while with a mandate, a set of allow rules that ends by itself.
 - proposal: the assistant proposes a lasting rule, which waits on a card.
 - suggestion: after 3 approvals of the same kind, nixie suggests a rule in Approvals. The user can
   change it in the form on its card.
-- task-rules: when a new task starts later or is ongoing, nixie opens a card for the rules the task
-  needs.
 - lift: when the user writes a rule that allows an action and names it in full, nixie stops asking
   about that action, even when the action lets nixie do more. A rule that names the action but
   doesn't allow it never lets it go ahead unasked. A rule from the assistant lifts that question
@@ -90,21 +88,6 @@ way, with these words in place of `rules list`:
 - `proposals approve <shortID>` or `proposals reject <shortID> --reason '<text>'` answers a card.
   Queue a reply first, for the turn that the answer starts.
 - `mandates list` shows the mandates in force, and `mandates end <mandate>` ends one.
-
-To open a card that gives a task its rules, queue the reply below and send a message. The card pops
-up in the conversation, and waits in `/approvals` too. Press "Let the task run without asking" on
-it, then "Undo" on the same card to take the rules back:
-
-```wringer
-bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the old ones.","reply":"Tidied.","ongoing":true,"actions":["notebook_forget"]}' --text 'The offer waits for your approval.'
-```
-
-To lift that question, write a rule at `/rules/new` that allows `rules.grant`, then queue the task
-again. The task gets its rules at once, and no card opens.
-
-To get a suggestion, take `tasks.create` out of the actions of `allow-tasks`. Approve 3 tasks, one
-at a time, as the [approvals map](feature-approvals.md) says. Then press "Edit" on the card "Allow
-this from now on?".
 
 ## Gotchas
 

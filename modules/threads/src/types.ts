@@ -30,7 +30,7 @@ export interface MessageWords<V = unknown> {
   readonly formatUserWords?: (shown: Shown<V>) => string;
 
   // The kind of element that holds it, such as reminder, or owner for words that stand for the
-  // user's, such as a task's brief. Left out, it is message.
+  // user's, such as an opening message. Left out, it is message.
   readonly pickShownAs?: (value: V) => string;
 
   // Only the user's own view shows it, such as a file the assistant sent them. No step reads it.
@@ -44,7 +44,7 @@ export interface MessageWords<V = unknown> {
   // threads.read shows it and a search finds it. Left out, the record takes it for facts.
   readonly hasWords?: true;
 
-  // Nothing after it joins it in one request to a model, as nothing joins a task's brief. A runner that
+  // Nothing after it joins it in one request to a model. A runner that
   // reads messages in batches ends a batch here.
   readonly endsBatch?: true;
 }
@@ -288,7 +288,7 @@ export interface RunnerOptions<S extends Scope> {
 export interface NewThread {
   readonly id: string;
 
-  // What the thread is for, such as a task. It is in the cause of each action.
+  // The subjects for the thread, which appear in the cause of each action.
   readonly cause: readonly SubjectRef[];
 
   // The thread that started it, which hears the late answers once this one has ended. What the

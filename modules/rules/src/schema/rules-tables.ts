@@ -83,10 +83,5 @@ export type RulesTables = VersionsTables<'rules', 'rule'> & {
 export interface RulesScope {
   readonly name: 'rules';
   readonly tables: RulesTables;
-  readonly subjects:
-    | 'rules.rule'
-    | 'rules.answer'
-    | 'rules.suggestion'
-    | 'rules.mandate'
-    | 'rules.grant-offer';
+  readonly subjects: 'rules.rule' | 'rules.answer' | 'rules.suggestion' | 'rules.mandate';
 }

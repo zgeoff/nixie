@@ -10,10 +10,7 @@ async function setupTest() {
 
   const robin = { subject: '1001', address: 'robin@library.example' };
 
-  interface Turn extends Partial<Pick<ContextQuery, 'changed' | 'opening' | 'text'>> {
-    // The stretch of background work that the turn is part of.
-    readonly run?: string;
-  }
+  type Turn = Partial<Pick<ContextQuery, 'changed' | 'opening' | 'text'>>;
 
   return {
     ...host,
@@ -23,12 +20,8 @@ async function setupTest() {
 
       await host.advance(DAY_MS);
     },
-    read: (turn: Turn = {}) => {
-      const { run, ...query } = turn;
-
-      const caller = host.getHost().capability(undefined, {
-        cause: run === undefined ? [] : [{ type: 'bench.job', id: run }],
-      });
+    read: (query: Turn = {}) => {
+      const caller = host.getHost().capability();
 
       return host.getFeature().statusContext(
         {
@@ -55,7 +48,7 @@ test('it says nothing while every account works', async () => {
 
   await ctx.connect(ctx.robin);
 
-  const blocks = await ctx.read({ opening: 'first', run: 'run-1' });
+  const blocks = await ctx.read({ opening: 'first' });
 
   expect(blocks).toStrictEqual([]);
 });
@@ -104,35 +97,31 @@ test('it asks for a new sign-in as soon as the end of the last one is past', asy
   );
 });
 
-test('it tells a stretch of background work of each account once, as an ordinary block', async () => {
+test('it tells each transcript about broken accounts when it opens', async () => {
   const ctx = await setupTest();
 
   await ctx.connect(ctx.robin);
   await ctx.breakGrant();
 
-  const first = await ctx.read({ run: 'run-1' });
-  const second = await ctx.read({ run: 'run-1' });
-  const next = await ctx.read({ run: 'run-2' });
+  const first = await ctx.read({ opening: 'first' });
+  const second = await ctx.read();
+  const next = await ctx.read({ opening: 'fresh' });
 
-  expect(first).toMatchObject([{ title: 'Google accounts' }]);
-  expect(first[0]).not.toHaveProperty('isStatus');
-  expect(second).toStrictEqual([]);
-  expect(next).toHaveLength(1);
+  expect(
+    [first, second, next].map((blocks) =>
+      blocks.map((block) => ({
+        title: block.title,
+        isStatus: block.isStatus,
+      })),
+    ),
+  ).toStrictEqual([
+    [{ title: 'Google accounts', isStatus: true }],
+    [],
+    [{ title: 'Google accounts', isStatus: true }],
+  ]);
 });
 
-test('it counts a stretch that heard of the account as its transcript opened', async () => {
-  const ctx = await setupTest();
-
-  await ctx.connect(ctx.robin);
-  await ctx.breakGrant();
-  await ctx.read({ opening: 'first', run: 'run-1' });
-
-  const later = await ctx.read({ run: 'run-1' });
-
-  expect(later).toStrictEqual([]);
-});
-
-test('it says nothing of an account in a turn of no background work', async () => {
+test('it says nothing of an account in a later turn of the transcript', async () => {
   const ctx = await setupTest();
 
   await ctx.connect(ctx.robin);
@@ -150,14 +139,10 @@ test('it reads nothing between the steps of a turn', async () => {
   await ctx.breakGrant();
 
   const between = await ctx.read({
-    run: 'run-1',
     changed: [{ operation: 'plots.water', text: 'beans' }],
   });
 
-  const turn = await ctx.read({ run: 'run-1' });
-
   expect(between).toStrictEqual([]);
-  expect(turn).toHaveLength(1);
 });
 
 test('it leaves out an address that could pass for words of its own', async () => {

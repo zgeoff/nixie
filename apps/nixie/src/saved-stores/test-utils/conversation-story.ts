@@ -1,11 +1,10 @@
 import { encodeTestPicture } from '@heynixie/files/test-utils';
-import type { JsonValue } from '@heynixie/kernel';
 import { z } from 'zod';
 import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 // Messages that hold a file, a key and a time zone, one forgotten, a failed turn tried again, a
-// fresh start and a stop. Tasks wait for the conversation to go quiet.
+// fresh start and a stop. A trigger waits for the conversation to go quiet.
 export const CONVERSATION_STORY: StoryPart = {
   feature: 'conversation',
   write: async (nixie) => {
@@ -18,8 +17,7 @@ export const CONVERSATION_STORY: StoryPart = {
     { operation: 'conversation.read', input: { forgotten: true } },
     { operation: 'conversation.list', input: {} },
 
-    // The next quiet window shows here.
-    { operation: 'tasks.list', input: { include: 'all' } },
+    { operation: 'threads.list-waits', input: {} },
   ],
 };
 
@@ -84,17 +82,22 @@ async function enrolTablet(nixie: StoryNixie): Promise<string> {
 }
 
 const DUE_TIMERS = 'timers.due-timers';
+const trigger = z.object({ triggerID: z.string() });
 
 // The user writes just before the first window, so it looks again, and comes later in the window.
 async function writeQuiet(nixie: StoryNixie): Promise<void> {
-  await writeWaitingTask(nixie, 'Tidy the notes', {
-    on: 'conversation.quiet',
-    match: { from: '12:00', to: '16:00', quietMinutes: 90 },
+  await nixie.actAs('assistant', 'threads.wait', {
+    when: {
+      on: 'conversation.quiet',
+      match: { from: '12:00', to: '16:00', quietMinutes: 90 },
+    },
   });
 
-  const stopped = await writeWaitingTask(nixie, 'Plan the week', {
-    on: 'conversation.quiet',
-    match: { from: '01:00', to: '05:00', quietMinutes: 60, byDay: ['sun'] },
+  const stopped = await nixie.actAs('assistant', 'threads.wait', {
+    when: {
+      on: 'conversation.quiet',
+      match: { from: '01:00', to: '05:00', quietMinutes: 60, byDay: ['sun'] },
+    },
   });
 
   nixie.advance(2 * HOUR_MS);
@@ -108,24 +111,7 @@ async function writeQuiet(nixie: StoryNixie): Promise<void> {
   nixie.advance(HOUR_MS);
 
   await nixie.runWorker(DUE_TIMERS);
-  await nixie.act('tasks.stop', { taskID: stopped });
-}
-
-const createdTask = z.object({ taskID: z.string() });
-
-async function writeWaitingTask(
-  nixie: StoryNixie,
-  name: string,
-  when: Readonly<Record<string, JsonValue>>,
-): Promise<string> {
-  const created = await nixie.act('tasks.create', {
-    name,
-    brief: 'Say how it went.',
-    when,
-    actions: ['conversation.quiet'],
-  });
-
-  return createdTask.parse(created).taskID;
+  await nixie.act('threads.stop-wait', trigger.parse(stopped));
 }
 
 const createdThread = z.object({ threadID: z.string() });

@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { buildEdgeRef } from '../inputs/build-edge-ref.ts';
 import { titleField } from '../inputs/constants.ts';
-import { MOMENT_MESSAGE_TYPES } from '../messages/moment-message-types.ts';
 import { readWeekCount } from '../reads/read-week-count.ts';
 import { buildMomentClear } from '../state/build-moment-clear.ts';
 import { readStretchCalls } from '../stretch/read-stretch-calls.ts';
@@ -15,7 +14,7 @@ import { resolveStretch } from '../stretch/resolve-stretch.ts';
 import type { ResolvedStretch } from '../stretch/resolve-stretch.ts';
 import { writeToolUses } from '../stretch/write-tool-uses.ts';
 import { toMomentID } from '../to-moment-id.ts';
-import type { MomentID, MomentParts, MomentScope } from '../types.ts';
+import type { MomentParts, MomentScope } from '../types.ts';
 import { momentIDOutput } from './moment-id-output.ts';
 import { describeMomentRefusal, momentRefusal } from './moment-refusal.ts';
 
@@ -117,46 +116,5 @@ async function writeMoment(
 
   const week = await readWeekCount(tx, parts.options.conversationThreadID);
 
-  await tellConversation(tx, parts, {
-    momentID,
-    title,
-    threadID: stretch.threadID,
-    keptThisWeek: week.total,
-  });
-
   return { momentID, version: written.item.version, keptThisWeek: week.total };
-}
-
-interface KeptByTask {
-  readonly momentID: MomentID;
-  readonly title: string;
-  readonly threadID: string;
-  readonly keptThisWeek: number;
-}
-
-// The conversation reads its own keeps in its own results, so it hears only of another thread's.
-async function tellConversation(
-  tx: ApplyTx<MomentScope, never>,
-  parts: MomentParts,
-  kept: KeptByTask,
-): Promise<void> {
-  const options = parts.options;
-
-  if (kept.threadID === options.conversationThreadID) {
-    return;
-  }
-
-  const worked = await options.readTask(tx.wired, kept.threadID);
-
-  await parts.messages.deliver(tx.wired, options.conversationThreadID, 'kept', {
-    key: `kept/${kept.momentID}`,
-    value: MOMENT_MESSAGE_TYPES.kept.value.parse({
-      momentID: kept.momentID,
-      title: kept.title.replaceAll(/\s+/gu, ' ').trim(),
-      taskName: worked?.name ?? 'unnamed',
-      keptThisWeek: kept.keptThisWeek,
-    }),
-
-    wake: false,
-  });
 }

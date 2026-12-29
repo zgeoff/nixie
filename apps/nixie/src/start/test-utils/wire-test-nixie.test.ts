@@ -37,19 +37,15 @@ test('it gives an added operation only to the callers its row names', () => {
 
   const wired = wireTestNixie(ctx.actors, ctx.parts, () => ({
     features: [buildShedFeature()],
-    rows: { 'shed.open': ['tasks', 'gardener'] },
+    rows: { 'shed.open': ['conversation', 'gardener'] },
   }));
 
   expect({
-    tasks: wired.reach.forKind('tasks').includes('shed.open'),
-    grantable: wired.reach.listGrantable().includes('shed.open'),
     conversation: wired.reach.forKind('conversation').includes('shed.open'),
     isGardenerNamed: wired.reach.isKindNamed('gardener'),
     lastFeature: wired.reach.listFeatures().at(-1)?.name,
   }).toStrictEqual({
-    tasks: true,
-    grantable: true,
-    conversation: false,
+    conversation: true,
     isGardenerNamed: true,
     lastFeature: 'shed',
   });

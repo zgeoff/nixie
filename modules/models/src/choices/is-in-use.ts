@@ -5,9 +5,7 @@ import type { Choices } from '../types.ts';
 export function isInUse(choices: Choices, model: Pick<ModelChoice, 'provider' | 'model'>): boolean {
   const chosen = [
     choices.conversation,
-    choices.task,
     choices.small,
-    ...Object.values(choices.taskModels).map((taskModel) => taskModel.choice),
     ...Object.values(choices.agentModels).map((named) => named.choice),
   ];
 

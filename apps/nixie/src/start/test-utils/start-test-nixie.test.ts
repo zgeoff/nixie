@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildMarket, buildStall } from '@heynixie/kernel/test-utils';
+import { buildMarket } from '@heynixie/kernel/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -96,38 +96,6 @@ test('it lets you run an operation that an added feature brings while nixie runs
     actionID: expect.any(String),
     sources: [],
     value: 'hello',
-  });
-});
-
-test('it creates a task with an added operation under the tool name the operation gives itself', async () => {
-  const ctx = await setupTest();
-
-  const nixie = await ctx.start(() => ({
-    features: [buildStall({ name: 'garden', words: ['open-shed'], toolName: 'open_garden_shed' })],
-    rows: { 'garden.open-shed': ['tasks'] },
-  }));
-
-  const task = await nixie.you.act('tasks.create', {
-    name: 'Find the rake',
-    brief: 'Open the garden shed and say where the rake is.',
-    actions: ['open_garden_shed'],
-  });
-
-  expect(task).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    sources: expect.any(Array),
-    value: {
-      kind: 'created',
-      taskID: expect.any(String),
-
-      // a task gets memory, so the tools that read it join the list by themselves
-      tools: ['memory_recall', 'memory_list_unused', 'open_garden_shed'],
-      isRepeat: false,
-      firstAtMs: null,
-      rules: null,
-    },
-    changed: expect.any(String),
   });
 });
 

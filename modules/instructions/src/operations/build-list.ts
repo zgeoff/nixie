@@ -39,10 +39,8 @@ export function buildList(
         ...(selection === undefined ? {} : { selection }),
         prompts: listReadableNames(parts)
           .filter((prompt) => !isAgentPrompt(prompt))
-          .filter((prompt) =>
-            parts.threads === undefined
-              ? prompt !== 'shared' || held.has(prompt)
-              : (prompt !== 'session' && prompt !== 'task') || held.has(prompt),
+          .filter(
+            (prompt) => parts.threads !== undefined || prompt !== 'shared' || held.has(prompt),
           )
           .flatMap((prompt) => {
             const found = held.get(prompt);
@@ -53,17 +51,23 @@ export function buildList(
               body: found?.body ?? null,
             });
 
-            // Nothing of yours is left in a prompt that this nixie doesn't have.
+            const isHere = here.includes(prompt);
+
+            const hasHistory =
+              found !== undefined &&
+              parts.threads !== undefined &&
+              (prompt === 'session' || prompt === 'task');
+
             const isEmpty =
               'parts' in read && read.parts.length === 0 && read.template.yours === null;
 
-            return 'text' in read || (isEmpty && !here.includes(prompt))
+            return 'text' in read || (isEmpty && !isHere && !hasHistory)
               ? []
               : [
                   {
                     prompt,
                     version: read.version,
-                    isHere: here.includes(prompt),
+                    isHere,
                     isUsed: read.isUsed,
                     safety: read.safety,
                   },

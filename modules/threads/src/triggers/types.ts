@@ -76,7 +76,7 @@ export interface Wait {
 
 // A wait as the feature that offers its trigger hears of it once it is set.
 export interface NewlySetWait extends Wait {
-  // What it serves, such as a task. The timer checks their holds.
+  // The subjects whose holds the timer checks.
   readonly subjects: readonly SubjectRef[];
 }
 
@@ -211,7 +211,7 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
 
   // Sets a wait for one of the feature's triggers for the last thread in the action's cause, such as
   // for a reply to its mail. It has no end until limitWaitForAsker gives it one, and hears by the
-  // thread's column and the action's onlyUses. What its task run was narrowed to doesn't count.
+  // thread's column and the action's onlyUses.
   readonly setWaitForAsker: <Name extends keyof Offers & string>(
     wired: WiredTx,
     action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
@@ -473,7 +473,17 @@ interface ClientTriggerTarget {
   readonly action: ActionOrigin;
 }
 
+interface ImportedTriggerBrief {
+  readonly waitID: string;
+  readonly inboxID: string;
+  readonly briefID: string;
+}
+
 export interface TriggerTargets {
+  readonly readHeldLegacyStarts?: (
+    wired: WiredRead,
+  ) => Promise<readonly { readonly waitID: string; readonly reason: string }[]>;
+  readonly writeImportedBrief?: (wired: WiredTx, input: ImportedTriggerBrief) => Promise<void>;
   readonly threadSubjectType: `${string}.${string}`;
   readonly readClientInbox: (
     wired: WiredRead,

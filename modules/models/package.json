@@ -2,7 +2,7 @@
   "name": "@heynixie/models",
   "version": "0.0.0",
   "private": true,
-  "description": "the providers the user connects, and the model that the conversation, tasks and small requests run on",
+  "description": "the providers the user connects, and the models for agents and small requests",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

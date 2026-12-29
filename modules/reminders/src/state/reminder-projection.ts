@@ -29,6 +29,14 @@ async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promis
   const reminderID = event.subject.id;
 
   await match(parseReminderEvent(event.kind, event.data))
+    .with({ kind: 'reminders.destination-imported' }, async (added) => {
+      await db
+        .updateTable('reminders_items')
+        .set({ thread_id: added.payload.threadID })
+        .where('reminder_id', '=', reminderID)
+        .where('thread_id', 'is', null)
+        .execute();
+    })
     .with({ kind: 'reminders.set' }, async (set) => {
       await db
         .insertInto('reminders_items')

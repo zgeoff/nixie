@@ -49,7 +49,6 @@ export async function startLendingHost() {
   });
 
   const rules = createRules({
-    grants: null,
     consent: {
       you: 'owner',
       widensAccess: 'ask',
