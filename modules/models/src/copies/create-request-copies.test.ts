@@ -11,7 +11,12 @@ import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { createRequestCopies } from './create-request-copies.ts';
 
 async function setupTest(
-  options: { bytes?: number; known?: readonly string[]; startsOn?: boolean } = {},
+  options: {
+    bytes?: number;
+    known?: readonly string[];
+    startsOn?: boolean;
+    ownerActorID?: string;
+  } = {},
 ) {
   const outside = createOutsideStorage();
   const savedFiles = createOutsideStorage();
@@ -36,6 +41,7 @@ async function setupTest(
         days: 7,
         bytes: options.bytes ?? 1_000_000,
         scrubText: secretsService.scrubText,
+        ...(options.ownerActorID === undefined ? {} : { ownerActorID: options.ownerActorID }),
       }),
     });
 
@@ -80,6 +86,7 @@ async function setupTest(
   return {
     testHost,
     outside,
+    savedFiles,
     act,
     readOpenedFile: (fileID: string) => parts.filing.web.readOpened(fileID),
     clock: testHost.clock,
@@ -505,13 +512,22 @@ test('it removes the oldest copies past the bytes, and each past the days', asyn
 
   const pastBytes = [...ctx.outside.held.keys()];
 
+  const opened = await ctx.act('models.read-copy', { requestID: 'second' });
+
+  invariant(opened.kind === 'done', 'the second copy opens before it expires');
+
+  const saved = z.object({ fileID: z.string() }).parse(opened.value);
+
   ctx.clock.advance(7 * 24 * 60 * 60_000);
 
   await waitForQuiet();
 
-  expect({ pastBytes, pastDays: ctx.outside.held.size }).toStrictEqual({
+  const after = await ctx.readOpenedFile(saved.fileID);
+
+  expect({ pastBytes, pastDays: ctx.outside.held.size, after }).toStrictEqual({
     pastBytes: ['second', 'third'],
     pastDays: 0,
+    after: { kind: 'missing' },
   });
 });
 
@@ -568,7 +584,7 @@ test('it lists the copies kept up to a time', async () => {
   expect(list).toStrictEqual([{ requestID: 'first', atMs: 1_000_000, bytes: 3 }]);
 });
 
-test('it opens a kept request as a stored JSON file', async () => {
+test('it opens a kept request as a JSON file and erases that file when you delete the copies', async () => {
   const ctx = await setupTest();
 
   await ctx.write('gate');
@@ -582,6 +598,8 @@ test('it opens a kept request as a stored JSON file', async () => {
   const saved = z.object({ fileID: z.string() }).parse(opened.value);
 
   const file = await ctx.readOpenedFile(saved.fileID);
+  const dropped = await ctx.drop();
+  const after = await ctx.readOpenedFile(saved.fileID);
 
   expect({ value: opened.value, file }).toStrictEqual({
     value: { bytes: 17, fileID: saved.fileID },
@@ -594,6 +612,24 @@ test('it opens a kept request as a stored JSON file', async () => {
       bytes: new TextEncoder().encode('{"query":"apple"}'),
     },
   });
+
+  expect(dropped).toMatchObject({ kind: 'done' });
+  expect(after).toStrictEqual({ kind: 'missing' });
+});
+
+test('it opens the original bytes for a browser download without saving a duplicate', async () => {
+  const ctx = await setupTest({ ownerActorID: 'owner' });
+
+  await ctx.keep('always');
+  await ctx.send('first', '{"query":"apple"}');
+
+  const opened = await ctx.act('models.read-copy', { requestID: 'first' });
+  const body = await ctx.readBody('first');
+
+  expect(opened).toMatchObject({ kind: 'done', value: { bytes: 17 } });
+  expect(opened).not.toHaveProperty('value.fileID');
+  expect(body).toBe('{"query":"apple"}');
+  expect(ctx.savedFiles.held.size).toBe(0);
 });
 
 test('it refuses to open an unknown request copy', async () => {

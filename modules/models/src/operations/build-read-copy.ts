@@ -4,6 +4,7 @@ import type { Operation } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { READS_MODELS } from '../constants.ts';
+import { COPY_SUBJECT_TYPE } from '../copies/constants.ts';
 import type { CopyPorts } from '../copies/create-copy-ports.ts';
 import { readCopyKey } from '../copies/read-copy-key.ts';
 import type { ModelsScope } from '../types.ts';
@@ -12,16 +13,19 @@ const readCopyInput = z.strictObject({
   requestID: z.string().describe("The request's ID, as models_read_copies gives it."),
 });
 
-const readCopyOutput = z.strictObject({ bytes: z.int(), fileID: field.file() });
+const readCopyOutput = z.strictObject({ bytes: z.int(), fileID: field.file().exactOptional() });
 const readCopyRefusal = z.strictObject({ kind: z.enum(['no-copy', 'damaged']) });
 
 type Prepared =
   | { readonly kind: 'staged'; readonly staged: StagedFile }
-  | { readonly kind: 'no-copy' | 'damaged' };
+  | { readonly kind: 'direct' }
+  | { readonly kind: 'no-copy' }
+  | { readonly kind: 'damaged' };
 
 export function buildReadCopy(
   copies: Pick<CopyPorts, 'readCopyBody'> | null,
   files: Pick<Files, 'stage' | 'save'>,
+  ownerActorID: string | undefined,
 ): Operation<
   ModelsScope,
   z.infer<typeof readCopyInput>,
@@ -40,9 +44,16 @@ export function buildReadCopy(
         .with('no-copy', () => 'nixie has no copy of that request.')
         .with('damaged', () => "nixie can't open its record of that copy.")
         .exhaustive(),
-    impact: () => ({ ...READS_MODELS, changesData: true, undoable: true }),
+    impact: (_input, tx) =>
+      tx.action.actor.id === ownerActorID
+        ? READS_MODELS
+        : { ...READS_MODELS, changesData: true, undoable: true },
     describe: () => ({ sentence: 'Open the copy of a model request', fields: [] }),
     prepare: async (input, context): Promise<Prepared> => {
+      if (context.action.actor.id === ownerActorID) {
+        return { kind: 'direct' };
+      }
+
       const copy = await copies?.readCopyBody(input.requestID, {
         read: (work) => context.read((tx) => work(tx.wired)),
       });
@@ -56,7 +67,7 @@ export function buildReadCopy(
       return { kind: 'staged', staged };
     },
     apply: async (tx, input, prepared) => {
-      if (prepared.kind !== 'staged') {
+      if (prepared.kind === 'no-copy' || prepared.kind === 'damaged') {
         return refuse({ kind: prepared.kind });
       }
 
@@ -66,8 +77,12 @@ export function buildReadCopy(
         return refuse({ kind: read === null ? ('no-copy' as const) : ('damaged' as const) });
       }
 
+      if (prepared.kind === 'direct') {
+        return done({ bytes: read.bytes });
+      }
+
       const file = await files.save(tx.wired, prepared.staged, {
-        madeWith: { type: 'kernel.action', id: tx.action.id },
+        madeWith: { type: COPY_SUBJECT_TYPE, id: input.requestID },
         isListed: false,
       });
 

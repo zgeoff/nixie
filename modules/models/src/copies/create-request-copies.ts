@@ -14,6 +14,9 @@ export interface RequestCopiesOptions {
 
   // From the secrets service: cuts every secret nixie knows out of a body.
   readonly scrubText: (text: string) => string;
+
+  // The browser reads original copies in the user's name. Other callers get a file reference.
+  readonly ownerActorID?: string;
 }
 
 export interface RequestCopies extends RequestCopiesOptions {

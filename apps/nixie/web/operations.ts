@@ -5173,7 +5173,7 @@ declare module '@heynixie/contract' {
         readonly bytes: number;
 
         // field: file
-        readonly fileID: string;
+        readonly fileID?: string;
       };
       readonly refusal: {
         readonly kind: 'no-copy' | 'damaged';

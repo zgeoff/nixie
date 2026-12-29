@@ -140,7 +140,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       'models.context': kit.operation(buildReadWarning(deps)),
       'models.keep-copies': kit.operation(buildKeepCopies(copies)),
       'models.read-copies': kit.operation(buildReadCopies()),
-      'models.read-copy': kit.operation(buildReadCopy(copyPorts, copyFiles)),
+      'models.read-copy': kit.operation(buildReadCopy(copyPorts, copyFiles, copies?.ownerActorID)),
     },
     projections: [
       kit.projection(modelsSettings.projection),

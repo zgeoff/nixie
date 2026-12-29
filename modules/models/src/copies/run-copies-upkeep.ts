@@ -41,7 +41,7 @@ export async function runCopiesUpkeep(
       await copies.storage.remove(requestID);
 
       await context.write(async (tx) => {
-        await tx.dropWords({ type: COPY_SUBJECT_TYPE, id: requestID });
+        await tx.forget({ type: COPY_SUBJECT_TYPE, id: requestID });
 
         await writeCopyEvent(tx, { kind: COPY_KINDS.removed, requestID });
       });

@@ -36,7 +36,9 @@ export function buildDisconnect(
       const running = await readRunningCall(tx);
 
       if (running !== null) {
-        await writeCallEnd(tx, parts, { callID: running.call_id, endedBy: 'you' });
+        const endedBy = parts.options.isOwner(tx.action.actor) ? 'you' : 'nixie';
+
+        await writeCallEnd(tx, parts, { callID: running.call_id, endedBy });
       }
 
       await parts.keys.remove(tx, key.ref);

@@ -219,7 +219,11 @@ export function buildNixieFeatures(
   const requestCopies =
     parts.requestCopies === undefined
       ? null
-      : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
+      : createRequestCopies({
+          ...parts.requestCopies,
+          scrubText: secretsService.scrubText,
+          ownerActorID: actors.owner.id,
+        });
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
   const rates = createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL });

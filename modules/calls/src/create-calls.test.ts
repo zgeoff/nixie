@@ -1077,6 +1077,17 @@ test('it ends a live call as the key is erased, and offers no ring without one',
   });
 });
 
+test('it records the assistant as ending the call when it disconnects speech', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startLive();
+
+  const erased = await ctx.actAsThread('conversation', 'calls.disconnect', {});
+  const endedBy = await ctx.readEndedBy();
+
+  expect({ erased, endedBy }).toStrictEqual({ erased: true, endedBy: 'nixie' });
+});
+
 test('it clears the price for another model, and does not bring it back with the first one', async () => {
   const ctx = await setupTest();
   const changed = await ctx.act('calls.change', { model: 'speaker-3' });
