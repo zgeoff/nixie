@@ -8,7 +8,7 @@ function setupTest() {
     contentArgs: [],
     pins: { command: 'first-words' },
     argumentNames: ['command', 'tone'],
-    isBrought: false,
+    isNamedAlone: false,
   };
 
   const kept: KeptAnswer = {

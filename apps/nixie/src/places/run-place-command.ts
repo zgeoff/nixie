@@ -28,8 +28,9 @@ const listedPlace = z.object({
   addedAtMs: z.number().nullable(),
 });
 
-// isNew is false for a place that the list held already.
-const markedPlace = z.object({ placeID: z.string(), isNew: z.boolean() });
+// isNew is false for a place that was known already, and placeID is null for one of your own places.
+const markedPlace = z.object({ placeID: z.string().nullable(), isNew: z.boolean() });
+const markedPlaces = z.object({ marked: z.tuple([markedPlace]) });
 
 // A rule of yours asks first, nothing came of it, or nixie had the command and gave no answer, so it may
 // have made the change.
@@ -51,9 +52,11 @@ export async function runPlaceCommand(run: PlaceCommandRun): Promise<number> {
     .with({ kind: 'mark-known' }, async (mark) => {
       const { kind: _kind, ...input } = mark;
 
-      const acted = await act(run, 'places.mark', input);
+      const acted = await act(run, 'places.mark', { places: [input] });
 
-      return acted.kind === 'done' ? { kind: 'marked', ...markedPlace.parse(acted.value) } : acted;
+      return acted.kind === 'done'
+        ? { kind: 'marked', ...markedPlaces.parse(acted.value).marked[0] }
+        : acted;
     })
     .with({ kind: 'unmark' }, async (unmark) => {
       const acted = await act(run, 'places.remove', { placeID: unmark.placeID });

@@ -249,17 +249,17 @@ test('it queues the call that proposes a lasting rule before the reply', () => {
   ]);
 });
 
-test('it proposes places before the reply', () => {
-  const places = [{ place: 'shop.example', level: 'known' as const, why: 'You order here.' }];
+test('it marks places before the reply', () => {
+  const places = [{ place: 'shop.example', why: 'You order here.' }];
 
   const replies = buildScriptedReplies(
-    { text: 'The card waits for you.', placeProposal: places },
+    { text: 'The card waits for you.', markPlaces: places },
     { nowMs: () => 0 },
   );
 
   expect(replies).toStrictEqual([
-    { toolUse: { name: 'tool_search', input: { query: 'places_propose' } } },
-    { toolUse: { name: 'places_propose', input: { places } } },
+    { toolUse: { name: 'tool_search', input: { query: 'places_mark' } } },
+    { toolUse: { name: 'places_mark', input: { places } } },
     { text: 'The card waits for you.' },
   ]);
 });

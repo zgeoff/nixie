@@ -7,7 +7,7 @@ import type { NixieSettings } from './pick-nixie-settings.ts';
 import type { NixiePlanOptions } from './types.ts';
 
 test.each(['install', 'start'] as const)(
-  'it reads how nixie suggests rules, and how long mandates and cards last, for %s',
+  'it reads how nixie suggests rules, and how long cards last, for %s',
   (command) => {
     const picked = pickNixieSettings(
       readNixieSettings({
@@ -16,7 +16,6 @@ test.each(['install', 'start'] as const)(
         NIXIE_PROPOSED_RULES_APPROVALS: '5',
         NIXIE_PROPOSED_RULES_WINDOW_DAYS: '20',
         NIXIE_PROPOSED_RULES_QUIET_DAYS: '40',
-        NIXIE_MANDATES_MAX_HOURS: '48',
         NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: '90',
         NIXIE_APPROVALS_DEFER_EVENING_AT: '19:30',
         NIXIE_APPROVALS_DEFER_MORNING_AT: '07:15',
@@ -33,7 +32,6 @@ test.each(['install', 'start'] as const)(
       settings: {
         ruleSettings: {
           suggest: { approvals: 5, windowDays: 20, quietDays: 40 },
-          maxMandateHours: 48,
           laterTimes: { afterMinutes: 90, eveningAt: '19:30', morningAt: '07:15' },
           lapseDays: { action: 4, skill: 10, ruleChange: 11, prompt: 12 },
         },

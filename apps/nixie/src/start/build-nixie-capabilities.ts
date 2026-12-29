@@ -242,17 +242,15 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.change': ['you', 'conversation'],
     'rules.list-standing': ['you', 'conversation', 'host'],
     'rules.propose-mandate': ['you', 'conversation'],
-    'rules.end-mandate': ['you', 'host'],
+    'rules.end-mandate': ['you', ...threads, 'host'],
 
-    // The assistant blocks and takes off only what is on the list. It proposes the rest, on a card.
+    // What lets something new in, a mark or a lift, asks the assistant first.
     'places.list': ['you', ...threads, 'host'],
     'places.block': ['you', ...threads],
     'places.remove': ['you', ...threads, 'host'],
-    'places.propose': threads,
-    'places.propose-contact': threads,
-    'places.mark': ['you', 'host'],
+    'places.mark': ['you', ...threads, 'host'],
     'places.rename': ['you'],
-    'places.lift-block': ['you'],
+    'places.lift-block': ['you', ...threads],
 
     // The number, its account and its key are yours to give.
     'texts.connect': ['you'],

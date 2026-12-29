@@ -12,7 +12,6 @@ export function pickRuleSettings(settings: NixieEnvSettings): RuleSettings {
       windowDays: settings.NIXIE_PROPOSED_RULES_WINDOW_DAYS ?? defaults.suggest.windowDays,
       quietDays: settings.NIXIE_PROPOSED_RULES_QUIET_DAYS ?? defaults.suggest.quietDays,
     },
-    maxMandateHours: settings.NIXIE_MANDATES_MAX_HOURS ?? defaults.maxMandateHours,
     laterTimes: {
       afterMinutes:
         settings.NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES ?? defaults.laterTimes.afterMinutes,

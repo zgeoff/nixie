@@ -137,7 +137,11 @@ test('it says why it refuses a place that it cannot read, and an ID that no know
   expect([marking, unmarking]).toStrictEqual([
     {
       code: 1,
-      answer: { kind: 'refused', reason: 'unreadable', detail: expect.stringContaining('alone') },
+      answer: {
+        kind: 'refused',
+        reason: 'refused-places',
+        detail: expect.stringContaining('alone'),
+      },
     },
     {
       code: 1,
@@ -177,8 +181,6 @@ test.each([
   ['places.block', { place: 'shop.example' }],
   ['places.rename', { placeID: 'plc-1', name: 'Shop' }],
   ['places.lift-block', { placeID: 'plc-1', becomes: 'known' }],
-  ['places.propose', { places: [{ place: 'shop.example', level: 'known', why: 'You read it.' }] }],
-  ['places.propose-contact', { place: 'sam@shop.example' }],
   ['kernel.forget', { subject: { type: 'places.place', id: 'plc-1' } }],
 ])('it refuses %s on the host socket, because no command runs it', async (operation, input) => {
   const ctx = await setupTest();

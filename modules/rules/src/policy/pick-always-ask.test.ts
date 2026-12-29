@@ -66,7 +66,7 @@ test.each<AskRow>([
   },
 ])('it $title', (row) => {
   const reason = pickAlwaysAsk(
-    { you: 'owner', alwaysAsk: [], widensAccess: 'ask', widenByRule: [], ...row.consent },
+    { alwaysAsk: [], widensAccess: 'ask', widenByRule: [], ...row.consent },
     {
       operation: 'vault.add-site',
       effects: ['vault.widen'],
@@ -151,31 +151,26 @@ test.each<LiftRow>([
     widensAccess: false,
     isLifted: false,
   },
-])('it lifts the question for a rule of yours alone that $title: $isLifted', (row) => {
+])('it lifts the question for a rule that $title: $isLifted', (row) => {
   const body = { name: 'pay', ruling: 'allow' as const, ...row.rule };
 
-  const pick = (writerID: string) =>
-    pickAlwaysAsk(
-      { you: 'owner', widensAccess: 'ask', widenByRule: [], alwaysAsk: row.alwaysAsk },
-      {
-        operation: 'wallet.pay',
-        effects: ['wallet.pay', 'wallet.repeat'],
-        actorID: 'assistant',
-        widensAccess: row.widensAccess,
-      },
-      { kind: 'allow', credits: [buildMockStoredRule(body, { writerID })] },
-    );
+  const reason = pickAlwaysAsk(
+    { widensAccess: 'ask', widenByRule: [], alwaysAsk: row.alwaysAsk },
+    {
+      operation: 'wallet.pay',
+      effects: ['wallet.pay', 'wallet.repeat'],
+      actorID: 'assistant',
+      widensAccess: row.widensAccess,
+    },
+    { kind: 'allow', credits: [buildMockStoredRule(body)] },
+  );
 
-  expect({ yours: pick('owner') === null, other: pick('assistant') === null }).toStrictEqual({
-    yours: row.isLifted,
-    other: false,
-  });
+  expect(reason === null).toBe(row.isLifted);
 });
 
-test('it asks when two rules of yours each name one of the effects that ask', () => {
+test('it asks when two rules each name one of the effects that ask', () => {
   const reason = pickAlwaysAsk(
     {
-      you: 'owner',
       widensAccess: 'ask',
       widenByRule: [],
       alwaysAsk: ['wallet.pay', 'wallet.repeat'],
@@ -209,7 +204,6 @@ test('it asks when two rules of yours each name one of the effects that ask', ()
 test('it names each listed effect that applied, and no other', () => {
   const reason = pickAlwaysAsk(
     {
-      you: 'owner',
       widensAccess: 'ask',
       widenByRule: [],
       alwaysAsk: ['wallet.unclear-total', 'wallet.repeat', 'wallet.new-shop'],

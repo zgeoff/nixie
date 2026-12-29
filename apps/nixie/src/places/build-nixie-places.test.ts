@@ -86,7 +86,7 @@ async function setupTest() {
 
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
-    ['what carrier brings', 'places.block', 'places.remove', 'places.propose'],
+    ['what carrier brings', 'places.block', 'places.remove', 'places.mark', 'rules.change'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
@@ -100,7 +100,7 @@ async function setupTest() {
     nixie,
     sent,
     assistant,
-    mark: (place: string) => nixie.you.act('places.mark', { place }),
+    mark: (place: string) => nixie.you.act('places.mark', { places: [{ place }] }),
     block: (place: string) => nixie.you.act('places.block', { place }),
     writeRule,
     allowKnown: () =>
@@ -276,11 +276,11 @@ test('it goes ahead when you approve a card after you blocked its place, and ref
   });
 });
 
-test('it draws the card again, and marks nothing, when you block a place while its proposal waits', async () => {
+test('it draws the card again, and marks nothing, when you block a place while its mark waits', async () => {
   const ctx = await setupTest();
 
-  await ctx.assistant.act('places.propose', {
-    places: [{ place: 'shop.example', level: 'known', why: 'You order here.' }],
+  await ctx.assistant.act('places.mark', {
+    places: [{ place: 'shop.example', why: 'You order here.' }],
   });
 
   const card = await ctx.readCard();
@@ -288,26 +288,61 @@ test('it draws the card again, and marks nothing, when you block a place while i
   await ctx.block('shop.example');
 
   const answered = await ctx.approve(card.questionID, card.version);
-  const redrawn = await ctx.readCard();
+  const listed = await ctx.nixie.you.act('places.list', { covers: 'shop.example' });
 
-  expect({ answered, labels: redrawn.fields }).toMatchObject({
+  expect({ answered, listed }).toMatchObject({
     answered: { kind: 'done', value: { kind: 'stale' } },
-    labels: ['Places', 'Lifts a block'],
+    listed: { value: { places: [{ place: 'shop.example', level: 'blocked' }] } },
   });
 });
 
-test('it asks before a proposal that only blocks, and lets the assistant block a place on the list at once', async () => {
+test('it asks before the assistant marks a place known, and lets it block any place at once', async () => {
+  const ctx = await setupTest();
+  const marked = await ctx.assistant.act('places.mark', { places: [{ place: 'shop.example' }] });
+  const blocked = await ctx.assistant.act('places.block', { place: 'ads.example' });
+
+  expect([marked.kind, blocked.kind]).toStrictEqual(['asked', 'done']);
+});
+
+test('it marks a person known on one yes, so the next send to them goes out with no card', async () => {
   const ctx = await setupTest();
 
-  await ctx.mark('shop.example');
+  await ctx.allowKnown();
 
-  const proposed = await ctx.assistant.act('places.propose', {
-    places: [{ place: 'ads.example', level: 'blocked', why: 'It follows you around.' }],
+  await ctx.assistant.act('places.mark', {
+    places: [{ place: 'sam@garden.example' }, { place: 'shop.example' }],
   });
 
-  const blocked = await ctx.assistant.act('places.block', { place: 'shop.example' });
+  const card = await ctx.readCard();
 
-  expect([proposed.kind, blocked.kind]).toStrictEqual(['asked', 'done']);
+  await ctx.approve(card.questionID, card.version);
+
+  const result = await ctx.send('address', 'sam@garden.example');
+
+  await waitFor(() => {
+    expect(ctx.sent).toStrictEqual(['sam@garden.example']);
+  });
+
+  expect(result).not.toBe('asked');
+});
+
+test("it marks with no card under a rule you approved for the assistant's marks", async () => {
+  const ctx = await setupTest();
+
+  const proposed = await ctx.assistant.act('rules.change', {
+    kind: 'write',
+    body: { name: 'marking', ruling: 'allow', effects: ['places.mark'] },
+  });
+
+  invariant(proposed.kind === 'asked', `the rule write ended ${proposed.kind}`);
+
+  const card = await ctx.readCard();
+
+  await ctx.approve(card.questionID, card.version);
+
+  const marked = await ctx.assistant.act('places.mark', { places: [{ place: 'shop.example' }] });
+
+  expect(marked.kind).toBe('done');
 });
 
 test('it offers to mark the place known on a card, and takes the press', async () => {
@@ -318,8 +353,7 @@ test('it offers to mark the place known on a card, and takes the press', async (
   const card = await ctx.readCard();
 
   const pressed = await ctx.nixie.you.act('places.mark', {
-    place: 'tickets.example',
-    onCard: true,
+    places: [{ place: 'tickets.example' }],
   });
 
   const listed = await ctx.nixie.you.act('places.list', {
@@ -333,11 +367,11 @@ test('it offers to mark the place known on a card, and takes the press', async (
         {
           label: 'Mark tickets.example known',
           operation: 'places.mark',
-          input: { place: 'tickets.example', onCard: true },
+          input: { places: [{ place: 'tickets.example' }] },
         },
       ],
     },
     pressed: 'done',
-    listed: { value: { places: [{ place: 'tickets.example', level: 'known', addedBy: 'card' }] } },
+    listed: { value: { places: [{ place: 'tickets.example', level: 'known', addedBy: 'you' }] } },
   });
 });

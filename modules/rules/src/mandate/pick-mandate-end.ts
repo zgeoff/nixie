@@ -2,8 +2,6 @@ import { formatZonedISO } from './format-zoned-iso.ts';
 import { pickNextMidnight } from './pick-next-midnight.ts';
 import type { MandateRefusal } from './types.ts';
 
-const HOUR_MS = 60 * 60 * 1000;
-
 const ZONE_UNKNOWN: MandateRefusal = {
   code: 'zone_unknown',
   message:
@@ -17,15 +15,14 @@ export interface MandateClock {
 
   // null when it can't be read, so the next midnight is unknown
   readonly zone: string | null;
-  readonly maxHours: number;
 }
 
 export type MandateEnd =
   | { readonly kind: 'ends'; readonly expiresAtMs: number }
   | { readonly kind: 'refused'; readonly refusal: MandateRefusal };
 
-// When a mandate ends: at the time it gives, or the next midnight in the zone, and never in the
-// past or past the longest mandate allowed.
+// When a mandate ends: at the time it gives, however far off, or the next midnight in the zone, and
+// never in the past.
 export function pickMandateEnd(clock: MandateClock): MandateEnd {
   if (clock.untilMs === undefined && clock.zone === null) {
     return { kind: 'refused', refusal: ZONE_UNKNOWN };
@@ -36,22 +33,6 @@ export function pickMandateEnd(clock: MandateClock): MandateEnd {
 
   if (expiresAtMs <= clock.nowMs) {
     return { kind: 'refused', refusal: buildPastRefusal(clock.nowMs, zone) };
-  }
-
-  const latestAtMs = clock.nowMs + clock.maxHours * HOUR_MS;
-
-  if (expiresAtMs > latestAtMs) {
-    const latest = formatZonedISO(latestAtMs, zone);
-
-    return {
-      kind: 'refused',
-      refusal: {
-        code: 'expires_beyond_max',
-        maxHours: clock.maxHours,
-        latestAtMs,
-        message: `A mandate lasts at most ${clock.maxHours} hours. Propose it again with until at or before ${latest}.`,
-      },
-    };
   }
 
   return { kind: 'ends', expiresAtMs };

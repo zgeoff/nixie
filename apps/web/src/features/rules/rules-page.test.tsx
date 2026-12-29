@@ -293,12 +293,11 @@ test('it keeps the form and says why when nixie refuses the end', async () => {
     kind: 'refused',
     actionID: 'action-1',
     refusal: {
-      code: 'expires_beyond_max',
-      message: 'Propose it again with until at or before 2031-03-04T00:00:00Z.',
-      maxHours: 24,
-      latestAtMs: Date.parse('2031-03-04T00:00:00Z'),
+      code: 'expires_past',
+      message: 'Propose the mandate again with a later until.',
+      nowMs: Date.parse('2031-03-04T00:00:00Z'),
     },
-    sentence: 'Propose it again with until at or before 2031-03-04T00:00:00Z.',
+    sentence: 'Propose the mandate again with a later until.',
   });
 
   const rendered = ctx.renderPage();
@@ -315,7 +314,7 @@ test('it keeps the form and says why when nixie refuses the end', async () => {
 
   await waitFor(() => {
     expect(rendered.getByRole('alert').textContent).toMatch(
-      /^The mandate did not start\. A mandate lasts at most 24 hours\. The latest end you can set now is Mar \d, 2031, /u,
+      /^The mandate did not start\. The end must be later than now, Mar \d, 2031, /u,
     );
   });
 

@@ -32,12 +32,39 @@ test.each([
   });
 
   const standing = await readMarkStanding(
-    { place: 'cdn.ads.example', onCard: true },
+    { places: [{ place: 'cdn.ads.example' }] },
     (name, input) => runRead(stub.nixie, name, input),
   );
 
   expect(standing).toStrictEqual(expected);
 });
+
+test.each([
+  ['one of them is blocked', ['seeds.example', 'cdn.ads.example'], false],
+  ['one of them is not known yet', ['seeds.example', 'fresh.example'], true],
+])(
+  'it says whether an offer for several places stands when %s',
+  async (_title, places, isOffered) => {
+    const stub = buildStubNixie({});
+
+    stub.updateValueByInput('places.list', (input) => {
+      const covers = pickField(input, 'covers');
+      const isAsked = pickField(input, 'level') === 'blocked';
+
+      const total =
+        covers === 'seeds.example' ? Number(!isAsked) : Number(covers === 'cdn.ads.example');
+
+      return { places: [], total, nextAfter: null };
+    });
+
+    const standing = await readMarkStanding(
+      { places: places.map((place) => ({ place })) },
+      (name, input) => runRead(stub.nixie, name, input),
+    );
+
+    expect(standing.isOffered).toBe(isOffered);
+  },
+);
 
 test('it leaves an offer whose input names no place as it is', async () => {
   const stub = buildStubNixie({});

@@ -54,7 +54,6 @@ async function setupTest() {
   const grants = new Map([['tidy', first]]);
 
   const rules = createRules({
-    maxMandateHours: 24,
     readZone: () => Promise.resolve('UTC'),
     consent: {
       you: 'owner',

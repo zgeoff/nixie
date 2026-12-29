@@ -378,8 +378,9 @@ interface OperationFields<
   // count of what a search showed. Each is one of the feature's own.
   readonly recordsUse?: readonly `${S['name']}.${string}`[];
 
-  // How a rule offered on a card pins each argument. One left out is pinned exactly.
-  readonly pins?: Readonly<Partial<Record<keyof Input & string, Pin>>>;
+  // How a rule offered on a card pins each argument. One left out is pinned exactly. any on the whole
+  // operation gives a rule that names the operation alone, so it covers any use of it.
+  readonly pins?: Readonly<Partial<Record<keyof Input & string, Pin>>> | 'any';
 
   // The top-level input fields that hold content, such as a message's text, which a rule must not
   // read. A result says what the action changed by their text. Leave it out and every field counts as

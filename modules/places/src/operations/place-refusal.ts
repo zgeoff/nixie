@@ -9,13 +9,10 @@ export const placeRefusal = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unreadable'), place }),
   z.object({ kind: z.literal('public-suffix'), place }),
   z.object({ kind: z.literal('yours'), place }),
-  z.object({ kind: z.literal('blocked'), placeID }),
+  z.object({ kind: z.literal('blocked'), placeID, place: place.exactOptional() }),
   z.object({ kind: z.literal('not-blocked') }),
   z.object({ kind: z.literal('missing') }),
   z.object({ kind: z.literal('twice'), place }),
-  z.object({ kind: z.literal('not-listed'), place }),
-  z.object({ kind: z.literal('already'), placeID }),
-  z.object({ kind: z.literal('assistant-acting') }),
 ]);
 
 export type PlaceRefusal = z.output<typeof placeRefusal>;

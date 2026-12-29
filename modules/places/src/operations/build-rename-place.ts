@@ -1,14 +1,13 @@
 import { done } from '@heynixie/kernel';
-import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { NARROWS_PLACES, PLACE_SUBJECT_TYPE } from '../constants.ts';
 import { readRow } from '../state/read-row.ts';
-import type { PlacesOptions, PlacesScope } from '../types.ts';
+import type { PlacesScope } from '../types.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
 import { placeFields } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
-import { readIsPageClosed } from './read-is-page-closed.ts';
 import { readPlaceFields } from './read-place-fields.ts';
 
 const input = z.strictObject({
@@ -16,30 +15,13 @@ const input = z.strictObject({
   name: placeFields.name.nullable().describe('The new name, or null for none.'),
 });
 
-type AskedTx = Pick<ReadTx<PlacesScope>, 'db' | 'fingerprint' | 'wired'> & {
-  readonly action: Pick<ActionOrigin, 'actor'>;
-};
-
 // Names a place for you. The name decides nothing.
-export function buildRenamePlace(
-  options: PlacesOptions,
-): Operation<PlacesScope, z.output<typeof input>, null, PlaceRefusal> {
-  const readRefusal = async (tx: AskedTx, placeID: string): Promise<PlaceRefusal | null> => {
-    const isClosed = await readIsPageClosed(tx, options);
-
-    if (isClosed) {
-      return { kind: 'assistant-acting' };
-    }
-
-    const row = await readRow(tx, { placeID });
-
-    if (row === undefined) {
-      return { kind: 'missing' };
-    }
-
-    return null;
-  };
-
+export function buildRenamePlace(): Operation<
+  PlacesScope,
+  z.output<typeof input>,
+  null,
+  PlaceRefusal
+> {
   return {
     description: 'Gives a place on the list a name, or takes its name away.',
     input,
@@ -79,4 +61,16 @@ export function buildRenamePlace(
       return done(null);
     },
   };
+}
+
+type AskedTx = Pick<ReadTx<PlacesScope>, 'db' | 'fingerprint'>;
+
+async function readRefusal(tx: AskedTx, placeID: string): Promise<PlaceRefusal | null> {
+  const row = await readRow(tx, { placeID });
+
+  if (row === undefined) {
+    return { kind: 'missing' };
+  }
+
+  return null;
 }

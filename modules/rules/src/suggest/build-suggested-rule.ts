@@ -55,7 +55,7 @@ function buildOneRule(
     argumentNames: taken.argumentNames,
     pins: taken.pins,
     differing,
-    isBrought: taken.isBrought,
+    isNamedAlone: taken.isNamedAlone,
     destinations: kept.destinations,
     contacts: kept.contacts,
     uses: kept.uses,

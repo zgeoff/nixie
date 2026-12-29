@@ -5986,7 +5986,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To mark a place known, or to block one that is not on the list, use places_propose. A place that is blocked already is refused, and so is one of {{ owner.name }}'s own.
+    // Blocks any place, on the list or not, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To undo it, use places_lift_block. One of {{ owner.name }}'s own places can't be blocked.
     // effects: places.block
     readonly 'places.block': {
       readonly input: {
@@ -6016,6 +6016,7 @@ declare module '@heynixie/contract' {
 
             // field: id of places.place
             readonly placeID: string;
+            readonly place?: string;
           }
         | {
             readonly kind: 'not-blocked';
@@ -6026,23 +6027,10 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'twice';
             readonly place: string;
-          }
-        | {
-            readonly kind: 'not-listed';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'already';
-
-            // field: id of places.place
-            readonly placeID: string;
-          }
-        | {
-            readonly kind: 'assistant-acting';
           };
     };
 
-    // Lifts a block, and then marks the place known or takes it off the list.
+    // Lifts a block, so nixie may reach the place again, and then marks it known or takes it off the list. Use it when {{ owner.name }} wants a blocked place back. Find its ID with places_list.
     // effects: places.lift-block
     readonly 'places.lift-block': {
       readonly input: {
@@ -6069,6 +6057,7 @@ declare module '@heynixie/contract' {
 
             // field: id of places.place
             readonly placeID: string;
+            readonly place?: string;
           }
         | {
             readonly kind: 'not-blocked';
@@ -6079,19 +6068,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'twice';
             readonly place: string;
-          }
-        | {
-            readonly kind: 'not-listed';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'already';
-
-            // field: id of places.place
-            readonly placeID: string;
-          }
-        | {
-            readonly kind: 'assistant-acting';
           };
     };
 
@@ -6121,71 +6097,66 @@ declare module '@heynixie/contract' {
         }[];
         readonly total: number;
         readonly nextAfter: string | null;
-        readonly isPageClosed?: true;
       };
       readonly refusal: {
         readonly kind: 'unknown-after';
       };
     };
 
-    // Marks a place known, so a rule that names @known covers it, and returns its ID. A place on the list already keeps its entry and its name, and a blocked place is refused.
+    // Marks up to 20 places or people known, on one card, and returns each with its ID. A rule that names @known covers a known place, such as one that sends without asking. Use it when {{ owner.name }} asks you to, or when work keeps needing a place that {{ owner.name }} has not marked yet. Put them all in one call. To block a place, use places_block. A place on the list already keeps its entry and its name, and one of {{ owner.name }}'s own needs no mark, so it comes back with no ID. One place that can't be read, or that is blocked, refuses the whole call and names it.
     // effects: places.mark
     readonly 'places.mark': {
       readonly input: {
-        readonly place: string;
-        readonly name?: string;
-        readonly onCard?: true;
+        readonly places: readonly {
+          readonly place: string;
+          readonly name?: string;
+          readonly why?: string;
+        }[];
       };
       readonly output: {
-        // field: id of places.place
-        readonly placeID: string;
-        readonly isNew: boolean;
+        readonly marked: readonly {
+          readonly placeID: string | null;
+          readonly place: string;
+          readonly isNew: boolean;
+        }[];
       };
-      readonly refusal:
-        | {
-            readonly kind: 'unreadable';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'public-suffix';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'yours';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'blocked';
+      readonly refusal: {
+        readonly kind: 'refused-places';
+        readonly places: readonly (
+          | {
+              readonly kind: 'unreadable';
+              readonly place: string;
+            }
+          | {
+              readonly kind: 'public-suffix';
+              readonly place: string;
+            }
+          | {
+              readonly kind: 'yours';
+              readonly place: string;
+            }
+          | {
+              readonly kind: 'blocked';
 
-            // field: id of places.place
-            readonly placeID: string;
-          }
-        | {
-            readonly kind: 'not-blocked';
-          }
-        | {
-            readonly kind: 'missing';
-          }
-        | {
-            readonly kind: 'twice';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'not-listed';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'already';
-
-            // field: id of places.place
-            readonly placeID: string;
-          }
-        | {
-            readonly kind: 'assistant-acting';
-          };
+              // field: id of places.place
+              readonly placeID: string;
+              readonly place?: string;
+            }
+          | {
+              readonly kind: 'not-blocked';
+            }
+          | {
+              readonly kind: 'missing';
+            }
+          | {
+              readonly kind: 'twice';
+              readonly place: string;
+            }
+        )[];
+      };
     };
 
-    // Takes a known place off the list of places, at once. Use it when {{ owner.name }} no longer wants the place known. A blocked place is refused, because only {{ owner.name }} lifts a block.
+    // Takes a known place off the list of places, at once. Use it when {{ owner.name }} no longer wants the place known. A blocked place is refused, because taking it off would lift the block. Use places_lift_block for that.
     // effects: places.remove
     readonly 'places.remove': {
       readonly input: {
@@ -6211,6 +6182,7 @@ declare module '@heynixie/contract' {
 
             // field: id of places.place
             readonly placeID: string;
+            readonly place?: string;
           }
         | {
             readonly kind: 'not-blocked';
@@ -6221,19 +6193,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'twice';
             readonly place: string;
-          }
-        | {
-            readonly kind: 'not-listed';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'already';
-
-            // field: id of places.place
-            readonly placeID: string;
-          }
-        | {
-            readonly kind: 'assistant-acting';
           };
     };
 
@@ -6264,6 +6223,7 @@ declare module '@heynixie/contract' {
 
             // field: id of places.place
             readonly placeID: string;
+            readonly place?: string;
           }
         | {
             readonly kind: 'not-blocked';
@@ -6274,19 +6234,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'twice';
             readonly place: string;
-          }
-        | {
-            readonly kind: 'not-listed';
-            readonly place: string;
-          }
-        | {
-            readonly kind: 'already';
-
-            // field: id of places.place
-            readonly placeID: string;
-          }
-        | {
-            readonly kind: 'assistant-acting';
           };
     };
 
@@ -6575,7 +6522,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more goes on a card for {{ owner.name }}, unless a rule that {{ owner.name }} wrote lets you make it without asking. A rule change can't be undone, so change the rule again instead.
+    // Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more goes on a card for {{ owner.name }}, unless a rule lets you make it without asking. A rule change can't be undone, so change the rule again instead.
     // effects: rules.change
     readonly 'rules.change': {
       readonly input: {
@@ -6741,7 +6688,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Ends a mandate before its time and retires its rules, and returns the ones it retired. A rule that was changed since, or that nixie can not read, is not retired, and is returned as kept.
+    // Ends a mandate before its time and retires its rules, and returns the ones it retired. Use it when {{ owner.name }} tells you to end a mandate. A rule that was changed since, or that nixie can't read, stays in force and is returned as kept.
     // effects: rules.end-mandate
     readonly 'rules.end-mandate': {
       readonly input: {
@@ -7248,7 +7195,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today. Use it when {{ owner.name }} wants you to act without asking for a while. Check rules_list first, because a mandate may already cover the calls. Unless a rule that {{ owner.name }} wrote lets you start one without asking, {{ owner.name }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.
+    // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today. Use it when {{ owner.name }} wants you to act without asking for a while. Check rules_list first, because a mandate may already cover the calls. Unless a rule lets you start one without asking, {{ owner.name }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.
     // effects: rules.propose-mandate
     readonly 'rules.propose-mandate': {
       readonly input: {
@@ -7418,14 +7365,6 @@ declare module '@heynixie/contract' {
 
             // field: time
             readonly nowMs: number;
-          }
-        | {
-            readonly code: 'expires_beyond_max';
-            readonly message: string;
-            readonly maxHours: number;
-
-            // field: time
-            readonly latestAtMs: number;
           }
         | {
             readonly code: 'zone_unknown';

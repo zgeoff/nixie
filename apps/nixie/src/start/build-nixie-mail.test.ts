@@ -344,7 +344,7 @@ test('it takes no edit of who a mail goes to, so a card can reach nobody that yo
 test('it sends a mail to somebody you know, or to its own mailbox, at once, and asks before one to any other', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: 'Sam@Example.org' });
+  await ctx.you.act('places.mark', { places: [{ place: 'Sam@Example.org' }] });
 
   const known = await ctx.send('sam@example.org');
   const own = await ctx.send(ctx.service.address);
@@ -361,7 +361,7 @@ test('it sends a mail to somebody you know, or to its own mailbox, at once, and 
 test('it reaches a regional host of the service under the rules, and stops at a place that you blocked', async () => {
   const ctx = await setupTest({ mail: { hostPollIntervalMs: 50 } });
 
-  await ctx.you.act('places.mark', { place: 'sam@example.org' });
+  await ctx.you.act('places.mark', { places: [{ place: 'sam@example.org' }] });
 
   ctx.service.behaviour.names.api = 'https://phl.api.fastmail.com';
 
@@ -519,7 +519,7 @@ test('it refuses a wait for mail of a task whose list does not name it', async (
 test('it wakes an ongoing task with the answer to a mail that it sent, though its list names no trigger', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: 'sam@example.org' });
+  await ctx.you.act('places.mark', { places: [{ place: 'sam@example.org' }] });
 
   ctx.script(
     {
@@ -566,7 +566,7 @@ test('it wakes an ongoing task with the answer to a mail that it sent, though it
 test('it keeps a one-off task open for the answer to a mail that it sent, and ends the same run once it read it', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: 'sam@example.org' });
+  await ctx.you.act('places.mark', { places: [{ place: 'sam@example.org' }] });
 
   ctx.script(
     {
@@ -618,8 +618,8 @@ test('it keeps a one-off task open for the answer to a mail that it sent, and en
 test('it keeps a one-off task that sent two mails open until both people answered', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('places.mark', { place: 'sam@example.org' });
-  await ctx.you.act('places.mark', { place: 'robin@example.org' });
+  await ctx.you.act('places.mark', { places: [{ place: 'sam@example.org' }] });
+  await ctx.you.act('places.mark', { places: [{ place: 'robin@example.org' }] });
 
   ctx.script(
     {

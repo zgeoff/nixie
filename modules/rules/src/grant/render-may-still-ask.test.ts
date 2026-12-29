@@ -10,7 +10,7 @@ test('it gives each operation that may still ask its reason', () => {
       { operation: 'web.open', reason: 'deny-rule' },
     ]),
   ).toBe(
-    'wallet.pay: some actions need your approval unless a rule you wrote explicitly allows them; secrets.use: no standing rule may cover it; mail.send: an ask rule that reads the call can still ask; web.open: a deny rule may still refuse this call',
+    'wallet.pay: some actions need your approval unless a rule allows them by name; secrets.use: no standing rule may cover it; mail.send: an ask rule that reads the call can still ask; web.open: a deny rule may still refuse this call',
   );
 });
 

@@ -20,7 +20,7 @@ export function buildOffer(
     contentArgs: taken.contentArgs === null ? 'unmarked' : new Set(taken.contentArgs),
     pins: taken.pins,
     argumentNames: taken.argumentNames,
-    isBrought: taken.isBrought,
+    isNamedAlone: taken.isNamedAlone,
     destinations: impact.destinations,
     contacts:
       impact.contacts === 'any' ? 'any' : impact.contacts.map((contact) => toContactPlace(contact)),

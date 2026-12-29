@@ -12,7 +12,7 @@ export const MAIL_SENDS_STORY: StoryPart = {
   feature: 'mail',
   name: 'mail-sends',
   write: async (nixie) => {
-    await nixie.act('places.mark', { place: 'sam@example.org' });
+    await nixie.act('places.mark', { places: [{ place: 'sam@example.org' }] });
 
     await writeStoryMailbox(nixie);
     await writeSent(nixie, 'The gate is open.');

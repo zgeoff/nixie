@@ -182,12 +182,9 @@ export interface NixieHostDeps {
   readonly readerTokenDigests?: readonly string[];
 }
 
-// How nixie suggests rules, and how long mandates and cards last.
+// How nixie suggests rules, and how long cards last.
 export interface RuleSettings {
   readonly suggest: SuggestOptions;
-
-  // the latest end of a mandate
-  readonly maxMandateHours: number;
 
   // the times a card offers when you put it off
   readonly laterTimes: LaterTimes;

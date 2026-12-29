@@ -52,7 +52,7 @@ async function setupTest() {
               price: null,
               args: {},
             },
-            taken: { contentArgs: [], pins: {}, argumentNames: [], isBrought: false },
+            taken: { contentArgs: [], pins: {}, argumentNames: [], isNamedAlone: false },
           },
         ),
       ),
@@ -64,7 +64,7 @@ test('it counts no rule on a part of an argument that a kept answer leaves out',
 
   const isAsked = await ctx.readIsAsked(
     { arg: 'label.colour', op: 'left-out' },
-    { contentArgs: ['label'], pins: {}, argumentNames: ['label'], isBrought: false },
+    { contentArgs: ['label'], pins: {}, argumentNames: ['label'], isNamedAlone: false },
   );
 
   expect(isAsked).toBe(false);
@@ -75,7 +75,7 @@ test('it counts no rule on an argument of a connected tool that marks no free te
 
   const isAsked = await ctx.readIsAsked(
     { arg: 'colour', op: 'left-out' },
-    { contentArgs: null, pins: {}, argumentNames: ['label'], isBrought: true },
+    { contentArgs: null, pins: {}, argumentNames: ['label'], isNamedAlone: true },
   );
 
   expect(isAsked).toBe(false);
@@ -98,7 +98,7 @@ test('it counts a rule on an argument that the action left out', async () => {
 
   const isAsked = await ctx.readIsAsked(
     { arg: 'label', op: 'left-out' },
-    { contentArgs: [], pins: {}, argumentNames: ['label'], isBrought: false },
+    { contentArgs: [], pins: {}, argumentNames: ['label'], isNamedAlone: false },
   );
 
   expect(isAsked).toBe(true);

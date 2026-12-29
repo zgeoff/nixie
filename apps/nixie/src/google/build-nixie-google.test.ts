@@ -211,7 +211,7 @@ async function setupTest() {
 
       return startTestCall(nixie, sessionID);
     },
-    markKnown: (place: string) => nixie.you.act('places.mark', { place }),
+    markKnown: (place: string) => nixie.you.act('places.mark', { places: [{ place }] }),
 
     // How the rules decide a mail of the assistant's to this address.
     readMailRuling: async (address: string) => {

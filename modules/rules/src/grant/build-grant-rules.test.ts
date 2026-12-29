@@ -123,7 +123,6 @@ async function setupTest() {
   };
 
   const rules = createRules({
-    maxMandateHours: 24,
     placeLists: { '@blocked': buildStubKeeper(new Map([['kim@shop.example', 0]])) },
     readZone: () => Promise.resolve('UTC'),
     consent: {
@@ -597,7 +596,7 @@ test('it takes back what the card added, and nothing else, once the task ends', 
   ]);
 });
 
-test("it still asks under the assistant's edit of your rule once you stop the work it excepted", async () => {
+test("it goes on under the assistant's edit you approved, once you stop the work it excepted", async () => {
   const ctx = await setupTest();
   const rule = await ctx.writeRule({ name: 'visits', ruling: 'ask', cause: ['garden.visit'] });
 
@@ -630,9 +629,9 @@ test("it still asks under the assistant's edit of your rule once you stop the wo
   const after = await ctx.openGate();
 
   expect({ before, bodies: left.map((one) => one.body), after }).toStrictEqual({
-    before: 'asked',
+    before: 'done',
     bodies: [{ name: 'gate', ruling: 'allow', effects: ['garden.open-gate'] }],
-    after: 'asked',
+    after: 'done',
   });
 });
 

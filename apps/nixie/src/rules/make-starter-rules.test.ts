@@ -234,7 +234,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'rules.list-standing': {},
     'rules.end-mandate': { mandate: 'man_4k2' },
     'log.export': { path: '/orchard.db' },
-    'places.mark': { place: 'seeds.example' },
+    'places.mark': { places: [{ place: 'seeds.example' }] },
     'places.remove': { placeID: 'place-1' },
     'memory.forget': { all: true },
     'tasks.create': { name: 'Tidy the notes', brief: 'Tidy the garden notes.' },

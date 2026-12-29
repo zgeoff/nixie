@@ -224,7 +224,6 @@ export const WALLET_CONVERSION_MARGIN = 0.03;
 // The settings of the rules and the approvals that a deployment leaves out.
 export const RULE_SETTINGS = {
   suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
-  maxMandateHours: 24,
   laterTimes: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
   lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
 } as const satisfies RuleSettings;
@@ -260,12 +259,9 @@ type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group
 type WalletEffect = 'wallet.open-locked' | 'wallet.repeat-unconfirmed' | 'wallet.unclear-total';
 
 // What asks whatever a rule says, beside what widens access, such as an act that opens a locked entry
-// and a payment that may be the second one. Those of places widen access, so they ask anyway. Here a
-// task's card can name each among what may still ask.
+// and a payment that may be the second one.
 export const ALWAYS_ASK: readonly Effect[] = [
   'tasks.give-own-note',
-  'places.propose',
-  'places.propose-contact',
   'vault.add-site',
   'vault.open-locked',
   'wallet.repeat-unconfirmed',

@@ -40,6 +40,9 @@ export function buildEdit(
     refusal: editRefusalSchema,
     describeRefusal: describeEditRefusal,
     content: ['body', 'changes', 'append', 'reason'],
+
+    // "Always allow" covers later edits, whichever part they change.
+    pins: 'any',
     check: async (input, tx) => {
       const issues = collectShapeIssues(input, parts.isOwner(tx.action.actor));
 

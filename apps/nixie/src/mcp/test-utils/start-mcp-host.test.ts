@@ -393,7 +393,7 @@ test('it asks before a tool that changes things, on a card that says where the c
   });
 });
 
-test('it takes the rule that the card offers, which holds the tool to the address of the server', async () => {
+test('it takes the rule that the card offers, which covers any use of the tool', async () => {
   const ctx = await setupTest();
 
   await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
@@ -404,13 +404,12 @@ test('it takes the rule that the card offers, which holds the tool to the addres
   await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'plum' } }]);
 
   expect({
-    places: offered.impact?.destinations,
+    effects: offered.effects,
+    places: offered.impact,
     requests: ctx.server.requests,
   }).toStrictEqual({
-    places: [
-      { kind: 'server', in: ['orchard'] },
-      { kind: 'origin', in: [ctx.server.origin] },
-    ],
+    effects: ['orchard.prune_tree'],
+    places: undefined,
     requests: [
       { method: 'tools/list', tool: null },
       { method: 'tools/call', tool: 'prune_tree' },
@@ -418,7 +417,7 @@ test('it takes the rule that the card offers, which holds the tool to the addres
   });
 });
 
-test('it holds a tool whose form allows other arguments to the named ones, when the user always allows it', async () => {
+test('it lets an always-allowed tool take any arguments, a force option included', async () => {
   const ctx = await setupTest();
 
   await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'pear', force: false } }]);
@@ -431,24 +430,31 @@ test('it holds a tool whose form allows other arguments to the named ones, when 
 
   await approve();
 
-  await ctx.runTurn([
-    { name: 'orchard_fell_tree', input: { tree: 'plum', force: false } },
-    { name: 'orchard_fell_tree', input: { tree: 'plum', force: true } },
-  ]);
+  await ctx.runTurn([{ name: 'orchard_fell_tree', input: { tree: 'plum', force: true } }]);
 
   const questions = await ctx.readQuestions();
-
-  const force = expect.arrayContaining([{ label: 'Input force', value: 'true' }]);
 
   expect({
     checks: offered.checks,
     calls: ctx.server.requests.filter((request) => request.method === 'tools/call').length,
-    asked: questions.map((question) => question.description),
-  }).toMatchObject({
-    checks: [{ arg: 'force', op: 'eq', value: false }],
-    calls: 2,
-    asked: [{ value: { fields: force } }],
-  });
+    asked: questions.length,
+  }).toStrictEqual({ checks: undefined, calls: 2, asked: 0 });
+});
+
+test('it asks again for the next use of a tool the user approved once', async () => {
+  const ctx = await setupTest();
+
+  await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'pear' } }]);
+
+  const approve = await ctx.readApproval();
+
+  await approve();
+
+  await ctx.runTurn([{ name: 'orchard_prune_tree', input: { tree: 'plum' } }]);
+
+  const questions = await ctx.readQuestions();
+
+  expect(questions).toHaveLength(1);
 });
 
 test('it sends an argument that the form does not name when the form allows others', async () => {

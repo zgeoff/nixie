@@ -154,7 +154,6 @@ test.each([
   ['NIXIE_PROPOSED_RULES_APPROVALS', '5', 5],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '20', 20],
   ['NIXIE_PROPOSED_RULES_QUIET_DAYS', '40', 40],
-  ['NIXIE_MANDATES_MAX_HOURS', '48', 48],
   ['NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES', '90', 90],
   ['NIXIE_APPROVALS_DEFER_EVENING_AT', '19:30', '19:30'],
   ['NIXIE_APPROVALS_DEFER_MORNING_AT', '07:15', '07:15'],
@@ -184,7 +183,6 @@ test.each([
   ['NIXIE_TASKS_RUNNERS', '0', 'must be a whole number from 1 to 1000'],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
-  ['NIXIE_MANDATES_MAX_HOURS', '8761', 'must be a whole number of hours from 1 to 8760'],
   [
     'NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES',
     '43201',

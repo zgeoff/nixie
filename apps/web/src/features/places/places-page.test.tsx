@@ -11,7 +11,7 @@ import { buildMockListedPlace } from './test-utils/build-mock-listed-place.ts';
 function setupTest() {
   const stub = buildStubNixie({
     'places.list': { places: [], total: 0, nextAfter: null },
-    'places.mark': { placeID: 'place-9', isNew: true },
+    'places.mark': { marked: [{ placeID: 'place-9', place: 'seeds.example', isNew: true }] },
     'places.block': { placeID: 'place-9', isNew: true },
     'places.rename': null,
     'places.remove': null,
@@ -168,7 +168,7 @@ test('it adds a known place with a name, clears the form and shows the place', a
   expect(form.getByRole('textbox', { name: 'Name (optional)' })).toHaveValue('');
 
   expect(ctx.readChanges()).toStrictEqual([
-    ['places.mark', { place: 'seeds.example', name: 'Seed shop' }],
+    ['places.mark', { places: [{ place: 'seeds.example', name: 'Seed shop' }] }],
   ]);
 });
 
@@ -205,7 +205,10 @@ test.each([
 ])('it says that the list held a place already when you add it as %s', async (level, expected) => {
   const ctx = setupTest();
 
-  ctx.updateValue('places.mark', { placeID: 'place-1', isNew: false });
+  ctx.updateValue('places.mark', {
+    marked: [{ placeID: 'place-1', place: 'seeds.example', isNew: false }],
+  });
+
   ctx.updateValue('places.block', { placeID: 'place-1', isNew: false });
 
   const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
@@ -480,40 +483,6 @@ test('it shows a place whose record is damaged, and removes it', async () => {
 
   expect(controls).toStrictEqual(['Remove']);
   expect(row).toHaveTextContent('Its record is damaged. It still counts until you remove it.');
-});
-
-test('it turns every control off and says why while the assistant acts in a browser', async () => {
-  const ctx = setupTest();
-
-  ctx.updateValue('places.list', {
-    places: [
-      buildMockListedPlace({ placeID: 'place-1' }),
-      buildMockListedPlace({ placeID: 'place-2', place: 'ads.example', level: 'blocked' }),
-    ],
-    total: 2,
-    nextAfter: null,
-    isPageClosed: true,
-  });
-
-  const rendered = render(<PlacesPage />, { nixie: ctx.nixie });
-
-  const alert = await rendered.findByRole('alert');
-
-  await ctx.user.type(
-    rendered.getByRole('textbox', { name: 'Site, email address or phone number' }),
-    'pots.example',
-  );
-
-  expect(alert).toHaveTextContent(
-    "The assistant is acting in a browser, which could be showing this page. You can change places again when it's done.",
-  );
-
-  const enabled = rendered
-    .getAllByRole('button')
-    .filter((button) => !button.hasAttribute('disabled'))
-    .map((button) => button.textContent);
-
-  expect(enabled).toStrictEqual([]);
 });
 
 test('it turns every control off while the page catches up', async () => {

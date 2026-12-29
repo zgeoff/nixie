@@ -156,7 +156,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const rules = createRules({
-      maxMandateHours: 24,
       consent: buildNixieConsent(ACTORS, { canTap: false, isPresent: () => false }),
       readZone,
       grants: {

@@ -12,7 +12,6 @@ import type { PlaceEntry } from '../state/read-entries.ts';
 import type { PlaceRow, PlacesOptions, PlacesScope } from '../types.ts';
 import { pickListPage } from './pick-list-page.ts';
 import { placeFields } from './place-fields.ts';
-import { readIsPageClosed } from './read-is-page-closed.ts';
 import { toPlaceID } from './to-place-id.ts';
 
 const MOST_LISTED = 200;
@@ -74,9 +73,6 @@ const listOutput = z.object({
   // how many places match, on every page together
   total: z.int(),
   nextAfter: field.id(PLACE_SUBJECT_TYPE).nullable(),
-
-  // Only for the user's own page, while the assistant acts in a browser and every change is refused.
-  isPageClosed: z.literal(true).exactOptional(),
 });
 
 const listRefusal = z.object({ kind: z.literal('unknown-after') });
@@ -125,8 +121,6 @@ export function buildListPlaces(
         page.items.map((entry) => entry.row),
       );
 
-      const isPageClosed = await readIsPageClosed(tx, options);
-
       return done({
         places: [
           ...(input.after === undefined ? keptOwn.map((entry) => toOwnListed(entry)) : []),
@@ -134,7 +128,6 @@ export function buildListPlaces(
         ],
         total: kept.length + keptOwn.length,
         nextAfter: page.nextAfter === null ? null : toPlaceID(page.nextAfter),
-        ...(isPageClosed ? { isPageClosed } : {}),
       });
     },
   };

@@ -828,7 +828,7 @@ test('it says on an open card that its place is blocked now, and stops offering 
                 {
                   label: 'Mark harbour.example known',
                   operation: 'places.mark',
-                  input: { place: 'harbour.example', onCard: true },
+                  input: { places: [{ place: 'harbour.example' }] },
                 },
               ],
             },
@@ -912,7 +912,7 @@ test('it takes no approval of a card until it knows how the place it offers to m
                 {
                   label: 'Mark harbour.example known',
                   operation: 'places.mark',
-                  input: { place: 'harbour.example', onCard: true },
+                  input: { places: [{ place: 'harbour.example' }] },
                 },
               ],
             },

@@ -50,9 +50,6 @@ export interface StoredRule {
 
   // the log's place of the rule's last change of any kind, a restore included, for the latest-word check
   readonly changedSeq: number;
-
-  // the actor that last wrote, edited or restored it
-  readonly writerID: string;
   readonly body: RuleBody | null;
 }
 
@@ -129,7 +126,10 @@ export interface InstalledNames {
 // How an operation has its arguments, as it is installed now, for the rule offered for it.
 export interface OperationArguments {
   readonly contentArgs: readonly string[] | null;
-  readonly pins: Listing['pins'];
+  readonly pins: Readonly<Exclude<Listing['pins'], 'any'>>;
   readonly argumentNames: readonly string[];
-  readonly isBrought: boolean;
+
+  // whether the offered rule names the operation alone: a tool that another feature brought, such as a
+  // connected server's, or an operation that declares it
+  readonly isNamedAlone: boolean;
 }

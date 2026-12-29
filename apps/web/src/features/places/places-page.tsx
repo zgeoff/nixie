@@ -1,4 +1,3 @@
-import type { OutputOf } from '@heynixie/contract';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
@@ -13,7 +12,6 @@ import { sortPlaces } from './sort-places.ts';
 
 const pageSize = 200;
 const firstPage: string | null = null;
-const CLOSED_READ_MS = 10_000;
 
 // The places you know and the ones nixie must never reach, with your own ones above them.
 export function PlacesPage(): ReactNode {
@@ -30,15 +28,10 @@ export function PlacesPage(): ReactNode {
       }),
     initialPageParam: firstPage,
     getNextPageParam: (page) => page.nextAfter,
-
-    // No event of this feature says that the assistant is done in the browser.
-    refetchInterval: (query) => (isClosed(query.state.data?.pages) ? CLOSED_READ_MS : false),
   });
 
   const pages = listed.data?.pages ?? [];
   const places = sortPlaces(pages.flatMap((page) => page.places));
-  const isPageClosed = isClosed(pages);
-  const isOff = isPageClosed || isCatchingUp;
 
   return (
     <main className={pageStyles.page}>
@@ -47,13 +40,7 @@ export function PlacesPage(): ReactNode {
         nixie never reaches a place you block. Your rules decide what it may do with one you know.
         Unblocking a place asks for your passkey.
       </p>
-      {isPageClosed ? (
-        <p role="alert">
-          The assistant is acting in a browser, which could be showing this page. You can change
-          places again when it's done.
-        </p>
-      ) : null}
-      <PlaceForm isOff={isOff} shown={listed.data} />
+      <PlaceForm isOff={isCatchingUp} shown={listed.data} />
       {listed.isPending ? <p className={pageStyles.muted}>Loading the places…</p> : null}
       {listed.isError ? (
         <p role="alert">
@@ -74,7 +61,11 @@ export function PlacesPage(): ReactNode {
       ) : null}
       <ul aria-label="Places" className={pageStyles.list}>
         {places.map((place) => (
-          <PlaceRow isOff={isOff} key={place.placeID ?? `own ${place.place ?? ''}`} place={place} />
+          <PlaceRow
+            isOff={isCatchingUp}
+            key={place.placeID ?? `own ${place.place ?? ''}`}
+            place={place}
+          />
         ))}
       </ul>
       {listed.hasNextPage ? (
@@ -91,10 +82,4 @@ export function PlacesPage(): ReactNode {
       ) : null}
     </main>
   );
-}
-
-type PlacesRead = OutputOf<'places.list'>;
-
-function isClosed(pages: readonly PlacesRead[] | undefined): boolean {
-  return pages?.at(-1)?.isPageClosed === true;
 }

@@ -41,12 +41,6 @@ const invalidConditionSchema = z.object({
 export const mandateRefusalSchema = z.discriminatedUnion('code', [
   invalidConditionSchema,
   z.object({ code: z.literal('expires_past'), message: z.string(), nowMs: field.time() }),
-  z.object({
-    code: z.literal('expires_beyond_max'),
-    message: z.string(),
-    maxHours: z.number(),
-    latestAtMs: field.time(),
-  }),
   z.object({ code: z.literal('zone_unknown'), message: z.string() }),
 ]);
 

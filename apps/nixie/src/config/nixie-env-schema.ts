@@ -217,10 +217,6 @@ const wholeDays = buildSetting('must be a whole number of days from 1 to 36500',
   parseWholeNumber(value, 1, 36_500),
 );
 
-const hours = buildSetting('must be a whole number of hours from 1 to 8760', (value) =>
-  parseWholeNumber(value, 1, 8760),
-);
-
 // A card can be put off by 30 days at most.
 const laterMinutes = buildSetting('must be a whole number of minutes from 1 to 43200', (value) =>
   parseWholeNumber(value, 1, 43_200),
@@ -311,7 +307,6 @@ export const nixieEnvSchema = z.object({
   NIXIE_PROPOSED_RULES_APPROVALS: upToThousand,
   NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
   NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
-  NIXIE_MANDATES_MAX_HOURS: hours,
   NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: laterMinutes,
   NIXIE_APPROVALS_DEFER_EVENING_AT: clockTime,
   NIXIE_APPROVALS_DEFER_MORNING_AT: clockTime,

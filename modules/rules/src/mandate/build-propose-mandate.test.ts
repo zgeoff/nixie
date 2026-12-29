@@ -28,7 +28,6 @@ async function setupTest() {
   const notebook = kit.feature({ operations: { 'notebook.write': write } });
 
   const rules = createRules({
-    maxMandateHours: 24,
     grants: null,
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
@@ -361,30 +360,6 @@ test('it refuses an expiry in the past, and asks nobody', async () => {
   });
 });
 
-test('it refuses an expiry beyond the longest mandate and names the latest end', async () => {
-  const ctx = await setupTest();
-
-  const proposed = await ctx.propose({
-    title: 'Too long',
-    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    until: Date.parse('2100-01-01T00:00:00Z'),
-  });
-
-  expect(proposed).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: {
-      code: 'expires_beyond_max',
-      message:
-        'A mandate lasts at most 24 hours. Propose it again with until at or before 2031-03-04T11:00:00+11:00.',
-      maxHours: 24,
-      latestAtMs: Date.parse('2031-03-04T00:00:00Z'),
-    },
-    sentence:
-      'A mandate lasts at most 24 hours. Propose it again with until at or before 2031-03-04T11:00:00+11:00.',
-  });
-});
-
 test('it refuses a condition that fails its check, naming the rule', async () => {
   const ctx = await setupTest();
 
@@ -461,34 +436,27 @@ test('it asks again for an action the mandate covered once the mandate ends', as
   expect(written.kind).toBe('asked');
 });
 
-test('it states the longest mandate the option allows where the end is given', () => {
-  const rules = createRules({
-    maxMandateHours: 6,
-    grants: null,
-    readZone: () => Promise.resolve('Australia/Sydney'),
-    consent: {
-      you: 'owner',
-      widensAccess: 'ask',
-      widenByRule: [],
-      alwaysAsk: [],
-      neverAsk: [],
-      neverStanding: [],
-      leftOutOfOfferedRules: [],
-      tapLevels: 'none',
-      isPresent: () => false,
-      latestWordWins: true,
-      questionLimitMs: 7 * 24 * 60 * 60 * 1000,
+test('it keeps a mandate in force for weeks, past the time its card could wait', async () => {
+  const ctx = await setupTest();
+
+  await ctx.propose({
+    title: 'Notes while the move lasts',
+    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+    until: Date.parse('2031-03-20T00:00:00+00:00'),
+  });
+
+  const answered = await ctx.answer('approve');
+
+  ctx.clock.advance(16 * 24 * 60 * 60 * 1000);
+
+  const written = await ctx.writeNote();
+
+  expect(answered).toMatchObject({
+    kind: 'done',
+    value: {
+      result: { kind: 'done', value: { expiresAtMs: Date.parse('2031-03-20T00:00:00Z') } },
     },
   });
 
-  const schema = z.toJSONSchema(rules.feature.operations['rules.propose-mandate'].input);
-
-  expect(schema).toMatchObject({
-    properties: {
-      until: {
-        field: 'time',
-        description: expect.stringContaining('at most 6 hours from now'),
-      },
-    },
-  });
+  expect(written.kind).toBe('done');
 });

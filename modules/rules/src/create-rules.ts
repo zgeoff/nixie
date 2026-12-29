@@ -80,16 +80,12 @@ import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
 import { readEffects } from './tables/read-effects.ts';
 import { readNoteWriters } from './tables/read-note-writers.ts';
 import { readOperationArguments } from './tables/read-operation-arguments.ts';
-import { readWriters } from './tables/read-writers.ts';
 import type { InstalledNames, ListedRule, NoteWriter, RuleBody, UseNames } from './types.ts';
 import { buildReadLaterTimes } from './waiting/build-read-later-times.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
 
 export interface RulesOptions {
-  // the longest a mandate may last
-  readonly maxMandateHours: number;
-
   // What reads the grant a card offers rules for, or null in an app that offers none. An app says so
   // itself, because every card would otherwise answer that nothing has that ID.
   readonly grants: GrantWiring | null;
@@ -135,7 +131,6 @@ export interface RulesOptions {
 // The rules feature: each rule a versioned item with no undo, its operations, and the policy the
 // distribution hands the kernel. One per host.
 export function createRules(options: RulesOptions) {
-  const maxMandateHours = options.maxMandateHours;
   const consent = options.consent;
   const placeLists = options.placeLists ?? {};
   const readZone = options.readZone;
@@ -210,17 +205,10 @@ export function createRules(options: RulesOptions) {
       heads.map((head) => head.item),
     );
 
-    const writers = await readWriters(
-      tx,
-      heads.map((head) => head.item.id),
-    );
-
     for (const [index, head] of heads.entries()) {
       const read = reads[index];
-      const writerID = writers.get(head.item.id);
 
       invariant(read !== undefined, 'a batch holds a read for each rule it was given');
-      invariant(writerID !== undefined, 'a rule in the list was written by someone');
 
       const base = {
         item: head.item,
@@ -228,7 +216,6 @@ export function createRules(options: RulesOptions) {
         version: head.version,
         state: head.state,
         changedSeq: head.changedSeq,
-        writerID,
       };
 
       if (read.kind === 'found') {
@@ -324,7 +311,6 @@ export function createRules(options: RulesOptions) {
   const operations = {
     'rules.propose-mandate': kit.operation(
       buildProposeMandate({
-        maxHours: maxMandateHours,
         you: consent.you,
         readZone,
         readUseNames,

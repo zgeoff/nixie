@@ -1,16 +1,15 @@
 import { done } from '@heynixie/kernel';
-import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { PLACE_SUBJECT_TYPE, WIDENS_PLACES } from '../constants.ts';
 import { readRow } from '../state/read-row.ts';
 import { writeLevel } from '../state/write-level.ts';
 import { writeRemoved } from '../state/write-removed.ts';
-import type { PlacesOptions, PlacesScope } from '../types.ts';
+import type { PlacesScope } from '../types.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
 import { placeFields } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
-import { readIsPageClosed } from './read-is-page-closed.ts';
 import { readPlaceFields } from './read-place-fields.ts';
 
 const input = z.strictObject({
@@ -20,32 +19,16 @@ const input = z.strictObject({
     .describe('What becomes of the place once the block is gone.'),
 });
 
-type AskedTx = Pick<ReadTx<PlacesScope>, 'db' | 'fingerprint' | 'wired'> & {
-  readonly action: Pick<ActionOrigin, 'actor'>;
-};
-
-// Lets nixie reach a blocked place again, for you alone and with a passkey.
-export function buildLiftBlock(
-  options: PlacesOptions,
-): Operation<PlacesScope, z.output<typeof input>, null, PlaceRefusal> {
-  const readRefusal = async (tx: AskedTx, placeID: string): Promise<PlaceRefusal | null> => {
-    const isClosed = await readIsPageClosed(tx, options);
-
-    if (isClosed) {
-      return { kind: 'assistant-acting' };
-    }
-
-    const row = await readRow(tx, { placeID });
-
-    if (row === undefined) {
-      return { kind: 'missing' };
-    }
-
-    return row.level === 'blocked' ? null : { kind: 'not-blocked' };
-  };
-
+// Lets nixie reach a blocked place again. It widens access, so the assistant's lift goes on a card.
+export function buildLiftBlock(): Operation<
+  PlacesScope,
+  z.output<typeof input>,
+  null,
+  PlaceRefusal
+> {
   return {
-    description: 'Lifts a block, and then marks the place known or takes it off the list.',
+    description:
+      'Lifts a block, so nixie may reach the place again, and then marks it known or takes it off the list. Use it when {{ owner.name }} wants a blocked place back. Find its ID with places_list.',
     input,
     output: z.null(),
     refusal: placeRefusal,
@@ -78,4 +61,16 @@ export function buildLiftBlock(
       return done(null);
     },
   };
+}
+
+type AskedTx = Pick<ReadTx<PlacesScope>, 'db' | 'fingerprint'>;
+
+async function readRefusal(tx: AskedTx, placeID: string): Promise<PlaceRefusal | null> {
+  const row = await readRow(tx, { placeID });
+
+  if (row === undefined) {
+    return { kind: 'missing' };
+  }
+
+  return row.level === 'blocked' ? null : { kind: 'not-blocked' };
 }

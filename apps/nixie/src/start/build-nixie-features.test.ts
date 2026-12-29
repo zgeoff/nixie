@@ -15,7 +15,6 @@ import invariant from 'tiny-invariant';
 import { createCheckoutSite } from '../computer/test-utils/create-checkout-site.ts';
 import { startComputerJourney } from '../computer/test-utils/start-computer-journey.ts';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
-import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
@@ -73,35 +72,7 @@ async function setupTest() {
   return { startWithLocalOrigin };
 }
 
-test('it refuses a mandate the conversation proposes past 24 hours', async () => {
-  const testHost = await startAssistantTestHost();
-
-  const nixie = testHost.nixie;
-
-  const conversation = nixie.host.capability(nixie.actors.assistant, ['rules.propose-mandate'], {
-    cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-  });
-
-  const proposed = await conversation.act('rules.propose-mandate', {
-    title: 'Garden notes',
-    rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-    until: Date.parse('2100-01-01T00:00:00Z'),
-  });
-
-  expect(proposed).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: {
-      code: 'expires_beyond_max',
-      message: expect.stringContaining('at most 24 hours'),
-      maxHours: 24,
-      latestAtMs: expect.any(Number),
-    },
-    sentence: expect.stringContaining('at most 24 hours'),
-  });
-});
-
-test('it takes the longest mandate and the times a card returns from the settings of a start', async () => {
+test('it takes the times a card returns from the settings of a start', async () => {
   const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-rule-settings-'));
 
@@ -115,7 +86,6 @@ test('it takes the longest mandate and the times a card returns from the setting
     readNixieSettings({
       NIXIE_DATA_PATH: store.dataPath,
       NIXIE_ROOT_KEY_PATH: store.rootKeyPath,
-      NIXIE_MANDATES_MAX_HOURS: '2',
       NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: '90',
       NIXIE_APPROVALS_DEFER_EVENING_AT: '19:30',
     }).settings,
@@ -136,30 +106,11 @@ test('it takes the longest mandate and the times a card returns from the setting
 
   stack.defer(() => stopTestNixie(nixie));
 
-  const proposed = await nixie.host
-    .capability(nixie.actors.assistant, ['rules.propose-mandate'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-    })
-    .act('rules.propose-mandate', {
-      title: 'Garden notes',
-      rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
-      until: Date.now() + 3 * 60 * 60 * 1000,
-    });
-
   const times = await nixie.you.act('rules.read-later-times', {});
 
-  expect({ proposed, times }).toMatchObject({
-    proposed: {
-      kind: 'refused',
-      refusal: {
-        code: 'expires_beyond_max',
-        message: expect.stringContaining('at most 2 hours'),
-      },
-    },
-    times: {
-      kind: 'done',
-      value: { afterMinutes: 90, eveningAt: '19:30', morningAt: '08:00' },
-    },
+  expect(times).toMatchObject({
+    kind: 'done',
+    value: { afterMinutes: 90, eveningAt: '19:30', morningAt: '08:00' },
   });
 });
 

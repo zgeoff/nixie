@@ -9,16 +9,6 @@ test.each<[string, unknown, RegExp]>([
     /^The mandate did not start\. The end must be later than now, Mar 3, 2031, 11:00\sAM \(Australia\/Sydney\)\.$/u,
   ],
   [
-    'an end too far off',
-    {
-      code: 'expires_beyond_max',
-      message: 'Propose again.',
-      maxHours: 24,
-      latestAtMs: Date.parse('2031-03-04T00:00:00Z'),
-    },
-    /^The mandate did not start\. A mandate lasts at most 24 hours\. The latest end you can set now is Mar 4, 2031, 11:00\sAM \(Australia\/Sydney\)\.$/u,
-  ],
-  [
     'no end while the zone is unknown',
     { code: 'zone_unknown', message: 'Propose again.' },
     /^The mandate did not start\. nixie doesn't know your time zone now, so it can't tell when midnight is\. Set an end\.$/u,

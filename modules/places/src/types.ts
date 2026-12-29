@@ -37,7 +37,7 @@ export type ParsedPlace =
   | { readonly kind: 'unreadable' }
   | { readonly kind: 'public-suffix' };
 
-// Who added an entry: you, your press of Mark known on a card, or your yes to a proposal.
+// Who added an entry: you, or the assistant. card is what an earlier press of Mark known recorded.
 export type PlaceAddedBy = 'you' | 'card' | 'proposal';
 
 // One of your own places, such as an address of a mailbox you connected.
@@ -49,17 +49,14 @@ interface OwnPlace {
 }
 
 export interface PlacesOptions {
-  // Whether the actor is you, on your own page.
-  readonly isYou: (actor: Actor) => boolean;
+  // Whether the actor is the assistant.
+  readonly isAssistant: (actor: Actor) => boolean;
 
   // Your own places, read live from each feature that has some.
   readonly own: readonly WiredReadPort<[], readonly OwnPlace[]>[];
 
   // Takes every known secret out of a text. A query compares with the scrubbed text of each place.
   readonly scrubText: (text: string) => string;
-
-  // Whether the assistant acts in a browser now, which could be showing your page. Left out: never.
-  readonly readIsActing?: WiredReadPort<[], boolean>;
 
   // The kinds of place that the lists and the card's choice read as a site. ['host'] when left out.
   readonly hostKinds?: readonly string[];
