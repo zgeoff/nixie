@@ -14,15 +14,28 @@ function setupTest(plan: WebJourneyPlan) {
 test('it opens a page from the menu only once the menu has given focus back to its button', async () => {
   const ctx = await setupTest({ conversation: [] });
 
+  // The page calls this binding at its first look at whether the menu is closed while the close event
+  // waits. A view runs one evaluate at a time, so a test that polled the page would hold up openPage's
+  // own steps.
+  await ctx.view.cdp('Runtime.enable');
+  await ctx.view.cdp('Runtime.addBinding', { name: 'tellMenuAskedByTest' });
+
+  const asked = new Promise<string>((resolve) => {
+    ctx.view.addEventListener<{ name: string }>('Runtime.bindingCalled', (event) => {
+      if (event.data.name === 'tellMenuAskedByTest') {
+        resolve('waits');
+      }
+    });
+  });
+
   // Holds back the close event of the menu, which gives focus back to its button, until the test lets
-  // it go, and notes each look at whether the menu is closed while the event waits.
+  // it go.
   await ctx.view.evaluate(`(() => {
     const query = document.querySelector.bind(document);
     globalThis.heldCloseByTest = null;
-    globalThis.isMenuAskedByTest = false;
     document.querySelector = (selector) => {
       if (globalThis.heldCloseByTest !== null && selector.includes('aria-expanded')) {
-        globalThis.isMenuAskedByTest = true;
+        globalThis.tellMenuAskedByTest('');
       }
       return query(selector);
     };
@@ -36,14 +49,7 @@ test('it opens a page from the menu only once the menu has given focus back to i
   const opened = ctx.openPage('Tasks');
 
   // openPage returns while the event waits, or keeps asking whether the menu is closed.
-  const before = await Promise.race([
-    opened.then(() => 'returned'),
-    waitFor(async () => {
-      const isAsked: unknown = await ctx.view.evaluate('globalThis.isMenuAskedByTest');
-
-      expect(isAsked).toBe(true);
-    }).then(() => 'waits'),
-  ]);
+  const before = await Promise.race([opened.then(() => 'returned'), asked]);
 
   await ctx.view.evaluate(`globalThis.heldCloseByTest?.dispatchEvent(new Event('close'))`);
 
