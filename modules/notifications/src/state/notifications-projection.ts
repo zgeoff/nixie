@@ -163,23 +163,63 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
         .execute();
 
       if (pushed.clear.toldCount !== null) {
-        const covers = await readDeliveredCovers(db, subjectID, pushed.clear);
-
         await db
           .updateTable('notifications_notices')
-          .set({
-            told_count: pushed.clear.toldCount,
-            ...(covers === null ? {} : { covers }),
-          })
+          .set({ told_count: pushed.clear.toldCount })
           .where('notice_id', '=', subjectID)
           .execute();
+      }
+
+      if (pushed.clear.outcome === 'sent' || pushed.clear.outcome === 'failed') {
+        await writeDeliveredCovers(db, subjectID, pushed.clear);
       }
     })
     .exhaustive();
 }
 
 async function removeBrowser(db: Db, browserID: string): Promise<void> {
+  const latest = await buildSettledCounts(db, browserID).limit(1).executeTakeFirst();
+
+  if (latest !== undefined) {
+    await removeDeliveredCovers(db, latest, browserID);
+  }
+
   await db.deleteFrom('notifications_browsers').where('browser_id', '=', browserID).execute();
+}
+
+function buildSettledCounts(db: Db, browserID: string) {
+  return db
+    .selectFrom('notifications_pushes as push')
+    .innerJoin('notifications_notices as notice', 'notice.notice_id', 'push.notice_id')
+    .innerJoin('notifications_browsers as browser', 'browser.browser_id', 'push.browser_id')
+    .select(['notice.notice_id', 'notice.covers'])
+    .where('push.browser_id', '=', browserID)
+    .where('push.state', 'in', ['sent', 'failed'])
+    .where('notice.kind', '=', 'count')
+    .orderBy('push.notice_seq', 'desc');
+}
+
+interface CoveredNotice {
+  readonly notice_id: string;
+  readonly covers: string;
+}
+
+async function removeDeliveredCovers(
+  db: Db,
+  notice: CoveredNotice,
+  browserID: string,
+): Promise<void> {
+  const covers = parseCovers(notice.covers);
+
+  if (covers.delivered[browserID] !== undefined) {
+    const { [browserID]: _, ...delivered } = covers.delivered;
+
+    await db
+      .updateTable('notifications_notices')
+      .set({ covers: JSON.stringify({ ...covers, delivered }) })
+      .where('notice_id', '=', notice.notice_id)
+      .execute();
+  }
 }
 
 async function insertPushes(
@@ -202,25 +242,33 @@ async function insertPushes(
   }
 }
 
-async function readDeliveredCovers(
+async function writeDeliveredCovers(
   db: Db,
   noticeID: string,
   pushed: Extract<NotificationClear, { kind: 'notifications.pushed' }>['clear'],
-): Promise<string | null> {
-  if (pushed.covers === undefined) {
-    return null;
+): Promise<void> {
+  const [latest, previous] = await buildSettledCounts(db, pushed.browserID).limit(2).execute();
+
+  if (latest?.notice_id !== noticeID) {
+    return;
   }
 
-  const notice = await db
-    .selectFrom('notifications_notices')
-    .select('covers')
-    .where('notice_id', '=', noticeID)
-    .executeTakeFirstOrThrow();
+  if (previous !== undefined) {
+    await removeDeliveredCovers(db, previous, pushed.browserID);
+  }
 
-  const covers = parseCovers(notice.covers);
+  if (pushed.covers !== undefined) {
+    const covers = parseCovers(latest.covers);
 
-  return JSON.stringify({
-    ...covers,
-    delivered: { ...covers.delivered, [pushed.browserID]: pushed.covers },
-  });
+    await db
+      .updateTable('notifications_notices')
+      .set({
+        covers: JSON.stringify({
+          ...covers,
+          delivered: { ...covers.delivered, [pushed.browserID]: pushed.covers },
+        }),
+      })
+      .where('notice_id', '=', noticeID)
+      .execute();
+  }
 }

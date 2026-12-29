@@ -187,18 +187,15 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
   // Counted without this notice, which another browser may have got already.
   const toldBefore = await readToldCount(tx, parts.notice.seq);
 
-  const isCountTold = toldBefore > 0;
+  const prior = isLoud ? undefined : await readEarlierCoverage(tx, parts);
+  const isCountTold = toldBefore > 0 || (prior !== undefined && prior.length > 0);
 
   if (count === 0 && (isLoud || (!isCountTold && (parts.notice.told_count ?? 0) === 0))) {
     return { kind: 'nothing' };
   }
 
-  if (!isLoud) {
-    const alreadyDelivered = await probeAlreadyDelivered(tx, parts, items);
-
-    if (alreadyDelivered) {
-      return { kind: 'nothing' };
-    }
+  if (prior?.length === count && markItems(items, prior).every((item) => !item.isNew)) {
+    return { kind: 'nothing' };
   }
 
   const hold = await readHoldFacts(tx, parts.options);
@@ -241,11 +238,10 @@ async function readItems(
   }
 }
 
-async function probeAlreadyDelivered(
+async function readEarlierCoverage(
   tx: ReadTx<NotificationsScope>,
   parts: CountParts,
-  items: readonly WaitingItem[],
-): Promise<boolean> {
+): Promise<readonly CoveredItem[] | undefined> {
   const prior = await tx.db
     .selectFrom('notifications_pushes as push')
     .innerJoin('notifications_notices as notice', 'notice.notice_id', 'push.notice_id')
@@ -255,12 +251,12 @@ async function probeAlreadyDelivered(
     .where('push.state', 'in', ['sent', 'failed'])
     .where('notice.kind', '=', 'count')
     .orderBy('push.notice_seq', 'desc')
+    .limit(1)
     .executeTakeFirst();
 
-  const covers =
-    prior === undefined ? undefined : parseCovers(prior.covers).delivered[parts.browser.browser_id];
-
-  return covers?.length === items.length && markItems(items, covers).every((item) => !item.isNew);
+  return prior === undefined
+    ? undefined
+    : parseCovers(prior.covers).delivered[parts.browser.browser_id];
 }
 
 function pickToldCovers(

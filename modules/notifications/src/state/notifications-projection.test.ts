@@ -98,6 +98,20 @@ test('it builds the same rows live and after a rebuild, without the browser that
     14,
   );
 
+  await store.append(
+    {
+      kind: 'notifications.pushed',
+      subject: notice,
+      clear: {
+        browserID: 'desk',
+        outcome: 'sent',
+        toldCount: 2,
+        covers: [{ type: 'garden.bed', id: 'fern', sinceMs: 11, isNew: true }],
+      },
+    },
+    14,
+  );
+
   await store.append({ kind: 'notifications.held', subject: notice, clear: { sinceMs: 14 } }, 14);
 
   await store.append(
@@ -110,7 +124,7 @@ test('it builds the same rows live and after a rebuild, without the browser that
   const rows = [
     {
       delivery: {
-        pushes: [{ state: 'asked' }, { state: 'sent' }],
+        pushes: [{ state: 'sent' }, { state: 'sent' }],
         isAlertHeld: true,
       } satisfies Awaited<ReturnType<typeof readDeliveryState>>,
       browsers: [{ browser_id: 'phone', session_id: 'ses-1', registrations: 2 }],
@@ -126,7 +140,7 @@ test('it builds the same rows live and after a rebuild, without the browser that
         },
       ],
       pushes: [
-        { browser_id: 'desk', state: 'asked' },
+        { browser_id: 'desk', state: 'sent' },
         { browser_id: 'phone', state: 'sent' },
       ],
     },
@@ -137,12 +151,31 @@ test('it builds the same rows live and after a rebuild, without the browser that
   expect(built).toStrictEqual({ live: rows, rebuilt: rows });
 });
 
-test('it rebuilds late coverage for the browser that received it', async () => {
+test('it rebuilds late coverage until each browser has a later sent or failed count', async () => {
   const store = await setupTest();
 
   const notice = { type: 'notifications.notice', id: 'n1' };
+  const replacement = { type: 'notifications.notice', id: 'n2' };
   const planned = [{ type: 'garden.bed', id: 'roses', sinceMs: 1, isNew: true }];
   const delivered = [{ type: 'garden.bed', id: 'fern', sinceMs: 5, isNew: true }];
+
+  await store.append(
+    {
+      kind: 'notifications.turned-on',
+      subject: { type: 'notifications.browser', id: 'phone' },
+      clear: { sessionID: 'ses-1' },
+    },
+    8,
+  );
+
+  await store.append(
+    {
+      kind: 'notifications.turned-on',
+      subject: { type: 'notifications.browser', id: 'desk' },
+      clear: { sessionID: 'ses-2' },
+    },
+    9,
+  );
 
   await store.append(
     {
@@ -163,7 +196,7 @@ test('it rebuilds late coverage for the browser that received it', async () => {
     {
       kind: 'notifications.pushed',
       subject: notice,
-      clear: { browserID: 'phone', outcome: 'sent', toldCount: 1 },
+      clear: { browserID: 'phone', outcome: 'sent', toldCount: 1, covers: delivered },
     },
     11,
   );
@@ -177,15 +210,51 @@ test('it rebuilds late coverage for the browser that received it', async () => {
     12,
   );
 
+  await store.append(
+    {
+      kind: 'notifications.decided',
+      subject: replacement,
+      clear: {
+        level: 'silent',
+        isUrgent: false,
+        count: 1,
+        covers: planned,
+        browserIDs: ['desk', 'phone'],
+      },
+    },
+    13,
+  );
+
+  await store.append(
+    {
+      kind: 'notifications.pushed',
+      subject: replacement,
+      clear: { browserID: 'desk', outcome: 'nothing', toldCount: null },
+    },
+    14,
+  );
+
+  await store.append(
+    {
+      kind: 'notifications.pushed',
+      subject: replacement,
+      clear: { browserID: 'phone', outcome: 'failed', toldCount: null },
+    },
+    15,
+  );
+
   const built = await store.readLiveAndRebuilt();
 
   const rows = [
     {
       delivery: {
-        pushes: [{ state: 'sent' }, { state: 'sent' }],
+        pushes: [{ state: 'sent' }, { state: 'sent' }, { state: 'nothing' }, { state: 'failed' }],
         isAlertHeld: false,
       } satisfies Awaited<ReturnType<typeof readDeliveryState>>,
-      browsers: [],
+      browsers: [
+        { browser_id: 'desk', session_id: 'ses-2', registrations: 1 },
+        { browser_id: 'phone', session_id: 'ses-1', registrations: 1 },
+      ],
       notices: [
         {
           notice_id: 'n1',
@@ -193,10 +262,18 @@ test('it rebuilds late coverage for the browser that received it', async () => {
           is_alert_held: null,
           covers: { planned, delivered: { desk: delivered } },
         },
+        {
+          notice_id: 'n2',
+          told_count: null,
+          is_alert_held: null,
+          covers: { planned, delivered: {} },
+        },
       ],
       pushes: [
         { browser_id: 'desk', state: 'sent' },
+        { browser_id: 'desk', state: 'nothing' },
         { browser_id: 'phone', state: 'sent' },
+        { browser_id: 'phone', state: 'failed' },
       ],
     },
   ];

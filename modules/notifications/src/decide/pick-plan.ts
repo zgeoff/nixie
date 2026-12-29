@@ -10,6 +10,7 @@ export interface PlanFacts extends HoldFacts, NoticeState {
 
   // The last count that a browser got, or 0 when none got one.
   readonly toldCount: number;
+  readonly delivered: readonly (readonly CoveredItem[])[];
 
   // When a round first found something due, or null when none has since the last notice.
   readonly firstDueAtMs: number | null;
@@ -63,7 +64,7 @@ export function pickPlan(facts: PlanFacts): Plan {
   const heldUntilMs = pickHoldUntilMs(facts, {
     level,
     isUrgent,
-    isCountTold: facts.toldCount > 0,
+    isCountTold: facts.toldCount > 0 || facts.delivered.some((covers) => covers.length > 0),
   });
 
   if (heldUntilMs !== null) {
@@ -100,18 +101,20 @@ function pickNew(
 // carried into a notice due only to that text change.
 function isSilentDue(facts: PlanFacts): boolean {
   const hasNew = pickNew(facts.items, facts.covered).length > 0;
+  const waiting = markItems(facts.items, []);
+
+  if (facts.delivered.some((covers) => pickOthers(covers, waiting).length > 0)) {
+    return true;
+  }
 
   if (facts.items.length === facts.toldCount) {
     return hasNew && !facts.isAlertPending;
   }
 
-  return hasNew || (facts.toldCount > 0 && (facts.isMissed || hasItemGone(facts)));
-}
-
-function hasItemGone(facts: PlanFacts): boolean {
-  const waiting = markItems(facts.items, []);
-
-  return pickOthers(facts.covered, waiting).length > 0;
+  return (
+    hasNew ||
+    (facts.toldCount > 0 && (facts.isMissed || pickOthers(facts.covered, waiting).length > 0))
+  );
 }
 
 function pickOthers(

@@ -1051,6 +1051,55 @@ test('it still alerts for a card whose alert waits for a busy push service when 
   ]);
 });
 
+test('it clears a late waiting line after a busy push service accepts the alert retry', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser(OTHER_PUSH_ORIGIN);
+
+  await ctx.turnOn('phone', phone);
+  await ctx.turnOn('desk', desk);
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  ctx.answers.set(
+    OTHER_PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '65' } }),
+  );
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.clear();
+
+  ctx.world.beds.push({
+    subject: { type: 'garden.bed', id: 'fern' },
+    sinceMs: ctx.now(),
+    level: 'silent',
+    text: 'fern',
+  });
+
+  await ctx.pass(61);
+
+  const retry = ctx.listReceived(phone).at(-1);
+
+  await ctx.removeBed('fern');
+  await ctx.pass(5);
+
+  const deskRetry = ctx.listReceived(desk).at(-1);
+
+  await ctx.pass(120);
+
+  expect({ retry, deskRetry, phone: ctx.listReceived(phone).slice(2) }).toStrictEqual({
+    retry: { text: 'roses\nfern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    deskRetry: { text: 'roses', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    phone: [{ text: 'roses', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false }],
+  });
+});
+
 test('it sends a same-count silent replacement once when an alert retries after a busy push service', async () => {
   const ctx = await setupTest();
 
