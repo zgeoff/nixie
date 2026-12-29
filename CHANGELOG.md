@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.199.0](https://github.com/zgeoff/nixie/compare/v0.198.0...v0.199.0) (2026-12-29)
+
+
+### Features
+
+* **web:** offer device permissions on first open ([#2934](https://github.com/zgeoff/nixie/issues/2934)) ([85cbef4](https://github.com/zgeoff/nixie/commit/85cbef4a35615a7cc683627100d99bdd07b273e1))
+
 ## [0.198.0](https://github.com/zgeoff/nixie/compare/v0.197.0...v0.198.0) (2026-12-29)
 
 
