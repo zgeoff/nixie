@@ -4,7 +4,7 @@ export type Hop =
   | { readonly kind: 'hop'; readonly url: string }
   | { readonly kind: 'refused'; readonly reason: string };
 
-// Where a redirect leads, when nixie may follow it: only on the same site over https, to an address
+// Where a redirect leads, when nixie may follow it: only on the same origin, to an address
 // that holds no secret. The address it gives is the one that was checked.
 export function parseHop(
   from: string,
@@ -19,7 +19,7 @@ export function parseHop(
 
   const hasSignIn = next.username !== '' || next.password !== '';
 
-  if (next.protocol !== 'https:' || next.origin !== new URL(from).origin || hasSignIn) {
+  if (next.origin !== new URL(from).origin || hasSignIn) {
     return { kind: 'refused', reason: 'the site sent nixie on to another site' };
   }
 

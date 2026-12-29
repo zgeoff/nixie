@@ -2,14 +2,12 @@ import { done, field, invalid, refuse } from '@heynixie/kernel';
 import type { ActionOrigin } from '@heynixie/kernel';
 import { TAP_LIMITS, buildEventProblems } from '@heynixie/screen-page';
 import { z } from 'zod';
-import { CHANGE_IMPACT, INSTANCE_TYPE, SCREEN_KINDS, SCREEN_TYPE, WAKES } from '../constants.ts';
+import { CHANGE_IMPACT, INSTANCE_TYPE, SCREEN_KINDS, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
-import { wokeTimes } from '../events/constants.ts';
 import { refusals } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readOwnScreen } from '../operations/read-own-screen.ts';
 import { readScreenName } from '../operations/read-screen-name.ts';
-import type { ScreenRow } from '../state/read-screen-row.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { ScreensParts, ScreensWrite } from '../types.ts';
 import { readRevision } from '../widgets/read-revision.ts';
@@ -80,7 +78,7 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
         return refuse({ kind: 'too-many' });
       }
 
-      const hasWoken = given.wantsWake && hasWakeLeft(row, tx.nowMs);
+      const hasWoken = given.wantsWake;
       const data = formatData(given.data);
       const instance = { type: INSTANCE_TYPE, id: page.instance.instanceID } as const;
 
@@ -124,13 +122,6 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
 
 function formatData(data: z.infer<typeof input>['data']): string | null {
   return data === undefined ? null : JSON.stringify(data);
-}
-
-// Counted from the stored taps, so a restart gives a page no more.
-function hasWakeLeft(row: Pick<ScreenRow, 'woke_at_ms'>, nowMs: number): boolean {
-  const woke = wokeTimes.parse(JSON.parse(row.woke_at_ms));
-
-  return woke.filter((atMs) => nowMs - atMs < WAKES.withinMs).length < WAKES.count;
 }
 
 type Origin = Pick<ActionOrigin, 'actor' | 'cause'> & { readonly id: string };

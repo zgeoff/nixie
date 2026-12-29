@@ -24,7 +24,6 @@ export const noteRefusals = {
   }),
   tooLong: z.strictObject({ kind: z.literal('too-long'), maxChars: z.int() }),
   retired: z.strictObject({ kind: z.literal('retired') }),
-  full: z.strictObject({ kind: z.literal('full'), maxNotes: z.int() }),
   noVersion: z.strictObject({ kind: z.literal('no-version'), version }),
   noTextMatch: z.strictObject({ kind: z.literal('no-match'), parts: z.int() }),
   noPart: z.strictObject({ kind: z.literal('no-part'), parts: z.int() }),

@@ -86,7 +86,7 @@ test('it builds the same screen, regions and saved layouts live and after a rebu
         is_on: 1,
         is_online: 0,
         online_changed_at_ms: 8000,
-        woke_at_ms: '[7000]',
+        woke_at_ms: '[]',
       }),
     ],
     regions: [
@@ -98,6 +98,60 @@ test('it builds the same screen, regions and saved layouts live and after a rebu
 
   expect(rows).toStrictEqual({ live: [built], rebuilt: [built] });
   expect(rows.rebuilt).toStrictEqual(rows.live);
+});
+
+test('it starts a waiting placement on the first connection and keeps its end on rebuild', async () => {
+  const ctx = await setupTest();
+
+  const connection = { sessionID: 'ses-1', isWall: false };
+
+  await ctx.appendScreen(SCREEN_KINDS.connected, connection, 1000);
+
+  await ctx.appendScreen(
+    SCREEN_KINDS.layoutSet,
+    { regions: [{ regionID: 'left', isKept: false }] },
+    2000,
+  );
+
+  await ctx.appendScreen(SCREEN_KINDS.disconnected, {}, 3000);
+
+  const placement = await ctx.appendScreen(
+    SCREEN_KINDS.placed,
+    {
+      regionID: 'left',
+      shownID: 'shown-1',
+      instanceID: 'jetty',
+      revision: 1,
+      endsAtMs: null,
+      waitsMs: 60_000,
+      atEnd: 'blank',
+      actionID: 'act-1',
+    },
+    4000,
+  );
+
+  await ctx.appendScreen(SCREEN_KINDS.connected, connection, 70_000);
+  await ctx.appendScreen(SCREEN_KINDS.connected, connection, 80_000);
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  const region = {
+    screen_id: 'hall',
+    region_id: 'left',
+    contents: JSON.stringify([
+      {
+        shownID: 'shown-1',
+        instanceID: 'jetty',
+        endsAtMs: 130_000,
+        actionID: 'act-1',
+        seq: placement.seq,
+      },
+    ]),
+  };
+
+  const built = [expect.objectContaining({ regions: [region] })];
+
+  expect(rows).toStrictEqual({ live: built, rebuilt: built });
 });
 
 test('it keeps the switch and the end of a forgotten show, live and after a rebuild', async () => {

@@ -82,7 +82,7 @@ test('it names the regions there are when it refuses another one', async () => {
   });
 });
 
-test('it refuses a screen that is offline', async () => {
+test('it shows a placement after an offline screen reconnects', async () => {
   const ctx = await setupTest();
   const tides = await ctx.addWidget();
 
@@ -90,12 +90,53 @@ test('it refuses a screen that is offline', async () => {
   ctx.advance(61_000);
 
   const result = await ctx.place({ instanceID: tides.instanceID });
+  const back = await ctx.openTab('ses-desk');
+  const scene = await back.waitForScene((one) => (one.layout?.regions[0]?.page ?? null) !== null);
 
-  expect(result).toMatchObject({
-    kind: 'refused',
-    refusal: { kind: 'offline' },
-  });
+  expect([result, listPageNames(scene)]).toMatchObject([
+    { kind: 'done', value: null },
+    ['Tides one', null],
+  ]);
 });
+
+test.each([
+  ['after a long absence', 61_000, 10 * 60_000],
+  ['before the offline notice', 0, 15_000],
+  ['after the full duration passes offline', 0, 10 * 60_000],
+])(
+  'it starts a timed placement when the screen reconnects %s',
+  async (_name, awayMs, untilBackMs) => {
+    const ctx = await setupTest();
+    const tide = await ctx.addWidget();
+
+    ctx.tab.close();
+    ctx.advance(awayMs);
+
+    await ctx.place({ instanceID: tide.instanceID, minutes: 2 });
+
+    ctx.advance(untilBackMs);
+
+    const back = await ctx.openTab('ses-desk');
+
+    const during = await back.waitForScene(
+      (one) => (one.layout?.regions[0]?.page ?? null) !== null,
+    );
+
+    ctx.advance(2 * 60_000 - 1);
+
+    const beforeEnd = await back.waitForScene();
+
+    ctx.advance(1);
+
+    const after = await back.waitForScene((one) => one.layout?.regions[0]?.page === null);
+
+    expect([listPageNames(during), listPageNames(beforeEnd), listPageNames(after)]).toStrictEqual([
+      ['Tides one', null],
+      ['Tides one', null],
+      [null, null],
+    ]);
+  },
+);
 
 test('it refuses an instance that was retired', async () => {
   const ctx = await setupTest();
@@ -109,6 +150,30 @@ test('it refuses an instance that was retired', async () => {
     kind: 'refused',
     refusal: { kind: 'retired' },
   });
+});
+
+test('it starts a timed placement made just before the tab attaches', async () => {
+  const ctx = await setupTest();
+  const tide = await ctx.addWidget();
+
+  ctx.tab.close();
+
+  const back = await ctx.openTab('ses-desk', () =>
+    ctx.place({ instanceID: tide.instanceID, minutes: 2 }),
+  );
+
+  const first = await back.waitForScene(
+    (scene) => (scene.layout?.regions[0]?.page ?? null) !== null,
+  );
+
+  ctx.advance(120_001);
+
+  const last = await back.waitForScene((scene) => scene.layout?.regions[0]?.page === null);
+
+  expect([listPageNames(first), listPageNames(last)]).toStrictEqual([
+    ['Tides one', null],
+    [null, null],
+  ]);
 });
 
 test('it keeps what a region shows when a new layout has a region of that name', async () => {
@@ -135,19 +200,22 @@ test('it keeps what a region shows when a new layout has a region of that name',
   ]);
 });
 
-test('it refuses a page whose site is no longer one on the internet before the rules see the call', async () => {
+test('it names the private range in the rules for placing a widget', async () => {
   const ctx = await setupTest();
 
   const tides = await ctx.addWidget({
-    manifest: { sources: [{ url: 'https://tides.example/a' }] },
+    manifest: { sources: [{ url: 'http://sensor.example/status', within: '192.168.4.0/24' }] },
   });
-
-  ctx.privateSites.add('https://tides.example');
 
   const result = await ctx.place({ instanceID: tides.instanceID });
 
-  expect([result, ctx.judged.filter((call) => call.operation === 'screens.place')]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'private-site', site: 'https://tides.example' } },
-    [],
-  ]);
+  expect([result, ctx.judged.findLast((call) => call.operation === 'screens.place')]).toMatchObject(
+    [
+      { kind: 'done', value: null },
+      {
+        operation: 'screens.place',
+        contacts: [{ origin: 'http://sensor.example', within: '192.168.4.0/24' }],
+      },
+    ],
+  );
 });

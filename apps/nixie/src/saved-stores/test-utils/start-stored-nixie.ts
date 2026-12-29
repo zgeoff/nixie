@@ -333,7 +333,11 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     },
     followScreen: (sessionID, screenID) =>
       followStoryScreen(
-        nixie.built.screens.serve({ read: host.readPorts, clock: plan.clock }).view,
+        nixie.built.screens.serve({
+          read: host.readPorts,
+          write: host.writePorts,
+          clock: plan.clock,
+        }).view,
         sessionID,
         screenID,
       ),

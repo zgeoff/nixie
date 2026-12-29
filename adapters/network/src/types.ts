@@ -15,6 +15,6 @@ export interface Trust {
 
 // The one way out of nixie. Every request and socket shows the pass of the work it is for.
 export interface Network extends PassNetwork {
-  // The secrets layer sends a secret over plain http only to these, or to a single private address.
+  // The secrets layer sends a secret over plain http only to these or to a named private network.
   readonly localOrigins: ReadonlySet<string>;
 }

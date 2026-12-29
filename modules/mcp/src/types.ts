@@ -1,5 +1,5 @@
 import type { ActionID, FeatureNetwork, JsonObject, SealedSecret } from '@heynixie/kernel';
-import type { SignInHandle } from '@heynixie/secrets';
+import type { SecretHandle, SignInHandle } from '@heynixie/secrets';
 import type { z } from 'zod';
 import type { toolOverridesSchema } from './corrections/tool-overrides-schema.ts';
 import type { callAskSchema } from './schema/call-ask-schema.ts';
@@ -90,7 +90,7 @@ export interface ConnectedServer {
 
   // The place in the log of the event that put it at that address.
   readonly addressSeq: number;
-  readonly access: SignInAccess;
+  readonly access: SignInAccess & { readonly keyRef?: string };
 
   // The latest action of yours that let nixie go to the address, or null for a server that an import
   // brought and that you have not signed in to.
@@ -114,9 +114,15 @@ export type CallAsk = z.output<typeof callAskSchema>;
 
 export type SignIns = Pick<SignInHandle, 'begin' | 'remove' | 'seal'>;
 
+export interface ServerSecrets {
+  readonly keys: Pick<SecretHandle, 'put' | 'remove' | 'seal'>;
+  readonly signIns: SignIns;
+}
+
 // One server, over the network of the work that asks.
 export interface ServerLine {
   readonly url: string;
   readonly network: FeatureNetwork;
   readonly secret: SealedSecret;
+  readonly usesKey?: boolean;
 }

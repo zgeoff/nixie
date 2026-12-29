@@ -36,7 +36,6 @@ const refusalSchema = z.discriminatedUnion('kind', [
   refusals.missing,
   refusals.retired,
   refusals.hasSecret,
-  refusals.privateSite,
   refusals.badWidget,
   refusals.inputsDoNotFit,
 ]);

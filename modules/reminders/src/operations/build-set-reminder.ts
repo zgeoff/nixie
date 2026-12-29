@@ -38,7 +38,6 @@ export function buildSetReminder(
       findWhenIssue(input.when, {
         nowMs: tx.nowMs,
         zone: await ports.readZone(tx.wired),
-        minGapMinutes: ports.minGapMinutes,
       }) ?? undefined,
     impact: () => CHANGES_REMINDER,
     describe: async (input, tx) => {

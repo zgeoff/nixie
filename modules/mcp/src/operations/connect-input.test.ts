@@ -34,7 +34,25 @@ test('it leaves out a description and a range that hold nothing', () => {
 });
 
 test.each([
+  ['http://192.168.4.12:8100/mcp', undefined, '192.168.4.12/32'],
+  ['http://orchard.example/mcp', '192.168.4.12/24', '192.168.4.0/24'],
+])('it connects %s using a key in the private network %p', (url, within, expected) => {
+  expect(
+    connectInput.parse({ server: 'orchard', url, within, key: 'orchard-token' }),
+  ).toStrictEqual({
+    server: 'orchard',
+    url,
+    within: expected,
+    key: 'orchard-token',
+  });
+});
+
+test.each([
   ['no way to sign in', { signIn: undefined }, 'signIn'],
+  ['both a key and sign-in details', { key: 'orchard-token' }, 'signIn'],
+  ['plain http with no network', { url: 'http://orchard.example/mcp' }, 'url'],
+  ['plain http at a public IP address', { url: 'http://8.8.8.8/mcp' }, 'url'],
+  ['plain http at a loopback address without a range', { url: 'http://127.0.0.1/mcp' }, 'url'],
   ['a description of two lines', { about: 'one\ntwo' }, 'about'],
   ['a description that is too long', { about: 'x'.repeat(201) }, 'about'],
   ['a range of this machine', { within: '127.0.0.0/8' }, 'within'],

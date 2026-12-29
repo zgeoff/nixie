@@ -17,12 +17,17 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - bar: every other page shows the call's state, "Mute", "Hang up" and "Back to the call".
 - ring: the assistant rings, a notification comes, and its link opens a page with "Answer" and
   "Decline".
-- refused ring: no browser has notices on, "Do not disturb" is on, or it is a quiet hour.
+- quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
+- refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
+  is in progress, or the speech key is missing.
+- opening: nixie sends pinned memories in the speech model's instructions and recent chat as
+  background.
 - brief: the conversation passes words to the call that goes on.
 - tools: the assistant can search the shared tool catalogue on a call. A card it raises waits on
   `/approvals`, and pops up on every other page of each open browser.
-- comes back: the call says "Reconnecting" while nixie or the speech service is away, then goes on.
-  The new speech session is told what was said, what each tool gave back and what became of a card.
+- reconnect: the call shows "Reconnecting" while nixie or the speech service is unavailable. When
+  the call resumes, nixie sends the pinned memories and recent chat again, along with the call so
+  far.
 - forget: forget a spoken line during the call. You can keep speaking in the same session.
 - refused by a rule: a rule that denies the speech service ends the call within a minute.
 - locked: a browser that locks by itself keeps "Mute" and "Hang up" on its cover. "Lock now" asks
@@ -91,6 +96,10 @@ bun verify action script-reply --call-brief 'The gate is at the back.' --text 'I
 bun verify speech sessions
 ```
 
+Save and pin a fact as the [memory map](feature-memory.md) describes. Send a chat message about
+something else. Start a call and run `bun verify speech sessions` before calling any tools. Look for
+the pinned fact in the instructions and the chat in the background.
+
 To see the call come back, take the speech service away for a few seconds. Then restart nixie with
 `advance-clock --off`:
 
@@ -100,8 +109,9 @@ bun verify action speech-service --state on
 bun verify action advance-clock --minutes 1 --off
 ```
 
-To check what a new speech session was told, run `bun verify speech sessions` again. Read the call
-so far in the first `told` entry of the last session.
+After the call reconnects, run `bun verify speech sessions` again. Read the latest session's
+instructions. In its background, check that recent chat comes before the lines and tool results from
+the call.
 
 To end a call by a rule, write one that refuses `calls.*` at the place
 `origin https://api.grok.com`, as the [rules map](feature-rules.md) says. Open `/rules/new` through
@@ -126,6 +136,12 @@ bun verify db query "select call_id, state, ended_by from calls_calls order by o
 
 To miss a ring, run `bun verify action advance-clock --minutes 1`. The page at its link then shows
 "The call went unanswered." To have a ring refused, tick "Do not disturb" on `/calls` first.
+
+Set quiet hours to cover the current time as the [notifications map](feature-notifications.md)
+describes. Request a ring four times as above. Open each ring's link and decline the call before
+requesting the next one. Check the quiet-hours flag in `bun verify model input` and find the
+delivered ring in the app stream described in the notifications map. Then turn on "Do not disturb"
+and check the refusal in the next model input.
 
 ## Gotchas
 

@@ -50,6 +50,7 @@ export function buildPageDataWorker(kit: ScreensKit, parts: ScreensParts) {
 
       return schedules.round.map((target) => ({
         origin: new URL(target.url).origin,
+        ...(target.within === undefined ? {} : { within: target.within }),
         coveredBy: toTagged<ActionID>(target.coveredBy),
       }));
     },
@@ -93,18 +94,23 @@ function buildKey(target: PageSourceTarget): string {
   return JSON.stringify([target.shownID, target.url, target.coveredBy]);
 }
 
-// A round reaches each site on the word of one action. So of two pages of one site that different
-// actions put there, the second waits for the next round.
 function pickRound(due: readonly PageSourceTarget[]): readonly PageSourceTarget[] {
-  const coveredBy = new Map<string, string>();
+  const firstBySite = new Map<string, PageSourceTarget>();
 
-  for (const target of due) {
+  return due.filter((target) => {
     const site = new URL(target.url).origin;
 
-    coveredBy.set(site, coveredBy.get(site) ?? target.coveredBy);
-  }
+    const first = firstBySite.get(site);
 
-  return due.filter((target) => coveredBy.get(new URL(target.url).origin) === target.coveredBy);
+    if (first === undefined) {
+      firstBySite.set(site, target);
+
+      return true;
+    }
+
+    // Each fetch uses the round's network pass, which allows all the ranges it opens for this origin.
+    return first.coveredBy === target.coveredBy && first.within === target.within;
+  });
 }
 
 function isDue(schedules: Schedules, target: PageSourceTarget, nowMs: number): boolean {

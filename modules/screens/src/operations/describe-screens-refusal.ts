@@ -6,7 +6,6 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
   return match(refusal)
     .with({ kind: 'no-screen' }, () => 'There is no such screen. Pick one from the list.')
     .with({ kind: 'screen-off' }, () => 'The screen is off. Switch it on first.')
-    .with({ kind: 'offline' }, () => 'The screen is offline. Try again once it is back.')
     .with(
       { kind: 'images-off' },
       () => 'This nixie keeps no images. Draw the preview without save.',
@@ -26,11 +25,6 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     .with(
       { kind: 'has-secret' },
       (it) => `An address at ${it.site} holds a secret, so no page may fetch it.`,
-    )
-    .with(
-      { kind: 'private-site' },
-      (it) =>
-        `A page can't fetch from ${it.site}, because it may read only sites on the internet. Take the source out of the manifest.`,
     )
     .with(
       { kind: 'stale' },

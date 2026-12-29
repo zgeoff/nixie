@@ -255,22 +255,23 @@ test('it keeps each instance its own inputs, and tells an open page of a change'
   });
 });
 
-test('it refuses a page that fetches from no site on the internet before the rules see the call', async () => {
+test('it names the inferred private range in the rules for publishing a widget', async () => {
   const ctx = await setupTest();
 
-  ctx.privateSites.add('https://192.168.1.7');
-
   const widgetID = await ctx.addDraft({
-    manifest: { sources: [{ url: 'https://192.168.1.7/status' }] },
+    manifest: { sources: [{ url: 'http://192.168.4.7/status' }] },
   });
 
   const result = await ctx.publish(widgetID, 1);
 
   expect([
     result,
-    ctx.judged.filter((call) => call.operation === 'screens.publish-widget'),
+    ctx.judged.findLast((call) => call.operation === 'screens.publish-widget'),
   ]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'private-site', site: 'https://192.168.1.7' } },
-    [],
+    { kind: 'done' },
+    {
+      operation: 'screens.publish-widget',
+      contacts: [{ origin: 'http://192.168.4.7', within: '192.168.4.7/32' }],
+    },
   ]);
 });

@@ -153,17 +153,37 @@ test('it gives the whole data of a tool that lists an output form, and no text',
 });
 
 test.each([
-  ['no data', {}],
-  ['data that breaks the form', { structuredContent: { count: 'three' } }],
-])('it calls %s broken from a tool that lists an output form', (_name, answer) => {
+  ['text alone', { content: [{ type: 'text', text: 'three' }] }, 'three'],
+  [
+    'text with data that breaks the form',
+    { content: [{ type: 'text', text: 'three' }], structuredContent: { count: 'three' } },
+    'three',
+  ],
+  ['data that breaks the form', { structuredContent: { count: '3' } }, '{"count":"3"}'],
+  [
+    'data that breaks the form beside whitespace',
+    { content: [{ type: 'text', text: ' \n' }], structuredContent: { count: '3' } },
+    '{"count":"3"}',
+  ],
+])('it gives %s as text from a tool that lists an output form', (_name, answer, text) => {
+  const ctx = setupTest();
+  const reply = buildReply(answer, { ...ctx.counting, textChars: 100 });
+
+  expect(reply).toStrictEqual({ kind: 'done', text, pictures: [], leftOut: 0, isBlank: false });
+});
+
+test.each([
+  ['an empty answer', { content: [] }, 'answered with nothing'],
+  ['whitespace alone', { content: [{ type: 'text', text: ' \n' }] }, 'answered with nothing'],
+  [
+    'an unreadable part alone',
+    { content: [{ type: 'audio', data: 'x' }] },
+    "answered in a form that nixie can't read",
+  ],
+])('it calls %s broken from a tool that lists an output form', (_name, result, fault) => {
   const ctx = setupTest();
 
-  expect(
-    buildReply({ content: [{ type: 'text', text: 'x' }], ...answer }, ctx.counting),
-  ).toStrictEqual({
-    kind: 'broken',
-    fault: "answered, but its answer doesn't fit the form that it lists",
-  });
+  expect(buildReply(result, ctx.counting)).toStrictEqual({ kind: 'broken', fault });
 });
 
 test('it calls an answer broken that is no result at all', () => {

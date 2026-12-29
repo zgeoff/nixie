@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { INSTANCE_TYPE, READ_IMPACT, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
-import type { ScreensParts } from '../types.ts';
 import { refusals, regionField, screenIDField } from './constants.ts';
 import { describeScreensRefusal } from './describe-screens-refusal.ts';
 import { readScreen } from './read-screen.ts';
@@ -12,7 +11,7 @@ const inputSchema = z.strictObject({ screenID: screenIDField, region: regionFiel
 const outputSchema = z.object({ instanceID: field.id(INSTANCE_TYPE).nullable() });
 const refusalSchema = z.discriminatedUnion('kind', [refusals.noScreen, refusals.noRegion]);
 
-export function buildRead(kit: ScreensKit, parts: ScreensParts) {
+export function buildRead(kit: ScreensKit) {
   return kit.operation({
     description:
       'Reads which instance of a widget one region of a screen shows, offline too. It is null for a blank region. For the inputs and the errors of the instance, use screens_read_widget.',
@@ -26,7 +25,7 @@ export function buildRead(kit: ScreensKit, parts: ScreensParts) {
       fields: [{ label: 'Region', value: given.region }],
     }),
     apply: async (tx, given) => {
-      const found = await readScreen(tx, parts, given.screenID, {});
+      const found = await readScreen(tx, given.screenID, {});
 
       if (found.kind === 'refused') {
         return refuse({ kind: 'no-screen' });

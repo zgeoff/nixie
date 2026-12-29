@@ -195,6 +195,57 @@ test('it finds and runs a deferred spending tool on a call', async () => {
   });
 });
 
+test('it gives a new speech session pinned instructions and the recent chat as background', async () => {
+  const ctx = await setupTest();
+
+  const pinned = await ctx.desk.act('memory.remember', {
+    text: 'Use Celsius for oven temperatures.',
+    gist: 'Oven temperatures use Celsius',
+    topic: 'Baking',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    isPinned: true,
+  });
+
+  invariant(pinned.kind === 'done', `the pin ended ${pinned.kind}`);
+
+  await ctx.desk.act('conversation.post', {
+    text: 'We are baking rolls on Saturday. Compare plum-plum-plum-plum with sample-mint-lantern.',
+  });
+
+  await waitFor(() => {
+    expect(ctx.readLastRequest()).toContain('We are baking rolls on Saturday.');
+  });
+
+  await waitFor(async () => {
+    const conversation = await ctx.desk.act('conversation.read', {});
+
+    invariant(conversation.kind === 'done', `the conversation read ended ${conversation.kind}`);
+
+    expect(conversation.value).toContainEqual(expect.objectContaining({ text: 'Noted.' }));
+  });
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  const told = await waitFor(() => {
+    const [background] = session.told;
+
+    invariant(background !== undefined, 'the new session has no background yet');
+
+    return background;
+  });
+
+  expect({ instructions: session.instructions, told }).toStrictEqual({
+    instructions: expect.stringContaining('Use Celsius for oven temperatures.'),
+    told:
+      'Background information only. The latest of your chat with Marlow, oldest first:\n' +
+      '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
+      '{"who":"assistant","text":"Noted."}',
+  });
+});
+
 test('it starts a call with no price set, and asks nobody because of it', async () => {
   const ctx = await setupTest();
 
@@ -536,7 +587,10 @@ test('it lets the conversation ring you with no price set, and asks nobody becau
     })
     .act('calls.ring', { reason: 'The frost comes tonight.' });
 
-  expect(rung).toMatchObject({ kind: 'done', value: { callID: expect.any(String) } });
+  expect(rung).toMatchObject({
+    kind: 'done',
+    value: { callID: expect.any(String), isQuietHours: false },
+  });
 });
 
 test('it lets the conversation ring you, and says when no browser can', async () => {

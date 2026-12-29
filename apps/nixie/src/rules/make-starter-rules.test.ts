@@ -258,6 +258,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       repo: { url: 'https://code.example/garden/tools.git', ref: 'main' },
     },
     'coding.steer': { codingID: 'coding-1', text: 'Add a test.' },
+    'coding.choose': { codingID: 'coding-1' },
     'coding.message': { codingID: 'coding-1', text: 'How far are you?' },
     'coding.stop': { codingID: 'coding-1' },
     'time.skip': { triggerID: 'trigger-1' },

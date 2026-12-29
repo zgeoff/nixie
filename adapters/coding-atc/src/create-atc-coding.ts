@@ -7,6 +7,7 @@ import { parseTarget } from './session/parse-target.ts';
 import { pickDaemonNotUp } from './session/pick-daemon-not-up.ts';
 import { readTranscriptTurns } from './session/read-transcript-turns.ts';
 import type {
+  GatewayMenu,
   Reply,
   ServiceLine,
   SessionEntry,
@@ -66,6 +67,22 @@ interface TrailPage {
   readonly events: readonly SessionEvent[];
 }
 
+interface SessionMenu {
+  readonly text: string;
+  readonly options: readonly {
+    readonly number: number;
+    readonly label: string;
+    readonly isTicked: boolean | null;
+    readonly isPicked: boolean;
+  }[];
+  readonly token: string;
+}
+
+type MenuChoice = { readonly token: string } & (
+  | { readonly option: number; readonly label: string }
+  | { readonly isDismissed: true }
+);
+
 interface ATCCoding {
   readonly readCursor: (line: ServiceLine) => Promise<Reply<string>>;
   readonly start: (line: ServiceLine, brief: Brief, key: string) => Promise<Reply<StartedSession>>;
@@ -79,6 +96,12 @@ interface ATCCoding {
     targets: readonly string[],
   ) => Promise<Reply<readonly FoundSession[]>>;
   readonly steer: (line: ServiceLine, sessionID: string, text: string) => Promise<Reply<null>>;
+  readonly readMenu: (line: ServiceLine, sessionID: string) => Promise<Reply<SessionMenu | null>>;
+  readonly choose: (
+    line: ServiceLine,
+    sessionID: string,
+    choice: MenuChoice,
+  ) => Promise<Reply<{ readonly menu: SessionMenu | null; readonly pressed: string }>>;
   readonly message: (
     line: ServiceLine,
     sessionID: string,
@@ -107,6 +130,8 @@ export function createATCCoding(options: ATCCodingOptions): ATCCoding {
 
       return typed.kind === 'ok' ? { kind: 'ok', value: null } : typed;
     },
+    readMenu: readSessionMenu,
+    choose: chooseSessionMenu,
     message: async (line, sessionID, text, key) => {
       const atc = connectATC(line);
 
@@ -298,6 +323,57 @@ async function listSessions(
 
   // A list that is empty because a machine doesn't answer is a refusal, and never an empty list.
   return sessions.length === 0 && notUp !== null ? notUp : { kind: 'ok', value: sessions };
+}
+
+async function readSessionMenu(
+  line: ServiceLine,
+  sessionID: string,
+): Promise<Reply<SessionMenu | null>> {
+  const read = await runATCCall(() => connectATC(line).session.menu({ session: sessionID }), {
+    procedure: 'session.menu',
+    isKeyed: false,
+  });
+
+  return read.kind === 'ok' ? { kind: 'ok', value: mapSessionMenu(read.value.menu) } : read;
+}
+
+function mapSessionMenu(menu: GatewayMenu | null): SessionMenu | null {
+  return menu === null
+    ? null
+    : {
+        text: menu.text,
+        token: menu.menuToken,
+        options: menu.options.map((option) => ({
+          number: option.option,
+          label: option.label,
+          isTicked: option.checked,
+          isPicked: option.highlighted,
+        })),
+      };
+}
+
+async function chooseSessionMenu(line: ServiceLine, sessionID: string, choice: MenuChoice) {
+  const selection =
+    'isDismissed' in choice
+      ? { key: 'escape' as const }
+      : { option: choice.option, label: choice.label };
+
+  const chosen = await runATCCall(
+    () =>
+      connectATC(line).session.choose({
+        session: sessionID,
+        menuToken: choice.token,
+        ...selection,
+      }),
+    { procedure: 'session.choose', isKeyed: false },
+  );
+
+  return chosen.kind === 'ok'
+    ? {
+        kind: 'ok' as const,
+        value: { pressed: chosen.value.pressed, menu: mapSessionMenu(chosen.value.menu) },
+      }
+    : chosen;
 }
 
 async function readCreatedAtMs(atc: ATCFleet, sessionID: string): Promise<number | null> {

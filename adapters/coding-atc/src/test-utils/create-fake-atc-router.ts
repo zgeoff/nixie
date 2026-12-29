@@ -59,7 +59,11 @@ export function createFakeATCRouter(state: FakeATCState) {
         };
       }),
       submit: os.session.submit.handler((call) => {
-        findSession(state, call.input.session);
+        const session = findSession(state, call.input.session);
+
+        if (session.menu !== null) {
+          throw buildError('permission_pending');
+        }
 
         return {};
       }),
@@ -80,8 +84,12 @@ export function createFakeATCRouter(state: FakeATCState) {
       readFull: os.session.readFull.handler(refuseUnimplemented),
       export: os.session.export.handler(refuseUnimplemented),
       screen: os.session.screen.handler(refuseUnimplemented),
-      menu: os.session.menu.handler(refuseUnimplemented),
-      choose: os.session.choose.handler(refuseUnimplemented),
+      menu: os.session.menu.handler((call) => ({
+        menu: findSession(state, call.input.session).menu,
+      })),
+      choose: os.session.choose.handler((call) =>
+        chooseMenu(findSession(state, call.input.session), call.input),
+      ),
       scope: { add: os.session.scope.add.handler(refuseUnimplemented) },
       auth: { rebind: os.session.auth.rebind.handler(refuseUnimplemented) },
     },
@@ -274,6 +282,7 @@ function spawn(state: FakeATCState, input: SpawnInput) {
     pending: null,
     result: null,
     hasTranscript: true,
+    menu: null,
     rows: [],
   };
 
@@ -304,4 +313,31 @@ function sendMessage(state: FakeATCState, input: MessageInput) {
   state.messageKeys.set(input.idempotencyKey, message);
 
   return { message, status: 'queued' as const };
+}
+
+interface FakeMenuChoice {
+  readonly menuToken: string;
+  readonly option?: number | undefined;
+  readonly label?: string | undefined;
+  readonly key?: 'escape' | undefined;
+}
+
+function chooseMenu(session: FakeATCSession, choice: FakeMenuChoice) {
+  const menu = session.menu;
+
+  if (menu === null || menu.menuToken !== choice.menuToken) {
+    throw buildError('menu_changed');
+  }
+
+  if (
+    choice.key === undefined &&
+    !menu.options.some((option) => option.option === choice.option && option.label === choice.label)
+  ) {
+    throw buildError('menu_label_mismatch');
+  }
+
+  session.menu = null;
+  session.state = 'working';
+
+  return { pressed: choice.key ?? String(choice.option), menu: null };
 }

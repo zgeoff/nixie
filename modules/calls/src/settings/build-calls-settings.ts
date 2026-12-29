@@ -19,9 +19,7 @@ export const CALLS_VALUES = z.object({
     .nullable()
     .describe('What a minute of a call costs. The cost of a call is unknown while it is null.'),
   doNotDisturb: z.boolean().describe('Whether every ring is refused.'),
-  ringsInQuietHours: z.boolean().describe('Whether a ring may come in the quiet hours.'),
   ringSeconds: z.int().min(10).max(120).describe('How long a ring waits for an answer.'),
-  ringsPerHour: z.int().min(1).max(20).describe('How often the assistant may ring in an hour.'),
   reconnectLine: line.describe('What the call says when it comes back from a drop.'),
 });
 
@@ -35,9 +33,7 @@ export function buildCallsSettings(speech: SpeechService): CallsSettings {
       voice: speech.voices[0] ?? '',
       dollarsPerMinute: null,
       doNotDisturb: false,
-      ringsInQuietHours: false,
       ringSeconds: 45,
-      ringsPerHour: 3,
       reconnectLine: 'I dropped out for a second.',
     },
   });

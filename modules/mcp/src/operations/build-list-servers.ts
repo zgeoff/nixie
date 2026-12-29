@@ -26,8 +26,8 @@ const listedServerSchema = z.object({
   about: z.string().nullable(),
   url: z.string(),
   within: z.string().nullable(),
-  access: z.enum(['signed-in', 'needs-sign-in']),
-  signIn: signInSchema,
+  access: z.enum(['signed-in', 'needs-sign-in', 'key']),
+  signIn: signInSchema.nullable(),
   trouble: troubleSchema.nullable(),
   isUnhealthy: z.boolean(),
 
@@ -82,14 +82,20 @@ function toListedServer(
 ): ListedServer {
   const access = server.access;
   const retry = times?.retry ?? null;
+  const usesKey = access.keyRef !== undefined;
+  const signInState = isSignInNeeded(server) ? 'needs-sign-in' : 'signed-in';
+
+  const signIn = usesKey
+    ? null
+    : { clientID: access.clientID, scopes: [...access.scopes], isEnded: access.isEnded };
 
   return {
     name: server.name,
     about: server.about,
     url: server.address.url,
     within: server.address.within,
-    access: isSignInNeeded(server) ? 'needs-sign-in' : 'signed-in',
-    signIn: { clientID: access.clientID, scopes: [...access.scopes], isEnded: access.isEnded },
+    access: usesKey ? 'key' : signInState,
+    signIn,
     trouble:
       retry === null ? null : { reason: toReason(retry.error), nextTryAtMs: retry.retryAtMs },
     isUnhealthy: server.isUnhealthy,

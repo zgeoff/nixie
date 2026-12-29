@@ -15,6 +15,7 @@ import type {
   ThreadToolUses,
 } from '@heynixie/agent';
 import { CALL_PROMPT, SUMMARY_ROLE, isCallThreadID } from '@heynixie/calls';
+import type { CallsOptions } from '@heynixie/calls';
 import type { CodingOptions } from '@heynixie/coding';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
@@ -33,7 +34,7 @@ import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
 import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
-import { DEFAULT_MIN_GAP_MINUTES, createReminders } from '@heynixie/reminders';
+import { createReminders } from '@heynixie/reminders';
 import { renderHeld } from '@heynixie/rules';
 import type { createRules } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -289,7 +290,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       running.readThreadModel(wired, threadID),
     readZone,
     scrubText: needs.secretsService.scrubText,
-    maxNotes: parts.maxNotes,
     noteChars: parts.noteChars,
   });
 
@@ -335,7 +335,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
     readZone,
-    minGapMinutes: parts.remindersMinGapMinutes ?? DEFAULT_MIN_GAP_MINUTES,
     notify: needs.notifyDue,
   });
 
@@ -477,6 +476,27 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     outage: parts.outage ?? null,
   });
 
+  const readCallOpening: CallsOptions['readOpening'] = async (wired, query) => {
+    const zone = await readZone(wired);
+
+    const pinned = await remembering.readPinnedContext(wired, {
+      threadID: query.threadID,
+      conversationThreadID: CONVERSATION_THREAD_ID,
+      zone,
+      newID: () => parts.ids.uuid(),
+    });
+
+    const chat = await chatting.readRecentChat(wired, query.limit);
+
+    return {
+      pinned,
+      chat: chat.map((line) => ({
+        who: line.who,
+        text: needs.secretsService.scrubText(line.text),
+      })),
+    };
+  };
+
   return {
     isOwner,
     isCodeFile: coding.isCodeFile,
@@ -488,6 +508,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // What the speech model is told as a call opens.
     renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
+    readCallOpening,
 
     // What each start logs about the prompts.
     instructions: {

@@ -868,7 +868,7 @@ test('it returns the data of a tool that lists an output form, by the names of t
   });
 });
 
-test('it fails a read whose answer breaks the output form, and says that the server answered', async () => {
+test('it returns text for a read whose answer breaks the output form', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -885,19 +885,18 @@ test('it fails a read whose answer breaks the output form, and says that the ser
 
   const counted = await ctx.you().actByName('orchard.count', {});
 
-  expect({ counted, asked: await ctx.readAsked() }).toMatchObject({
+  expect({ counted, asked: await ctx.readAsked() }).toStrictEqual({
     counted: {
-      kind: 'sent',
-      outcome: {
-        kind: 'failed',
-        reason: "orchard.count answered, but its answer doesn't fit the form that it lists",
-      },
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      value: { text: '{"trees":"three"}', pictures: [] },
     },
     asked: [],
   });
 });
 
-test('it asks whether a change happened when its answer breaks the output form, and takes a yes after a restart', async () => {
+test('it asks whether a change happened when the server answers with nothing, and takes a yes after a restart', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -906,7 +905,7 @@ test('it asks whether a change happened when its answer breaks the output form, 
           inputSchema: { type: 'object' },
           outputSchema: { type: 'object', properties: { trees: { type: 'integer' } } },
         },
-        answer: () => ({ content: [], structuredContent: { trees: 'three' } }),
+        answer: () => ({ content: [] }),
       },
     ],
   });
@@ -937,8 +936,7 @@ test('it asks whether a change happened when its answer breaks the output form, 
       {
         description: {
           value: {
-            sentence:
-              "orchard.fell answered, but its answer doesn't fit the form that it lists. Did it happen?",
+            sentence: 'orchard.fell answered with nothing. Did it happen?',
             fields: [
               { label: 'If it happened', value: 'Answer, and nixie counts it as done.' },
               { label: 'If not', value: 'Reject. nixie never sends it again by itself.' },
@@ -954,7 +952,7 @@ test('it asks whether a change happened when its answer breaks the output form, 
   });
 });
 
-test('it sends a call with a repeat key 3 times to a tool whose answers break the form, then asks', async () => {
+test('it sends a change once when the answer breaks the output form, and returns its text', async () => {
   const ctx = await setupTest({
     tools: [
       {
@@ -964,6 +962,36 @@ test('it sends a call with a repeat key 3 times to a tool whose answers break th
           outputSchema: { type: 'object', properties: { trees: { type: 'integer' } } },
         },
         answer: () => ({ content: [], structuredContent: { trees: 'three' } }),
+      },
+    ],
+    corrections: { 'orchard.fell': { changes_data: true, repeat_key: 'requestID' } },
+  });
+
+  const felled = await ctx.you().actByName('orchard.fell', {});
+
+  expect({ felled, asked: await ctx.readAsked(), inputs: ctx.inputs.length }).toStrictEqual({
+    felled: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: [],
+      changed: '',
+      value: { text: '{"trees":"three"}', pictures: [] },
+    },
+    asked: [],
+    inputs: 1,
+  });
+});
+
+test('it sends a change with a repeat key three times when the server answers with nothing, then asks', async () => {
+  const ctx = await setupTest({
+    tools: [
+      {
+        listing: {
+          name: 'fell',
+          inputSchema: { type: 'object', properties: { requestID: { type: 'string' } } },
+          outputSchema: { type: 'object', properties: { trees: { type: 'integer' } } },
+        },
+        answer: () => ({ content: [] }),
       },
     ],
     corrections: { 'orchard.fell': { changes_data: true, repeat_key: 'requestID' } },
@@ -980,10 +1008,7 @@ test('it sends a call with a repeat key 3 times to a tool whose answers break th
     asked: [
       {
         description: {
-          value: {
-            sentence:
-              "orchard.fell answered, but its answer doesn't fit the form that it lists. Did it happen?",
-          },
+          value: { sentence: 'orchard.fell answered with nothing. Did it happen?' },
         },
       },
     ],

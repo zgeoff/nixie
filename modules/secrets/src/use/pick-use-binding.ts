@@ -20,7 +20,7 @@ export function pickUseBinding(
   if (request.url.protocol !== 'https:' && !out.mayGoPlain) {
     return {
       kind: 'refused',
-      why: `a secret goes over plain http only to this machine or to one private address, and ${request.url.origin} is neither`,
+      why: `a secret goes over plain http only to this machine or to a private network, and ${request.url.origin} is neither`,
     };
   }
 

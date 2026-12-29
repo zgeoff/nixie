@@ -343,6 +343,7 @@ test('it offers every coding tool once a service is connected, in words that nam
     issues: collectToolTextIssues(tools),
   }).toStrictEqual({
     coding: expect.toIncludeSameMembers([
+      'coding_choose',
       'coding_close',
       'coding_connect',
       'coding_disconnect',

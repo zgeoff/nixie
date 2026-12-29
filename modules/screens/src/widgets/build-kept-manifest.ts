@@ -13,11 +13,11 @@ export interface KeptManifest {
 // The manifest as nixie keeps it, with what is wrong with its shape. Each address is in the form that a
 // later check and request use, so nothing checks one form and asks for another.
 export function buildKeptManifest(manifest: WidgetManifest): KeptManifest {
-  const sources = (manifest.sources ?? []).map((source) => ({
-    given: source.url,
-    source: { ...source, url: parseSourceURL(source.url) ?? source.url },
-    isValid: parseSourceURL(source.url) !== null,
-  }));
+  const sources = (manifest.sources ?? []).map((source) => {
+    const parsed = parseSourceURL(source.url, source.within);
+
+    return { given: source.url, source: { ...source, ...parsed }, isValid: parsed !== null };
+  });
 
   const urls = sources.map((entry) => entry.source.url);
 
@@ -44,7 +44,8 @@ export function buildKeptManifest(manifest: WidgetManifest): KeptManifest {
       ...sources
         .filter((entry) => !entry.isValid)
         .map(
-          (entry) => `The source ${entry.given} is not an https address without a sign-in or a #.`,
+          (entry) =>
+            `For the source ${entry.given}, give an HTTPS address or an HTTP address with a private network. Leave out sign-ins and fragments.`,
         ),
       ...(kept.packages ?? [])
         .filter((spec) => parsePackageSpec(spec) === null)

@@ -151,6 +151,10 @@ export interface CallsOptions {
     threadID: string,
   ) => Promise<string | null>;
   readonly renderInstructions: (wired: WiredRead) => Promise<string>;
+  readonly readOpening: WiredReadPort<
+    [query: { readonly threadID: string; readonly limit: number }],
+    CallOpening
+  >;
 
   // The session that asks, from the cause of its action.
   readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;
@@ -169,6 +173,16 @@ export interface CallsOptions {
 
   // Runs once for each call, in the commit that ends it.
   readonly onCallEnd: WiredPort<[callID: string], void>;
+}
+
+interface CallOpening {
+  readonly pinned: string | null;
+  readonly chat: readonly ChatLine[];
+}
+
+export interface ChatLine {
+  readonly who: 'user' | 'assistant';
+  readonly text: string;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -250,9 +264,7 @@ type CallsValues = {
   // null until the user sets what the model costs, and again once they choose another.
   readonly dollarsPerMinute: number | null;
   readonly doNotDisturb: boolean;
-  readonly ringsInQuietHours: boolean;
   readonly ringSeconds: number;
-  readonly ringsPerHour: number;
   readonly reconnectLine: string;
 };
 

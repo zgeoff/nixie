@@ -1,11 +1,11 @@
 // Why a server that answered with this status did not do what nixie asked, in words for the user.
-export function buildStatusReason(status: number): string {
+export function buildStatusReason(status: number, usesKey = false): string {
   if (status >= 500) {
     return `the server answered with status ${status}`;
   }
 
   if (status === 401 || status === 403) {
-    return 'the server refused the sign-in';
+    return usesKey ? 'the server rejected its key' : 'the server refused the sign-in';
   }
 
   return status < 400

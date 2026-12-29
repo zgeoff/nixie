@@ -47,5 +47,7 @@ export type SessionEvent = {
 // A session as the gateway lists it.
 export type SessionEntry = Awaited<ReturnType<ATCFleet['session']['list']>>['sessions'][number];
 
+export type GatewayMenu = NonNullable<Awaited<ReturnType<ATCFleet['session']['menu']>>['menu']>;
+
 // An event of the gateway's trail.
 export type TrailEvent = Awaited<ReturnType<ATCFleet['events']['read']>>['events'][number];

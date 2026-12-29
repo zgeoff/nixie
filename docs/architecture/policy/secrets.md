@@ -28,6 +28,9 @@ allow only a request to submit a form at a particular address. The service uses 
 check the request and to place the value. The caller can't change the recipient after the check or
 use a password meant for typing as an API credential.
 
+Over plain HTTP, nixie sends a credential only within the private network specified for the contact
+or to an address on this machine that the deployment allows.
+
 ## When an account needs another token
 
 After a [browser sign-in](../connections/connections.md), an outside service can give nixie a

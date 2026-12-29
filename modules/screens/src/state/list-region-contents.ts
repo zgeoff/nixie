@@ -5,8 +5,8 @@ const content = z.object({
   shownID: z.string(),
   instanceID: z.string(),
 
-  // null for one that stays
   endsAtMs: z.int().nullable(),
+  waitsMs: z.int().positive().optional(),
 
   // the action that placed it, and its place in the log
   actionID: z.string(),

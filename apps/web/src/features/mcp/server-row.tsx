@@ -46,7 +46,9 @@ export function ServerRow(props: ServerRowProps): ReactNode {
         />
       ) : (
         <div className={pageStyles.stack}>
-          <SignInControl returnURL={props.returnURL} server={server} />
+          {server.access === 'key' ? null : (
+            <SignInControl returnURL={props.returnURL} server={server} />
+          )}
           <button
             className={pageStyles.button}
             onClick={() => {

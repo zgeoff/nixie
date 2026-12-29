@@ -2,7 +2,8 @@
 
 You can talk with the assistant out loud from a browser, and it can ring you. The speech service is
 Grok Voice, from xAI. During a call, your voice, the persona and what the tools give back go to that
-service. xAI charges for each minute.
+service. Whenever the speech connection opens, including after a reconnect, nixie sends your pinned
+memories and recent chat. xAI charges for each minute.
 
 ## Connect the speech service
 
@@ -30,10 +31,10 @@ sound.
 ## Let the assistant ring you
 
 A ring reaches you as a notice, also while nixie is open, so [turn on notices](notices.md) in the
-browser you want it on. Press the notice to answer. Under "Settings", choose how long a ring waits,
-how many rings an hour you allow, and whether nixie may ring in quiet hours. Then press "Save".
+browser you want it on. Press the notice to answer. Under "Settings", choose how long a ring waits.
+Then press "Save".
 
-To stop every ring for a while, tick "Do not disturb". To try a ring, ask for one, such as "Ring me
-now, to test it."
+You can still receive rings during [quiet hours](notices.md#set-quiet-hours). To stop every ring for
+a while, tick "Do not disturb". To try a ring, ask for one, such as "Ring me now, to test it."
 
 To change how the assistant talks on a call, edit "Calls" on the "Instructions" page.

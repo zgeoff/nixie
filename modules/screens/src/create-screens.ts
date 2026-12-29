@@ -29,6 +29,7 @@ import { createTickets } from './serve/create-tickets.ts';
 import { followScreen } from './serve/follow-screen.ts';
 import { makeReadScreens } from './serve/make-read-screens.ts';
 import type { ScreensHost, ServedScreens } from './serve/types.ts';
+import { writeScreenConnected } from './serve/write-screen-connected.ts';
 import { buildChangeSignal } from './state/build-change-signal.ts';
 import { packagesProjection } from './state/packages-projection.ts';
 import { readScreenRow } from './state/read-screen-row.ts';
@@ -77,6 +78,8 @@ export function createScreens(options: ScreensOptions) {
     },
   );
 
+  const connect = kit.port((tx, screenID: string) => writeScreenConnected(tx, parts, screenID));
+
   return {
     feature: kit.feature({
       about: 'Your wall screens, the widgets on them, and the taps that come back.',
@@ -85,14 +88,14 @@ export function createScreens(options: ScreensOptions) {
         'screens.switch': buildSwitch(kit, parts),
         'screens.tap': buildTap(kit, parts),
         'screens.list': buildList(kit, parts),
-        'screens.read': buildRead(kit, parts),
+        'screens.read': buildRead(kit),
         'screens.show': buildShow(kit, parts),
         'screens.set-idle': buildSetIdle(kit, parts),
-        'screens.set-layout': buildSetLayout(kit, parts),
+        'screens.set-layout': buildSetLayout(kit),
         'screens.place': buildPlace(kit, parts),
-        'screens.save-layout': buildSaveLayout(kit, parts),
+        'screens.save-layout': buildSaveLayout(kit),
         'screens.restore-layout': buildRestoreLayout(kit, parts),
-        'screens.list-layouts': buildListLayouts(kit, parts),
+        'screens.list-layouts': buildListLayouts(kit),
         'screens.remove-layout': buildRemoveLayout(kit),
         'screens.remove': buildRemove(kit, parts),
         'screens.preview': buildPreview(kit, parts),
@@ -131,6 +134,7 @@ export function createScreens(options: ScreensOptions) {
         screens: parts,
         tickets,
         read: makeReadScreens(host, readWith),
+        connect: (screenID: string) => host.write((wired) => connect(wired, screenID)),
         clock: host.clock,
       };
 

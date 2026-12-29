@@ -40,13 +40,15 @@ const layoutRegionClear = z.object({ regionID: id, isKept: z.boolean() });
 export const layoutSetClear = z.object({ regions: z.array(layoutRegionClear) });
 
 // Something in a region, and when it ends, or null for one that stays.
-const timedClear = z.object({ instanceID: id, endsAtMs: atMs.nullable() });
+const waitsMs = z.int().positive().optional();
+const timedClear = z.object({ instanceID: id, endsAtMs: atMs.nullable(), waitsMs });
 
 const restoredRegionClear = z.object({
   regionID: id,
   shownID: id.nullable(),
   instanceID: id.nullable(),
   endsAtMs: atMs.nullable().default(null),
+  waitsMs,
 
   // what shows again once that has ended, the next one first
   covered: z.array(timedClear.extend({ shownID: id })).default([]),
@@ -83,6 +85,7 @@ const savedRegionClear = z.object({
   regionID: id,
   instanceID: id.nullable(),
   endsAtMs: atMs.nullable().default(null),
+  waitsMs,
 
   // what shows again once that has ended, the next one first
   covered: z.array(timedClear).default([]),
@@ -101,16 +104,9 @@ export const placedClear = z.object({
   instanceID: id.nullable(),
   revision: z.int().nullable(),
   endsAtMs: atMs.nullable(),
+  waitsMs,
   atEnd: z.enum(['blank', 'previous']),
   actionID: id,
-});
-
-export const tappedClear = z.object({
-  regionID: id,
-  shownID: id,
-  instanceID: id,
-  revision: z.int(),
-  hasWoken: z.boolean(),
 });
 
 export const instanceClear = z.object({ widgetID: id });
@@ -143,5 +139,3 @@ export const packageClear = z.object({
   sha512: z.string(),
   paths: z.array(z.string()),
 });
-
-export const wokeTimes = z.array(atMs);

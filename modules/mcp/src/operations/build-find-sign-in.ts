@@ -181,6 +181,10 @@ async function writeSite(
     return refuse({ kind: 'not-connected' as const, server: intent.name });
   }
 
+  if (server.access.keyRef !== undefined) {
+    return refuse({ kind: 'no-site' as const, server: intent.name });
+  }
+
   await tx.append({
     kind: MCP_KINDS.signInFound,
     subject: { type: SERVER_SUBJECT_TYPE, id: intent.id },

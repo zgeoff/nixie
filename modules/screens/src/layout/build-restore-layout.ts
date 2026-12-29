@@ -19,15 +19,13 @@ const output = z.object({ emptied: z.array(z.string()) });
 const restoreRefusal = z.discriminatedUnion('kind', [
   refusals.noScreen,
   refusals.screenOff,
-  refusals.offline,
   refusals.missing,
   refusals.hasSecret,
-  refusals.privateSite,
 ]);
 
 export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
   const readStep = async (tx: ScreensRead, given: z.infer<typeof input>) => {
-    const found = await readScreen(tx, parts, given.screenID, { isOn: true, isOnline: true });
+    const found = await readScreen(tx, given.screenID, { isOn: true });
 
     if (found.kind === 'refused') {
       return refuse(found.refusal);
@@ -49,7 +47,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
 
   return kit.operation({
     description:
-      'Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.',
+      'Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. A screen that is offline shows the change when it reconnects. A switched-off screen refuses the change.',
     input,
     output,
     refusal: restoreRefusal,
@@ -98,21 +96,32 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       }
 
       const restored = step.restored;
+      const hasTab = parts.live.listTabs(given.screenID).length > 0;
 
       const regions = restored.layout.grid.regions.map((region) => {
         const content = restored.regions.get(region.regionID);
 
-        return {
+        const placement = {
           regionID: region.regionID,
           instanceID: content?.instance.instanceID ?? null,
           shownID: content === undefined ? null : tx.newID(),
-          endsAtMs: content?.endsAtMs ?? null,
-          covered: (content?.covered ?? []).map((covered) => ({
-            instanceID: covered.instance.instanceID,
-            shownID: tx.newID(),
-            endsAtMs: covered.endsAtMs,
-          })),
+          covered: (content?.covered ?? []).map((covered) => {
+            const coveredPlacement = {
+              instanceID: covered.instance.instanceID,
+              shownID: tx.newID(),
+            };
+
+            return Object.assign(
+              coveredPlacement,
+              pickTiming(covered.endsAtMs, covered.waitsMs, hasTab, tx.nowMs),
+            );
+          }),
         };
+
+        return Object.assign(
+          placement,
+          pickTiming(content?.endsAtMs ?? null, content?.waitsMs, hasTab, tx.nowMs),
+        );
       });
 
       await tx.append({
@@ -136,4 +145,17 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       });
     },
   });
+}
+
+function pickTiming(
+  endsAtMs: number | null,
+  waitsMs: number | undefined,
+  hasTab: boolean,
+  nowMs: number,
+) {
+  if (waitsMs === undefined) {
+    return { endsAtMs };
+  }
+
+  return hasTab ? { endsAtMs: nowMs + waitsMs } : { endsAtMs, waitsMs };
 }

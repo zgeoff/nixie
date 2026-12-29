@@ -1,7 +1,6 @@
 import { checkNetworkPass } from '@heynixie/kernel';
 import type { NetworkPass, PassNetwork } from '@heynixie/kernel';
 import type { WayOut } from '../use/types.ts';
-import { isSingleAddress } from './is-single-address.ts';
 import type { Unsealing } from './types.ts';
 
 // The network adapter's, which knows nothing of secrets.
@@ -66,9 +65,6 @@ function checkWayOut(network: PlainNetwork, pass: NetworkPass, url: string): Way
   return {
     signal: checked.signal,
 
-    // In a wider range, home DNS could name another machine.
-    mayGoPlain:
-      network.localOrigins.has(origin) ||
-      checked.within.every((range) => range !== null && isSingleAddress(range)),
+    mayGoPlain: network.localOrigins.has(origin) || checked.within.every((range) => range !== null),
   };
 }

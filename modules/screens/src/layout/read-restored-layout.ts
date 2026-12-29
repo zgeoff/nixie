@@ -11,6 +11,7 @@ interface RestoredContent {
   readonly instance: Instance;
   readonly manifest: WidgetManifest;
   readonly endsAtMs: number | null;
+  readonly waitsMs?: number | undefined;
 }
 
 interface RestoredRegion extends RestoredContent {
@@ -69,7 +70,7 @@ export async function readRestoredLayout(
 async function readContents(
   tx: ScreensRead,
   parts: Pick<ScreensParts, 'versions'>,
-  saved: readonly Pick<SavedRegion, 'instanceID' | 'endsAtMs'>[],
+  saved: readonly Pick<SavedRegion, 'instanceID' | 'endsAtMs' | 'waitsMs'>[],
 ): Promise<readonly RestoredContent[]> {
   const running = saved.filter((one) => one.endsAtMs === null || one.endsAtMs > tx.nowMs);
 
@@ -88,7 +89,12 @@ async function readContents(
         : await readRevision(tx, parts.versions, instance.widgetID, instance.revision);
 
     if (instance !== undefined && revision !== null && !revision.isRetired) {
-      contents.push({ instance, manifest: revision.body.manifest, endsAtMs: one.endsAtMs });
+      contents.push({
+        instance,
+        manifest: revision.body.manifest,
+        endsAtMs: one.endsAtMs,
+        waitsMs: one.waitsMs,
+      });
     }
   }
 

@@ -14,9 +14,7 @@ const LABELS = {
   voice: 'Voice',
   dollarsPerMinute: 'Dollars for a minute',
   doNotDisturb: 'Do not disturb',
-  ringsInQuietHours: 'Rings in quiet hours',
   ringSeconds: 'Seconds a ring waits',
-  ringsPerHour: 'Rings in an hour',
   reconnectLine: 'After a drop',
 } as const satisfies Record<keyof typeof CALLS_VALUES.shape, string>;
 

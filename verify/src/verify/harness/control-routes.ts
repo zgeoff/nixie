@@ -159,6 +159,7 @@ const driveFileSchema = z.strictObject({
 // what the speech service was told in one session of a call
 const speechSessionSchema = z.strictObject({
   voice: z.string(),
+  instructions: z.string(),
   tools: z.array(z.string()),
   told: z.array(z.string()),
   results: z.array(z.string()),
@@ -418,7 +419,12 @@ export const controlRoutes = {
 
     // absent, the state stays as it is
     input: z.strictObject({ state: toolServerStateSchema.optional() }),
-    output: z.strictObject({ url: z.string(), state: toolServerStateSchema }),
+    output: z.strictObject({
+      url: z.string(),
+      state: toolServerStateSchema,
+      privateURL: z.string().optional(),
+      widgetURL: z.string().optional(),
+    }),
   },
   deliverText: {
     path: '/control/deliver-text',

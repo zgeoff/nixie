@@ -23,8 +23,10 @@ on it and passes on a tap, and it never opens your other pages.
 7. Ask the assistant to show something, such as "Put 'Tea is ready' on the kitchen wall for 10
    minutes."
 
-A screen that is switched off, or whose tablet has lost its connection, can't show anything new.
-When the tablet has been away for 30 days, sign it in again.
+If the tablet loses its connection, you'll see pending changes when it reconnects. If you ask to
+place a page in a region for a set time while the tablet is offline, the timer starts when it
+reconnects. If you switched the screen off, switch it back on before asking the assistant to show
+something there. When the tablet has been away for 30 days, sign it in again.
 
 To take the screen away, find it on the "Screens" page and press "Remove", then "Remove it".
 
@@ -32,3 +34,7 @@ Ask the assistant to write a page for the screen with the example in
 [Things to ask for](examples/requests.md). The skill `screens:widgets` starts on, and the assistant
 reads it before writing its first widget. If you switched the skill off, turn it back on in "Skills"
 to use the included instructions.
+
+To make a widget that reads from a device on your private network, give the assistant its address.
+For a host name, give the private network range too. By default, approve one card to publish the
+widget and another to place it on a screen. Each card shows the source.

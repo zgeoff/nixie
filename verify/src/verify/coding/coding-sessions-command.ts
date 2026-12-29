@@ -6,7 +6,7 @@ import type { CodingContext } from './types.ts';
 export const codingSessionsCommand = {
   path: ['coding', 'sessions'],
   summary:
-    'List the sessions in the coding service, each with its state and every text that nixie sent it',
+    'List the sessions in the coding service with their states, the text nixie sent, and the menu choices it requested',
   effect: 'read',
   args: z.strictObject({}),
   data: controlRoutes.codingSessions.output,

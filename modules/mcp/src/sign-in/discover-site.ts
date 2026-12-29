@@ -25,7 +25,8 @@ export async function discoverSite(
   address: ServerAddress,
   fetchFrom: SiteFetch,
 ): Promise<SignInSite> {
-  const server = parseAddress(address.url);
+  const plainOrigin = address.within === null ? undefined : address.origin;
+  const server = parseAddress(address.url, plainOrigin);
 
   const challenge = await fetchFrom(server, {
     method: 'POST',
@@ -40,7 +41,7 @@ export async function discoverSite(
 
   const named = NAMED_DESCRIPTION.exec(challenge.headers.get('www-authenticate') ?? '')?.groups;
   const usual = buildWellKnown(server, 'oauth-protected-resource');
-  const descriptionURL = parseAddress(named?.['quoted'] ?? named?.['plain'] ?? usual);
+  const descriptionURL = parseAddress(named?.['quoted'] ?? named?.['plain'] ?? usual, plainOrigin);
 
   const body = await readJSON(fetchFrom, descriptionURL);
 
@@ -62,10 +63,13 @@ export async function discoverSite(
 const MAX_ADDRESS_CHARS = 2048;
 
 // Every request and every later step uses the address that this returns.
-function parseAddress(text: string): URL {
+function parseAddress(text: string, plainOrigin?: string): URL {
   const url = URL.parse(text);
 
-  if (url?.protocol !== 'https:' || url.username !== '' || url.password !== '') {
+  const isAllowed =
+    url?.protocol === 'https:' || (url?.protocol === 'http:' && url.origin === plainOrigin);
+
+  if (!isAllowed || url === null || url.username !== '' || url.password !== '') {
     throw buildRefusal('an address that a sign-in needs is not https');
   }
 

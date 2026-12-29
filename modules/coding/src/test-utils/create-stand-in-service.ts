@@ -1,9 +1,12 @@
 import invariant from 'tiny-invariant';
 import type {
   CodingService,
+  MenuAnswer,
+  MenuChoice,
   NoteLabel,
   ServiceLine,
   ServiceReply,
+  SessionMenu,
   SessionRead,
   SessionState,
   SessionTurn,
@@ -24,6 +27,7 @@ interface StandInSession {
   readonly lastReply: string | null;
   readonly prompt: string;
   readonly turns: readonly SessionTurn[] | null;
+  readonly menu: SessionMenu | null;
 }
 
 // One call as it reached the service.
@@ -32,6 +36,7 @@ interface StandInCall {
   readonly sessionID?: string;
   readonly text?: string;
   readonly key?: string;
+  readonly choice?: MenuChoice;
 }
 
 type Said =
@@ -172,6 +177,7 @@ export function createStandInService(
       lastReply: null,
       prompt: 'Paint the shed green.',
       turns: [],
+      menu: null,
       ...session,
     });
   };
@@ -223,7 +229,43 @@ export function createStandInService(
         value: [...sessions.values()].filter((session) => targets.includes(session.target)),
       })),
     steer: (line, sessionID, text) =>
-      answer(line, { call: 'steer', sessionID, text }, () => withSession(sessionID, () => null)),
+      answer(line, { call: 'steer', sessionID, text }, () => {
+        if (sessions.get(sessionID)?.menu) {
+          return {
+            kind: 'refused',
+            canClear: false,
+            reason: 'The session shows a permission prompt. Read it and pick with coding_choose',
+          };
+        }
+
+        return withSession(sessionID, () => null);
+      }),
+    readMenu: (line, sessionID) =>
+      answer(line, { call: 'readMenu', sessionID }, () =>
+        withSession(sessionID, (session) => session.menu),
+      ),
+    choose: (line, sessionID, choice) =>
+      answer<MenuAnswer>(line, { call: 'choose', sessionID, choice }, () => {
+        const session = sessions.get(sessionID);
+
+        if (session === undefined) {
+          return { kind: 'missing' };
+        }
+
+        const pressed = pickMenuPress(session.menu, choice);
+
+        if (pressed === null) {
+          return {
+            kind: 'refused',
+            canClear: false,
+            reason: 'Read the menu again with coding_choose before picking',
+          };
+        }
+
+        changeSession(sessionID, { menu: null, state: 'running' });
+
+        return { kind: 'ok', value: { menu: null, pressed } };
+      }),
     message: (line, sessionID, text, key) =>
       answer(line, { call: 'message', sessionID, text, key }, () =>
         withSession(sessionID, () => {
@@ -293,4 +335,20 @@ export function createStandInService(
       lost.add(call);
     },
   };
+}
+
+function pickMenuPress(menu: SessionMenu | null, choice: MenuChoice): string | null {
+  if (menu === null || menu.token !== choice.token) {
+    return null;
+  }
+
+  if ('isDismissed' in choice) {
+    return 'escape';
+  }
+
+  return menu.options.some(
+    (option) => option.number === choice.option && option.label === choice.label,
+  )
+    ? String(choice.option)
+    : null;
 }

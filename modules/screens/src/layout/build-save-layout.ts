@@ -1,14 +1,13 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import { pick } from '@zgeoff/std';
 import { z } from 'zod';
 import { CHANGE_IMPACT, LAYOUT_KINDS, LAYOUT_TYPE, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import { refusals, screenIDField } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readScreen } from '../operations/read-screen.ts';
+import type { RegionContent } from '../state/list-region-contents.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { ShownRegion } from '../state/read-shown-screen.ts';
-import type { ScreensParts } from '../types.ts';
 import { readSavedLayouts } from './read-saved-layouts.ts';
 
 const input = z.strictObject({
@@ -19,7 +18,7 @@ const input = z.strictObject({
 const outputSchema = z.object({ layoutID: field.id(LAYOUT_TYPE) });
 const refusalSchema = z.discriminatedUnion('kind', [refusals.noScreen, refusals.noLayout]);
 
-export function buildSaveLayout(kit: ScreensKit, parts: ScreensParts) {
+export function buildSaveLayout(kit: ScreensKit) {
   return kit.operation({
     description:
       'Saves the layout of a screen under a name, with the instance in each region, and returns its layoutID. Use it before you change a layout that should come back. The same name on the same screen replaces the one before. Put it back with screens_restore_layout. It keeps no copy of the widgets, so a restore shows them as they are then.',
@@ -37,7 +36,7 @@ export function buildSaveLayout(kit: ScreensKit, parts: ScreensParts) {
       fields: [{ label: 'Name', value: given.name }],
     }),
     apply: async (tx, given) => {
-      const found = await readScreen(tx, parts, given.screenID, {});
+      const found = await readScreen(tx, given.screenID, {});
 
       if (found.kind === 'refused') {
         return refuse({ kind: 'no-screen' });
@@ -71,9 +70,8 @@ export function buildSaveLayout(kit: ScreensKit, parts: ScreensParts) {
             regionID: region.regionID,
             instanceID: region.page?.instanceID ?? null,
             endsAtMs: region.page?.endsAtMs ?? null,
-            covered: (region.page?.covered ?? []).map((content) =>
-              pick(content, ['instanceID', 'endsAtMs']),
-            ),
+            ...(region.page?.waitsMs === undefined ? {} : { waitsMs: region.page.waitsMs }),
+            covered: (region.page?.covered ?? []).map((content) => toSavedPlacement(content)),
           })),
         },
         payload: {
@@ -89,6 +87,12 @@ export function buildSaveLayout(kit: ScreensKit, parts: ScreensParts) {
       return done({ layoutID: field.id(LAYOUT_TYPE).parse(subject.id) });
     },
   });
+}
+
+function toSavedPlacement(content: RegionContent) {
+  const placement = { instanceID: content.instanceID, endsAtMs: content.endsAtMs };
+
+  return content.waitsMs === undefined ? placement : { ...placement, waitsMs: content.waitsMs };
 }
 
 function toGridRegion(shown: ShownRegion) {

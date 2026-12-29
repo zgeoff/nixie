@@ -22,7 +22,15 @@ const source = z.strictObject({
     .string()
     .min(1)
     .max(2000)
-    .describe('A public https address, such as https://tides.example/north.json.'),
+    .describe(
+      'An HTTPS address such as https://tides.example/north.json, or an HTTP address on a private network.',
+    ),
+  within: z
+    .string()
+    .describe(
+      'The private network that the address is in, such as 192.168.1.0/24, for one at home. You can leave it out for a private IPv4 address.',
+    )
+    .optional(),
   refreshMinutes,
 });
 

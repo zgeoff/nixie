@@ -16,6 +16,8 @@ out. Each browser the user is signed in to is a screen too.
 - own-screen: "Screen" in the main navigation, at `/my-screen`, draws the user's own screen inside
   the app.
 - show: a text or a picture covers the screen for its minutes, then what was there comes back.
+- offline: when an enabled screen reconnects, nixie shows its pending layout changes and starts the
+  timer for a timed placement.
 - preview: the assistant gets a picture of a screen, with the errors that its pages reported. With
   `save`, the picture goes to the Images page too.
 
@@ -47,6 +49,13 @@ bun verify action post-message --text 'Tell the kitchen that tea is ready.'
 bun verify browser snapshot --until-text 'Tea is ready'
 bun verify action advance-clock --minutes 6
 ```
+
+Open a screen with a widget as the [widgets map](feature-widgets.md) describes. Leave the screen
+page and wait for nixie to mark the screen offline. Call the layout change tool and call
+`screens_place` with `minutes`. Read both results in `bun verify model input`. With the screen
+offline, move the clock forward by more than the placement's duration. Reopen the screen and look
+for the widget in the new layout. Move the clock forward by more than the placement's duration again
+and check that the placement ends.
 
 To see a preview, start the test build with `NIXIE_VERIFY_DRAW=1`, which needs Docker, and sign in.
 Put a widget on the user's own screen, as the [widgets map](feature-widgets.md) says, and leave

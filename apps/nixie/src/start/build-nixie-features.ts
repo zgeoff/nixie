@@ -12,7 +12,6 @@ import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createMCP } from '@heynixie/mcp';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
-import { isPublicHost } from '@heynixie/network';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
@@ -383,8 +382,6 @@ export function buildNixieFeatures(
     },
     packageRegistry: parts.screensPackageRegistry ?? PACKAGE_REGISTRY,
     scanText: secretsService.scanText,
-    isPublicSite: (site) =>
-      parts.network?.localOrigins.has(site) !== true && isPublicHost(new URL(site).hostname),
   });
 
   const calls = buildNixieCalls({
@@ -395,6 +392,7 @@ export function buildNixieFeatures(
     openTools: assistant.agent.openTools,
     wordLateResult: assistant.agent.wordForUser,
     renderInstructions: assistant.renderCallPrompt,
+    readOpening: assistant.readCallOpening,
     isSessionOpen: devices.isSessionOpen,
     countRingable: (wired) => notifications.countRingable(wired),
     ring: (wired, ring) => notifications.ring(wired, ring),

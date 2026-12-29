@@ -122,9 +122,6 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const judged: { operation: string; contacts: unknown }[] = [];
   const last: { writer: string | null; caller: string | null } = { writer: null, caller: null };
 
-  // The origins that are no site on the internet, such as a machine at home.
-  const privateSites = new Set<string>();
-
   const sessions = new Map<string, TestSession>([
     ['ses-hall', { name: 'Hallway tablet', isLive: true, isOpen: true }],
     ['ses-desk', { name: 'Desk browser', isLive: true, isOpen: true }],
@@ -191,7 +188,6 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       // Stands in for the secrets service, which reads an address in its coded form too.
       scanText: (text, scan) =>
         scan.isAddress === true && decodeURIComponent(text).includes('sk-secret') ? 'found' : null,
-      isPublicSite: (origin) => !privateSites.has(origin),
     });
 
     const bench = buildBench({});
@@ -264,18 +260,24 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const serve = () =>
     running.parts.screens.serve({
       read: (work) => running.host.host.readPorts(work),
+      write: (work) => running.host.host.writePorts(work),
       clock: running.host.clock,
     });
 
   const serving = { served: serve() };
 
-  const openTab = async (sessionID: 'ses-hall' | 'ses-desk'): Promise<TestTab> => {
+  const openTab = async (
+    sessionID: 'ses-hall' | 'ses-desk',
+    beforeAttach?: () => Promise<unknown>,
+  ): Promise<TestTab> => {
     const caller = sessionID === 'ses-hall' ? hall : desk;
     const received: ScreenMessage[] = [];
 
     const opened = await caller.run('screens.view');
 
     const value = viewOutput.parse(opened);
+
+    await beforeAttach?.();
 
     const handlers = serving.served.view.open(value, {
       sessionID,
@@ -334,7 +336,6 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
     // each call that the rules saw, with the sites that it says it reaches
     judged,
     rules,
-    privateSites,
 
     // the sites that the pages fetch from
     outside,

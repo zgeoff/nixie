@@ -68,23 +68,29 @@ test.each([
   });
 });
 
-test('it checks the length before the number of notes, and counts retired ones', async () => {
-  const ctx = await startNotebookTestHost({ maxNotes: 1, noteChars: 5 });
-  const note = await ctx.asAssistant('notebook.write', { title: 'Beds', body: '12345' });
+test('it refuses a note longer than the character limit', async () => {
+  const ctx = await startNotebookTestHost({ noteChars: 5 });
+  const result = await ctx.asAssistantRefused('notebook.write', { title: 'Rows', body: '123456' });
 
-  await ctx.asAssistant('notebook.retire', { noteID: note.noteID });
+  expect(result).toStrictEqual({ kind: 'too-long', maxChars: 5 });
+});
 
-  const long = await ctx.asAssistantRefused('notebook.write', { title: 'Rows', body: '123456' });
-  const full = await ctx.asAssistantRefused('notebook.write', { title: 'Rows', body: '1' });
+test('it adds a note to a notebook that already holds 250 notes', async () => {
+  const ctx = await startNotebookTestHost();
 
-  await ctx.asOwner('notebook.forget', { noteID: note.noteID });
+  for (let index = 1; index <= 250; index += 1) {
+    await ctx.asAssistant('notebook.write', {
+      title: `Plant ${String(index)}`,
+      body: 'Sow in spring.',
+    });
+  }
 
-  const next = await ctx.asAssistant('notebook.write', { title: 'Rows', body: '1' });
+  const written = await ctx.asAssistant('notebook.write', { title: 'Plot', body: 'Sow beans.' });
 
-  expect({ long, full, next: next.version }).toStrictEqual({
-    long: { kind: 'too-long', maxChars: 5 },
-    full: { kind: 'full', maxNotes: 1 },
-    next: 1,
+  expect(written).toStrictEqual({
+    noteID: expect.any(String),
+    shortID: expect.stringMatching(/^nte_/u),
+    version: 1,
   });
 });
 

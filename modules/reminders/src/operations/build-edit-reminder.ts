@@ -116,7 +116,6 @@ async function readWhenIssue(
   return findWhenIssue(input.when, {
     nowMs: tx.nowMs,
     zone: await ports.readZone(tx.wired),
-    minGapMinutes: ports.minGapMinutes,
   });
 }
 

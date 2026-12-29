@@ -150,7 +150,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
     {
       name: 'allow-coding-sessions',
       ruling: 'allow',
-      effects: ['coding.steer', 'coding.message', 'coding.stop'],
+      effects: ['coding.steer', 'coding.choose', 'coding.message', 'coding.stop'],
       note: 'Working with a session that nixie follows never asks.',
     },
     {
@@ -256,7 +256,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       ruling: 'allow',
       effects: ['calls.ring', 'calls.brief'],
       impact: { destinations: 'none' },
-      note: 'Ringing you, and passing words to your call, never asks. Do not disturb and quiet hours still hold.',
+      note: 'Ringing you, and passing words to your call, never asks. Do not disturb still holds.',
     },
     {
       name: 'allow-screens',
@@ -309,6 +309,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
         'mcp.disconnect',
         'coding.disconnect',
         'coding.close',
+        'coding.choose',
         'devices.revoke',
         'vault.edit',
         'vault.lock',

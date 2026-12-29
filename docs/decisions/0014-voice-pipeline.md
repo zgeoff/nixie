@@ -1,22 +1,23 @@
 # 0014: Let the speech model answer calls directly
 
 - Date: 2026-10-25
-- Updated: 2026-12-14
+- Updated: 2026-12-29
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
-Use a native speech model for both sides of the
-[call](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/channels/calls.md).
-Keep each call on its own thread. The conversation can send a brief, and the speech model can ask
-for relevant history. Keep tools, approvals and the transcript on the host. Send longer jobs to the
+Use a native speech model for both sides of the [call](../architecture/connections/calls.md). Keep
+each call on its own thread. Open the speech session with pinned memories as instructions and recent
+chat as background. The conversation can send a brief, and the speech model can ask for relevant
+history. Keep tools, approvals and the transcript on the host. Send longer jobs to the
 [loop](0060-one-harness-a-thin-loop-on-the-event-log.md).
 
 ## Why
 
 - Callers can hear an answer without waiting for a second model to interpret every request.
-- A new call can start on a different topic without inheriting the text conversation.
+- Callers can pick up a recent chat topic without explaining it again or waiting for the model to
+  look it up.
 - The host can enforce the same tool rules across providers.
 
 ## Rejected alternatives

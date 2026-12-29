@@ -162,6 +162,7 @@ export function startFakeATCGateway(options: FakeATCGatewayOptions = {}): FakeAT
         pending: null,
         result: null,
         hasTranscript: true,
+        menu: null,
         rows: [],
         ...seed,
       };

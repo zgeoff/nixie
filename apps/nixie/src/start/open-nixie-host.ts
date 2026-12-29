@@ -396,7 +396,11 @@ async function startNixie(
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
       connections: [nixie.built.calls.sound, nixie.built.computer.watch],
-      screens: nixie.built.screens.serve({ read: host.readPorts, clock: deps.clock }),
+      screens: nixie.built.screens.serve({
+        read: host.readPorts,
+        write: host.writePorts,
+        clock: deps.clock,
+      }),
       origin: deps.origin ?? null,
       downloads:
         copies === null

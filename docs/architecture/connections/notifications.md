@@ -55,5 +55,5 @@ to end uses no attempt for a message or reminder. If the service might already h
 notice, nixie stops so the user doesn't get it twice.
 
 The server checks each browser separately. nixie tries only once to notify a browser of an incoming
-call. A ring carries a link back to nixie and can arrive while a page is open. A push service
-accepting the notice doesn't mean the user answered.
+call. A ring carries a link back to nixie and can arrive while a page is open or during quiet hours.
+A push service accepting the notice doesn't mean the user answered.

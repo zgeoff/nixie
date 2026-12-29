@@ -38,6 +38,7 @@ export const codingControlRoutes = {
 
         // puts a session there first, which nixie didn't start
         add: z.boolean().optional(),
+        permissionMenu: z.boolean().optional(),
         state: z.enum(['running', 'waiting', 'idle', 'ended', 'gone']).optional(),
 
         // what it waits for an answer to, and the last thing it said, as its state changes
@@ -53,6 +54,10 @@ export const codingControlRoutes = {
           change.state !== undefined ||
           (change.question === undefined && change.reply === undefined),
         'give state beside question or reply',
+      )
+      .refine(
+        (change) => change.permissionMenu !== true || change.add === true,
+        'give add beside permission-menu',
       ),
     output: z.strictObject({ sessions: z.array(codingSessionSchema) }),
   },

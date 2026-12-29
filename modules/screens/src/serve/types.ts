@@ -1,11 +1,12 @@
 import type { FramePage, LiveConnection } from '@heynixie/http-surface';
-import type { Clock, WiredRead } from '@heynixie/kernel';
+import type { Clock, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 import type { Tickets } from './create-tickets.ts';
 
 // What the web server's side of screens needs of the running host.
 export interface ScreensHost {
   readonly read: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+  readonly write: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
   readonly clock: Clock;
 }
 
@@ -20,6 +21,7 @@ export interface ServeParts {
   readonly screens: ScreensParts;
   readonly tickets: Tickets;
   readonly read: ReadScreens;
+  readonly connect: (screenID: string) => Promise<void>;
   readonly clock: Clock;
 }
 

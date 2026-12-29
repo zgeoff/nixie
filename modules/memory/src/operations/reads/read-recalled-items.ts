@@ -19,7 +19,7 @@ import type { MemoryParts } from '../types.ts';
 import { readStateChanges } from './read-state-changes.ts';
 
 export interface RecallShape {
-  readonly action: ActionOrigin;
+  readonly action: ActionOrigin | null;
   readonly includeHistory: boolean;
 
   // Whether each source comes with its words. A turn's context needs only what kind it is, which for
@@ -96,7 +96,7 @@ async function readSource(
   shape: RecallShape,
 ): Promise<ShownSource> {
   const [described] =
-    shape.describesSources || source.type === ACTION_SOURCE_TYPE
+    shape.action !== null && (shape.describesSources || source.type === ACTION_SOURCE_TYPE)
       ? await readShownSources(tx, parts, [source], shape.action)
       : [];
 

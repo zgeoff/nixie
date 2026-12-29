@@ -5,6 +5,10 @@ import type { DoneReply, SentReply } from './types.ts';
 // answer that it didn't. One of pictures alone, or of parts that nixie can't read, proves nothing.
 export function pickCheckResult(reply: DoneReply, hasOutputForm: boolean): ProbeResult<SentReply> {
   if (!reply.isBlank) {
+    if (hasOutputForm && reply.data === undefined) {
+      return { kind: 'unknown' };
+    }
+
     // The answer of another tool rarely fits the form that this one lists.
     const sent = hasOutputForm
       ? null

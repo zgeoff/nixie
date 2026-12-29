@@ -36,6 +36,10 @@ bun verify browser snapshot --until-text 'Check the bees'
 bun verify db query "select short_id from events_short_ids where subject_type = 'reminders.reminder'"
 ```
 
+Set the reminder to repeat every two minutes with `"repeat":{"frequency":"minutely","interval":2}`
+in the schedule. Open "Reminders" and read the next time after each occurrence. Cancel the reminder
+when you finish so it doesn't trigger during later checks.
+
 Change it by that ID. After you queue each reply, send a message for it to answer. For the snooze,
 read the next time on the page. Pick a time after it and before the one that follows, and give the
 minutes from now to the time you picked:

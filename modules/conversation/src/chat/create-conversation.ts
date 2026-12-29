@@ -2,7 +2,7 @@ import { agent } from '@heynixie/agent';
 import type { ModelTurnEnd } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
-import { threads } from '@heynixie/threads';
+import { text, threads } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
@@ -138,6 +138,37 @@ export function createConversation(options: CreateConversationOptions) {
     const isOpen = await readIsOpen(wired);
 
     return isOpen ? chat.readRecord(wired, CONVERSATION_THREAD_ID, query) : [];
+  };
+
+  const readRecentChat = async (wired: WiredRead, limit: number) => {
+    const messages = await readMessages(wired, { isNewest: true, limit });
+
+    return messages.flatMap<{ readonly who: 'user' | 'assistant'; readonly text: string }>(
+      (message) => {
+        if (message.state !== 'present') {
+          return [];
+        }
+
+        if (
+          message.from.kind === 'user' &&
+          CHAT_MESSAGE_TYPES.posted.is(message) &&
+          message.value !== null
+        ) {
+          return [{ who: 'user', text: message.value.text }];
+        }
+
+        if (
+          message.from.kind === 'thread' &&
+          message.from.threadID === CONVERSATION_THREAD_ID &&
+          text.is(message) &&
+          message.value !== null
+        ) {
+          return [{ who: 'assistant', text: message.value.text }];
+        }
+
+        return [];
+      },
+    );
   };
 
   const readLastMessageAtMs = async (tx: ReadTx<ChatScope>): Promise<number | null> => {
@@ -278,6 +309,7 @@ export function createConversation(options: CreateConversationOptions) {
 
   return {
     feature,
+    readRecentChat,
 
     // Goes around the distribution's policy, and refuses each send that the user stopped.
     guardPolicy: makePolicyGuard(kit),
