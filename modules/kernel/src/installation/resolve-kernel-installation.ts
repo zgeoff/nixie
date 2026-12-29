@@ -1,4 +1,5 @@
-import { openEventLog } from '@heynixie/events';
+import { EVENTS_OWNER, openEventLog } from '@heynixie/events';
+import type { EventLog, Store } from '../core-tier/types.ts';
 import { buildMigrateRefusal } from '../host/build-migrate-refusal.ts';
 import type { MigrateRefusal } from '../host/build-migrate-refusal.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
@@ -8,9 +9,14 @@ import { resolveInstallation } from './resolve-installation.ts';
 import type { ResolvedInstallation } from './resolve-installation.ts';
 import type { InstallationRefusal } from './types.ts';
 
-// Migrates the kernel's own tables, then checks the key and resolves the installation for the step
-// in one transaction, before any feature is built. It opens the log with no projection, because it
-// appends no event, and the host brings every projection up to date when it starts.
+const KEY_REFUSAL = {
+  kind: 'refused',
+  reason: 'key',
+  detail: 'the root key is not the one this log was made with',
+} as const;
+
+// Checks the key before upgrading an existing log. After migration, checks it and resolves the
+// installation in one transaction, before any feature is built. The host catches up the projections.
 export async function resolveKernelInstallation(
   held: HeldInstallation,
   step: 'start' | 'stage',
@@ -18,6 +24,21 @@ export async function resolveKernelInstallation(
   const schemas = listOwnerSchemas([]);
 
   const ledger = await held.store.readMigrations(schemas);
+
+  const log = openEventLog({
+    keyRing: held.keyRing,
+    ids: { uuid: () => held.ids.uuid() },
+    projections: [],
+    inMemory: [],
+  });
+
+  if (step === 'start' && ledger.pending > 0) {
+    const mismatched = await probeMismatchedUpgradeKey(held.store, log);
+
+    if (mismatched) {
+      return KEY_REFUSAL;
+    }
+  }
 
   if (ledger.pending > 0) {
     const refusal = await held.beforeUpgrade();
@@ -33,22 +54,11 @@ export async function resolveKernelInstallation(
     return buildMigrateRefusal(migrated);
   }
 
-  const log = openEventLog({
-    keyRing: held.keyRing,
-    ids: { uuid: () => held.ids.uuid() },
-    projections: [],
-    inMemory: [],
-  });
-
   return held.store.withWriteTransaction(async (tx) => {
     const check = await log.checkKeyRing(tx);
 
     if (check.kind === 'mismatched') {
-      return {
-        kind: 'refused',
-        reason: 'key',
-        detail: 'the root key is not the one this log was made with',
-      } as const;
+      return KEY_REFUSAL;
     }
 
     return resolveInstallation(
@@ -58,4 +68,16 @@ export async function resolveKernelInstallation(
       check.kind === 'matched',
     );
   });
+}
+
+async function probeMismatchedUpgradeKey(store: Store, log: EventLog): Promise<boolean> {
+  const migrations = await store.readMigrations([EVENTS_OWNER]);
+
+  if (migrations.pending === EVENTS_OWNER.migrations.length) {
+    return false;
+  }
+
+  const check = await store.withReadTransaction(log.checkKeyRing);
+
+  return check.kind === 'mismatched';
 }

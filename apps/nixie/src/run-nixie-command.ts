@@ -509,6 +509,7 @@ function runCopyCommand(
     log: makePlainLog(io.print),
     clock,
     ids: systemIDs,
+    listKeptFiles: listKeptInFolder,
     restore: restoreBackup,
   });
 }

@@ -34,10 +34,12 @@ await restoreBackup(
 
       return joined;
     },
-    writeMissingFiles: async (from, to) => {
-      await RESTORE_STEPS.writeMissingFiles(from, to);
+    writeMissingFiles: async (from, to, kept) => {
+      const counted = await RESTORE_STEPS.writeMissingFiles(from, to, kept);
 
       killAfter('writeMissingFiles');
+
+      return counted;
     },
     moveStore: (from, to) => {
       RESTORE_STEPS.moveStore(from, to);

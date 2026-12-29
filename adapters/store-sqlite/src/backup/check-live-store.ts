@@ -1,6 +1,5 @@
 import { Database } from 'bun:sqlite';
 import { realpathSync } from 'node:fs';
-import { join } from 'node:path';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { sql } from 'kysely';
@@ -9,19 +8,20 @@ import { z } from 'zod';
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
-import { COPY_FILES } from '../write-store-copy.ts';
-import { RESTORE_KEYS_SUFFIX } from './constants.ts';
-import { copyStore } from './copy-store.ts';
 import { isSystemError } from './is-system-error.ts';
 import { readMarkedCopy } from './read-marked-copy.ts';
 import { readStoreFiles } from './read-store-files.ts';
 import { readStoreIssue } from './read-store-issue.ts';
+import { resolveRealPath } from './resolve-real-path.ts';
 import type { RefusedRestore, RestoreWork } from './types.ts';
 
 const checkedRows = z.array(z.object({ integrity_check: z.string() }));
 
 // A restore can skip the hold only for a failed upgrade on this store with no intervening work.
-export async function checkLiveStore(work: RestoreWork): Promise<boolean | RefusedRestore> {
+export async function checkLiveStore(
+  work: RestoreWork,
+  isUpgradeCopy: boolean,
+): Promise<boolean | RefusedRestore> {
   const request = work.request;
   const steps = work.steps;
   const lock = work.lock;
@@ -86,28 +86,14 @@ export async function checkLiveStore(work: RestoreWork): Promise<boolean | Refus
       return head;
     }
 
-    if (work.files.backupKeys === null) {
-      const folder = `${lock.realPath}${RESTORE_KEYS_SUFFIX}`;
-
-      await copyStore(opened.store, { folder, ids: request.ids, clock: request.clock });
-
-      // Only this private, temporary set of keys can stand in for the ones stripped
-      // after a successful upgrade. Keep its real history for the legacy join.
-      const keys = new Database(join(folder, COPY_FILES.apart));
-
-      try {
-        keys.run(`alter table ${COPY_MARK_TABLE} drop column apart_rows`);
-      } finally {
-        keys.close();
-      }
-
+    if (!isUpgradeCopy) {
       return false;
     }
 
     const lineID = await opened.store.readLineID();
     const marked = await readMarkedCopy(request.dataPath, lineID);
 
-    if (marked === null || realpathSync(marked.folder) !== realpathSync(work.files.from)) {
+    if (marked === null || resolveRealPath(marked.folder) !== realpathSync(work.files.from)) {
       return false;
     }
 
@@ -149,14 +135,6 @@ export async function checkLiveStore(work: RestoreWork): Promise<boolean | Refus
 
 function buildDamageRefusal(work: RestoreWork, storeFiles: string, reason: string): RefusedRestore {
   const dataPath = work.request.dataPath;
-
-  if (work.files.backupKeys === null) {
-    return {
-      kind: 'refused',
-      reason: 'store-unreadable',
-      detail: `${dataPath}: ${reason}. This upgrade copy needs keys from the damaged store. Keep the damaged store and restore a complete backup with its own keys to a separate data path.`,
-    };
-  }
 
   return {
     kind: 'refused',

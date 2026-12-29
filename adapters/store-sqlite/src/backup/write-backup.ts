@@ -5,6 +5,7 @@ import type { BackupAnswer } from '@heynixie/contract/host';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
+import { COPY_FILES } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { copyStore } from './copy-store.ts';
 import { isInside } from './is-inside.ts';
@@ -160,7 +161,7 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
       kept =
         request.listKeptFiles === undefined
           ? []
-          : await readCopiedNames(copyFolder, request.listKeptFiles);
+          : await readCopiedNames(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
 
       await writeFilesCopy(filesDir, copiedFiles, rootKey);
 

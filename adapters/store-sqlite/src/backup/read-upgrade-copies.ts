@@ -4,6 +4,7 @@ import { COPY_FILES } from '../write-store-copy.ts';
 import { parseCopyName } from './parse-copy-name.ts';
 import type { CopyName } from './parse-copy-name.ts';
 import type { SizedCopy } from './pick-copy-plan.ts';
+import { probeUpgradeCopy } from './probe-upgrade-copy.ts';
 
 interface NamedCopy extends CopyName, SizedCopy {
   readonly writtenAtMs: number;
@@ -19,7 +20,7 @@ export function readUpgradeCopies(dataPath: string): readonly NamedCopy[] {
     .flatMap((name) => {
       const parsed = parseCopyName(basename(dataPath), name);
 
-      if (parsed === null) {
+      if (parsed === null || !probeUpgradeCopy(join(parent, name))) {
         return [];
       }
 

@@ -1,8 +1,6 @@
-import { Database } from 'bun:sqlite';
-import { existsSync, realpathSync, renameSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync, renameSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { toErrorFields } from '@heynixie/logger';
-import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
@@ -15,6 +13,7 @@ import { isSystemError } from './is-system-error.ts';
 import { parseCopyName } from './parse-copy-name.ts';
 import { readEveryByte } from './read-every-byte.ts';
 import { readFoldersIssue } from './read-folders-issue.ts';
+import { resolveRealPath } from './resolve-real-path.ts';
 import type {
   BackupRestoreRequest,
   RestoreProgress,
@@ -96,9 +95,9 @@ async function runRestoreSteps(
     };
   }
 
-  const hasKeys = existsSync(backupKeys);
+  const isLocalUpgradePath = probeLocalUpgradePath(request.dataPath, from);
 
-  if (!hasKeys && !(hasLive && probeEarlierUpgrade(request.dataPath, from, backupData))) {
+  if (!existsSync(backupKeys)) {
     return {
       kind: 'refused',
       reason: 'no-keys',
@@ -107,7 +106,7 @@ async function runRestoreSteps(
   }
 
   const backupFiles = join(from, BACKUP_FILES_FOLDER);
-  const hasFiles = existsSync(backupFiles);
+  const hasFiles = lstatSync(backupFiles, { throwIfNoEntry: false })?.isDirectory() === true;
 
   if (hasFiles && request.filesDir === null) {
     return {
@@ -140,17 +139,11 @@ async function runRestoreSteps(
   const filesCopy =
     hasFiles && request.filesDir !== null ? { from: backupFiles, to: request.filesDir } : null;
 
-  if (hasKeys) {
-    const warning = hasLive
-      ? `warning: the restore replaces the store at ${request.dataPath} with the backup in ${from}, and what nixie wrote since the backup is lost; anything you forgot after the backup can come back`
-      : `warning: there is no store at ${request.dataPath}, so the restore replaces nothing; anything you forgot after the backup can come back`;
+  const warning = hasLive
+    ? `warning: the restore replaces the store at ${request.dataPath} with the backup in ${from}, and what nixie wrote since the backup is lost; anything you forgot after the backup can come back`
+    : `warning: there is no store at ${request.dataPath}, so the restore replaces nothing; anything you forgot after the backup can come back`;
 
-    request.warn(warning);
-  } else {
-    request.warn(
-      `warning: the restore replaces the store at ${request.dataPath} with an older upgrade copy and loses later writes. It uses only the keys this store still has and starts held`,
-    );
-  }
+  request.warn(warning);
 
   if (filesCopy !== null) {
     request.warn(
@@ -186,8 +179,9 @@ async function runRestoreSteps(
       files: {
         from,
         backupData,
-        backupKeys: hasKeys ? backupKeys : null,
+        backupKeys,
         hasLive,
+        isLocalUpgradePath,
         filesCopy,
       },
     });
@@ -212,39 +206,13 @@ function readAccessIssue(path: string): string | null {
   }
 }
 
-// Only older upgrade copies lost their keys after a successful start. The join checks
-// the history and rejects a mark that counts its keys again on the actual data it restores.
-function probeEarlierUpgrade(dataPath: string, from: string, data: string): boolean {
+function probeLocalUpgradePath(dataPath: string, from: string): boolean {
   const folder = realpathSync(from);
 
-  if (
-    dirname(folder) !== realpathSync(dirname(dataPath)) ||
-    parseCopyName(basename(dataPath), basename(folder)) === null
-  ) {
-    return false;
-  }
-
-  try {
-    const copy = new Database(data, { readonly: true });
-
-    try {
-      return (
-        copy
-          .query(
-            "select count(*) from pragma_table_info(?) having group_concat(name) = 'copy_id,taken_at_ms,seq,lines'",
-          )
-          .get(COPY_MARK_TABLE) !== null
-      );
-    } finally {
-      copy.close();
-    }
-  } catch (error) {
-    if (!isSystemError(error)) {
-      throw error;
-    }
-
-    return false;
-  }
+  return (
+    dirname(folder) === resolveRealPath(dirname(dataPath)) &&
+    parseCopyName(basename(dataPath), basename(folder)) !== null
+  );
 }
 
 // A missing folder is fine: the restore makes it.

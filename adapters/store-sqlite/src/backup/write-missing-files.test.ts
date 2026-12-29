@@ -19,7 +19,7 @@ function setupTest() {
     to,
     flushed,
     writeMissing: () =>
-      writeMissingFiles(from, to, async (flushedPath) => {
+      writeMissingFiles(from, to, [], async (flushedPath) => {
         const names = readdirSync(flushedPath).toSorted();
 
         await writeFolderFlushed(flushedPath);

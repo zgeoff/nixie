@@ -96,7 +96,9 @@ export async function startOnStore<
     return opened;
   }
 
-  const upgrade = createUpgradeCopy(opened.store, { ...parts, dataPath: files.dataPath });
+  const upgrade = createUpgradeCopy(opened.store, { ...parts, dataPath: files.dataPath }, [
+    files.rootKeyPath,
+  ]);
 
   const installation = await openInstallation(opened.store, {
     keyRing: opened.keyRing,

@@ -4,6 +4,7 @@ import { createTestStore } from '@heynixie/storage/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { defineFeature } from '../feature-kit/define-feature.ts';
+import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startHost } from '../host/start-host.ts';
 import { buildMarket } from '../test-utils/build-market.ts';
 import { buildTestCapabilities } from '../test-utils/build-test-capabilities.ts';
@@ -125,6 +126,30 @@ async function setupTest() {
         roles,
         build: () => ({ plan: buildTestPlan({ features: [] }) }),
       }),
+    createOlderInstallation: async () => {
+      const schemas = listOwnerSchemas([]);
+
+      const olderSchemas = schemas.map((owner) => ({
+        ...owner,
+        migrations: owner.migrations.slice(0, -1),
+      }));
+
+      const olderStore = {
+        ...store,
+        readMigrations: () => store.readMigrations(olderSchemas),
+        runMigrations: (_owners, atMs) => store.runMigrations(olderSchemas, atMs),
+      } satisfies typeof store;
+
+      const created = await createInstallation(olderStore, {
+        ...platform,
+        roles,
+        build: () => ({ plan: buildTestPlan({ features: [] }) }),
+      });
+
+      invariant(created.kind === 'created', 'the older store did not install');
+
+      return { store: olderStore, schemas };
+    },
     startWithTable: async (
       installation: OpenedInstallation,
       features: readonly Feature[],
@@ -228,6 +253,44 @@ test('#openInstallation refuses a store with no installation, and one that anoth
   ]);
 });
 
+test('#openInstallation leaves the older store readable when its root key does not match', async () => {
+  const ctx = await setupTest();
+  const olderInstallation = await ctx.createOlderInstallation();
+  const pending = await ctx.store.readMigrations(olderInstallation.schemas);
+
+  const steps: string[] = [];
+
+  const refused = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    ...ctx.buildUpgrade(steps),
+    roles: ctx.roles,
+    keyRing: openLocalKeyRing(new Uint8Array(32).fill(9)),
+  });
+
+  const after = await ctx.store.readMigrations(olderInstallation.schemas);
+
+  const older = await openInstallation(olderInstallation.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+  });
+
+  expect({
+    refused,
+    after,
+    steps,
+    older: older.kind === 'refused' ? older.reason : older.kind,
+  }).toStrictEqual({
+    refused: {
+      kind: 'refused',
+      reason: 'key',
+      detail: 'the root key is not the one this log was made with',
+    },
+    after: { ...pending, pending: 2 },
+    steps: [],
+    older: 'opened',
+  });
+});
+
 test('#openInstallation refuses a store whose installation never finished', async () => {
   const ctx = await setupTest();
 
@@ -255,19 +318,24 @@ test('#openInstallation refuses a store whose installation never finished', asyn
 
 test('#openInstallation copies the store once before an upgrade, whether the kernel or a feature changes it, and ends the upgrade once the host is whole', async () => {
   const ctx = await setupTest();
+  const olderInstallation = await ctx.createOlderInstallation();
 
   const steps: string[] = [];
+  const copiedPending: number[] = [];
+  const upgrade = ctx.buildUpgrade(steps);
 
-  await ctx.create();
+  const installation = await openInstallation(ctx.store, {
+    ...ctx.platform,
+    roles: ctx.roles,
+    ...upgrade,
+    beforeUpgrade: async () => {
+      const migrations = await ctx.store.readMigrations(olderInstallation.schemas);
 
-  const installation = await openInstallation(
-    { ...ctx.store, readMigrations: () => Promise.resolve({ ran: 1, pending: 1, refusal: null }) },
-    {
-      ...ctx.platform,
-      roles: ctx.roles,
-      ...ctx.buildUpgrade(steps),
+      copiedPending.push(migrations.pending);
+
+      return upgrade.beforeUpgrade();
     },
-  );
+  });
 
   if (installation.kind !== 'opened') {
     throw new Error(installation.detail);
@@ -275,9 +343,18 @@ test('#openInstallation copies the store once before an upgrade, whether the ker
 
   const whileOpen = [...steps];
 
+  const afterOpen = await ctx.store.readMigrations(olderInstallation.schemas);
+
   await ctx.startOrchard(installation);
 
-  expect({ whileOpen, afterStart: steps }).toStrictEqual({
+  expect({
+    copiedPending,
+    pendingAfterOpen: afterOpen.pending,
+    whileOpen,
+    afterStart: steps,
+  }).toStrictEqual({
+    copiedPending: [2],
+    pendingAfterOpen: 0,
     whileOpen: ['copied'],
     afterStart: ['copied', 'ended'],
   });

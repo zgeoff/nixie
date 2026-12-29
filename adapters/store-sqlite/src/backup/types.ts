@@ -4,6 +4,7 @@ import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import type { readEveryByte } from './read-every-byte.ts';
 import type { Volume } from './read-volume.ts';
+import type { BackupRequest } from './write-backup.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
 export interface UpgradeCopyRequest {
@@ -16,7 +17,7 @@ export interface UpgradeCopyRequest {
   readonly readVolume?: (folder: string) => Volume;
 }
 
-export interface BackupRestoreRequest {
+export interface BackupRestoreRequest extends Pick<BackupRequest, 'listKeptFiles'> {
   // The backup's folder, which may be relative to where the caller runs.
   readonly from: string;
   readonly dataPath: string;
@@ -74,9 +75,9 @@ export interface BackupFiles {
   readonly from: string;
   readonly backupData: string;
 
-  // Earlier releases removed keys.db after an upgrade started successfully.
-  readonly backupKeys: string | null;
+  readonly backupKeys: string;
   readonly hasLive: boolean;
+  readonly isLocalUpgradePath: boolean;
 
   // The backup's files and the folder they go into, or null when the backup holds none.
   readonly filesCopy: { readonly from: string; readonly to: string } | null;

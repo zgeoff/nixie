@@ -1,4 +1,3 @@
-import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { readOptionalText } from '@zgeoff/std';
 import { z } from 'zod';
@@ -19,8 +18,7 @@ const markSchema = z.strictObject({
   lineID: z.string(),
 });
 
-// The copy taken by an upgrade that hasn't started well yet, when it is still whole and the store on
-// this line of history is the one it was taken from.
+// The copy named by an unfinished upgrade of the store on this line of history.
 export async function readMarkedCopy(
   dataPath: string,
   lineID: string | null,
@@ -42,7 +40,7 @@ export async function readMarkedCopy(
   const folder = join(dirname(mark), parsed.data.folder);
   const name = parseCopyName(basename(dataPath), parsed.data.folder);
 
-  return name !== null && existsSync(folder) ? { folder, ran: name.ran } : null;
+  return name === null ? null : { folder, ran: name.ran };
 }
 
 // A mark cut short, or in another shape, names no copy this start can trust.

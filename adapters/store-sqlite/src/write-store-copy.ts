@@ -1,15 +1,23 @@
+import { Database } from 'bun:sqlite';
 import {
   chmodSync,
   closeSync,
   existsSync,
   fchmodSync,
+  lstatSync,
   mkdirSync,
   openSync,
+  realpathSync,
   renameSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { COPY_MARK_TABLE } from '@heynixie/storage';
 import type { CopyMark, CopyRequest, Store } from '@heynixie/storage';
+import { UPGRADE_COPY_COLUMN, UPGRADE_STAGE_MARK } from './backup/constants.ts';
+import { formatStageIdentity } from './backup/format-stage-identity.ts';
+import { writeFolderFlushed } from './files-folder/write-folder-flushed.ts';
 
 export interface StoreCopyRequest extends Pick<
   CopyRequest,
@@ -17,6 +25,7 @@ export interface StoreCopyRequest extends Pick<
 > {
   // A folder that doesn't exist yet. It appears only once both files are whole.
   readonly folder: string;
+  readonly isUpgradeCopy?: boolean;
 }
 
 // Returns the mark that both files carry.
@@ -33,6 +42,15 @@ export async function writeStoreCopy(store: Store, request: StoreCopyRequest): P
   mkdirSync(partial, { mode: 0o700 });
 
   try {
+    if (request.isUpgradeCopy === true) {
+      const identity = formatStageIdentity(
+        lstatSync(partial, { bigint: true }),
+        realpathSync(partial),
+      );
+
+      writeFileSync(join(partial, UPGRADE_STAGE_MARK), identity, { flag: 'wx', flush: true });
+    }
+
     return await writeCopyFiles(store, request, partial);
   } catch (error) {
     rmSync(partial, { recursive: true, force: true });
@@ -70,7 +88,25 @@ async function writeCopyFiles(
     apartPath,
   });
 
+  if (request.isUpgradeCopy === true) {
+    const keys = new Database(apartPath);
+
+    try {
+      keys.run(
+        `alter table ${COPY_MARK_TABLE} add column ${UPGRADE_COPY_COLUMN} integer not null default 1`,
+      );
+    } finally {
+      keys.close();
+    }
+  }
+
   renameSync(partial, request.folder);
+
+  if (request.isUpgradeCopy === true) {
+    await writeFolderFlushed(dirname(request.folder));
+
+    rmSync(join(request.folder, UPGRADE_STAGE_MARK));
+  }
 
   return mark;
 }

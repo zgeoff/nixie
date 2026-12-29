@@ -95,8 +95,8 @@ backup, and items you forgot can come back. A complete backup needs no keys from
 the restore refuses because `nixie.db` and `keys.db` don't belong together, or because `keys.db` has
 lost keys, choose another backup.
 
-When the backup holds `files`, the restore adds each file that the files folder lacks, and never
-replaces or removes a file there.
+The backup must hold every file its store keeps outside the database, even when those files are
+already at the destination. Restore adds files the destination lacks and preserves the files there.
 
 1. Get the backup's folder back onto this machine, such as with
    `restic restore latest --target <empty_folder>`. Put your copy of the root key at
@@ -174,11 +174,20 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
    ```
 
    Expect: a log line with `"event":"nixie.running"` and `"dataPath":"<trial_folder>/nixie.db"`. You
-   then know that the backup restores and opens with your root key. When nixie prints an error in
-   place of that line, keep your older backups. Fix what the error names, delete `<trial_folder>`,
-   and start again with another new backup.
+   then know that the restored store opens with your root key. If restore or startup fails, keep
+   your older backups. Fix the reported problem. Delete `<trial_folder>`. Start a new trial with
+   another backup.
 
-4. Press Ctrl+C to stop the trial.
+4. While the trial runs, check its health from another terminal:
+
+   ```bash
+   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db nixie health
+   ```
+
+   Check that the `files` part reports `"isReady":true`. Repeat the command if the check has yet to
+   run. If the check reports missing files, keep your older backups and try a complete backup.
+
+5. Press Ctrl+C to stop the trial.
 
    Expect: a log line with `"event":"nixie.stopped"`.
 
@@ -238,11 +247,8 @@ store and keys but omit the separate files folder. Keep that folder in place. On
 forget again anything you forgot after the upgrade. A forgotten file comes back without its
 contents, and `nixie backup` refuses with `files-missing` until you forget that file again.
 
-Earlier releases removed `keys.db` from upgrade copies after a successful start. Leave such a copy
-beside its store under its original name. The restore can use the keys that store still holds if its
-history matches the copy and reaches at least as far. It can't reopen an item whose key you removed.
-After such a restore, nixie always starts held. If the store is missing or incompatible, use a
-complete backup instead. A newer copy missing `keys.db` won't restore.
+Keep a marked upgrade copy beside its store for rollback. To restore an unmarked copy, follow the
+regular backup requirements. If `keys.db` is missing, use a complete backup.
 
 1. List the copies by date, newest first:
 
@@ -294,15 +300,13 @@ see [Compose](../guides/compose.md#replace-the-backup-job-of-an-older-release) o
    `backup_dir` and `backup_every` in the settings file. If you leave one, nixie still starts, and
    logs a `config.unknown_key` warning that scheduled backups have stopped.
 
-To restore from the old repositories, fetch the backup with the old `nixie-backup`, as the
-[runbook of release 0.191.0](https://github.com/zgeoff/nixie/blob/v0.191.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage)
-says. Then [restore](#restore) the fetched folder with the release you run now. That job kept only
-the newest keys, so items you forgot before nixie copied those keys stay forgotten.
+To fetch a backup from the old repositories, use the old `nixie-backup`. Follow
+[Fetch a backup from storage in the 0.191.0 runbook](https://github.com/zgeoff/nixie/blob/v0.191.0/docs/runbooks/backup-and-restore.md#fetch-a-backup-from-storage).
+If the fetched folder holds data and keys from the same snapshot and every file the database
+expects, [restore](#restore) it with the release you run now.
 
-nixie never deletes what the old release left in the folder that `NIXIE_BACKUP_DIR` named. Each
-numbered folder there that holds `nixie.db`, `keys.db` and `complete` is a whole backup of the
-store, without your files. To keep one, copy it somewhere else, and restore it like any other
-backup. Delete the rest once you no longer need it.
+nixie never deletes what the old release left in the folder that `NIXIE_BACKUP_DIR` named. Check the
+numbered folders against the restore requirements above before relying on them as backups.
 
 ## After a forget
 

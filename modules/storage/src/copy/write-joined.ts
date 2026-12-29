@@ -32,8 +32,7 @@ export interface JoinRequest {
   readonly putsBack: boolean;
 }
 
-// Older copies can have only a later set of keys from the same history. New copies
-// carry the same mark on both halves and must stay together.
+// Both files carry the same mark. Check the count of rows kept apart when the mark records it.
 export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Promise<Joined> {
   await sql`attach ${request.apartPath} as apart`.execute(db);
 
@@ -51,14 +50,15 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
       return { kind: 'refused', reason: issue };
     }
 
-    if (data.apartRows !== null || apart.apartRows !== null) {
-      if (!Bun.deepEquals(data, apart)) {
-        return { kind: 'refused', reason: 'no-mark' };
-      }
+    if (!Bun.deepEquals(data, apart)) {
+      return { kind: 'refused', reason: 'no-mark' };
+    }
 
-      if ((await countRows(db, 'apart', request.tables)) !== apart.apartRows) {
-        return { kind: 'refused', reason: 'apart-incomplete' };
-      }
+    if (
+      apart.apartRows !== null &&
+      (await countRows(db, 'apart', request.tables)) !== apart.apartRows
+    ) {
+      return { kind: 'refused', reason: 'apart-incomplete' };
     }
 
     for (const table of request.tables) {
@@ -82,7 +82,6 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
 }
 
 interface PairMark extends CopyMark {
-  // How many rows the copy put apart, or null for a copy from before copies counted them.
   readonly apartRows: number | null;
 }
 
@@ -108,7 +107,9 @@ async function readPairMark(
 
   const counted = await sql`select apart_rows from ${sql.id(schema, COPY_MARK_TABLE)}`.execute(db);
 
-  return { ...mark, apartRows: readRowNumber(counted.rows[0], 'apart_rows') ?? null };
+  const apartRows = readRowNumber(counted.rows[0], 'apart_rows');
+
+  return apartRows === undefined ? null : { ...mark, apartRows };
 }
 
 // Gives the store back the mark it had when it was copied, and says whether it had one.

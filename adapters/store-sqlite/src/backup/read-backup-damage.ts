@@ -9,10 +9,7 @@ export async function readBackupDamage(
   files: BackupFiles,
   dataPath: string,
 ): Promise<RefusedRestore | null> {
-  const paths =
-    files.backupKeys === null ? [files.backupData] : [files.backupData, files.backupKeys];
-
-  for (const path of paths) {
+  for (const path of [files.backupData, files.backupKeys]) {
     const damage = await readFileDamage(path);
 
     const what = `the ${basename(path)} in ${files.from}`;

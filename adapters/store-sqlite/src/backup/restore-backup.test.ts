@@ -7,10 +7,12 @@ import {
   cpSync,
   existsSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -19,7 +21,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -33,6 +35,8 @@ import { startBarnHost } from '../test-utils/start-barn-host.ts';
 import type { BarnPlan } from '../test-utils/start-barn-host.ts';
 import { writeDamagedPage } from '../test-utils/write-damaged-page.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
+import { RESTORE_STAGE_PREFIX, UPGRADE_COPY_COLUMN, UPGRADE_STAGE_MARK } from './constants.ts';
+import { formatStageIdentity } from './format-stage-identity.ts';
 import { readEveryByte } from './read-every-byte.ts';
 import { readWayBack } from './read-way-back.ts';
 import { RESTORE_STEPS, restoreBackup } from './restore-backup.ts';
@@ -43,7 +47,7 @@ type Barn = Awaited<ReturnType<typeof startBarnHost>>;
 
 // Where a restore stops: after the join beside the data path or the backup's files, then on either side
 // of the restored store's move into place.
-type StopPoint = 'joined' | 'added-files' | 'moving' | 'moved';
+type StopPoint = 'joining' | 'joined' | 'added-files' | 'moving' | 'moved';
 
 function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-restore-'));
@@ -155,6 +159,7 @@ function setupTest() {
     startUnreadable,
     startFailingUpgrade,
     backup,
+    buildRequest,
     writeNote: async (barn: Barn, note: string) => {
       const noted = await barn.capability.act('barn.note', { note });
 
@@ -168,7 +173,15 @@ function setupTest() {
       from: string,
       openLock: typeof openWriterLock = openWriterLock,
       filesDir: string | null = null,
-    ) => restore(buildRequest(from, filesDir), { ...RESTORE_STEPS, openLock }),
+      listKeptFiles?: BackupRestoreRequest['listKeptFiles'],
+    ) =>
+      restore(
+        {
+          ...buildRequest(from, filesDir),
+          ...(listKeptFiles === undefined ? {} : { listKeptFiles }),
+        },
+        { ...RESTORE_STEPS, openLock },
+      ),
 
     // Restores with some steps in place of the real ones.
     restoreWith: (from: string, steps: Partial<RestoreSteps>) =>
@@ -255,16 +268,26 @@ function setupTest() {
       const restoring = restore(buildRequest(from, filesDir), {
         ...RESTORE_STEPS,
         restoreCopy: async (request) => {
+          if (point === 'joining') {
+            for (const suffix of ['', '-wal', '-shm']) {
+              writeFileSync(`${request.storePath}.partial${suffix}`, 'a joined store cut short');
+            }
+
+            stopAt('joining');
+          }
+
           const joined = await RESTORE_STEPS.restoreCopy(request);
 
           stopAt('joined');
 
           return joined;
         },
-        writeMissingFiles: async (backupFiles, to) => {
-          await RESTORE_STEPS.writeMissingFiles(backupFiles, to);
+        writeMissingFiles: async (backupFiles, to, kept) => {
+          const counted = await RESTORE_STEPS.writeMissingFiles(backupFiles, to, kept);
 
           stopAt('added-files');
+
+          return counted;
         },
         moveStore: (joined, storePath) => {
           stopAt('moving');
@@ -286,7 +309,7 @@ function setupTest() {
     // The files beside the data path that a restore makes and removes.
     readLeftovers: () =>
       readdirSync(folder)
-        .filter((name) => ['.restore-keys', '.restoring'].some((part) => name.includes(part)))
+        .filter((name) => name.startsWith(`${basename(dataPath)}${RESTORE_STAGE_PREFIX}`))
         .toSorted(),
     readLogs: () =>
       readdirSync(folder).filter((name) => name.endsWith('-wal') || name.endsWith('-shm')),
@@ -396,6 +419,20 @@ function setupTest() {
       }
     },
 
+    writeInvalidUpgradeTag: (name: string) => {
+      const keys = new Database(join(folder, name, COPY_FILES.apart), { create: false });
+
+      try {
+        keys.run(`alter table ${COPY_MARK_TABLE} drop column ${UPGRADE_COPY_COLUMN}`);
+
+        keys.run(
+          `alter table ${COPY_MARK_TABLE} add column ${UPGRADE_COPY_COLUMN} integer default 0`,
+        );
+      } finally {
+        keys.close();
+      }
+    },
+
     // Takes the key of one note's event out of a backup's keys.
     removeKey: (name: string) => {
       seedLostCopyKey(join(folder, name), 'barn.noted');
@@ -454,12 +491,6 @@ function setupTest() {
       });
     },
 
-    // What a restore killed inside its join leaves: the joined store before its rename, and its log.
-    writeLeftJoin: () => {
-      for (const suffix of ['', '-wal', '-shm']) {
-        writeFileSync(`${dataPath}.restoring.partial${suffix}`, 'a joined store cut short');
-      }
-    },
     moveFolder: (from: string, to: string) => {
       renameSync(join(folder, from), join(folder, to));
     },
@@ -598,36 +629,110 @@ test('it restores the upgrade snapshot with its original keys after a later forg
   }).toStrictEqual({ files: ['keys.db', 'nixie.db'], ended: 'held', gone: false, kept: false });
 });
 
-test('it restores an earlier upgrade copy held with only the keys its store still has', async () => {
+test('it restores a marked local upgrade copy after the damaged store is moved aside', async () => {
+  const ctx = setupTest();
+  const filesDir = ctx.writeFilesFolder('kept-files', { beans: 'a picture' });
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+  const kept = await ctx.writeNote(original, 'buy seed');
+
+  await original.stop();
+
+  await expect(ctx.startFailingUpgrade(2000)).rejects.toThrow('the disk is full');
+
+  writeFileSync(ctx.dataPath, 'a damaged store');
+
+  ctx.moveFolder('nixie.db', 'damaged.db');
+
+  const ended = await ctx.restore(ctx.readUpgradeCopyName(), openWriterLock, filesDir, () =>
+    Promise.resolve(['beans']),
+  );
+
+  const restored = await ctx.start(3000);
+
+  expect({
+    ended,
+    holds: await restored.readHolds(),
+    erased: await ctx.readIsErased(restored, kept),
+    files: ctx.readTexts('kept-files'),
+  }).toStrictEqual({
+    ended: 'held',
+    holds: ['kernel.restored'],
+    erased: false,
+    files: { beans: 'a picture' },
+  });
+});
+
+test('it preserves a user-saved upgrade copy in a folder named like an unfinished copy', async () => {
   const ctx = setupTest();
 
   const original = await ctx.start(1000, { isUpgradeCopied: true });
-  const gone = await ctx.writeNote(original, 'the gate code');
-  const kept = await ctx.writeNote(original, 'buy seed');
 
   await original.stop();
 
   const upgraded = await ctx.start(2000, { isUpgradeCopied: true, sheds: 1 });
 
-  await ctx.forget(upgraded, gone);
   await upgraded.stop();
 
-  const copy = ctx.readUpgradeCopyName();
+  const folder = dirname(ctx.dataPath);
+  const saved = 'nixie.db.schema-500.partial';
 
-  ctx.writeEarlierCopy(copy);
+  cpSync(join(folder, ctx.readUpgradeCopyName()), join(folder, saved), { recursive: true });
 
-  const ended = await ctx.restore(copy);
-  const restored = await ctx.start(3000);
+  await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
 
-  expect({
-    ended,
-    gone: await ctx.readIsErased(restored, gone),
-    kept: await ctx.readIsErased(restored, kept),
-    leftKeys: existsSync(`${ctx.dataPath}.restore-keys`),
-  }).toStrictEqual({ ended: 'held', gone: true, kept: false, leftKeys: false });
+  expect(existsSync(join(folder, saved, COPY_FILES.data))).toBe(true);
+  expect(existsSync(join(folder, saved, COPY_FILES.apart))).toBe(true);
 });
 
-test('it asks for a complete backup when an earlier upgrade copy needs keys from a damaged store', async () => {
+test('it recognizes a local upgrade copy when the upgrade was killed just after renaming it', async () => {
+  const ctx = setupTest();
+  const filesDir = ctx.writeFilesFolder('kept-files', { beans: 'a picture' });
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await original.stop();
+
+  await expect(ctx.startFailingUpgrade(2000)).rejects.toThrow('the disk is full');
+
+  const copy = ctx.readUpgradeCopyName();
+  const folder = realpathSync(join(dirname(ctx.dataPath), copy));
+  const identity = formatStageIdentity(lstatSync(folder, { bigint: true }), `${folder}.partial`);
+
+  writeFileSync(join(folder, UPGRADE_STAGE_MARK), identity);
+
+  const ended = await ctx.restore(copy, openWriterLock, filesDir, () => Promise.resolve(['beans']));
+
+  expect(ended).toBe('put-back');
+});
+
+test('it preserves a complete upgrade copy moved back to its original partial path', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await original.stop();
+
+  await expect(ctx.startFailingUpgrade(2000)).rejects.toThrow('the disk is full');
+
+  const folder = realpathSync(join(dirname(ctx.dataPath), ctx.readUpgradeCopyName()));
+  const partial = `${folder}.partial`;
+  const identity = formatStageIdentity(lstatSync(folder, { bigint: true }), partial);
+
+  ctx.removeFile('nixie.db.upgrading');
+
+  writeFileSync(join(folder, UPGRADE_STAGE_MARK), identity);
+  renameSync(folder, partial);
+
+  await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
+
+  expect(ctx.readUpgradeCopies()).toStrictEqual([
+    ['keys.db', 'nixie.db'],
+    [UPGRADE_STAGE_MARK, 'keys.db', 'nixie.db'],
+  ]);
+});
+
+test('it refuses an earlier keyless upgrade copy and keeps the live store', async () => {
   const ctx = setupTest();
 
   const original = await ctx.start(1000, { isUpgradeCopied: true });
@@ -643,17 +748,38 @@ test('it asks for a complete backup when an earlier upgrade copy needs keys from
 
   ctx.writeEarlierCopy(copy);
 
-  writeFileSync(ctx.dataPath, 'damaged store');
+  const before = ctx.readDataFile();
 
   const ended = await ctx.restore(copy);
 
-  expect({ ended, line: ctx.lines.at(-1), store: ctx.readDataFile().toString() }).toStrictEqual({
+  expect({
+    ended,
+    reason: ctx.lines.at(-1),
+    storeKept: ctx.readDataFile().equals(before),
+  }).toStrictEqual({
     ended: 'refused',
-    line: expect.stringMatching(
-      /^refused store-unreadable: .*\. This upgrade copy needs keys from the damaged store\. Keep the damaged store and restore a complete backup with its own keys to a separate data path\.$/u,
-    ),
-    store: 'damaged store',
+    reason: expect.stringMatching(/^refused no-keys:/u),
+    storeKept: true,
   });
+});
+
+test('it restores a complete copy with an invalid upgrade tag under the ordinary hold', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  await expect(ctx.startFailingUpgrade(2000)).rejects.toThrow('the disk is full');
+
+  const copy = ctx.readUpgradeCopyName();
+
+  ctx.writeInvalidUpgradeTag(copy);
+
+  const ended = await ctx.restore(copy);
+
+  expect(ended).toBe('held');
 });
 
 test('it refuses a paired upgrade copy missing its keys even when the upgrade failed', async () => {
@@ -674,35 +800,6 @@ test('it refuses a paired upgrade copy missing its keys even when the upgrade fa
 
   expect(ended).toBe('refused');
   expect(ctx.lines.at(-1)).toStartWith('refused no-keys:');
-});
-
-test('it refuses to use keys from another store for an earlier upgrade copy', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start(1000, { isUpgradeCopied: true });
-
-  await ctx.writeNote(original, 'buy seed');
-  await original.stop();
-
-  const upgraded = await ctx.start(2000, { isUpgradeCopied: true, sheds: 1 });
-
-  await upgraded.stop();
-
-  const copy = ctx.readUpgradeCopyName();
-
-  ctx.writeEarlierCopy(copy);
-  ctx.removeStore();
-
-  const other = await ctx.start(3000);
-
-  await ctx.writeNote(other, 'other store');
-  await other.stop();
-
-  const ended = await ctx.restore(copy);
-
-  expect(ended).toBe('refused');
-  expect(ctx.lines.at(-1)).toStartWith('refused apart-other-line:');
-  expect(existsSync(`${ctx.dataPath}.restore-keys`)).toBe(false);
 });
 
 test.each([
@@ -979,6 +1076,25 @@ test('#readWayBack names the copy when the refused start had migrated the store'
 
   expect(wayBack).toBe(
     `The store was upgraded before this. To go back, run nixie restore --from ${join(dirname(ctx.dataPath), ctx.readUpgradeCopyName())} --yes with this release. Before starting the old release, save complete copies of the schema folders outside the store directory. The old server can remove their keys.`,
+  );
+});
+
+test('#readWayBack asks for a complete backup when a failed upgrade names an unverified copy', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await ctx.writeNote(original, 'buy seed');
+  await original.stop();
+
+  await expect(ctx.startUnreadable(2000, 1)).rejects.toThrow('no usable words');
+
+  ctx.writeInvalidUpgradeTag(ctx.readUpgradeCopyName());
+
+  const wayBack = await ctx.readWayBack();
+
+  expect(wayBack).toBe(
+    'The store was upgraded before this. The marked upgrade copy could not be verified. Restore a complete backup taken before the upgrade.',
   );
 });
 
@@ -1475,53 +1591,107 @@ test('it starts a new line of history at each restore of one backup', async () =
   expect(new Set(lines).size).toBe(3);
 });
 
-test('it removes the joined database a killed restore left at the next good start', async () => {
+test.each([
+  { name: 'at the old staging path', subfolder: '' },
+  { name: 'inside the old staging path', subfolder: 'kept-files' },
+])('it preserves the configured files folder $name through a symlink', async (row) => {
   const ctx = setupTest();
 
-  await ctx.writeBackupThenForget({ before: { isUpgradeCopied: true } });
-  await ctx.stopRestore('joined', 'saved');
+  await ctx.writeBackupThenForget();
 
-  const left = ctx.readLeftovers();
+  const stage = 'nixie.db.restoring-a1B2c3';
+  const kept = join(stage, row.subfolder);
+
+  ctx.writeFilesFolder(stage, { '.nixie-restore': '' });
+  ctx.writeFilesFolder(kept, { attachment: 'a picture of the beans' });
+  ctx.linkFolder('files-alias', kept);
+
+  const filesDir = join(dirname(ctx.dataPath), 'files-alias');
+
+  const ended = await ctx.restore('saved', openWriterLock, filesDir);
+
+  expect({ ended, attachment: readFileSync(join(filesDir, 'attachment'), 'utf8') }).toStrictEqual({
+    ended: 'held',
+    attachment: 'a picture of the beans',
+  });
+});
+
+test('it preserves preexisting files beside the store when startup sees an old restore marker', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const stage = 'nixie.db.restoring-a1B2c3';
+  const stagePath = join(dirname(ctx.dataPath), stage);
+
+  ctx.writeFilesFolder(stage, { '.nixie-restore': '', 'nixie.db': 'a list of seeds' });
+
+  const kept = ctx.writeFilesFolder(join(stage, 'kept-files'), {
+    attachment: 'a picture of the beans',
+  });
 
   await ctx.start(3000, { isUpgradeCopied: true });
 
-  expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
-    left: ['nixie.db.restoring'],
-    after: [],
-  });
+  expect({
+    nested: readFileSync(join(kept, 'attachment'), 'utf8'),
+    sibling: readFileSync(join(stagePath, 'nixie.db'), 'utf8'),
+  }).toStrictEqual({ nested: 'a picture of the beans', sibling: 'a list of seeds' });
 });
 
-test('it removes the joined store a restore killed inside its join left, with its log, at the next good start', async () => {
-  const ctx = setupTest();
+test.each(['startup', 'retry'])(
+  'it preserves a restore stage used as the files folder at %s',
+  async (when) => {
+    const ctx = setupTest();
+    const filesDir = ctx.writeFilesFolder('kept-files', {});
 
-  const original = await ctx.start(1000, { isUpgradeCopied: true });
+    await ctx.writeBackupThenForget();
+    await ctx.killRestore('restoreCopy', 'saved', filesDir);
 
-  await original.stop();
+    const [stage] = ctx.readLeftovers();
 
-  ctx.writeLeftJoin();
+    invariant(stage !== undefined, 'the killed restore left a stage');
 
-  const left = ctx.readLeftovers();
+    ctx.linkFolder('files-alias', stage);
 
-  await ctx.start(2000, { isUpgradeCopied: true });
+    const alias = join(dirname(ctx.dataPath), 'files-alias');
+    const backup = join(alias, COPY_FILES.data);
+    const before = readFileSync(backup);
 
-  expect({ left, after: ctx.readLeftovers() }).toStrictEqual({
-    left: [
-      'nixie.db.restoring.partial',
-      'nixie.db.restoring.partial-shm',
-      'nixie.db.restoring.partial-wal',
-    ],
-    after: [],
-  });
-});
+    const clean = {
+      startup: () => ctx.start(3000, { isUpgradeCopied: true, filesDir: alias }),
+      retry: () => ctx.restore('saved', openWriterLock, alias),
+    };
+
+    await clean[when]();
+
+    expect(readFileSync(backup).equals(before)).toBe(true);
+  },
+);
+
+test.each([{ point: 'joined' }, { point: 'joining' }] as const)(
+  'it starts the live store with a directory left by a restore stopped at $point',
+  async (row) => {
+    const ctx = setupTest();
+
+    await ctx.writeBackupThenForget({ before: { isUpgradeCopied: true } });
+    await ctx.stopRestore(row.point, 'saved');
+
+    const left = ctx.readLeftovers();
+
+    const started = await ctx.start(3000, { isUpgradeCopied: true });
+
+    expect({ left, after: ctx.readLeftovers(), holds: await started.readHolds() }).toStrictEqual({
+      left: [expect.stringMatching(/^nixie\.db\.restoring-\w+$/u)],
+      after: left,
+      holds: [],
+    });
+  },
+);
 
 test.each([
-  {
-    point: 'joined',
-    leftovers: ['nixie.db.restoring'],
-    restored: false,
-  },
-  { point: 'moving', leftovers: ['nixie.db.restoring'], restored: false },
-  { point: 'moved', leftovers: [], restored: true },
+  { point: 'joined', restored: false },
+  { point: 'moving', restored: false },
+  { point: 'moved', restored: true },
 ] as const)(
   'it leaves a whole store when stopped at $point, and a rerun restores the backup',
   async (row) => {
@@ -1555,13 +1725,13 @@ test.each([
         status: 'rejected',
         reason: new Error(`the restore stopped at ${row.point}`),
       },
-      left: [...row.leftovers],
+      left: [expect.stringMatching(/^nixie\.db\.restoring-\w+$/u)],
       isRestored: row.restored,
       kept: false,
       ended: 'held',
       gone: false,
       rerunHolds: ['kernel.restored'],
-      leftovers: [],
+      leftovers: left,
     });
   },
 );
@@ -1594,6 +1764,7 @@ test('it leaves the old store whole when stopped after adding the files and befo
 
   const stopped = await ctx.stopRestore('added-files', 'saved', filesDir);
 
+  const left = ctx.readLeftovers();
   const filesAfterStop = ctx.readTexts('kept-files');
 
   const after = await ctx.start(3000);
@@ -1630,7 +1801,7 @@ test('it leaves the old store whole when stopped after adding the files and befo
       'c4d2f9e1-file': 'a recording of rain',
       'e9f0a2b4-file': 'a picture taken since',
     },
-    leftovers: [],
+    leftovers: left,
   });
 });
 
@@ -1836,6 +2007,125 @@ test.each([
   },
 );
 
+test('it refuses an incomplete backup even when the destination already has its missing attachment', async () => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture', rain: 'a recording' });
+  const destination = ctx.writeFilesFolder('kept-files', { beans: 'a picture already kept' });
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+  await ctx.backup('saved', ctx.dataPath, source);
+
+  ctx.removeFile(join('saved', 'files', 'beans'));
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved', openWriterLock, destination, () =>
+    Promise.resolve(['beans', 'rain']),
+  );
+
+  expect({
+    ended,
+    reason: ctx.lines.at(-1),
+    databaseKept: ctx.readDataFile().equals(before),
+    destination: ctx.readTexts('kept-files'),
+    backup: ctx.readTexts(join('saved', 'files')),
+  }).toStrictEqual({
+    ended: 'refused',
+    reason: expect.stringMatching(/^refused files-missing:/u),
+    databaseKept: true,
+    destination: { beans: 'a picture already kept' },
+    backup: { rain: 'a recording' },
+  });
+});
+
+test('it refuses a restore while a directory occupies a required attachment path', async () => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture' });
+  const occupied = ctx.writeFilesFolder('kept-files/beans', { note: 'keep this directory' });
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('complete', ctx.dataPath, source);
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('complete', openWriterLock, dirname(occupied), () =>
+    Promise.resolve(['beans']),
+  );
+
+  expect({
+    ended,
+    reason: ctx.lines.at(-1),
+    storeKept: ctx.readDataFile().equals(before),
+    files: ctx.readTexts('kept-files/beans'),
+  }).toStrictEqual({
+    ended: 'refused',
+    reason: expect.stringMatching(/^refused files-missing: /u),
+    storeKept: true,
+    files: { note: 'keep this directory' },
+  });
+});
+
+test('it refuses a restore when a directory takes a required attachment path before copying', async () => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture' });
+  const destination = ctx.writeFilesFolder('kept-files', {});
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('complete', ctx.dataPath, source);
+
+  const before = ctx.readDataFile();
+
+  const restored = await restoreBackup(
+    {
+      ...ctx.buildRequest('complete', destination),
+      listKeptFiles: () => Promise.resolve(['beans']),
+    },
+    {
+      ...RESTORE_STEPS,
+      writeMissingFiles: (from, to, kept) => {
+        ctx.writeFilesFolder('kept-files/beans', { note: 'keep this directory' });
+
+        return RESTORE_STEPS.writeMissingFiles(from, to, kept);
+      },
+    },
+  );
+
+  expect({
+    restored,
+    storeKept: ctx.readDataFile().equals(before),
+    files: ctx.readTexts('kept-files/beans'),
+  }).toStrictEqual({
+    restored: { kind: 'refused', reason: 'files-missing', detail: expect.any(String) },
+    storeKept: true,
+    files: { note: 'keep this directory' },
+  });
+});
+
+test('it refuses a backup whose files folder links to the destination', async () => {
+  const ctx = setupTest();
+  const destination = ctx.writeFilesFolder('kept-files', { beans: 'a picture already kept' });
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+  await ctx.backup('saved');
+
+  ctx.linkFolder(join('saved', 'files'), 'kept-files');
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved', openWriterLock, destination, () =>
+    Promise.resolve(['beans']),
+  );
+
+  expect({ ended, storeKept: ctx.readDataFile().equals(before) }).toStrictEqual({
+    ended: 'refused',
+    storeKept: true,
+  });
+});
+
 test('it restores a set that an earlier release staged for its backup job, and leaves the set as it was', async () => {
   const ctx = setupTest();
   const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
@@ -1846,11 +2136,15 @@ test('it restores a set that an earlier release staged for its backup job, and l
   await original.stop();
   await ctx.backup('000000000041', ctx.dataPath, filesDir);
 
+  ctx.makeUncounted('000000000041');
   ctx.writeFilesFolder('000000000041', { 'manifest.json': '{"format":1,"set":41}', complete: '' });
   ctx.removeStore();
   ctx.removeFile(join('kept-files', 'b7e3c1a0-file'));
 
-  const ended = await ctx.restore('000000000041', openWriterLock, filesDir);
+  const ended = await ctx.restore('000000000041', openWriterLock, filesDir, () =>
+    Promise.resolve(['b7e3c1a0-file']),
+  );
+
   const restored = await ctx.start(2000);
 
   expect({
@@ -1892,30 +2186,53 @@ test('it refuses a backup whose keys lack a row, and leaves the store in place a
   });
 });
 
-test('it restores a backup of a store that an earlier release had already left without some keys', async () => {
+test('it restores a complete ordinary backup with matching marks that have no key count', async () => {
   const ctx = setupTest();
 
-  const live = await ctx.start(1000);
-  const gone = await ctx.writeNote(live, 'the gate code');
-  const kept = await ctx.writeNote(live, 'buy seed');
+  const notes = await ctx.writeBackupThenForget();
 
-  await live.stop();
-  await ctx.backup('legacy');
-
-  ctx.makeUncounted('legacy');
-  ctx.removeKey('legacy');
-
-  await ctx.restore('legacy');
-
-  // Backed up before any start has settled the content that lost its key.
-  await ctx.backup('saved');
+  ctx.makeUncounted('saved');
 
   const ended = await ctx.restore('saved');
-  const restored = await ctx.start(2000);
+  const restored = await ctx.start(3000);
 
-  const erased = [await ctx.readIsErased(restored, gone), await ctx.readIsErased(restored, kept)];
+  expect({
+    ended,
+    erased: await ctx.readIsErased(restored, notes.gone),
+    holds: await restored.readHolds(),
+  }).toStrictEqual({
+    ended: 'held',
+    erased: false,
+    holds: ['kernel.restored'],
+  });
+});
 
-  expect({ ended, lost: erased.filter(Boolean).length }).toStrictEqual({ ended: 'held', lost: 1 });
+test('it refuses keys from a different uncounted backup on the same line', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('later');
+
+  ctx.makeUncounted('saved');
+  ctx.makeUncounted('later');
+
+  const folder = dirname(ctx.dataPath);
+
+  copyFileSync(join(folder, 'later', COPY_FILES.apart), join(folder, 'saved', COPY_FILES.apart));
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved');
+
+  expect({
+    ended,
+    detail: ctx.lines.at(-1),
+    storeKept: ctx.readDataFile().equals(before),
+  }).toStrictEqual({
+    ended: 'refused',
+    detail: expect.stringMatching(/^refused no-mark: /u),
+    storeKept: true,
+  });
 });
 
 test.each([{ cutBytes: 1 }, { cutBytes: 50 }, { cutBytes: 300 }, { cutBytes: 5000 }])(
@@ -2308,9 +2625,9 @@ test('it refuses when the files folder holds the root key, before it warns or ch
 });
 
 test.each([
-  { step: 'restoreCopy', isRestored: false },
-  { step: 'writeMissingFiles', isRestored: false },
-  { step: 'moveStore', isRestored: true },
+  { step: 'restoreCopy', isRestored: false, cleansAtStartup: true },
+  { step: 'writeMissingFiles', isRestored: false, cleansAtStartup: false },
+  { step: 'moveStore', isRestored: true, cleansAtStartup: true },
 ] as const)(
   'it opens a whole store after a restore that was killed right after $step, and a rerun restores the backup',
   async (row) => {
@@ -2329,7 +2646,13 @@ test.each([
     await live.stop();
 
     const exit = await ctx.killRestore(row.step, 'saved', filesDir);
-    const after = await ctx.start(3000);
+
+    const left = ctx.readLeftovers();
+
+    const after = await ctx.start(3000, { isUpgradeCopied: row.cleansAtStartup });
+
+    const afterStartup = ctx.readLeftovers();
+
     const holds = await after.readHolds();
     const isForgotten = await ctx.readIsErased(after, kept);
 
@@ -2340,6 +2663,8 @@ test.each([
 
     expect({
       exit,
+      left,
+      afterStartup,
       isRestored: holds.includes('kernel.restored'),
       isForgotten,
       ended,
@@ -2348,6 +2673,8 @@ test.each([
       leftovers: ctx.readLeftovers(),
     }).toStrictEqual({
       exit: 'SIGKILL',
+      left: [expect.stringMatching(/^nixie\.db\.restoring-\w+$/u)],
+      afterStartup: row.cleansAtStartup ? [] : left,
       isRestored: row.isRestored,
       isForgotten: !row.isRestored,
       ended: 'held',
