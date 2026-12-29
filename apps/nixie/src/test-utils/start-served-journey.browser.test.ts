@@ -494,7 +494,7 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   });
 });
 
-test('it marks for the model the line you paste into a message, and sends a phone’s HEIC picture as a JPEG', async () => {
+test('it marks for the model the line you paste into a message, and sends a picture under a HEIC name as a JPEG of the same picture', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -522,15 +522,29 @@ test('it marks for the model the line you paste into a message, and sends a phon
   await page.pressEditKeys('paste');
   await page.updateFileField('input[type=file][multiple]', picture);
   await page.waitForSelector('img[alt="seed-swap.jpg"]');
+
+  const centre: unknown = await page.view.evaluate(`(async () => {
+    const shown = document.querySelector('img[alt="seed-swap.jpg"]');
+    await shown.decode();
+    const canvas = new OffscreenCanvas(shown.naturalWidth, shown.naturalHeight);
+    const context = canvas.getContext('2d');
+    context.drawImage(shown, 0, 0);
+    const [red, green, blue] = context.getImageData(1, 1, 1, 1).data;
+    return { isRed: red > 200 && green < 60 && blue < 60 };
+  })()`);
+
   await page.view.press('Enter');
   await page.waitForText('Saturday it is.');
 
   const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
 
   // this journey's model sees no pictures, so the line that names one stands for it
-  expect(read).toMatch(
-    /\nCheck this: <pasted [^>]*>Swap moved to Sat 9am<\/pasted [^>]*>\n<dropped-image /u,
-  );
+  expect({ centre, read }).toStrictEqual({
+    centre: { isRed: true },
+    read: expect.stringMatching(
+      /\nCheck this: <pasted [^>]*>Swap moved to Sat 9am<\/pasted [^>]*>\n<dropped-image /u,
+    ),
+  });
 });
 
 test.each([
