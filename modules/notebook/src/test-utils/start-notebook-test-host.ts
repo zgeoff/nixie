@@ -11,7 +11,6 @@ import type { SearchFailure } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
-import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { readWalk } from '../links/read-walk.ts';
 import type { WalkRequest } from '../links/read-walk.ts';
@@ -66,6 +65,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     });
 
     const meanings = options.meanings;
+    const failingWord = options.failingWord;
 
     const encoder =
       meanings === undefined
@@ -74,7 +74,10 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
             id: 'test-encoder',
             open: () =>
               Promise.resolve(
-                buildFakeEncoderSession({ meanings, ...pick(options, ['failingWord']) }),
+                buildFakeEncoderSession({
+                  meanings,
+                  ...(failingWord === undefined ? {} : { failingWord }),
+                }),
               ),
           };
 
