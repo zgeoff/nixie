@@ -1681,6 +1681,8 @@ test('it lets you press an old approval or forget old words only after a tab you
 
   const approvals = await ctx.openHTTP2Page(served, '/approvals');
 
+  await approvals.waitForText('Device permissions');
+  await approvals.clickButton('Continue');
   await approvals.openCards();
   await approvals.waitForSelector('button[name=approve]:enabled');
 
