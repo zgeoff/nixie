@@ -14,17 +14,34 @@ function setupTest(plan: WebJourneyPlan) {
 test('it opens a page from the menu only once the menu has given focus back to its button', async () => {
   const ctx = await setupTest({ conversation: [] });
 
+  // The page calls this binding at its first look at whether the menu is closed while the close event
+  // waits. A view runs one evaluate at a time, so the test reaches the page through raw CDP while the
+  // menu opens, and never competes with the steps that open it.
+  await ctx.view.cdp('Runtime.enable');
+  await ctx.view.cdp('Runtime.addBinding', { name: 'tellMenuAskedByTest' });
+
+  const asked = new Promise<string>((resolve) => {
+    ctx.view.addEventListener<{ name: string }>('Runtime.bindingCalled', (event) => {
+      if (event.data.name === 'tellMenuAskedByTest') {
+        resolve('waits');
+      }
+    });
+  });
+
   // Holds back the close event of the menu, which gives focus back to its button, until the test lets
-  // it go, and notes each look at whether the menu is closed while the event waits.
+  // it go. A look for the closed menu is one that finds nothing on the page while the event waits, but
+  // matches a detached copy of the menu's button as it is once closed, however the selector is written.
   await ctx.view.evaluate(`(() => {
     const query = document.querySelector.bind(document);
+    const closedMenu = query('button[aria-label="Menu"]').cloneNode();
+    closedMenu.setAttribute('aria-expanded', 'false');
     globalThis.heldCloseByTest = null;
-    globalThis.isMenuAskedByTest = false;
     document.querySelector = (selector) => {
-      if (globalThis.heldCloseByTest !== null && selector.includes('aria-expanded')) {
-        globalThis.isMenuAskedByTest = true;
+      const found = query(selector);
+      if (globalThis.heldCloseByTest !== null && found === null && closedMenu.matches(selector)) {
+        globalThis.tellMenuAskedByTest('');
       }
-      return query(selector);
+      return found;
     };
     globalThis.addEventListener('close', (event) => {
       if (!event.isTrusted) return;
@@ -36,16 +53,12 @@ test('it opens a page from the menu only once the menu has given focus back to i
   const opened = ctx.openPage('Tasks');
 
   // openPage returns while the event waits, or keeps asking whether the menu is closed.
-  const before = await Promise.race([
-    opened.then(() => 'returned'),
-    waitFor(async () => {
-      const isAsked: unknown = await ctx.view.evaluate('globalThis.isMenuAskedByTest');
+  const before = await Promise.race([opened.then(() => 'returned'), asked]);
 
-      expect(isAsked).toBe(true);
-    }).then(() => 'waits'),
-  ]);
-
-  await ctx.view.evaluate(`globalThis.heldCloseByTest?.dispatchEvent(new Event('close'))`);
+  // The binding fires inside an evaluate that may still be running.
+  await ctx.view.cdp('Runtime.evaluate', {
+    expression: `globalThis.heldCloseByTest?.dispatchEvent(new Event('close'))`,
+  });
 
   await opened;
 
