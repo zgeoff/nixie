@@ -154,10 +154,10 @@ a secret value, and never write one to a file in the repo.
   skill.
 - After you change sandbox code, run the isolation tests by naming their files, or on your branch as
   [their runbook](docs/runbooks/imp-isolation-tests.md) says, because no pull request runs them.
-- Leave folders, lanes, the whole suite and `bun run check` to CI. It runs the unit tests on every
-  pull request, the e2e, docker and browser lanes after each merge, and the imp lane every day.
-  Outside CI, rig and the test preload refuse a wide test run and say why. Never set
-  `RIG_ALLOW_WIDE_RUN=1` to get past the refusal.
+- Leave folders, lanes and the whole suite to CI. CI runs the unit tests on every pull request, the
+  e2e, docker and browser lanes after each merge, and the imp lane every day. Outside CI, rig and
+  the test preload refuse a wide test run and say why. Never set `RIG_ALLOW_WIDE_RUN=1` to get past
+  the refusal.
 - lefthook runs the light checks before a commit, and the pre-push hook is the local check before a
   push. Apart from `bun run typecheck`, leave each check of the whole repo to CI, because the host
   may have little memory.

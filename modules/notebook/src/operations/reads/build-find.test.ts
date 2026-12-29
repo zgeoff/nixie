@@ -105,6 +105,43 @@ test('it searches by the words when meaning is not ready, and says so', async ()
   expect([found.notes.length, found.searchedBy]).toStrictEqual([1, 'words']);
 });
 
+test.each([{ by: 'meaning' }, { by: 'both' }, {}] as const)(
+  'it reports a word search for the excluded owner name alone with search options %j',
+  async (options) => {
+    const ctx = await startNotebookTestHost({ meanings: { robin: 1, beans: 2 } });
+
+    await ctx.asAssistant('notebook.write', { title: 'Beds', body: 'Robin sowed beans.' });
+    await ctx.indexAll();
+
+    const found = await ctx.asOwner('notebook.find', { query: 'Robin', ...options });
+
+    expect(found).toStrictEqual({
+      notes: [],
+      next: null,
+      searchedBy: 'words',
+      isMeaningPartial: false,
+    });
+  },
+);
+
+test.each([
+  ['Robin', 'words', false],
+  ['herbs', 'both', true],
+] as const)(
+  'it reports the meaning search coverage for %s while a visible note awaits indexing',
+  async (query, searchedBy, isMeaningPartial) => {
+    const ctx = await startNotebookTestHost({ meanings: { beans: 1, mint: 2, herbs: 2 } });
+
+    await ctx.asAssistant('notebook.write', { title: 'Beds', body: 'Robin sowed beans.' });
+    await ctx.indexAll();
+    await ctx.asAssistant('notebook.write', { title: 'Pots', body: 'Robin planted mint.' });
+
+    const found = await ctx.asOwner('notebook.find', { query });
+
+    expect(found).toStrictEqual({ notes: [], next: null, searchedBy, isMeaningPartial });
+  },
+);
+
 test('it keeps the notes with every tag, in any case, and retired ones only with all', async () => {
   const ctx = await setupTest();
 

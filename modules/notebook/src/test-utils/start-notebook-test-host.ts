@@ -39,6 +39,7 @@ export interface LetterRef {
 }
 
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
+const OWNER_NAME = 'robin';
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 const START_MS = Date.parse('2031-05-02T08:00:00.000Z');
 const HOME = { type: 'threads.thread', id: 'home' };
@@ -75,6 +76,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     const searching = search.create({
       openKeywordIndex: () => buildFakeKeywordIndex(),
       encoder,
+      excludedWords: [OWNER_NAME],
       report: (failure) => {
         failures.push(failure);
       },
@@ -83,7 +85,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     const notes = notebook({
       isOwner: (actor) => actor.id === OWNER.id,
       threadID: HOME.id,
-      ownerName: 'robin',
+      ownerName: OWNER_NAME,
       scrubText: (text) =>
         [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
       describeRecord: (_wired, action, subject) => {

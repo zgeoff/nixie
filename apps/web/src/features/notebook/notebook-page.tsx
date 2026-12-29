@@ -206,7 +206,7 @@ interface NotesPage {
   readonly next: string | number | null;
 
   // how far the search by meaning got, or whole for a list, which needs none
-  readonly reach: 'whole' | 'words-only' | 'partial';
+  readonly reach: 'whole' | 'words-only' | 'words-fallback' | 'partial';
 }
 
 function readNotes(
@@ -236,7 +236,7 @@ function readNotes(
 
 function pickReach(page: OutputOf<'notebook.find'>): NotesPage['reach'] {
   if (page.searchedBy === 'words') {
-    return 'words-only';
+    return page.isMeaningPartial ? 'words-fallback' : 'words-only';
   }
 
   return page.isMeaningPartial ? 'partial' : 'whole';
@@ -249,7 +249,8 @@ interface SearchReachProps {
 function SearchReach(props: SearchReachProps): ReactNode {
   return match(props.reach)
     .with('whole', () => null)
-    .with('words-only', () => (
+    .with('words-only', () => <p className={pageStyles.muted}>This search went by words alone.</p>)
+    .with('words-fallback', () => (
       <p className={pageStyles.muted}>
         Search by meaning isn't ready, so these notes match by their words alone.
       </p>
