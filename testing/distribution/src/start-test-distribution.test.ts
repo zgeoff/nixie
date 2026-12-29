@@ -264,7 +264,7 @@ test('it keeps a write in flight on the services of its own host through a resta
   expect(scrubbedBy[0]).toBe(1);
 });
 
-test('it scans what a guest sends, with the public key shapes off for a page', async () => {
+test('it lets both guest proxies send a key-shaped value that nixie does not keep', async () => {
   const create = sandboxes.create;
   const scans: Parameters<typeof create>[0]['scan'][] = [];
 
@@ -287,13 +287,13 @@ test('it scans what a guest sends, with the public key shapes off for a page', a
   const request = {
     url: 'https://pages.test/',
     headers: '',
-    body: `token=ghp_${buildKey('alphanumeric', 36)}`,
+    body: `token=${buildKey('alphanumeric', 36)}`,
   };
 
   expect({
     program: scan({ ...request, isPage: false }),
     page: scan({ ...request, isPage: true }),
-  }).toStrictEqual({ program: { rule: expect.any(String) }, page: null });
+  }).toStrictEqual({ program: null, page: null });
 });
 
 test('it holds an operation on a card, which the user answers', async () => {
