@@ -6,6 +6,7 @@ export interface PageSourceTarget {
   // the revision of the widget that declared it
   readonly revision: number;
   readonly url: string;
+  readonly within: string | undefined;
 
   // null for one that is read once
   readonly refreshMinutes: number | null;

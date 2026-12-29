@@ -72,10 +72,12 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
   const data = parsed.structuredContent;
   const leftOut = parsed.content.length - texts.length - pictures.length;
 
-  if (plan.data !== null) {
-    return data !== undefined && plan.data.safeParse(data).success
-      ? { kind: 'done', text: '', data, pictures, leftOut, isBlank: isBlankData(data) }
-      : { kind: 'broken', fault: "answered, but its answer doesn't fit the form that it lists" };
+  if (plan.data !== null && data !== undefined && plan.data.safeParse(data).success) {
+    return { kind: 'done', text: '', data, pictures, leftOut, isBlank: isBlankData(data) };
+  }
+
+  if (plan.data !== null && data === undefined && parsed.content.length === 0) {
+    return { kind: 'broken', fault: 'answered with nothing' };
   }
 
   // A server that answers with data should repeat it as text, so the data counts only alone.

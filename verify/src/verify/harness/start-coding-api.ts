@@ -67,6 +67,19 @@ function writeSessionChange(gateway: FakeATCGateway, change: SessionChange, nowM
       prompt: 'Paint the shed green.',
       daemon: 'studio',
       targetID: 'default',
+      ...(change.permissionMenu === true
+        ? {
+            state: 'blocked',
+            menu: {
+              text: 'May I edit the garden layout?',
+              options: [
+                { option: 1, label: 'Allow once', checked: null, highlighted: true },
+                { option: 2, label: 'Decline', checked: null, highlighted: false },
+              ],
+              menuToken: 'garden-layout-menu',
+            },
+          }
+        : {}),
     });
   }
 
@@ -140,17 +153,22 @@ function collectReceived(gateway: FakeATCGateway, sessionID: string): ListedSess
   const keys = new Set<unknown>();
 
   return gateway.calls.flatMap((call) => {
+    if (call.args['session'] !== sessionID) {
+      return [];
+    }
+
+    if (call.procedure === 'session.choose') {
+      const press = call.args['label'] ?? call.args['key'];
+
+      return typeof press === 'string' ? [{ kind: 'choose', text: press }] : [];
+    }
+
     const text = call.args['text'];
     const key = call.args['idempotencyKey'];
     const kind = call.procedure === 'session.submit' ? 'steer' : 'message';
     const isText = call.procedure === 'session.submit' || call.procedure === 'session.message';
 
-    if (
-      !isText ||
-      call.args['session'] !== sessionID ||
-      typeof text !== 'string' ||
-      keys.has(key)
-    ) {
+    if (!isText || typeof text !== 'string' || keys.has(key)) {
       return [];
     }
 

@@ -528,11 +528,12 @@ async function setupTest() {
   };
 }
 
-test('it runs a script that reads and acts, and gives its result in the same turn', async () => {
+test('it runs a destructured function passed to map and gives the result in the same turn', async () => {
   const ctx = await setupTest();
 
   await ctx.run([
-    `const names = await Promise.all(['peas', 'kale'].map((seed) => nixie.yard.plant({ seed })));
+    `const { yard: { plant } } = nixie;
+     const names = await Promise.all([{ seed: 'peas' }, { seed: 'kale' }].map(plant));
      return names;`,
   ]);
 
@@ -1150,7 +1151,7 @@ test.each([
     /line 1.*doesn't have/u,
   ],
   ['a script that starts another', "await nixie.scripts.run({ code: '' })", /doesn't have/u],
-  ['a hidden use', 'const all = nixie; return all', /line 1/u],
+  ['a hidden use', 'Object.keys(nixie)', /works out the name of a tool on line 1/u],
 ])('it stores no script that names %s', async (_what, code, said) => {
   const ctx = await setupTest();
 

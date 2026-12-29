@@ -35,8 +35,8 @@ export function KeySection(props: KeySectionProps): ReactNode {
     <section aria-label="Speech service" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>{read.service}</h2>
       <p className={pageStyles.muted}>
-        During a call, your voice, the persona and what tools give back go to {read.service} at{' '}
-        {read.origin}.
+        During a call, we send your voice, the persona, pinned memories, recent chat and tool
+        results to {read.service} at {read.origin}.
       </p>
       <form
         aria-label={`Connect ${read.service}`}

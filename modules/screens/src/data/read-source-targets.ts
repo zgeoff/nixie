@@ -1,5 +1,6 @@
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
+import { pickSourceWithin } from '../widgets/pick-source-within.ts';
 import { readRevision } from '../widgets/read-revision.ts';
 import type { PageSourceTarget } from './types.ts';
 
@@ -28,6 +29,7 @@ export async function readSourceTargets(
           shownID: page.shownID,
           revision: instance.revision,
           url: source.url,
+          within: pickSourceWithin(new URL(source.url), source.within),
           refreshMinutes: source.refreshMinutes ?? null,
           coveredBy: page.seq > instance.publishSeq ? page.actionID : instance.publishActionID,
           isActive,

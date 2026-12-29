@@ -50,7 +50,7 @@ export async function callTool(line: ServerLine, call: ToolCall): Promise<DoneRe
   }
 
   if (answer.kind === 'status' && (answer.error === null || isAccessRefused(answer.status))) {
-    throw buildRefusal(buildStatusReason(answer.status));
+    throw buildRefusal(buildStatusReason(answer.status, line.usesKey));
   }
 
   if (answer.kind !== 'result') {

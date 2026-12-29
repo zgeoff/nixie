@@ -2,10 +2,11 @@ import { expect, test } from 'bun:test';
 import { parseHop } from './parse-hop.ts';
 
 test.each([
-  ['/tomorrow', 'https://tides.example/tomorrow'],
-  ['https://TIDES.example:443/a b', 'https://tides.example/a%20b'],
-])('it goes on to %s on the same site', (location, url) => {
-  expect(parseHop('https://tides.example/today', location, () => null)).toStrictEqual({
+  ['http://192.168.4.7/today', '/tomorrow', 'http://192.168.4.7/tomorrow'],
+  ['https://tides.example/today', '/tomorrow', 'https://tides.example/tomorrow'],
+  ['https://tides.example/today', 'https://TIDES.example:443/a b', 'https://tides.example/a%20b'],
+])('it follows a redirect from %s to %s on the same origin', (from, location, url) => {
+  expect(parseHop(from, location, () => null)).toStrictEqual({
     kind: 'hop',
     url,
   });

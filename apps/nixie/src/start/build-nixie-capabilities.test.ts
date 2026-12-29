@@ -206,6 +206,7 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'images.profiles',
     'coding.start',
     'coding.steer',
+    'coding.choose',
     'coding.watch',
     'coding.find-sessions',
     'computer.browser-open',

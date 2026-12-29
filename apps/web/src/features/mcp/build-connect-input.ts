@@ -6,6 +6,7 @@ export interface ServerDraft {
   readonly url: string;
   readonly about: string;
   readonly within: string;
+  readonly key: string;
   readonly clientID: string;
 
   // With a space between them.
@@ -19,7 +20,12 @@ export function buildConnectInput(draft: ServerDraft, isChange: boolean): InputO
     url: draft.url,
     ...(draft.about.trim() === '' ? {} : { about: draft.about }),
     ...(draft.within.trim() === '' ? {} : { within: draft.within }),
-    signIn: { clientID: draft.clientID, scopes: draft.scopes.split(/\s+/u).filter(Boolean) },
+    ...(draft.key.trim() === '' ? {} : { key: draft.key }),
+    ...(draft.clientID.trim() === ''
+      ? {}
+      : {
+          signIn: { clientID: draft.clientID, scopes: draft.scopes.split(/\s+/u).filter(Boolean) },
+        }),
     ...(isChange ? { replaces: true as const } : {}),
   };
 }

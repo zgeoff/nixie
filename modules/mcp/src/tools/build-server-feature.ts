@@ -126,5 +126,5 @@ function buildOutputSchema(data: z.ZodType<JsonValue> | null): z.ZodType<ToolOut
     pictures: z.array(field.file({ isShown: true })),
   };
 
-  return data === null ? z.object(shared) : z.object({ ...shared, data });
+  return data === null ? z.object(shared) : z.object({ ...shared, data: data.optional() });
 }

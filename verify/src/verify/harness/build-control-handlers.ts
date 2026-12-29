@@ -19,7 +19,7 @@ import type { MailAPI } from './start-mail-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ToolServer } from './start-tool-server.ts';
-import type { ModelKind } from './types.ts';
+import type { ControlFixtureURLs, ModelKind } from './types.ts';
 import type { SeenRecords } from './write-record-lines.ts';
 
 // The program's own signed-in client of one store, and what it has seen there.
@@ -32,6 +32,7 @@ export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
   readonly toolServer: ToolServer;
+  readonly fixtureURLs: ControlFixtureURLs | undefined;
 
   // The stand-in for the provider of texts, or null where the real one answers.
   readonly texts: StandInTwilio | null;
@@ -146,7 +147,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
         server.update(asked.state);
       }
 
-      return { url: server.url, state: server.readState() };
+      return { url: server.url, state: server.readState(), ...parts.fixtureURLs };
     },
     deliverText: (text) => {
       requireTexts(parts).deliver(text);

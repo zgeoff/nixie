@@ -126,9 +126,7 @@ declare module '@heynixie/contract' {
         readonly voice?: string;
         readonly dollarsPerMinute?: number | null;
         readonly doNotDisturb?: boolean;
-        readonly ringsInQuietHours?: boolean;
         readonly ringSeconds?: number;
-        readonly ringsPerHour?: number;
         readonly reconnectLine?: string;
       };
       readonly output: {
@@ -136,9 +134,7 @@ declare module '@heynixie/contract' {
         readonly voice: string;
         readonly dollarsPerMinute: number | null;
         readonly doNotDisturb: boolean;
-        readonly ringsInQuietHours: boolean;
         readonly ringSeconds: number;
-        readonly ringsPerHour: number;
         readonly reconnectLine: string;
       };
       readonly refusal: {
@@ -241,9 +237,7 @@ declare module '@heynixie/contract' {
           readonly voice: string;
           readonly dollarsPerMinute: number | null;
           readonly doNotDisturb: boolean;
-          readonly ringsInQuietHours: boolean;
           readonly ringSeconds: number;
-          readonly ringsPerHour: number;
           readonly reconnectLine: string;
         };
         readonly call: {
@@ -3535,7 +3529,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Connects an outside tool server, so you can use its tools. They come once you have signed in to it. With replaces, it changes a connected server, which keeps its tools.
+    // Connects an outside tool server and says whether nixie will list its tools or needs a sign-in. Use it when you have the server address and either a key or sign-in details. Set replaces to change a connected server and keep its tools.
     // effects: mcp.connect
     readonly 'mcp.connect': {
       readonly input: {
@@ -3543,10 +3537,11 @@ declare module '@heynixie/contract' {
         readonly url: string;
         readonly about?: string;
         readonly within?: string;
-        readonly signIn: {
+        readonly signIn?: {
           readonly clientID: string;
           readonly scopes: readonly string[];
         };
+        readonly key?: string;
         readonly replaces?: true;
       };
       readonly output: {
@@ -3559,7 +3554,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Disconnects a tool server. Its tools go at once, and nixie ends its sign-in.
+    // Disconnects a tool server and says whether it was connected. Use it to remove the server and its tools. nixie removes the key or ends the sign-in.
     // effects: mcp.disconnect
     readonly 'mcp.disconnect': {
       readonly input: {
@@ -3594,12 +3589,12 @@ declare module '@heynixie/contract' {
           readonly about: string | null;
           readonly url: string;
           readonly within: string | null;
-          readonly access: 'signed-in' | 'needs-sign-in';
+          readonly access: 'signed-in' | 'needs-sign-in' | 'key';
           readonly signIn: {
             readonly clientID: string;
             readonly scopes: readonly string[];
             readonly isEnded: boolean;
-          };
+          } | null;
           readonly trouble: {
             readonly reason: string;
 
@@ -7697,6 +7692,7 @@ declare module '@heynixie/contract' {
                 readonly images?: readonly string[];
                 readonly sources?: readonly {
                   readonly url: string;
+                  readonly within?: string;
                   readonly refreshMinutes?: number;
                 }[];
               };
@@ -7886,7 +7882,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. It refuses a screen that is offline or off. It doesn't notify {{ owner.name }}, who may not be looking at the screen.
+    // Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. A screen that is offline shows the change when it reconnects. A switched-off screen refuses the change. It doesn't notify {{ owner.name }}, who may not be looking at the screen.
     // effects: screens.place
     readonly 'screens.place': {
       readonly input: {
@@ -7906,9 +7902,6 @@ declare module '@heynixie/contract' {
             readonly kind: 'screen-off';
           }
         | {
-            readonly kind: 'offline';
-          }
-        | {
             readonly kind: 'no-region';
             readonly regions: readonly string[];
           }
@@ -7920,10 +7913,6 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'has-secret';
-            readonly site: string;
-          }
-        | {
-            readonly kind: 'private-site';
             readonly site: string;
           };
     };
@@ -8033,10 +8022,6 @@ declare module '@heynixie/contract' {
             readonly site: string;
           }
         | {
-            readonly kind: 'private-site';
-            readonly site: string;
-          }
-        | {
             readonly kind: 'bad-widget';
             readonly problems: readonly string[];
           }
@@ -8099,6 +8084,7 @@ declare module '@heynixie/contract' {
               readonly images?: readonly string[];
               readonly sources?: readonly {
                 readonly url: string;
+                readonly within?: string;
                 readonly refreshMinutes?: number;
               }[];
             };
@@ -8222,7 +8208,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
+    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. A screen that is offline shows the change when it reconnects. A switched-off screen refuses the change.
     // effects: screens.restore-layout
     readonly 'screens.restore-layout': {
       readonly input: {
@@ -8243,17 +8229,10 @@ declare module '@heynixie/contract' {
             readonly kind: 'screen-off';
           }
         | {
-            readonly kind: 'offline';
-          }
-        | {
             readonly kind: 'missing';
           }
         | {
             readonly kind: 'has-secret';
-            readonly site: string;
-          }
-        | {
-            readonly kind: 'private-site';
             readonly site: string;
           };
     };
@@ -8378,7 +8357,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. The screen shows its idle scene until a region has a widget or a background. It refuses a screen that is offline or off. It doesn't notify {{ owner.name }}, who may not be looking at the screen.
+    // Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. The screen shows its idle scene until a region has a widget or a background. A screen that is offline shows the change when it reconnects. A switched-off screen refuses the change. It doesn't notify {{ owner.name }}, who may not be looking at the screen.
     // effects: screens.set-layout
     readonly 'screens.set-layout': {
       readonly input: {
@@ -8405,9 +8384,6 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'screen-off';
-          }
-        | {
-            readonly kind: 'offline';
           }
         | {
             readonly kind: 'bad-grid';
@@ -8515,6 +8491,7 @@ declare module '@heynixie/contract' {
           readonly images?: readonly string[];
           readonly sources?: readonly {
             readonly url: string;
+            readonly within?: string;
             readonly refreshMinutes?: number;
           }[];
         };

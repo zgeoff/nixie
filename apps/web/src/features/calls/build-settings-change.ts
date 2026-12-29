@@ -6,9 +6,7 @@ export interface SettingsDraft {
   readonly model: string;
   readonly voice: string;
   readonly dollarsPerMinute: string;
-  readonly ringsInQuietHours: boolean;
   readonly ringSeconds: string;
-  readonly ringsPerHour: string;
   readonly reconnectLine: string;
 }
 
@@ -19,9 +17,7 @@ export function toSettingsDraft(settings: CallsRead['settings']): SettingsDraft 
     model: settings.model,
     voice: settings.voice,
     dollarsPerMinute: settings.dollarsPerMinute === null ? '' : String(settings.dollarsPerMinute),
-    ringsInQuietHours: settings.ringsInQuietHours,
     ringSeconds: String(settings.ringSeconds),
-    ringsPerHour: String(settings.ringsPerHour),
     reconnectLine: settings.reconnectLine,
   };
 }
@@ -32,9 +28,7 @@ export function buildSettingsChange(settings: CallsRead['settings'], draft: Sett
     model: draft.model,
     voice: draft.voice,
     dollarsPerMinute: draft.dollarsPerMinute === '' ? null : Number(draft.dollarsPerMinute),
-    ringsInQuietHours: draft.ringsInQuietHours,
     ringSeconds: Number(draft.ringSeconds),
-    ringsPerHour: Number(draft.ringsPerHour),
     reconnectLine: draft.reconnectLine,
   };
 
@@ -44,11 +38,7 @@ export function buildSettingsChange(settings: CallsRead['settings'], draft: Sett
     ...(next.dollarsPerMinute === settings.dollarsPerMinute
       ? {}
       : { dollarsPerMinute: next.dollarsPerMinute }),
-    ...(next.ringsInQuietHours === settings.ringsInQuietHours
-      ? {}
-      : { ringsInQuietHours: next.ringsInQuietHours }),
     ...(next.ringSeconds === settings.ringSeconds ? {} : { ringSeconds: next.ringSeconds }),
-    ...(next.ringsPerHour === settings.ringsPerHour ? {} : { ringsPerHour: next.ringsPerHour }),
     ...(next.reconnectLine === settings.reconnectLine ? {} : { reconnectLine: next.reconnectLine }),
   };
 }

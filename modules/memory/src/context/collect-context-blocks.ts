@@ -4,9 +4,11 @@ import type { ContextOutput } from '../operations/reads/build-context.ts';
 import { renderIndex } from '../topics/render-index.ts';
 import type { RecalledItem } from '../types.ts';
 import { formatItemCount } from './format-item-count.ts';
+import { formatUnreadPin } from './format-unread-pin.ts';
 import { renderMemoryItem } from './render-memory-item.ts';
 import type { MemoryView } from './render-memory-item.ts';
 import { renderNews } from './render-news.ts';
+import { renderPinnedMemory } from './render-pinned-memory.ts';
 import { renderSubjectGroups } from './render-subject-groups.ts';
 import { toShownMemory } from './to-shown-memory.ts';
 import { toShownPin } from './to-shown-pin.ts';
@@ -67,7 +69,11 @@ export function collectRelatedBlocks(
 
 function buildPinsBlock(output: ContextItems, view: ContextView): readonly MemoryContextBlock[] {
   const told = view.told;
-  const text = told === null ? renderPins(output, view) : renderPinChanges(output, told, view);
+
+  const text =
+    told === null
+      ? (renderPinnedMemory(output, view) ?? 'Nothing is pinned in your memory.')
+      : renderPinChanges(output, told, view);
 
   if (text === null) {
     return [];
@@ -94,23 +100,6 @@ function buildPinsBlock(output: ContextItems, view: ContextView): readonly Memor
   ];
 }
 
-// The words for every pinned item as a transcript opens, also when nothing is pinned.
-function renderPins(items: ContextItems, view: ContextView): string {
-  if (items.core.items === 0) {
-    return 'Nothing is pinned in your memory.';
-  }
-
-  return [
-    'From your memory, things you always keep in mind, as they stood when this session opened.',
-    ...renderSubjectGroups(items.pinned, view),
-    ...items.unread.map((item) => formatUnread(item.shortID)),
-  ].join('\n');
-}
-
-function formatUnread(shortID: string): string {
-  return `- [${shortID}] is pinned, and its words could not be read.`;
-}
-
 // The words for what changed since the thread was told of the pins, or null when nothing did.
 function renderPinChanges(
   items: ContextItems,
@@ -125,7 +114,7 @@ function renderPinChanges(
 
       return renderChangedPin(change, item, view);
     }),
-    ...items.unread.map((item) => formatUnread(item.shortID)),
+    ...items.unread.map((item) => formatUnreadPin(item.shortID)),
     ...items.unpinned.map((item) => `- Unpinned [${item.shortID}]`),
   ];
 

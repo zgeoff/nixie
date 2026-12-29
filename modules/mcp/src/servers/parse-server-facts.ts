@@ -20,6 +20,8 @@ const accessSchema = z.object({
   keepsSignIn: z.boolean(),
 });
 
+const keySchema = z.object({ keyRef: z.string() });
+
 const factsSchema = z.object({
   name: z.string(),
   about: z.string().nullable(),
@@ -27,7 +29,7 @@ const factsSchema = z.object({
   // null for a server that an import brought.
   connectedBy: z.string().nullable(),
   address: addressSchema,
-  access: accessSchema,
+  access: z.union([keySchema, accessSchema]),
 });
 
 type ParsedFacts = Pick<ConnectedServer, 'about' | 'access' | 'address' | 'coveredBy' | 'name'>;
@@ -39,22 +41,33 @@ export function parseServerFacts(
   before: ConnectedServer | null,
 ): ParsedFacts {
   const facts = parseStored(kind, factsSchema, payload);
-  const { keepsSignIn, ...signIn } = facts.access;
 
   return {
     name: facts.name,
     about: facts.about,
     address: facts.address,
     coveredBy: facts.connectedBy === null ? null : toTagged<ActionID>(facts.connectedBy),
-    access:
-      keepsSignIn && before !== null
-        ? { ...before.access, ...signIn }
-        : {
-            ...signIn,
-            site: null,
-            begun: null,
-            tokenRef: null,
-            isEnded: before !== null && (before.access.isEnded || before.access.tokenRef !== null),
-          },
+    access: toAccess(facts.access, before?.access),
   };
+}
+
+function toAccess(
+  access: z.output<typeof factsSchema>['access'],
+  before: ConnectedServer['access'] | undefined,
+): ConnectedServer['access'] {
+  const blank = { site: null, begun: null, tokenRef: null, isEnded: false };
+
+  if ('keyRef' in access) {
+    return { ...blank, clientID: '', scopes: [], keyRef: access.keyRef };
+  }
+
+  const { keepsSignIn, ...signIn } = access;
+
+  return keepsSignIn && before !== undefined && before.keyRef === undefined
+    ? { ...before, ...signIn }
+    : {
+        ...blank,
+        ...signIn,
+        isEnded: before !== undefined && (before.isEnded || before.tokenRef !== null),
+      };
 }

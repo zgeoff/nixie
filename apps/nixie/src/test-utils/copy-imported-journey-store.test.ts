@@ -392,7 +392,7 @@ test('it keeps you signed in with the same user ID after an imported store resta
     {
       name: 'allow-coding-sessions',
       ruling: 'allow',
-      effects: ['coding.steer', 'coding.message', 'coding.stop'],
+      effects: ['coding.steer', 'coding.choose', 'coding.message', 'coding.stop'],
       note: 'Working with a session that nixie follows never asks.',
     },
     {
@@ -496,7 +496,7 @@ test('it keeps you signed in with the same user ID after an imported store resta
       ruling: 'allow',
       effects: ['calls.ring', 'calls.brief'],
       impact: { destinations: 'none' },
-      note: 'Ringing you, and passing words to your call, never asks. Do not disturb and quiet hours still hold.',
+      note: 'Ringing you, and passing words to your call, never asks. Do not disturb still holds.',
     },
     {
       name: 'allow-screens',

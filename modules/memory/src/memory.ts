@@ -26,6 +26,7 @@ import { readFoundItems } from './ports/read-found-items.ts';
 import { readIsItemRetired } from './ports/read-is-item-retired.ts';
 import { readItemGist } from './ports/read-item-gist.ts';
 import { readItemText } from './ports/read-item-text.ts';
+import { readPinnedContext } from './ports/read-pinned-context.ts';
 import { MEMORY_MIGRATIONS } from './schema/memory-migrations.ts';
 import { MEMORY_PHRASES } from './search/memory-phrases.ts';
 import { MEMORY_TEXTS } from './search/memory-texts.ts';
@@ -92,6 +93,11 @@ export function memory(options: MemoryOptions) {
 
   return {
     feature,
+    readPinnedContext: kit.readPort(async (tx, view: Parameters<typeof readPinnedContext>[2]) => {
+      const pinned = await readPinnedContext(tx, parts, view);
+
+      return pinned === null ? null : options.scrubText(pinned);
+    }),
 
     // An item's whole text, for a feature that shows its own link to it to the owner.
     describeItem: kit.readPort((tx, action: Pick<ActionOrigin, 'actor'>, item: SubjectRef) =>

@@ -153,16 +153,26 @@ test('it gives the whole data of a tool that lists an output form, and no text',
 });
 
 test.each([
-  ['no data', {}],
-  ['data that breaks the form', { structuredContent: { count: 'three' } }],
-])('it calls %s broken from a tool that lists an output form', (_name, answer) => {
+  ['text alone', { content: [{ type: 'text', text: 'three' }] }, 'three'],
+  [
+    'text with data that breaks the form',
+    { content: [{ type: 'text', text: 'three' }], structuredContent: { count: 'three' } },
+    'three',
+  ],
+  ['data that breaks the form', { structuredContent: { count: '3' } }, '{"count":"3"}'],
+])('it gives %s as text from a tool that lists an output form', (_name, answer, text) => {
+  const ctx = setupTest();
+  const reply = buildReply(answer, { ...ctx.counting, textChars: 100 });
+
+  expect(reply).toStrictEqual({ kind: 'done', text, pictures: [], leftOut: 0, isBlank: false });
+});
+
+test('it calls an empty answer broken from a tool that lists an output form', () => {
   const ctx = setupTest();
 
-  expect(
-    buildReply({ content: [{ type: 'text', text: 'x' }], ...answer }, ctx.counting),
-  ).toStrictEqual({
+  expect(buildReply({ content: [] }, ctx.counting)).toStrictEqual({
     kind: 'broken',
-    fault: "answered, but its answer doesn't fit the form that it lists",
+    fault: 'answered with nothing',
   });
 });
 

@@ -108,8 +108,6 @@ export interface NotebookOptions {
 
   readonly linksTo: LinkTargets;
 
-  // Retired notes count too.
-  readonly maxNotes: number;
   readonly noteChars: number;
 }
 

@@ -8,11 +8,10 @@ export interface WhenFacts {
 
   // The user's IANA zone.
   readonly zone: string;
-  readonly minGapMinutes: number;
 }
 
 // What is wrong with the time asked for, at the field to change, or null: one that has passed, or a
-// schedule whose times never come or come too close together.
+// schedule with no upcoming time.
 export function findWhenIssue(when: ReminderWhen, facts: WhenFacts): InvalidInput | null {
   if ('at' in when) {
     return when.at > facts.nowMs
@@ -23,7 +22,6 @@ export function findWhenIssue(when: ReminderWhen, facts: WhenFacts): InvalidInpu
   const checked = checkSchedule(when.schedule, {
     nowMs: facts.nowMs,
     ownerZone: facts.zone,
-    minGapMinutes: facts.minGapMinutes,
   });
 
   return checked.status === 'ok'

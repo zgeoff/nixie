@@ -418,7 +418,12 @@ export const controlRoutes = {
 
     // absent, the state stays as it is
     input: z.strictObject({ state: toolServerStateSchema.optional() }),
-    output: z.strictObject({ url: z.string(), state: toolServerStateSchema }),
+    output: z.strictObject({
+      url: z.string(),
+      state: toolServerStateSchema,
+      privateURL: z.string().optional(),
+      widgetURL: z.string().optional(),
+    }),
   },
   deliverText: {
     path: '/control/deliver-text',

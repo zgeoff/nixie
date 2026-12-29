@@ -55,7 +55,7 @@ export function buildShow(kit: ScreensKit, parts: ScreensParts) {
         return invalid([], 'give markdown or fileID, and not both');
       }
 
-      const found = await readScreen(tx, parts, given.screenID, { isOn: true });
+      const found = await readScreen(tx, given.screenID, { isOn: true });
 
       return found.kind === 'refused' ? refuse(found.refusal) : undefined;
     },
@@ -78,7 +78,7 @@ export function buildShow(kit: ScreensKit, parts: ScreensParts) {
         ? Promise.resolve(null)
         : stagePicture(context, parts.files, given.fileID),
     apply: async (tx, given, picture) => {
-      const found = await readScreen(tx, parts, given.screenID, { isOn: true });
+      const found = await readScreen(tx, given.screenID, { isOn: true });
 
       if (found.kind === 'refused') {
         return refuse(found.refusal);

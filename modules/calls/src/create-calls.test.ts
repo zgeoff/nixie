@@ -345,6 +345,58 @@ test('it opens another session every 2 seconds and says the reconnect line', asy
   ]);
 });
 
+test('it opens with pinned instructions and rereads recent chat before call history on reconnect', async () => {
+  const ctx = await setupTest();
+
+  ctx.world.pinned = 'Sow beans after frost.';
+  ctx.world.chat = [{ who: 'user', text: 'Plan the east bed.' }];
+
+  const live = await ctx.startLive();
+
+  const initial = {
+    instructions: live.session.opening.instructions,
+    said: [...live.session.said],
+  };
+
+  live.session.emit({ kind: 'heard', text: 'Is the soil dry?' });
+
+  await ctx.settle();
+
+  ctx.world.pinned = 'Sow peas before beans.';
+  ctx.world.chat = [...ctx.world.chat, { who: 'assistant', text: 'Leave some room for peas.' }];
+
+  live.session.drop();
+
+  await ctx.settle();
+
+  const reopened = ctx.readSession();
+
+  expect({
+    initial,
+    reopened: { instructions: reopened.opening.instructions, said: reopened.said },
+  }).toStrictEqual({
+    initial: {
+      instructions: 'Talk like a gardener.\n\nSow beans after frost.',
+      said: [
+        {
+          text: 'Background information only. The latest of your chat with robin, oldest first:\n{"who":"user","text":"Plan the east bed."}',
+          how: 'background',
+        },
+      ],
+    },
+    reopened: {
+      instructions: 'Talk like a gardener.\n\nSow peas before beans.',
+      said: [
+        {
+          text: 'Background information only. The latest of your chat with robin, oldest first:\n{"who":"user","text":"Plan the east bed."}\n{"who":"assistant","text":"Leave some room for peas."}\n\nWhat was said and done on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
+          how: 'background',
+        },
+        { text: 'I dropped out for a second.', how: 'aloud' },
+      ],
+    },
+  });
+});
+
 test.each([
   ['the speech service stays away for 30 seconds', 'speech'],
   ['the browser stays away for 30 seconds', 'browser'],
@@ -815,6 +867,9 @@ test('it lets the first of two browsers that answer carry the call', async () =>
 
 test('it refuses a ring in do not disturb, and stops one on its way out', async () => {
   const ctx = await setupTest();
+
+  ctx.world.quietEndMs = ctx.now() + 60_000;
+
   const callID = await ctx.ring();
   const before = await ctx.isRinging(callID);
 
@@ -831,7 +886,7 @@ test('it refuses a ring in do not disturb, and stops one on its way out', async 
   });
 });
 
-test('it refuses the fourth ring in an hour', async () => {
+test('it rings four times within the same hour and reports when it rings during quiet hours', async () => {
   const ctx = await setupTest();
 
   for (const reason of ['One.', 'Two.', 'Three.']) {
@@ -839,45 +894,22 @@ test('it refuses the fourth ring in an hour', async () => {
 
     await ctx.act('calls.decline', { callID });
   }
-
-  const fourth = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Four.' });
-
-  expect(fourth).toStrictEqual({ refused: { kind: 'too-many', most: 3 } });
-});
-
-test('it rings again once an hour has passed since the first of three rings', async () => {
-  const ctx = await setupTest();
-
-  for (const reason of ['One.', 'Two.', 'Three.']) {
-    const callID = await ctx.ring(reason);
-
-    await ctx.act('calls.decline', { callID });
-  }
-
-  ctx.jump(60 * 60 * 1000 + 1);
-
-  await ctx.settle();
-
-  const fourth = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Four.' });
-
-  expect(fourth).toStrictEqual({ callID: expect.any(String) });
-});
-
-test('it rings in quiet hours only once you let it', async () => {
-  const ctx = await setupTest();
 
   ctx.world.quietEndMs = ctx.now() + 60_000;
 
-  const quiet = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Frost.' });
+  const fourth = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Four.' });
 
-  await ctx.act('calls.change', { ringsInQuietHours: true });
+  expect({ fourth, rings: ctx.rings.length }).toStrictEqual({
+    fourth: { callID: expect.any(String), isQuietHours: true },
+    rings: 4,
+  });
+});
 
-  const allowed = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Frost.' });
+test('it reports when it rings outside quiet hours', async () => {
+  const ctx = await setupTest();
+  const rung = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Frost.' });
 
-  expect([quiet, allowed]).toStrictEqual([
-    { refused: { kind: 'quiet-hours' } },
-    { callID: expect.any(String) },
-  ]);
+  expect(rung).toStrictEqual({ callID: expect.any(String), isQuietHours: false });
 });
 
 test('it refuses an answer once the time of the ring has passed, before the ring is ended', async () => {
@@ -1565,18 +1597,11 @@ test('it says nothing of a call that it does not know', async () => {
   expect(read).toMatchObject({ asked: null });
 });
 
-test('it tells the assistant how often it may ring, by the settings of now', async () => {
+test('it tells the assistant how to check quiet hours before ringing', async () => {
   const ctx = await setupTest();
-  const before = await ctx.readRingDescription();
+  const description = await ctx.readRingDescription();
 
-  await ctx.act('calls.change', { ringsPerHour: 5 });
-
-  const after = await ctx.readRingDescription();
-
-  expect([before, after]).toStrictEqual([
-    expect.stringMatching(/nobody answered\. You can ring at most 3 times an hour\.$/u),
-    expect.stringMatching(/nobody answered\. You can ring at most 5 times an hour\.$/u),
-  ]);
+  expect(description).toContain('To check quiet hours before ringing, use notifications_read.');
 });
 
 test('it comes back to a live call after a crash, once its tab joins again', async () => {

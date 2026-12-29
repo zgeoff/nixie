@@ -16,12 +16,15 @@ const RETRYABLE_CODES: ReadonlySet<string> = new Set([
 ]);
 
 // The calls that change a session and take no key.
-const UNKEYED_ACTS: ReadonlySet<string> = new Set(['session.submit', 'session.kill']);
+const UNKEYED_ACTS: ReadonlySet<string> = new Set([
+  'session.submit',
+  'session.kill',
+  'session.choose',
+]);
 
 // atc types a line in steps, and looks before each one. So an answer with one of these can follow a
 // part of the line.
 const MID_ACT_CODES: ReadonlySet<string> = new Set([
-  'permission_pending',
   'session_dead',
   'timeout',
   'too_slow',
@@ -31,6 +34,33 @@ const MID_ACT_CODES: ReadonlySet<string> = new Set([
 // Whether atc did nothing, or may have done what the call asked.
 export function pickATCReply(call: FailedCall): Failure {
   const code = call.code;
+
+  if (code === 'permission_pending' && call.procedure === 'session.submit') {
+    return {
+      kind: 'refused',
+      canClear: false,
+      reason: 'The session shows a permission prompt. Read it and pick with coding_choose',
+    };
+  }
+
+  if (code === 'unsupported' && call.procedure === 'session.menu') {
+    return {
+      kind: 'refused',
+      canClear: false,
+      reason: "nixie can't read this agent's menus. Write to it with coding_steer",
+    };
+  }
+
+  if (
+    call.procedure === 'session.choose' &&
+    (code === 'menu_changed' || code === 'menu_label_mismatch' || code === 'menu_busy')
+  ) {
+    return {
+      kind: 'refused',
+      canClear: false,
+      reason: 'Read the menu again with coding_choose before picking',
+    };
+  }
 
   if (code === 'outcome_unknown' || code === 'connection_lost') {
     return { kind: 'unknown', reason: code };

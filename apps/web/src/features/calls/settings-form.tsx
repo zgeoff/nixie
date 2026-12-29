@@ -87,29 +87,6 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
           value={draft.ringSeconds}
         />
       </label>
-      <label className={pageStyles.form}>
-        Rings an hour, at most{' '}
-        <input
-          max="20"
-          min="1"
-          onChange={(event) => {
-            edit({ ringsPerHour: event.target.value });
-          }}
-          required
-          type="number"
-          value={draft.ringsPerHour}
-        />
-      </label>
-      <label className={pageStyles.check}>
-        <input
-          checked={draft.ringsInQuietHours}
-          onChange={(event) => {
-            edit({ ringsInQuietHours: event.target.checked });
-          }}
-          type="checkbox"
-        />
-        Let nixie ring in quiet hours
-      </label>
       <TextField
         label="What the call says after a dropped connection"
         onChange={(reconnectLine) => {

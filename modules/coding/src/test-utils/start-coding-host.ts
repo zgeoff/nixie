@@ -80,6 +80,7 @@ const HELPER_OPERATIONS = [
   'coding.start',
   'coding.read',
   'coding.steer',
+  'coding.choose',
   'coding.message',
   'coding.stop',
   'coding.watch',
@@ -99,10 +100,14 @@ const question = z.object({
 const questions = z.array(question);
 const begun = z.object({ codingID: z.string() });
 
+interface CodingHostOptions {
+  readonly askOnMenuChoice?: boolean;
+}
+
 // Starts the feature on the kernel's test host with the stand-in service, one thread named home and a
 // wake limit of 2.
-export function startCodingHost(): Promise<CodingHost> {
-  return startCodingHostWithRows();
+export function startCodingHost(options?: CodingHostOptions): Promise<CodingHost> {
+  return startCodingHostWithRows(options);
 }
 
 interface CodingHostWithRows extends CodingHost {
@@ -110,7 +115,9 @@ interface CodingHostWithRows extends CodingHost {
   readonly rebuild: () => Promise<void>;
 }
 
-export async function startCodingHostWithRows(): Promise<CodingHostWithRows> {
+export async function startCodingHostWithRows(
+  options: CodingHostOptions = {},
+): Promise<CodingHostWithRows> {
   const outside = createStandInService();
   const limit = { rounds: 2 };
 
@@ -147,7 +154,16 @@ export async function startCodingHostWithRows(): Promise<CodingHostWithRows> {
         judged.push({ operation: input.operation, destinations: input.impact.destinations });
       }
 
-      return Promise.resolve({ kind: 'allow', reason: { text: 'the test policy', credits: [] } });
+      const ask =
+        options.askOnMenuChoice &&
+        input.operation === 'coding.choose' &&
+        input.check.kind === 'new' &&
+        input.impact.changesData;
+
+      return Promise.resolve({
+        kind: ask ? 'ask' : 'allow',
+        reason: { text: 'the test policy', credits: [] },
+      });
     },
     network: withSecrets(
       {

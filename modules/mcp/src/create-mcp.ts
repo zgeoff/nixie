@@ -71,6 +71,7 @@ export function createMCP(options: MCPOptions) {
     migrations: [],
     uses: {
       signIns: secrets.signIns.use<MCPScope>({ type: 'sign-in', ...buildSignInHooks(list) }),
+      keys: secrets.use({ type: 'server-key' }),
       messages: threads.messages.use({
         'tools-listed': toolsListed,
         'tools-changed': toolsChanged,
@@ -80,6 +81,7 @@ export function createMCP(options: MCPOptions) {
   });
 
   const signIns = kit.uses.signIns;
+  const serverSecrets = { keys: kit.uses.keys, signIns };
 
   const writeAsk = kit.port(async (tx, asked: WaitingAsk): Promise<void> => {
     await tx.append({
@@ -90,7 +92,7 @@ export function createMCP(options: MCPOptions) {
   });
 
   const callParts: CallParts = {
-    signIns,
+    secrets: serverSecrets,
     files: kit.uses.files,
     clock,
     textChars: settings.resultTextChars ?? 100_000,
@@ -104,7 +106,7 @@ export function createMCP(options: MCPOptions) {
 
   const lister = buildToolLister({
     list,
-    signIns,
+    secrets: serverSecrets,
     news: { messages: kit.uses.messages, threadID: options.news.threadID, pickOffer },
     clock,
     listingMs: (settings.listingTimeoutSeconds ?? 10) * 1000,
@@ -113,10 +115,10 @@ export function createMCP(options: MCPOptions) {
   const feature = kit.feature({
     about: 'connect, sign in to, list and remove outside tool servers.',
     operations: {
-      'mcp.connect': kit.operation(buildConnect(list, signIns)),
+      'mcp.connect': kit.operation(buildConnect(list, serverSecrets)),
       'mcp.find-sign-in': kit.operation(buildFindSignIn(list, clock)),
       'mcp.sign-in': kit.operation(buildSignIn(list, { signIns, returnURL: options.returnURL })),
-      'mcp.disconnect': kit.operation(buildDisconnect(list, signIns)),
+      'mcp.disconnect': kit.operation(buildDisconnect(list, serverSecrets)),
       'mcp.list-servers': kit.operation(buildListServers(list, pickOffer, options.returnURL)),
     },
     features: makeServerFeatures(list, (server) => buildServerFeature(server, callParts)),

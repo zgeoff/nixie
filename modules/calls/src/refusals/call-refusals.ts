@@ -6,9 +6,7 @@ export const CALL_REFUSALS = {
   notConnected: buildBareRefusal('not-connected'),
   callRunning: buildBareRefusal('call-running'),
   doNotDisturb: buildBareRefusal('do-not-disturb'),
-  quietHours: buildBareRefusal('quiet-hours'),
   noBrowser: buildBareRefusal('no-browser'),
-  tooMany: z.object({ kind: z.literal('too-many'), most: z.int() }),
   notFound: buildBareRefusal('not-found'),
   ringOver: buildBareRefusal('ring-over'),
   answered: buildBareRefusal('answered'),
@@ -36,18 +34,9 @@ export function describeCallRefusal(refusal: CallRefusal): string {
       () => 'Do not disturb is on. Send a notice with notifications_send instead.',
     )
     .with(
-      { kind: 'quiet-hours' },
-      () => 'It is within the quiet hours. Send a notice with notifications_send instead.',
-    )
-    .with(
       { kind: 'no-browser' },
       () => 'No browser has notices on, so nothing can ring. Send a message instead.',
     )
-    .with({ kind: 'too-many' }, (many) => {
-      const count = many.most === 1 ? 'once' : `${String(many.most)} times`;
-
-      return `You rang ${count} in the last hour, the most you can in an hour. Send a notice with notifications_send instead.`;
-    })
     .with({ kind: 'not-found' }, () => 'There is no such call.')
     .with({ kind: 'ring-over' }, () => 'This ring is over.')
     .with({ kind: 'answered' }, () => 'This call was answered already.')

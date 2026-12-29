@@ -299,7 +299,7 @@ function sendCall(parts: CallParts, call: OutgoingCall): Promise<DoneReply> {
   const server = call.server;
   const tool = call.tool;
 
-  return callTool(buildServerLine(server, call.network, parts.signIns), {
+  return callTool(buildServerLine(server, call.network, parts.secrets), {
     tool: tool.name,
     input: call.input,
     protocol: server.listing?.protocol ?? 'current',

@@ -384,12 +384,11 @@ test('it reads the owner name a start shows the model, with no model set', () =>
   });
 });
 
-test("it passes the notebook's limits on to a start", () => {
+test("it passes the notebook's character limit on to a start", () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_NOTEBOOK_MAX_NOTES: '400',
       NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
     }).settings,
     'start',
@@ -397,30 +396,9 @@ test("it passes the notebook's limits on to a start", () => {
 
   expect(picked).toMatchObject({
     kind: 'picked',
-    settings: { maxNotes: 400, noteChars: 20_000 },
+    settings: { noteChars: 20_000 },
   });
 });
-
-test.each([
-  { command: 'start', expected: 5 },
-  { command: 'install', expected: undefined },
-] as const)(
-  'it picks the least time between two times of a reminder as $expected on $command',
-  (row) => {
-    const picked = pickNixieSettings(
-      readNixieSettings({
-        NIXIE_DATA_PATH: '/data/nixie.db',
-        NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-        NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
-      }).settings,
-      row.command,
-    );
-
-    invariant(picked.kind === 'picked', `the settings answered ${picked.kind}`);
-
-    expect(picked.settings.remindersMinGapMinutes).toBe(row.expected);
-  },
-);
 
 test('it picks the settings of tool servers', () => {
   const picked = pickNixieSettings(

@@ -7,10 +7,16 @@ test('it keeps each source in the form that nixie requests, once', () => {
       sources: [
         { url: 'https://Tides.example', refreshMinutes: 30 },
         { url: 'https://tides.example/', refreshMinutes: 5 },
+        { url: 'http://192.168.4.7/status' },
       ],
     }),
   ).toStrictEqual({
-    manifest: { sources: [{ url: 'https://tides.example/', refreshMinutes: 30 }] },
+    manifest: {
+      sources: [
+        { url: 'https://tides.example/', refreshMinutes: 30 },
+        { url: 'http://192.168.4.7/status', within: '192.168.4.7/32' },
+      ],
+    },
     problems: [],
   });
 });
@@ -19,7 +25,7 @@ test.each([
   [
     'a source over http',
     { sources: [{ url: 'http://tides.example/' }] },
-    /http:\/\/tides\.example\/ is not an https/u,
+    /http:\/\/tides\.example\/.*HTTP address with a private network/u,
   ],
   ['a package with no exact version', { packages: ['chart.js@^4'] }, /chart\.js@\^4/u],
   ['an entry outside the widget', { entry: '../index.html' }, /The entry \.\.\/index\.html/u],

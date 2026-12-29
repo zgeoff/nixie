@@ -134,6 +134,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'coding.forget': ['you', ...callers],
     'coding.start': callers,
     'coding.steer': callers,
+    'coding.choose': callers,
     'coding.watch': callers,
     'coding.find-sessions': callers,
     'coding.message': ['you', ...callers],

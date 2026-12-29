@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createCalls } from '../create-calls.ts';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
+import type { ChatLine } from '../types.ts';
 import { buildTestGarden } from './build-test-garden.ts';
 import { createScriptedSpeech } from './create-scripted-speech.ts';
 import { createTestPaid } from './create-test-paid.ts';
@@ -35,6 +36,8 @@ interface World {
   // How many browsers have notifications on.
   ringable: number;
   quietEndMs: number | null;
+  pinned: string | null;
+  chat: readonly ChatLine[];
   readonly lockedSessions: Set<string>;
 }
 
@@ -57,6 +60,8 @@ export async function startCallsHost() {
     deniesSpeech: false,
     ringable: 1,
     quietEndMs: null,
+    pinned: null,
+    chat: [],
     lockedSessions: new Set<string>(),
   };
 
@@ -86,6 +91,7 @@ export async function startCallsHost() {
         return Promise.resolve(words);
       },
       renderInstructions: () => Promise.resolve('Talk like a gardener.'),
+      readOpening: () => Promise.resolve({ pinned: world.pinned, chat: world.chat }),
       pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
       isSessionOpen: (_wired, sessionID) => Promise.resolve(!world.lockedSessions.has(sessionID)),
       countRingable: () => Promise.resolve(world.ringable),

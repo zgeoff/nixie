@@ -55,7 +55,7 @@ export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
         return refuse({ kind: 'images-off' });
       }
 
-      const found = await readScreen(tx, parts, given.screenID, { isOn: true });
+      const found = await readScreen(tx, given.screenID, { isOn: true });
 
       return found.kind === 'refused' ? refuse(found.refusal) : undefined;
     },
@@ -72,7 +72,7 @@ export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
     }),
     prepare: (given, context) => stageScreen(parts, context, given),
     apply: async (tx, given, preview) => {
-      const found = await readScreen(tx, parts, given.screenID, { isOn: true });
+      const found = await readScreen(tx, given.screenID, { isOn: true });
 
       if (found.kind === 'refused') {
         return refuse(found.refusal);
@@ -124,7 +124,7 @@ async function stageScreen(
   };
 
   const read = await context.read(async (tx) => {
-    const found = await readScreen(tx, parts, screenID, { isOn: true });
+    const found = await readScreen(tx, screenID, { isOn: true });
 
     return found.kind === 'refused'
       ? null

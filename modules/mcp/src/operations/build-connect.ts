@@ -6,7 +6,7 @@ import { toServerContact } from '../address/to-server-contact.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import type { ServerList } from '../servers/create-server-list.ts';
 import { isSignInNeeded } from '../servers/is-sign-in-needed.ts';
-import type { MCPScope, ServerAddress, SignIns } from '../types.ts';
+import type { MCPScope, ServerAddress, ServerSecrets } from '../types.ts';
 import { connectInput } from './connect-input.ts';
 import type { ConnectInput } from './connect-input.ts';
 import { writeAccess } from './write-access.ts';
@@ -35,7 +35,7 @@ type Installed = ReturnType<WiredRead['readInstalled']>;
 // when the next listing goes there.
 export function buildConnect(
   list: ServerList,
-  signIns: Pick<SignIns, 'remove'>,
+  secrets: ServerSecrets,
 ): Operation<
   MCPScope,
   ConnectInput,
@@ -61,9 +61,10 @@ export function buildConnect(
 
   return {
     description:
-      'Connects an outside tool server, so you can use its tools. They come once you have signed in to it. With replaces, it changes a connected server, which keeps its tools.',
+      'Connects an outside tool server and says whether nixie will list its tools or needs a sign-in. Use it when you have the server address and either a key or sign-in details. Set replaces to change a connected server and keep its tools.',
     input: connectInput,
     output: connectOutput,
+    secret: { input: ['key'] },
     refusal: connectRefusal,
     describeRefusal: (refusal) => REFUSALS[refusal.kind](refusal.server),
     check: (input, tx) => {
@@ -84,8 +85,12 @@ export function buildConnect(
         { label: 'Address', value: input.url },
         ...(input.within === undefined ? [] : [{ label: 'Private network', value: input.within }]),
         ...(input.about === undefined ? [] : [{ label: 'Description', value: input.about }]),
-        { label: 'Client ID', value: input.signIn.clientID },
-        { label: 'Scopes', value: input.signIn.scopes.join(' ') },
+        ...(input.signIn === undefined
+          ? [{ label: 'Access', value: 'Use the key you provided' }]
+          : [
+              { label: 'Client ID', value: input.signIn.clientID },
+              { label: 'Scopes', value: input.signIn.scopes.join(' ') },
+            ]),
       ],
     }),
     apply: async (tx, input) => {
@@ -98,7 +103,7 @@ export function buildConnect(
       const before = input.replaces === true ? list.findNamed(input.server) : null;
       const address = toInputAddress(input);
 
-      const access = await writeAccess(tx, signIns, input.signIn, { address, before });
+      const access = await writeAccess(tx, secrets, input, { address, before });
 
       await tx.append({
         kind: before === null ? MCP_KINDS.connected : MCP_KINDS.changed,
@@ -115,11 +120,12 @@ export function buildConnect(
         },
       });
 
-      const isSignedIn = access.keepsSignIn && before !== null && !isSignInNeeded(before);
+      const canList =
+        'keyRef' in access || (access.keepsSignIn && before !== null && !isSignInNeeded(before));
 
       return done({
         server: input.server,
-        state: isSignedIn ? ('listing' as const) : ('needs-sign-in' as const),
+        state: canList ? ('listing' as const) : ('needs-sign-in' as const),
       });
     },
   };

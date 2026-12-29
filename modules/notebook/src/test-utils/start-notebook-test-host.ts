@@ -24,7 +24,6 @@ type NotebookOperation = keyof Ops & `notebook.${string}`;
 
 export interface NotebookTestHostOptions {
   readonly startMs?: number;
-  readonly maxNotes?: number;
   readonly noteChars?: number;
 
   // Search skips an event that a test damaged and reports it, which fails the test without this.
@@ -102,7 +101,6 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       readThreadModel: () => Promise.resolve({ model: 'garden-model' }),
       readZone: () => Promise.resolve('Australia/Sydney'),
       linksTo: { memory: ['letters.letter'], moment: [], event: ['threads.message'] },
-      maxNotes: options.maxNotes ?? 250,
       noteChars: options.noteChars ?? 50_000,
     });
 

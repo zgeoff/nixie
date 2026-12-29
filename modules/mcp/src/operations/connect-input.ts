@@ -33,7 +33,19 @@ const connectFields = z.strictObject({
     .string()
     .optional()
     .describe('The private network that the server is in, such as 192.168.1.0/24.'),
-  signIn: signInFields.describe('How nixie signs in to the server.'),
+  signIn: signInFields
+    .optional()
+    .describe('How nixie signs in to the server. Leave it out when you give a key.'),
+  key: z
+    .string()
+    .trim()
+    .min(8)
+    .regex(/^[!-~]+$/u, 'paste the key alone, with no space or line break in it')
+    .regex(/[^\d.+eE-]/u, 'paste a key that has more in it than a number')
+    .optional()
+    .describe(
+      'The bearer key for the server, such as orchard-token. Leave it out when you give sign-in details.',
+    ),
   replaces: z
     .literal(true)
     .optional()
@@ -54,11 +66,10 @@ export const connectInput = connectFields.transform((input, ctx) => {
     return z.NEVER;
   }
 
-  const isRangeGiven = input.within !== undefined && input.within.trim() !== '';
+  const url = new URL(parsed.url);
 
-  const range = isRangeGiven
-    ? parseServerRange(new URL(parsed.url).origin, input.within ?? '')
-    : null;
+  const given = input.within?.trim() ?? '';
+  const range = given === '' ? inferRange(url) : parseServerRange(url.origin, given);
 
   if (range?.kind === 'invalid') {
     refuseField('within', range.reason);
@@ -66,16 +77,40 @@ export const connectInput = connectFields.transform((input, ctx) => {
     return z.NEVER;
   }
 
-  const { about, within: _typed, ...others } = input;
+  if (url.protocol === 'http:' && range === null) {
+    refuseField('url', 'write an https address, or give the private network that the server is in');
+
+    return z.NEVER;
+  }
+
+  const { about, within: _typed, signIn, key, ...others } = input;
+
+  if ((signIn === undefined) === (key === undefined)) {
+    refuseField('signIn', 'give either sign-in details or a key');
+
+    return z.NEVER;
+  }
 
   // The parts that were left out stay out, so reading what this returns gives the same again.
   return {
     ...others,
     url: parsed.url,
+    ...(signIn === undefined ? {} : { signIn }),
+    ...(key === undefined ? {} : { key }),
     ...(about === undefined || about === '' ? {} : { about }),
     ...(range === null ? {} : { within: range.within }),
   };
 });
+
+function inferRange(url: URL) {
+  if (!/^\d+\.\d+\.\d+\.\d+$/u.test(url.hostname)) {
+    return null;
+  }
+
+  const range = parseServerRange(url.origin, `${url.hostname}/32`);
+
+  return range.kind === 'parsed' ? range : null;
+}
 
 export type ConnectInput = Omit<z.output<typeof connectFields>, 'about' | 'within'> & {
   readonly about?: string;

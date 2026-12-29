@@ -162,6 +162,8 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 
       return host.host.readPorts((wired) => built.ports.itemSearch.read(wired, query, encoded));
     },
+    readPinnedContext: (view: Parameters<typeof built.ports.readPinnedContext>[1]) =>
+      host.host.readPorts((wired) => built.ports.readPinnedContext(wired, view)),
 
     // A card asks with no action, and an action may or may not recall memory.
     readGist: (

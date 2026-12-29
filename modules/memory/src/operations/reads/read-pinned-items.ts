@@ -22,7 +22,7 @@ export interface PinnedItems {
 export async function readPinnedItems(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
-  action: ActionOrigin,
+  action: ActionOrigin | null,
 ): Promise<PinnedItems> {
   const heads = await parts.items.list(tx, { flag: PINNED_FLAG });
 

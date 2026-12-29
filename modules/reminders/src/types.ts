@@ -17,15 +17,12 @@ export interface ReminderOptions {
   // The user's IANA zone now.
   readonly readZone: ReadZone;
 
-  // The least time between two times of a repeat.
-  readonly minGapMinutes: number;
-
   // Sends the words to the user's phone, in the commit that delivers a reminder. Left out, a due
   // reminder sends none.
   readonly notify?: WiredPort<[text: string], unknown>;
 }
 
-export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'minGapMinutes'> {
+export interface ReminderPorts extends Pick<ReminderOptions, 'readZone'> {
   readonly timers: Pick<
     FeatureTimers,
     | 'at'

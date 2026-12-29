@@ -26,7 +26,7 @@ import { startSpeechAPI } from './start-speech-api.ts';
 import { startToolServer } from './start-tool-server.ts';
 import { startWebAPI } from './start-web-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
-import type { ModelKind, RouteHandler } from './types.ts';
+import type { ControlFixtureURLs, ModelKind, RouteHandler } from './types.ts';
 import { writeRecordLines } from './write-record-lines.ts';
 
 interface ServingProgram {
@@ -52,6 +52,7 @@ export interface ControlProgramOptions {
   // A store keeps the address of the tool server, so a store that outlives this program needs a port
   // of its own.
   readonly toolServerPort: number;
+  readonly fixtureURLs?: ControlFixtureURLs;
 
   // The preview gateway and the model it meters. A local harness only scripts replies.
   readonly realModel: { readonly url: string; readonly model: string } | null;
@@ -392,6 +393,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       nixie,
       model,
       toolServer,
+      fixtureURLs: options.fixtureURLs,
       texts,
       signIn,
       listener,

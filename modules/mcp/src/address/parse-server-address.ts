@@ -10,11 +10,10 @@ export type ParsedServerAddress =
 export function parseServerAddress(text: string): ParsedServerAddress {
   const url = URL.parse(text);
 
-  // nixie signs in only over https, on its own machine too.
-  if (url?.protocol !== 'https:') {
+  if (url?.protocol !== 'https:' && url?.protocol !== 'http:') {
     return {
       kind: 'invalid',
-      reason: 'write an https address, such as https://garden.example/mcp',
+      reason: 'write an https address, or give the private network that the server is in',
     };
   }
 

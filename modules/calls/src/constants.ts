@@ -15,7 +15,6 @@ export const CALL_KINDS = {
 export const KEY_CHANGED = 'calls.key-changed';
 export const TOOL_USED = 'calls.tool-used';
 export const CALL_ENDS = ['you', 'nixie', 'missed', 'declined', 'dropped'] as const;
-export const HOUR_MS = 60 * 60 * 1000;
 export const MINUTE_MS = 60 * 1000;
 
 // How long a call waits for its browser, and for the speech service, before it ends as dropped.

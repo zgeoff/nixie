@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { pickStartSwitches } from './pick-start-switches.ts';
 import { runControlProgram } from './run-control-program.ts';
 import { startContainerRemoval } from './start-container-removal.ts';
+import { startPrivateToolServer } from './start-private-tool-server.ts';
 import { startShop } from './start-shop.ts';
+import { startWidgetSource } from './start-widget-source.ts';
 import { writeLocalNixie } from './write-local-nixie.ts';
 import { writeShopComputerImage } from './write-shop-computer-image.ts';
 
@@ -62,9 +64,21 @@ export async function runVerifyHarness(): Promise<void> {
     });
   }
 
+  const widget = startWidgetSource();
+
+  stack.defer(widget.stop);
+
+  const privateTool = switches.hasCode ? await startPrivateToolServer() : null;
+
+  stack.defer(() => privateTool?.stop());
+
   await runControlProgram({
     cliPath: local.cliPath,
-    env: local.env,
+    env: { ...local.env, NIXIE_LOCAL_ORIGINS: widget.origin },
+    fixtureURLs: {
+      widgetURL: widget.url,
+      ...(privateTool === null ? {} : { privateURL: privateTool.url }),
+    },
     nixiePort: 0,
     controlPort: 0,
     toolServerPort: 0,

@@ -10,9 +10,6 @@ export const REMINDER_EVENT_KINDS = [
 
 export const REMINDER_SUBJECT_TYPE = 'reminders.reminder';
 
-// The least time between two times of a repeat, in minutes, for an app that sets no other.
-export const DEFAULT_MIN_GAP_MINUTES = 15;
-
 // How many of the next times a result reads back, and how many of the last ones a reminder keeps.
 export const SHOWN_TIMES = 3;
 

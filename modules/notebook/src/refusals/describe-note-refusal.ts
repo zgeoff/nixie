@@ -52,11 +52,6 @@ export function describeNoteRefusal(refusal: NoteRefusal): string {
       () => 'The note is retired, so it takes no new date to retire. Restore it first.',
     )
     .with(
-      { kind: 'full' },
-      (full) =>
-        `The notebook holds ${String(full.maxNotes)} notes and takes no more. Forget one you no longer need. A retired note counts too.`,
-    )
-    .with(
       { kind: 'no-version' },
       (missing) => `The note has no such version. It is at version ${String(missing.version)}.`,
     )

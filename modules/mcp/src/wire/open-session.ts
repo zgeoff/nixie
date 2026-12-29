@@ -4,6 +4,7 @@ import { CLIENT_INFO, OLDER_VERSIONS } from '../constants.ts';
 import { ServerFaultError } from '../server-fault-error.ts';
 import type { ServerLine } from '../types.ts';
 import { JSON_HEADERS, buildSessionHeaders } from './build-session-headers.ts';
+import { buildStatusReason } from './build-status-reason.ts';
 import { readReply } from './read-reply.ts';
 import type { OlderSession } from './types.ts';
 
@@ -31,9 +32,12 @@ export async function openSession(line: ServerLine, signal: AbortSignal): Promis
   if (!response.ok) {
     await response.body?.cancel();
 
-    throw new ServerFaultError(
-      `the server refused to start a session, with status ${response.status}`,
-    );
+    const reason =
+      line.usesKey === true && (response.status === 401 || response.status === 403)
+        ? buildStatusReason(response.status, true)
+        : `the server refused to start a session, with status ${response.status}`;
+
+    throw new ServerFaultError(reason);
   }
 
   const reply = await readReply(response, HANDSHAKE_ID);
@@ -58,7 +62,12 @@ export async function openSession(line: ServerLine, signal: AbortSignal): Promis
   await noted.body?.cancel();
 
   if (!noted.ok) {
-    throw new ServerFaultError(`the server broke off its own session, with status ${noted.status}`);
+    const reason =
+      line.usesKey === true && (noted.status === 401 || noted.status === 403)
+        ? buildStatusReason(noted.status, true)
+        : `the server broke off its own session, with status ${noted.status}`;
+
+    throw new ServerFaultError(reason);
   }
 
   return session;

@@ -113,6 +113,43 @@ test('it asks for the name, the address and the client ID before it connects a s
   ]).toStrictEqual([true, true, true, []]);
 });
 
+test('it connects a private HTTP server with a pasted key and clears the field', async () => {
+  const ctx = setupTest({});
+
+  const name = await ctx.page.findByLabelText('Name');
+
+  await ctx.user.type(name, 'orchard');
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'http://192.168.4.12:8100/mcp');
+  await ctx.user.type(ctx.page.getByLabelText('Key'), 'orchard-service-key');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
+
+  await waitFor(() => {
+    expect(ctx.page.getByLabelText('Key')).toHaveValue('');
+  });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'mcp.connect',
+      input: {
+        server: 'orchard',
+        url: 'http://192.168.4.12:8100/mcp',
+        key: 'orchard-service-key',
+      },
+    },
+  ]);
+});
+
+test('it shows that a server uses a key and gives it no sign-in button', async () => {
+  const ctx = setupTest({ servers: [buildMockServer({ access: 'key', signIn: null })] });
+
+  const server = await ctx.page.findByRole('listitem', { name: 'orchard' });
+
+  expect({
+    access: within(server).queryByText('Connected with a key'),
+    signIn: within(server).queryByRole('button', { name: /sign in/iu }),
+  }).toStrictEqual({ access: expect.anything(), signIn: null });
+});
+
 test('it shows the return address beside the client ID', async () => {
   const ctx = setupTest({});
 

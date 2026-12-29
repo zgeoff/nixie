@@ -2743,32 +2743,11 @@ test('it keeps transcript results after forgetting model settings twice', async 
   });
 });
 
-test.each([
-  {
-    title: 'takes it once you set the least time to 5',
-    gap: { remindersMinGapMinutes: 5 },
-    expected: { kind: 'done' },
-  },
-  {
-    title: 'refuses it when you set no least time',
-    gap: {},
-    expected: {
-      kind: 'invalid',
-      issues: [
-        {
-          path: ['when', 'schedule', 'repeat'],
-          message:
-            'Times must come at least 15 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
-        },
-      ],
-    },
-  },
-])('it is asked for a reminder every 5 minutes, and $title', async (row) => {
+test('it accepts a reminder that repeats every two minutes', async () => {
   const testHost = await startAssistantTestHost([], {
     isStoreInMemory: true,
     isClockStill: true,
     startAtMs: Date.parse('2027-01-04T09:00:00Z'),
-    ...row.gap,
   });
 
   const set = await testHost.nixie.you.act('reminders.set', {
@@ -2776,14 +2755,14 @@ test.each([
     note: 'Look at the kiln.',
     when: {
       schedule: {
-        repeat: { frequency: 'minutely', interval: 5, starts: '2027-01-05' },
+        repeat: { frequency: 'minutely', interval: 2, starts: '2027-01-05' },
         zone: 'Europe/Lisbon',
         catchUp: 'once',
       },
     },
   });
 
-  expect(set).toMatchObject(row.expected);
+  expect(set.kind).toBe('done');
 });
 
 test('it keeps earlier words about a forgotten reminder in the next request', async () => {

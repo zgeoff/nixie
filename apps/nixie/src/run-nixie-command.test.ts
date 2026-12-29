@@ -741,7 +741,7 @@ test.each(['15', '0m', '1.5h', 'soon'])(
   },
 );
 
-test("it names the notebook's limits and their defaults in the usage line", async () => {
+test("it names the notebook's character limit and its default in the usage line", async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['grow']);
@@ -750,7 +750,7 @@ test("it names the notebook's limits and their defaults in the usage line", asyn
     code: 2,
     lines: [
       expect.stringMatching(
-        /; NIXIE_NOTEBOOK_MAX_NOTES \(default 250\) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS \(default 50000\) the most characters of one;/u,
+        /; NIXIE_NOTEBOOK_NOTE_CHARS \(default 50000\) sets the most characters one note holds;/u,
       ),
     ],
   });

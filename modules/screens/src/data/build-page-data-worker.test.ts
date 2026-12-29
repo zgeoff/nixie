@@ -8,7 +8,9 @@ async function setupTest() {
   const tab = await host.openTab('ses-desk');
 
   // Shows a widget whose page declares the sources, and gives what a page of it can ask.
-  const showSources = async (...sources: readonly { url: string; refreshMinutes?: number }[]) => {
+  const showSources = async (
+    ...sources: readonly { url: string; within?: string; refreshMinutes?: number }[]
+  ) => {
     const added = await host.addWidget({ manifest: { sources } });
 
     await host.fillScreen(tab.screenID, added.instanceID);
@@ -214,11 +216,13 @@ test('it takes your own placing of a page as your answer, and asks nobody for a 
 
   ctx.rules.ruling = 'ask';
 
-  const shown = await ctx.showSources({ url: 'https://tides.example/a' });
+  const url = 'http://sensor.example/status';
+
+  const shown = await ctx.showSources({ url, within: '192.168.4.0/24' });
 
   await ctx.runFetches();
 
-  const allowed = await shown.readData('https://tides.example/a');
+  const refused = await shown.readData(url);
 
   await ctx.desk.run('screens.place', {
     screenID: ctx.tab.screenID,
@@ -228,9 +232,9 @@ test('it takes your own placing of a page as your answer, and asks nobody for a 
 
   await ctx.runFetches();
 
-  expect([allowed.end, ctx.outside.requests]).toStrictEqual([
+  expect([refused.end, ctx.outside.requests]).toStrictEqual([
     { kind: 'refused', code: 'REFUSED' },
-    ['https://tides.example/a'],
+    [url],
   ]);
 });
 
@@ -341,21 +345,44 @@ test('it sends a large body in parts that add up to it', async () => {
   expect([read.body === body, read.end]).toMatchObject([true, { kind: 'whole' }]);
 });
 
-test('it stops fetching from a site that is no longer one on the internet', async () => {
+test('it fetches and refreshes a private HTTP address with its declared range', async () => {
   const ctx = await setupTest();
 
-  const url = 'https://tides.example/a';
+  const url = 'http://sensor.example/status';
+  const within = '192.168.4.0/24';
 
-  const shown = await ctx.showSources({ url });
+  ctx.outside.answers.set('http://sensor.example', () => Response.json({ temperature: 21 }));
 
-  ctx.privateSites.add('https://tides.example');
+  const shown = await ctx.showSources({ url, within, refreshMinutes: 5 });
+
+  await ctx.runFetches();
+
+  ctx.advance(5 * 60_000);
 
   await ctx.runFetches();
 
   const read = await shown.readData(url);
 
-  expect([read.end, ctx.outside.requests]).toStrictEqual([
-    { kind: 'refused', code: 'REFUSED' },
-    [],
-  ]);
+  expect({
+    read,
+    requests: ctx.outside.requests,
+    contacts: ctx.judged
+      .filter((call) => call.operation.endsWith('page-data'))
+      .map((call) => call.contacts),
+  }).toStrictEqual({
+    read: {
+      body: '{"temperature":21}',
+      end: {
+        kind: 'whole',
+        status: 200,
+        type: expect.stringContaining('application/json'),
+        fetchedAt: '2030-01-01T00:05:00.000Z',
+      },
+    },
+    requests: [url, url],
+    contacts: [
+      [{ origin: 'http://sensor.example', within }],
+      [{ origin: 'http://sensor.example', within }],
+    ],
+  });
 });

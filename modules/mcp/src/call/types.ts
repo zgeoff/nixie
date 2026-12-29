@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import type { callIntentSchema } from '../schema/call-intent-schema.ts';
 import type { unavailableSchema } from '../schema/unavailable-schema.ts';
 import type { ServerTrouble } from '../servers/find-trouble.ts';
-import type { CallAsk, ConnectedServer, PickOffer, SignIns } from '../types.ts';
+import type { CallAsk, ConnectedServer, PickOffer, ServerSecrets } from '../types.ts';
 import type { ToolReply } from './build-reply.ts';
 
 export interface ServerScope extends Scope {
@@ -47,7 +47,7 @@ export type ServerOperation = Operation<
 export type ToolSend = NonNullable<ServerOperation['send']>;
 
 export interface CallParts {
-  readonly signIns: Pick<SignIns, 'seal'>;
+  readonly secrets: ServerSecrets;
   readonly files: Pick<Files, 'save' | 'stage'>;
   readonly clock: Clock;
 

@@ -16,6 +16,7 @@ async function setupTest() {
   });
 
   const contacts: unknown[] = [];
+  const rules = { asksToConnect: false };
 
   const ctx = await startOrchardHost({
     findSite: withSignInSites(() => server.answerRequest),
@@ -24,7 +25,14 @@ async function setupTest() {
         contacts.push(JSON.stringify(input.impact.contacts));
       }
 
-      return Promise.resolve({ kind: 'allow', reason: { text: 'ruled', credits: [] } });
+      const reason = { text: 'ruled', credits: [] };
+
+      const kind =
+        rules.asksToConnect && input.operation === 'mcp.connect' && input.check.kind === 'new'
+          ? 'ask'
+          : 'allow';
+
+      return Promise.resolve({ kind, reason });
     },
     mcp: { localOrigins: ['https://shed.example'] },
   });
@@ -33,7 +41,9 @@ async function setupTest() {
     const connected = await ctx.you().actByName('mcp.connect', {
       server: 'orchard',
       url: 'https://orchard.example/mcp',
-      signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
+      ...(given['key'] === undefined
+        ? { signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] } }
+        : {}),
       ...given,
     });
 
@@ -46,6 +56,7 @@ async function setupTest() {
     ...ctx,
     server,
     contacts,
+    rules,
     connect,
     disconnect: () => ctx.you().actByName('mcp.disconnect', { server: 'orchard' }),
   };
@@ -82,12 +93,58 @@ test('it lists the tools of a server under its description once the user has sig
   });
 });
 
-test('it takes no key', async () => {
+test('it holds an HTTP server key for approval, then lists and calls its tools', async () => {
   const ctx = await setupTest();
-  const connected = await ctx.connect({ signIn: undefined, key: 'pear-pear-pear-pear' });
+
+  ctx.rules.asksToConnect = true;
+
+  const asked = await ctx.connect({
+    url: 'http://192.168.4.12:8100/mcp',
+    key: 'pear-pear-pear-pear',
+  });
+
   const started = await ctx.host.readKindPayloads('kernel.action-started');
 
-  expect({ kind: connected.kind, started }).toStrictEqual({ kind: 'invalid', started: [] });
+  const requestsBefore = ctx.server.requests.length;
+
+  await ctx.you().act('kernel.answer', { ...(await ctx.readCard()), choice: 'approve' });
+  await ctx.restart();
+
+  const [server] = await ctx.readServers();
+  const pruned = await ctx.you().actByName('orchard.prune', {});
+
+  expect({
+    asked: asked.kind,
+    keptKeyInStart: JSON.stringify(started).includes('pear-pear-pear-pear'),
+    requestsBefore,
+    server,
+    pruned,
+  }).toMatchObject({
+    asked: 'asked',
+    keptKeyInStart: false,
+    requestsBefore: 0,
+    server: { access: 'key', signIn: null, within: '192.168.4.12/32', tools: [{ name: 'prune' }] },
+    pruned: { kind: 'done', value: { text: 'Pruned.', pictures: [] } },
+  });
+});
+
+test('it says when the server rejects a pasted key', async () => {
+  const ctx = await setupTest();
+  const connected = await ctx.connect({ server: 'meadow', key: 'wrong-orchard-key' });
+  const [server] = await ctx.readServers();
+
+  expect({ connected, trouble: server?.trouble }).toStrictEqual({
+    connected: {
+      kind: 'done',
+      actionID: expect.any(String),
+      sources: expect.any(Array),
+      value: { server: 'meadow', state: 'listing' },
+    },
+    trouble: {
+      reason: 'the server rejected its key',
+      nextTryAtMs: expect.any(Number),
+    },
+  });
 });
 
 test('it keeps the sign-in and the tools through a change of the description alone', async () => {
