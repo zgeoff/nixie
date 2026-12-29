@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.195.3](https://github.com/zgeoff/nixie/compare/v0.195.2...v0.195.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* match the starter text rule to phone numbers alone ([#2912](https://github.com/zgeoff/nixie/issues/2912)) ([e8500e8](https://github.com/zgeoff/nixie/commit/e8500e8de686d0ff1b304b825f55b98f0d19defc))
+
 ## [0.195.2](https://github.com/zgeoff/nixie/compare/v0.195.1...v0.195.2) (2026-12-28)
 
 
