@@ -88,10 +88,12 @@ export function buildTestRules(
 
       invariant(places.kind === 'parsed', 'the check refused a place that does not parse');
 
+      const effectsFor = readEffects(tx.wired);
+
       const action: RuledAction = {
         operation: input.action.operation,
         actorID: input.action.actorID,
-        effects: tested.effects ?? readEffects(tx.wired, input.action.operation),
+        effects: tested.effects ?? effectsFor(input.action.operation),
         cause: input.action.cause ?? [],
         impact: {
           changesData: tested.changesData,
