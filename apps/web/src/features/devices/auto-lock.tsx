@@ -29,8 +29,8 @@ export function AutoLock(): ReactNode {
       <h2 className={pageStyles.subheading}>Lock by itself</h2>
       <p>
         A locked browser shows nothing of nixie, in any of its tabs, until you open it with your
-        passkey. While a time is set, notifications in this browser leave out their details, even
-        while it is open. A call keeps playing when the browser locks by itself.
+        passkey. You can still read notices on the lock screen unless your device hides them. A call
+        keeps playing when the browser locks by itself.
       </p>
       {lock.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {lock.isError ? (
