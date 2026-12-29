@@ -40,6 +40,7 @@ const toggle = css({
 interface PermissionRowProps {
   readonly name: string;
   readonly description: string;
+  readonly isUnknown?: boolean;
   readonly isOn: boolean;
   readonly isDisabled: boolean;
   readonly onChange: () => void;
@@ -57,18 +58,29 @@ export function PermissionRow(props: PermissionRowProps): ReactNode {
           {props.description}
         </p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        className={toggle}
-        aria-checked={props.isOn}
-        aria-label={props.name}
-        aria-describedby={id}
-        disabled={props.isDisabled}
-        onClick={props.onChange}
-      >
-        <span />
-      </button>
+      {props.isUnknown === true ? (
+        <button
+          type="button"
+          className={pageStyles.button}
+          onClick={props.onChange}
+          aria-describedby={id}
+        >
+          Ask
+        </button>
+      ) : (
+        <button
+          type="button"
+          role="switch"
+          className={toggle}
+          aria-checked={props.isOn}
+          aria-label={props.name}
+          aria-describedby={id}
+          disabled={props.isDisabled}
+          onClick={props.onChange}
+        >
+          <span />
+        </button>
+      )}
       <div
         aria-live="polite"
         className={css({ gridColumn: '1 / -1', fontSize: 'sm', _empty: { display: 'none' } })}

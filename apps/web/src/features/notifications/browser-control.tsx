@@ -19,14 +19,15 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
   const publicKey = read.data?.publicKey ?? null;
   const queryClient = useQueryClient();
   const press = usePress('notifications.turn-on', publicKey);
+  const turnOff = usePress('notifications.turn-off', publicKey);
   const stateKey = ['notifications-browser', publicKey];
 
   const state = useQuery({
     queryKey: stateKey,
+    enabled: !read.isPending || read.isPaused,
+    networkMode: 'always',
     queryFn: () =>
-      publicKey === null
-        ? null
-        : resolveBrowserState(push, publicKey, (registration) => runOperation(press, registration)),
+      resolveBrowserState(push, publicKey, (registration) => runOperation(press, registration)),
 
     // A fresh read writes the subscription to nixie.
     staleTime: Number.POSITIVE_INFINITY,
@@ -45,6 +46,8 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
 
         queryClient.setQueryData(stateKey, 'off');
 
+        await runOperation(turnOff, {});
+
         return;
       }
 
@@ -60,8 +63,10 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
 
       queryClient.setQueryData(stateKey, 'on');
     },
-    onError: async () => {
-      await refetch();
+    onError: async (_error, registration) => {
+      if (registration !== null) {
+        await refetch();
+      }
     },
   });
 
@@ -83,23 +88,25 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
     };
   }, [pending, refetch]);
 
-  const isOn = state.data === 'on';
+  const isOn = state.data === 'on' || state.data === 'unconfirmed';
 
   return (
     <PermissionRow
       name="Notifications"
       description="Get alerts for messages, reminders, calls and approvals."
       isOn={isOn}
-      isDisabled={pending || state.isFetching || (!isOn && state.data !== 'off')}
+      isDisabled={
+        pending || state.isFetching || (!isOn && (state.data !== 'off' || publicKey === null))
+      }
       onChange={() => {
-        if (publicKey !== null) {
-          const registration = isOn ? null : push.register(publicKey);
-
-          change.mutate(registration);
+        if (isOn) {
+          change.mutate(null);
+        } else if (publicKey !== null) {
+          change.mutate(push.register(publicKey));
         }
       }}
     >
-      {read.isError || state.isError ? (
+      {(read.isError && !isOn) || state.isError ? (
         <p role="alert">Couldn’t check notifications. Reload the page to try again.</p>
       ) : null}
       {read.data?.publicKey === null ? (
@@ -110,16 +117,49 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
       ) : null}
       {state.data === 'install' ? (
         <p>
-          In Safari, tap Share, then Add to Home Screen. Open nixie from that icon to turn on
-          notifications.
+          In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then open
+          nixie from its icon.
         </p>
+      ) : null}
+      {state.data === 'blocked-app' ? (
+        <p>Open Settings, then Notifications. Select nixie and turn on Allow Notifications.</p>
       ) : null}
       {state.data === 'blocked' ? (
         <p>This browser blocks notices from nixie. Allow them in its site settings.</p>
       ) : null}
-      {isOn ? <p>Notices are on for this browser.</p> : null}
+      {state.data === 'unconfirmed' ? (
+        <p role="alert">
+          This browser is subscribed, but nixie couldn’t confirm delivery.{' '}
+          <button
+            type="button"
+            onClick={() => {
+              if (publicKey === null) {
+                void read.refetch();
+              } else {
+                void refetch();
+              }
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      ) : null}
+      {state.data === 'on' ? <p>Notices are on for this browser.</p> : null}
       {change.isError && state.data === 'off' && change.variables !== null ? (
         <p role="alert">Notices did not turn on. Try again.</p>
+      ) : null}
+      {change.isError && !isOn && change.variables === null ? (
+        <p role="alert">
+          This browser stopped notifications, but nixie couldn’t confirm removal of its address.{' '}
+          <button
+            type="button"
+            onClick={() => {
+              change.mutate(null);
+            }}
+          >
+            Try again
+          </button>
+        </p>
       ) : null}
       {change.isError && isOn && change.variables === null ? (
         <p role="alert">Notices did not turn off. Try again.</p>

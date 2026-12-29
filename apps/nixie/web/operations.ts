@@ -5970,6 +5970,16 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Turns notifications off for this browser and erases its push address and keys.
+    // effects: notifications.turn-off
+    readonly 'notifications.turn-off': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: {
+        readonly code: 'no-session';
+      };
+    };
+
     // Turns notifications on for this browser.
     // effects: notifications.turn-on
     readonly 'notifications.turn-on': {

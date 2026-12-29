@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { FINISH_PATH } from '../../system/sign-in/constants.ts';
 import { browserPush } from './browser-push.ts';
 import { PermissionsPage } from './permissions-page.tsx';
 
@@ -11,6 +12,11 @@ interface FirstOpenProps {
 
 export function FirstOpen(props: FirstOpenProps): ReactNode {
   const [hasSeen, setSeen] = useState(() => {
+    // A return from another service must finish before its code expires.
+    if (globalThis.location.pathname === FINISH_PATH) {
+      return true;
+    }
+
     try {
       return localStorage.getItem(storageKey) !== null;
     } catch {

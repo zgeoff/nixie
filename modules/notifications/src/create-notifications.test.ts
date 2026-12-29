@@ -1144,6 +1144,48 @@ test('it sends nothing of a push whose session ended before it went', async () =
   expect([ctx.posted.length, pushes]).toStrictEqual([1, [{ state: 'off' }]]);
 });
 
+test('it erases only this browser’s push address and keys when you turn notifications off', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.turnOn('desk', desk);
+
+  const result = await ctx.actAs('phone', 'notifications.turn-off', {});
+  const log = await ctx.readOpenedLog();
+
+  const stored = JSON.stringify(log);
+
+  const phoneState = await ctx.read('phone');
+
+  expect(result).toMatchObject({ kind: 'done' });
+  expect(phoneState).toMatchObject({ isOn: false });
+  expect(stored).not.toInclude(phone.registration.endpoint);
+  expect(stored).not.toInclude(phone.registration.keys.auth);
+  expect(stored).toInclude(desk.registration.endpoint);
+
+  await ctx.addBed({ id: 'sage' });
+  await ctx.pass(30);
+
+  expect(ctx.posted.map((post) => post.url)).toStrictEqual([desk.registration.endpoint]);
+});
+
+test('it refuses to turn off notifications without a live session', async () => {
+  const ctx = await setupTest();
+
+  ctx.world.endedSessions.add('phone');
+
+  const ended = await ctx.actAs('phone', 'notifications.turn-off', {});
+  const none = await ctx.actAs(null, 'notifications.turn-off', {});
+
+  expect([ended, none]).toMatchObject([
+    { kind: 'refused', refusal: { code: 'no-session' } },
+    { kind: 'refused', refusal: { code: 'no-session' } },
+  ]);
+});
+
 test('it forgets the browser of a session that ends, and keeps the others', async () => {
   const ctx = await setupTest();
 

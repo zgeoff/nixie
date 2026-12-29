@@ -19,7 +19,7 @@ export function VoiceTypingControl(): ReactNode {
 
   return match(microphone.access)
     .with('checking', () => null)
-    .with('not-asked', 'asking', (access) => (
+    .with('unknown', 'not-asked', 'asking', (access) => (
       <button
         className={control}
         disabled={access === 'asking'}

@@ -23,10 +23,10 @@ export interface Microphone {
   readonly openMedia: (constraints: MediaStreamConstraints) => Promise<MicrophoneStream>;
 }
 
-// not-asked covers a browser that doesn't say. failed is a microphone that did not start, such as on a
-// device with none.
+// Some browsers let you ask for access but won't report the existing permission.
 export type MicrophoneAccess =
   | 'checking'
+  | 'unknown'
   | 'not-asked'
   | 'asking'
   | 'on'

@@ -64,6 +64,7 @@ test('it asks for the microphone once you press, lets go of it at once, and is o
 });
 
 test.each([
+  ['unknown', 'a browser that hides access', { permission: 'unsupported', answer: 'allow' }],
   ['on', 'a site you allowed', { permission: 'granted', answer: 'allow' }],
   ['blocked', 'a site you blocked', { permission: 'denied', answer: 'allow' }],
   [
@@ -90,8 +91,9 @@ test.each([
   ['failed', 'the device has no microphone', { permission: 'prompt', answer: 'missing' }],
 ] as const)('it is %s once %s, and asks again on another press', async (access, _what, options) => {
   const page = setupTest().renderAccess(options);
+  const initial = options.permission === 'unsupported' ? 'unknown' : 'not-asked';
 
-  await page.rendered.findByText('access: not-asked');
+  await page.rendered.findByText(`access: ${initial}`);
   await page.press();
   await page.rendered.findByText(`access: ${access}`);
   await page.press();

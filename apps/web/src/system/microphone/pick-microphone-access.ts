@@ -1,7 +1,12 @@
 import { match } from 'ts-pattern';
 import type { MicrophoneAccess, MicrophoneEvent } from './types.ts';
 
-const requestable: ReadonlySet<MicrophoneAccess> = new Set(['not-asked', 'blocked', 'failed']);
+const requestable: ReadonlySet<MicrophoneAccess> = new Set([
+  'unknown',
+  'not-asked',
+  'blocked',
+  'failed',
+]);
 
 export function pickMicrophoneAccess(
   access: MicrophoneAccess,
@@ -16,7 +21,7 @@ export function pickMicrophoneAccess(
       .with({ kind: 'permission-changed' }, (changed) => toAccess(changed.state))
       .with({ kind: 'no-devices' }, () => (access === 'checking' ? 'unavailable' : access))
       .with({ kind: 'permission-read' }, (read) =>
-        access === 'checking' ? toAccess(read.state ?? 'prompt') : access,
+        access === 'checking' ? toAccess(read.state) : access,
       )
       .with({ kind: 'requested' }, () => (requestable.has(access) ? 'asking' : access))
       .with({ kind: 'granted' }, () => (access === 'asking' ? 'on' : access))
@@ -31,9 +36,10 @@ export function pickMicrophoneAccess(
   );
 }
 
-function toAccess(state: PermissionState): MicrophoneAccess {
+function toAccess(state: PermissionState | null): MicrophoneAccess {
   return match(state)
     .returnType<MicrophoneAccess>()
+    .with(null, () => 'unknown')
     .with('granted', () => 'on')
     .with('prompt', () => 'not-asked')
     .with('denied', () => 'blocked')

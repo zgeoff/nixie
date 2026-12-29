@@ -5,7 +5,7 @@ test.each([
   ['granted', 'on'],
   ['denied', 'blocked'],
   ['prompt', 'not-asked'],
-  [null, 'not-asked'],
+  [null, 'unknown'],
 ] as const)('it reads a %p permission as %s', (state, expected) => {
   expect(pickMicrophoneAccess('checking', { kind: 'permission-read', state })).toBe(expected);
 });
@@ -15,6 +15,7 @@ test('it is unavailable for a page with no media devices', () => {
 });
 
 test.each([
+  ['unknown', 'asking'],
   ['not-asked', 'asking'],
   ['blocked', 'asking'],
   ['failed', 'asking'],

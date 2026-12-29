@@ -23,7 +23,7 @@ export const browserPush: BrowserPush = {
     }
 
     if (Notification.permission === 'denied') {
-      return { kind: 'blocked' };
+      return isIOS ? { kind: 'blocked-app' } : { kind: 'blocked' };
     }
 
     const subscription = await readSubscription();
