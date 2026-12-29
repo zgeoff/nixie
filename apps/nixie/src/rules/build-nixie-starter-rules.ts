@@ -299,7 +299,6 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
         'wallet.mark-not-charged',
         'wallet.mark-paid',
         'rules.end-mandate',
-        'rules.take-back-grant',
         'screens.switch',
         'screens.remove',
         'conversation.start-fresh',
