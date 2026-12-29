@@ -1096,7 +1096,7 @@ test('it offers each thread the tools its surface gives it, and the silent end',
 
 test("it opens a woken turn with the wake's words alone, and reads no context", async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 5000, renderText: (nowMs) => formatClockText(nowMs, 'UTC') },
+    idleWake: { afterMs: 5000, renderText: formatClockText },
     readContext: () => [() => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.' }])],
   });
 
@@ -1111,13 +1111,18 @@ test("it opens a woken turn with the wake's words alone, and reads no context", 
 
   expect(ctx.requests[1]?.messages.slice(-2)).toStrictEqual([
     expect.objectContaining({ role: 'assistant' }),
-    { role: 'user', text: "It's 00:00." },
+    {
+      role: 'user',
+      text: expect.stringMatching(
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:00, UTC">\n5 seconds have passed\.\n<\/system-message id="\k<id>">$/u,
+      ),
+    },
   ]);
 });
 
 test('it adds nothing to the thread for woken turns the model ends silently, and keeps them in the stored transcript', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: (nowMs) => formatClockText(nowMs, 'UTC') },
+    idleWake: { afterMs: 900_000, renderText: formatClockText },
   });
 
   ctx.script(
@@ -1203,7 +1208,7 @@ test('it refuses a silent end in a turn that holds a message from the owner, and
 
 test('it keeps a summary made in a woken turn that ends silently, and sends the next turn the same conversation', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: () => 'The clock.' },
+    idleWake: { afterMs: 900_000, renderText: formatClockText },
   });
 
   ctx.script(
@@ -1227,10 +1232,17 @@ test('it keeps a summary made in a woken turn that ends silently, and sends the 
 
   expect({
     requests: ctx.requests.length,
+    heartbeat: ctx.requests[2]?.messages.at(-1),
     summary: ctx.requests[3]?.messages[0],
     isSameSummary: ctx.requests[3]?.cacheKey === ctx.requests[2]?.cacheKey,
   }).toStrictEqual({
     requests: 4,
+    heartbeat: {
+      role: 'user',
+      text: expect.stringMatching(
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:15, UTC">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+      ),
+    },
     summary: { role: 'user', text: expect.stringContaining('We settled on pancakes for Sunday.') },
     isSameSummary: true,
   });
@@ -1238,7 +1250,7 @@ test('it keeps a summary made in a woken turn that ends silently, and sends the 
 
 test('it counts the idle wait again from the end of a later turn', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: (nowMs) => formatClockText(nowMs, 'UTC') },
+    idleWake: { afterMs: 900_000, renderText: formatClockText },
   });
 
   ctx.script({ text: 'Hello.' }, { text: 'Yes, tea.' }, { text: 'Still here.' });
@@ -1263,13 +1275,18 @@ test('it counts the idle wait again from the end of a later turn', async () => {
 
   expect({ before, woke: ctx.requests[2]?.messages.at(-1) }).toStrictEqual({
     before: 2,
-    woke: { role: 'user', text: "It's 00:25." },
+    woke: {
+      role: 'user',
+      text: expect.stringMatching(
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 00:25, UTC">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+      ),
+    },
   });
 });
 
 test('it tells the feature once when a woken turn fails, and wakes again only after the owner writes', async () => {
   const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: (nowMs) => formatClockText(nowMs, 'UTC') },
+    idleWake: { afterMs: 900_000, renderText: formatClockText },
   });
 
   ctx.script({ text: 'Hello.' }, { fail: { error: 'invalid_request', detail: 'bad' } });
@@ -1308,7 +1325,12 @@ test('it tells the feature once when a woken turn fails, and wakes again only af
   }).toStrictEqual({
     failedAfter: 2,
     afterQuiet: 2,
-    woke: { role: 'user', text: "It's 01:00." },
+    woke: {
+      role: 'user',
+      text: expect.stringMatching(
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 01:00, UTC">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+      ),
+    },
     log: [
       'said: Hello.',
       'turn finished',

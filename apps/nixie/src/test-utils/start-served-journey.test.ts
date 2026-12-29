@@ -861,7 +861,7 @@ test("it shows the model the owner name and wakes the idle conversation with the
     namesOwner: first.system.includes('Robin Ashgrove'),
     woke: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
     isWakeExplained: woken.system.includes(
-      'The clock occasionally wakes you when nothing else has.',
+      'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.',
     ),
     canEndSilently: woken.toolNames.includes('turn_end_silently'),
   }).toStrictEqual({
@@ -871,7 +871,11 @@ test("it shows the model the owner name and wakes the idle conversation with the
       ),
     ],
     namesOwner: true,
-    woke: [expect.stringMatching(/^It's 23:1\d\.$/u)],
+    woke: [
+      expect.stringMatching(
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 23:15, Sydney">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+      ),
+    ],
     isWakeExplained: true,
     canEndSilently: true,
   });

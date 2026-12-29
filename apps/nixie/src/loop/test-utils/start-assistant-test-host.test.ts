@@ -2,8 +2,10 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { signInDevice } from '../../start/test-utils/sign-in-device.ts';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';
 
 test('it starts an installed host whose store sits in the test folder', async () => {
@@ -15,12 +17,15 @@ test('it starts an installed host whose store sits in the test folder', async ()
   ]).toStrictEqual([true, 'you']);
 });
 
-test('it wakes the idle conversation after the wait it is given', async () => {
-  const testHost = await startAssistantTestHost([{ text: 'Noted.' }, { text: 'Nothing is due.' }], {
-    isClockStill: true,
-    isStoreInMemory: true,
-    wakeAfterMs: 60_000,
-  });
+test('it lets the assistant end a heartbeat without a reply or notification', async () => {
+  const testHost = await startAssistantTestHost(
+    [{ text: 'Noted.' }, { toolUses: [{ name: 'turn_end_silently', input: {} }] }],
+    {
+      isClockStill: true,
+      isStoreInMemory: true,
+      wakeAfterMs: 60_000,
+    },
+  );
 
   const afterSeq = await testHost.nixie.host.readHeadSeq();
 
@@ -37,15 +42,54 @@ test('it wakes the idle conversation after the wait it is given', async () => {
 
   expect(testHost.scripted.requests).toHaveLength(1);
 
+  const session = await signInDevice(testHost.nixie, 'Kitchen tablet');
+
+  const browser = createTestBrowser('https://push.example.test');
+
+  const registered = await testHost.nixie
+    .youOn(session.sessionID)
+    .act('notifications.turn-on', browser.registration);
+
+  invariant(registered.kind === 'done', 'the browser could not receive notifications');
+
+  const before = await testHost.nixie.you.act('conversation.read', {});
+  const afterReply = await testHost.nixie.host.readHeadSeq();
+
+  const finished = new AbortController();
+
+  const events: string[] = [];
+  let throughSeq = Infinity;
+
   testHost.advanceClock(60_000);
 
-  await waitFor(() => {
-    expect(testHost.scripted.requests).toHaveLength(2);
-  });
+  for await (const event of testHost.nixie.you.follow(afterReply, finished.signal)) {
+    events.push(event.kind);
+
+    if (event.kind === 'agent.turn-ended') {
+      expect(event.clear['silent']).toBe(true);
+
+      throughSeq = await testHost.nixie.host.readHeadSeq();
+    }
+
+    if (event.seq >= throughSeq) {
+      finished.abort();
+      break;
+    }
+  }
+
+  const after = await testHost.nixie.you.act('conversation.read', {});
+
+  invariant(before.kind === 'done' && after.kind === 'done', 'the conversation read failed');
+
+  expect(after.value).toStrictEqual(before.value);
+  expect(events.filter((kind) => kind.startsWith('notifications.'))).toStrictEqual([]);
+  expect(testHost.scripted.requests).toHaveLength(2);
 
   expect(testHost.scripted.requests[1]?.messages.at(-1)).toStrictEqual({
     role: 'user',
-    text: expect.stringMatching(/^It's \d{2}:\d{2}\.$/u),
+    text: expect.stringMatching(
+      /^<system-message type="heartbeat" [^>]+>\n1 minute has passed\.\n<\/system-message [^>]+>$/u,
+    ),
   });
 });
 

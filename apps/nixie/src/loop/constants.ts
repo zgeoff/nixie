@@ -9,9 +9,8 @@ export const RESULT_QUOTE_TYPES: ReadonlySet<string> = new Set([
   'agent.thread',
 ]);
 
-// Stands under the conversation's prompt while the idle clock is on, so the model knows why a bare
-// time reaches it.
-export const IDLE_WAKE_SENTENCE = 'The clock occasionally wakes you when nothing else has.';
+export const IDLE_WAKE_SENTENCE =
+  'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.';
 
 // The operations that the model has from the start of a transcript, as tools and as functions of a
 // script. It finds the rest with a search, or with a script's help.
