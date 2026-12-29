@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.198.0](https://github.com/zgeoff/nixie/compare/v0.197.0...v0.198.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **rules:** honour the rules you approve
+
+### Features
+
+* **rules:** honour the rules you approve ([2b7648c](https://github.com/zgeoff/nixie/commit/2b7648cc9492178f73d350274d18cbf65ac6faea))
+
 ## [0.197.0](https://github.com/zgeoff/nixie/compare/v0.196.0...v0.197.0) (2026-12-29)
 
 
