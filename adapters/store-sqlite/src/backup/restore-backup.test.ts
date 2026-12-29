@@ -159,6 +159,7 @@ function setupTest() {
     startUnreadable,
     startFailingUpgrade,
     backup,
+    buildRequest,
     writeNote: async (barn: Barn, note: string) => {
       const noted = await barn.capability.act('barn.note', { note });
 
@@ -703,6 +704,32 @@ test('it recognizes a local upgrade copy when the upgrade was killed just after 
   const ended = await ctx.restore(copy, openWriterLock, filesDir, () => Promise.resolve(['beans']));
 
   expect(ended).toBe('put-back');
+});
+
+test('it preserves a complete upgrade copy moved back to its original partial path', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000, { isUpgradeCopied: true });
+
+  await original.stop();
+
+  await expect(ctx.startFailingUpgrade(2000)).rejects.toThrow('the disk is full');
+
+  const folder = realpathSync(join(dirname(ctx.dataPath), ctx.readUpgradeCopyName()));
+  const partial = `${folder}.partial`;
+  const identity = formatStageIdentity(lstatSync(folder, { bigint: true }), partial);
+
+  ctx.removeFile('nixie.db.upgrading');
+
+  writeFileSync(join(folder, UPGRADE_STAGE_MARK), identity);
+  renameSync(folder, partial);
+
+  await ctx.start(3000, { isUpgradeCopied: true, sheds: 1 });
+
+  expect(ctx.readUpgradeCopies()).toStrictEqual([
+    ['keys.db', 'nixie.db'],
+    [UPGRADE_STAGE_MARK, 'keys.db', 'nixie.db'],
+  ]);
 });
 
 test('it refuses an earlier keyless upgrade copy and keeps the live store', async () => {
@@ -2035,6 +2062,42 @@ test('it refuses a restore while a directory occupies a required attachment path
   }).toStrictEqual({
     ended: 'refused',
     reason: expect.stringMatching(/^refused files-missing: /u),
+    storeKept: true,
+    files: { note: 'keep this directory' },
+  });
+});
+
+test('it refuses a restore when a directory takes a required attachment path before copying', async () => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture' });
+  const destination = ctx.writeFilesFolder('kept-files', {});
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('complete', ctx.dataPath, source);
+
+  const before = ctx.readDataFile();
+
+  const restored = await restoreBackup(
+    {
+      ...ctx.buildRequest('complete', destination),
+      listKeptFiles: () => Promise.resolve(['beans']),
+    },
+    {
+      ...RESTORE_STEPS,
+      writeMissingFiles: (from, to, kept) => {
+        ctx.writeFilesFolder('kept-files/beans', { note: 'keep this directory' });
+
+        return RESTORE_STEPS.writeMissingFiles(from, to, kept);
+      },
+    },
+  );
+
+  expect({
+    restored,
+    storeKept: ctx.readDataFile().equals(before),
+    files: ctx.readTexts('kept-files/beans'),
+  }).toStrictEqual({
+    restored: { kind: 'refused', reason: 'files-missing', detail: expect.any(String) },
     storeKept: true,
     files: { note: 'keep this directory' },
   });

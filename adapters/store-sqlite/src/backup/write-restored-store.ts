@@ -155,6 +155,18 @@ async function writeJoinedStore(
     if (counted.missing > 0) {
       return buildFilesRefusal(work, counted);
     }
+
+    const unavailable = kept.find(
+      (name) => lstatSync(join(destination, name), { throwIfNoEntry: false })?.isFile() !== true,
+    );
+
+    if (unavailable !== undefined) {
+      return {
+        kind: 'refused',
+        reason: 'files-missing',
+        detail: `${join(destination, unavailable)} is unavailable after copying. Check that path, then run the restore again`,
+      };
+    }
   }
 
   // SQLite would replay the old store's log into the restored file.

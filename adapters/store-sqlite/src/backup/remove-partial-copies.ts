@@ -4,6 +4,7 @@ import { COPY_FILES } from '../write-store-copy.ts';
 import { UPGRADE_STAGE_MARK } from './constants.ts';
 import { parseCopyName } from './parse-copy-name.ts';
 import { probeOwnedStage } from './probe-owned-stage.ts';
+import { probeUpgradeCopy } from './probe-upgrade-copy.ts';
 
 const PARTIAL_SUFFIX = '.partial';
 
@@ -24,7 +25,8 @@ export function removePartialCopies(dataPath: string): void {
     if (
       name.endsWith(PARTIAL_SUFFIX) &&
       parseCopyName(basename(dataPath), name.slice(0, -PARTIAL_SUFFIX.length)) !== null &&
-      probeOwnedStage(folder, UPGRADE_STAGE_MARK, STAGE_FILES)
+      probeOwnedStage(folder, UPGRADE_STAGE_MARK, STAGE_FILES) &&
+      !probeUpgradeCopy(folder)
     ) {
       rmSync(folder, { recursive: true, force: true });
     }

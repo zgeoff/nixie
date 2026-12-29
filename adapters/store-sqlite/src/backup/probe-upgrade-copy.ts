@@ -17,11 +17,13 @@ export function probeUpgradeCopy(folder: string): boolean {
     }
 
     // A kill just after the rename can leave the stage marker in the finished copy.
-    if (
-      readdirSync(folder).some((name) => !COPY_NAMES.has(name)) &&
-      !probeOwnedStage(folder, UPGRADE_STAGE_MARK, COPY_NAMES, `${realpathSync(folder)}.partial`)
-    ) {
-      return false;
+    if (readdirSync(folder).some((name) => !COPY_NAMES.has(name))) {
+      const path = realpathSync(folder);
+      const stagedPath = path.endsWith('.partial') ? path : `${path}.partial`;
+
+      if (!probeOwnedStage(folder, UPGRADE_STAGE_MARK, COPY_NAMES, stagedPath)) {
+        return false;
+      }
     }
 
     const data = readCopyRows(join(folder, COPY_FILES.data), false);
