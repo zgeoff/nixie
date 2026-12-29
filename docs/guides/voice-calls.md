@@ -1,10 +1,10 @@
 # Talk with the assistant on a call
 
 You can talk with the assistant out loud from a browser, and it can ring you. The speech service is
-Grok Voice, from xAI. During a call, nixie sends your voice, the agent's persona and instructions,
-and what the tools give back to that service. Each time the speech connection opens, including on a
-reconnect, nixie sends recent chat. It includes pinned memories when the agent has access to shared
-memory. xAI charges for each minute.
+Grok Voice, from xAI. During a call, your voice, the agent's persona and instructions, and what the
+tools give back go to that service. Each time the speech connection opens, including on a reconnect,
+nixie sends recent chat. It includes pinned memories when the agent has access to shared memory. xAI
+charges for each minute.
 
 ## Connect the speech service
 
