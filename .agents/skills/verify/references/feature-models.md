@@ -83,7 +83,8 @@ Check request copies and use the OpenRouter and ChatGPT plan stand-ins on `local
 OpenRouter and ChatGPT requests still reach their providers in scripted mode.
 
 On `local`, the harness sets both `NIXIE_REQUEST_COPIES_DIR` and `NIXIE_REQUEST_COPIES=off`. The
-default Compose and Pulumi deployments set only the directory, so the controls are absent.
+default Compose and Pulumi deployments set only the directory, so the controls are absent. The copy
+controls are also absent on `preview`.
 
 Under "Copies of requests", press "Keep them for a day", and read when the copies stop. Send a
 message, and read that nixie kept a copy of its request. Then press "Stop":

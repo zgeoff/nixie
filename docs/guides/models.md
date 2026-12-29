@@ -17,15 +17,14 @@ choose a different model for the conversation, for tasks and for small requests.
    | OpenAI API    | an API key from OpenAI's platform settings                                |
    | OpenRouter    | a key from OpenRouter's settings                                          |
 
-3. Paste the token or key. If it expires, fill in "Last day it works, if it has one".
-4. Press "Save the key", and use your passkey.
+3. For the ChatGPT plan, open the displayed address on any device. Sign in and type the code. nixie
+   goes on by itself when you finish.
+4. For the other providers, paste the token or key. If it expires, fill in "Last day it works, if it
+   has one". Press "Save the key" and use your passkey.
 
 Keep track of expiry dates yourself. When a transcript opens near the last day of the conversation
 provider's key, nixie asks the assistant to warn you. The assistant may miss the warning, and nixie
 skips providers used only for tasks or small requests.
-
-For the ChatGPT plan, open the address on any device, sign in and type the code. nixie goes on by
-itself when you finish.
 
 On a plan, you pay one price for all your requests. The "Spending" page still shows list prices,
 which you aren't charged.
@@ -48,7 +47,8 @@ the provider again or choose another model.
 
 ## Move model setup to Models
 
-If your deployment set up a provider from a key file, remove that setup when you upgrade.
+If nixie read a key file for a [supported provider](#connect-a-provider), remove that setup when you
+upgrade.
 
 1. Remove `model`, `model_api`, `model_base_url`, `model_credential`, `model_effort` and
    `model_key_path` from `config.yaml` or the Pulumi `settings`. Remove any matching environment

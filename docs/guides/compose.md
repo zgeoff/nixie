@@ -127,9 +127,9 @@ When the repository is a folder of this host, mount it in both `docker run` comm
 ## Upgrade
 
 1. Read the release notes for a setting that came or went. If your `compose.yaml` has a `backup`
-   service, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If your
-   deployment read a model key file,
-   [move model setup to Models](models.md#move-model-setup-to-models).
+   service, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If nixie
+   read a key file for a supported model provider,
+   [move its setup to Models](models.md#move-model-setup-to-models).
 2. In `compose.yaml`, set each `image` to the new release's, by version and digest. When the
    repository's `deploy/compose/compose.yaml` changed between the two releases, make the same change
    in yours.

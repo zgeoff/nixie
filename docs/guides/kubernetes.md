@@ -107,9 +107,9 @@ in nixie's pod, so use it for nothing else.
 ## Upgrade
 
 1. Read the release notes for a setting that came or went. If your program passes `backup` to the
-   component, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If your
-   deployment read a model key file,
-   [move model setup to Models](models.md#move-model-setup-to-models).
+   component, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If nixie
+   read a key file for a supported model provider,
+   [move its setup to Models](models.md#move-model-setup-to-models).
 2. Check that the volume has
    [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade), because
    Kubernetes stops the old release before the new one can refuse to start. nixie then stays down

@@ -46,8 +46,7 @@ bun verify db query "select date, provider, model, micros, unpriced from spendin
 
 ## Gotchas
 
-- The cost of the default scripted model shows as "unknown". In real model mode on `preview`, the
-  [spend gateway](preview-setup.md#check-a-feature-there) counts charges and applies its own limits.
+- The cost of the default scripted model shows as "unknown".
 - To start a new day, move the clock past midnight in the user's zone with `action advance-clock`.
   To see an open page turn to the new day, move the clock to the last minute before midnight, load
   the page, then move the clock past midnight. The page reads again within about a minute, with no
