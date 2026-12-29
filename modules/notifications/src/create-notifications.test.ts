@@ -417,7 +417,7 @@ test('it holds an alert while a page is on screen, and sends it 2 minutes after 
   expect([early, ctx.listReceived(phone).length]).toStrictEqual([0, 1]);
 });
 
-test('it silently replaces the count when an item goes, and says so when none is left', async () => {
+test('it silently replaces the notice when an item goes, and says so when none is left', async () => {
   const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
@@ -438,7 +438,7 @@ test('it silently replaces the count when an item goes, and says so when none is
   ]);
 });
 
-test('it tells every browser that nothing waits once any got a count, and none before', async () => {
+test('it tells every browser that nothing waits once any got a notice, and none before', async () => {
   const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
@@ -673,7 +673,7 @@ test('it drops a held alert once nothing waits, so a silent item afterwards make
   ]);
 });
 
-test('it says at once that nothing waits when a held alert drops and a count was told', async () => {
+test('it says at once that nothing waits when a held alert drops and a notice had gone', async () => {
   const ctx = await setupTest({ startMs: Date.parse('2031-03-05T21:58:00Z') });
 
   const phone = ctx.createBrowser();
@@ -790,7 +790,7 @@ test('it sends an urgent item that comes while another alert is held, and nothin
   ]);
 });
 
-test('it sends nothing while a call is live, and sends the count once the call ends', async () => {
+test('it sends nothing while a call is live, and sends the notice once the call ends', async () => {
   const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
@@ -811,7 +811,7 @@ test('it sends nothing while a call is live, and sends the count once the call e
   expect([during, ctx.listReceived(phone).length]).toStrictEqual([0, 1]);
 });
 
-test('it holds a first silent count while a page is on screen, and replaces a told one at once', async () => {
+test('it holds a first silent notice while a page is on screen, and replaces a told one at once', async () => {
   const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
@@ -903,7 +903,7 @@ test('it keeps a browser that registered again while the push service answered t
   });
 });
 
-test('it tries again after the wait that a busy push service names, and counts again', async () => {
+test('it tries again after the wait that a busy push service names, and reads what waits again', async () => {
   const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
@@ -954,7 +954,7 @@ test('it never repeats a push that may have arrived when a page holds the push o
   expect(ctx.listReceived(phone).length).toBe(1);
 });
 
-test('it says nothing of an empty count that no browser was told, when its first push went late', async () => {
+test('it says nothing of an empty notice to a browser that was told nothing, when its first push went late', async () => {
   const ctx = await setupTest();
 
   await ctx.turnOn('phone', ctx.createBrowser());
@@ -1204,7 +1204,7 @@ test('it keeps one browser for a session, and one for an endpoint', async () => 
   ]);
 });
 
-test('it replaces the count of a browser that registered again', async () => {
+test('it replaces the notice of a browser that registered again', async () => {
   const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
@@ -1373,7 +1373,7 @@ test.each([
     quietHours: null,
     isShown: true,
   },
-])('it rings $title, and sends the count that it holds there afterwards', async (row) => {
+])('it rings $title, and sends the notice that it holds there afterwards', async (row) => {
   const ctx = await setupTest({ startMs: row.startMs });
 
   const phone = ctx.createBrowser();
@@ -1703,9 +1703,41 @@ test('it sends nothing of a message whose notice you forgot, and erases its word
     .filter((event) => event.envelope.subject.id === subject.id)
     .flatMap((event) => event.texts);
 
+  const pushes = await ctx.readPushes();
+
   expect([
     forgot,
     ctx.listReceived(phone).length,
     texts.join('\n').includes('Prune the quince'),
-  ]).toMatchObject([{ kind: 'done' }, 0, false]);
+    pushes,
+  ]).toMatchObject([{ kind: 'done' }, 0, false, [{ state: 'nothing' }]]);
+});
+
+test('it still alerts for a card after you forget the last notice', async () => {
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  await ctx.turnOn('phone', phone);
+  await ctx.pass(1);
+
+  const log = await ctx.readOpenedLog();
+
+  const decided = log.find((event) => event.envelope.kind === 'notifications.decided');
+
+  invariant(decided, 'the first browser that is on brings a notice');
+
+  await ctx.actAs(null, 'kernel.forget', { subject: decided.envelope.subject });
+
+  // The alert waits for the end of quiet hours, which the forgotten notice records.
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(60);
+  await ctx.skip(9 * HOUR_MS);
+  await ctx.pass(1);
+
+  expect(ctx.listReceived(phone)).toMatchObject([{ text: 'roses' }]);
 });

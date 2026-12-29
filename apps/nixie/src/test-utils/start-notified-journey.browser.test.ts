@@ -125,7 +125,7 @@ test('it drops a registration that the browser made with another key, and turns 
   expect(held).toBe('null');
 });
 
-test('it shows a ring beside the count on screen, and its tap opens the call', async () => {
+test('it shows a ring beside the notice of what waits, and its tap opens the call', async () => {
   const ctx = await setupTest();
 
   await ctx.stubPushService(ctx.registration, null);
