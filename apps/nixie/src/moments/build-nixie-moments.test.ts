@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ScriptedProvider, ScriptedToolUse } from '@heynixie/agent/test-utils';
 import type { OutputOf } from '@heynixie/contract';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import type { InputOf } from '@heynixie/kernel/test-utils';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
@@ -133,21 +134,39 @@ async function setupTest() {
       return posted.value.messageID;
     },
 
-    // Has the model keep your message as a moment, and returns the moment's short ID.
+    // Keeps one message through the assistant's operation so the task can read it.
     keepMoment: async (text: string, title: string) => {
-      await ctx.turn(text, { name: 'log_read', input: {} }, 'Noted.');
+      const count = scripted.requests.length + 1;
 
-      const [first = null] = ctx.readShown('log_read', /(?<id>msg_[a-z0-9]{4})/u);
+      scripted.push({ text: 'Noted.' });
 
-      await ctx.turn(
-        'Keep that.',
-        { name: 'moments_keep', input: { first, last: first, title } },
-        'Kept.',
+      const posted = await you.act('conversation.post', { text });
+
+      invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
+
+      await waitForReply(count, 'Noted.');
+
+      const assistant = testHost.nixie.host.capability(
+        testHost.nixie.actors.assistant,
+        ['moments.keep'],
+        { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
       );
 
-      const [momentID = null] = ctx.readShown('moments_keep', /(?<id>mom_[a-z0-9]{4})/u);
+      const message = {
+        type: 'threads.message',
+        id: posted.value.messageID,
+      } as const;
 
-      invariant(momentID !== null, 'the model read the ID of the moment');
+      const kept = await assistant.act('moments.keep', { first: message, last: message, title });
+
+      invariant(kept.kind === 'done', `the moment ended ${kept.kind}`);
+
+      const momentID = await testHost.nixie.host.shortIDs.readShortID({
+        type: 'moments.moment',
+        id: kept.value.momentID,
+      });
+
+      invariant(momentID !== null, 'the moment has a short ID');
 
       return momentID;
     },
