@@ -13,13 +13,7 @@ function setupTest(props: Partial<StatefulComposerProps> = {}) {
   const onSend = mock<(message: ComposedMessage) => void>();
 
   const rendered = render(
-    <StatefulComposer
-      canListen
-      onSend={onSend}
-      readPicture={(file) => Promise.resolve(file)}
-      readRecording={(file) => Promise.resolve(file)}
-      {...props}
-    />,
+    <StatefulComposer onSend={onSend} readPicture={(file) => Promise.resolve(file)} {...props} />,
     { nixie: buildStubNixie({}).nixie },
   );
 
@@ -321,10 +315,16 @@ test('it takes a recording off again', async () => {
   expect(ctx.rendered.queryByRole('list', { name: 'Attached files' })).toBeNull();
 });
 
-test('it offers no picker for a recording when nothing can listen to one', () => {
-  const ctx = setupTest({ canListen: false });
+test('it attaches any file from the File picker and sends its original bytes', async () => {
+  const ctx = setupTest();
 
-  expect(ctx.rendered.queryByLabelText('Recording')).toBeNull();
+  const file = new File(['pot,size\nclay,small'], 'pots.csv', { type: 'text/csv' });
+
+  await ctx.user.upload(ctx.rendered.getByLabelText('File'), file);
+  await ctx.rendered.findByRole('button', { name: 'Take off pots.csv' });
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+
+  expect(ctx.onSend).toHaveBeenCalledExactlyOnceWith({ text: '', pasted: [], files: [file] });
 });
 
 test('it has the voice typing control beside the pickers, which sends no message when you press it', async () => {
@@ -334,7 +334,7 @@ test('it has the voice typing control beside the pickers, which sends no message
 
   const rendered = render(
     <MicrophoneContext value={microphone.microphone}>
-      <StatefulComposer canListen={false} onSend={onSend} />
+      <StatefulComposer onSend={onSend} />
     </MicrophoneContext>,
     { nixie: buildStubNixie({}).nixie },
   );

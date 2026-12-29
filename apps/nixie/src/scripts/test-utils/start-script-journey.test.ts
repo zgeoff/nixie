@@ -779,10 +779,8 @@ test('it lists what waits for you on the conversation and on its tasks, for a sc
 
   const listed = await ctx.waitForResult(5);
 
-  expect(listed.match(/"task":(?:null|"[^"]*")/gu)).toIncludeSameMembers([
-    '"task":null',
-    '"task":"Pea watch"',
-  ]);
+  expect(listed).toMatch(/"shortID":"qst_[a-z0-9]+"/u);
+  expect(listed.match(/"tool":"notebook_write"/gu)).toHaveLength(2);
 });
 
 test.each([

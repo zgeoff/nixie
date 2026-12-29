@@ -37,6 +37,7 @@ export function createHealth(options: HealthOptions) {
   const kit = defineFeature<object>()({ name: 'health', subjects: {}, migrations: [] });
 
   const feature = kit.feature({
+    about: 'check what works in nixie and which parts need attention.',
     operations: {
       'health.read': kit.operation({
         description:

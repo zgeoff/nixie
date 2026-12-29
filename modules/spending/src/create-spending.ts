@@ -63,6 +63,7 @@ export function createSpending<const Tool extends string>(options: SpendingOptio
   const deps = { tools, readZone };
 
   const feature = kit.feature({
+    about: 'read how much nixie spent on models and tools, and list individual charges.',
     operations: {
       'spending.read': kit.operation(
         buildReadSpending({ ...deps, currency: show?.currency ?? null }),

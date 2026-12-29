@@ -33,7 +33,8 @@ export function buildConnect(
   const find = (id: string) => parts.options.providers.find((provider) => provider.id === id);
 
   return {
-    description: 'Connects an image provider with a pasted key, or replaces its key.',
+    description:
+      'Connects an image provider or replaces its key. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.',
     input: connectInput,
     output: z.null(),
     refusal: connectRefusal,

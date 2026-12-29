@@ -172,7 +172,7 @@ test('it lists a file whose record is damaged with no name when you ask for it',
   expect(one.files.map((file) => [file.file, file.name])).toStrictEqual([[broken, null]]);
 });
 
-test('it names the first thread that a file with no thread of its own was opened to', async () => {
+test('it keeps a saved file without an originating thread after threads use it', async () => {
   const host = await startFilesHost();
   const file = await host.writeFile(null, {});
 
@@ -181,7 +181,7 @@ test('it names the first thread that a file with no thread of its own was opened
 
   const listed = await host.readList();
 
-  expect(listed.files.map((entry) => entry['threadID'])).toStrictEqual(['task']);
+  expect(listed.files.map((entry) => entry['threadID'])).toStrictEqual([null]);
 });
 
 test('it lists the files of an older store with the same facts after its tables are built again', async () => {

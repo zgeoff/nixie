@@ -34,6 +34,7 @@ import { isSettledAnswer } from './is-settled-answer.ts';
 import { NoteField } from './note-field.tsx';
 import { OfferButtons } from './offer-buttons.tsx';
 import { OfferWarnings } from './offer-warnings.tsx';
+import { openApprovedSignIn } from './open-approved-sign-in.ts';
 import { PermissionOffer } from './permission-offer.tsx';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickChoiceLabel } from './pick-choice-label.ts';
@@ -221,6 +222,10 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     (module) => module.erasingOperations?.some((name) => name === question.operation) === true,
   );
 
+  const showsSignInCode = modules.some(
+    (module) => module.signInCodeOperations?.some((name) => name === question.operation) === true,
+  );
+
   const answer = useMutation({
     onMutate: () => {
       lists.keepAnswered();
@@ -240,7 +245,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         }
       }
 
-      return result;
+      return given.choice === 'approve' ? openApprovedSignIn(modules, question, result) : result;
     },
     onSuccess: (result, given) => {
       props.onSettled(question, { kind: 'answered', answer: result, choice: given.choice });
@@ -392,6 +397,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           isForgotten={forgotten.isForgotten}
           outcome={outcome}
           questionID={question.id}
+          showsSignInCode={showsSignInCode}
         />
       )}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}

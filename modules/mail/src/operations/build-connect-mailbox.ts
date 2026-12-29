@@ -35,7 +35,7 @@ export function buildConnectMailbox(
 > {
   return {
     description:
-      "Connects the assistant's own mailbox with a token of its mail service, so the assistant can send and read mail. The mailbox that is connected already takes the new token.",
+      "Connects nixie's mailbox or replaces its token. {{ owner.nameAtSentenceStart }} can approve it on a card. A token pasted in chat stays in that transcript.",
     input: connectInput,
     output: connectOutput,
     refusal: otherMailbox,

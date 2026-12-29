@@ -21,7 +21,6 @@ const STEERS_TASKS = [
   'tasks.read',
   'tasks.runs',
   'tasks.message',
-  'tasks.questions',
 ];
 
 const WAITS = ['threads.wait', 'threads.list-waits', 'threads.stop-wait'];

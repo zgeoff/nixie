@@ -99,6 +99,11 @@ export const TASK_SETTING_TOOLS = {
     'memory.restore',
     'memory.pin',
     'memory.move-topic',
+    'memory.forget',
+    'memory.list',
+    'memory.read-versions',
+    'memory.notices',
+    'memory.undo',
 
     // This one only reads. Opening a kept moment needs memory, but it can't come by itself, because a
     // task whose list of tools leaves it out would then get it.

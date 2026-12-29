@@ -19,7 +19,8 @@ export function buildHangUp(
   parts: CallParts,
 ): Operation<CallsScope, z.infer<typeof input>, z.infer<typeof output>, z.infer<typeof refusal>> {
   return {
-    description: 'Ends the call, and says who ended it.',
+    description:
+      'Ends a call and says who ended it. Use calls_list to find the call. To decline a call that is still ringing, use calls_decline.',
     input,
     content: [],
     output,
@@ -39,7 +40,9 @@ export function buildHangUp(
         return refuse({ kind: 'not-found' as const });
       }
 
-      const endsAs = call.state === 'ringing' ? 'declined' : 'you';
+      const byOwner = parts.options.isOwner(tx.action.actor);
+      const endedByOwner = call.state === 'ringing' ? 'declined' : 'you';
+      const endsAs = byOwner ? endedByOwner : 'nixie';
 
       const endedBy = await writeCallEnd(tx, parts, { callID: call.call_id, endedBy: endsAs });
 

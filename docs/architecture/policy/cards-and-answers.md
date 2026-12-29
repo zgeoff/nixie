@@ -38,6 +38,14 @@ An approval or a request to send again needs the same [proof of presence](device
 it would allow. Rejecting an action lets nothing proceed, so it needs no tap. Putting off a question
 moves the time the user will see it again, but can't move the action's own deadline.
 
+## Which cards are waiting
+
+The assistant can check `proposals_list` before asking again. Omitting `by` lists every waiting
+card, including questions from tasks and cards the user has already seen. With `by: me`, the
+assistant sees its own proposals in the current work. It can filter either list by tool. Each card
+carries its short ID, whether the user saw it and who asked when that information is available. The
+assistant can withdraw its own proposals by short ID. The user answers the cards.
+
 ## What the user approved
 
 The user can change the fields the card offers for editing. The server checks the revised request
@@ -53,6 +61,11 @@ If the user rejects an action and the same [task run](../assistant/tasks.md) req
 action again, the server returns the rejection if the rules would ask again. For future work,
 similar answers can inform a [suggestion to save a rule](rules.md#permission-for-later-actions). A
 failure to record an answer for suggestions doesn't undo the answer itself.
+
+When the user approves a Google or tool server sign-in in the browser, nixie opens the sign-in page
+in that browser. When the user approves device enrolment, nixie shows the code on the card in the
+approving browser. Only the approving browser receives those sign-in addresses and enrolment codes.
+nixie omits them from the activity record and shows the assistant marks in place of those values.
 
 ## Answers held in a pause
 

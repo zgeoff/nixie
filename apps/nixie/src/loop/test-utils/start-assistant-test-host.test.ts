@@ -182,8 +182,8 @@ test('it offers the conversation and a task the code tools when it is given a co
       .toSorted();
 
   expect({ conversation: readCodeTools(false), task: readCodeTools(true) }).toStrictEqual({
-    conversation: ['code_run', 'files_send'],
-    task: ['code_run', 'files_send'],
+    conversation: ['code_forget', 'code_read_sent', 'code_run', 'files_send'],
+    task: ['code_forget', 'code_read_sent', 'code_run', 'files_send'],
   });
 });
 
@@ -249,7 +249,7 @@ test('it offers no code_run with no code runner, even to a task you gave it, and
   expect({
     conversation: readCodeTools(false),
     task: readCodeTools(true),
-  }).toStrictEqual({ conversation: ['files_send'], task: [] });
+  }).toStrictEqual({ conversation: ['code_forget', 'code_read_sent', 'files_send'], task: [] });
 });
 
 test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {

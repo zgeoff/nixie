@@ -113,7 +113,10 @@ export async function readEarlier(
     deps,
     ktx,
     { operation: action.installed.name, once },
-    action.inputDigest,
+    {
+      inputDigest: action.inputDigest,
+      acceptsMarkedOutput: action.request.acceptsMarkedOutput === true,
+    },
   );
 
   return match(replay)
@@ -288,6 +291,7 @@ async function writeHeld(
       cardContacts: held.cardContacts,
       installed: action.installed,
       value: action.value,
+      plain: action.plain,
       run: action.request.run,
       reach: action.request.reach,
       inputDigest: action.inputDigest,

@@ -23,13 +23,6 @@ export const FILE_KINDS = {
 // The types of the pictures that nixie shows. A file of any other type is only downloaded.
 export const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
 
-// An uploaded picture's longer side, as the model reads a picture best.
-export const PICTURE_LONG_EDGE = 1568;
-
-// The most an uploaded picture keeps once shrunk, so its base64 form stays under the 10 MB a model
-// request takes for one picture.
-export const STORED_PICTURE_MAX_BYTES = 5 * 1024 * 1024;
-
 // How long a staged file waits for the transaction that saves it.
 export const STAGED_MS = 60 * 60 * 1000;
 

@@ -84,10 +84,8 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
   const createParts = (changed: Partial<ComputerOptions> = {}) => {
     const service = files.create({
       storage: outside.storage,
-      userID: USER.id,
       threadType: 'threads.thread',
       scrubBytes: (bytes) => bytes,
-      opensUploads: () => true,
       uploads: [{ types: ['image/png'], maxBytes: 1_000_000 }],
     });
 

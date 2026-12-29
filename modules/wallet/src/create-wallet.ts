@@ -42,7 +42,7 @@ export function createWallet<View extends CheckoutView>(options: WalletOptions<V
   });
 
   const feature = kit.feature({
-    about: 'pay at a checkout with a card of the vault, and see what was bought.',
+    about: 'pay at a checkout, review purchases and correct payment records.',
     operations: {
       'wallet.pay': buildPay(kit, {
         input: payInput,

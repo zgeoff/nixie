@@ -29,4 +29,5 @@ export const googleModule: WebModule<'google'> = {
     input: { accountID: subject.id },
   }),
   erasingOperations: ['google.forget-account'],
+  signInOperations: ['google.connect'],
 };

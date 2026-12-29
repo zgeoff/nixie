@@ -66,6 +66,7 @@ export interface SiteReply {
   readonly url: string;
   readonly status: number;
   readonly contentType: string | null;
+  readonly hasBody: boolean;
   readonly bytes: Uint8Array<ArrayBuffer>;
   readonly isTruncated: boolean;
 
@@ -92,7 +93,8 @@ export type FetchEnd =
       readonly width: number;
       readonly height: number;
     })
+  | (BareReply & { readonly kind: 'file'; readonly staged: StagedFile })
 
-  // a body that nixie shows nothing of, such as a PDF
+  // a download with no usable body
   | (BareReply & { readonly kind: 'bare' })
   | FetchFault;

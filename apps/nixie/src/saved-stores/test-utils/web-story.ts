@@ -18,6 +18,15 @@ export const WEB_STORY: StoryPart = {
     await nixie.act('conversation.start-fresh', {});
 
     await writeReading(nixie);
+
+    await nixie.act('conversation.post', { text: 'Set up web search with a replacement key.' });
+
+    nixie.queueAnswers(
+      { toolUses: [{ name: 'web_connect', input: { key: 'plum-plum-plum-plum' } }] },
+      { text: 'The connection card is ready.' },
+    );
+
+    await nixie.runWorker('threads.conversation-1');
   },
   reads: [
     { operation: 'web.connection', input: {} },

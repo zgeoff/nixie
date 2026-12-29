@@ -5,7 +5,7 @@ import type { ScreensRefusal } from './constants.ts';
 export function describeScreensRefusal(refusal: ScreensRefusal): string {
   return match(refusal)
     .with({ kind: 'no-screen' }, () => 'There is no such screen. Pick one from the list.')
-    .with({ kind: 'screen-off' }, () => 'The screen is off. Only somebody at it can switch it on.')
+    .with({ kind: 'screen-off' }, () => 'The screen is off. Switch it on first.')
     .with({ kind: 'offline' }, () => 'The screen is offline. Try again once it is back.')
     .with(
       { kind: 'images-off' },

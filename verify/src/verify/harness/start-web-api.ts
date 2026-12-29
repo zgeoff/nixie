@@ -51,6 +51,19 @@ export function startWebAPI(onAsked: (address: string) => void): WebAPI {
 // How long the slow page takes, so a check can do something else while nixie waits for it.
 const SLOW_MS = 8000;
 
+// One blank page for checking the download path without reaching the web.
+const TIDE_PDF = Buffer.from(
+  'JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2Jq' +
+    'CjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2Jq' +
+    'CjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAyMDAg' +
+    'MjAwXSAvQ29udGVudHMgNCAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAwID4+CnN0' +
+    'cmVhbQplbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCA1CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAw' +
+    'MDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAw' +
+    'MDAwMDIwMiAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDUgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4' +
+    'cmVmCjI1MAolJUVPRgo=',
+  'base64',
+);
+
 async function answerTides(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname;
 
@@ -63,6 +76,10 @@ async function answerTides(request: Request): Promise<Response> {
 
   if (path === '/slow') {
     await Bun.sleep(SLOW_MS);
+  }
+
+  if (path === '/table.pdf') {
+    return new Response(TIDE_PDF, { headers: { 'content-type': 'application/pdf' } });
   }
 
   return path === '/long' ? buildLongPage() : buildTidePage();

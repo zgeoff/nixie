@@ -13,7 +13,8 @@ import { writeEntryChange } from './write-entry-change.ts';
 
 export function buildUnlockEntry(kit: VaultKit, plan: VaultPlan) {
   return kit.operation({
-    description: 'Unlocks an entry with your passkey, so that nixie can open it again without one.',
+    description:
+      'Unlocks a vault entry once {{ owner.name }} taps their passkey, so nixie can use the entry again without a tap.',
     input: vaultInputs.entry,
     output: z.object({}),
     refusal: vaultRefusal,

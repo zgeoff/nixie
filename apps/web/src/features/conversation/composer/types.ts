@@ -31,7 +31,7 @@ export interface InputSelection {
 
 export interface AttachedFile {
   readonly id: string;
-  readonly kind: 'picture' | 'recording';
+  readonly kind: 'picture' | 'recording' | 'file';
   readonly file: File;
 }
 

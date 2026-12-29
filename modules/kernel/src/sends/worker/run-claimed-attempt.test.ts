@@ -710,7 +710,6 @@ test('it approves the places of the action as the user edited it', async () => {
         kind: 'present',
         payload: {
           contacts: [{ origin: 'https://south.example', within: null }],
-          inputJSON: '{"route":"south"}',
         },
       },
     ],

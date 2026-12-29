@@ -7,7 +7,6 @@ export function buildMockTasksOptions(
   return {
     threadID: 'conversation',
     listTools: () => [],
-    toToolName: (operation) => operation,
     listTriggers: () => [],
     settingTools: { memoryReads: [], memoryWrites: [], skillReads: [], starterReads: [] },
     listModels: () => Promise.resolve([]),

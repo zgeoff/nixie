@@ -975,7 +975,7 @@ test.each([
   ).toStrictEqual([...row.tools]);
 });
 
-test('it lists the questions of the conversation and of the tasks it started, and none to another thread', async () => {
+test('it lists all waiting proposals, and can filter by asker or tool', async () => {
   const ctx = await setupTest({ asks: ['yard.plant'] });
 
   const conversation = [{ type: 'threads.thread', id: 'conversation' }] as const;
@@ -991,30 +991,26 @@ test('it lists the questions of the conversation and of the tasks it started, an
   await ctx.pass(1000);
   await ctx.act('tasks.create', { name: 'Beans', brief: 'Sow beans.' }, conversation);
 
-  const listed = await ctx.act('tasks.questions', {}, conversation);
-  const skills = await ctx.act('tasks.questions', { tool: 'skills_write' }, conversation);
-
-  const elsewhere = await ctx.act('tasks.questions', {}, [
-    { type: 'threads.thread', id: 'tasks/kale' },
-  ]);
+  const listed = await ctx.listProposals({}, conversation);
+  const own = await ctx.listProposals({ by: 'me' }, conversation);
+  const skills = await ctx.listProposals({ tool: 'skills_write' }, conversation);
+  const elsewhere = await ctx.listProposals({}, [{ type: 'threads.thread', id: 'tasks/kale' }]);
 
   const waiting = {
     shortID: expect.any(String),
     tool: 'yard_plant',
-    state: 'pending',
-    lapsesAt: null,
-    seen: 'not seen yet',
+    state: { kind: 'open' },
+    seenAtMs: null,
   };
 
-  expect({ listed, skills, elsewhere }).toStrictEqual({
-    listed: {
-      proposals: [
-        { ...waiting, task: null, sentence: 'Plant peas' },
-        { ...waiting, task: 'Beans', sentence: 'Plant beans' },
-      ],
-    },
-    skills: { proposals: [] },
-    elsewhere: { proposals: [] },
+  const peas = { ...waiting, description: { value: { sentence: 'Plant peas' } } };
+  const beans = { ...waiting, description: { value: { sentence: 'Plant beans' } } };
+
+  expect({ listed, own, skills, elsewhere }).toMatchObject({
+    listed: [peas, beans],
+    own: [peas],
+    skills: [],
+    elsewhere: [peas, beans],
   });
 });
 
@@ -1043,13 +1039,11 @@ test('it lists a question you put off as deferred, and when you first saw it', a
     laterUntilMs: ctx.startMs + 60 * 60_000,
   });
 
-  const listed = await ctx.act('tasks.questions', {}, [
-    { type: 'threads.thread', id: 'conversation' },
-  ]);
+  const listed = await ctx.listProposals({}, [{ type: 'threads.thread', id: 'conversation' }]);
 
-  expect(listed).toMatchObject({
-    proposals: [{ state: 'deferred', seen: `seen ${new Date(ctx.startMs).toISOString()}` }],
-  });
+  expect(listed).toMatchObject([
+    { state: { kind: 'open' }, laterUntilMs: ctx.startMs + 60 * 60_000, seenAtMs: ctx.startMs },
+  ]);
 });
 
 test("it keeps the conversation's question open when a task it started asks the same", async () => {

@@ -30,7 +30,7 @@ as a saved model request, can remain.
 | Cleared   | Every message stays. nixie drops the transcript that the assistant reads, and opens a new one. After a fresh start, the new transcript holds none of the old messages. After any other clear, it opens with your recent messages and the assistant's replies, and none from before the last fresh start. |
 | Erased    | nixie destroyed the key that opens this record's words. The [event log](architecture/platform/event-log.md) still shows when the message existed.                                                                                                                                                        |
 | Forgotten | You forgot the message, so nixie erased its words. The page keeps the message's place, author and time ([decision 0072](decisions/0072-forget-is-narrow.md)).                                                                                                                                            |
-| Fresh     | Every message stays on the page, and the assistant can still look it up. After you press "Start fresh", the assistant's next turn has its memories and none of the old messages.                                                                                                                         |
+| Fresh     | Press "Start fresh" or ask the assistant to start fresh. The assistant's next turn receives its memories and skips earlier messages. You can still read every message on the page, and the assistant can look up any of them.                                                                            |
 
 ## What the assistant may do
 

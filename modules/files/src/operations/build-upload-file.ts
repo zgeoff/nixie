@@ -3,6 +3,8 @@ import type { Impact, Operation, WiredRead } from '@heynixie/kernel';
 import { z } from 'zod';
 import { BYTES_SUBJECT_TYPE, FILE_KINDS } from '../constants.ts';
 import type { HeldFile } from '../life/create-held-files.ts';
+import { pickMediaType } from '../life/pick-media-type.ts';
+import { pickUploadRule } from '../life/pick-upload-rule.ts';
 import type { FilesScope, UploadRule } from '../types.ts';
 
 const uploadInput = z.object({
@@ -54,12 +56,12 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
     check: async (input, tx) => {
       const uploads = await readTakenUploads(tx.wired, deps.uploads);
 
-      const rule = uploads.find((entry) => entry.types.includes(input.mediaType));
+      const rule = pickUploadRule(uploads, pickMediaType(input.mediaType));
 
       if (rule === undefined) {
         return refuse({
           kind: 'wrong-type' as const,
-          types: uploads.flatMap((entry) => entry.types),
+          types: uploads.flatMap((entry) => (entry.types === '*' ? [] : entry.types)),
         });
       }
 
@@ -83,7 +85,7 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
 
       tx.afterCommit(() => {
         deps.expect(fileID, {
-          mediaType: input.mediaType,
+          mediaType: pickMediaType(input.mediaType),
           bytes: input.bytes,
           action: { actor: tx.action.actor, cause: tx.action.cause },
         });

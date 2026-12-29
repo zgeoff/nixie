@@ -24,6 +24,7 @@ const actionID = z.string().min(1).refine(isActionID);
 const questionID = z.string().min(1).refine(isQuestionID);
 const sendID = z.string().min(1).refine(isSendID);
 const subjectRef = z.object({ type: z.string(), id: z.string() });
+const namedSubject = subjectRef.meta({ field: 'subject', subjectTypes: [] });
 const pathPart = z.union([z.string(), z.number()]);
 const path = z.array(pathPart);
 const credit = z.object({ item: subjectRef, version: z.number() });
@@ -237,6 +238,8 @@ const question = z.object({
   expiry,
   laterUntilMs: z.number().nullable(),
   state: questionState,
+  tool: z.string().exactOptional(),
+  seenAtMs: field.time().nullable().exactOptional(),
 }) satisfies z.ZodType<Question>;
 
 // A record's reasons and summary are a rule's or a feature's words, which the assistant reads as
@@ -334,7 +337,11 @@ const refusedPlace = z.object({
 export const KERNEL_OP_SCHEMAS = {
   actionResult,
   nothing: z.null(),
-  onlyRequest: z.strictObject({ only: subjectRef.exactOptional() }),
+  onlyRequest: z.strictObject({
+    only: namedSubject
+      .describe('One record to pause or resume. Leave it out to act on all of nixie.')
+      .exactOptional(),
+  }),
   unknownSubject: z.object({ code: z.literal('unknown-subject'), subject: subjectRef }),
   status: z.object({
     holds: z.array(hold),
@@ -361,9 +368,25 @@ export const KERNEL_OP_SCHEMAS = {
     z.object({ kind: z.literal('unknown'), questionID }),
   ]) satisfies z.ZodType<AnswerResult>,
   questionsFilter: z.strictObject({
-    questionID: questionID.exactOptional(),
-    cause: subjectRef.exactOptional(),
-    state: z.enum(['open', 'answered', 'withdrawn', 'expired']).exactOptional(),
+    questionID: questionID
+      .meta({ field: 'id', subjectType: 'kernel.question' })
+      .describe('The ID of one proposal.')
+      .exactOptional(),
+    cause: namedSubject.describe('Only proposals about this work or record.').exactOptional(),
+    state: z
+      .enum(['open', 'answered', 'withdrawn', 'expired'])
+      .describe('Which state to list. Leave it out for waiting proposals.')
+      .exactOptional(),
+    by: z
+      .enum(['me'])
+      .describe('Use me for proposals you made in this work. Leave it out for every asker.')
+      .exactOptional(),
+    tool: z
+      .string()
+      .describe(
+        'Only proposals to run this tool, such as rules_change. Leave it out for every tool.',
+      )
+      .exactOptional(),
   }) satisfies z.ZodType<QuestionsFilter>,
   questions: z.array(question),
   actorsRequest: z.strictObject({}) satisfies z.ZodType<Readonly<Record<string, never>>>,
@@ -435,7 +458,11 @@ export const KERNEL_OP_SCHEMAS = {
     .refine((request) => request.actionID === undefined || Object.keys(request).length === 1, {
       error: 'actionID names one record, so pass no other field with it',
     }) satisfies z.ZodType<ActivityRequest>,
-  resultRequest: z.strictObject({ actionID }),
+  resultRequest: z.strictObject({
+    actionID: actionID
+      .meta({ field: 'id', subjectType: 'kernel.action' })
+      .describe('The ID of the action to read.'),
+  }),
   resultOutput: z.object({ result: actionResult.nullable(), input: shownInput }),
   resultRefusal: z.object({ code: z.literal('unknown-action') }),
   activityPage: z.object({
@@ -458,7 +485,9 @@ export const KERNEL_OP_SCHEMAS = {
     message: z.string(),
   }),
   markSeenRequest: z.strictObject({ questionID }),
-  forgetRequest: z.strictObject({ subject: subjectRef }) satisfies z.ZodType<ForgetRequest>,
+  forgetRequest: z.strictObject({
+    subject: namedSubject.describe('The record to erase permanently, with its history.'),
+  }) satisfies z.ZodType<ForgetRequest>,
   forgetRefusal: z.union([
     z.object({ code: z.literal(['unknown-subject', 'kept-by-nixie']), subject: subjectRef }),
     z.object({ code: z.literal('never-forgotten'), subject: subjectRef, endedBy: z.string() }),

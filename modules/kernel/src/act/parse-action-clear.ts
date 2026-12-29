@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   ACTION_DESCRIBED,
   ACTION_RULED,
+  ACTION_SECRET_HELD,
   ACTION_SETTLED,
   ACTION_STARTED,
   CAUSE_STOPPED,
@@ -85,6 +86,7 @@ const clears = {
   [ACTION_RULED]: ruledClear,
   [ACTION_SETTLED]: settledClear,
   [ACTION_DESCRIBED]: describedClear,
+  [ACTION_SECRET_HELD]: z.object({ secret: z.literal(true) }),
   [CAUSE_STOPPED]: stoppedClear,
 };
 

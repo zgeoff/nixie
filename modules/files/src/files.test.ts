@@ -47,13 +47,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
         read: (id) => place.open().read(id),
         remove: (id) => place.open().remove(id),
       },
-      userID: user.id,
       threadType: 'desk.thread',
-      pickSharedThread: (_wired, threadID) => {
-        const sharedID = threadID === 'home/corner' ? 'home' : null;
-
-        return Promise.resolve(sharedID);
-      },
       scrubBytes: (bytes) => bytes,
       uploads: [
         { types: ['image/png', 'image/jpeg'], maxBytes: 25 * 1024 * 1024, maxPerMessage: 2 },
@@ -64,6 +58,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
           maxPerMessage: 1,
           maxDurationMs: 20 * 60 * 1000,
         },
+        { types: '*', maxBytes: 50 * 1024 * 1024 },
       ],
     }),
     threadOwner: buildSubjectsService('desk', ['thread']),
@@ -363,14 +358,17 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
           isPartial: true,
         }),
       ),
-    giveValue: (from: string, threadID: string, schema: z.ZodType, value: unknown) =>
+    giveValue: (from: string | null, threadID: string, schema: z.ZodType, value: unknown) =>
       running.host.host.writePorts((wired) =>
         current.parts.service.give(wired, {
           schema: z.toJSONSchema(schema),
           value,
           threadID,
           message: { type: 'shed.sitting', id: `message-${threadID}` },
-          from: { kind: 'thread', threadID: from },
+          from:
+            from === null
+              ? { kind: 'action', action: { actor: user, cause: [] } }
+              : { kind: 'thread', threadID: from },
         }),
       ),
     forgetFirstSitting: async () => {
@@ -389,15 +387,15 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
   };
 }
 
-test("it opens a thread's files to a thread that shares them, and none of that one's to it", async () => {
+test('it opens saved files to any thread and to an action with no thread', async () => {
   const ctx = await setupTest();
   const atHome = await ctx.paint('home');
   const inCorner = await ctx.paint('home/corner');
   const shared = await ctx.inThread('home/corner', 'files.open', { file: atHome });
   const back = await ctx.inThread('home', 'files.open', { file: inCorner });
-  const elsewhere = await ctx.inThread('shed', 'files.open', { file: atHome });
+  const elsewhere = await ctx.actAs(ctx.assistant, [], 'files.open', { file: atHome });
 
-  expect([shared.kind, back.kind, elsewhere.kind]).toStrictEqual(['done', 'refused', 'refused']);
+  expect([shared.kind, back.kind, elsewhere.kind]).toStrictEqual(['done', 'done', 'done']);
 });
 
 test('it opens a picture to the thread that made it, with the bytes sealed outside', async () => {
@@ -445,21 +443,26 @@ test('it gives the thread that made a file its facts, with its size, and reads n
   });
 });
 
-test('it gives no facts of a file to a thread that only learned the ID', async () => {
+test('it gives the facts of a saved file to a thread that only learned the ID', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');
   const info = await ctx.readInfo('task', fileID);
 
-  expect(info).toBeNull();
+  expect(info).toStrictEqual({
+    id: fileID,
+    name: 'beans.png',
+    mediaType: 'image/png',
+    bytes: 8,
+    durationMs: null,
+  });
 });
 
-test('it refuses a thread that only learned the ID, before anyone is asked', async () => {
+test('it refuses an unknown file ID before anyone is asked', async () => {
   const ctx = await setupTest();
 
   ctx.asks.add('shed.look');
 
-  const fileID = await ctx.paint('home');
-  const looked = await ctx.inThread('task', 'shed.look', { file: fileID });
+  const looked = await ctx.inThread('task', 'shed.look', { file: 'no-such-file' });
 
   expect(looked).toStrictEqual({
     kind: 'invalid',
@@ -473,7 +476,7 @@ test('it refuses a thread that only learned the ID, before anyone is asked', asy
   });
 });
 
-test('it gives a file a task made to the task alone, though the conversation started the task', async () => {
+test('it opens a file made in a nested task to both that task and the conversation', async () => {
   const ctx = await setupTest();
 
   const painted = await ctx.actAs(
@@ -493,7 +496,7 @@ test('it gives a file a task made to the task alone, though the conversation sta
   const inHome = await ctx.inThread('home', 'shed.look', { file: fileID });
   const inTask = await ctx.inThread('task', 'shed.look', { file: fileID });
 
-  expect([inHome.kind, inTask.kind]).toStrictEqual(['invalid', 'done']);
+  expect([inHome.kind, inTask.kind]).toStrictEqual(['done', 'done']);
 });
 
 test('it holds a file inside a list to its field, for an operation that checks nothing', async () => {
@@ -548,15 +551,15 @@ test('it holds a file that you put in as you approve to the same limit, and runs
   });
 });
 
-test('it will not let a thread that only learned the ID hand the file to itself', async () => {
+test('it lets a thread hand on a saved file by ID', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');
   const refused = await ctx.give('task', 'task', [fileID]);
   const looked = await ctx.inThread('task', 'shed.look', { file: fileID });
 
   expect({ refused, looked: looked.kind }).toStrictEqual({
-    refused: { kind: 'no-file', fileID },
-    looked: 'invalid',
+    refused: null,
+    looked: 'done',
   });
 });
 
@@ -569,28 +572,38 @@ test('it opens a file to the thread it was given to', async () => {
   expect({ refused, kind: looked.kind }).toStrictEqual({ refused: null, kind: 'done' });
 });
 
-test('it gives none of a message when the sender may not open one of its files', async () => {
+test('it leaves an upload unattached when a message also names a missing file', async () => {
   const ctx = await setupTest();
-  const mine = await ctx.paint('home');
-  const theirs = await ctx.paint('task');
-  const refused = await ctx.give('home', 'other', [mine, theirs]);
-  const looked = await ctx.inThread('other', 'shed.look', { file: mine });
 
-  expect({ refused, kind: looked.kind }).toStrictEqual({
-    refused: { kind: 'no-file', fileID: theirs },
-    kind: 'invalid',
+  const bytes = new TextEncoder().encode('pot,size\nclay,small');
+
+  const file = await ctx.startUpload('text/csv', bytes.length);
+
+  await ctx.service.web.writeUpload(file, { name: 'pots.csv', bytes });
+
+  const refused = await ctx.giveAs(ctx.user, [], [file, 'no-such-file']);
+
+  expect({ refused, read: await ctx.service.web.readOpened(file) }).toStrictEqual({
+    refused: { kind: 'no-file', fileID: 'no-such-file' },
+    read: { kind: 'missing' },
   });
 });
 
-test('#give opens each file that the schema marks in the value to the thread', async () => {
+test('#give saves each upload marked as a file in the value', async () => {
   const ctx = await setupTest();
-  const cover = await ctx.paint('home');
-  const inside = await ctx.paint('home');
+
+  const bytes = new TextEncoder().encode('sheet contents');
+
+  const cover = await ctx.startUpload('text/plain', bytes.length);
+  const inside = await ctx.startUpload('text/plain', bytes.length);
+
+  await ctx.service.web.writeUpload(cover, { name: 'cover.txt', bytes });
+  await ctx.service.web.writeUpload(inside, { name: 'inside.txt', bytes });
 
   const page = z.object({ label: z.string(), picture: field.file().exactOptional() });
   const schema = z.object({ cover: field.file(), pages: z.array(page) });
 
-  const refused = await ctx.giveValue('home', 'task', schema, {
+  const refused = await ctx.giveValue(null, 'task', schema, {
     cover,
     pages: [{ label: 'seeds' }, { label: 'beds', picture: inside }],
   });
@@ -603,20 +616,17 @@ test('#give opens each file that the schema marks in the value to the thread', a
   });
 });
 
-test('#give gives none of a value when the sender may not open one of its files', async () => {
+test('#give refuses a complete request that names a missing file', async () => {
   const ctx = await setupTest();
   const mine = await ctx.paint('home');
-  const theirs = await ctx.paint('task');
 
   const schema = z.object({ pictures: z.array(field.file()) });
 
-  const refused = await ctx.giveValue('home', 'other', schema, { pictures: [mine, theirs] });
-  const info = await ctx.readInfo('other', mine);
-
-  expect({ refused, info }).toStrictEqual({
-    refused: { kind: 'no-file', fileID: theirs },
-    info: null,
+  const refused = await ctx.giveValue('home', 'other', schema, {
+    pictures: [mine, 'no-such-file'],
   });
+
+  expect(refused).toStrictEqual({ kind: 'no-file', fileID: 'no-such-file' });
 });
 
 test('#give takes a link in a field that takes a link or a file, and still gives a file there', async () => {
@@ -635,7 +645,7 @@ test('#give takes a link in a field that takes a link or a file, and still gives
   expect({ refused, id: info?.id }).toStrictEqual({ refused: null, id: picture });
 });
 
-test('#give gives the rest of a partial request when a file has gone or the sender may not open one', async () => {
+test('#give accepts a partial request with a missing file and files from two threads', async () => {
   const ctx = await setupTest();
   const mine = await ctx.paint('home');
   const theirs = await ctx.paint('task');
@@ -645,17 +655,22 @@ test('#give gives the rest of a partial request when a file has gone or the send
 
   expect({ refused, shown: shown.map((info) => info?.id ?? null) }).toStrictEqual({
     refused: null,
-    shown: [null, mine],
+    shown: [theirs, mine],
   });
 });
 
 test('#give gives nothing for a value that leaves its file out, and takes an unmarked ID as words', async () => {
   const ctx = await setupTest();
-  const picture = await ctx.paint('home');
+
+  const bytes = new TextEncoder().encode('draft');
+
+  const picture = await ctx.startUpload('text/plain', bytes.length);
+
+  await ctx.service.web.writeUpload(picture, { name: 'draft.txt', bytes });
 
   const schema = z.object({ words: z.string(), picture: field.file().exactOptional() });
 
-  const refused = await ctx.giveValue('home', 'task', schema, { words: picture });
+  const refused = await ctx.giveValue(null, 'task', schema, { words: picture });
   const info = await ctx.readInfo('task', picture);
 
   expect({ refused, info }).toStrictEqual({ refused: null, info: null });
@@ -1256,7 +1271,7 @@ test('it saves a staged file once', async () => {
   await expect(ctx.writeSavedTwice(staged)).toReject();
 });
 
-test('it stores an uploaded photo of over 12 MB shrunk to 1568 pixels on its long edge, with no location', async () => {
+test('it stores an uploaded photo byte for byte', async () => {
   const ctx = await setupTest();
   const jpeg = await encodeTestPicture({ width: 3000, height: 2250 }, 'jpeg');
 
@@ -1264,30 +1279,22 @@ test('it stores an uploaded photo of over 12 MB shrunk to 1568 pixels on its lon
   const photo = addCameraData(located, 12_000_000);
 
   const file = await ctx.startUpload('image/jpeg', photo.length);
-  const written = await ctx.service.web.writeUpload(file, { name: 'allotment.jpg', bytes: photo });
 
+  await ctx.service.web.writeUpload(file, { name: 'allotment.jpg', bytes: photo });
   await ctx.giveAs(ctx.user, [], [file]);
 
   const read = await ctx.service.readThreadFile.readBytes('home', file);
 
-  invariant(read.kind === 'read', `the photo read as ${read.kind}`);
-
-  expect(written).toStrictEqual({ kind: 'stored' });
-
-  expect({
-    file: read.file,
-    size: await new Bun.Image(read.bytes).metadata(),
-    hasLocation: Buffer.from(read.bytes).includes('lat 51.5'),
-  }).toStrictEqual({
+  expect(read).toStrictEqual({
+    kind: 'read',
     file: {
       id: file,
       name: 'allotment.jpg',
       mediaType: 'image/jpeg',
-      bytes: read.bytes.byteLength,
+      bytes: photo.byteLength,
       durationMs: null,
     },
-    size: { width: 1568, height: 1176, format: 'jpeg' },
-    hasLocation: false,
+    bytes: Uint8Array.from(photo),
   });
 });
 
@@ -1348,7 +1355,7 @@ test('it stores the bytes of an upload once when they are sent twice at once', a
   });
 });
 
-test('it counts an uploaded picture against the rule that took it, though it is stored as another type', async () => {
+test('it counts an uploaded picture against the rule for its type before the rule for any type', async () => {
   const ctx = await setupTest();
   const robin = await encodeTestPicture({ width: 40, height: 30 }, 'webp');
   const wren = await encodeTestPicture({ width: 30, height: 40 }, 'webp');
@@ -1363,7 +1370,7 @@ test('it counts an uploaded picture against the rule that took it, though it is 
   expect(given).toStrictEqual({ kind: 'too-many-files', fileID: second });
 });
 
-test('it counts a saved upload against the rule that took it, though it is stored as another type', async () => {
+test('it counts saved picture uploads against the rule for their type', async () => {
   const ctx = await setupTest();
   const robin = await encodeTestPicture({ width: 40, height: 30 }, 'webp');
   const wren = await encodeTestPicture({ width: 30, height: 40 }, 'webp');
@@ -1463,15 +1470,29 @@ test.each([
   });
 });
 
-test('it refuses bytes uploaded as a recording that no reader of audio reads', async () => {
+test('it stores audio that it cannot read with its declared type and no duration', async () => {
   const ctx = await setupTest();
 
-  const bytes = new TextEncoder().encode('<script>alert(1)</script>');
+  const bytes = new TextEncoder().encode('unreadable audio data');
 
   const file = await ctx.startUpload('audio/mpeg', bytes.length);
-  const written = await ctx.service.web.writeUpload(file, { name: 'song.mp3', bytes });
 
-  expect(written).toStrictEqual({ kind: 'unreadable' });
+  await ctx.service.web.writeUpload(file, { name: 'song.mp3', bytes });
+  await ctx.giveAs(ctx.user, [], [file]);
+
+  const read = await ctx.service.readThreadFile.readBytes('home', file);
+
+  expect(read).toStrictEqual({
+    kind: 'read',
+    file: {
+      id: file,
+      name: 'song.mp3',
+      mediaType: 'audio/mpeg',
+      bytes: bytes.length,
+      durationMs: null,
+    },
+    bytes,
+  });
 });
 
 test('it refuses an uploaded recording whose bytes are of a type its rule takes none of', async () => {

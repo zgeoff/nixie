@@ -1,4 +1,4 @@
-import type { SubjectRef } from '../../core-tier/types.ts';
+import { buildStoredFields } from '../../act/build-stored-fields.ts';
 import type {
   KernelOperationEntry,
   KernelOpsKit,
@@ -64,7 +64,17 @@ async function runAnswer(
   const answered = await kit.context.read((ktx) => readAnswered(ktx, answer.questionID));
 
   const sources =
-    answered.length === 0 ? [] : [{ type: 'kernel.question', id: answer.questionID }, ...answered];
+    answered === undefined
+      ? []
+      : [
+          { type: 'kernel.question', id: answer.questionID },
+          { type: 'kernel.action', id: answered.actionID },
+        ];
+
+  const secret =
+    answered === undefined
+      ? []
+      : (kit.context.operations.get(answered.operation)?.operation.secret?.output ?? []);
 
   const result = await kit
     .parts()
@@ -77,24 +87,29 @@ async function runAnswer(
   const canRetry =
     result.kind === 'not-run' && result.result.kind === 'denied' && result.result.canRetry === true;
 
+  const storedValue =
+    secret.length > 0 && result.kind === 'answered' && result.result.kind === 'done'
+      ? {
+          value: {
+            ...result,
+            result: { ...result.result, value: buildStoredFields(result.result.value, secret) },
+          },
+        }
+      : undefined;
+
   return {
     applied: { kind: 'done', value: result },
     sources,
     ...(canRetry ? { canRetry } : {}),
+    ...(storedValue === undefined ? {} : { storedValue }),
   };
 }
 
-// The action that the question is about, or none for an ID that names no question. Its answer holds
-// the words the user changed.
-async function readAnswered(
-  ktx: KernelReadTx,
-  questionID: Answer['questionID'],
-): Promise<readonly SubjectRef[]> {
-  const row = await ktx.db
+function readAnswered(ktx: KernelReadTx, questionID: Answer['questionID']) {
+  return ktx.db
     .selectFrom('kernel_questions')
-    .select('action_id')
+    .innerJoin('kernel_actions', 'kernel_actions.action_id', 'kernel_questions.action_id')
+    .select(['kernel_questions.action_id as actionID', 'kernel_actions.operation'])
     .where('question_id', '=', questionID)
     .executeTakeFirst();
-
-  return row === undefined ? [] : [{ type: 'kernel.action', id: row.action_id }];
 }

@@ -11,6 +11,11 @@ export interface OnceKey {
   readonly once: string;
 }
 
+interface ReplayRead {
+  readonly inputDigest: string | null;
+  readonly acceptsMarkedOutput?: boolean;
+}
+
 // What the store holds under a key: no action, one that began and has not settled, or what the one
 // action became.
 export type OnceReplay =
@@ -27,7 +32,7 @@ export async function readOnceReplay(
   deps: ActDeps,
   ktx: KernelReadTx | KernelWriteTx,
   key: OnceKey,
-  inputDigest: string | null,
+  read: ReplayRead,
 ): Promise<OnceReplay> {
   const row = await ktx.db
     .selectFrom('kernel_actions')
@@ -40,7 +45,7 @@ export async function readOnceReplay(
     return { kind: 'none' };
   }
 
-  if (inputDigest !== null && row.input_digest !== inputDigest) {
+  if (read.inputDigest !== null && row.input_digest !== read.inputDigest) {
     return {
       kind: 'result',
       result: { kind: 'diverged', operation: key.operation, once: key.once },
@@ -60,7 +65,7 @@ export async function readOnceReplay(
     settled !== null && parseActionClear(ACTION_SETTLED, settled.clear).omitsSecret === true;
 
   // The log keeps only a mark of a secret output, which would read as the real value.
-  return result.kind === 'done' && omitsSecret
+  return result.kind === 'done' && omitsSecret && read.acceptsMarkedOutput !== true
     ? {
         kind: 'result',
         result: {

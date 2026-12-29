@@ -29,7 +29,6 @@ export async function startThreadFilesHost() {
 
   const filing = files.create({
     storage: createOutsideStorage().storage,
-    userID: user.id,
     threadType: 'threads.thread',
     scrubBytes: (bytes) => bytes,
     uploads: [{ types: ['image/png'], maxBytes: 1024 * 1024, maxPerMessage: 2 }],

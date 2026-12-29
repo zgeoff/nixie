@@ -72,6 +72,10 @@ export interface CreatedHost<Ops extends OperationMap> {
 
 type StopFailureLog = (fields: LogFields) => void;
 
+interface HostGrantOptions extends GrantOptions {
+  readonly marksSecretOutput?: true;
+}
+
 // The host, with nothing running until begin: a capability only for an installed actor, and one
 // stop that halts the workers and sends, releases each feature's ports, scrubs and closes the store.
 export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedHost<Ops> {
@@ -117,7 +121,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     actor: Parameters<Host<Ops>['capability']>[0],
     reach: readonly string[],
     cause: Parameters<Host<Ops>['capability']>[2],
-    options: GrantOptions = {},
+    options: HostGrantOptions = {},
   ) => {
     if (!actorIDs.has(actor.id)) {
       throw new Error(`the actor ${actor.id} is not installed in this host`);
@@ -133,6 +137,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         run: options.run ?? null,
         inspection: cause?.inspection === true,
         transport: cause?.transport ?? null,
+        marksSecretOutput: options.marksSecretOutput === true,
       },
     );
   };
@@ -256,7 +261,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
         throw new Error(`the actor ${actorID} is not installed in this host`);
       }
 
-      return grant(actor, reach, { cause }, options);
+      return grant(actor, reach, { cause }, { ...options, marksSecretOutput: true });
     },
   };
 }

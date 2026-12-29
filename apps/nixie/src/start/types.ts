@@ -155,7 +155,7 @@ export interface NixieHostDeps {
 
   // The copies of model requests, whose sealed bytes go in a folder that no backup reads. Left out,
   // nixie offers to keep none.
-  readonly requestCopies?: Omit<RequestCopiesOptions, 'scrubText'>;
+  readonly requestCopies?: Omit<RequestCopiesOptions, 'scrubText' | 'ownerActorID'>;
 
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;

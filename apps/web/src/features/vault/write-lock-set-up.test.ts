@@ -75,6 +75,8 @@ function setupTest() {
       });
 
       stub.updateValue('vault.read-lock', {
+        isSetUp: true,
+        locked: 0,
         lock: {
           salt,
           publicKey: readSent('publicKey'),

@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startDriveHost } from '../test-utils/drive/start-drive-host.ts';
 import { showResult } from '../test-utils/show-result.ts';
 
@@ -158,8 +160,45 @@ test('it gives a picture as one that the assistant sees', async () => {
   });
 });
 
+test('it saves the raw bytes of a downloadable file', async () => {
+  const ctx = await setupTest();
+
+  const bytes = new Uint8Array([37, 80, 68, 70, 0, 255]);
+
+  const file = await ctx.showFile({ mimeType: 'application/pdf', bytes });
+  const read = await ctx.readDrive({ fileID: file.fileID });
+
+  invariant(read.kind === 'done');
+
+  const saved = z.object({ file: z.string() }).parse(read.value);
+
+  const opened = await ctx.readOpenedFile(saved.file);
+
+  expect({ value: read.value, opened }).toStrictEqual({
+    value: {
+      accountID: ctx.accountID,
+      fileID: file.fileID,
+      name: 'Notes',
+      type: 'pdf',
+      bytes: 6,
+      modifiedAt: '2027-02-20T09:01:00.000Z',
+      version: '1',
+      text: null,
+      part: 1,
+      parts: 1,
+      picture: null,
+      file: saved.file,
+      unsupported: false,
+    },
+    opened: {
+      kind: 'read',
+      file: expect.objectContaining({ name: 'Notes', mediaType: 'application/pdf' }),
+      bytes,
+    },
+  });
+});
+
 test.each([
-  { title: 'a PDF', mimeType: 'application/pdf', type: 'pdf', bytes: 4 },
   {
     title: 'a folder',
     mimeType: 'application/vnd.google-apps.folder',
@@ -186,11 +225,12 @@ test.each([
       part: 1,
       parts: 0,
       picture: null,
+      file: null,
       unsupported: true,
     },
   });
 
-  expect(ctx.google.requests.at(-1)?.query.has('alt')).toBeFalse();
+  expect(ctx.google.requests.some((request) => request.query.get('alt') === 'media')).toBeFalse();
 });
 
 test('it refuses a file over 25 MiB by its size alone', async () => {

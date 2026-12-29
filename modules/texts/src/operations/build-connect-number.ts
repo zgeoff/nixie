@@ -43,7 +43,7 @@ export function buildConnectNumber(
 
   return {
     description:
-      "Connects the assistant's own phone number with an API key of its provider, so the assistant can send and read texts. The number that is connected already takes the new key.",
+      "Connects nixie's phone number for texts or replaces its provider key. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.",
     input,
     output: connectOutput,
     refusal: otherNumber,

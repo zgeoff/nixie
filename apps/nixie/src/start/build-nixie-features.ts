@@ -152,12 +152,7 @@ export function buildNixieFeatures(
 
   const log = scrubLog(parts.log, secretsService.scrubText);
   const sandboxLog = makeSandboxLog(log);
-
-  const files = buildNixieFiles(actors, parts.fileStorage ?? null, secretsService.scrubBytes, {
-    isListening: (wired) => recordings.isListening(wired),
-    pickSharedThread: (wired, threadID): Promise<string | null> =>
-      assistant.pickTaskThreadID(wired, threadID),
-  });
+  const files = buildNixieFiles(parts.fileStorage ?? null, secretsService.scrubBytes);
 
   // The threads service reads the zone from your messages.
   const readZone = (wired: WiredRead): Promise<string> => assistant.threads.readZone(wired);
@@ -224,13 +219,17 @@ export function buildNixieFeatures(
   const requestCopies =
     parts.requestCopies === undefined
       ? null
-      : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
+      : createRequestCopies({
+          ...parts.requestCopies,
+          scrubText: secretsService.scrubText,
+          ownerActorID: actors.owner.id,
+        });
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
   const rates = createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL });
 
   const mcp = createMCP({
-    usableBy: ['you', 'conversation', 'tasks'],
+    usableBy: ['you', 'conversation', 'tasks', 'calls'],
     clock: parts.clock,
     news: { threadID: CONVERSATION_THREAD_ID },
     returnURL,
@@ -392,6 +391,7 @@ export function buildNixieFeatures(
     clock: parts.clock,
     log,
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    isOwner: (actor) => actor.id === actors.owner.id,
     openTools: assistant.agent.openTools,
     wordLateResult: assistant.agent.wordForUser,
     renderInstructions: assistant.renderCallPrompt,

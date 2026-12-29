@@ -117,9 +117,7 @@ export async function startImagesHost(
 
     const filesService = files.create({
       storage: outside.storage,
-      userID: USER.id,
       threadType: 'desk.thread',
-      opensUploads: (threadID) => threadID === 'conversation',
       scrubBytes: (bytes) => bytes,
       uploads: [{ types: ['image/png'], maxBytes: 1_000_000 }],
     });

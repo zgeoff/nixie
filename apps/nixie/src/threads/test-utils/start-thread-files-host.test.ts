@@ -6,17 +6,17 @@ function setupTest() {
   return startThreadFilesHost();
 }
 
-test('it opens the files a message names to the thread that gets it', async () => {
+test('it delivers a saved picture from another thread by ID', async () => {
   const ctx = await setupTest();
   const picture = await ctx.paint('home');
   const before = await ctx.readName('job', picture);
   const sent = await ctx.sendFrom('home', 'job', 'look', [picture]);
-  const after = await ctx.readName('job', picture);
+  const record = await ctx.readRecord('job');
 
-  expect({ before, sent: sent.kind, after }).toStrictEqual({
-    before: null,
+  expect({ before, sent: sent.kind, record }).toStrictEqual({
+    before: 'beans.png',
     sent: 'accepted',
-    after: 'beans.png',
+    record: [{ text: 'look', fileIDs: [picture] }],
   });
 });
 
@@ -34,9 +34,9 @@ test("it opens a file inside a nested field of a feature's own message", async (
   expect({ sent: sent.kind, name }).toStrictEqual({ sent: 'accepted', name: 'beans.png' });
 });
 
-test("it keeps nothing of a feature's own message that names a file its sender may not open", async () => {
+test("it keeps nothing of a feature's own message that names an unattached upload", async () => {
   const ctx = await setupTest();
-  const picture = await ctx.paint('home');
+  const picture = await ctx.upload('wren.png');
   const sent = await ctx.sendParcel('job', 'home', [{ label: 'poster', picture }]);
   const record = await ctx.readRecord('home');
 
@@ -72,18 +72,19 @@ test("it delivers a feature's own message that leaves out its file, and opens no
   });
 });
 
-test('it delivers nothing of a message that names a file its sender may not open', async () => {
+test('it delivers nothing of a message that names a forgotten file', async () => {
   const ctx = await setupTest();
   const mine = await ctx.paint('job');
   const theirs = await ctx.paint('home');
+
+  await ctx.forgetFile(theirs);
+
   const sent = await ctx.sendFrom('job', 'home', 'look', [mine, theirs]);
   const record = await ctx.readRecord('home');
-  const name = await ctx.readName('home', mine);
 
-  expect({ sent, record, name }).toStrictEqual({
+  expect({ sent, record }).toStrictEqual({
     sent: { kind: 'no-file', fileID: theirs },
     record: [],
-    name: null,
   });
 });
 

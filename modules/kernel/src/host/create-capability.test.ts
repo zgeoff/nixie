@@ -199,6 +199,7 @@ async function setupTest() {
     applied,
     grantForRun: (cause: readonly SubjectRef[], run: SubjectRef) =>
       held.context?.capability(owner.actor.id, ['garden.plant'], cause, { run }),
+    grantToOpenGate: () => held.context?.capability(owner.actor.id, ['garden.unlock'], []),
     plant: () => owner.actByName('garden.plant', {}),
     label: (input: unknown) => owner.actByName('garden.label', input),
     labelOnce: (input: unknown, once: string) => owner.actByName('garden.label', input, { once }),
@@ -298,6 +299,29 @@ test.each([
   const ctx = await setupTest();
 
   expect(ctx.isResultKept(row.operation)).toBe(row.isKept);
+});
+
+test('it gives a service the marked secret result on first use, lookup and replay', async () => {
+  const ctx = await setupTest();
+
+  const capability = ctx.grantToOpenGate();
+
+  expect(capability?.findListing('garden_unlock')?.keepsResult).toBe(true);
+
+  const once = 'open garden gate';
+
+  const first = await capability?.actByName('garden.unlock', {}, { once });
+  const lookedUp = await capability?.findAction('garden.unlock', once);
+  const repeated = await capability?.actByName('garden.unlock', {}, { once });
+
+  expect(first).toMatchObject({
+    kind: 'done',
+    value: { code: expect.stringContaining('this-secret') },
+  });
+
+  expect(lookedUp).toStrictEqual(first);
+  expect(repeated).toStrictEqual(first);
+  expect(JSON.stringify(first)).not.toContain('oak-elm');
 });
 
 test.each([

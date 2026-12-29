@@ -28,7 +28,7 @@ const sessionView = z.object({
 export function buildListSessions(kit: DeviceKit, inputs: InputTimes) {
   return kit.operation({
     description:
-      'Lists the signed-in devices, oldest first. A revoked or lapsed session is left out.',
+      'Lists signed-in devices, oldest first. isThisOne identifies the browser that requested the list and is false for every device when you ask.',
     input: deviceInputs.none,
     output: z.array(sessionView),
     impact: () => READ_IMPACT,

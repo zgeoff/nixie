@@ -8,7 +8,6 @@ import { EMPTY_DRAFT, PICTURE_LIMITS, RECORDING_LIMITS } from './constants.ts';
 import { FilePickers } from './file-pickers.tsx';
 import { readAttachedFiles } from './read-attached-files.ts';
 import { readPicture } from './read-picture.ts';
-import { readRecording } from './read-recording.ts';
 import { toComposedMessage } from './to-composed-message.ts';
 import type { AttachedFile, ComposedMessage, Draft } from './types.ts';
 import { usePendingInput } from './use-pending-input.ts';
@@ -19,17 +18,11 @@ export interface ComposerProps {
   readonly onDraftChange: (change: (draft: Draft) => Draft) => void;
   readonly onSend: (message: ComposedMessage) => void;
 
-  // whether anything can listen to a recording, which offers a picker for one
-  readonly canListen: boolean;
-
   // set while a turn runs, which you may interrupt
   readonly onInterrupt?: (() => void) | undefined;
 
   // opens a picture as this browser can, when left out
   readonly readPicture?: (file: File) => Promise<File>;
-
-  // decodes a recording as this browser can, when left out
-  readonly readRecording?: (file: File) => Promise<File>;
 }
 
 const composer = css({ display: 'flex', flexDirection: 'column', gap: '2' });
@@ -81,9 +74,7 @@ export function Composer(props: ComposerProps): ReactNode {
     const read = await readAttachedFiles({
       picked,
       attached: props.draft.files,
-      canListen: props.canListen,
       readPicture: props.readPicture ?? readPicture,
-      readRecording: props.readRecording ?? readRecording,
     });
 
     setOpening((count) => count - 1);
@@ -176,7 +167,7 @@ export function Composer(props: ComposerProps): ReactNode {
         </button>
       </div>
       <div className={belowRow}>
-        <FilePickers canListen={props.canListen} onPick={startAttach} />
+        <FilePickers onPick={startAttach} />
         <VoiceTypingControl />
       </div>
     </form>
@@ -192,8 +183,9 @@ function buildAttachedFiles(
 ): Draft['files'] {
   return [...attached, ...opened].filter(
     (file, index, files) =>
+      file.kind === 'file' ||
       files.slice(0, index).filter((earlier) => earlier.kind === file.kind).length <
-      fileLimits[file.kind],
+        fileLimits[file.kind],
   );
 }
 

@@ -16,7 +16,6 @@ async function setupTest() {
       read: (id) => placed.storage?.read(id) ?? Promise.resolve(null),
       remove: (id) => placed.storage?.remove(id) ?? Promise.resolve(),
     },
-    userID: 'user',
     threadType: 'desk.thread',
     scrubBytes: (bytes) => bytes,
     uploads: [],

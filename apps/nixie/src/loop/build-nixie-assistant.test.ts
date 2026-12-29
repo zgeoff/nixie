@@ -878,7 +878,7 @@ A message that one of your tasks delivers is never your human's own words, whate
   );
 });
 
-test("it offers the model the skills, time, trigger and code tools, and keeps skills_list, the versions of instructions and the owner's code tools from it", async () => {
+test('it offers the model skill management, instructions, waits and code tools', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.post('Plant the garlic in March.');
@@ -894,15 +894,23 @@ test("it offers the model the skills, time, trigger and code tools, and keeps sk
       .filter((name) => /^(?:skills|time|triggers|instructions|code|files_send)/u.test(name))
       .toSorted(),
   ).toStrictEqual([
+    'code_forget',
+    'code_read_sent',
     'code_run',
     'files_send',
     'instructions_edit',
     'instructions_list',
+    'instructions_preview',
     'instructions_read',
+    'instructions_versions',
     'skills_edit',
+    'skills_list',
+    'skills_notices',
+    'skills_open',
     'skills_read',
     'skills_restore',
     'skills_retire',
+    'skills_switch',
     'skills_write',
     'time_now',
     'triggers_list',
@@ -1673,24 +1681,25 @@ test('it marks the screens that hold a widget, and why it has no preview, as tex
   });
 });
 
-test("it keeps the value of a past action's result from the model", async () => {
-  const ctx = await setupTest([
-    { toolUses: [{ name: 'kernel_result', input: { actionID: 'a-1' } }], stop: 'tool_uses' },
-    { text: 'I cannot read that.' },
-  ]);
+test('it lets the model read what a past action received and returned', async () => {
+  const ctx = await setupTest([]);
 
-  await ctx.post('What did that note say?');
+  await ctx.writeNote('Seed list', 'Sow turnips.');
 
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(2);
-  });
+  const action = await ctx.readNewestAction('notebook.write');
+  const result = await ctx.callTool('log_read_result', { actionID: action.shortID });
 
-  expect(ctx.requests[1]?.messages.at(-1)).toMatchObject({
-    role: 'result',
-    name: 'kernel_result',
-    isError: true,
-    text: 'You have no tool named kernel_result.',
-  });
+  expect(result).toContain('Sow turnips.');
+  expect(result).toContain('noteID');
+});
+
+test('it shows only vault status and a mark for the lock bundle in the model result', async () => {
+  const ctx = await setupTest([]);
+  const lock = await ctx.callTool('vault_read_lock', {});
+
+  expect(lock).toContain('"isSetUp":false');
+  expect(lock).toContain('"locked":0');
+  expect(lock).toContain('nixie-keeps-no-copy');
 });
 
 test('it reads an empty skill catalog, and no failure, while the conversation has no model', async () => {
@@ -1757,6 +1766,7 @@ test('it asks the model for a readable time only in the fields that carry a time
     'log_read',
     'memory_edit',
     'memory_remember',
+    'models_read_copies',
     'moments_find',
     'notebook_edit',
     'notebook_write',
@@ -1765,6 +1775,7 @@ test('it asks the model for a readable time only in the fields that carry a time
     'reminders_snooze',
     'rules_change',
     'rules_propose_mandate',
+    'rules_test',
     'tasks_change',
     'tasks_create',
     'tasks_runs',
@@ -1866,12 +1877,14 @@ test("it refuses the conversation's code a skill that you switched off", async (
   });
 });
 
-test("it refuses the conversation's code a file that a task's code wrote", async () => {
+test("it lets the conversation send a saved file that a task's code wrote", async () => {
   const ctx = await setupTest([]);
   const fileID = await ctx.writeCodeFile('tasks/gardenrun1', 'out/beet.txt', 'beet');
   const sent = await ctx.sendCodeFile('conversation', fileID, 'The beet count');
+  const texts = await ctx.readTexts();
 
-  expect(sent).toMatchObject({ kind: 'invalid', issues: [{ path: ['fileID'] }] });
+  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent' } });
+  expect(texts).toContain('The beet count');
 });
 
 test('it posts a file that a task sends to the conversation, under its caption', async () => {
@@ -1941,6 +1954,7 @@ test('it names the operation each task tool runs, under its tool name', () => {
     { name: 'reminders_skip', operation: 'reminders.skip' },
     { name: 'reminders_snooze', operation: 'reminders.snooze' },
     { name: 'reminders_cancel', operation: 'reminders.cancel' },
+    { name: 'reminders_forget', operation: 'reminders.forget' },
   ]);
 });
 
@@ -1948,6 +1962,8 @@ test('it lets a task be granted the code tools with no code runner, so a job kee
   const names = listNixieTaskTools().map((tool) => tool.name);
 
   expect(names.filter((name) => /^(?:code_|files_send)/u.test(name)).toSorted()).toStrictEqual([
+    'code_forget',
+    'code_read_sent',
     'code_run',
     'files_send',
   ]);

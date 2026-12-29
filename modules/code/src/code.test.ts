@@ -44,10 +44,8 @@ async function setupTest(image: string | null = 'code-test') {
   const createParts = () => {
     const service = files.create({
       storage: outside.storage,
-      userID: user.id,
       threadType: 'threads.thread',
       scrubBytes: (bytes) => bytes,
-      opensUploads: (threadID) => threadID === 'conversation',
       uploads: [{ types: ['image/png'], maxBytes: 1_000_000 }],
     });
 
@@ -435,7 +433,7 @@ test('it reads any file its thread may open, such as one another feature saved t
   });
 });
 
-test("it refuses a task's file to the conversation and to another task", async () => {
+test("it opens a task's file in the conversation and in another task", async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/a.txt', 'leek', 'tasks/weekly-harvest');
 
@@ -450,24 +448,15 @@ test("it refuses a task's file to the conversation and to another task", async (
     await ctx.task('seed-order').act('code.run', input),
   ];
 
-  const refused = {
-    kind: 'invalid',
-    issues: [
-      {
-        path: ['files', 0, 'fileID'],
-        message:
-          'no file you can open has this ID; check the ID, or ask for the file to be uploaded again',
-      },
-    ],
-  } as const;
+  const read = { kind: 'done', value: { kind: 'ran', stdout: { text: 'leek' } } };
 
-  expect({ results, created: ctx.fake.made.length }).toStrictEqual({
-    results: [refused, refused],
-    created: 1,
+  expect({ results, created: ctx.fake.made.length }).toMatchObject({
+    results: [read, read],
+    created: 3,
   });
 });
 
-test("it refuses the conversation's file to a task", async () => {
+test("it opens the conversation's file in a task", async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/onion.txt', 'onion');
 
@@ -477,10 +466,13 @@ test("it refuses the conversation's file to a task", async () => {
     files: [{ path: 'onion.txt', fileID: file }],
   });
 
-  expect(result).toMatchObject({ kind: 'invalid', issues: [{ path: ['files', 0, 'fileID'] }] });
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: { kind: 'ran', stdout: { text: 'onion' } },
+  });
 });
 
-test('it keeps a file to the task when the cause names the conversation, then the task', async () => {
+test('it opens a file in both threads when its run cause names the conversation and a task', async () => {
   const ctx = await setupTest();
 
   const ran = await ctx.conversationThenTask('weekly-harvest').act('code.run', {
@@ -503,13 +495,12 @@ test('it keeps a file to the task when the cause names the conversation, then th
     await ctx.task('weekly-harvest').act('code.run', input),
   ];
 
-  expect(results).toMatchObject([
-    { kind: 'invalid' },
-    { kind: 'done', value: { kind: 'ran', stdout: { text: 'garlic' } } },
-  ]);
+  const read = { kind: 'done', value: { kind: 'ran', stdout: { text: 'garlic' } } };
+
+  expect(results).toMatchObject([read, read]);
 });
 
-test('it keeps the file of a run whose cause names no thread out of every thread, and opens it to you', async () => {
+test('it opens the file of a run outside any thread in the conversation and for you', async () => {
   const ctx = await setupTest();
 
   const ran = await ctx.outsideThreads.act('code.run', {
@@ -532,12 +523,12 @@ test('it keeps the file of a run whose cause names no thread out of every thread
   const opened = await ctx.user.actByName('files.open', { file });
 
   expect({ inConversation, opened }).toMatchObject({
-    inConversation: { kind: 'invalid', issues: [{ path: ['files', 0, 'fileID'] }] },
+    inConversation: { kind: 'done', value: { kind: 'ran', stdout: { text: 'chive' } } },
     opened: { kind: 'done', value: { name: 'chive.txt', bytes: 5 } },
   });
 });
 
-test("it opens a task's file to the conversation only once the task sends it", async () => {
+test("it opens a task's file in the conversation before and after the task sends it", async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/beet.txt', 'beet', 'tasks/weekly-harvest');
 
@@ -556,8 +547,10 @@ test("it opens a task's file to the conversation only once the task sends it", a
   const after = await ctx.conversation.act('code.run', input);
   const shown = await ctx.readShown();
 
-  expect({ before: before.kind, sent, after, shown }).toMatchObject({
-    before: 'invalid',
+  const read = { kind: 'done', value: { kind: 'ran', stdout: { text: 'beet' } } };
+
+  expect({ before, sent, after, shown }).toMatchObject({
+    before: read,
     sent: {
       kind: 'done',
       value: {
@@ -568,7 +561,7 @@ test("it opens a task's file to the conversation only once the task sends it", a
         mediaType: 'text/plain',
       },
     },
-    after: { kind: 'done', value: { stdout: { text: 'beet' } } },
+    after: read,
     shown: [
       {
         sender: 'code',
@@ -667,7 +660,7 @@ test('it lets a task send you a file in a nixie with no code image', async () =>
   });
 });
 
-test('it refuses to send a photo that you sent to another task', async () => {
+test('it sends a photo that you attached to another task', async () => {
   const ctx = await setupTest();
   const uploaded = await ctx.sendPhotoToTask('fence');
 
@@ -675,7 +668,7 @@ test('it refuses to send a photo that you sent to another task', async () => {
 
   const sent = await ctx.task('seeds').act('code.send-file', { fileID: photo });
 
-  expect(sent.kind).toBe('invalid');
+  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: photo } });
 });
 
 test('it sends a shared picture from any thread', async () => {
@@ -699,24 +692,18 @@ test('it leaves the kept streams of a run out of the list of files', async () =>
   expect(listed).toMatchObject({ kind: 'done', value: { files: [{ name: 'a.csv' }] } });
 });
 
-test('it refuses to send a file the thread may not open', async () => {
+test('it sends a saved text file from a different thread', async () => {
   const ctx = await setupTest();
   const file = await ctx.writeFile('out/kale.txt', 'kale');
   const result = await ctx.task('weekly-harvest').act('code.send-file', { fileID: file });
   const shown = await ctx.readShown();
 
-  expect({ result, shown }).toStrictEqual({
+  expect({ result, shown }).toMatchObject({
     result: {
-      kind: 'invalid',
-      issues: [
-        {
-          path: ['fileID'],
-          message:
-            'no file you can open has this ID; check the ID, or ask for the file to be uploaded again',
-        },
-      ],
+      kind: 'done',
+      value: { kind: 'sent', fileID: file, name: 'kale.txt', bytes: 4, mediaType: 'text/plain' },
     },
-    shown: [],
+    shown: [{ value: { fileIDs: [file] }, state: 'present' }],
   });
 });
 

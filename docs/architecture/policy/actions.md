@@ -83,11 +83,19 @@ compare requests. A fingerprint that included a short card code could let someon
 to make it try each possible code. Changing only a secret therefore still looks like the same
 request. To submit a correction, the caller needs a new key.
 
-A repeat can return the original result even after the user forgets an item the action read. If the
-result itself is gone or was secret, the repeat fails without running the operation again. An
-operation that takes a secret directly can't wait for the user to approve it because the server
-wouldn't have the value to continue with. A [reference to a secret in the vault](secrets.md) can
-wait without putting the secret itself in the action.
+The assistant sees a mark in place of every result field declared secret. A tool can still be
+available to the assistant when its result includes such a field. For example, the assistant can see
+whether vault locks are set up and how many entries are locked. It sees a mark for the lock details.
+
+A repeat can return a kept result even after the user forgets an item the action read. The assistant
+receives the marked result when secret fields were omitted. If a caller needs the original secret
+value, or the kept result is gone, the repeat fails without running the operation again.
+
+While a card waits for an answer, nixie keeps an encrypted copy of a supplied secret, such as a
+pasted API key, apart from the action record. The copy survives a restart. nixie omits it from the
+card, activity and log exports. The copy stays while the card holds an approval during a pause.
+nixie erases the copy once it settles the card. A card can also wait with a
+[reference to a secret in the vault](secrets.md). A key the user typed in chat stays in the message.
 
 ## A pause, a stop or a crash
 

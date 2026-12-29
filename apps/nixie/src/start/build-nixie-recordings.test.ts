@@ -247,7 +247,7 @@ test('it lets the assistant answer from a part of a recording that you sent', as
   });
 });
 
-test('it lets a task listen to the recording that it made, and to none that you sent', async () => {
+test('it lets tasks listen to saved recordings from any thread and accounts for each listen', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -256,7 +256,7 @@ test('it lets a task listen to the recording that it made, and to none that you 
   const seeds = await ctx.createTask('Seeds');
   const own = await ctx.writeOwnRecording(fence.threadID);
   const heard = await ctx.askTask(fence, own);
-  const refused = await ctx.askTask(seeds, own);
+  const fromOtherTask = await ctx.askTask(seeds, own);
 
   ctx.script({
     text: 'Kept.',
@@ -273,17 +273,17 @@ test('it lets a task listen to the recording that it made, and to none that you 
 
   expect({
     heard,
-    refused,
+    fromOtherTask,
     questions,
     used,
     fromTask,
     fromConversation: fromConversation.kind,
   }).toStrictEqual({
     heard: expect.stringContaining('A door creaks twice.'),
-    refused: expect.stringContaining('no file you can open'),
-    questions: 1,
-    used: 0.0085,
-    fromTask: expect.stringContaining('no file you can open'),
+    fromOtherTask: expect.stringContaining('A door creaks twice.'),
+    questions: 3,
+    used: 0.02625,
+    fromTask: expect.stringContaining('A door creaks twice.'),
     fromConversation: 'done',
   });
 });

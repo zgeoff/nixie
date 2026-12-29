@@ -53,7 +53,7 @@ export function createMoments(options: MomentOptions) {
 
   return {
     feature: kit.feature({
-      about: 'keep stretches of a conversation.',
+      about: 'keep, find, annotate and forget moments from a conversation.',
       operations: {
         'moments.keep': buildKeep(parts),
         'moments.edit': buildEdit(parts),

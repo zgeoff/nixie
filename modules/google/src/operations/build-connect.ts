@@ -26,7 +26,7 @@ const connectInput = z.strictObject({
 });
 
 const connectOutput = z.object({
-  authorizeURL: z.string().describe("Google's own page, for your browser to open."),
+  authorizeURL: z.string().describe("Google's sign-in page."),
   expiresAtMs: field.time(),
 });
 
@@ -77,7 +77,7 @@ export function buildConnect(
 
   return {
     description:
-      'Begins a sign-in to a Google account, and returns the address of the page where you finish it.',
+      "Begins a sign-in to a Google account. Ask {{ owner.name }} to approve the card so Google's sign-in page opens in their browser.",
     input: connectInput,
     output: connectOutput,
     refusal: connectRefusal,

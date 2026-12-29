@@ -1,11 +1,12 @@
 import type { KernelOperationEntry } from '../../kernel-parts.ts';
 import type { InstalledActor, KernelScope, Operation } from '../../types.ts';
+import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { READ_IMPACT } from './build-activity-entry.ts';
 
 const DESCRIPTION = [
   'Lists everyone nixie acts for, each with its actor ID, its role and its label, ordered by role.',
-  'Use it to name who asked for an action that kernel.activity or kernel.questions shows by actor ID.',
+  'Use it to name who asked for an action or proposal that gives you an actor ID.',
 ].join(' ');
 
 export function buildActorsEntry(): KernelOperationEntry {
@@ -14,6 +15,7 @@ export function buildActorsEntry(): KernelOperationEntry {
     Readonly<Record<string, never>>,
     readonly InstalledActor[]
   > = {
+    toolName: KERNEL_TOOL_NAMES['kernel.actors'],
     description: DESCRIPTION,
     input: KERNEL_OP_SCHEMAS.actorsRequest,
     output: KERNEL_OP_SCHEMAS.actors,

@@ -5,8 +5,6 @@ import type { ActionOrigin, ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel
 import { findAskingThread, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { DEFAULT_SLOTS, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
-import { buildListQuestions } from '../operations/build-list-questions.ts';
-import type { StartedTask } from '../operations/build-list-questions.ts';
 import { buildReadWakeLimit } from '../operations/build-read-wake-limit.ts';
 import { buildSetWakeLimit } from '../operations/build-set-wake-limit.ts';
 import { readWakeLimit } from '../settings/read-wake-limit.ts';
@@ -125,12 +123,6 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.message': kit.operation(buildMessageTask(parts)),
       'tasks.post': kit.operation(buildPostToTask(parts)),
       'tasks.send': kit.operation(buildSendTaskMessage(parts)),
-      'tasks.questions': kit.operation(
-        buildListQuestions({
-          toToolName: options.toToolName,
-          readStarted: (tx, threadID) => readStarted(tx, options.threadID, threadID),
-        }),
-      ),
       'tasks.forget': kit.operation(buildForgetTask(parts)),
       'tasks.read-wake-limit': kit.operation(buildReadWakeLimit()),
       'tasks.set-wake-limit': kit.operation(buildSetWakeLimit()),
@@ -272,23 +264,4 @@ function canStop(homeID: string, by: Pick<ActionOrigin, 'actor' | 'cause'>): boo
   const threadID = findAskingThread(by.cause);
 
   return threadID === null || threadID === homeID;
-}
-
-// The conversation answers for every task, also for one that another task started.
-async function readStarted(
-  tx: ReadTx<TasksScope>,
-  homeID: string,
-  threadID: string,
-): Promise<readonly StartedTask[]> {
-  if (threadID !== homeID) {
-    return [];
-  }
-
-  const rows = await tx.db
-    .selectFrom('tasks_tasks')
-    .select(['task_id', 'definition_event_id'])
-    .orderBy('created_at_ms')
-    .execute();
-
-  return rows.map((row) => ({ taskID: row.task_id, eventID: row.definition_event_id }));
 }

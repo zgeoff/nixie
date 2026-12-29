@@ -21,7 +21,6 @@ const item = css({
 
 const name = css({ maxWidth: '48', paddingInlineStart: '2', truncate: true });
 
-// Each picture small and each recording by its name, with a button that takes it off again.
 export function AttachedFiles(props: AttachedFilesProps): ReactNode {
   if (props.files.length === 0) {
     return null;

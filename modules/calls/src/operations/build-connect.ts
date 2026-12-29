@@ -16,7 +16,7 @@ const input = z.strictObject({
     .max(500)
     .regex(/^[!-~]+$/u, 'paste the key alone, with no space or line break in it')
     .regex(/[^\d.+eE-]/u, 'paste a key that has more in it than a number')
-    .describe('The key to paste.'),
+    .describe('The speech service key that {{ owner.name }} provided.'),
 });
 
 // Keeps the key with no request, so a wrong one shows at its first call.
@@ -26,7 +26,7 @@ export function buildConnect(
   const speech = parts.options.speech;
 
   return {
-    description: `Keeps your key for ${speech.name}, in place of an earlier one, so you can call nixie.`,
+    description: `Connects ${speech.name} for calls with {{ owner.name }}, replacing any earlier key. Use it when {{ owner.name }} supplies a key for the service. If the key was pasted in chat, it stays in the conversation.`,
     input,
     output: z.null(),
     secret: { input: ['key'] },

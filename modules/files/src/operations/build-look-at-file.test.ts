@@ -58,7 +58,7 @@ test('it refuses a look at a picture whose record is damaged, and says so', asyn
   });
 });
 
-test('it shows a photo that you sent to a task in the conversation too, and to no other task', async () => {
+test('it shows an attached photo from any thread', async () => {
   const host = await startFilesHost();
   const photo = await encodeTestPicture({ width: 40, height: 30 }, 'png');
   const sent = await host.sendUpload('task', 'fence.png', photo);
@@ -85,19 +85,19 @@ test('it shows a photo that you sent to a task in the conversation too, and to n
     pictures: pictures.map((picture) => picture.kind),
     opened: opened.kind,
   }).toStrictEqual({
-    looks: ['done', 'done', 'invalid'],
-    pictures: ['picture', 'picture', 'missing'],
-    opened: 'refused',
+    looks: ['done', 'done', 'done'],
+    pictures: ['picture', 'picture', 'picture'],
+    opened: 'done',
   });
 });
 
-test('it opens a file that a task made to no other thread, the conversation included', async () => {
+test('it opens a picture made by a task from the conversation', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
   const file = await host.writeFile('task', { mediaType: 'image/png', bytes: picture });
   const looked = await host.actInThread('home', 'files.look', { fileID: file });
 
-  expect(looked.kind).toBe('invalid');
+  expect(looked.kind).toBe('done');
 });
 
 test('it opens a file saved as shared to every thread', async () => {

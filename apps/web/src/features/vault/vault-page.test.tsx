@@ -22,7 +22,7 @@ function setupTest() {
 
   const stub = buildStubNixie({
     'devices.list-passkeys': [],
-    'vault.read-lock': { lock: null },
+    'vault.read-lock': { lock: null, isSetUp: false, locked: 0 },
     'vault.read-entries': vault,
   });
 
@@ -384,7 +384,7 @@ test('it locks an entry with no tap once your locks are set up, and hides the pa
     locked: 0,
   };
 
-  ctx.stub.updateValue('vault.read-lock', { lock });
+  ctx.stub.updateValue('vault.read-lock', { lock, isSetUp: true, locked: lock.locked });
   ctx.stub.updateValue('vault.lock', {});
 
   const shown = await ctx.showEntries(ctx.buildEntry());
@@ -397,7 +397,11 @@ test('it locks an entry with no tap once your locks are set up, and hides the pa
     entries: [ctx.buildEntry({ isLocked: true })],
   });
 
-  ctx.stub.updateValue('vault.read-lock', { lock: { ...lock, locked: 1 } });
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: { ...lock, locked: 1 },
+    isSetUp: true,
+    locked: 1,
+  });
 
   await userEvent.click(shown.rows.getByRole('button', { name: 'Lock' }));
   await shown.rows.findByRole('button', { name: 'Unlock' });
@@ -487,6 +491,8 @@ test('it sets up your locks at the first lock, shows the recovery code, and then
   });
 
   ctx.stub.updateValue('vault.read-lock', {
+    isSetUp: true,
+    locked: 1,
     lock: {
       salt: 'c2FsdC1vZi10aGUtdmF1bHQ',
       publicKey: 'cHVibGlj',

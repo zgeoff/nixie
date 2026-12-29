@@ -10,7 +10,7 @@ flowchart LR
     Staged -->|Message commits| Saved[Saved file]
     Staged -->|Abandoned| Cleanup[Cleanup]
     Saved -->|Forget| Cleanup
-    Saved -->|Thread can read| Picture[Picture for the model]
+    Saved -->|Picture requested| Picture[Copy for the model]
 ```
 
 The [event log](event-log.md) keeps the record that opens a saved file. [Backups](backups.md) have
@@ -37,21 +37,23 @@ saved it. If the bytes live outside the database, cleaning up that upload could 
 original's file. While holding the restored copy for the user, nixie drops the record of the staged
 upload and leaves those external bytes alone.
 
-## A picture in another request
+## Saved files
 
-An attachment gives a thread access to a file. When the assistant asks to see a picture, a file
-outside the thread's reach looks missing. A feature that needs to read a file for background work
-has a separate way to read files it saved itself.
+The assistant can open a saved file by ID from any thread. A feature that needs to read a file for
+background work has a separate way to read files it saved itself.
 
 A [picture in the library](../connections/pictures.md) has a private file. The server removes that
 file when the user [forgets the picture](event-log.md#erasing).
 
 A photo the user uploads with a message has its own identity. Even though the ordinary Files list
-leaves uploads out, the thread can still read the photo after the user forgets the message. The user
-doesn't need to save it again for it to survive.
+leaves uploads out, the assistant can still read the photo after the user forgets the message. The
+user doesn't need to save it again for it to survive.
 
-The server can shrink a picture on upload. It can fit the saved picture to a particular
-[model](../assistant/models.md) again, or show a crop in more detail. A small picture in a request
-says little about what the user can still open. For a
+## Pictures for the model
+
+The browser converts HEIC pictures to JPEG before uploading them. The server keeps the bytes it
+receives from chat intact. When the assistant asks to see a picture, nixie sends the
+[model](../assistant/models.md) a copy without metadata. nixie can resize the copy or show a crop in
+more detail. A small picture in a request says little about what the user can still open. For a
 [drawing based on a photo](../connections/pictures.md), the right to read the photo and permission
 to send it outside nixie are separate decisions.

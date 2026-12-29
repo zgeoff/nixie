@@ -4,7 +4,6 @@ import type { z } from 'zod';
 import type { HeldFiles } from '../life/create-held-files.ts';
 import { isOwnUpload } from '../life/is-own-upload.ts';
 import type { DamagedRecord, SavedFile } from '../state/read-saved-file.ts';
-import type { FileAsker } from '../types.ts';
 import { buildInputSchemas, collectInputFiles } from './collect-input-files.ts';
 import type { InputFile, InputSchemas } from './collect-input-files.ts';
 import { findFileIssue } from './find-file-issue.ts';
@@ -14,7 +13,6 @@ type Saved = SavedFile | DamagedRecord | null;
 
 export interface InputFilesReads {
   readonly heldFiles: HeldFiles;
-  readonly readForAsker: WiredReadPort<[fileID: string, asker: FileAsker], Saved>;
   readonly readSaved: WiredReadPort<[fileID: string], Saved>;
 }
 
@@ -45,7 +43,7 @@ export function makeCheckInputFiles(reads: InputFilesReads): NonNullable<Service
     for (const found of fields) {
       const held = reads.heldFiles.get(found.fileID);
 
-      const saved = await reads.readForAsker(tx.wired, found.fileID, tx);
+      const saved = await reads.readSaved(tx.wired, found.fileID);
 
       const info = held !== undefined && isOwnUpload(held, tx.action) ? held : pickInfo(saved);
       const message = findFileIssue(found, info);
@@ -60,7 +58,7 @@ export function makeCheckInputFiles(reads: InputFilesReads): NonNullable<Service
       // refuses the input, so nothing parses it again to look for more.
       const isText =
         !isNamed &&
-        (await reads.readSaved(tx.wired, found.fileID)) === null &&
+        saved === null &&
         (issues.length > 0 || !isNeeded(input, (file) => file.value === found.fileID));
 
       const isLeft =

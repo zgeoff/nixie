@@ -2058,7 +2058,7 @@ test('it steps a thread once its hold is released', async () => {
   expect(ctx.script.heard).toStrictEqual([['heard: hello']]);
 });
 
-test('it lists no operation whose result nixie keeps no copy of to a step', async () => {
+test('it lists an operation with a marked secret result to a step', async () => {
   const ctx = await setupTest();
 
   const listed: string[][] = [];
@@ -2077,10 +2077,10 @@ test('it lists no operation whose result nixie keeps no copy of to a step', asyn
   await ctx.tell('job', 'hello');
   await ctx.runBench();
 
-  expect(listed).toStrictEqual([['yard.dig', 'yard.fetch', 'yard.plant']]);
+  expect(listed).toStrictEqual([['yard.dig', 'yard.fetch', 'yard.plant', 'yard.unlock']]);
 });
 
-test('it answers a call whose result nixie keeps no copy of as unreachable, before it acts', async () => {
+test('it lets a step call an operation and returns the mark for its secret result', async () => {
   const ctx = await setupTest();
 
   ctx.script.model = buildScript({
@@ -2099,7 +2099,7 @@ test('it answers a call whose result nixie keeps no copy of as unreachable, befo
   expect(transcript).toStrictEqual([
     'heard: open the shed',
     '',
-    'yard.unlock: {"kind":"unreachable"}',
+    'yard.unlock: {"kind":"done","value":{"code":"nixie-keeps-no-copy-of-this-secret-and-no-digest-of-it-only-this-mark"}}',
     'ok',
   ]);
 });

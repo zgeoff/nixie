@@ -88,7 +88,7 @@ export function createMail(options: MailOptions) {
   const sending = { options, tokens, files: kit.uses.files, triggers };
 
   const feature = kit.feature({
-    about: "send and read mail from nixie's own address.",
+    about: "connect nixie's mailbox, and send, read and forget mail from it.",
     operations: {
       'mail.list': kit.operation(buildListMail(options)),
       'mail.read': kit.operation(buildReadMail(options, html)),

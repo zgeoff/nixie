@@ -147,17 +147,17 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
     ...changed,
   });
 
+  const filing = files.create({
+    storage: outside.storage,
+    threadType: 'desk.thread',
+    scrubBytes: (bytes) => bytes,
+    uploads: [{ types: ['image/png'], maxBytes: 1024 }],
+  });
+
   const testHost = await startTestHost({
     features: [web.feature],
     services: [
-      files.create({
-        storage: outside.storage,
-        userID: 'user',
-        threadType: 'desk.thread',
-        opensUploads: () => true,
-        scrubBytes: (bytes) => bytes,
-        uploads: [{ types: ['image/png'], maxBytes: 1024 }],
-      }),
+      filing,
       sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),
       secretsService,
       buildSubjectsService('desk', ['thread']),
@@ -220,6 +220,7 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
     // The ID of each sandbox that opened for a page.
     opened,
     charges,
+    readOpenedFile: filing.web.readOpened,
 
     // Answers the URL with a page. In it, [words](https://a.test/) is a link.
     writePage: (url: string, text: string, init: ResponseInit = {}) => {

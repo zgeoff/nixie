@@ -6,6 +6,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
@@ -557,18 +558,70 @@ test('it writes the held rule once you approve the question', async () => {
   });
 });
 
-test('it asks you before the assistant issues a sign-in code', async () => {
+test('it asks before issuing a code, then gives the approving browser a code without keeping it in the answer', async () => {
   const ctx = setupTest();
 
   const nixie = await ctx.startInstalled();
+  const browser = await signInDevice(nixie, 'Desk browser');
 
-  const assistant = nixie.host.capability(nixie.actors.assistant, ['devices.issue-code']);
+  const assistant = nixie.host.capability(nixie.actors.assistant, [
+    'devices.issue-code',
+    'kernel.result',
+  ]);
 
-  const result = await assistant.act('devices.issue-code', {
+  const asked = await assistant.act('devices.issue-code', {
     clientActionID: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
   });
 
-  expect(result).toMatchObject({ kind: 'asked' });
+  invariant(asked.kind === 'asked', `the code request ended ${asked.kind}`);
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done', 'the card list was read');
+
+  const question = open.value.find((card) => card.actionID === asked.actionID);
+
+  invariant(question?.description.kind === 'drawn', 'the device code card has a description');
+
+  const answer = await nixie.youOn(browser.sessionID).act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  invariant(answer.kind === 'done', `the browser approval ended ${answer.kind}`);
+
+  const issued = z.object({ kind: z.literal('issued'), code: z.string() });
+  const parsed = z.object({ kind: z.literal('answered'), result: z.object({ value: issued }) });
+  const code = parsed.parse(answer.value).result.value.code;
+
+  const stored = await assistant.act('kernel.result', { actionID: answer.actionID });
+
+  expect(stored).toMatchObject({ kind: 'done', value: { result: { kind: 'done' } } });
+  expect(JSON.stringify(stored)).not.toContain(code);
+
+  const enrolment = await nixie.openCapability({ kind: 'signed-out' }).actByName('devices.enrol', {
+    clientActionID: 'enrol studio tablet',
+    code,
+    deviceName: 'Studio tablet',
+  });
+
+  invariant(enrolment.kind === 'done', `the new device enrolment ended ${enrolment.kind}`);
+
+  const enrolled = z.object({ kind: z.literal('enrolled'), sessionID: z.string() });
+  const sessionID = enrolled.parse(enrolment.value).sessionID;
+
+  const devices = await nixie.you.act('devices.list', {});
+
+  expect(devices).toMatchObject({
+    kind: 'done',
+    value: expect.arrayContaining([
+      expect.objectContaining({
+        sessionID,
+        issuedOn: browser.sessionID,
+      }),
+    ]),
+  });
 });
 
 test('it warns you that the rules never decide your own action when you test a draft against one', async () => {

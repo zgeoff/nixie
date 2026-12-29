@@ -109,7 +109,6 @@ export type {
   PrepareContext,
   Presence,
   ProbeResult,
-  Question,
   Reach,
   ReadTx,
   Ruling,

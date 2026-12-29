@@ -259,7 +259,7 @@ test('it turns on the devices, the timers, search, the files, the secrets, the t
   ]);
 });
 
-test('it gives the conversation and a task the activity, and only you what a past action was given and returned', () => {
+test('it gives chat, tasks and calls activity and the marked input and result of each action', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
@@ -271,10 +271,14 @@ test('it gives the conversation and a task the activity, and only you what a pas
       conversation.has(operation),
     ),
     tasks: ['kernel.activity', 'kernel.result'].map((operation) => tasks.has(operation)),
-    result: ['you', 'conversation', 'tasks', 'host', 'sign-in', 'context'].filter((kind) =>
+    result: ['you', 'conversation', 'tasks', 'calls', 'host', 'sign-in', 'context'].filter((kind) =>
       built.capabilities.forKind(kind).includes('kernel.result'),
     ),
-  }).toStrictEqual({ conversation: [true, false], tasks: [true, false], result: ['you'] });
+  }).toStrictEqual({
+    conversation: [true, true],
+    tasks: [true, true],
+    result: ['you', 'conversation', 'tasks', 'calls'],
+  });
 });
 
 test('it knows each memory tool that a task may hold and the tool that opens a moment, so a task without memory gets none', () => {

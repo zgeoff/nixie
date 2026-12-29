@@ -2,6 +2,7 @@ import { PlaceRefusedError } from '@heynixie/kernel';
 import { pickBodyKind } from '@heynixie/page-text';
 import { parsePageAddress } from '../address/parse-page-address.ts';
 import type { PageAddress } from '../address/parse-page-address.ts';
+import { MOST_FILE_BYTES } from '../constants.ts';
 import type { WebSettings } from '../types.ts';
 import { canBeBotChallenge, findBotChallenge } from './find-bot-challenge.ts';
 import { findRetryAfterMs } from './find-retry-after-ms.ts';
@@ -113,7 +114,7 @@ function findLocation(opened: OpenedPage): string | null {
 
 async function readReply(
   opened: OpenedPage,
-  limits: Pick<WebSettings, 'pageBytes' | 'pictureBytes'>,
+  limits: Pick<WebSettings, 'pageBytes'>,
   nowMs: number,
 ): Promise<SiteReply> {
   const response = opened.response;
@@ -121,25 +122,22 @@ async function readReply(
   const headers = Object.fromEntries(response.headers);
   const contentType = response.headers.get('content-type');
   const kind = pickBodyKind(contentType);
-  const limit = kind === 'picture' ? limits.pictureBytes : limits.pageBytes;
+  const limit = kind === 'binary' || kind === 'picture' ? MOST_FILE_BYTES : limits.pageBytes;
 
-  const body =
-    kind === 'binary'
-      ? { bytes: new Uint8Array(0), isTruncated: false }
-      : await readLimitedBody(response, limit);
-
-  if (kind === 'binary') {
-    await response.body?.cancel();
-  }
+  const body = await readLimitedBody(response, limit);
 
   // The marks it looks for are plain ASCII, which any charset of the web keeps.
-  const words = canBeBotChallenge(status) ? new TextDecoder('latin1').decode(body.bytes) : null;
+  const words =
+    kind !== 'binary' && canBeBotChallenge(status)
+      ? new TextDecoder('latin1').decode(body.bytes)
+      : null;
 
   return {
     kind: 'answered',
     url: opened.url,
     status,
     contentType,
+    hasBody: response.body !== null,
     ...body,
     blocked: findBotChallenge(status, headers, words),
     retryAfterMs: findRetryAfterMs(status, headers, nowMs),

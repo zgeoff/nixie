@@ -17,7 +17,8 @@ export function buildDecline(
   parts: CallParts,
 ): Operation<CallsScope, z.infer<typeof input>, z.infer<typeof output>, z.infer<typeof refusal>> {
   return {
-    description: 'Declines a ring, on every browser.',
+    description:
+      'Declines a ringing call on every browser and says who ended it. Use calls_list to find the call. To end a call once it is answered, use calls_hang_up.',
     input,
     content: [],
     output,
@@ -38,7 +39,7 @@ export function buildDecline(
 
       const endedBy = await writeCallEnd(tx, parts, {
         callID: call.call_id,
-        endedBy: 'declined',
+        endedBy: parts.options.isOwner(tx.action.actor) ? 'declined' : 'nixie',
       });
 
       return done({ endedBy });

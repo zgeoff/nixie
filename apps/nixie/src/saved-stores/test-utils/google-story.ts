@@ -75,8 +75,8 @@ export const GOOGLE_STORY: StoryPart = {
 
     await nixie.runWorker('google.poll-mail');
     await nixie.actOn(sessionID, 'google.turn-off', { accountID });
+    await nixie.actOn(sessionID, 'google.turn-on', { accountID });
 
-    await actWithTap('google.turn-on', { accountID });
     await writeEnded(nixie);
     await writeConnected(nixie, sessionID, () => writeBegun(actWithTap, { accountID }));
   },

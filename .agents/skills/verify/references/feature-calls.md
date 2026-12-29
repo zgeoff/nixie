@@ -4,6 +4,9 @@ The user talks with the assistant out loud from a browser, and the assistant can
 call goes on while the user changes pages. A summary of what was said goes into the conversation
 afterwards.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - setup: `/calls` takes the key of the speech service, then the price of a minute, the voice and the
@@ -16,8 +19,8 @@ afterwards.
   "Decline".
 - refused ring: no browser has notices on, "Do not disturb" is on, or it is a quiet hour.
 - brief: the conversation passes words to the call that goes on.
-- tools: the call uses the assistant's tools. A card it raises waits on `/approvals`, and pops up on
-  every other page of each open browser.
+- tools: the assistant can search the shared tool catalogue on a call. A card it raises waits on
+  `/approvals`, and pops up on every other page of each open browser.
 - comes back: the call says "Reconnecting" while nixie or the speech service is away, then goes on.
   The new speech session is told what was said, what each tool gave back and what became of a card.
 - forget: forget a spoken line during the call. You can keep speaking in the same session.
@@ -71,6 +74,15 @@ bun verify action speak --text 'Look for the spring tides.' --tool '{"name":"web
 bun verify action speak --text 'Open the first.' --tool '{"name":"web_fetch","input":{"linkID":"L1"}}' --reply 'I read it.'
 ```
 
+To check tool reach, ask about costs during a call. Find the spending tool with `tool_search` before
+using it with `tool_call`. Read the search and the spending result in the speech session.
+
+```wringer
+bun verify action speak --text 'What did nixie cost?' --tool '{"name":"tool_search","input":{"query":"spending_read"}}' --reply 'I found the spending tool.'
+bun verify action speak --text 'Read the spending totals.' --tool '{"name":"tool_call","input":{"name":"spending_read","input":{}}}' --reply 'I checked spending.'
+bun verify speech sessions
+```
+
 To pass a brief, queue it and send a message as the [chat map](feature-chat.md) says. Then list what
 the speech service was told and what each tool gave back:
 
@@ -100,8 +112,9 @@ call ended and how many minutes it was charged for, then press "Retire" on the r
 bun verify db query "select state, ended_by, minutes from calls_calls order by opened_seq desc limit 1"
 ```
 
-Before you press "Hang up", queue 3 replies with `action script-reply --text`. The end of the call,
-the summary and the report each take one, and the end and the summary can come in either order.
+Before you press "Hang up", use `action script-reply --text` to queue a reply for the call end and
+one for the report. If somebody spoke, queue a reply for the summary too. The end and the summary
+can come in either order.
 
 To be rung, turn notices on as the [notifications map](feature-notifications.md) says. Queue the
 ring, and send a message. Then open `/calls?ring=<call_id>` with the ID of the newest call:
@@ -121,8 +134,7 @@ To miss a ring, run `bun verify action advance-clock --minutes 1`. The page at i
 - To check the locked browser during a call, set "Minutes without a touch" to 1 on `/passkeys`.
   Start a call and leave the page alone for over a minute. Keep the clock running at real speed
   because moving it without `--off` drops the browser's connection.
-- When nobody speaks on a call, nixie asks for no summary, so a reply that you queued for the
-  summary answers the next turn.
 - After a call, "Start another call" only brings back "Start a call". Press both to start the next.
-- `action speak` with no call open fails, and its replies answer the next call. Run `up --restart`.
+- If `action speak` fails because no call is open, start a fresh test build before checking again.
+  The failed command leaves its replies queued for the next call.
 - Only `local` has the stand-in for the speech service.

@@ -11,8 +11,6 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { NoteForgetControl } from './note-forget-control.tsx';
 import { NoteHistory } from './note-history.tsx';
 import { NoteLinks } from './note-links.tsx';
-import type { OpenedNote } from './note-private-text.tsx';
-import { NotePrivateText } from './note-private-text.tsx';
 import { NoteText } from './note-text.tsx';
 import { readNoteRefusal } from './read-note-refusal.ts';
 import type { LinkedRecord, NoteSearch, ReadNote } from './types.ts';
@@ -125,14 +123,6 @@ function NoteView(props: NoteViewProps): ReactNode {
   const note = props.note;
   const search = props.search.private === true ? { private: true as const } : {};
 
-  // an opened note closes again when a new version replaces the one you opened
-  const [opened, setOpened] = useState<{
-    readonly version: number;
-    readonly value: OpenedNote;
-  } | null>(null);
-
-  const openedHere = opened?.version === note.version ? opened.value : null;
-
   return (
     <article aria-label={note.title} className={pageStyles.stack}>
       <h1 className={pageStyles.heading}>{note.title}</h1>
@@ -162,27 +152,15 @@ function NoteView(props: NoteViewProps): ReactNode {
         {note.privateOpenedAtMs === null ? null : (
           <>
             {' '}
-            You last opened it <ShownTime atMs={note.privateOpenedAtMs} />.
+            nixie recorded you opening it <ShownTime atMs={note.privateOpenedAtMs} />.
           </>
         )}
       </p>
-      {note.isPrivate ? (
-        <NotePrivateText
-          key={note.version}
-          note={note}
-          onOpened={(value) => {
-            setOpened({ version: note.version, value });
-          }}
-          opened={openedHere}
-        />
-      ) : (
-        <NoteText key={note.version} note={note} text={note.body ?? ''} />
-      )}
+      {note.isPrivate ? <p className={pageStyles.muted}>nixie marked this note private.</p> : null}
+      <NoteText key={note.version} note={note} />
       <NoteLinks linkedRecords={props.linkedRecords} note={note} search={search} />
       {props.forget}
-      {note.isPrivate && openedHere === null ? null : (
-        <NoteHistory noteID={note.noteID} search={search} shownVersion={note.version} />
-      )}
+      <NoteHistory noteID={note.noteID} search={search} shownVersion={note.version} />
     </article>
   );
 }

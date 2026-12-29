@@ -5,6 +5,7 @@ export const ACTION_RULED = 'kernel.action-ruled';
 export const ACTION_SETTLED = 'kernel.action-settled';
 export const ACTION_EDITED = 'kernel.action-edited';
 export const ACTION_DESCRIBED = 'kernel.action-described';
+export const ACTION_SECRET_HELD = 'kernel.action-secret-held';
 export const CAUSE_STOPPED = 'kernel.cause-stopped';
 
 // The loop that erases old results, and the actor it erases them as, so a read can tell a result

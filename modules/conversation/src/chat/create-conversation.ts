@@ -264,7 +264,7 @@ export function createConversation(options: CreateConversationOptions) {
   };
 
   const feature = kit.feature({
-    about: 'forget for good a message of this conversation, or a tool call of yours.',
+    about: 'start a fresh conversation or forget a message or tool call for good.',
     operations: {
       'conversation.post': buildChatPost(kit, parts, options),
       'conversation.read': buildChatRead(kit, parts, options),

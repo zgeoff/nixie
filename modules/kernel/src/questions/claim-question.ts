@@ -97,14 +97,17 @@ export async function writeClaimedAnswer(
 
     payload: {
       ...(approved === null ? {} : { contacts: toStoredContacts(approved.contacts ?? []) }),
-      ...((claim.answer.edits ?? []).length > 0 ? { inputJSON: JSON.stringify(claim.input) } : {}),
       ...(claim.answer.note === undefined ? {} : { note: claim.answer.note }),
     },
   });
 
+  const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
+
+  await parts().actions.dropHeldSecret(ktx, actionID, claim.answerer.actor.id);
+
   // An answer given while it was put off takes the place of the word that it is back.
   if (row.later_until_ms !== null) {
-    await parts().notices.take(ktx, QUESTION_SCHEMAS.actionID.parse(row.action_id));
+    await parts().notices.take(ktx, actionID);
   }
 }
 

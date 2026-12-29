@@ -33,7 +33,6 @@ export const noteRefusals = {
   wrongTarget: z.strictObject({ kind: z.literal('wrong-target') }),
   reasonRequired: z.strictObject({ kind: z.literal('reason-required') }),
   loop: z.strictObject({ kind: z.literal('loop') }),
-  notPrivate: z.strictObject({ kind: z.literal('not-private') }),
 } as const;
 
 export const editRefusal = z.union([

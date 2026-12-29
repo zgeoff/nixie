@@ -24,4 +24,5 @@ export const devicesModule: WebModule<'devices'> = {
     },
   ],
   subjects: { types: ['devices.session'], name: nameSessionSubject },
+  signInCodeOperations: ['devices.issue-code'],
 };

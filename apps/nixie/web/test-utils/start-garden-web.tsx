@@ -9,8 +9,6 @@ import { createRoute } from '@tanstack/react-router';
 const gardenModules: readonly WebModule<string>[] = [
   conversationModule,
 
-  // stands in for a feature that listens to a recording
-  { name: 'birdsong', useCanListen: () => true },
   {
     name: 'garden',
     nav: [{ label: 'Garden', to: '/garden' }],

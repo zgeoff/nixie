@@ -2,7 +2,7 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CALL_SUBJECT_TYPE } from '../constants.ts';
 
-const callID = field.id(CALL_SUBJECT_TYPE);
+const callID = field.id(CALL_SUBJECT_TYPE).describe('The ID of the call.');
 
 export const CALL_FIELDS = {
   callID,

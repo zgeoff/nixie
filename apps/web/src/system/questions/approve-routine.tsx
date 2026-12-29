@@ -7,10 +7,12 @@ import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { formatAnswer } from './format-answer.ts';
 import { isDoneOutcome } from './is-done-outcome.ts';
+import { openApprovedSignIn } from './open-approved-sign-in.ts';
 import type { PageAnswer } from './pick-question-cards.ts';
 import type { AnswerResult, Question } from './types.ts';
 
@@ -41,6 +43,7 @@ export interface ApproveRoutineProps {
 export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
   const press = usePress('kernel.answer', null);
   const queryClient = useQueryClient();
+  const modules = useWebModules();
   const selected = props.questions.filter((question) => props.selectedIDs.has(question.id));
 
   const markIdle = (question: Question, reason: string): void => {
@@ -56,7 +59,9 @@ export function ApproveRoutine(props: ApproveRoutineProps): ReactNode {
         try {
           const input = buildAnswerInput(question, { choice: 'approve' }, [], '');
 
-          const answer = await runForValue(press, input);
+          const result = await runForValue(press, input);
+
+          const answer = openApprovedSignIn(modules, question, result);
 
           if (!hasCounted(answer)) {
             markIdle(question, formatAnswer(answer, 'approve'));

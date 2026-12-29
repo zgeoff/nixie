@@ -144,6 +144,6 @@ async function writeStates(nixie: StoryNixie, notes: NoteIDs): Promise<void> {
   nixie.advance(60 * DAY_MS);
 
   await nixie.runWorker('notebook.retire-due');
-  await nixie.act('notebook.open-private', { noteID: notes.party });
+  await nixie.act('notebook.read', { noteID: notes.party, showPrivate: true });
   await nixie.act('notebook.forget', { noteID: notes.gift, version: 1 });
 }

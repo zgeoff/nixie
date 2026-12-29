@@ -57,8 +57,8 @@ export function code(options: CodeOptions) {
   const feature = kit.feature({
     about:
       options.image === null
-        ? 'show a file in the conversation.'
-        : 'run a short program in a sandbox, and show a file in the conversation.',
+        ? 'send any saved file and review files you already sent.'
+        : 'run a program in a sandbox, send saved files and review files you already sent.',
     operations: {
       'code.run': kit.operation(buildRunCode(plan)),
       'code.send-file': kit.operation(

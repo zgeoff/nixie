@@ -56,7 +56,7 @@ test('it reads a text attachment in parts', async () => {
       part: 2,
       parts: 2,
       picture: null,
-      unsupported: false,
+      file: null,
     },
   });
 });
@@ -82,19 +82,42 @@ test('it gives a picture as a file that the assistant sees', async () => {
   const read = await ctx.act('google.mail-read-attachment', { messageID, attachmentID: '1' });
 
   expect(read).toMatchObject({
-    value: { text: null, picture: expect.any(String), unsupported: false },
+    value: { text: null, picture: expect.any(String), file: null },
   });
 });
 
-test('it says that it can not read any other type, and asks Gmail for none of its bytes', async () => {
+test('it saves a PDF attachment with its original bytes', async () => {
   const ctx = await setupTest();
-  const messageID = await ctx.takeIn('shed.pdf', 'application/pdf', new Uint8Array(3));
+
+  const bytes = new Uint8Array([37, 80, 68, 70, 0, 255]);
+
+  const messageID = await ctx.takeIn('shed.pdf', 'application/pdf', bytes);
   const read = await ctx.act('google.mail-read-attachment', { messageID, attachmentID: '1' });
 
-  const last = ctx.google.requests.at(-1);
+  invariant(read.kind === 'done');
 
-  expect(read).toMatchObject({ value: { name: 'shed.pdf', text: null, unsupported: true } });
-  expect(last?.address).not.toContain('/attachments/');
+  const saved = z.object({ file: z.string() }).parse(read.value);
+
+  const opened = await ctx.readOpenedFile(saved.file);
+
+  expect({ value: read.value, opened }).toStrictEqual({
+    value: {
+      accountID: expect.any(String),
+      name: 'shed.pdf',
+      type: 'application/pdf',
+      bytes: 6,
+      text: null,
+      part: 1,
+      parts: 1,
+      picture: null,
+      file: saved.file,
+    },
+    opened: {
+      kind: 'read',
+      file: expect.objectContaining({ name: 'shed.pdf', mediaType: 'application/pdf' }),
+      bytes,
+    },
+  });
 });
 
 test('it refuses an attachment that the message does not hold', async () => {

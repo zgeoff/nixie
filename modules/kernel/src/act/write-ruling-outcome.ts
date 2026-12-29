@@ -1,10 +1,12 @@
-import { pick } from '@zgeoff/std';
+import { isRecord, pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import type { SubjectRef } from '../core-tier/types.ts';
+import type { JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ChoiceSpec, JudgedImpact, Ruling } from '../types.ts';
+import { ACTION_SECRET_HELD } from './constants.ts';
 import { drawDescription } from './draw-description.ts';
+import { parseActionPayload } from './parse-action-payload.ts';
 import { readRunRejection } from './read-run-rejection.ts';
 import type { ActDeps, CardContacts } from './types.ts';
 import { writeDescribed } from './write-described.ts';
@@ -15,6 +17,7 @@ export interface RulingOutcome {
   readonly actionID: ActionID;
   readonly installed: InstalledOperation;
   readonly value: unknown;
+  readonly plain: JsonValue;
   readonly ruling: Exclude<Ruling, { kind: 'allow' }>;
   readonly impact: JudgedImpact;
   readonly cardContacts: CardContacts;
@@ -28,8 +31,8 @@ export interface RulingOutcome {
 }
 
 // A deny settles the action now. An ask raises a question that holds the action until someone
-// answers it, it expires, or its cause stops. An operation with secret input fails instead, and a
-// call the user already rejected in this stretch of work is rejected again with no question.
+// answers it, it expires, or its cause stops. A call the user already rejected in this stretch
+// of work is rejected again with no question.
 export function writeRulingOutcome(
   deps: ActDeps,
   ktx: KernelWriteTx,
@@ -49,31 +52,8 @@ export function writeRulingOutcome(
         [],
       ),
     )
-    .with({ kind: 'ask' }, (ruling) =>
-      hasSecretInput(outcome.installed)
-        ? writeSettled(
-            ktx,
-            outcome.actionID,
-            {
-              kind: 'failed',
-              actionID: outcome.actionID,
-              reason: buildHoldRefusal(outcome.installed),
-            },
-            [],
-          )
-        : writeQuestion(deps, ktx, outcome, ruling),
-    )
+    .with({ kind: 'ask' }, (ruling) => writeQuestion(deps, ktx, outcome, ruling))
     .exhaustive();
-}
-
-// The log keeps nothing of a secret input field, so an answer could not run the action with
-// the value it was asked with.
-function hasSecretInput(installed: InstalledOperation): boolean {
-  return (installed.operation.secret?.input?.length ?? 0) > 0;
-}
-
-function buildHoldRefusal(installed: InstalledOperation): string {
-  return `${installed.name} takes secret input that nixie does not keep, so it cannot wait for an answer`;
 }
 
 async function writeQuestion(
@@ -119,6 +99,22 @@ async function writeQuestion(
     description: drawn.description,
     changesData: false,
   });
+
+  const secret = outcome.installed.operation.secret?.input ?? [];
+  const plain = outcome.plain;
+
+  if (secret.length > 0 && isRecord(plain)) {
+    const fields = secret.filter((field) => Object.hasOwn(plain, field));
+
+    if (fields.length > 0) {
+      await ktx.append({
+        kind: ACTION_SECRET_HELD,
+        subject: { type: 'kernel.action', id: outcome.actionID },
+        clear: { secret: true },
+        payload: parseActionPayload(ACTION_SECRET_HELD, pick(plain, fields)),
+      });
+    }
+  }
 
   const question = await deps.parts().questions.raise(ktx, {
     actionID: outcome.actionID,

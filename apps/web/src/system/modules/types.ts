@@ -280,6 +280,12 @@ export interface WebModule<Feature extends string> {
   // about one says that backups made before it keep the text.
   readonly erasingOperations?: readonly (OperationOf<Feature> | ForgetOf<Feature>)[];
 
+  // The operations whose approval opens a sign-in page in this browser.
+  readonly signInOperations?: readonly OperationOf<Feature>[];
+
+  // The operations whose approval shows a device sign-in code on the card.
+  readonly signInCodeOperations?: readonly OperationOf<Feature>[];
+
   // The operations of this module's feature that run a program. The card that asks about one keeps
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationOf<Feature>[];
@@ -333,9 +339,6 @@ export interface WebModule<Feature extends string> {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
-  // Whether this module's feature can listen to a recording now, which the conversation then offers to
-  // attach. Left out: it can't.
-  readonly useCanListen?: () => boolean;
   readonly shownItems?: ShownItemsView;
 
   // Opens what this module kept of a request to a model. It draws nothing for a request of which it

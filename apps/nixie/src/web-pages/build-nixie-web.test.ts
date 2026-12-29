@@ -607,5 +607,8 @@ test('it offers web search to the assistant only while it has a key', async () =
 
   expect(
     [before, after].map((tools) => tools.filter((name) => name.startsWith('web_'))),
-  ).toStrictEqual([['web_fetch'], ['web_fetch', 'web_search']]);
+  ).toStrictEqual([
+    ['web_connect', 'web_connection', 'web_disconnect', 'web_fetch'],
+    ['web_connect', 'web_connection', 'web_disconnect', 'web_fetch', 'web_search'],
+  ]);
 });

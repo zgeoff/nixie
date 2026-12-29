@@ -42,9 +42,7 @@ async function setupTest() {
 
     const filesService = files.create({
       storage: outside.storage,
-      userID: you.id,
       threadType: 'desk.thread',
-      opensUploads: () => false,
       scrubBytes: (bytes) => bytes,
       uploads: [],
     });
@@ -344,7 +342,7 @@ test('it refuses a sound file whose length nobody can read', async () => {
   expect(asked).toMatchObject({ kind: 'refused', refusal: { kind: 'unreadable' } });
 });
 
-test('it opens only a recording of its own thread, and answers for another as for one that never was', async () => {
+test('it answers from a saved recording in another thread', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -354,10 +352,24 @@ test('it opens only a recording of its own thread, and answers for another as fo
   const question = 'What drips?';
 
   const elsewhere = await ctx.act('attic').act('recordings.ask', { fileID, question });
-  const unknown = await ctx.act('attic').act('recordings.ask', { fileID: 'never-was', question });
 
-  expect([elsewhere, ctx.scripted.asked]).toStrictEqual([unknown, []]);
-  expect(elsewhere.kind).toBe('invalid');
+  expect([elsewhere, ctx.scripted.asked]).toMatchObject([
+    { kind: 'done', value: { answer: 'Someone counts to four.' } },
+    [{ question }],
+  ]);
+});
+
+test('it rejects a recording ID that does not exist', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const unknown = await ctx.act('attic').act('recordings.ask', {
+    fileID: 'never-was',
+    question: 'What drips?',
+  });
+
+  expect([unknown.kind, ctx.scripted.asked]).toStrictEqual(['invalid', []]);
 });
 
 test('it refuses a file that holds no sound', async () => {

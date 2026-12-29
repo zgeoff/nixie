@@ -34,6 +34,8 @@ export async function closeQuestion(
 
   const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
 
+  await parts().actions.dropHeldSecret(ktx, actionID, 'kernel');
+
   // The word that a put-off question is back would otherwise hold up the word that it closed.
   if (row.later_until_ms !== null) {
     await parts().notices.take(ktx, actionID);

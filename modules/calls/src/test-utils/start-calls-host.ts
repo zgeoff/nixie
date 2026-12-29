@@ -15,6 +15,8 @@ import { createTestPaid } from './create-test-paid.ts';
 import { createTestSocket } from './create-test-socket.ts';
 import { openTestTools } from './open-test-tools.ts';
 
+type CallOperation = keyof ReturnType<typeof createCalls>['feature']['operations'];
+
 const openedCall = z.object({ callID: z.string() });
 const listedCall = z.looseObject({ endedBy: z.string().nullable() });
 const callList = z.object({ calls: z.array(listedCall) });
@@ -72,6 +74,7 @@ export async function startCallsHost() {
       },
       conversationThreadID: CONVERSATION,
       ownerName: 'robin',
+      isOwner: (actor) => actor.id === 'owner',
       openTools: openTestTools,
       wordLateResult: (_wired, message) => {
         if (CALL_MESSAGE_TYPES.brief.is(message)) {
@@ -190,10 +193,19 @@ export async function startCallsHost() {
 
   await waitForQuiet();
 
-  const actAs = async (cause: SubjectRef, operation: string, input: object) => {
-    const result = await running.host
-      .capability(undefined, { cause: [cause] })
-      .actByName(operation, input);
+  const actAs = async (
+    cause: SubjectRef,
+    operation: CallOperation | 'kernel.forget',
+    input: object,
+  ) => {
+    const capability =
+      cause.type === 'threads.thread'
+        ? running.host.host.capability({ id: 'assistant', label: 'the assistant' }, [operation], {
+            cause: [cause],
+          })
+        : running.host.capability(undefined, { cause: [cause] });
+
+    const result = await capability.actByName(operation, input);
 
     await waitForQuiet();
 
@@ -205,10 +217,10 @@ export async function startCallsHost() {
   };
 
   // Acts as a tab of a signed-in browser, unless the test names a thread's own.
-  const act = (operation: string, input: object, sessionID = 'desk') =>
+  const act = (operation: CallOperation | 'kernel.forget', input: object, sessionID = 'desk') =>
     actAs({ type: 'garden.session', id: sessionID }, operation, input);
 
-  const actAsThread = (threadID: string, operation: string, input: object) =>
+  const actAsThread = (threadID: string, operation: CallOperation, input: object) =>
     actAs({ type: 'threads.thread', id: threadID }, operation, input);
 
   const pass = async (durationMs: number) => {

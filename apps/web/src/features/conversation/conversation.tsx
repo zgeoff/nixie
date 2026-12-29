@@ -9,7 +9,6 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
-import { useCanListen } from '../../system/modules/use-can-listen.ts';
 import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
@@ -83,7 +82,6 @@ export function Conversation(props: ConversationProps): ReactNode {
   const outbox = useSharedOutbox(conversation);
   const actors = useActors();
   const line = useWorkingLine(CONVERSATION_THREAD_ID);
-  const canListen = useCanListen();
 
   const turns = useTurns(
     collectTurnWindows(conversation.pageStarts, conversation.hasEarlier),
@@ -275,7 +273,6 @@ export function Conversation(props: ConversationProps): ReactNode {
       )}
       <div className={composerBar}>
         <Composer
-          canListen={canListen}
           draft={outbox.draft}
           onDraftChange={outbox.updateDraft}
           onSend={(message) => {

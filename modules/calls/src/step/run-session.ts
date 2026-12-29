@@ -6,7 +6,6 @@ import {
   AFTER_GOODBYE_MS,
   LONGEST_GOODBYE_MS,
   MOST_REQUESTS,
-  MOST_TOOL_REPLIES,
   TAKE_RESULTS_MS,
   TICK_MS,
 } from '../constants.ts';
@@ -65,7 +64,6 @@ export async function runSession(
 
   // The timer that ends the call after a goodbye, or null while nobody has said one.
   const goodbye: { timer: AbortController | null } = { timer: null };
-  let toolReplies = 0;
 
   const end = (why: SessionEnd): void => {
     mail.put({ kind: 'ended', end: why });
@@ -177,11 +175,14 @@ export async function runSession(
 
           end('speech-gone');
         }
+      } finally {
+        session.work.delete(running);
       }
     };
 
-    // It stays in the set once it is over, since a call asks for few.
-    session.work.add(answer());
+    const running = answer();
+
+    session.work.add(running);
   };
 
   const hearEvent = (event: SpeechEvent): Promise<SessionEnd | null> =>
@@ -197,8 +198,6 @@ export async function runSession(
         return Promise.resolve(null);
       })
       .with({ kind: 'started' }, () => {
-        toolReplies = 0;
-
         callOffGoodbye();
 
         return Promise.resolve(null);
@@ -220,9 +219,7 @@ export async function runSession(
         return null;
       })
       .with({ kind: 'asks' }, (asked) => {
-        toolReplies += 1;
-
-        if (asked.requests.length > MOST_REQUESTS || toolReplies > MOST_TOOL_REPLIES) {
+        if (asked.requests.length > MOST_REQUESTS) {
           parts.log('calls.too_many_tools', { callID });
 
           return Promise.resolve('speech-gone' as const);
@@ -235,8 +232,6 @@ export async function runSession(
         return Promise.resolve(null);
       })
       .with({ kind: 'quiet' }, () => {
-        toolReplies = 0;
-
         if (goodbye.timer !== null) {
           void startGoodbye(AFTER_GOODBYE_MS);
         }

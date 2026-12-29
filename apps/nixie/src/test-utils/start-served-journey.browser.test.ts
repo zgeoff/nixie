@@ -2012,7 +2012,7 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   const after = await page.waitForText('Voice typing on');
 
   expect({ picker, track, blocked: after.includes('Voice typing blocked') }).toStrictEqual({
-    picker: false,
+    picker: true,
     track: 'ended',
     blocked: false,
   });
@@ -2038,6 +2038,7 @@ test('it sends a recording picked again after removal and keeps it after disconn
   await settings.waitForText('nixie can’t listen to recordings yet.');
   await page.view.navigate(served.url);
   await page.waitForText('No messages yet.');
+  await page.waitForSelector(picker);
   await settings.view.click('input[aria-label="Key"]');
   await settings.view.type('pear-pear-pear-pear');
   await settings.clickButton('Save');
@@ -2064,7 +2065,7 @@ test('it sends a recording picked again after removal and keeps it after disconn
   await settings.clickButton('Disconnect');
   await settings.clickButton('Disconnect it');
   await settings.waitForText('nixie no longer has the key.');
-  await page.waitForSelector(`body:not(:has(${picker}))`);
+  await page.waitForSelector(picker);
   await page.view.reload();
   await page.waitForSelector('button[aria-label="Download robin.wav · 844 B"]');
 

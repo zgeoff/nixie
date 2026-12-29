@@ -11,6 +11,8 @@ export const WEB_KINDS = {
 
 const MIB = 1024 * 1024;
 
+export const MOST_FILE_BYTES = 25 * MIB;
+
 export const DEFAULT_WEB_SETTINGS: WebSettings = {
   pageBytes: 2 * MIB,
   pictureBytes: 5 * MIB,

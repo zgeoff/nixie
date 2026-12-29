@@ -2,6 +2,7 @@ import { EVERYTHING, PAUSED_REASON } from '../../holds/constants.ts';
 import { writeHold } from '../../holds/write-hold.ts';
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
 import type { KernelOperations } from '../../types.ts';
+import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { HOLD_IMPACT } from './constants.ts';
 import { describeUnknownSubject, readSubjectRefusal } from './read-subject-refusal.ts';
@@ -9,11 +10,13 @@ import { describeUnknownSubject, readSubjectRefusal } from './read-subject-refus
 const DESCRIPTION = [
   'Pauses nixie: no approved action starts, nothing more is sent and no background work runs until it is resumed.',
   'Messages still arrive, and what has begun ends on its own.',
+  'Before pausing everything, tell {{ owner.name }} to resume from the page. Chat stops responding while nixie is paused.',
   'Name one subject to hold only the approved actions and sends that belong to it or use it. A second pause changes nothing.',
 ].join(' ');
 
 export function buildPauseEntry(kit: KernelOpsKit): KernelOperationEntry {
   const operation: KernelOperations['kernel.pause'] = {
+    toolName: KERNEL_TOOL_NAMES['kernel.pause'],
     description: DESCRIPTION,
     input: KERNEL_OP_SCHEMAS.onlyRequest,
     output: KERNEL_OP_SCHEMAS.nothing,

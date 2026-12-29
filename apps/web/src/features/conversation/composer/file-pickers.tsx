@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
 
 export interface FilePickersProps {
-  readonly canListen: boolean;
   readonly onPick: (files: readonly File[]) => void;
 }
 
@@ -14,20 +13,19 @@ export function FilePickers(props: FilePickersProps): ReactNode {
     <div className={row}>
       <FilePicker accept="image/*,.heic,.heif" isMultiple label="Photos" onPick={props.onPick} />
       <FilePicker accept="image/*" capture="environment" label="Camera" onPick={props.onPick} />
-      {props.canListen ? (
-        <FilePicker
-          accept="audio/*,.mp3,.m4a,.mp4,.wav,.ogg,.flac,.aac"
-          label="Recording"
-          onPick={props.onPick}
-        />
-      ) : null}
+      <FilePicker
+        accept="audio/*,.mp3,.m4a,.mp4,.wav,.ogg,.flac,.aac"
+        label="Recording"
+        onPick={props.onPick}
+      />
+      <FilePicker isMultiple label="File" onPick={props.onPick} />
     </div>
   );
 }
 
 interface FilePickerProps {
   readonly label: string;
-  readonly accept: string;
+  readonly accept?: string;
   readonly capture?: 'environment';
   readonly isMultiple?: boolean;
   readonly onPick: (files: readonly File[]) => void;

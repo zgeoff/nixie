@@ -4,6 +4,10 @@ Some features of nixie need something from outside before they work, such as a k
 or a machine. Find the feature in the table, open its page in nixie, and follow its guide. A feature
 that isn't here works as soon as the assistant does.
 
+You can also ask the assistant to set up a connection. Approve the card when it asks. For a model
+provider that signs in with a pairing code, the assistant can tell you the short-lived code. The
+code can appear in the log.
+
 ## Before you connect anything
 
 - Give nixie an HTTPS address, unless you only open it on its own host at `localhost`. Passkeys, the

@@ -44,8 +44,7 @@ const readNote = z.strictObject({
   isChecklist: z.boolean(),
   checkedCount: z.int(),
 
-  // null for the user's own read of a private note, which open-private opens
-  body: z.string().nullable(),
+  body: z.string(),
   part: z.int(),
   parts: z.int(),
   matches: z.array(textMatch).optional(),
@@ -61,7 +60,7 @@ const readNote = z.strictObject({
   // when the assistant read it before this
   readAtMs: field.time().nullable(),
 
-  // when the user last opened it, for a private note
+  // when nixie last recorded the owner opening it, for a private note
   privateOpenedAtMs: field.time().nullable(),
 });
 
@@ -86,7 +85,7 @@ export function buildRead(
 ): Operation<NotebookScope, ReadInput, ReadOutput, ReadRefusal> {
   return {
     description:
-      'Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time. On a private note, privateOpenedAt is when {{ owner.name }} last opened it, or null.',
+      'Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time. On a private note, privateOpenedAt gives the last time nixie recorded {{ owner.name }} opening it, or null.',
     input: readInput,
     content: ['find'],
     output: readOutput,
@@ -131,11 +130,7 @@ export function buildRead(
       }
 
       const content = read.item.body;
-
-      const shown = pickShownText(input, content, {
-        isFolded: reader.isOwner && row.isPrivate,
-        scrubText: parts.scrubText,
-      });
+      const shown = pickShownText(input, content, parts.scrubText);
 
       if (shown.kind === 'refused') {
         return shown;
@@ -185,22 +180,17 @@ export function buildRead(
   };
 }
 
-interface ShownTextOptions extends Pick<NotebookParts, 'scrubText'> {
-  readonly isFolded: boolean;
-}
-
-// The user's own read of a private note says nothing of its text, so words to find in it do nothing.
-function pickShownText(input: ReadInput, content: NoteContent, options: ShownTextOptions) {
-  if (options.isFolded) {
-    return { kind: 'shown', body: null, part: 1, parts: 1, matches: null } as const;
-  }
-
+function pickShownText(
+  input: ReadInput,
+  content: NoteContent,
+  scrubText: NotebookParts['scrubText'],
+) {
   const text =
     content.checklist === null
       ? getNoteText(content)
       : formatChecklist(content.checklist, { includesChecked: input.includeChecked === true });
 
-  return pickReadPart(options.scrubText(text), {
+  return pickReadPart(scrubText(text), {
     part: input.part,
     find: input.find,
     partBytes: PART_BYTES,

@@ -334,10 +334,9 @@ export function createRules(options: RulesOptions) {
     ),
 
     'rules.list': kit.operation({
-      // Only the user lists every rule, and the assistant's own list has the shorter name.
       toolName: 'rules_list_all',
       description:
-        'Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version and anything that keeps it from being checked.',
+        'Lists the rules that decide which actions run, ask or are refused. Each entry includes its version, what the rule says and any issue with applying it. A rule still held by a mandate includes its mandateID for rules_end_mandate.',
       input: listInputSchema,
       output: listOutputSchema,
       impact: () => READ_IMPACT,
@@ -441,7 +440,7 @@ export function createRules(options: RulesOptions) {
   ];
 
   const feature = kit.feature({
-    about: 'ask {{ owner.name }} to let you do more, such as allow a kind of action for a while.',
+    about: 'read and test rules, propose changes, and start or end a mandate.',
     operations,
     projections: [
       core.projection,

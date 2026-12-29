@@ -4,7 +4,12 @@ import { ruleBodySchema } from './rule-body-schema.ts';
 export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, such as rul_3k9a.");
 const ruleStateSchema = z.enum(['active', 'retired']);
 
-export const listInputSchema = z.object({ state: z.enum(['active', 'retired', 'any']).optional() });
+export const listInputSchema = z.object({
+  state: z
+    .enum(['active', 'retired', 'any'])
+    .optional()
+    .describe('Which rules to list. Defaults to active.'),
+});
 
 const conditionWordsSchema = z.object({
   note: z.string(),
@@ -160,7 +165,11 @@ const testedActionSchema = z.object({
   impact: testedImpactSchema,
 });
 
-export const testInputSchema = z.object({ draft: draftSchema, action: testedActionSchema });
+export const testInputSchema = z.object({
+  draft: draftSchema.describe('The rule change to try without saving it.'),
+  action: testedActionSchema.describe('The action to test against the current and proposed rules.'),
+});
+
 const testedCreditSchema = z.object({ rule: z.string(), version: z.int(), isDraft: z.boolean() });
 
 const testedRulingSchema = z.object({

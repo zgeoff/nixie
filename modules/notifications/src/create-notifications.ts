@@ -48,7 +48,7 @@ export function createNotifications(options: NotificationsOptions) {
   const sourceTypes = options.sources.flatMap((source) => source.wakesOn);
 
   const feature = kit.feature({
-    about: 'send a notice to a phone that has notices on.',
+    about: 'send a notice, read notification settings and change quiet hours.',
     operations: {
       'notifications.read': kit.operation(buildRead(options)),
       'notifications.turn-on': kit.operation(buildTurnOn(options)),

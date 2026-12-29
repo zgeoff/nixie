@@ -25,7 +25,7 @@ export function buildConnect(
   keys: Keys,
 ): Operation<RecordingsScope, z.output<typeof connectInput>, null> {
   return {
-    description: `Keeps your key for ${listener.name}, in place of an earlier one, so nixie can listen to recordings.`,
+    description: `Connects ${listener.name} to listen to recordings, replacing any earlier key. {{ owner.nameAtSentenceStart }} can approve it on a card. A key pasted in chat stays in that transcript.`,
     input: connectInput,
     output: z.null(),
     secret: { input: ['key'] },

@@ -216,6 +216,9 @@ export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<Ou
 export interface OutsideResult {
   readonly applied: Applied<unknown, unknown>;
 
+  // The value to keep when the immediate reply contains secret fields in a nested result.
+  readonly storedValue?: { readonly value: unknown };
+
   // The subjects the result derives from, such as the question and the action it answered.
   readonly sources: readonly SubjectRef[];
 
@@ -441,6 +444,11 @@ export interface Actions {
   // erased or unreadable.
   readonly readRaised: (ktx: KernelReadTx, eventID: string) => Promise<Description | null>;
   readonly readInput: (ktx: KernelReadTx, actionID: ActionID) => Promise<StoredInput>;
+  readonly dropHeldSecret: (
+    ktx: KernelWriteTx,
+    actionID: ActionID,
+    actorID: string,
+  ) => Promise<void>;
 
   // Runs the operation's check on an input the user edited; null when the call can go on.
   readonly checkEdited: (
@@ -542,8 +550,8 @@ export interface Questions {
   readonly readClosed: (ktx: KernelReadTx, actionID: ActionID) => Promise<ClosedQuestion | null>;
   readonly read: (
     ktx: KernelReadTx,
-    filter: QuestionsFilter & { readonly uses?: SubjectRef },
-  ) => Promise<readonly Question[]>;
+    filter: QuestionsFilter & { readonly uses?: SubjectRef; readonly includeSeen?: true },
+  ) => Promise<readonly (Question & { readonly seenAtMs?: number | null })[]>;
   readonly readOpen: (ktx: KernelReadTx, about: QuestionsAbout) => Promise<OpenQuestions>;
 
   // Gives each approval held while its work was held again, once nothing holds it. It gives no other

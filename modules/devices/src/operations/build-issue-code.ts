@@ -23,13 +23,10 @@ const output = z.discriminatedUnion('kind', [
 
 const refusal = z.object({ kind: z.literal('wrong-session') });
 
-// A signed-in browser asks for a code that enrols one more device. A retry on the same browser
-// answers a new code that replaces the first and keeps its expiry, so only the code the client last
-// saw works.
 export function buildIssueCode(kit: DeviceKit, kinds: SessionKinds) {
   return kit.operation({
     description:
-      'Issues a code that enrols one more device within 15 minutes. A retry with the same clientActionID replaces the code and keeps its expiry.',
+      'Issues a code that enrols one more device within 15 minutes. Ask {{ owner.name }} to approve the card. The code appears on that card and stays hidden from you.',
     input: deviceInputs.issueCode(kinds),
     output,
     refusal,
@@ -39,19 +36,23 @@ export function buildIssueCode(kit: DeviceKit, kinds: SessionKinds) {
     impact: () => CODE_IMPACT,
     describe: () => ({ sentence: 'Issue a code that signs in one more device', fields: [] }),
     apply: async (tx, input) => {
-      const sessionID = findCauseSession(tx.action.cause);
+      const sessionID = findCauseSession(tx.action.approvedBy ?? tx.action.cause);
 
       const session =
         sessionID === null ? undefined : await readSession(tx, 'session_id', sessionID);
 
-      if (session === undefined || kinds.findKind(session.session_kind) !== kinds.first) {
+      if (
+        sessionID !== null &&
+        (session === undefined || kinds.findKind(session.session_kind) !== kinds.first)
+      ) {
         return refuse({ kind: 'wrong-session' });
       }
 
-      // The session is part of the digest, so two browsers that send the same ID get two codes.
+      // Two browsers that send the same ID get separate codes. Without a browser, each action
+      // gets its own code.
       const actionDigest = digestAction(
         tx,
-        JSON.stringify([session.session_id, input.clientActionID]),
+        JSON.stringify([sessionID ?? tx.action.id, input.clientActionID]),
       );
 
       const sessionKind = input.sessionKind ?? kinds.first.name;
@@ -64,7 +65,7 @@ export function buildIssueCode(kit: DeviceKit, kinds: SessionKinds) {
               issuedBy: tx.action.actor.id,
               actionDigest,
               sessionKind,
-              issuedOn: session.session_id,
+              issuedOn: sessionID,
             })
           : await writeReplacedCode(tx, earlier, sessionKind);
 

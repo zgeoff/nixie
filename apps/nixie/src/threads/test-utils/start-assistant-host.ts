@@ -40,6 +40,11 @@ import { pickLastInput } from './pick-last-input.ts';
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 
+interface ProposalFilter {
+  readonly by?: 'me';
+  readonly tool?: string;
+}
+
 const ACTORS: Actors = {
   owner: USER,
   assistant: ASSISTANT,
@@ -110,12 +115,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   const build = () => {
     const held: { agent: AgentService | null } = { agent: null };
-
-    const filing = buildNixieFiles(ACTORS, storage, (bytes) => bytes, {
-      isListening: () => Promise.resolve(false),
-      pickSharedThread: (wired, threadID): Promise<string | null> =>
-        tasks.pickTaskThreadID(wired, threadID),
-    });
+    const filing = buildNixieFiles(storage, (bytes) => bytes);
 
     const chat = createConversation({
       renderSystem: () => Promise.resolve('You help your human.'),
@@ -169,7 +169,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const tasks = createTasks({
       threadID: 'conversation',
-      toToolName: (operation) => operation.replace('.', '_'),
       listTriggers: () =>
         [...TRIGGERS, 'conversation.quiet'].map((name) => ({ name, description: `${name} comes` })),
       settingTools: TASK_SETTING_TOOLS,
@@ -389,6 +388,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     clock,
     act,
     attempt,
+    listProposals: async (filter: ProposalFilter, cause: readonly SubjectRef[]) => {
+      const reader = testHost.host.capability(ASSISTANT, ['kernel.questions'], { cause });
+
+      const listed = await reader.act('kernel.questions', filter);
+
+      invariant(listed.kind === 'done', 'the assistant read the waiting proposals');
+
+      return listed.value;
+    },
     settle: () => waitForQuiet(),
 
     // Takes in a letter from each sender as a source of outside news would, in one look, now.

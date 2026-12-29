@@ -8,7 +8,11 @@ import type { CodeScope } from '../types.ts';
 // The IDs are plain, because a page asks about a file that a forget may have just taken, and an input
 // marked as a file refuses the whole call over one that is gone.
 const readSentInput = z.strictObject({
-  fileIDs: z.array(field.id(FILE_SUBJECT_TYPE)).min(1).max(100),
+  fileIDs: z
+    .array(field.id(FILE_SUBJECT_TYPE))
+    .min(1)
+    .max(100)
+    .describe('The IDs of files to check.'),
 });
 
 const readSentOutput = z.object({ sent: z.array(field.id(FILE_SUBJECT_TYPE)) });

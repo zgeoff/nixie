@@ -1,8 +1,6 @@
 import { RECORDING_LIMITS } from './constants.ts';
 
-// The recording under a type that nixie takes, because nixie refuses any other before it reads the
-// bytes. The type only gets the bytes read: nixie works out the real one from them. A file of
-// another type, or one that holds a video, stays as it is, so nixie still refuses it.
+// Gives a recording its standard media type so its length can be read. Other files keep their type.
 export async function readSupportedRecording(file: File): Promise<File> {
   if (RECORDING_LIMITS.types.has(file.type)) {
     return file;
@@ -64,7 +62,7 @@ const theoraTag = Uint8Array.of(0x80, ...new TextEncoder().encode('theora'));
 
 // Whether an MP4 has a track of moving pictures, or an Ogg file has a Theora stream. Each MP4
 // track's handler box gives its kind 12 bytes after the start of the box's own tag. A Theora stream
-// opens with its own tag, and nixie refuses an Ogg file of any other kind of video from its bytes.
+// opens with its own tag.
 function hasVideo(bytes: Uint8Array): boolean {
   return (
     collectTagStarts(bytes, handlerTag).some((start) => hasTag(bytes, start + 12, videoTag)) ||

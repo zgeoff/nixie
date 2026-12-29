@@ -52,7 +52,7 @@ async function setupTest() {
   const stub = buildStubNixie({});
 
   stub.updateAskedTap(asked);
-  stub.updateValue('vault.read-lock', { lock: view });
+  stub.updateValue('vault.read-lock', { lock: view, isSetUp: true, locked: view.locked });
 
   // What the sheet of the passkey that allows it ends with, then the sheets that make the new one.
   const allowing: { end: PromptEnd } = {
@@ -147,6 +147,8 @@ test('it reads the locks once the first prompt opened them, so a page that loade
   const ctx = await setupTest();
 
   ctx.stub.updateValue('vault.read-lock', {
+    isSetUp: true,
+    locked: 2,
     lock: { ...ctx.view, publicKeyDigest: 'digest-of-now' },
   });
 
@@ -205,7 +207,7 @@ test('it adds a passkey without a copy when no locks are set up', async () => {
   const ctx = await setupTest();
 
   ctx.stub.updateAskedTap({ ...ctx.asked, tapKey: undefined });
-  ctx.stub.updateValue('vault.read-lock', { lock: null });
+  ctx.stub.updateValue('vault.read-lock', { lock: null, isSetUp: false, locked: 0 });
 
   ctx.making.push({
     kind: 'answered',

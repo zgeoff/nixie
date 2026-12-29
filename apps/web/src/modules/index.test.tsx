@@ -367,9 +367,7 @@ test('it keeps the program off the card that asks to run code until you open it,
   }).toStrictEqual({ readsBefore: [], reads: { actionID: 'action-9' } });
 });
 
-test('it offers to attach a recording in the open conversation once you save a key, and takes the offer back with the key', async () => {
-  const streams = buildLiveStreams();
-
+test('it offers to attach a recording in the open conversation before you save a listener key', async () => {
   const read = {
     isConnected: false,
     listener: 'Orchard Ear',
@@ -396,36 +394,14 @@ test('it offers to attach a recording in the open conversation once you save a k
       </UnsentProvider>
     </LiveProvider>,
     {
-      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      nixie: stub.nixie,
       modules: [conversationModule, recordingsModule],
     },
   );
 
-  await rendered.findByLabelText('Photos');
-
-  const offerBefore = rendered.queryByLabelText('Recording');
-
-  stub.updateValue('recordings.read', { ...read, isConnected: true });
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'recordings.connected' }),
-  });
-
   const offer = await rendered.findByLabelText('Recording');
 
-  stub.updateValue('recordings.read', read);
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'recordings.disconnected' }),
-  });
-
-  await waitFor(() => {
-    expect(offer).not.toBeInTheDocument();
-  });
-
-  expect(offerBefore).toBeNull();
+  expect(offer).toBeInTheDocument();
 });
 
 test('it refreshes the task label and send mark independently on a listed file', async () => {

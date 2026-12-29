@@ -1,5 +1,4 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { FILES_SERVICE } from '../constants.ts';
 import type { DamagedFile, FileInfo, FilesScope } from '../types.ts';
 import { findSavedPayload } from './find-saved-payload.ts';
 
@@ -7,9 +6,6 @@ export interface SavedFile {
   readonly kind: 'saved';
   readonly info: FileInfo;
   readonly key: Uint8Array;
-
-  // Uploaded by a client, so a picture is one that nixie encoded itself.
-  readonly isUpload: boolean;
 }
 
 export interface DamagedRecord extends DamagedFile {
@@ -20,6 +16,7 @@ export interface DamagedRecord extends DamagedFile {
 export async function readSavedFile(
   tx: ReadTx<FilesScope>,
   fileID: string,
+  feature?: string,
 ): Promise<SavedFile | DamagedRecord | null> {
   const row = await tx.db
     .selectFrom('files_files')
@@ -28,7 +25,11 @@ export async function readSavedFile(
     .where('state', '=', 'saved')
     .executeTakeFirst();
 
-  if (row?.event_id === undefined || row.event_id === null) {
+  if (
+    row?.event_id === undefined ||
+    row.event_id === null ||
+    (feature !== undefined && row.feature !== feature)
+  ) {
     return null;
   }
 
@@ -57,6 +58,5 @@ export async function readSavedFile(
       durationMs: found.payload.durationMs,
     },
     key: Uint8Array.fromBase64(found.payload.key),
-    isUpload: row.feature === FILES_SERVICE,
   };
 }

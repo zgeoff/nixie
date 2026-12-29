@@ -174,7 +174,7 @@ export function createGoogle(options: GoogleOptions) {
   };
 
   const feature = kit.feature({
-    about: 'work in the Gmail, Google Calendar and Google Drive of {{ owner.name }}.',
+    about: 'manage Google accounts and work in Gmail, Calendar and Drive.',
     operations: {
       'google.read-setup': kit.operation(buildReadSetup(options)),
       'google.set-client': kit.operation(buildSetClient(clients, signIns)),

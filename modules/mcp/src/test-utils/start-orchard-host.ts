@@ -60,9 +60,7 @@ export async function startOrchardHost(options: OrchardOptions) {
 
     const filesService = files.create({
       storage,
-      userID: 'owner',
       threadType: THREAD_SUBJECT_TYPE,
-      opensUploads: () => false,
       scrubBytes: (bytes) => bytes,
       uploads: [],
     });

@@ -13,7 +13,7 @@ const readOutput = z.object({
   // What a browser registers with, or null until nixie has made its keys.
   publicKey: z.string().nullable(),
 
-  // Whether the browser that asks is on.
+  // Whether notifications are on for the browser that asks. False without a browser.
   isOn: z.boolean(),
   quietHours: notificationsValuesSchema.shape.quietHours,
 });
@@ -22,7 +22,8 @@ export function buildRead(
   options: Pick<NotificationsOptions, 'pickSessionID'>,
 ): Operation<NotificationsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
   return {
-    description: 'Reads whether this browser gets notifications, and your quiet hours.',
+    description:
+      'Reads quiet hours for {{ owner.name }} and whether notifications are on for the browser session making the request. Use it to check when a notice may arrive. Without a browser session, isOn is false.',
     input: readInput,
     output: readOutput,
     impact: () => ({

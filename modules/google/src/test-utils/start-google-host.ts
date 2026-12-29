@@ -134,8 +134,16 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       },
     });
 
+    const filing = files.create({
+      storage: outside.storage,
+      threadType: 'threads.thread',
+      scrubBytes: (bytes) => bytes,
+      uploads: [{ types: ['text/csv'], maxBytes: 30 * 1024 * 1024 }],
+    });
+
     const parts = {
       service,
+      filing,
       feature: createGoogle(options),
       bench: buildBench({ runStep }),
       chores: buildChores({ workOn: () => 'over' }),
@@ -148,14 +156,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
         service,
         timers.create(),
         buildSubjectsService('desk', ['session']),
-        files.create({
-          storage: outside.storage,
-          userID: YOU.id,
-          threadType: 'threads.thread',
-          opensUploads: () => true,
-          scrubBytes: (bytes) => bytes,
-          uploads: [{ types: ['text/csv'], maxBytes: 30 * 1024 * 1024 }],
-        }),
+        filing,
         sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),
         threads.create({
           actorID: ASSISTANT.id,
@@ -332,6 +333,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     act,
     actOverTime,
     actInBrowser,
+    readOpenedFile: (fileID: string) => now.parts.filing.web.readOpened(fileID),
 
     // Acts for the thread home, which then hears of what it waits for.
     actInHome: (operation: string, input: object = {}) =>

@@ -190,16 +190,8 @@ export async function runStep(
       actor: capability.actor,
       cause: capability.cause,
       onlyUses: capability.onlyUses,
-      listOffered: async (wired) => {
-        const offered = await capability.listOffered(wired);
-
-        return offered.filter((listing) => listing.keepsResult);
-      },
-      findListing: (name) => {
-        const found = capability.findListing(name);
-
-        return found?.keepsResult === true ? found : null;
-      },
+      listOffered: capability.listOffered,
+      findListing: capability.findListing,
     },
     unread: () =>
       ctx.read(async (tx) => {
@@ -216,12 +208,6 @@ export async function runStep(
 
       if (stopped.aborted || now?.state !== 'open' || now.epoch !== thread.epoch) {
         throw new StepOverError(threadID);
-      }
-
-      // A step may run again, and a repeat could only say that the result is gone, so a thread
-      // reaches no such operation, and its list leaves them out.
-      if (!capability.isResultKept(operation)) {
-        return { kind: 'unreachable', operation };
       }
 
       const once = `${threadID}/${key}`;

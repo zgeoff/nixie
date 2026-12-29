@@ -60,7 +60,6 @@ async function setupTest() {
 
   const filing = files.create({
     storage: createOutsideStorage().storage,
-    userID: 'user',
     threadType: 'threads.thread',
     scrubBytes: (bytes) => bytes,
     uploads: [],

@@ -55,7 +55,7 @@ export interface FileAsker {
 export interface SaveOptions {
   readonly madeWith?: SubjectRef | undefined;
 
-  // Every thread may open it, such as a picture of a library. A worker still reads it with readOwn.
+  // Keeps the existing shared marker on a save.
   readonly isShared?: true;
 
   // Left out of files.list, for a working part of something else.
@@ -65,7 +65,7 @@ export interface SaveOptions {
 export type FileRead =
   | { readonly kind: 'read'; readonly file: FileInfo; readonly bytes: Uint8Array<ArrayBuffer> }
 
-  // unknown, forgotten, or not the asker's to open: the three read alike, so an ID tells nothing
+  // unknown, forgotten, unattached, or saved by another feature when using readOwn
   | { readonly kind: 'missing' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
@@ -80,15 +80,15 @@ export interface FileAskerTx extends FileAsker {
 
 // What a feature does with files.
 export interface Files {
-  // Outside a transaction, as in prepare or a send's attempt. The thread that asked may open the
-  // file once it is saved. A worker, which nobody asked, leaves asker out.
+  // Outside a transaction, as in prepare or a send's attempt. Pass the asker to record which thread
+  // made the file. A worker, which nobody asked, leaves asker out.
   readonly stage: (file: NewFile, asker?: FileAsker) => Promise<StagedFile>;
 
   // Makes it a file, with everything else the transaction writes.
   readonly save: (wired: WiredTx, staged: StagedFile, options: SaveOptions) => Promise<FileInfo>;
 
-  // A file's facts, such as its size, without its bytes, or null when the asker may not open it. Pass
-  // the context of a prepare or an attempt, or the transaction of a check, an impact or an apply.
+  // The facts of a saved file, such as its size. Pass the context of a prepare or an attempt, or the
+  // transaction of a check, an impact or an apply.
   readonly readInfo: <S extends Scope>(
     from: FileReader<S> | FileAskerTx,
     fileID: string,
@@ -148,15 +148,15 @@ export interface GiveRequest extends Omit<GivenFiles, 'fileIDs' | 'maybeFileIDs'
 // was written, so the caller delivers nothing of the message.
 export type GiveFiles = (wired: WiredTx, request: GiveRequest) => Promise<GiveRefusal | null>;
 
-// What a client may upload: each media type by name, and how big.
+// What a client may upload. Put the rule for any type after the rules for named types.
 export interface UploadRule {
-  readonly types: readonly string[];
+  readonly types: readonly string[] | '*';
 
   // Whether nixie takes these types now, read each time room is made for an upload. Always, when left
   // out.
   readonly isOn?: WiredReadPort<[], boolean>;
 
-  // as the bytes arrive, before a picture is shrunk
+  // as the bytes arrive
   readonly maxBytes: number;
 
   // How many of these types one message takes from whoever sends it. No limit when left out.
@@ -174,11 +174,8 @@ export type UploadRefusal =
   // not as long as the upload said, or not of the type it said
   | { readonly kind: 'not-what-it-said' }
 
-  // a picture that doesn't decode, or a recording that no reader of audio reads
+  // a picture that doesn't decode
   | { readonly kind: 'unreadable' }
-
-  // a picture still past the limit once it is shrunk
-  | { readonly kind: 'too-big'; readonly maxBytes: number }
   | { readonly kind: 'too-long'; readonly maxDurationMs: number };
 
 type UploadWrite = { readonly kind: 'stored' } | UploadRefusal;
@@ -195,8 +192,8 @@ export interface FilesWeb {
   // The two operations, by name.
   readonly operations: { readonly upload: string; readonly open: string };
 
-  // Takes the bytes of an upload the operation made room for. A picture is stored shrunk, and a
-  // recording with the type and the length read from its bytes.
+  // Takes the bytes of an upload the operation made room for. The original bytes are stored,
+  // and a recording takes the type and length read from its bytes when possible.
   readonly writeUpload: (fileID: string, upload: UploadedFile) => Promise<UploadWrite>;
 
   // The bytes of a file whose open operation answered done.
@@ -239,7 +236,7 @@ export interface ListedFile {
   // the feature that saved it, which is files for an upload
   readonly feature: string;
 
-  // the thread that made it, or else the first that it was opened to
+  // the originating thread, or the first thread given access under older releases
   readonly threadID: string | null;
 
   // what the file was made with, which for an upload is the message that brought it

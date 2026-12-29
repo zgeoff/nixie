@@ -6,16 +6,25 @@ import { readFilePage } from '../state/read-file-page.ts';
 import type { FilesScope } from '../types.ts';
 
 const listInput = z.object({
-  kind: z.enum(['image', 'other']).optional(),
-  feature: z.string().optional(),
-
-  // one file alone, such as to ask what it was made with
-  file: field.id(FILE_SUBJECT_TYPE).optional(),
-
-  limit: z.int().min(1).max(100),
-
-  // the next of the page before
-  after: z.int().optional(),
+  kind: z
+    .enum(['image', 'other'])
+    .optional()
+    .describe('Choose image for pictures you can view, or other for the rest. Omit to list both.'),
+  feature: z
+    .string()
+    .optional()
+    .describe(
+      'The feature that saved the files, such as code. Omit to list files from any feature.',
+    ),
+  file: field
+    .id(FILE_SUBJECT_TYPE)
+    .optional()
+    .describe('A file ID such as fle_3k9a. Use it to check one file or omit it to list files.'),
+  limit: z.int().min(1).max(100).describe('How many files to return, from 1 to 100.'),
+  after: z
+    .int()
+    .optional()
+    .describe('The next value from the previous page. Omit for the first page.'),
 });
 
 const listedFile = z.object({
@@ -34,7 +43,6 @@ const listOutput = z.object({ files: z.array(listedFile), next: z.int().nullable
 
 type ListOperation = Operation<FilesScope, z.infer<typeof listInput>, z.infer<typeof listOutput>>;
 
-// Lists what every thread and feature saved, so a distribution offers it to the user alone.
 export function buildListFiles(): ListOperation {
   return {
     description:

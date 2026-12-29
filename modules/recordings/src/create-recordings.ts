@@ -39,7 +39,7 @@ export function createRecordings(options: RecordingsOptions) {
   const keys = kit.uses.keys;
 
   const feature = kit.feature({
-    about: 'ask what a recording says or how it sounds.',
+    about: 'ask about a recording and manage the service that listens to it.',
     operations: {
       'recordings.ask': kit.operation(
         buildAsk({
