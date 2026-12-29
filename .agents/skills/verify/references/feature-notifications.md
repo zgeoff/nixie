@@ -1,8 +1,8 @@
 # notifications
 
-nixie sends each browser with notices on the words of what waits, one line each. It holds them while
-the user looks at nixie and through quiet hours. A due reminder sends its name, and the model can
-send a message of its own. The page is `/notices`.
+nixie sends each browser with notices on a single notice with one question per waiting card. Alerts
+wait while the user has nixie on screen. The model can send a separate message, and nixie sends the
+name of each reminder when it comes due. The page is `/notices`.
 
 ## Sub-features
 
@@ -11,11 +11,11 @@ send a message of its own. The page is `/notices`.
   opens `/approvals`. Can't be driven: the test build's browser shows no notification, so nobody can
   tap one.
 - silent change: after an answer, a push that replaces the text and makes no sound.
-- message: `notifications_send` pushes its words at once, with no card. An urgent one passes quiet
-  hours.
-- reminder: a due reminder pushes its name at once, as the [reminders map](feature-reminders.md)
-  says.
-- quiet hours: an alert, a reminder's name or a message that isn't urgent waits until they end.
+- message: on a fresh install, `notifications_send` sends a message without raising a card. An
+  urgent message goes through during quiet hours.
+- reminder: when a reminder comes due, nixie sends its name. See the
+  [reminders map](feature-reminders.md).
+- quiet hours: reminders, ordinary messages and non-urgent alerts wait until quiet hours end.
 - blocked and unsupported browsers: the page says what to do. Can't be driven: the test build's
   browser always gives its permission.
 
@@ -48,11 +48,11 @@ has no push.
 To check quiet hours, fill in "From" and "Until" with hours that include now, press "Save", and
 raise another card. Its push comes once you press "Clear" and move the clock again.
 
-To see a silent change, open the card in `/approvals` with the button that holds its question, press
-"Reject" twice, and move the clock. The first press shows the note field.
+To check a silent change, open `/approvals` and press the button with the card's question. Press
+"Reject" once to show the note field and again to reject the card. Then move the clock.
 
-To send a message, queue the call, then send any message in the conversation. Its push comes without
-moving the clock:
+To send a message, queue this call, then send any message in the conversation. Expect the push
+without moving the clock.
 
 ```wringer
 bun verify action script-reply --tool-calls '{"calls":[{"name":"notifications_send","input":{"text":"The greenhouse is open."}}]}' --text 'I sent it to your phone.'

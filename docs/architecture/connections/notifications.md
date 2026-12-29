@@ -1,8 +1,9 @@
 # When the browser alerts the user
 
-Two questions can arrive while the user is away and one can expire before the phone lights up. nixie
-reads what still needs attention as it sends the notice, so the notice shows the question of each
-card that waits then. The assistant can send words of its own, and a due reminder sends its name.
+Two questions can arrive while the user is away, and one can expire before the phone lights up. Just
+before sending a notice, nixie checks which cards still need an answer and includes each card's
+question. The assistant can send a separate message. When a reminder comes due, nixie sends its
+name.
 
 ```mermaid
 flowchart LR
@@ -22,30 +23,37 @@ when to ring. The user can [turn on notices](../../guides/notices.md) in several
 
 ## What the lock screen shows
 
-A push is encrypted for one browser, so the push service never reads the words. The phone shows
-them, also while it is locked, unless the phone hides them.
+nixie encrypts each push for one browser, so the push service cannot read the text. The phone
+displays the text even when locked, unless its settings hide notification previews.
 
-The cards that wait share one notice, with a line for each, and a new one replaces it. Each message
-has a notice of its own, so a change in what waits never removes it.
+Waiting cards share one notice, with one question per line. Each update replaces that notice. Each
+message has its own notice, so updating the cards leaves messages in place.
 
-The server remembers which items a notice covered. A notice of two cards can replace another notice
-of two and still warrant an alert if a new question replaced one the user answered. Conversely, when
-the user answers one of two questions, a silent update can correct the notice without asking for
-attention again.
+The server remembers which cards the previous notice covered. If a new question replaces one the
+user answered, nixie can alert the user even though the number of questions stays the same. If the
+user answers one of two questions and no new question arrives, nixie can remove the answered
+question silently.
 
-An unanswered question can expire without anyone touching a device. The server can schedule a fresh
-notice for that deadline and checks again just before recording it. After a restart it still knows
-which items the previous notice covered, even if it has to restart the short wait that groups new
-arrivals.
+An unanswered question can expire without anyone touching a device. The server can schedule an
+update for the expiry time and checks which cards still need an answer just before recording the
+notice. After a restart, the server still knows which cards the previous notice covered, even if it
+has to restart the short wait that groups new arrivals.
 
 ## When a notice waits
 
-A live call holds back the notice of what waits. A recently visible page holds back its alerts and
-its first notice, but a silent correction to a previous one can still go through. Urgency can break
-through quiet hours. It doesn't cancel the wait for a live call to end.
+During a call, nixie holds all updates to the notice for waiting cards. While the user has nixie on
+screen or has just left it, nixie holds the first notice and any further alerts. It can still update
+an existing notice silently. An urgent card can trigger an alert during quiet hours, but the alert
+still waits for a live call to end.
 
-Only quiet hours hold a message or a reminder, and they don't hold one that the assistant marks
-urgent.
+The user gets messages and reminders even during calls or with a page open. Quiet hours delay
+reminders and ordinary messages. The assistant can mark a message urgent to send it straight away.
 
-The server checks each browser separately. A ring carries a link back to nixie and can arrive while
-a page is open. A push service accepting the notice doesn't mean the user answered.
+If a browser's push service says it's busy and took nothing, nixie can try again. For each browser,
+nixie remembers how many of the three tries remain, even across a restart. Waiting for quiet hours
+to end uses no attempt for a message or reminder. If the service might already have taken the
+notice, nixie stops so the user doesn't get it twice.
+
+The server checks each browser separately. nixie tries only once to notify a browser of an incoming
+call. A ring carries a link back to nixie and can arrive while a page is open. A push service
+accepting the notice doesn't mean the user answered.

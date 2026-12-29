@@ -1643,7 +1643,9 @@ test('it holds the next try of a message until quiet hours end, after two busy a
   const ctx = await setupTest({ startMs: Date.parse('2031-03-05T21:58:00Z') });
 
   const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser(OTHER_PUSH_ORIGIN);
 
+  await ctx.turnOn('desk', desk);
   await ctx.turnOn('phone', phone);
 
   await ctx.actAs('phone', 'notifications.change-settings', {
@@ -1664,80 +1666,55 @@ test('it holds the next try of a message until quiet hours end, after two busy a
 
   const during = ctx.listReceived(phone).length;
 
+  await ctx.restart();
   await ctx.skip(9 * HOUR_MS);
   await ctx.pass(1);
 
   // The first two are the tries that the busy service turned away.
-  expect([during, ctx.listReceived(phone).length]).toStrictEqual([2, 3]);
+  expect([during, ctx.listReceived(phone).length, ctx.listReceived(desk).length]).toStrictEqual([
+    2, 3, 1,
+  ]);
 });
 
-test('it sends nothing of a message whose notice you forgot, and erases its words', async () => {
-  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+test.each([
+  { urgent: false, status: 429, tries: 3 },
+  { urgent: true, status: 429, tries: 3 },
+  { urgent: false, status: 503, tries: 1 },
+])('it makes $tries message requests after HTTP $status with urgent=$urgent', async (example) => {
+  const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
 
   await ctx.turnOn('phone', phone);
 
-  await ctx.actAs('phone', 'notifications.change-settings', {
-    quietHours: { from: '22:00', until: '07:00' },
+  ctx.answers.set(PUSH_ORIGIN, () => new Response(null, { status: example.status }));
+
+  await ctx.actAs(null, 'notifications.send', {
+    text: 'Cover the seedlings',
+    urgent: example.urgent,
   });
 
+  await ctx.pass(240);
+  await ctx.skip(HOUR_MS);
+
+  expect(ctx.listReceived(phone)).toHaveLength(example.tries);
+});
+
+test('it keeps the notice history for cards and sealed messages', async () => {
+  const ctx = await setupTest();
+
+  await ctx.turnOn('phone', ctx.createBrowser());
   await ctx.actAs(null, 'notifications.send', { text: 'Prune the quince' });
 
   const log = await ctx.readOpenedLog();
 
-  const asked = log.find((event) => event.envelope.kind === 'notifications.message-asked');
+  for (const kind of ['notifications.decided', 'notifications.message-asked']) {
+    const event = log.find((entry) => entry.envelope.kind === kind);
 
-  invariant(asked, 'the message was asked for');
+    invariant(event, 'the browser got a notice');
 
-  const subject = asked.envelope.subject;
+    const forgot = await ctx.actAs(null, 'kernel.forget', { subject: event.envelope.subject });
 
-  const forgot = await ctx.actAs(null, 'kernel.forget', { subject });
-
-  await ctx.skip(9 * HOUR_MS);
-  await ctx.pass(1);
-
-  const kept = await ctx.readOpenedLog();
-
-  const texts = kept
-    .filter((event) => event.envelope.subject.id === subject.id)
-    .flatMap((event) => event.texts);
-
-  const pushes = await ctx.readPushes();
-
-  expect([
-    forgot,
-    ctx.listReceived(phone).length,
-    texts.join('\n').includes('Prune the quince'),
-    pushes,
-  ]).toMatchObject([{ kind: 'done' }, 0, false, [{ state: 'nothing' }]]);
-});
-
-test('it still alerts for a card after you forget the last notice', async () => {
-  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
-
-  const phone = ctx.createBrowser();
-
-  await ctx.actAs('phone', 'notifications.change-settings', {
-    quietHours: { from: '22:00', until: '07:00' },
-  });
-
-  await ctx.turnOn('phone', phone);
-  await ctx.pass(1);
-
-  const log = await ctx.readOpenedLog();
-
-  const decided = log.find((event) => event.envelope.kind === 'notifications.decided');
-
-  invariant(decided, 'the first browser that is on brings a notice');
-
-  await ctx.actAs(null, 'kernel.forget', { subject: decided.envelope.subject });
-
-  // The alert waits for the end of quiet hours, which the forgotten notice records.
-  await ctx.addBed({ id: 'roses' });
-  await ctx.pass(60);
-  await ctx.skip(9 * HOUR_MS);
-  await ctx.pass(1);
-
-  expect(ctx.listReceived(phone)).toMatchObject([{ text: 'roses' }]);
+    expect(forgot).toMatchObject({ kind: 'refused', refusal: { code: 'never-forgotten' } });
+  }
 });

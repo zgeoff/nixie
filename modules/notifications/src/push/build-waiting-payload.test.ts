@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildCountPayload } from './build-count-payload.ts';
+import { buildWaitingPayload } from './build-waiting-payload.ts';
 
 test.each([
   { texts: [], text: 'Nothing waits for you now.' },
@@ -9,7 +9,7 @@ test.each([
     text: "Send the seed order\nYour sign-up at seeds.example isn't finished.",
   },
 ])('it says "$text" for what waits', (row) => {
-  const payload = buildCountPayload({
+  const payload = buildWaitingPayload({
     texts: row.texts,
     isLoud: false,
     origin: 'https://nixie.example.org',
@@ -20,7 +20,8 @@ test.each([
 
 test('it links the approvals, also when nothing waits', () => {
   const links = [[], ['Send the seed order']].map(
-    (texts) => buildCountPayload({ texts, isLoud: true, origin: 'https://nixie.example.org' }).link,
+    (texts) =>
+      buildWaitingPayload({ texts, isLoud: true, origin: 'https://nixie.example.org' }).link,
   );
 
   expect(links).toStrictEqual([

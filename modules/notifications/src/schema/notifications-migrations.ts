@@ -81,6 +81,9 @@ async function createTables(db: Kysely<unknown>): Promise<void> {
 // SQLite can't change a check, so the table is made again with the kind of a message, whose words
 // stay sealed in the event that its row names.
 async function addMessageNotices(db: Kysely<unknown>): Promise<void> {
+  await db.schema.alterTable('notifications_pushes').addColumn('resume_id', 'text').execute();
+  await db.schema.alterTable('notifications_pushes').addColumn('tries_left', 'integer').execute();
+
   await db.schema
     .createTable('notifications_notices_next')
     .addColumn('notice_id', 'text', (column) => column.primaryKey())

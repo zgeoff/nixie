@@ -37,7 +37,7 @@ export function createNotifications(options: NotificationsOptions) {
       settings: { shortIDPrefix: 'nst', forget: 'plain' },
       keys: { shortIDPrefix: 'nky', forget: 'never' },
       browser: { shortIDPrefix: 'nbr', forget: 'never' },
-      notice: { shortIDPrefix: 'ntc', forget: 'plain' },
+      notice: { shortIDPrefix: 'ntc', forget: 'never' },
     },
     migrations: NOTIFICATIONS_MIGRATIONS,
     uses: { pushKeys: secrets.use({ type: 'push-key' }) },

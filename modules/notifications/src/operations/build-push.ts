@@ -1,8 +1,9 @@
-import { SendRefusedError, field, refuse } from '@heynixie/kernel';
+import { field, refuse } from '@heynixie/kernel';
 import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { writeBrowserOff } from '../browsers/write-browser-off.ts';
+import { NOTICE_SUBJECT_TYPE } from '../constants.ts';
 import { postWebPush } from '../push/post-web-push.ts';
 import { readNextPush } from '../push/read-next-push.ts';
 import { writePushEnd } from '../push/write-push-end.ts';
@@ -22,6 +23,7 @@ const pushRefusal = z.object({ code: z.literal('off') });
 const pushIntent = z.object({
   noticeID: z.string(),
   browserID: z.string(),
+  triesLeft: z.int().positive().optional(),
   kind: z.enum(['count', 'ring', 'message']),
 
   // When a ring ends, or null for a count or a message.
@@ -29,10 +31,12 @@ const pushIntent = z.object({
 });
 
 type Sent =
+  | { readonly kind: 'quiet'; readonly triesLeft: number }
   | { readonly kind: 'sent'; readonly toldCount: number | null }
   | { readonly kind: 'gone'; readonly registrations: number }
   | { readonly kind: 'off' | 'nothing' | 'held' };
 
+const MESSAGE_TRIES = 3;
 const TIME_LIMIT_MS = 15_000;
 
 export function buildPush(kit: NotificationsKit, options: NotificationsOptions) {
@@ -76,13 +80,7 @@ export function buildPush(kit: NotificationsKit, options: NotificationsOptions) 
       // A push that may have arrived never buzzes twice.
       retry: { kind: 'never' },
 
-      // A message has one more, because waiting out quiet hours spends one.
-      tries: (intent) =>
-        match(intent.kind)
-          .with('ring', () => 1)
-          .with('count', () => 3)
-          .with('message', () => 4)
-          .exhaustive(),
+      tries: (intent) => (intent.kind === 'ring' ? 1 : (intent.triesLeft ?? MESSAGE_TRIES)),
       whenUnknown: 'fail',
       runsWhileHeld: true,
       timeLimitMs: TIME_LIMIT_MS,
@@ -90,13 +88,11 @@ export function buildPush(kit: NotificationsKit, options: NotificationsOptions) 
       attempt: async (intent, context): Promise<Sent> => {
         const next = await context.read((tx) => readNextPush(tx, options, intent));
 
-        // Only a refusal tries again later. Ending the push here would lose the message.
+        // The earlier attempts were definite refusals. This one hasn't contacted the service.
         if (next.kind === 'quiet') {
-          throw new SendRefusedError('quiet hours hold it', {
-            changed: 'nothing',
-            canClear: true,
-            retryAfterMs: next.waitMs,
-          });
+          const tries = intent.triesLeft ?? MESSAGE_TRIES;
+
+          return { kind: 'quiet', triesLeft: tries - context.attempt + 1 };
         }
 
         if (next.kind !== 'push') {
@@ -127,9 +123,24 @@ async function readIntent(
   const browser = await readBrowser(tx, 'browser_id', input.browserID);
   const notice = await readNotice(tx, input.noticeID);
 
-  return browser === null || notice === null
-    ? null
-    : { ...input, kind: notice.kind, endsAtMs: notice.ends_at_ms };
+  if (browser === null || notice === null) {
+    return null;
+  }
+
+  const intent = { ...input, kind: notice.kind, endsAtMs: notice.ends_at_ms };
+
+  if (notice.kind !== 'message') {
+    return intent;
+  }
+
+  const push = await tx.db
+    .selectFrom('notifications_pushes')
+    .select('tries_left')
+    .where('notice_id', '=', input.noticeID)
+    .where('browser_id', '=', input.browserID)
+    .executeTakeFirst();
+
+  return { ...intent, triesLeft: push?.tries_left ?? MESSAGE_TRIES };
 }
 
 async function readPushOrigin(
@@ -155,6 +166,17 @@ async function writeOutcome(
   intent: PushIntent,
   outcome: PushOutcome,
 ): Promise<void> {
+  // Leave this browser's push pending. The worker resumes it with the event ID as its new key.
+  if (outcome.kind === 'done' && outcome.sent?.kind === 'quiet') {
+    await tx.append({
+      kind: 'notifications.message-deferred',
+      subject: { type: NOTICE_SUBJECT_TYPE, id: intent.noticeID },
+      clear: { browserID: intent.browserID, triesLeft: outcome.sent.triesLeft },
+    });
+
+    return;
+  }
+
   const notice = await readNotice(tx, intent.noticeID);
 
   const noticeCount = notice?.kind === 'count' ? notice.count : null;
@@ -185,7 +207,10 @@ function toPushEnd(
       .with({ kind: 'done' }, (done) =>
         done.sent?.kind === 'sent'
           ? { outcome: 'sent', toldCount: done.sent.toldCount }
-          : { outcome: done.sent?.kind ?? 'failed', toldCount: null },
+          : {
+              outcome: done.sent?.kind === 'quiet' ? 'held' : (done.sent?.kind ?? 'failed'),
+              toldCount: null,
+            },
       )
 
       // One that may have arrived counts as told, so the next change replaces what your phone may show.

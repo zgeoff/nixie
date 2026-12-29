@@ -178,6 +178,8 @@ export interface PushRow {
   browser_id: string;
   notice_seq: number;
   state: PushState;
+  resume_id: string | null;
+  tries_left: number | null;
 }
 
 export type NotificationsTables = SettingsTables<'notifications', 'settings'> & {

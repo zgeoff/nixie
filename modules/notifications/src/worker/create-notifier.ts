@@ -112,7 +112,7 @@ async function runAskedPushes(
       { once: buildPushKey(push) },
     );
 
-    if (!isUnderWay(result)) {
+    if (!hasSend(result)) {
       await context.write((tx) =>
         writePushEnd(tx, options, {
           noticeID: push.notice_id,
@@ -128,17 +128,15 @@ async function runAskedPushes(
 }
 
 function buildPushKey(push: PushRow): string {
-  return `${push.notice_id} ${push.browser_id}`;
+  return push.resume_id ?? `${push.notice_id} ${push.browser_id}`;
 }
 
-// Whether the push has still to go or to end. A send records its own end, and one that nixie's stop
-// cut short goes at the next start.
-function isUnderWay(result: ActionResult): boolean {
+// A send records its own outcome, including a wait for quiet hours to end.
+function hasSend(result: ActionResult): boolean {
   return match(result.kind)
-    .with('sending', 'asked', 'stopped', 'unreachable', () => true)
+    .with('sent', 'sending', 'asked', 'stopped', 'unreachable', () => true)
     .with(
       'done',
-      'sent',
       'refused',
       'denied',
       'rejected',

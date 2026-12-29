@@ -1,10 +1,9 @@
 # Get notices on your phone and computer
 
-When no window shows nixie, a notice shows the question of each card that waits for you. You also
-get a notice with the name of a reminder that comes due, and one when the assistant has something
-worth telling you, even while a window shows. An ordinary reply sends none. When the assistant rings
-you, a notice says that nixie is calling. A locked phone shows these words too, unless you set the
-phone to hide them.
+When you leave nixie, you get one notice with a question for each card that needs your answer. Even
+while you have nixie open, you can get a reminder by name, a message from the assistant or a notice
+that nixie is calling. Ordinary replies in the conversation don't trigger notices. Your phone shows
+the text on the lock screen unless you turn off notification previews.
 
 Turn notices on in each browser where you want them. nixie makes its own keys for them, so you need
 no account.
@@ -27,15 +26,15 @@ Safari sends notices only to a web app on the Home Screen, from iOS and iPadOS 1
 
 ## Set quiet hours
 
-On the "Notices" page, fill in "From" and "Until", and press "Save". Between those times, nixie
-alerts you only to what can't wait. A reminder's notice, and a message that the assistant doesn't
-mark urgent, come when quiet hours end.
+On the "Notices" page, fill in "From" and "Until", and press "Save". During quiet hours, nixie
+alerts you only to what can't wait. Reminders and messages the assistant hasn't marked urgent arrive
+when quiet hours end.
 
 ## When no notice comes
 
 - When the page says that notices are blocked, allow them for nixie in the browser's settings.
-- For a card, close or hide every nixie window, and wait 2 minutes. nixie sends no notice of a card
-  while a window shows, or just after.
+- To get an alert for a new card, close or hide every nixie window and wait 2 minutes. If you answer
+  a card with a window open, nixie can still update the earlier notice silently.
 - Check that nixie's host can reach the internet. Each notice goes through the push service of the
   browser's maker.
 

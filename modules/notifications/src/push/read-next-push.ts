@@ -22,15 +22,13 @@ import type {
   PushPayload,
   WaitingItem,
 } from '../types.ts';
-import { buildCountPayload } from './build-count-payload.ts';
 import { buildMessagePayload } from './build-message-payload.ts';
 import { buildRingPayload } from './build-ring-payload.ts';
+import { buildWaitingPayload } from './build-waiting-payload.ts';
 import type { WebPush } from './post-web-push.ts';
 
-// Quiet hours hold this message for now, and end after waitMs.
 interface QuietWait {
   readonly kind: 'quiet';
-  readonly waitMs: number;
 }
 
 export type NextPush =
@@ -203,7 +201,7 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
 
   return {
     kind: 'said',
-    payload: buildCountPayload({
+    payload: buildWaitingPayload({
       texts: items.map((item) => item.text),
       isLoud,
       origin: parts.origin,
@@ -254,7 +252,7 @@ async function readMessage(tx: ReadTx<NotificationsScope>, parts: MessageParts):
   const held = pickQuietHeld([notice], quietEndMs);
 
   if (held.untilMs !== null) {
-    return { kind: 'quiet', waitMs: held.untilMs - tx.nowMs };
+    return { kind: 'quiet' };
   }
 
   return {

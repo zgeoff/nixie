@@ -17,8 +17,6 @@ export const NOTIFICATIONS_PROJECTION: Projection<NotificationsTables> = {
   },
   apply: (db, event) => applyEvent(db, event),
 
-  // A forgotten browser goes, as soon as it is off. A forgotten notice keeps its row, which holds no
-  // words.
   forget: async (db, event) => {
     if (event.subject.type === BROWSER_SUBJECT_TYPE) {
       await removeBrowser(db, event.subject.id);
@@ -141,6 +139,14 @@ async function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
 
       await insertPushes(db, event, ring.clear.browserIDs);
     })
+    .with({ kind: 'notifications.message-deferred' }, async (deferred) => {
+      await db
+        .updateTable('notifications_pushes')
+        .set({ resume_id: event.eventID, tries_left: deferred.clear.triesLeft })
+        .where('notice_id', '=', subjectID)
+        .where('browser_id', '=', deferred.clear.browserID)
+        .execute();
+    })
     .with({ kind: 'notifications.pushed' }, async (pushed) => {
       await db
         .updateTable('notifications_pushes')
@@ -177,6 +183,8 @@ async function insertPushes(
         browser_id: browserID,
         notice_seq: event.seq,
         state: 'asked',
+        resume_id: null,
+        tries_left: null,
       })
       .execute();
   }
