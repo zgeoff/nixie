@@ -22,7 +22,7 @@ conversation.
 
 - Open `/` in a browser with no session.
 - On the host, run `nixie enrol-code` for a code.
-- Press "Sign out" on any page.
+- Press "Sign out" on any page. On a narrow screen, such as a phone, open "Menu" to find it.
 
 ## How to drive it
 

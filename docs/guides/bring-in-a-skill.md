@@ -29,7 +29,7 @@ Look for "Added" followed by the name. A newly created skill appears with its sw
 an active skill keeps its switch setting.
 
 In the conversation, the assistant learns of a new skill when nixie opens a new transcript. To use
-the skill at once, press "Start fresh" on the conversation page.
+the skill at once, open "Options" on the conversation page and press "Start fresh".
 
 ## Look after it
 

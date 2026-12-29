@@ -35,7 +35,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
   under the reply.
 - Open "Files" in the main navigation, at `/files`.
-- Press "File" in chat to attach a file. Use "Photos", "Camera" or "Recording" to pick media.
+- Press "+" in chat, then "File" to attach a file. Use "Photos", "Camera" or "Recording" to pick
+  media.
 
 ## How to drive it
 

@@ -38,9 +38,9 @@ bun verify browser type --role textbox --name Key --value pear-pear-pear-pear
 bun verify browser snapshot
 ```
 
-With a key saved, "Recording" shows beside "Photos" in the conversation. No browser command can pick
-a file there, so send one with `send-upload`. To make the file, write the bytes of
-`buildMP3Bytes(12)`, a sound of 12 seconds from
+With a key saved, "Recording" shows beside "Photos" when the user presses "+" in the conversation.
+No browser command can pick a file there, so send one with `send-upload`. To make the file, write
+the bytes of `buildMP3Bytes(12)`, a sound of 12 seconds from
 [the files feature's test utils](../../../../modules/files/src/test-utils/index.ts), to
 `/tmp/greenhouse.mp3` with `bun -e`.
 
@@ -71,5 +71,5 @@ file. Read what the assistant got back with `model input`. To ask about a record
   picks the type from the file's name. nixie refuses an MP4 that holds a video.
 - To check an upload of a file too large for one request, send `buildMP3Bytes(1190)`, a sound of
   almost 20 minutes.
-- After a reload, press "Turn on voice typing" again, because the browser forgets that it allowed
-  the microphone.
+- After a reload, press "+", then "Turn on voice typing" again, because the browser forgets that it
+  allowed the microphone.

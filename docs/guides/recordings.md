@@ -41,8 +41,8 @@ On a phone, the keyboard's own microphone types what you say, but only on a page
 microphone. nixie keeps no sound of it.
 
 1. Open nixie at its [HTTPS address](connect-services.md#before-you-connect-anything).
-2. In the conversation, press "Turn on voice typing", and allow the microphone. Expect: "Voice
-   typing on".
+2. In the conversation, press "+", then "Turn on voice typing", and allow the microphone. Expect:
+   "Voice typing on".
 3. Tap the message box, then the microphone on the keyboard.
 
 When you see "Voice typing blocked", press it for the steps that allow the microphone.
