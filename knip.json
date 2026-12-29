@@ -71,7 +71,12 @@
     // the test of what the server prints starts this program by its path
     "adapters/local-server": { "entry": ["src/test-utils/run-faulty-server.ts"] },
     // the verify CLI launches the harness by its path
-    "verify": { "entry": ["src/verify/harness/run-verify-harness.ts"] },
+    "verify": {
+      "entry": [
+        "src/verify/harness/answer-private-tool-request.ts",
+        "src/verify/harness/run-verify-harness.ts"
+      ]
+    },
     // rig and chex load their configs by path, rig loads the imp lane's start hook by path, and the
     // preview images bundle their programs by path
     ".": {

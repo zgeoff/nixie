@@ -155,7 +155,7 @@ export async function startCodingHostWithRows(
       }
 
       const ask =
-        options.askOnMenuChoice &&
+        options.askOnMenuChoice === true &&
         input.operation === 'coding.choose' &&
         input.check.kind === 'new' &&
         input.impact.changesData;

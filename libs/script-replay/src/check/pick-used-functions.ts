@@ -310,7 +310,7 @@ function pickStaticName(node: unknown, computed: boolean): string | null {
   const quasis = node['quasis'];
 
   if (node['type'] === 'TemplateLiteral' && Array.isArray(quasis) && quasis.length === 1) {
-    const [quasi] = quasis;
+    const quasi: unknown = quasis[0];
 
     if (
       isRecord(quasi) &&

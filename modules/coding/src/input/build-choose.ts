@@ -1,5 +1,5 @@
 import { SendRefusedError, done, field, invalid, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { pickTries } from '../call/pick-tries.ts';
 import { runServiceCall } from '../call/run-service-call.ts';
@@ -205,27 +205,10 @@ export function buildChoose(
         return readMenuAnswer(answer);
       },
       record: async (tx, intent, outcome) => {
-        if (outcome.kind !== 'done' || outcome.sent === null) {
-          return;
-        }
+        const sent = outcome.kind === 'done' ? outcome.sent : null;
+        const recorded = sent === null ? null : await writeMenuAnswer(tx, intent.codingID, sent);
 
-        const pressed = outcome.sent.pressed;
-        const menu = outcome.sent.menu;
-
-        if (menu === null) {
-          return done({ pressed, menu });
-        }
-
-        const eventID = await writeCodingEvent(tx, {
-          kind: CODING_KINDS.wordsKept,
-          sessionID: intent.codingID,
-          clear: {},
-          payload: { menu: { token: menu.token, text: menu.text } },
-        });
-
-        const token = buildMenuToken(tx, intent.codingID, eventID);
-
-        return done({ pressed, menu: { ...menu, token, options: [...menu.options] } });
+        return recorded === null ? undefined : done(recorded);
       },
     },
   };
@@ -279,4 +262,28 @@ function readMenuAnswer<Value>(answer: { kind: 'ok'; value: Value } | { kind: 'm
   }
 
   return answer.value;
+}
+
+async function writeMenuAnswer(
+  tx: WriteTx<CodingScope>,
+  codingID: string,
+  sent: MenuAnswer,
+): Promise<ChooseOutput> {
+  const menu = sent.menu;
+  const pressed = sent.pressed;
+
+  if (menu === null) {
+    return { pressed, menu };
+  }
+
+  const eventID = await writeCodingEvent(tx, {
+    kind: CODING_KINDS.wordsKept,
+    sessionID: codingID,
+    clear: {},
+    payload: { menu: { token: menu.token, text: menu.text } },
+  });
+
+  const token = buildMenuToken(tx, codingID, eventID);
+
+  return { pressed, menu: { ...menu, token, options: [...menu.options] } };
 }
