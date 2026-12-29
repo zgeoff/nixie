@@ -11,7 +11,7 @@ import { writeSaved } from './write-saved.ts';
 export async function writeGiven(
   tx: WriteTx<FilesScope>,
   heldFiles: HeldFiles,
-  rules: readonly UploadRule[],
+  uploadRules: readonly UploadRule[],
   request: GivenFiles,
 ): Promise<GiveRefusal | null> {
   const sureIDs = new Set(request.fileIDs);
@@ -55,7 +55,7 @@ export async function writeGiven(
     }
   }
 
-  const extra = from.kind === 'action' ? findExtra(rules, types) : null;
+  const extra = from.kind === 'action' ? findExtra(uploadRules, types) : null;
 
   if (extra !== null) {
     return { kind: 'too-many-files', fileID: extra };
