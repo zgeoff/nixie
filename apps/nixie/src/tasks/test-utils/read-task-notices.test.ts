@@ -221,7 +221,7 @@ test('it brings back an ongoing task that the assistant stopped, on a new thread
   });
 });
 
-test('it leaves files on the original thread when undo reopens an ongoing task', async () => {
+test('it opens the same saved file after undo reopens an ongoing task', async () => {
   const ctx = await setupTest();
 
   const taskID = await ctx.createTask({
@@ -257,7 +257,7 @@ test('it leaves files on the original thread when undo reopens an ongoing task',
     reopened: await ctx.readThreadFile(reopened, picture),
   }).toStrictEqual({
     original: expect.objectContaining({ id: picture, name: 'peas.png' }),
-    reopened: null,
+    reopened: expect.objectContaining({ id: picture, name: 'peas.png' }),
   });
 });
 

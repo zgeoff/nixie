@@ -32,13 +32,19 @@ test('it refuses a file that does not decode as a picture', async () => {
   expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'not-a-picture' } });
 });
 
-test('it refuses a file that the thread may not open', async () => {
+test('it imports a saved picture from a different thread', async () => {
   const ctx = await setupTest();
   const photo = await ctx.writePicture('photo');
-  const refused = await ctx.task('images.import', { fileID: photo.fileID });
+  const imported = await ctx.task('images.import', { fileID: photo.fileID });
+
+  expect(imported).toMatchObject({ kind: 'done', value: { size: '64x48' } });
+});
+
+test('it rejects an unknown file ID', async () => {
+  const ctx = await setupTest();
   const unknown = await ctx.assistant('images.import', { fileID: 'fle_none' });
 
-  expect([refused.kind, unknown.kind]).not.toContain('done');
+  expect(unknown).toMatchObject({ kind: 'invalid', issues: [{ path: ['fileID'] }] });
 });
 
 test('it lets every thread use an imported picture', async () => {
