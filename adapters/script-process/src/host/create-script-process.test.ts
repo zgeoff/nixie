@@ -38,7 +38,6 @@ function setupTest() {
     },
     exec: () => Promise.reject(new Error('the process runs no command')),
     copyOut: () => Promise.reject(new Error('the process reads no file')),
-    readFilePaths: () => Promise.reject(new Error('the process reads no file')),
     readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
   });
 

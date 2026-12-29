@@ -38,10 +38,6 @@ export function toEndableGuest(guest: Guest, signal: AbortSignal | undefined): G
     },
     copyIn: (entries, stop) => whileOpen(() => guest.copyIn(entries, orEnded(stop))),
     copyOut: (paths, stop) => whileOpen(() => guest.copyOut(paths, orEnded(stop))),
-    readFilePaths: (directory, options) =>
-      whileOpen(() =>
-        guest.readFilePaths(directory, { ...options, signal: orEnded(options?.signal) }),
-      ),
     readMemoryKills: (stop) =>
       signal.aborted ? Promise.resolve({ kind: 'failed' }) : guest.readMemoryKills(stop),
   };

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readOptionalText } from '@zgeoff/std';
@@ -39,25 +39,39 @@ export async function writeNextStore(request: NextStoreRequest): Promise<SaveSte
 
     await mkdir(request.folder, { recursive: true });
 
-    const recorded = await readOptionalText(shapesPath);
     const names = await readdir(request.folder);
+
+    const stores = names.filter((name) => /^\d{4}$/u.test(name));
+    const newest = stores.toSorted().at(-1);
+
+    if (newest !== undefined) {
+      const pending = join(request.folder, newest, SAVED_FILES.pendingShapes);
+
+      if ((await readOptionalText(pending)) !== undefined) {
+        await rename(pending, shapesPath);
+      }
+    }
+
+    const recorded = await readOptionalText(shapesPath);
 
     const step = pickSaveStep({
       written: stories,
       recorded: recorded?.split('\n').filter((line) => line !== '') ?? [],
-      stores: names.filter((name) => /^\d{4}$/u.test(name)),
+      stores,
       isFirst: request.isFirst,
     });
 
-    // The stores come first, so a save that fails leaves its shapes unrecorded and can run again.
     if (step.kind === 'save') {
-      await writeSavedStore(
-        join(request.folder, step.store),
-        stories.filter((story) => step.parts.includes(story.name)),
-      );
-    }
+      const folder = join(request.folder, step.store);
 
-    if (step.kind !== 'nothing') {
+      await writeSavedStore(
+        folder,
+        stories.filter((story) => step.parts.includes(story.name)),
+        `${step.lines.join('\n')}\n`,
+      );
+
+      await rename(join(folder, SAVED_FILES.pendingShapes), shapesPath);
+    } else if (step.kind === 'rewrite') {
       await writeFile(shapesPath, `${step.lines.join('\n')}\n`);
     }
 

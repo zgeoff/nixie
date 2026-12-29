@@ -26,6 +26,7 @@ that isn't here works as soon as the assistant does.
 | Drawing                           | "Images"      | an API key from OpenAI, Google Gemini or Venice    | [Drawing](#drawing)                                  |
 | Notices on your phone or computer | "Notices"     | permission in each browser                         | [Notices](notices.md)                                |
 | A wall screen                     | "Screens"     | a tablet or a monitor with a browser               | [Wall screen](wall-screen.md)                        |
+| Card payments                     | "Vault"       | a card and the assistant's computer                | [Pay with a card](wallet.md)                         |
 | Coding sessions                   | "Coding"      | an atc gateway                                     | [Coding service](coding-service.md)                  |
 | Tools of another server           | "Servers"     | an MCP server that can sign nixie in               | [Tool servers](tool-servers.md)                      |
 | Challenges on web pages           | none          | an API key from CapSolver                          | [Challenges](#challenges-on-web-pages)               |

@@ -104,7 +104,7 @@ test('it shares a task file with a one-off run of that task alone', async () => 
   });
 });
 
-test('it imports both code outputs and keeps the run and message payloads', async () => {
+test('it finds one run for both imported code outputs and exports the run and message payloads', async () => {
   const ctx = await setupTest();
   const runID = await ctx.readCodeRunID('meterraw01');
   const messageID = await ctx.readMessageID('SYNTH-alpha');

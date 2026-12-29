@@ -36,7 +36,6 @@ export type {
   HostForward,
   MemoryKillRead,
   NetworkAccess,
-  ReadFilePathsOptions,
   RunSpec,
   RuntimeSpec,
   SandboxLimits,

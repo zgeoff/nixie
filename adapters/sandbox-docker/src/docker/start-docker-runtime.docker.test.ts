@@ -282,31 +282,6 @@ test('it copies a file in, and back out after the guest changed it', async () =>
   expect(new TextDecoder().decode(copied?.content)).toBe('peas and beans\n');
 });
 
-test('it lists every file under a directory, relative to it, within the depth bound', async () => {
-  const ctx = await setupTest();
-  const guest = await ctx.create(null);
-
-  await guest.exec({
-    argv: [
-      'sh',
-      '-c',
-      'mkdir -p /tmp/out/charts/deep && touch /tmp/out/a.csv /tmp/out/charts/b.png /tmp/out/charts/deep/c.txt',
-    ],
-  });
-
-  const [all, shallow, missing] = await Promise.all([
-    guest.readFilePaths('/tmp/out'),
-    guest.readFilePaths('/tmp/out', { maxDepth: 2 }),
-    guest.readFilePaths('/tmp/none'),
-  ]);
-
-  expect({ all: all.toSorted(), shallow: shallow.toSorted(), missing }).toStrictEqual({
-    all: ['a.csv', 'charts/b.png', 'charts/deep/c.txt'],
-    shallow: ['a.csv', 'charts/b.png'],
-    missing: [],
-  });
-});
-
 test('it refuses to copy out a guest path that climbs', async () => {
   const ctx = await setupTest();
   const guest = await ctx.create(null);

@@ -1,3 +1,4 @@
+import { parseLogLines } from '@heynixie/logger';
 import { collectClientFailures } from './collect-client-failures.ts';
 import type { RecipeObservations } from './types.ts';
 
@@ -15,7 +16,12 @@ export function collectRecipeFailures(seen: RecipeObservations): string[] {
     failures.push(`a signed-in device got ${String(operations)}, not its operations`);
   }
 
-  if (seen.second.exitCode === 0 || !seen.second.output.includes('nixie.start_refused')) {
+  if (
+    seen.second.exitCode !== 1 ||
+    !parseLogLines(seen.second.output).some(
+      (line) => line.event === 'nixie.start_refused' && line['reason'] === 'already-running',
+    )
+  ) {
     failures.push(`a second nixie on the same data was not refused: ${seen.second.output}`);
   }
 

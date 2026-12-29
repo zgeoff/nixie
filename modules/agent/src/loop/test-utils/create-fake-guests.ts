@@ -102,7 +102,6 @@ function buildIdleGuest(): Guest {
     spawn: refuse,
     copyIn: refuse,
     copyOut: refuse,
-    readFilePaths: refuse,
     readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
   };
 }

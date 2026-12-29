@@ -62,7 +62,11 @@ export function buildList(
     apply: async (tx, input) => {
       const rows = await readListRows(tx, input);
 
-      const rest = input.after === undefined ? rows : cutRowsAfter(rows, input.after);
+      const rest =
+        input.after === undefined
+          ? rows
+          : cutRowsAfter(rows, input.after, input.state === 'ending');
+
       const page = rest.slice(0, LIST_PAGE);
       const last = page.at(-1);
 
@@ -82,17 +86,20 @@ export function buildList(
   };
 }
 
-interface ListRow {
+interface ListPosition {
   readonly itemID: string;
+
+  // What orders the list: the place of the item's first change, or its end time in the list of those
+  // that end.
+  readonly place: number;
+}
+
+interface ListRow extends ListPosition {
   readonly shortID: string;
   readonly version: number;
   readonly state: 'active' | 'retired';
   readonly createdAtMs: number;
   readonly changedAtMs: number;
-
-  // What orders the list: the place of the item's first change, or its end time in the list of those
-  // that end.
-  readonly place: number;
 }
 
 async function readListRows(
@@ -147,30 +154,27 @@ async function readListRows(
       changedAtMs: row.changed_at_ms,
       place: isEnding ? (row.until_ms ?? 0) : row.seq,
     }))
-    .toSorted(
-      (left, right) =>
-        (isEnding ? left.place - right.place : right.place - left.place) ||
-        left.itemID.localeCompare(right.itemID),
-    );
+    .toSorted((left, right) => compareListPositions(left, right, isEnding));
+}
+
+function compareListPositions(left: ListPosition, right: ListPosition, isEnding: boolean): number {
+  return (
+    (isEnding ? left.place - right.place : right.place - left.place) ||
+    left.itemID.localeCompare(right.itemID)
+  );
 }
 
 // What follows the last item of the page before. When that item left the list since, the next page
 // goes on from the place it had, so a page never starts again from the top.
-function cutRowsAfter(rows: readonly ListRow[], after: string): readonly ListRow[] {
-  const held = rows.findIndex((row) => formatCursor(row) === after);
+function cutRowsAfter(
+  rows: readonly ListRow[],
+  after: string,
+  isEnding: boolean,
+): readonly ListRow[] {
+  const separator = after.indexOf('.');
+  const cursor = { place: Number(after.slice(0, separator)), itemID: after.slice(separator + 1) };
 
-  if (held !== -1) {
-    return rows.slice(held + 1);
-  }
-
-  const place = Number(after.slice(0, after.indexOf('.')));
-  const isRising = (rows.at(-1)?.place ?? 0) > (rows[0]?.place ?? 0);
-
-  return rows.filter((row) => (isRising ? row.place > place : row.place < place));
-}
-
-function formatCursor(row: ListRow): string {
-  return `${row.place}.${row.itemID}`;
+  return rows.filter((row) => compareListPositions(row, cursor, isEnding) > 0);
 }
 
 type ListedItem = z.infer<typeof listOutput>['items'][number];
@@ -213,4 +217,8 @@ async function readListedItems(
       ? { kind: 'damaged', ...toNameless(row), version: row.version, state: row.state }
       : { kind: 'item', item };
   });
+}
+
+function formatCursor(row: ListRow): string {
+  return `${row.place}.${row.itemID}`;
 }

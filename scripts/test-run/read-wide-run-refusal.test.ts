@@ -55,6 +55,12 @@ test('it names the files to run, and never a way past the refusal, in its messag
   expect(setupTest().readRefusal(['src'], {})).not.toContain('RIG_ALLOW_WIDE_RUN');
 });
 
+test('it gives the CI schedule for the unit, e2e, Docker, browser and Imp tests', () => {
+  expect(setupTest().readRefusal(['src'], {})).toContain(
+    'CI runs unit tests on pull requests, e2e, Docker and browser tests on pushes to main, and Imp tests daily or on request.',
+  );
+});
+
 test('it says it could not read the command line when the host has no /proc', () => {
   expect(setupTest().readRefusal(null, {})).toContain(
     "nixie's test preload could not read the command line",

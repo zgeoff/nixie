@@ -1,4 +1,3 @@
-import { EXEC_OUTPUT_LIMIT_BYTES } from '../constants.ts';
 import { readStreamOutput } from '../exec/read-stream-output.ts';
 import { runCommand } from '../exec/run-command.ts';
 import type { ProcessIO } from '../exec/start-exec-stream.ts';
@@ -11,10 +10,9 @@ export interface GuestProcesses {
   readonly startProcess: StartGuestProcess;
 }
 
-export type GuestFiles = Pick<Guest, 'copyIn' | 'copyOut' | 'readFilePaths' | 'readMemoryKills'>;
+export type GuestFiles = Pick<Guest, 'copyIn' | 'copyOut' | 'readMemoryKills'>;
 
 const COPY_IN_SCRIPT = 'mkdir -p "$(dirname "$1")" && cat > "$1"';
-const LIST_SCRIPT = '[ -d "$1" ] || exit 0; cd -- "$1" && shift && find . "$@" -type f -print0';
 
 // The file calls of every sandbox, as commands in the guest, so each adapter only starts a process.
 export function buildGuestFiles(guest: GuestProcesses): GuestFiles {
@@ -34,28 +32,6 @@ export function buildGuestFiles(guest: GuestProcesses): GuestFiles {
     },
     copyOut: (paths, signal) =>
       Promise.all(paths.map((path) => readGuestFile(startProcess, path, signal))),
-    readFilePaths: async (directory, options = {}) => {
-      requireGuestPath(directory);
-
-      const depth = options.maxDepth === undefined ? [] : ['-maxdepth', String(options.maxDepth)];
-
-      const io = await startProcess({ argv: ['sh', '-c', LIST_SCRIPT, 'sh', directory, ...depth] });
-      const result = await runCommand(io, undefined, options.signal);
-
-      requireSuccess(result, `listing ${directory}`);
-
-      if (result.stdout.isCut) {
-        throw new Error(
-          `listing ${directory} failed: the list passes ${String(EXEC_OUTPUT_LIMIT_BYTES)} bytes`,
-        );
-      }
-
-      return new TextDecoder()
-        .decode(result.stdout.bytes)
-        .split('\0')
-        .filter((path) => path !== '')
-        .map((path) => path.slice('./'.length));
-    },
     readMemoryKills: (signal) => readGuestMemoryKills(startProcess, signal),
   };
 }

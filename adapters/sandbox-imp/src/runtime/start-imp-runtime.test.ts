@@ -926,7 +926,7 @@ test('it cuts exec output past 1 MiB, and passes the command env alone', async (
   }).toStrictEqual({ length: 1024 * 1024, isCut: true, env: [{ HOME: '/tmp' }] });
 });
 
-test('it copies a file in and back out, and lists it, through the guest', async () => {
+test('it copies a file in and back out through the guest', async () => {
   const ctx = await setupTest();
 
   await ctx.imp.impd.seedImage('nixie-desk');
@@ -945,12 +945,8 @@ test('it copies a file in and back out, and lists it, through the guest', async 
   ]);
 
   const [copied] = await guest.copyOut([join(folder, 'north/peas.txt')]);
-  const listed = await guest.readFilePaths(folder);
 
-  expect({ text: new TextDecoder().decode(copied?.content), listed }).toStrictEqual({
-    text: 'row 1',
-    listed: ['north/peas.txt'],
-  });
+  expect(new TextDecoder().decode(copied?.content)).toBe('row 1');
 });
 
 test('it refuses a guest path that climbs', async () => {

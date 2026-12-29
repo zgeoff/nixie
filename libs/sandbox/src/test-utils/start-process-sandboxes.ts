@@ -103,7 +103,6 @@ function buildProcessGuest(folder: string, sandbox: AwakeSandbox): Guest {
     readMemoryKills: () => Promise.resolve({ kind: 'unsupported' }),
     exec: rejectUnheld,
     copyOut: rejectUnheld,
-    readFilePaths: rejectUnheld,
   };
 }
 

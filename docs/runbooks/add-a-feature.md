@@ -33,8 +33,8 @@ check that request too. See [which tools the model can use](../architecture/assi
 1. In `apps/nixie/src/saved-stores/test-utils/`, add a story to `STORY_PARTS` that exercises the
    operations and workers that write events. Name the operations that read them.
 2. For a kind of event the story can't write, give the reason in `UNWRITTEN_KINDS`.
-3. Run `bun run stores:save`. It runs the whole story and records the shape of each event in
-   `shapes.txt`, one line per shape.
+3. Run `bun run stores:save` to run the whole story and record one line per shape in `shapes.txt`.
+   The command records shapes only from events that still have their payloads.
 4. Look in `apps/nixie/saved-stores/` for numbered folders, such as `0001`. Review the diff there as
    the matching section below says, then commit it with the feature.
 
@@ -67,6 +67,6 @@ added lines in `shapes.txt` and one new numbered folder, which holds the store o
 that wrote a new shape. Otherwise, expect no changes. Restore any line or saved store that the diff
 shows as removed.
 
-A test opens every saved store with the current code, rebuilds its projections and compares the
-answers with the saved ones. If an older store fails, the current code no longer reads it as it did
-when the store was saved.
+Use the saved-store test to check that the current code can reopen each numbered store, rebuild its
+projections and return the recorded answers. The test covers the event histories and reads saved in
+those stores.

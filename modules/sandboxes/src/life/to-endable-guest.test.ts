@@ -22,7 +22,6 @@ test.each([
   ['a program that stays', (guest: Guest) => guest.spawn({ argv: ['cat'], maxMessageBytes: 1 })],
   ['files to put in', (guest: Guest) => guest.copyIn([])],
   ['files to take out', (guest: Guest) => guest.copyOut([])],
-  ['a list of files', (guest: Guest) => guest.readFilePaths('/')],
 ] as const)('it refuses %s once the use has ended', async (_name, call) => {
   const ctx = await setupTest();
 

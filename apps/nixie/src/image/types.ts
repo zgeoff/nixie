@@ -8,7 +8,6 @@ export interface CheckConnection {
 // What a check saw at a nixie's origin: the client page, and the operations a device signed in with
 // a code from nixie enrol-code lists.
 export interface ClientObservations {
-  readonly url: string;
   readonly pageFailures: readonly string[];
   readonly operations: readonly string[];
 }
@@ -16,6 +15,7 @@ export interface ClientObservations {
 // What the served run saw while it was up, with the status a wrong token got.
 export interface ServedObservations extends ClientObservations {
   readonly run: RunResult;
+  readonly url: string;
   readonly refusedStatus: number | null;
 }
 

@@ -111,7 +111,7 @@ function formatWideRunMessage(commandLine: string): string {
   return [
     `You may be running in a small sandbox. A run over a folder, a lane or the whole suite is slow there and can time out tests your change didn't break, and a bare \`bun test\` runs other lanes' files under the unit lane's settings, so nixie's test preload refused \`${commandLine}\`.`,
     "Instead, run `bun run test:related` for the tests your change reaches, or name the test files you're working on.",
-    'CI runs the full suite on every push.',
+    'CI runs unit tests on pull requests, e2e, Docker and browser tests on pushes to main, and Imp tests daily or on request.',
     '',
   ].join('\n');
 }
