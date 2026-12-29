@@ -10,7 +10,7 @@ const CARD_LABELS = {
   expiry: 'Expiry field',
   expiryMonth: 'Expiry month field',
   expiryYear: 'Expiry year field',
-  code: 'Security code field',
+  securityCode: 'Security code field',
 };
 
 // The card that you approve. It never holds a part of the payment card.

@@ -17,7 +17,7 @@ const typedValue = z.strictObject({ control: z.string(), value: z.string() });
 
 const cardField = z.strictObject({
   control: z.string(),
-  part: z.enum(['number', 'expiry', 'expiryMonth', 'expiryYear', 'code']),
+  part: z.enum(['number', 'expiry', 'expiryMonth', 'expiryYear', 'securityCode']),
 });
 
 const expectedText = z.strictObject({ control: z.string(), text: z.string() });

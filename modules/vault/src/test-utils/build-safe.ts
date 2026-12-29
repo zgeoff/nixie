@@ -172,7 +172,7 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
                       { control: 'E1', part: 'number' },
                       { control: 'E4', part: 'expiryMonth' },
                       { control: 'E5', part: 'expiryYear' },
-                      { control: 'E3', part: 'code' },
+                      { control: 'E3', part: 'securityCode' },
                     ],
                   }
                 : {}),

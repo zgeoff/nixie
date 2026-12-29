@@ -141,7 +141,12 @@ test.each([
   const page = await ctx.open('/checkout');
 
   const reply = await ctx.fill(page, {
-    cardFields: { 'Card number': 'number', Month: 'expiryMonth', Year: 'expiryYear', Code: 'code' },
+    cardFields: {
+      'Card number': 'number',
+      Month: 'expiryMonth',
+      Year: 'expiryYear',
+      Code: 'securityCode',
+    },
     secrets: { 'Card number': 'fixture-card', Month: '04', Year: '31', Code: '737' },
     submit: 'Pay',
     keepsTotal: true,
@@ -285,7 +290,7 @@ test('it clears selected unmarked card fields when the total changes before subm
   const page = await ctx.open('/checkout');
 
   const reply = await ctx.fill(page, {
-    cardFields: { 'Card number': 'number', Year: 'expiryYear', Code: 'code' },
+    cardFields: { 'Card number': 'number', Year: 'expiryYear', Code: 'securityCode' },
     secrets: { 'Card number': 'fixture-card', Year: '31', Code: '737' },
     submit: 'Pay',
     keepsTotal: true,

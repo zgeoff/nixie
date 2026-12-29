@@ -57,7 +57,7 @@ test('it fills separate expiry fields from a locked card using its existing part
         { control: 'E1', part: 'number' },
         { control: 'E4', part: 'expiryMonth' },
         { control: 'E5', part: 'expiryYear' },
-        { control: 'E3', part: 'code' },
+        { control: 'E3', part: 'securityCode' },
       ],
       opening: {
         kind: 'opened',

@@ -24,7 +24,7 @@ test('it picks the field for each part, and names each frame once', () => {
     controls: [
       { control: 'E1', part: 'number' },
       { control: 'E2', part: 'expiry' },
-      { control: 'E3', part: 'code' },
+      { control: 'E3', part: 'securityCode' },
     ],
     frames: ['https://pay.example'],
     destinations: ['https://pay.example'],
@@ -107,7 +107,7 @@ test('it points to a named number field and uses the marks for the other parts',
     controls: [
       { control: 'E4', part: 'number' },
       { control: 'E2', part: 'expiry' },
-      { control: 'E3', part: 'code' },
+      { control: 'E3', part: 'securityCode' },
     ],
     frames: [],
     destinations: [],

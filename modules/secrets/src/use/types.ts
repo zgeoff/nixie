@@ -120,7 +120,7 @@ export interface OpenedFill {
   readonly fields: readonly string[];
   readonly cardFields?: readonly {
     readonly control: string;
-    readonly part: 'number' | 'expiry' | 'expiryMonth' | 'expiryYear' | 'code';
+    readonly part: 'number' | 'expiry' | 'expiryMonth' | 'expiryYear' | 'securityCode';
   }[];
   readonly expect: readonly ExpectedText[];
   readonly submit: string;

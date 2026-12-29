@@ -140,7 +140,7 @@ function buildFillRequest<View extends CheckoutView>(
     tab: ready.view.tab,
     fields: ready.fields.controls.map((field) => ({
       control: field.control,
-      secret: secrets[field.part],
+      secret: field.part === 'securityCode' ? secrets.code : secrets[field.part],
     })),
     cardFields: ready.fields.controls,
     ...(total === null ? {} : { expect: [{ control: total.control, text: total.text }] }),

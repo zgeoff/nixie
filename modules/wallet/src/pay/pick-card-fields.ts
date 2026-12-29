@@ -11,7 +11,7 @@ const ROLES: Readonly<Record<Part, string>> = {
   expiry: 'card-expiry',
   expiryMonth: 'card-expiry-month',
   expiryYear: 'card-expiry-year',
-  code: 'card-code',
+  securityCode: 'card-code',
 };
 
 export interface CardFields {
@@ -36,8 +36,8 @@ export function pickCardFields(
 
   const parts: readonly Part[] =
     asked.expiryMonth === undefined && asked.expiryYear === undefined
-      ? ['number', 'expiry', 'code']
-      : ['number', 'expiryMonth', 'expiryYear', 'code'];
+      ? ['number', 'expiry', 'securityCode']
+      : ['number', 'expiryMonth', 'expiryYear', 'securityCode'];
 
   const controls: CardField[] = [];
 
@@ -47,7 +47,8 @@ export function pickCardFields(
   let hasUnmarked = false;
 
   for (const part of parts) {
-    const field = findField(usable, ROLES[part], asked[part]);
+    const askedControl = part === 'securityCode' ? asked.code : asked[part];
+    const field = findField(usable, ROLES[part], askedControl);
 
     if (field === null || controls.some((picked) => picked.control === field.control)) {
       return null;
