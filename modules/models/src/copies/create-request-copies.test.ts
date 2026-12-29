@@ -151,10 +151,23 @@ async function setupTest(
       return bodies;
     },
     restore: () => testHost.writeRestored({ copyID: 'backup-1', takenAtMs: 1_000_000 }),
-    restart: async () => {
+    restart: async (rebuildCopies = false) => {
       parts = createParts();
 
-      testHost = await testHost.restart([parts.models.feature, parts.garden], parts.services);
+      const models = parts.models.feature;
+
+      const feature = rebuildCopies
+        ? {
+            ...models,
+            projections: models.projections.map((projection) =>
+              projection.name === 'copies'
+                ? { ...projection, version: projection.version + 1 }
+                : projection,
+            ),
+          }
+        : models;
+
+      testHost = await testHost.restart([feature, parts.garden], parts.services);
 
       await waitForQuiet();
     },
@@ -382,7 +395,7 @@ test('it deletes the copies that an earlier stop left', async () => {
   });
 });
 
-test('it opens no deleted copy while the storage keeps its bytes, and removes them later', async () => {
+test('it removes deleted request bytes even if the projection rebuilds before upkeep can remove them', async () => {
   const ctx = await setupTest();
 
   await ctx.write('gate');
@@ -397,6 +410,8 @@ test('it opens no deleted copy while the storage keeps its bytes, and removes th
   await waitForQuiet();
 
   const failed = { held: ctx.outside.held.size, body: await ctx.readBody('first') };
+
+  await ctx.restart(true);
 
   ctx.outside.at = () => Promise.resolve();
 

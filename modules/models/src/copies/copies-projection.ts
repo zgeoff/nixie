@@ -39,10 +39,13 @@ export const COPIES_PROJECTION: Projection<ModelsTables> = {
           .execute();
       })
       .with(COPY_KINDS.dropped, async () => {
+        const dropped = { state: 'dropped' as const, ...UNKEPT };
+
+        // The log may have erased the staging event before a rebuild sees this drop.
         await db
-          .updateTable('models_copies')
-          .set({ state: 'dropped', ...UNKEPT })
-          .where('request_id', '=', requestID)
+          .insertInto('models_copies')
+          .values({ request_id: requestID, ...dropped })
+          .onConflict((conflict) => conflict.column('request_id').doUpdateSet(dropped))
           .execute();
       })
       .with(COPY_KINDS.removed, async () => {
