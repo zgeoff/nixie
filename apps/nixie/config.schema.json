@@ -379,10 +379,6 @@
         "type": "string"
       }
     },
-    "notebook_max_notes": {
-      "description": "How many notes the notebook holds. 250 by default.",
-      "type": ["integer", "null"]
-    },
     "notebook_note_chars": {
       "description": "The most characters that one note holds. 50000 by default.",
       "type": ["integer", "null"]
@@ -398,10 +394,6 @@
     "wallet_conversion_margin": {
       "description": "The share that nixie adds to the exchange rate for the bank's fee on a payment, from 0 to 1. 0.03 by default.",
       "type": ["number", "null"]
-    },
-    "reminders_min_gap_minutes": {
-      "description": "The fewest minutes between two reminders of one series. 15 by default.",
-      "type": ["integer", "null"]
     },
     "mcp_listing_timeout_seconds": {
       "description": "How many seconds a tool server may take to list its tools. 10 by default.",
