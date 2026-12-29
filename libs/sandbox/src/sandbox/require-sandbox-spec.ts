@@ -2,8 +2,8 @@ import type { RuntimeSpec } from '../types.ts';
 
 // impd owns these floors, the smallest guest it boots; every runtime holds a spec to them, so a
 // test sandbox refuses what impd would. Change them when impd's change.
-export const MIN_MEMORY_MIB = 128;
-export const MIN_DISK_MIB = 1024;
+const MIN_MEMORY_MIB = 128;
+const MIN_DISK_MIB = 1024;
 
 // Throws with the field to fix, before the adapter starts anything.
 export function requireSandboxSpec(spec: Pick<RuntimeSpec, 'limits'>): void {
