@@ -56,7 +56,7 @@ export const verifyFeatures = [
   },
   {
     name: 'notebook',
-    summary: 'Read notes, open a private one, and forget one',
+    summary: "Read notes, find the assistant's own notes, and forget a note",
     area: 'Conversation',
   },
   {

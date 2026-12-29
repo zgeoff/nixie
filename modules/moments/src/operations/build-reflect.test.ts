@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startMomentHost } from '../test-utils/start-moment-host.ts';
 
 test('it adds a reflection under the model and the date of the thread that writes it', async () => {
@@ -26,7 +27,7 @@ test('it adds a reflection under the model and the date of the thread that write
   ]);
 });
 
-test('it lets a model rewrite its own reflection, and refuses one that another model wrote', async () => {
+test('it rewrites a reflection from another model under the current model and date', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');
   const kept = await ctx.keep(message, message);
@@ -39,24 +40,22 @@ test('it lets a model rewrite its own reflection, and refuses one that another m
 
   const reflectionID = before.reflections[0]?.reflectionID;
 
-  const byOther = await ctx.actAs('plan', 'moments.reflect', {
+  invariant(reflectionID !== undefined, 'the original reflection was saved');
+
+  ctx.clock.advance(9000);
+
+  await ctx.actAs('plan', 'moments.reflect', {
     ...target,
     version: 2,
     reflectionID,
     text: 'It was wet.',
   });
 
-  await ctx.actAs('home', 'moments.reflect', {
-    ...target,
-    version: 2,
-    reflectionID,
-    text: 'It was very dry.',
-  });
-
   const after = await ctx.read(kept.momentID);
 
-  expect(byOther).toMatchObject({ kind: 'refused', refusal: { kind: 'not-your-reflection' } });
-  expect(after.reflections).toMatchObject([{ reflectionID, text: 'It was very dry.' }]);
+  expect(after.reflections).toStrictEqual([
+    { reflectionID, model: 'brook-small', text: 'It was wet.', atMs: 9000 },
+  ]);
 });
 
 test('it refuses a rewrite of a reflection that is not there, and one with the same words', async () => {

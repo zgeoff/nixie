@@ -71,5 +71,4 @@ After you have worked something out together, ask the assistant to keep it:
 Save how we just sorted the receipts as a skill, so you do it the same way next month.
 ```
 
-The assistant's skills stand beside yours on the "Skills" page, where you can read, turn off or
-retire each one.
+Open the skill on the "Skills" page to read, edit, turn off or retire it.

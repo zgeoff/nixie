@@ -4,7 +4,7 @@ import type { AnySkill } from '../types.ts';
 // the clear, so a shown item holds the item's ID and version number, never the skill's words. A skill
 // that a feature brings has neither, so its name and the start of its content hash stand for them.
 export function buildShownSkill(skill: AnySkill): string {
-  if (skill.layer === 'included') {
+  if (skill.item === null) {
     return `skills:${skill.name.replace(':', '-')}-${skill.version.slice(0, 8)}@1`;
   }
 

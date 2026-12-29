@@ -30,3 +30,5 @@ built-in tools, including ones to check the time and send a message.
 To change the time or how many moments the model reads, tell nixie in the conversation. To end the
 task, press "Stop" beside it on "Tasks". To remove a reflection that you don't want, press "Remove
 this reflection" beside it.
+
+Ask the assistant to correct a reflection in place, even if a different model wrote it.

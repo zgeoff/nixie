@@ -3,18 +3,18 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useSubjectNames } from '../../system/subjects/use-subject-names.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileChanges } from './file-changes.tsx';
 import { formatVersion } from './format-version.ts';
-import type { SkillNotice as SkillNoticeData } from './types.ts';
+import type { SkillFile, SkillNotice as SkillNoticeData } from './types.ts';
 import { useSkillReads } from './use-skill-reads.ts';
 
 export interface SkillNoticeProps {
@@ -25,7 +25,7 @@ const quiet = css({ color: 'textMuted', fontSize: 'sm' });
 const toggle = css({ color: 'link', textDecoration: 'underline' });
 
 // One line under a turn for a version of a skill that nixie saved in it, with the rule that let it.
-// It opens to all that differs from your version of the skill.
+// It opens to all that differs from the previous version of the skill.
 export function SkillNotice(props: SkillNoticeProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
   const notice = props.notice;
@@ -70,25 +70,48 @@ const block = css({ display: 'flex', flexDirection: 'column', gap: '2', marginTo
 
 function NoticeChange(props: SkillNoticeProps): ReactNode {
   const notice = props.notice;
-  const nixie = useNixieClient();
 
-  const opened = useQuery(
-    buildOperationQuery(nixie, 'skills.open', { skillID: notice.skillID, version: notice.number }),
-  );
+  const opened = useVisitRead({
+    operation: 'skills.open',
+    input: { skillID: notice.skillID, version: notice.number },
+    isEnabled: true,
+  });
+
+  const change = opened.data?.history.find((entry) => entry.changeID === notice.changeID);
+  const isRestore = change?.kind === 'restore';
+  const retires = notice.isNew || isRestore;
+
+  const previous = useVisitRead({
+    operation: 'skills.open',
+    input: { skillID: notice.skillID, version: notice.number - 1 },
+    isEnabled: opened.data !== null && opened.data !== undefined && !retires && notice.number > 1,
+  });
+
+  const before = notice.isNew ? [] : previous.data?.contents;
 
   return (
     <div className={block}>
       {opened.isError ? (
         <p role="alert">The change did not load. {describeRequestError(opened.error)}</p>
       ) : null}
-      {opened.data === undefined ? null : (
-        <FileChanges
-          after={opened.data.contents}
-          before={opened.data.yours ?? []}
-          label="Skill changes"
-        />
-      )}
-      <NoticeUndo notice={notice} />
+      {opened.data === null ? <p>This version was forgotten.</p> : null}
+      {previous.isError ? (
+        <p role="alert">
+          The previous version did not load. {describeRequestError(previous.error)}
+        </p>
+      ) : null}
+      {previous.data === null ? <p>The previous version was forgotten.</p> : null}
+      {opened.data && before !== undefined ? (
+        <FileChanges after={opened.data.contents} before={before} label="Skill changes" />
+      ) : null}
+      <NoticeUndo
+        before={before}
+        canUndo={
+          opened.data !== null && opened.data !== undefined && (retires || before !== undefined)
+        }
+        notice={notice}
+        retires={retires}
+      />
       <Link className={toggle} params={{ skillID: notice.skillID }} to="/skills/$skillID">
         Open the skill
       </Link>
@@ -96,13 +119,30 @@ function NoticeChange(props: SkillNoticeProps): ReactNode {
   );
 }
 
-function NoticeUndo(props: SkillNoticeProps): ReactNode {
+interface NoticeUndoProps extends SkillNoticeProps {
+  readonly before: readonly SkillFile[] | undefined;
+  readonly canUndo: boolean;
+  readonly retires: boolean;
+}
+
+function NoticeUndo(props: NoticeUndoProps): ReactNode {
   const notice = props.notice;
   const retire = usePress('skills.retire', notice);
+  const write = usePress('skills.write', notice);
   const readAgain = useSkillReads();
 
   const undo = useMutation({
-    mutationFn: () => runOperation(retire, { name: notice.name }),
+    mutationFn: async () => {
+      if (props.retires) {
+        await runOperation(retire, { name: notice.name });
+      } else if (props.before !== undefined) {
+        await runOperation(write, {
+          name: notice.name,
+          version: notice.version,
+          files: [...props.before],
+        });
+      }
+    },
     onSettled: readAgain,
   });
 
@@ -114,10 +154,14 @@ function NoticeUndo(props: SkillNoticeProps): ReactNode {
     return <p>This version is no longer in force.</p>;
   }
 
+  if (!props.canUndo) {
+    return null;
+  }
+
   return (
     <>
       <p>
-        {notice.hasYours ? 'Undo puts back your version.' : 'Undo removes the skill.'}{' '}
+        {props.retires ? 'Undo retires the skill.' : 'Undo puts back the previous version.'}{' '}
         <button
           className={toggle}
           disabled={undo.isPending}
@@ -130,6 +174,7 @@ function NoticeUndo(props: SkillNoticeProps): ReactNode {
         </button>
       </p>
       <PressWait press={retire} />
+      <PressWait press={write} />
       {undo.isError ? (
         <p role="alert">{describePressError('The undo did not finish.', undo.error)}</p>
       ) : null}

@@ -79,7 +79,7 @@ export interface LinkTargets {
 }
 
 export interface NotebookOptions {
-  // Whether an actor is the user, who sees a private note only when they ask to.
+  // Whether an actor is the user.
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
 
   // The thread that hears when the user forgot a note.
@@ -134,14 +134,7 @@ export interface NoteRow {
   readonly isPrivate: boolean;
   readonly editedAtMs: number;
   readonly retireAtMs: number | null;
-  readonly openedAtMs: number | null;
   readonly readAtMs: number | null;
-}
-
-// Who reads, and whether a private note shows to them.
-export interface Reader {
-  readonly isOwner: boolean;
-  readonly showsPrivate: boolean;
 }
 
 // How many notes dispute one record, and how many replace it.

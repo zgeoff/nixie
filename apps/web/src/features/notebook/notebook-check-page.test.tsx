@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { NotebookCheckPage } from './notebook-check-page.tsx';
@@ -15,7 +14,7 @@ test('it lists each broken link with the note it starts from', async () => {
           fromNoteID: 'note-1',
           title: 'Garden plan',
           editedAtMs: 0,
-          isPrivate: false,
+          isPrivate: true,
           to: { type: 'memory.item', id: 'memory-1' },
         },
       ],
@@ -24,11 +23,7 @@ test('it lists each broken link with the note it starts from', async () => {
   });
 
   const rendered = renderWithRouter(
-    <NotebookCheckPage
-      isPrivateShown={false}
-      linkedRecords={[{ type: 'memory.item', words: 'a memory' }]}
-      onShowPrivateChange={() => {}}
-    />,
+    <NotebookCheckPage linkedRecords={[{ type: 'memory.item', words: 'a memory' }]} />,
     { nixie: stub.nixie },
   );
 
@@ -39,35 +34,10 @@ test('it lists each broken link with the note it starts from', async () => {
     note: rendered.getByRole('link', { name: 'Garden plan' }).getAttribute('href'),
     asked: stub.calls[0]?.input,
   }).toStrictEqual({
-    row: 'Garden planItem 2 · links to a memory that is gone · the frost dates',
+    row: "Garden planThe assistant's own notes · Item 2 · links to a memory that is gone · the frost dates",
     note: '/notebook/note-1',
     asked: {},
   });
 
   expect(rendered.getByText('These are 1 of 60 broken links.')).toBeVisible();
-});
-
-test('it asks for the links of private notes with the switch on', async () => {
-  const user = userEvent.setup();
-  const switched: boolean[] = [];
-  const stub = buildStubNixie({ 'notebook.list-broken-links': { links: [], total: 0 } });
-
-  const rendered = renderWithRouter(
-    <NotebookCheckPage
-      isPrivateShown
-      linkedRecords={[]}
-      onShowPrivateChange={(isShown) => {
-        switched.push(isShown);
-      }}
-    />,
-    { nixie: stub.nixie },
-  );
-
-  await rendered.findByText('No link is broken.');
-  await user.click(rendered.getByRole('checkbox', { name: 'Show private' }));
-
-  expect({ switched, asked: stub.calls[0]?.input }).toStrictEqual({
-    switched: [false],
-    asked: { showPrivate: true },
-  });
 });

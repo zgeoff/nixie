@@ -13,6 +13,7 @@ import type { NixieClient } from '../../system/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildNotesRead } from './build-notes-read.ts';
 import type { NotesRead } from './build-notes-read.ts';
+import { OWN_NOTES_LABEL } from './constants.ts';
 import { findNoteSearchProblem } from './find-note-search-problem.ts';
 import { parseNoteTags } from './parse-note-tags.ts';
 import type { NotebookSearch } from './types.ts';
@@ -22,40 +23,140 @@ export interface NotebookPageProps {
   readonly onSearch: (search: NotebookSearch) => void;
 }
 
-const firstPage: string | number | null = null;
-
 // The notes nixie keeps: the best match first when you look for words, or else the newest edit.
 export function NotebookPage(props: NotebookPageProps): ReactNode {
-  const nixie = useNixieClient();
   const search = props.search;
   const read = buildNotesRead(search);
-  const isPrivateShown = search.private === true;
+  const isSearching = search.query !== undefined || search.tags !== undefined;
+
+  return (
+    <main className={pageStyles.page}>
+      <h1 className={pageStyles.heading}>Notebook</h1>
+      <Link className={pageStyles.link} to="/notebook/check">
+        Check
+      </Link>
+      <NotebookSearchForm onSearch={props.onSearch} search={search} />
+      {read.operation === 'notebook.list' && !isSearching ? (
+        <>
+          <NotesResults
+            empty="No notes to show."
+            label="Notes"
+            read={{ ...read, input: { ...read.input, isPrivate: false } }}
+          />
+          <section aria-labelledby="assistant-notes-heading">
+            <h2 className={pageStyles.subheading} id="assistant-notes-heading">
+              {OWN_NOTES_LABEL}
+            </h2>
+            <NotesResults
+              empty="The assistant has no notes of its own."
+              label={OWN_NOTES_LABEL}
+              read={{ ...read, input: { ...read.input, isPrivate: true } }}
+            />
+          </section>
+        </>
+      ) : (
+        <NotesResults empty="No note matches." label="Notes" read={read} marksOwnNotes />
+      )}
+    </main>
+  );
+}
+
+interface NotebookSearchFormProps {
+  readonly search: NotebookSearch;
+  readonly onSearch: (search: NotebookSearch) => void;
+}
+
+function NotebookSearchForm(props: NotebookSearchFormProps): ReactNode {
+  const [query, setQuery] = useState(props.search.query ?? '');
+  const [tags, setTags] = useState(props.search.tags ?? '');
+  const [problem, setProblem] = useState<string | null>(null);
+  const showsRetired = props.search.retired === true;
+
+  const openSearch = (retired: boolean): void => {
+    const words = query.trim();
+    const found = findNoteSearchProblem(words, parseNoteTags(tags));
+
+    setProblem(found);
+
+    if (found === null) {
+      props.onSearch({
+        ...(words === '' ? {} : { query: words }),
+        ...(tags.trim() === '' ? {} : { tags: tags.trim() }),
+        ...(retired ? { retired: true } : {}),
+      });
+    }
+  };
+
+  return (
+    <form
+      aria-label="Search notes"
+      className={pageStyles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+
+        openSearch(showsRetired);
+      }}
+      role="search"
+    >
+      <input
+        aria-label="Words"
+        onChange={(event) => {
+          setQuery(event.target.value);
+        }}
+        placeholder="Words, or what the note is about"
+        value={query}
+      />
+      <input
+        aria-label="Tags"
+        onChange={(event) => {
+          setTags(event.target.value);
+        }}
+        placeholder="Tags, split by commas"
+        value={tags}
+      />
+      <button className={pageStyles.button} type="submit">
+        Search
+      </button>
+      <label className={pageStyles.check}>
+        <input
+          checked={showsRetired}
+          onChange={(event) => {
+            openSearch(event.target.checked);
+          }}
+          type="checkbox"
+        />
+        Show retired
+      </label>
+      {problem === null ? null : <p role="alert">{problem}</p>}
+    </form>
+  );
+}
+
+interface NotesResultsProps {
+  readonly read: NotesRead;
+  readonly empty: string;
+  readonly label: string;
+  readonly marksOwnNotes?: true;
+}
+
+const firstPage: string | number | null = null;
+
+function NotesResults(props: NotesResultsProps): ReactNode {
+  const nixie = useNixieClient();
+  const read = props.read;
 
   const notes = useInfiniteQuery({
     queryKey: [...buildOperationKey(read.operation), read.input],
     queryFn: (context) => readNotes(nixie, read, context.pageParam),
     initialPageParam: firstPage,
     getNextPageParam: (last) => last.next,
-
-    // what a private note says leaves the browser with the page, or with the switch
-    ...(isPrivateShown ? { gcTime: 0 } : {}),
   });
 
   const pages = notes.data?.pages ?? [];
   const listed = pages.flatMap((page) => page.notes);
-  const isSearching = search.query !== undefined || search.tags !== undefined;
 
   return (
-    <main className={pageStyles.page}>
-      <h1 className={pageStyles.heading}>Notebook</h1>
-      <Link
-        className={pageStyles.link}
-        search={isPrivateShown ? { private: true } : {}}
-        to="/notebook/check"
-      >
-        Check
-      </Link>
-      <NotebookSearchForm onSearch={props.onSearch} search={search} />
+    <>
       {notes.isPending ? <p className={pageStyles.muted}>Loading notes…</p> : null}
       {notes.isError ? (
         <p role="alert">
@@ -73,15 +174,11 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
       ) : null}
       <SearchReach reach={pages[0]?.reach ?? 'whole'} />
       {notes.isSuccess && listed.length === 0 ? (
-        <p className={pageStyles.muted}>
-          {isSearching
-            ? 'No note matches.'
-            : 'No notes to show. A note appears here once nixie writes one.'}
-        </p>
+        <p className={pageStyles.muted}>{props.empty}</p>
       ) : null}
-      <ul aria-label="Notes" className={pageStyles.list}>
+      <ul aria-label={props.label} className={pageStyles.list}>
         {listed.map((note) => (
-          <NoteRow isPrivateShown={isPrivateShown} key={note.noteID} note={note} />
+          <NoteRow key={note.noteID} note={note} marksOwnNotes={props.marksOwnNotes === true} />
         ))}
       </ul>
       {notes.hasNextPage ? (
@@ -96,7 +193,7 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
           {notes.isFetchingNextPage ? 'Loading…' : 'Load more'}
         </button>
       ) : null}
-    </main>
+    </>
   );
 }
 
@@ -145,97 +242,6 @@ function pickReach(page: OutputOf<'notebook.find'>): NotesPage['reach'] {
   return page.isMeaningPartial ? 'partial' : 'whole';
 }
 
-interface NotebookSearchFormProps {
-  readonly search: NotebookSearch;
-  readonly onSearch: (search: NotebookSearch) => void;
-}
-
-interface Switches {
-  readonly retired: boolean;
-  readonly private: boolean;
-}
-
-function NotebookSearchForm(props: NotebookSearchFormProps): ReactNode {
-  const [query, setQuery] = useState(props.search.query ?? '');
-  const [tags, setTags] = useState(props.search.tags ?? '');
-  const [problem, setProblem] = useState<string | null>(null);
-
-  const switches: Switches = {
-    retired: props.search.retired === true,
-    private: props.search.private === true,
-  };
-
-  const openSearch = (next: Switches): void => {
-    const words = query.trim();
-    const found = findNoteSearchProblem(words, parseNoteTags(tags));
-
-    setProblem(found);
-
-    if (found === null) {
-      props.onSearch({
-        ...(words === '' ? {} : { query: words }),
-        ...(tags.trim() === '' ? {} : { tags: tags.trim() }),
-        ...(next.retired ? { retired: true } : {}),
-        ...(next.private ? { private: true } : {}),
-      });
-    }
-  };
-
-  return (
-    <form
-      aria-label="Search notes"
-      className={pageStyles.form}
-      onSubmit={(event) => {
-        event.preventDefault();
-
-        openSearch(switches);
-      }}
-      role="search"
-    >
-      <input
-        aria-label="Words"
-        onChange={(event) => {
-          setQuery(event.target.value);
-        }}
-        placeholder="Words, or what the note is about"
-        value={query}
-      />
-      <input
-        aria-label="Tags"
-        onChange={(event) => {
-          setTags(event.target.value);
-        }}
-        placeholder="Tags, split by commas"
-        value={tags}
-      />
-      <button className={pageStyles.button} type="submit">
-        Search
-      </button>
-      <label className={pageStyles.check}>
-        <input
-          checked={switches.private}
-          onChange={(event) => {
-            openSearch({ ...switches, private: event.target.checked });
-          }}
-          type="checkbox"
-        />
-        Show private
-      </label>
-      <label className={pageStyles.check}>
-        <input
-          checked={switches.retired}
-          onChange={(event) => {
-            openSearch({ ...switches, retired: event.target.checked });
-          }}
-          type="checkbox"
-        />
-        Show retired
-      </label>
-      {problem === null ? null : <p role="alert">{problem}</p>}
-    </form>
-  );
-}
-
 interface SearchReachProps {
   readonly reach: NotesPage['reach'];
 }
@@ -258,7 +264,7 @@ function SearchReach(props: SearchReachProps): ReactNode {
 
 interface NoteRowProps {
   readonly note: ListedNote;
-  readonly isPrivateShown: boolean;
+  readonly marksOwnNotes: boolean;
 }
 
 function NoteRow(props: NoteRowProps): ReactNode {
@@ -267,18 +273,13 @@ function NoteRow(props: NoteRowProps): ReactNode {
 
   return (
     <li className={pageStyles.row}>
-      <Link
-        className={pageStyles.link}
-        params={{ noteID: note.noteID }}
-        search={props.isPrivateShown ? { private: true } : {}}
-        to="/notebook/$noteID"
-      >
+      <Link className={pageStyles.link} params={{ noteID: note.noteID }} to="/notebook/$noteID">
         {note.title}
       </Link>
       {passage === null ? null : <span>{passage}</span>}
       <span className={pageStyles.muted}>
         {[
-          note.isPrivate ? 'Private' : null,
+          props.marksOwnNotes && note.isPrivate ? OWN_NOTES_LABEL : null,
           note.isRetired ? 'Retired' : null,
           note.tags.length === 0 ? null : `Tags: ${note.tags.join(', ')}`,
           note.linkedFromCount === 1

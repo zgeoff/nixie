@@ -28,5 +28,7 @@ When the tablet has been away for 30 days, sign it in again.
 
 To take the screen away, find it on the "Screens" page and press "Remove", then "Remove it".
 
-To have the assistant write a page for the screen, turn on the skill `screens:widgets` on the
-"Skills" page first, then ask. Copy the example in [Things to ask for](examples/requests.md).
+Ask the assistant to write a page for the screen with the example in
+[Things to ask for](examples/requests.md). The skill `screens:widgets` starts on, and the assistant
+reads it before writing its first widget. If you switched the skill off, turn it back on in "Skills"
+to use the included instructions.

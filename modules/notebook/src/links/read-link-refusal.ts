@@ -19,8 +19,12 @@ export async function readLinkRefusal(
     return { kind: 'not-found' };
   }
 
-  if (input.item !== undefined && input.item > (from.content.checklist?.length ?? 0)) {
-    return { kind: 'no-item', item: input.item };
+  if (input.item !== undefined) {
+    const item = from.content.checklist?.[input.item - 1];
+
+    if (item === undefined || item.isRemoved === true) {
+      return { kind: 'no-item', item: input.item };
+    }
   }
 
   if (!(await readIsLinkable(tx, input.to))) {

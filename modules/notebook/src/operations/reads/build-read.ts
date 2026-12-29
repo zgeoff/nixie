@@ -15,8 +15,6 @@ import { backlinkView, linkView } from '../../links/link-view.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
-import { buildReader } from '../../reads/build-reader.ts';
-import { isNoteShown } from '../../reads/is-note-shown.ts';
 import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteLinks } from '../../reads/read-note-links.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
@@ -27,7 +25,7 @@ import type { NoteContent, NoteRow, NotebookParts, NotebookScope } from '../../t
 
 const textMatch = z.strictObject({ part: z.int(), text: z.string() });
 
-const readNote = z.strictObject({
+const readOutput = z.strictObject({
   kind: z.literal('note'),
   noteID: noteIDSchema,
   shortID: z.string(),
@@ -59,15 +57,7 @@ const readNote = z.strictObject({
 
   // when the assistant read it before this
   readAtMs: field.time().nullable(),
-
-  // when nixie last recorded the owner opening it, for a private note
-  privateOpenedAtMs: field.time().nullable(),
 });
-
-const readOutput = z.discriminatedUnion('kind', [
-  readNote,
-  z.strictObject({ kind: z.literal('private'), noteID: noteIDSchema }),
-]);
 
 const readRefusal = z.union([
   noteRefusals.notFound,
@@ -85,7 +75,7 @@ export function buildRead(
 ): Operation<NotebookScope, ReadInput, ReadOutput, ReadRefusal> {
   return {
     description:
-      'Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time. On a private note, privateOpenedAt gives the last time nixie recorded {{ owner.name }} opening it, or null.',
+      'Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time.',
     input: readInput,
     content: ['find'],
     output: readOutput,
@@ -111,12 +101,6 @@ export function buildRead(
       }
 
       const noteID = toNoteID(row.noteID);
-      const reader = buildReader(parts, tx.action, input.showPrivate);
-
-      if (!isNoteShown(reader, row)) {
-        return done({ kind: 'private', noteID });
-      }
-
       const note = { type: NOTE_SUBJECT_TYPE, id: row.noteID } as const;
 
       const read = await NOTEBOOK_NOTES.read(tx, note, input.version ?? row.version);
@@ -140,13 +124,12 @@ export function buildRead(
         shown.part === 1
           ? await readNoteLinks(tx, parts, {
               action: tx.action,
-              reader,
               noteID: row.noteID,
               limit: input.part === 'all' ? null : LINKS_SHOWN,
             })
           : null;
 
-      if (!reader.isOwner) {
+      if (!parts.isOwner(tx.action.actor)) {
         await tx.append({ kind: NOTE_READ_KIND, subject: note, clear: { version: row.version } });
       }
 
@@ -163,7 +146,8 @@ export function buildRead(
         isPrivate: row.isPrivate,
         isRetired: row.isRetired,
         isChecklist: content.checklist !== null,
-        checkedCount: (content.checklist ?? []).filter((item) => item.isChecked).length,
+        checkedCount: (content.checklist ?? []).filter((item) => !item.isRemoved && item.isChecked)
+          .length,
         body: shown.body,
         part: shown.part,
         parts: shown.parts,
@@ -174,7 +158,6 @@ export function buildRead(
         retireAtMs: row.retireAtMs,
         retiredAtMs: row.isRetired ? await readRetiredAt(tx, row) : null,
         readAtMs: row.readAtMs,
-        privateOpenedAtMs: row.isPrivate ? row.openedAtMs : null,
       });
     },
   };

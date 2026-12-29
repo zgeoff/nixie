@@ -84,8 +84,6 @@ interface VersionViewProps {
 }
 
 function VersionView(props: VersionViewProps): ReactNode {
-  const [isAgainstYours, setAgainstYours] = useState(false);
-
   const opened = useVisitRead({
     operation: 'skills.open',
     input: { skillID: props.skillID, version: props.version },
@@ -113,23 +111,10 @@ function VersionView(props: VersionViewProps): ReactNode {
   }
 
   const skill = opened.data;
-  const older = isFirst ? [] : previous.data?.contents;
-  const before = (isAgainstYours ? skill.yours : null) ?? older;
+  const before = isFirst ? [] : previous.data?.contents;
 
   return (
     <div className={pageStyles.stack}>
-      {skill.yours === null ? null : (
-        <label className={pageStyles.check}>
-          <input
-            checked={isAgainstYours}
-            onChange={(event) => {
-              setAgainstYours(event.target.checked);
-            }}
-            type="checkbox"
-          />
-          Compare with your skill
-        </label>
-      )}
       {before === undefined ? (
         <MissingVersion error={previous.error} isGone={previous.data === null} />
       ) : (

@@ -53,7 +53,7 @@ export function buildEditChecklist(
 > {
   return {
     description:
-      'Changes the items of a checklist: adds them, checks and unchecks them, edits them, or moves them to a section. It returns the new version and the numbers of the items it added. An item keeps its number for good and is never removed, so check one that is done or no longer needed. Read the note first with notebook_read, and pass its version. When one change is wrong, none is made. To change the title or the tags, use notebook_edit.',
+      'Edits a checklist and returns the new version and the numbers of any items you added. Use it to add, check, uncheck, edit, move or remove items. Removing an item leaves the other numbers as they are. Read the checklist first with notebook_read and pass its version. When one change fails, none is made. To change the title or tags, use notebook_edit.',
     input: editChecklistInput,
     content: ['changes'],
     output: editChecklistOutput,
@@ -71,11 +71,11 @@ export function buildEditChecklist(
     describe: async (input, tx) => {
       const note = await readCardNote(tx, input.noteID);
 
-      const isPrivate = note?.row.isPrivate !== false;
+      const isPrivate = note?.row.isPrivate === true;
       const items = note?.content?.checklist ?? [];
 
       return {
-        sentence: isPrivate ? 'Change a private checklist' : 'Change a checklist',
+        sentence: isPrivate ? 'Change a checklist of your own' : 'Change a checklist',
         fields: buildNoteLines([
           { label: 'Note', value: note?.title ?? 'gone' },
           ...input.changes.flatMap((change, index) => collectChangeLines(change, index, items)),
@@ -179,6 +179,9 @@ function collectChangeLines(
         : [{ label: `Section${place}`, value: add.section, path: ['changes', index, 'section'] }]),
     ])
     .with({ check: P.number }, (check) => [{ label: `Check${place}`, value: getName(check.check) }])
+    .with({ remove: P.number }, (remove) => [
+      { label: `Remove${place}`, value: getName(remove.remove) },
+    ])
     .with({ uncheck: P.number }, (uncheck) => [
       { label: `Uncheck${place}`, value: getName(uncheck.uncheck) },
     ])

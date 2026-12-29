@@ -53,7 +53,7 @@ export function buildWrite(
     },
     impact: () => CHANGES_NOTES,
     describe: (input) => ({
-      sentence: input.isPrivate === true ? 'Write a private note' : 'Write a note',
+      sentence: input.isPrivate === true ? 'Write a note of your own' : 'Write a note',
       fields: buildNoteLines(collectWriteLines(input)),
       approveLabel: 'Write note',
     }),

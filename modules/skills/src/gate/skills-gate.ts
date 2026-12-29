@@ -5,11 +5,8 @@ import type { AnySkill, GateDecision, ListedGateQuery } from '../types.ts';
 import { renderSkillShownText } from './render-skill-shown-text.ts';
 
 export interface SkillsGateOptions {
-  // every skill of every layer, retired ones too, from the committed state
+  // every skill, retired ones too, from the committed state
   readonly list: () => readonly AnySkill[];
-
-  // fences a skill's text as text from outside nixie, as the tool surface fences a result
-  readonly renderOutsideText: (text: string) => string;
 }
 
 // The first-use rule: a covered call waits until the model holds the instructions of any
@@ -25,26 +22,18 @@ function pickGateDecision(options: SkillsGateOptions, query: ListedGateQuery): G
 
   const shownParts = new Set(query.seenItems.map(pickSkillPart));
 
-  // Yours and the assistant's version of one name are two skills with an ID each, so what the model
-  // holds counts by the name.
-  const heldNames = new Set(
-    skills
-      .filter((skill) => shownParts.has(pickSkillPart(buildShownSkill(skill))))
-      .map((skill) => skill.name),
-  );
-
   const covering = pickInForce(skills).filter(
     (skill) =>
       isListed(query.listed, skill) &&
       skill.coveredTools.includes(query.toolName) &&
-      !heldNames.has(skill.name),
+      !shownParts.has(pickSkillPart(buildShownSkill(skill))),
   );
 
   if (covering.length === 0) {
     return { kind: 'run' };
   }
 
-  const shown = renderSkillShownText(query.name, covering, options.renderOutsideText);
+  const shown = renderSkillShownText(query.name, covering);
 
   return {
     kind: 'stop',

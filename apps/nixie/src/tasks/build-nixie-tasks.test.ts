@@ -1889,7 +1889,10 @@ test("it keeps memory out of a task's turn under your rule for task runs, while 
     task: [
       expect.stringContaining('Part of your context failed to load: memory context ended denied'),
     ],
-    conversation: [expect.stringContaining('Allergic to hazelnuts')],
+    conversation: [
+      expect.stringContaining('Allergic to hazelnuts'),
+      expect.stringContaining('- screens:widgets:'),
+    ],
   });
 });
 

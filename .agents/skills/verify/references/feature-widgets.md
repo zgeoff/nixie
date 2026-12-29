@@ -30,7 +30,9 @@ and the assistant hears it.
 
 Start fresh and sign in once. When two screens share a name, nixie adds an ID to both names. Use the
 signed-in browser as the screen. On `local`, keep `hallway tablet` in both `where` clauses below. On
-`preview`, replace it with `Preview browser` in both. Write, publish and place the widget.
+`preview`, replace it with `Preview browser` in both. Queue
+`--skill-read '{"names":["screens:widgets"]}'` before the widget write, and send a message to let
+the assistant read the skill. Then write, publish and place the widget.
 
 ```wringer
 bun verify action script-reply --text 'The tides are up.' --tool-calls '{"calls":[{"name":"screens_list","input":{}},{"name":"screens_write_widget","input":{"name":"Tides","manifest":{},"put":[{"path":"index.html","text":"<h1 id=port></h1><button id=go>Refresh</button><script>const draw = () => { port.textContent = nixie.inputs.port }; draw(); nixie.onInputsChanged(draw); go.onclick = () => nixie.send(`refresh`, {}, { wake: true })</script>"}]}},{"name":"screens_publish_widget","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"revision":1}},{"name":"screens_add_instance","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"name":"Harbour","inputs":{"port":"North"}}},{"name":"screens_set_layout","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"columns":["1fr"],"rows":["1fr"],"regions":[{"region":"main","column":1,"row":1}]}},{"name":"screens_place","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"region":"main","instanceID":{"from":"screens_add_instance","field":"instanceID"}}}]}'
@@ -51,8 +53,9 @@ To be asked about a site, publish a widget whose manifest holds
 address and has "Publish".
 
 To preview a draft or add a package, start the test build with `NIXIE_VERIFY_DRAW=1`, which needs
-Docker. Write a widget that throws, preview it, and read the error beside the picture in the input
-of the turn's next model request:
+Docker. Read `screens:widgets` in the conversation before the first write. Write a widget that
+throws and preview it. In the input to the next model request for that turn, look for the error
+beside the preview image:
 
 ```wringer
 bun verify action script-reply --text 'The buoy page is broken.' --tool-calls '{"calls":[{"name":"screens_write_widget","input":{"name":"Buoy","manifest":{},"put":[{"path":"index.html","text":"<h1>Buoy</h1><script>throw new Error(`the buoy is missing`)</script>"}]}},{"name":"screens_preview_widget","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"}}}]}'
@@ -87,9 +90,8 @@ press the widget's name, "Forget", then "Forget it for good".
 
 ## Gotchas
 
-- The skill `screens:widgets` starts switched off. Once the user switches it on at `/skills`, nixie
-  holds back a widget's first write until the assistant has read the skill in the same conversation.
-  Queue a `skills_read` call with that name first.
+- The skill `screens:widgets` starts on. If the assistant tries to write or edit a widget before
+  reading the skill, nixie shows the instructions and the assistant must retry the call.
 - An approval starts a turn of its own. Queue a reply for it, and wait for that turn before you send
   the next message, or one turn takes both.
 - Before you retire an instance, take it off every screen and remove every saved layout that holds

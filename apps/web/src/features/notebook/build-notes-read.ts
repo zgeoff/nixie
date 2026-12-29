@@ -13,7 +13,6 @@ export function buildNotesRead(search: NotebookSearch): NotesRead {
   const shared = {
     include: search.retired === true ? 'all' : 'current',
     ...(tags.length === 0 ? {} : { tags }),
-    ...(search.private === true ? { showPrivate: true } : {}),
   } as const;
 
   return search.query === undefined

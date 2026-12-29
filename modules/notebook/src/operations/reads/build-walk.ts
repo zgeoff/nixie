@@ -9,9 +9,6 @@ import { readWalk } from '../../links/read-walk.ts';
 import type { WalkNode } from '../../links/read-walk.ts';
 import { subjectSchema, toSubject } from '../../links/to-subject.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
-import { buildReader } from '../../reads/build-reader.ts';
-import { hideGoneNoteReason } from '../../reads/hide-gone-note-reason.ts';
-import { isNoteShown } from '../../reads/is-note-shown.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
 import { readNoteContents } from '../../reads/read-note-contents.ts';
@@ -65,13 +62,11 @@ export function buildWalk(
         output.records.map((record) => record.subject.id),
       ),
     apply: async (tx, input) => {
-      const reader = buildReader(parts, tx.action, false);
-
       const all = await readNoteRows(tx);
 
       const start = all.get(input.noteID);
 
-      if (start === undefined || !isNoteShown(reader, start)) {
+      if (start === undefined) {
         return refuse({ kind: 'not-found' });
       }
 
@@ -80,11 +75,6 @@ export function buildWalk(
         hops: input.hops ?? 1,
         types: input.types,
         maxRecords: MAX_RECORDS,
-        isHidden: (noteID) => {
-          const row = all.get(noteID);
-
-          return row !== undefined && !isNoteShown(reader, row);
-        },
       });
 
       const contents = await readNoteContents(
@@ -115,7 +105,7 @@ export function buildWalk(
           item: link.item,
           to: toSubject({ type: link.to_type, id: link.to_id }),
           type: link.type,
-          ...hideGoneNoteReason(reader, all, link, reasons.get(link.event_id)),
+          ...(reasons.get(link.event_id) ?? { reason: null }),
         })),
         gone: walked.gone.map((subject) => toSubject(subject)),
         isCut: walked.isCut,

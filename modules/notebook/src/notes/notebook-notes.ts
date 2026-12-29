@@ -7,6 +7,7 @@ export const checklistItemSchema = z.object({
   detail: z.string().nullable(),
   section: z.string().nullable(),
   isChecked: z.boolean(),
+  isRemoved: z.literal(true).optional(),
 });
 
 export const noteContentSchema = z.object({

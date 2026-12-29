@@ -51,37 +51,20 @@ test('it keeps the switch across a restart', async () => {
   expect(skills.map((skill) => skill.isOn)).toStrictEqual([false]);
 });
 
-test('it keeps a name off when the assistant writes its own version, and once you forget that one', async () => {
+test('it keeps a skill off after the user writes a new version', async () => {
   const ctx = await setupTest();
 
-  await writeSkill(ctx, 'you', 'garden', 'Water.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at dawn.');
 
   await ctx.owner.attempt('skills.switch', { name: 'garden', isOn: false });
 
-  await writeSkill(ctx, 'task-1', 'garden', 'Water at dawn.');
+  await writeSkill(ctx, 'you', 'garden', 'Water at noon.');
 
-  const stoodIn = await listSkills(ctx);
+  const skills = await listSkills(ctx);
 
-  const written = stoodIn.find((skill) => skill.layer === 'assistant');
-
-  invariant(typeof written?.skillID === 'string', 'the assistant wrote its own');
-
-  await ctx.kernel.capability().act('kernel.forget', {
-    subject: { type: 'skills.skill', id: written.skillID },
-  });
-
-  const left = await listSkills(ctx);
-
-  expect({
-    stoodIn: stoodIn.map((skill) => [skill.layer, skill.state, skill.isOn]),
-    left: left.map((skill) => [skill.layer, skill.state, skill.isOn]),
-  }).toStrictEqual({
-    stoodIn: [
-      ['assistant', 'in-force', false],
-      ['yours', 'stood-in-for', false],
-    ],
-    left: [['yours', 'in-force', false]],
-  });
+  expect(skills.map((skill) => [skill.state, skill.isOn, skill.number])).toStrictEqual([
+    ['in-force', false, 2],
+  ]);
 });
 
 test('it never lets a switch be forgotten, so the skill stays off', async () => {

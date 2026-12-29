@@ -11,7 +11,7 @@ import { formatSkillPlace } from './format-skill-place.ts';
 import { formatVersion } from './format-version.ts';
 import { SkillSwitch } from './skill-switch.tsx';
 
-// Every skill, yours, the assistant's and those that come with nixie, each with its switch, and the form that adds one.
+// The skills and their switches, with a form to add a skill.
 export function SkillsPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
@@ -55,22 +55,26 @@ export function SkillsPage(): ReactNode {
         <p className={pageStyles.muted}>No skill is in force. Add one below.</p>
       ) : null}
       <ul aria-label="Skills" className={pageStyles.list}>
-        {shown.map((skill) => (
-          <li className={pageStyles.row} key={skill.skillID ?? skill.name}>
-            <Link
-              className={pageStyles.link}
-              params={{ skillID: skill.skillID ?? skill.name }}
-              to="/skills/$skillID"
-            >
-              {skill.name}
-            </Link>
-            <span>{skill.description}</span>
-            <span className={pageStyles.muted}>
-              {formatSkillPlace(skill)} · version {formatVersion(skill.version)}
-            </span>
-            {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
-          </li>
-        ))}
+        {shown.map((skill) => {
+          const place = formatSkillPlace(skill);
+
+          return (
+            <li className={pageStyles.row} key={skill.skillID ?? skill.name}>
+              <Link
+                className={pageStyles.link}
+                params={{ skillID: skill.skillID ?? skill.name }}
+                to="/skills/$skillID"
+              >
+                {skill.name}
+              </Link>
+              <span>{skill.description}</span>
+              <span className={pageStyles.muted}>
+                {place === null ? null : `${place} · `}Version {formatVersion(skill.version)}
+              </span>
+              {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
+            </li>
+          );
+        })}
       </ul>
       {listed.isSuccess ? <AddSkill skills={skills} /> : null}
     </main>

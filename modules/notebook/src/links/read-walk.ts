@@ -9,9 +9,6 @@ export interface WalkRequest {
   readonly hops: number;
   readonly types: readonly LinkType[] | undefined;
   readonly maxRecords: number;
-
-  // a note that the walk leaves out, with its links
-  readonly isHidden: (noteID: string) => boolean;
 }
 
 export interface WalkNode {
@@ -28,13 +25,7 @@ export interface Walked {
 
 // One hop at a time, visiting each record once and following links both ways.
 export async function readWalk(tx: ReadTx<NotebookScope>, request: WalkRequest): Promise<Walked> {
-  const all = await readLinks(tx);
-
-  const links = all.filter(
-    (link) =>
-      !request.isHidden(link.from_id) &&
-      !(link.to_type === NOTE_SUBJECT_TYPE && request.isHidden(link.to_id)),
-  );
+  const links = await readLinks(tx);
 
   const start: SubjectRef = { type: NOTE_SUBJECT_TYPE, id: request.startID };
   const nodes: WalkNode[] = [{ subject: start, hops: 0 }];

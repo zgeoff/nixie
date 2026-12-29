@@ -8,7 +8,7 @@ import { nameNoteSubject } from './name-note-subject.ts';
 import { NotePage } from './note-page.tsx';
 import { NotebookCheckPage } from './notebook-check-page.tsx';
 import { NotebookPage } from './notebook-page.tsx';
-import { readNoteSearch, readNotebookSearch, readPrivateSearch } from './read-notebook-search.ts';
+import { readNoteSearch, readNotebookSearch } from './read-notebook-search.ts';
 import type { LinkedRecord } from './types.ts';
 
 export interface NotebookModuleOptions {
@@ -60,8 +60,7 @@ function buildNotebookRoutes(
     createRoute({
       getParentRoute: () => root,
       path: '/notebook/check',
-      validateSearch: readPrivateSearch,
-      component: () => <NotebookCheckRoute linkedRecords={linkedRecords} />,
+      component: () => <NotebookCheckPage linkedRecords={linkedRecords} />,
     }),
     createRoute({
       getParentRoute: () => root,
@@ -91,23 +90,7 @@ interface LinkedRecordsProps {
   readonly linkedRecords: readonly LinkedRecord[];
 }
 
-function NotebookCheckRoute(props: LinkedRecordsProps): ReactNode {
-  const navigate = useNavigate();
-  const search = readPrivateSearch(useSearch({ strict: false }));
-
-  return (
-    <NotebookCheckPage
-      isPrivateShown={search.private === true}
-      linkedRecords={props.linkedRecords}
-      onShowPrivateChange={(isPrivateShown) => {
-        void navigate({ to: '/notebook/check', search: isPrivateShown ? { private: true } : {} });
-      }}
-    />
-  );
-}
-
 function NoteRoute(props: LinkedRecordsProps): ReactNode {
-  const navigate = useNavigate();
   const params: Record<string, string | undefined> = useParams({ strict: false });
   const noteID = params['noteID'];
   const search = readNoteSearch(useSearch({ strict: false }));
@@ -115,18 +98,6 @@ function NoteRoute(props: LinkedRecordsProps): ReactNode {
   invariant(noteID !== undefined, 'the note route names a note');
 
   return (
-    <NotePage
-      key={noteID}
-      linkedRecords={props.linkedRecords}
-      noteID={noteID}
-      onShowPrivate={() => {
-        void navigate({
-          to: '/notebook/$noteID',
-          params: { noteID },
-          search: { ...search, private: true },
-        });
-      }}
-      search={search}
-    />
+    <NotePage key={noteID} linkedRecords={props.linkedRecords} noteID={noteID} search={search} />
   );
 }

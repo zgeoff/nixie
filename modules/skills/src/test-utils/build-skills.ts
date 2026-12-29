@@ -16,7 +16,6 @@ export function buildSkills(options: Options = {}) {
 
       return Promise.resolve(listed);
     },
-    renderOutsideText: (text) => text,
     ...(options.included === undefined ? {} : { included: options.included }),
   });
 }

@@ -460,11 +460,15 @@ test('it shows a drawn picture on a page whose script names it by the ID that th
 
   await ctx.runTool('tool_search', { query: 'screens_write_widget' });
 
-  await ctx.runTool('screens_write_widget', {
+  const widget = {
     name: 'Heron',
     manifest: { images: [fileID] },
     put: [{ path: 'index.html', text: `<script>nixie.image('${fileID}')</script>` }],
-  });
+  };
+
+  const firstWrite = await ctx.runTool('screens_write_widget', widget);
+
+  await ctx.runTool('screens_write_widget', widget);
 
   const screen = await ctx.showWidget();
   const path = await screen.waitForPath();
@@ -477,7 +481,10 @@ test('it shows a drawn picture on a page whose script names it by the ID that th
 
   const picture = await ctx.readFrame(`${folder}/${address?.groups?.['address'] ?? ''}`);
 
-  expect(picture?.mediaType).toBe('image/png');
+  expect({ firstWrite, mediaType: picture?.mediaType }).toStrictEqual({
+    firstWrite: expect.stringContaining('The skill screens:widgets covers it.'),
+    mediaType: 'image/png',
+  });
 });
 
 test('it serves the widget and its copy at the same address after you forget the original image', async () => {

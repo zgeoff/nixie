@@ -31,7 +31,6 @@ test('it gives each write of the assistant newest first, and none of yours', asy
       version: expect.stringMatching(/^[0-9a-f]{64}$/u),
       number: 1,
       isNew: true,
-      hasYours: false,
       isInForce: true,
     },
     {
@@ -41,9 +40,8 @@ test('it gives each write of the assistant newest first, and none of yours', asy
       name: 'garden',
       atMs: expect.any(Number),
       version: expect.stringMatching(/^[0-9a-f]{64}$/u),
-      number: 1,
+      number: 2,
       isNew: false,
-      hasYours: true,
       isInForce: true,
     },
   ]);
@@ -126,6 +124,6 @@ test('it says that a version is no longer in force once you retire the skill, ac
 
   expect({ inForce: notices.map((notice) => notice.isInForce), words }).toStrictEqual({
     inForce: [false],
-    words: 'Water at dawn.\n',
+    words: 'not-listed',
   });
 });

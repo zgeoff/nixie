@@ -20,7 +20,7 @@ interface Added {
   readonly name: string;
   readonly files: readonly SkillFile[];
 
-  // the version of your skill that these files replace, or null for a new one
+  // the active version these files replace, or null when there is none
   readonly base: string | null;
 }
 
@@ -84,14 +84,8 @@ export function AddSkill(props: AddSkillProps): ReactNode {
 
   const trimmed = name.trim();
 
-  // A save changes only your own skill, so the assistant's of the same name is no reason to ask.
   const current = props.skills.find(
-    (skill) => skill.name === trimmed && skill.layer === 'yours' && skill.state !== 'retired',
-  );
-
-  const isBehind = props.skills.some(
-    (skill) =>
-      skill.name === add.data?.name && skill.layer === 'assistant' && skill.state === 'in-force',
+    (skill) => skill.name === trimmed && skill.state === 'in-force',
   );
 
   return (
@@ -180,18 +174,11 @@ export function AddSkill(props: AddSkillProps): ReactNode {
         </div>
       )}
       <PressWait press={press} />
-      {add.isSuccess ? (
-        <p role="status">
-          Added {add.data.name}.
-          {isBehind
-            ? " The assistant's skill of this name stays in front of yours until you retire it."
-            : null}
-        </p>
-      ) : null}
+      {add.isSuccess ? <p role="status">Added {add.data.name}.</p> : null}
       {add.isError ? <WriteProblem error={add.error} /> : null}
       {add.isError && asked === null && pickWriteRefusal(add.error).kind === 'stale' ? (
         <p role="alert">
-          Your skill of this name is gone or retired now, so nothing was saved. Add it again to save
+          The skill of this name is gone or retired now, so nothing was saved. Add it again to save
           these files.
         </p>
       ) : null}

@@ -18,15 +18,11 @@ test('it shows when the assistant last read a note, and counts no read of the us
   const refused = await ctx.asAssistantRefused('notebook.read', { noteID, part: 4 });
 
   const firstRead = first.kind === 'note' ? { readAtMs: first.readAtMs } : null;
-
-  const secondRead =
-    second.kind === 'note'
-      ? { readAtMs: second.readAtMs, privateOpenedAtMs: second.privateOpenedAtMs }
-      : null;
+  const secondRead = second.kind === 'note' ? { readAtMs: second.readAtMs } : null;
 
   expect({ first: firstRead, second: secondRead, refused }).toStrictEqual({
     first: { readAtMs: null },
-    second: { readAtMs: firstAtMs, privateOpenedAtMs: null },
+    second: { readAtMs: firstAtMs },
     refused: { kind: 'no-part', parts: 1 },
   });
 });

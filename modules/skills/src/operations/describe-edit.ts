@@ -1,17 +1,10 @@
 import { normalize } from 'node:path/posix';
 import type { Description } from '@heynixie/kernel';
 import type { EditInput } from '../schema/constants.ts';
-import type { SkillLayer } from '../types.ts';
-
-export interface EditedText {
-  // the text that the edit works on
-  readonly text: string;
-  readonly layer: SkillLayer;
-}
 
 // The card of an edit says what happens to the text, so new text that replaces everything never reads
 // like text that goes at the end. current is null for a skill or a file that isn't there.
-export function describeEdit(input: EditInput, current: EditedText | null): Description {
+export function describeEdit(input: EditInput, current: string | null): Description {
   const target =
     input.path === undefined
       ? `the instructions of the skill ${input.name}`
@@ -31,14 +24,6 @@ export function describeEdit(input: EditInput, current: EditedText | null): Desc
             },
           ]),
       ...listBodyFields(input, current),
-      ...(current?.layer === 'yours'
-        ? [
-            {
-              label: 'Your skill',
-              value: "It stays as you wrote it, behind the assistant's.",
-            },
-          ]
-        : []),
     ],
     basis: input.version,
   };
@@ -79,13 +64,13 @@ function listChangeFields(input: EditInput): Description['fields'] {
   ]);
 }
 
-function listBodyFields(input: EditInput, current: EditedText | null): Description['fields'] {
+function listBodyFields(input: EditInput, current: string | null): Description['fields'] {
   if (input.body === undefined) {
     return [];
   }
 
   return [
     { label: 'New text', value: input.body, edit: { path: ['body'], kind: 'text' as const } },
-    ...(current === null ? [] : [{ label: 'Text it replaces', value: current.text }]),
+    ...(current === null ? [] : [{ label: 'Text it replaces', value: current }]),
   ];
 }

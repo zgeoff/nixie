@@ -5,8 +5,8 @@ export const skillBodyClearSchema = z.object({
   // the action that wrote it, when known
   actionID: z.string().nullable(),
 
-  // whether the user changed the words on the card
-  isUserWorded: z.boolean(),
+  // Older events recorded whether the user changed the words on the card.
+  isUserWorded: z.boolean().optional(),
 
   // whether the user approved it on a card, and so saw the words there
   isAsked: z.boolean(),

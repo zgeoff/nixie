@@ -2,13 +2,7 @@ import type { ReadNote } from './types.ts';
 
 type AskedNote = Pick<
   ReadNote,
-  | 'title'
-  | 'version'
-  | 'newestVersion'
-  | 'versionCount'
-  | 'linkCount'
-  | 'linkedFromCount'
-  | 'isPrivate'
+  'title' | 'version' | 'newestVersion' | 'versionCount' | 'linkCount'
 >;
 
 // What a forget of the note takes. For a note whose title the page doesn't show, the question gives
@@ -27,15 +21,7 @@ export function formatForgetQuestion(note: AskedNote | null): string {
       ? ''
       : ` You are looking at version ${String(note.version)}, and every version goes.`;
 
-  // The page lists the notes that link to a note, but not to a private one.
-  const linkedFrom = note.linkedFromCount ?? 0;
-
-  const staying =
-    note.isPrivate && linkedFrom > 0
-      ? ` ${formatCount(linkedFrom, 'link')} from other notes ${linkedFrom === 1 ? 'stays and reads' : 'stay and read'} as gone.`
-      : '';
-
-  return `${question}${older}${staying}`;
+  return `${question}${older}`;
 }
 
 function formatCount(count: number, noun: string): string {

@@ -5,13 +5,7 @@ import type { SkillsTest } from './types.ts';
 export async function writeSkill(ctx: SkillsTest, by: string, name: string, words: string) {
   const listed = await listSkills(ctx);
 
-  const current = listed.find(
-    (skill) =>
-      skill.name === name &&
-      (by === 'you'
-        ? skill.layer === 'yours' && skill.state !== 'retired'
-        : skill.state === 'in-force'),
-  );
+  const current = listed.find((skill) => skill.name === name && skill.state === 'in-force');
 
   const input = {
     name,

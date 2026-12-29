@@ -22,14 +22,14 @@ const reflectInput = z.strictObject({
     .string()
     .exactOptional()
     .describe(
-      'A reflection of yours to rewrite, by the ID that moments_read shows. Leave it out to add a new one.',
+      'The ID that moments_read shows for the reflection to rewrite. Leave it out to add a new one.',
     ),
 });
 
 export function buildReflect(parts: MomentParts) {
   return parts.kit.operation({
     description:
-      "Adds your reflection to a moment, and returns the new version and the reflection's ID. A reflection is your reading of the moment, written after you read its stretch again with moments_read. nixie labels it with your model and the date. Use it on a later turn than the one that kept the moment. You can rewrite only a reflection that your own model wrote, so add yours beside another model's.",
+      "Adds or rewrites a reflection on a moment, and returns the new version and the reflection's ID. Write your reading of the moment after you read its stretch again with moments_read. nixie labels your writing with your model and the date. Use it on a later turn than the one that kept the moment.",
     input: reflectInput,
     content: ['text'],
     output: z.strictObject({ version: z.int(), reflectionID: z.string() }),
@@ -127,10 +127,6 @@ async function readReflectable(
 
   if (current === undefined) {
     return refuse({ kind: 'no-such-reflection' });
-  }
-
-  if (current.provider !== model.provider || current.model !== model.model) {
-    return refuse({ kind: 'not-your-reflection' });
   }
 
   return current.text === input.text ? refuse({ kind: 'unchanged' }) : reflectable;

@@ -30,7 +30,6 @@ function selectNoteRows(tx: Tx) {
       'notes.is_private',
       'notes.edited_at_ms',
       'notes.retire_at_ms',
-      'notes.opened_at_ms',
       'notes.read_at_ms',
     ])
     .where('items.is_forgotten', '=', 0);
@@ -48,7 +47,6 @@ function toNoteRow(row: JoinedRow): NoteRow {
     isPrivate: row.is_private === 1,
     editedAtMs: row.edited_at_ms,
     retireAtMs: row.retire_at_ms,
-    openedAtMs: row.opened_at_ms,
     readAtMs: row.read_at_ms,
   };
 }

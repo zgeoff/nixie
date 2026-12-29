@@ -21,9 +21,9 @@ export const LINK_TYPES = [
   'related',
 ] as const satisfies readonly LinkType[];
 
-// What the flag of a private note does, in the words the model reads on each tool that sets it.
+// How the app shows a note when you mark it as your own.
 export const PRIVATE_FLAG_TEXT =
-  "true asks {{ owner.name }} not to read the note in nixie's app, and changes nothing for you. {{ owner.nameAtSentenceStart }} can still see its words in activity and in a tool's details.";
+  'Set true to keep this among your own notes, which {{ owner.name }} sees in a section below the other notes.';
 
 export const MAX_TITLE_CHARS = 200;
 export const MAX_TAGS = 10;

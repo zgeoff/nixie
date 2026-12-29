@@ -56,10 +56,10 @@ export function buildChangeState(
     describe: async (input, tx) => {
       const note = await readCardNote(tx, input.noteID);
 
-      const isPrivate = note?.row.isPrivate !== false;
+      const isPrivate = note?.row.isPrivate === true;
 
       return {
-        sentence: `${said.sentence} ${isPrivate ? 'a private note' : 'a note'}`,
+        sentence: `${said.sentence} ${isPrivate ? 'a note of your own' : 'a note'}`,
         fields: buildNoteLines([{ label: 'Note', value: note?.title ?? 'gone' }]),
         approveLabel: `${said.sentence} note`,
       };

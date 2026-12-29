@@ -7,8 +7,6 @@ import { versionsInput } from '../../inputs/versions-input.ts';
 import type { VersionsInput } from '../../inputs/versions-input.ts';
 import { pickVersionFacts } from '../../notes/pick-version-facts.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
-import { buildReader } from '../../reads/build-reader.ts';
-import { isNoteShown } from '../../reads/is-note-shown.ts';
 import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
@@ -26,18 +24,15 @@ const listedVersion = z.strictObject({
   characters: z.int().nullable(),
 });
 
-const versionsOutput = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('versions'),
-    noteID: noteIDSchema,
-    isPrivate: z.boolean(),
-    versions: z.array(listedVersion),
+const versionsOutput = z.strictObject({
+  kind: z.literal('versions'),
+  noteID: noteIDSchema,
+  isPrivate: z.boolean(),
+  versions: z.array(listedVersion),
 
-    // what to pass as after for the older versions, or null after the last
-    next: z.int().nullable(),
-  }),
-  z.strictObject({ kind: z.literal('private'), noteID: noteIDSchema }),
-]);
+  // what to pass as after for the older versions, or null after the last
+  next: z.int().nullable(),
+});
 
 type VersionsOutput = z.infer<typeof versionsOutput>;
 
@@ -66,10 +61,6 @@ export function buildVersions(
       }
 
       const noteID = toNoteID(note.noteID);
-
-      if (!isNoteShown(buildReader(parts, tx.action, input.showPrivate), note)) {
-        return done({ kind: 'private', noteID });
-      }
 
       let select = tx.db
         .selectFrom('notebook_note_versions')

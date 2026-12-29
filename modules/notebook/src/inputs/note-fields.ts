@@ -92,8 +92,4 @@ export const noteFields = {
     .enum(['current', 'all'])
     .optional()
     .describe('all gives retired notes too. Leave it out for current, which leaves them out.'),
-  showPrivate: z
-    .boolean()
-    .optional()
-    .describe("For {{ owner.name }}'s own page. It changes nothing for you."),
 } as const;

@@ -24,15 +24,10 @@ export interface SkillFile {
   readonly text: string;
 }
 
-// The user's skills, and the skills the assistant writes. An active skill of the assistant's layer
-// stands in for the user's of the same name, so retiring it brings the user's back.
-export type SkillLayer = 'yours' | 'assistant';
-
 // A skill as the gate, the catalog and the list see it: its instructions and the paths of its
 // other files, never their text.
 export interface ListedSkill {
   readonly item: SubjectRef;
-  readonly layer: SkillLayer;
   readonly state: 'active' | 'retired';
 
   // the item's version number, which a change through the versions helpers names
@@ -48,13 +43,6 @@ export interface ListedSkill {
 
   // false once the user switched the name off for the conversation
   readonly isOn: boolean;
-
-  // Whether the user changed the words of it on a card. The assistant can't retire such a skill, until
-  // it writes the skill anew under the retired name.
-  readonly isUserWorded: boolean;
-
-  // whether the user made its last retirement, which the assistant can't reverse
-  readonly isRetiredByYou: boolean;
 }
 
 // A skill that a feature brings, such as screens:widgets. It comes from code at each start, so it has no
@@ -64,14 +52,13 @@ export interface IncludedSkill extends Pick<
   'name' | 'description' | 'version' | 'coveredTools' | 'body' | 'files' | 'isOn'
 > {
   readonly item: null;
-  readonly layer: 'included';
   readonly state: 'active';
 
   // the text of every file, SKILL.md too, by its path
   readonly texts: ReadonlyMap<string, string>;
 }
 
-// A skill of any layer.
+// A saved skill or one that a feature brings.
 export type AnySkill = ListedSkill | IncludedSkill;
 
 // What a feature brings: the text of each file by its path, SKILL.md too. The name has the feature's in
@@ -155,12 +142,8 @@ export interface RetirementRequest {
 }
 
 export interface SkillsOptions {
-  // Whether the actor is the user. What anyone else writes is the assistant's.
+  // Whether the actor is the user.
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
-
-  // Fences a skill the gate shows, as the tool surface fences text from outside nixie, with the
-  // surface's tag and a fresh fence each call.
-  readonly renderOutsideText: (text: string) => string;
 
   // Which skills a thread has.
   readonly readListed: WiredReadPort<[threadID: string], ThreadSkills>;

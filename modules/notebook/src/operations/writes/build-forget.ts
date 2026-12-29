@@ -63,14 +63,10 @@ export function buildForget(
 
       const row = note.row;
 
-      // The user reads the card, so an ordinary note's counts leave private notes out. A private
-      // note's own card counts every link.
-      const reader = { isOwner: true, showsPrivate: row.isPrivate };
-
-      const links = await readShownLinks(tx, reader, row.noteID);
+      const links = await readShownLinks(tx, row.noteID);
 
       return {
-        sentence: row.isPrivate ? 'Forget a private note, for good' : 'Forget a note, for good',
+        sentence: row.isPrivate ? 'Forget a note of your own, for good' : 'Forget a note, for good',
         fields: buildNoteLines([
           { label: 'Note', value: note.title },
           { label: 'Version', value: String(row.version) },

@@ -5,7 +5,7 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { act, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { collectWatchedOperations } from '../../system/modules/collect-watched-operations.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -24,7 +24,7 @@ function setupTest(path: string) {
 
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'notebook.read': { kind: 'private', noteID: 'note-1' },
+    'notebook.read': buildMockReadNote(),
   });
 
   const router = createRouter({
@@ -34,43 +34,6 @@ function setupTest(path: string) {
 
   return { ...stub, router };
 }
-
-test('it shows a private note once you turn the switch on, and drops it once the address has no switch', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest('/notebook/note-1');
-  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
-
-  const show = await rendered.findByRole('button', { name: 'Show private' });
-
-  ctx.updateValue(
-    'notebook.read',
-    buildMockReadNote({ isPrivate: true, body: 'Beside the gate.' }),
-  );
-
-  await user.click(show);
-  await rendered.findByRole('heading', { name: 'Spare key' });
-  await rendered.findByText('Beside the gate.');
-
-  const href = ctx.router.state.location.href;
-
-  ctx.updateValue('notebook.read', { kind: 'private', noteID: 'note-1' });
-
-  act(() => {
-    ctx.router.history.back();
-  });
-
-  await rendered.findByRole('heading', { name: 'This note is private' });
-
-  expect({
-    href,
-    title: rendered.queryByText('Spare key'),
-    body: rendered.queryByText('Beside the gate.'),
-  }).toStrictEqual({
-    href: '/notebook/note-1?private=true',
-    title: null,
-    body: null,
-  });
-});
 
 test('it opens an older version of a note from its history', async () => {
   const user = userEvent.setup();
@@ -113,7 +76,7 @@ test('it opens an older version of a note from its history', async () => {
 });
 
 test('it reads the broken links at an address of their own', async () => {
-  const ctx = setupTest('/notebook/check?private=true');
+  const ctx = setupTest('/notebook/check');
 
   ctx.updateValue('notebook.list-broken-links', { links: [], total: 0 });
 
@@ -121,7 +84,7 @@ test('it reads the broken links at an address of their own', async () => {
 
   await expect(rendered.findByText('No link is broken.')).resolves.toBeVisible();
 
-  expect(ctx.calls[0]?.input).toStrictEqual({ showPrivate: true });
+  expect(ctx.calls[0]?.input).toStrictEqual({});
 });
 
 test('it names a broken link by the words the distribution gives its record', async () => {

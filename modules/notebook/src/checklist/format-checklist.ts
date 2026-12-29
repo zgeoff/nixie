@@ -10,7 +10,7 @@ export function formatChecklist(items: readonly ChecklistItem[], format: Checkli
   const groups = new Map<string | null, string[]>([[null, []]]);
 
   for (const [index, item] of items.entries()) {
-    if (item.isChecked && !format.includesChecked) {
+    if (item.isRemoved === true || (item.isChecked && !format.includesChecked)) {
       continue;
     }
 

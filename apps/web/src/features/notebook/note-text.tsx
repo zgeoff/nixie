@@ -26,7 +26,6 @@ export function NoteText(props: NoteTextProps): ReactNode {
       version: note.version,
       part: 'all',
       includeChecked: true,
-      ...(note.isPrivate ? { showPrivate: true } : {}),
     },
     isEnabled: note.checkedCount > 0 && (isShown || showChanges),
   });
@@ -40,7 +39,6 @@ export function NoteText(props: NoteTextProps): ReactNode {
       version: Math.max(1, note.version - 1),
       part: 'all',
       includeChecked: true,
-      showPrivate: true,
     },
     isEnabled: showChanges,
   });

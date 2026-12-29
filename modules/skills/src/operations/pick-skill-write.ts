@@ -1,8 +1,7 @@
 import { checkWrittenSkill } from '../definitions/check-written-skill.ts';
 import { isNameRefused } from '../lists/is-name-refused.ts';
-import { pickInForce } from '../lists/pick-in-force.ts';
 import type { WriteRefusal } from '../schema/constants.ts';
-import type { ListedSkill, SkillAsker, SkillFile, SkillLayer } from '../types.ts';
+import type { ListedSkill, SkillAsker, SkillFile } from '../types.ts';
 
 export interface SkillWrite {
   readonly name: string;
@@ -26,15 +25,10 @@ export type SkillWriteStep =
 
       // whether no skill has the name yet
       readonly isNew: boolean;
-
-      // whether a new skill takes a name that the user switched off
-      readonly isNameOff: boolean;
     }
   | { readonly kind: 'refused'; readonly refusal: WriteRefusal };
 
-// Whether the write can still change the skill, and which one it changes. Each asker writes in their own
-// layer, so the user's words never change the assistant's skill. A call held for the user runs later,
-// so a skill that changed in between makes the write stale.
+// A delayed write can run only if its base still matches the active skill.
 export function pickSkillWrite(
   skills: readonly ListedSkill[],
   asker: SkillAsker,
@@ -53,7 +47,7 @@ export function pickSkillWrite(
   }
 
   const named = skills.filter((skill) => skill.name === name);
-  const current = pickReplaced(named, asker);
+  const current = named.find((skill) => skill.state === 'active');
 
   if ((current?.version ?? null) !== write.base) {
     return { kind: 'refused', refusal: { kind: 'stale', name, version: current?.version ?? null } };
@@ -65,8 +59,7 @@ export function pickSkillWrite(
     return { kind: 'refused', refusal: { kind: 'unchanged', name, version } };
   }
 
-  const layer = pickLayer(asker);
-  const target = named.find((skill) => skill.layer === layer) ?? null;
+  const target = current ?? named.at(-1) ?? null;
 
   return {
     kind: 'write',
@@ -74,22 +67,6 @@ export function pickSkillWrite(
     version,
     files: Object.fromEntries(checked.skill.files),
     target,
-    isNew: named.length === 0,
-    isNameOff: target === null && named.some((skill) => !skill.isOn),
+    isNew: target === null,
   };
-}
-
-// The skill that a write under the name replaces for the asker: for the user the active one of their
-// own, and for the assistant the one in force, which its own then stands in front of.
-export function pickReplaced(
-  named: readonly ListedSkill[],
-  asker: SkillAsker,
-): ListedSkill | undefined {
-  return asker.isYou
-    ? named.find((skill) => skill.layer === 'yours' && skill.state === 'active')
-    : pickInForce(named)[0];
-}
-
-function pickLayer(asker: SkillAsker): SkillLayer {
-  return asker.isYou ? 'yours' : 'assistant';
 }

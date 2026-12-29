@@ -11,7 +11,7 @@ export async function readWholeSkill(
   versions: SkillVersions,
   listed: AnySkill,
 ): Promise<Skill> {
-  if (listed.layer === 'included') {
+  if (listed.item === null) {
     return { ...listed, files: listed.texts };
   }
 

@@ -55,7 +55,6 @@ function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
     .with(WRITTEN_KIND, EDITED_KIND, () => writeVersion(db, event))
     .with(RETIRED_KIND, () => writeNoteTime(db, noteID, { retire_at_ms: null }))
     .with(NOTE_READ_KIND, () => writeNoteTime(db, noteID, { read_at_ms: event.atMs }))
-    .with(PRIVATE_OPENED_KIND, () => writeNoteTime(db, noteID, { opened_at_ms: event.atMs }))
     .with(LINKED_KIND, () => writeLink(db, event))
     .with(UNLINKED_KIND, () => removeLink(db, noteID, parseLinkClear(event.kind, event.clear)))
     .otherwise(() => Promise.resolve());
@@ -75,12 +74,21 @@ async function writeVersion(db: Db, event: ProjectedEvent): Promise<void> {
     .values({ note_id: event.subject.id, ...fields, opened_at_ms: null, read_at_ms: null })
     .onConflict((conflict) => conflict.column('note_id').doUpdateSet(fields))
     .execute();
+
+  const removed = (content.checklist ?? []).flatMap((item, index) =>
+    item.isRemoved === true ? [index + 1] : [],
+  );
+
+  if (removed.length > 0) {
+    await db
+      .deleteFrom('notebook_links')
+      .where('from_id', '=', event.subject.id)
+      .where('item', 'in', removed)
+      .execute();
+  }
 }
 
-type NoteTime =
-  | { readonly retire_at_ms: null }
-  | { readonly read_at_ms: number }
-  | { readonly opened_at_ms: number };
+type NoteTime = { readonly retire_at_ms: null } | { readonly read_at_ms: number };
 
 async function writeNoteTime(db: Db, noteID: string, time: NoteTime): Promise<void> {
   await db.updateTable('notebook_notes').set(time).where('note_id', '=', noteID).execute();

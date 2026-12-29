@@ -33,7 +33,7 @@ async function setupTest(included: readonly SkillToInclude[]) {
   });
 }
 
-test('it is off until you switch it on, and a task that names it has it before', async () => {
+test('it starts on and a task that names it can still use it after switching it off', async () => {
   const ctx = await setupTest([
     {
       name: 'beds:sowing',
@@ -48,12 +48,21 @@ test('it is off until you switch it on, and a task that names it has it before',
   ctx.lists.set('task-1', ['beds:sowing']);
 
   const listed = await listSkills(ctx);
+  const before = await readSkill(ctx, 'conversation', 'beds:sowing');
+
+  await ctx.owner.attempt('skills.switch', { name: 'beds:sowing', isOn: false });
 
   expect({
     isOn: listed.map((skill) => skill.isOn),
+    before,
     conversation: await readSkill(ctx, 'conversation', 'beds:sowing'),
     task: await readSkill(ctx, 'task-1', 'beds:sowing'),
-  }).toStrictEqual({ isOn: [false], conversation: 'not-listed', task: 'Sow thinly.\n' });
+  }).toStrictEqual({
+    isOn: [true],
+    before: 'Sow thinly.\n',
+    conversation: 'not-listed',
+    task: 'Sow thinly.\n',
+  });
 });
 
 test('it gives the assistant the instructions and the files of a skill that is on', async () => {
@@ -101,10 +110,8 @@ test('it opens by its name, with no ID and no history', async () => {
       skillID: null,
       number: null,
       name: 'beds:sowing',
-      layer: 'included',
       state: 'in-force',
       contents: [{ path: 'SKILL.md' }, { path: 'depths.md', text: 'Peas go 5 cm deep.' }],
-      yours: null,
       history: [],
     },
   });
@@ -121,8 +128,6 @@ test('it shows the skill before a tool that it covers, once', async () => {
       },
     },
   ]);
-
-  await ctx.owner.attempt('skills.switch', { name: 'beds:sowing', isOn: true });
 
   const gate = ctx.readSkills().makeGate((read) => ctx.kernel.host.readPorts(read));
   const call = { threadID: 'conversation', name: 'beds_sow', toolName: 'beds_sow' };
@@ -145,7 +150,7 @@ test('it shows the skill before a tool that it covers, once', async () => {
   });
 });
 
-test('it stays on across a restart once you switch it on', async () => {
+test('it stays off across a restart once you switch it off', async () => {
   const ctx = await setupTest([
     {
       name: 'beds:sowing',
@@ -157,12 +162,12 @@ test('it stays on across a restart once you switch it on', async () => {
     },
   ]);
 
-  await ctx.owner.attempt('skills.switch', { name: 'beds:sowing', isOn: true });
+  await ctx.owner.attempt('skills.switch', { name: 'beds:sowing', isOn: false });
   await ctx.restart();
 
   const listed = await listSkills(ctx);
 
-  expect(listed.map((skill) => skill.isOn)).toStrictEqual([true]);
+  expect(listed.map((skill) => skill.isOn)).toStrictEqual([false]);
 });
 
 test('it lets nobody write, edit or retire it', async () => {

@@ -19,7 +19,10 @@ export const listInput = z.strictObject({
     .describe(
       "The page before's next value, to read the page after it, with the same other fields. Leave it out for the first page.",
     ),
-  showPrivate: noteFields.showPrivate,
+  isPrivate: z
+    .boolean()
+    .optional()
+    .describe('Pass true for your own notes, false for the other notes, or leave it out for both.'),
 });
 
 export type ListInput = z.infer<typeof listInput>;

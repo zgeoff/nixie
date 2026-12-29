@@ -18,7 +18,6 @@ async function setupTest() {
 
         return Promise.resolve(listed);
       },
-      renderOutsideText: (text) => `<outside>\n${text}\n</outside>`,
     });
 
     current.value = skilling;
@@ -163,7 +162,7 @@ test.each([['../persona.md'], ['beds/../../persona.md'], ['/etc/hosts'], ['./']]
   },
 );
 
-test("it gives everyone the assistant's skill in place of the owner's", async () => {
+test('it gives both callers the latest version after the assistant changes a saved skill', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.attempt('skills.write', {
@@ -200,7 +199,7 @@ test("it gives everyone the assistant's skill in place of the owner's", async ()
   ]);
 });
 
-test("it brings the owner's skill back when the owner retires the assistant's of the same name", async () => {
+test('it lets either caller retire or restore the same skill', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.attempt('skills.write', {
@@ -210,118 +209,24 @@ test("it brings the owner's skill back when the owner retires the assistant's of
     ],
   });
 
-  const ownerRead = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
+  const assistant = ctx.assistantIn('conversation');
 
-  const version =
-    ownerRead.kind === 'done' && ownerRead.value.kind === 'skill' ? ownerRead.value.version : '';
-
-  await ctx.assistantIn('conversation').act('skills.write', {
-    name: 'garden',
-    version,
-    files: [
-      {
-        path: 'SKILL.md',
-        text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater at dawn.\n',
-      },
-    ],
-  });
+  const retired = await assistant.act('skills.retire', { name: 'garden' });
+  const missing = await assistant.act('skills.read', { name: 'garden' });
+  const restoredByOwner = await ctx.owner.attempt('skills.restore', { name: 'garden' });
 
   await ctx.owner.attempt('skills.retire', { name: 'garden' });
 
-  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
+  const restoredByAssistant = await assistant.act('skills.restore', { name: 'garden' });
+  const restored = await assistant.act('skills.read', { name: 'garden' });
 
-  expect(read).toMatchObject({ kind: 'done', value: { text: 'Water.\n', version } });
-});
-
-test("it refuses the assistant's retirement of the owner's skill", async () => {
-  const ctx = await setupTest();
-
-  await ctx.owner.attempt('skills.write', {
-    name: 'garden',
-    files: [
-      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
-    ],
-  });
-
-  const retired = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
-
-  expect(retired).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'refused', reason: 'You can only retire an active skill you wrote yourself.' },
-    sentence: 'You can only retire an active skill you wrote yourself.',
-  });
-});
-
-test("it refuses the assistant's retirement of its own version of the owner's skill", async () => {
-  const ctx = await setupTest();
-
-  await ctx.owner.attempt('skills.write', {
-    name: 'garden',
-    files: [
-      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
-    ],
-  });
-
-  const read = await ctx.assistantIn('conversation').act('skills.read', { name: 'garden' });
-
-  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
-
-  await ctx.assistantIn('conversation').act('skills.edit', {
-    name: 'garden',
-    version: read.value.version,
-    append: 'Mulch.\n',
-  });
-
-  const retired = await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
-
-  expect(retired).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: {
-      kind: 'refused',
-      reason: "You can't retire this skill, because it stands in for one you didn't write.",
-    },
-    sentence: "You can't retire this skill, because it stands in for one you didn't write.",
-  });
-});
-
-test("it refuses to restore the assistant's retired skill while the owner holds its name", async () => {
-  const ctx = await setupTest();
-
-  await ctx.assistantIn('conversation').act('skills.write', {
-    name: 'compost',
-    files: [
-      {
-        path: 'SKILL.md',
-        text: '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n',
-      },
-    ],
-  });
-
-  await ctx.assistantIn('conversation').act('skills.retire', { name: 'compost' });
-
-  await ctx.owner.attempt('skills.write', {
-    name: 'compost',
-    files: [
-      {
-        path: 'SKILL.md',
-        text: '---\nname: compost\ndescription: Feeds the heap.\n---\nAdd leaves.\n',
-      },
-    ],
-  });
-
-  const restored = await ctx.assistantIn('conversation').act('skills.restore', { name: 'compost' });
-
-  expect(restored).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: {
-      kind: 'refused',
-      reason: 'You can only restore a skill you retired, and only while its name is free.',
-    },
-    sentence: 'You can only restore a skill you retired, and only while its name is free.',
-  });
+  expect([retired, missing, restoredByOwner, restoredByAssistant, restored]).toMatchObject([
+    { kind: 'done', value: { retired: true } },
+    { kind: 'done', value: { kind: 'not-listed' } },
+    { kind: 'done', value: { retired: false } },
+    { kind: 'done', value: { retired: false } },
+    { kind: 'done', value: { text: 'Water.\n' } },
+  ]);
 });
 
 test('it refuses a write against a version another write replaced, and names the current version', async () => {
@@ -736,7 +641,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
   ]);
 });
 
-test('it lists the skills of both layers for the owner, with what each one is', async () => {
+test('it lists every saved skill with its files and version', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.attempt('skills.write', {
@@ -767,7 +672,6 @@ test('it lists the skills of both layers for the owner, with what each one is', 
         {
           skillID: expect.any(String),
           name: 'compost',
-          layer: 'assistant',
           state: 'in-force',
           isOn: true,
           description: 'Turns the heap.',
@@ -779,7 +683,6 @@ test('it lists the skills of both layers for the owner, with what each one is', 
         {
           skillID: expect.any(String),
           name: 'garden',
-          layer: 'yours',
           state: 'in-force',
           isOn: true,
           description: 'Plans a bed.',
@@ -980,7 +883,7 @@ test("it closes the assistant's held write once the owner writes a skill of that
   expect(states).toStrictEqual(['withdrawn']);
 });
 
-test("it closes the assistant's held write over the owner's skill once the owner changes that skill, though the assistant retired one of that name", async () => {
+test("it closes the assistant's held write over the owner's skill once the owner changes that skill", async () => {
   const ctx = await setupTest();
 
   ctx.hold('skills.write');
@@ -1052,7 +955,7 @@ test("it closes the assistant's held write over the owner's skill once the owner
   });
 });
 
-test("it leaves open the card of a held write once the assistant's own skill of that name is forgotten", async () => {
+test('it leaves open the card of a held write once the skill of that name is forgotten', async () => {
   const ctx = await setupTest();
 
   ctx.hold('skills.write');
@@ -1130,7 +1033,7 @@ test('it keeps a refusal that names a skill once the skill is forgotten', async 
   expect(payloads.settled?.kind).toBe('present');
 });
 
-test("it writes an approved skill into the assistant's own layer", async () => {
+test('it lists the skill after the owner approves the write', async () => {
   const ctx = await setupTest();
 
   ctx.hold('skills.write');
@@ -1155,7 +1058,7 @@ test("it writes an approved skill into the assistant's own layer", async () => {
 
   expect(listed).toMatchObject({
     kind: 'done',
-    value: { skills: [{ name: 'held-compost', layer: 'assistant', state: 'in-force' }] },
+    value: { skills: [{ name: 'held-compost', state: 'in-force' }] },
   });
 });
 

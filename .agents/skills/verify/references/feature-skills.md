@@ -1,23 +1,21 @@
 # skills
 
-A skill is a set of instructions that the assistant reads before work that matches it. The assistant
-and the user both write skills, each their own. When both have a skill of one name, the assistant's
-stands in front of the user's until the user retires it.
+Give the assistant a skill to read before it does work that matches the instructions. The user and
+the assistant can edit, retire or restore the same skill and share its history.
 
 ## Sub-features
 
-- list: `/skills` shows each skill with whose it is, its version and the switch "On" or "Off". "Show
-  retired skills" adds the retired ones.
-- add: "Add a skill" takes a pasted file, and asks before it replaces the user's skill of that name.
-  Can't be driven: "Take it from a folder" opens the browser's own file picker.
-- page: a skill's page has its files, its history, and the buttons "Retire", "Bring back" and
-  "Forget". The user edits their own skill in place. "Edit" on the assistant's skill saves one of
-  the user's under the same name.
-- history: "View" shows the words a version changed, and "Compare with your skill" shows how that
-  version differs from the user's skill.
-- notice: the conversation shows a line for each version that a rule let the assistant save or bring
-  back. "View" opens all that differs from the user's version. "Undo" puts the user's version back,
-  or removes a skill that only the assistant wrote.
+- list: check each skill's version and "On" or "Off" switch at `/skills`. Tick "Show retired skills"
+  to include retired skills.
+- add: press "Add a skill" and paste the files. If the skill already exists, nixie asks before
+  replacing its files. Can't be driven: "Take it from a folder" opens the browser's own file picker.
+- page: open a skill to see its files, history and the buttons "Retire", "Bring back" and "Forget".
+  The user can edit a skill the assistant wrote.
+- history: open "History" to check who made each change. Press "View" to see what changed from the
+  preceding version.
+- notice: in the conversation, look for a notice after the assistant saves or brings back a skill
+  under a rule. Press "Undo" after an edit to restore the preceding files. Undo after adding a skill
+  retires it. Undo after bringing back a retired skill retires it again with the same files.
 - card: the user reads on the card of a waiting edit what it replaces, and can change the
   replacement.
 - cover: a skill that names tools in its header shows itself before the first call of one of them.
@@ -34,8 +32,8 @@ stands in front of the user's until the user retires it.
 ## How to drive it
 
 Queue a reply that writes a skill, and send a message as the [chat map](feature-chat.md) says. Queue
-one that edits it, and send another. Open the notice of the edit, and press "Undo". The skill then
-leaves the list on `/skills`:
+one that edits it, and send another. Open the notice of the edit and press "Undo" to restore the
+preceding text:
 
 ```wringer
 bun verify action script-reply --skill-write '{"name":"kites","description":"Picks a kite for the wind.","text":"Check the wind before you pick a kite."}' --text 'I saved how to pick a kite.'
@@ -43,33 +41,26 @@ bun verify action script-reply --skill-edit '{"name":"kites","find":"the wind be
 bun verify browser snapshot --until-text 'a new version of the skill kites'
 ```
 
-To see "Undo" put the user's version back, add a skill on `/skills`, and have the assistant edit
-that one. A skill's file has several lines, so type it with `$'…'`, where `\n` starts a line:
-`browser type --role textbox --name 'Text of SKILL.md' --value=$'---\nname: tides\ndescription: Reads a tide table.\n---\nRead the morning tide first.\n'`.
-Fill in "Name" too, and press "Add the skill". Before the undo, `/skills` lists the skill twice, and
-the user's says that the assistant's stands in for it.
+To undo the first version of a skill, press "Undo" on its first notice before editing it. Find the
+retired skill under "Show retired skills".
 
-Open the page of the assistant's skill, press "Edit", change the text and press "Save". The page
-says which version it saved as the user's own, and still shows the assistant's text.
+To check the shared history, open the skill the assistant wrote. Press "Edit", change the text and
+press "Save". Ask the assistant to edit it again, then open "History" to see who made each change.
 
-Turn the skill off with its switch, and forget the assistant's. The user's comes back, and is still
-off. To check that a new conversation no longer lists it, press "Start fresh" on `/` and send a
-message. Count the requests that hold the skill's description with `model received` before the next
-message and after it.
-
-To check what the model reads, queue a reply with `--skill-read '{"names":["tides"]}'`, send a
-message, and read what the model got with `model input`. The read of a skill that is off is refused.
+To check whether the model gets the skill text as instructions, queue a reply with
+`--skill-read '{"names":["kites"]}'` and send a message. Look for the text in `model input`. Turn
+the skill off, start fresh and queue the same read again. Check that nixie refuses the read.
 
 To hold an edit for the user, save the rule `allow-skills` without `skills.edit` in its `effects`,
 as the [rules map](feature-rules.md) says. Queue an edit, send a message, and open `/approvals`.
 Press "Edit" on the card, change "Replace it with", and press "Approve". The conversation shows no
-line for it. Then queue `--skill-retire <name>`: nixie refuses, because the skill holds words of the
-user's.
+line for it. Queue `--skill-retire <name>` and send a message to check that the assistant can retire
+a skill the user edited. Find it with "Show retired skills".
 
 ## Gotchas
 
-- Each skill has its own ID in its page's address. When the assistant's skill stands in front of the
-  user's, both links have the same name, so click by ref.
+- Use the switch to turn a skill that comes with nixie on or off. The user and the assistant cannot
+  edit or retire it.
 - Start `SKILL.md` with its name and description between `---` lines. nixie saves nothing without
   them, and lists what to fix.
 - The approval of a held edit starts a turn, so queue its reply before you press "Approve".

@@ -3,8 +3,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import { noteIDSchema, toNoteID } from '../notes/to-note-id.ts';
-import type { NoteContent, NoteRow, NotebookScope, Reader } from '../types.ts';
-import { isNoteShown } from './is-note-shown.ts';
+import type { NoteContent, NoteRow, NotebookScope } from '../types.ts';
 
 export const noteSummary = z.strictObject({
   noteID: noteIDSchema,
@@ -42,10 +41,9 @@ export function buildNoteSummary(
   };
 }
 
-// How many notes link to each note, without the private ones for a reader who doesn't see them.
+// How many notes link to each note.
 export async function readLinkedFromCounts(
   tx: ReadTx<NotebookScope>,
-  reader: Reader,
   rows: ReadonlyMap<string, NoteRow>,
 ): Promise<ReadonlyMap<string, number>> {
   const links = await tx.db
@@ -58,9 +56,7 @@ export async function readLinkedFromCounts(
   const counts = new Map<string, number>();
 
   for (const link of links) {
-    const source = rows.get(link.from_id);
-
-    if (source !== undefined && isNoteShown(reader, source)) {
+    if (rows.has(link.from_id)) {
       counts.set(link.to_id, (counts.get(link.to_id) ?? 0) + 1);
     }
   }

@@ -4,7 +4,7 @@ import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 // Notes and a checklist that the assistant wrote, changed, linked, unlinked, read, retired and
-// restored, one of them private. One retires on its date. The user opens the private one, and forgets
+// restored, including a note of its own. One retires on its date. The user reads the notes and forgets
 // another.
 export const NOTEBOOK_STORY: StoryPart = {
   feature: 'notebook',
@@ -45,7 +45,7 @@ export const NOTEBOOK_STORY: StoryPart = {
     await writeStates(nixie, notes);
 
     for (const noteID of [beds, jobs, party]) {
-      nixie.addRead({ operation: 'notebook.read', input: { noteID, showPrivate: true } });
+      nixie.addRead({ operation: 'notebook.read', input: { noteID } });
     }
 
     nixie.addRead({ operation: 'notebook.versions', input: { noteID: beds } });
@@ -53,7 +53,7 @@ export const NOTEBOOK_STORY: StoryPart = {
   reads: [
     { operation: 'notebook.list', input: { include: 'all' } },
     { operation: 'notebook.find', input: { query: 'beans' } },
-    { operation: 'notebook.list-broken-links', input: { showPrivate: true } },
+    { operation: 'notebook.list-broken-links', input: {} },
   ],
 };
 
@@ -88,7 +88,7 @@ async function writeEdits(nixie: StoryNixie, notes: NoteIDs): Promise<void> {
   await act(nixie, 'notebook.edit-checklist', {
     noteID: notes.jobs,
     version: 1,
-    changes: [{ add: 'Dig the pond' }, { check: 2 }],
+    changes: [{ add: 'Dig the pond' }, { check: 2 }, { remove: 3 }],
   });
 }
 
@@ -144,6 +144,5 @@ async function writeStates(nixie: StoryNixie, notes: NoteIDs): Promise<void> {
   nixie.advance(60 * DAY_MS);
 
   await nixie.runWorker('notebook.retire-due');
-  await nixie.act('notebook.read', { noteID: notes.party, showPrivate: true });
   await nixie.act('notebook.forget', { noteID: notes.gift, version: 1 });
 }

@@ -43,7 +43,6 @@ test('it writes a note with every field, and gives its ID and version', async ()
       retireAtMs: retireAt,
       retiredAtMs: null,
       readAtMs: null,
-      privateOpenedAtMs: null,
     },
   });
 });

@@ -14,8 +14,7 @@ export interface ChangedSkill {
   readonly undoable: boolean;
 }
 
-// A newer proposal for a skill closes the older one's card. It uses the name, because a change to the
-// user's skill of that name can end a change to the assistant's, and each skill that has the name.
+// A newer proposal closes an older card for the same name, even before a skill has been saved.
 export function toChangeImpact(
   tx: Pick<ReadTx<SkillsScope>, 'fingerprint'>,
   changed: ChangedSkill,

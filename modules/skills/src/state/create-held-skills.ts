@@ -15,7 +15,6 @@ import type {
   SkillChange,
   SkillToInclude,
   SkillWithChanges,
-  SkillsOptions,
 } from '../types.ts';
 import { buildIncludedSkills } from './build-included-skills.ts';
 import { parseSkillBody } from './parse-skill-body.ts';
@@ -38,19 +37,13 @@ interface Held {
   readonly seq: number;
   readonly bodyEventID: string;
 
-  // the actor of the item's first write, whose layer the skill is in
-  readonly writerID: string;
-
   // true once the body it holds is erased, until a later version arrives
   readonly erased: boolean;
-  readonly skill: Omit<ListedSkill, 'layer' | 'isOn'>;
+  readonly skill: Omit<ListedSkill, 'isOn'>;
   readonly changes: readonly SkillChange[];
 }
 
-interface Unheld {
-  readonly writerID: string;
-  readonly state: 'active' | 'retired';
-}
+type SkillState = ListedSkill['state'];
 
 interface Switch {
   readonly seq: number;
@@ -62,20 +55,16 @@ type ProjectedEvent = Parameters<MemoryProjection['apply']>[0];
 const PREFIX = `${SKILL_SUBJECT_TYPE}-`;
 
 // Each skill's instructions, paths and changes, and the switches, held after each commit and rebuilt by
-// the replay at start. The layer is the first writer's.
-export function createHeldSkills(
-  isOwner: SkillsOptions['isOwner'],
-  brought: readonly SkillToInclude[] = [],
-): HeldSkills {
+// the replay at start.
+export function createHeldSkills(brought: readonly SkillToInclude[] = []): HeldSkills {
   const included = buildIncludedSkills(brought);
 
   const held = new Map<string, Held>();
 
   // items whose first version the replay erased before any body arrived
-  const unheld = new Map<string, Unheld>();
+  const unheld = new Map<string, SkillState>();
 
-  // The last press for each skill, by its ID or the name of one that a feature brings. With none, a
-  // written skill is on, and one that a feature brings is off.
+  // The last press for each skill, by its ID or the name of one that a feature brings. A skill starts on.
   const switches = new Map<string, Switch>();
 
   const listWithChanges = (): readonly SkillWithChanges[] =>
@@ -84,7 +73,6 @@ export function createHeldSkills(
       .map((entry) => ({
         skill: {
           ...entry.skill,
-          layer: isOwner({ id: entry.writerID }) ? 'yours' : 'assistant',
           isOn: switches.get(entry.skill.item.id)?.isOn ?? true,
         },
         changes: entry.changes,
@@ -108,14 +96,10 @@ export function createHeldSkills(
     const clear = parseVersionsClear(event.kind, event.clear);
     const isRetired = clear.change === 'retire';
     const state = isRetired ? 'retired' : 'active';
-
-    // The assistant can't retire a skill with your words, and can't restore one that you retired. So
-    // when it brings one back, it wrote the skill anew.
-    const isWrittenAnew = !isRetired && !isOwner({ id: event.actorID });
     const waiting = unheld.get(event.subject.id);
 
     if (before === undefined && waiting !== undefined) {
-      unheld.set(event.subject.id, { ...waiting, state });
+      unheld.set(event.subject.id, state);
     }
 
     if (before !== undefined) {
@@ -126,8 +110,6 @@ export function createHeldSkills(
           ...before.skill,
           number: clear.version,
           state,
-          isUserWorded: before.skill.isUserWorded && !isWrittenAnew,
-          isRetiredByYou: isRetired ? isOwner({ id: event.actorID }) : before.skill.isRetiredByYou,
         },
         changes: [...before.changes, buildStateChange(event, before.skill.version)],
       });
@@ -153,10 +135,9 @@ export function createHeldSkills(
       seq: event.seq,
       bodyEventID: event.eventID,
       erased: false,
-      writerID: before?.writerID ?? waiting?.writerID ?? event.actorID,
       skill: {
         item: event.subject,
-        state: before?.skill.state ?? waiting?.state ?? 'active',
+        state: before?.skill.state ?? waiting ?? 'active',
         number: change.number,
         name: skill.name,
         description: skill.description,
@@ -164,8 +145,6 @@ export function createHeldSkills(
         coveredTools: skill.coveredTools,
         body: skill.body,
         files: [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
-        isUserWorded: clear.isUserWorded || before?.skill.isUserWorded === true,
-        isRetiredByYou: before?.skill.isRetiredByYou ?? false,
       },
       changes: [...(before?.changes ?? []), change],
     });
@@ -175,7 +154,7 @@ export function createHeldSkills(
 
   const withSwitch = (skill: Omit<IncludedSkill, 'isOn'>): IncludedSkill => ({
     ...skill,
-    isOn: switches.get(skill.name)?.isOn ?? false,
+    isOn: switches.get(skill.name)?.isOn ?? true,
   });
 
   return {
@@ -209,13 +188,13 @@ export function createHeldSkills(
       },
 
       // The replay feeds an erased version to forget alone, in its place among the others. The item
-      // stays, hidden, so a later version keeps the first writer and the state it had live.
+      // stays, hidden, so a later version keeps the state it had live.
       forget: (event) => {
         const before = held.get(event.subject.id);
         const isBody = isBodyKind(event.kind);
 
         if (before === undefined && isBody && !unheld.has(event.subject.id)) {
-          unheld.set(event.subject.id, { writerID: event.actorID, state: 'active' });
+          unheld.set(event.subject.id, 'active');
         }
 
         if (
