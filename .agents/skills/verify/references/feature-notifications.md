@@ -49,7 +49,7 @@ To check quiet hours, fill in "From" and "Until" with hours that include now, pr
 raise another card. Its push comes once you press "Clear" and move the clock again.
 
 To see a silent change, open the card in `/approvals` with the button that holds its question, press
-"Reject", and move the clock.
+"Reject" twice, and move the clock. The first press shows the note field.
 
 To send a message, queue the call, then send any message in the conversation. Its push comes without
 moving the clock:

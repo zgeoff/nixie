@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { NotificationsScope } from '../types.ts';
 
 // The last count that a browser got, from a notice before the given one when there is one. 0 when none
-// got any, so your phone shows no count.
+// got any, so your phone shows nothing that waits.
 export async function readToldCount(
   tx: ReadTx<NotificationsScope>,
   beforeSeq: number | null = null,
