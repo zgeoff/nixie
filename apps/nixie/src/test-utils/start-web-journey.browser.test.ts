@@ -14,23 +14,50 @@ function setupTest(plan: WebJourneyPlan) {
 test('it opens a page from the menu only once the menu has given focus back to its button', async () => {
   const ctx = await setupTest({ conversation: [] });
 
-  // Holds back the close event of the menu, which gives focus back to its button, as a busy page does.
+  // Holds back the close event of the menu, which gives focus back to its button, until the test lets
+  // it go, and notes each look at whether the menu is closed while the event waits.
   await ctx.view.evaluate(`(() => {
+    const query = document.querySelector.bind(document);
+    globalThis.heldCloseByTest = null;
+    globalThis.isMenuAskedByTest = false;
+    document.querySelector = (selector) => {
+      if (globalThis.heldCloseByTest !== null && selector.includes('aria-expanded')) {
+        globalThis.isMenuAskedByTest = true;
+      }
+      return query(selector);
+    };
     globalThis.addEventListener('close', (event) => {
-      if (event.isTrusted !== true) return;
+      if (!event.isTrusted) return;
       event.stopImmediatePropagation();
-      setTimeout(() => event.target.dispatchEvent(new Event('close')), 300);
+      globalThis.heldCloseByTest = event.target;
     }, { capture: true });
   })()`);
 
-  await ctx.openPage('Tasks');
+  const opened = ctx.openPage('Tasks');
+
+  // openPage returns while the event waits, or keeps asking whether the menu is closed.
+  const before = await Promise.race([
+    opened.then(() => 'returned'),
+    waitFor(async () => {
+      const isAsked: unknown = await ctx.view.evaluate('globalThis.isMenuAskedByTest');
+
+      expect(isAsked).toBe(true);
+    }).then(() => 'waits'),
+  ]);
+
+  await ctx.view.evaluate(`globalThis.heldCloseByTest?.dispatchEvent(new Event('close'))`);
+
+  await opened;
 
   const menu: unknown = await ctx.view.evaluate(`(() => {
     const button = document.querySelector('button[aria-label="Menu"]');
     return { expanded: button.getAttribute('aria-expanded'), focused: document.activeElement === button };
   })()`);
 
-  expect(menu).toStrictEqual({ expanded: 'false', focused: true });
+  expect({ before, menu }).toStrictEqual({
+    before: 'waits',
+    menu: { expanded: 'false', focused: true },
+  });
 });
 
 test('it asks you as the rule that you saved says, writes the note once you approve, and shows both in the activity', async () => {
