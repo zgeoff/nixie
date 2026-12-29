@@ -4,8 +4,6 @@ import { toTableReader } from './to-table-reader.ts';
 export interface ItemRowsQuery {
   readonly state: 'active' | 'retired' | 'any';
   readonly flag: string | null;
-  readonly limit: number | null;
-  readonly after: { readonly changedAtMs: number; readonly itemID: string } | null;
 }
 
 // Items that are not forgotten, the most recently changed first, ties by item ID.
@@ -34,21 +32,6 @@ export function readItemRows(
       .where('flag', '=', query.flag);
 
     select = select.where('item_id', 'in', flagged);
-  }
-
-  const after = query.after;
-
-  if (after !== null) {
-    select = select.where((eb) =>
-      eb.or([
-        eb('changed_at_ms', '<', after.changedAtMs),
-        eb.and([eb('changed_at_ms', '=', after.changedAtMs), eb('item_id', '<', after.itemID)]),
-      ]),
-    );
-  }
-
-  if (query.limit !== null) {
-    select = select.limit(query.limit);
   }
 
   return select.execute();

@@ -89,9 +89,9 @@ test('it keeps the audit lines of erased changes, with no value in them', async 
   await ctx.erase({ subject: subject ?? { type: 'orchard.settings', id: '' } });
   await ctx.rebuild();
 
-  const audit = await ctx.audit();
+  const audit = await ctx.readAudit();
 
-  expect(audit).toStrictEqual([{ version: 1, atMs: 0, actorID: 'owner', keys: ['zone'] }]);
+  expect(audit).toMatchObject([{ version: 1, at_ms: 0, actor_id: 'owner', keys_json: '["zone"]' }]);
 });
 
 test('it applies a change after every change was erased, as the next version', async () => {

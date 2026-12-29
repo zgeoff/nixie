@@ -5,8 +5,7 @@ import type { SettingsContext } from './changes/read-settings.ts';
 import { writeSettingsChange } from './changes/write-settings-change.ts';
 import { buildSettingsProjection } from './projection/build-settings-projection.ts';
 import { buildSettingsMigration } from './schema/build-settings-migration.ts';
-import { toTableReader } from './tables/to-table-reader.ts';
-import type { AuditRow, Settings, SettingsSpec, SettingsTables, TableShape } from './types.ts';
+import type { Settings, SettingsSpec, SettingsTables, TableShape } from './types.ts';
 
 type TablesCheck<Tables, Owner extends string, Type extends string> =
   Tables extends SettingsTables<Owner, Type>
@@ -62,21 +61,7 @@ export function settingsFor<Tables extends TableShape<Tables>>(): SettingsFactor
       migrations: [buildSettingsMigration(spec.type, names)],
       projection: buildSettingsProjection<Tables>(spec.type, context.kind, names),
       read: (tx) => readSettings(tx, context),
-      change: (tx, patch, options = {}) => writeSettingsChange(tx, context, patch, options),
-      audit: async (tx) => {
-        const rows = await toTableReader<AuditRow>(tx.db)
-          .selectFrom(names.audit)
-          .selectAll()
-          .orderBy('version')
-          .execute();
-
-        return rows.map((row) => ({
-          version: row.version,
-          atMs: row.at_ms,
-          actorID: row.actor_id,
-          keys: parseKeys(row.keys_json),
-        }));
-      },
+      change: (tx, patch) => writeSettingsChange(tx, context, patch),
     };
   };
 }
@@ -93,15 +78,4 @@ function isJsonRoundTrip(schema: z.ZodObject, value: unknown): boolean {
   const again = schema.safeParse(structuredClone(json.data));
 
   return again.success && JSON.stringify(again.data) === JSON.stringify(json.data);
-}
-
-function parseKeys(text: string): readonly string[] {
-  const parsed: unknown = JSON.parse(text);
-
-  invariant(
-    Array.isArray(parsed) && parsed.every((key) => typeof key === 'string'),
-    'an audit line lists its keys',
-  );
-
-  return parsed;
 }

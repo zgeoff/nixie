@@ -7,8 +7,22 @@ import type { VersionsTables } from './types.ts';
 import type { TablesCheck } from './versioned.ts';
 import { versioned } from './versioned.ts';
 
-function setupTest() {
-  return startGarden();
+async function setupTest() {
+  const garden = await startGarden();
+
+  return {
+    ...garden,
+    readChangeCount: (itemID: string) =>
+      garden.read(async (tx) => {
+        const rows = await tx.db
+          .selectFrom('garden_bed_changes')
+          .select('change_id')
+          .where('item_id', '=', itemID)
+          .execute();
+
+        return rows.length;
+      }),
+  };
 }
 
 test('it writes a new item at version 1 with a short ID, and returns its body', async () => {
@@ -105,9 +119,9 @@ test('it answers stale with the current version for an edit from an older versio
     ctx.beds.edit(tx, first.item.item, { base: 1, body: { name: 'herbs', plants: ['thyme'] } }),
   );
 
-  const changes = await ctx.read((tx) => ctx.beds.changes(tx, first.item.item));
+  const changes = await ctx.readChangeCount(first.item.item.id);
 
-  expect({ stale, changes: changes.length }).toStrictEqual({
+  expect({ stale, changes }).toStrictEqual({
     stale: { kind: 'stale', current: 2 },
     changes: 2,
   });
@@ -307,9 +321,9 @@ test('it answers unchanged for a retire of a retired item, and records no change
   await ctx.write((tx) => ctx.beds.retire(tx, first.item.item, 1));
 
   const repeat = await ctx.write((tx) => ctx.beds.retire(tx, first.item.item, 1));
-  const changes = await ctx.read((tx) => ctx.beds.changes(tx, first.item.item));
+  const changes = await ctx.readChangeCount(first.item.item.id);
 
-  expect({ repeat, changes: changes.length }).toStrictEqual({
+  expect({ repeat, changes }).toStrictEqual({
     repeat: { kind: 'unchanged', item: { ...first.item, state: 'retired' } },
     changes: 2,
   });
@@ -484,9 +498,9 @@ test('it answers a repeated undo as unchanged and records no change', async () =
   await ctx.write((tx) => ctx.beds.undo(tx, first.changeID));
 
   const repeat = await ctx.write((tx) => ctx.beds.undo(tx, first.changeID));
-  const changes = await ctx.read((tx) => ctx.beds.changes(tx, first.item.item));
+  const changes = await ctx.readChangeCount(first.item.item.id);
 
-  expect({ repeat, changes: changes.length }).toStrictEqual({
+  expect({ repeat, changes }).toStrictEqual({
     repeat: { kind: 'unchanged', item: { ...first.item, state: 'retired' } },
     changes: 2,
   });
@@ -557,32 +571,12 @@ test('it answers damaged for an edit of an item whose current body is damaged, a
     ctx.beds.edit(tx, first.item.item, { base: 1, body: { name: 'herbs', plants: ['mint'] } }),
   );
 
-  const changes = await ctx.read((tx) => ctx.beds.changes(tx, first.item.item));
+  const changes = await ctx.readChangeCount(first.item.item.id);
 
-  expect({ edit, changes: changes.length }).toStrictEqual({
+  expect({ edit, changes }).toStrictEqual({
     edit: { kind: 'damaged', eventID: first.item.eventID, detail: expect.any(String) },
     changes: 1,
   });
-});
-
-test('it lists every item once across pages, in the order of the whole list, ties included', async () => {
-  const ctx = await setupTest();
-
-  for (const name of ['beans', 'carrots', 'leeks', 'onions', 'peas']) {
-    await ctx.seed.bed({ name, plants: [] });
-  }
-
-  const whole = await ctx.read((tx) => ctx.beds.list(tx));
-
-  const pages = await ctx.read(async (tx) => {
-    const first = await ctx.beds.list(tx, { limit: 2 });
-    const second = await ctx.beds.list(tx, { limit: 2, after: first[1] });
-    const third = await ctx.beds.list(tx, { limit: 2, after: second[1] });
-
-    return [...first, ...second, ...third];
-  });
-
-  expect(pages).toStrictEqual([...whole]);
 });
 
 test('it puts the feature clear fields on the event beside its own', async () => {

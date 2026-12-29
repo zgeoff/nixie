@@ -7,7 +7,6 @@ export interface CurrentSettings {
 }
 
 export type SettingsStep =
-  | { readonly kind: 'stale'; readonly current: number }
   | { readonly kind: 'unchanged' }
   | {
       readonly kind: 'apply';
@@ -21,12 +20,7 @@ export type SettingsStep =
 export function pickSettingsChange(
   current: CurrentSettings,
   patch: Readonly<Record<string, unknown>>,
-  base: number | undefined,
 ): SettingsStep {
-  if (base !== undefined && base !== current.version) {
-    return { kind: 'stale', current: current.version };
-  }
-
   const changed = Object.keys(patch)
     .filter(
       (key) =>

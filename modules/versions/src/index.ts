@@ -3,7 +3,6 @@ export { versioned, type VersionedFactory } from './versioned.ts';
 
 export type {
   Change,
-  ChangeHead,
   ChangeKind,
   ChangeOptions,
   CheckRefusal,

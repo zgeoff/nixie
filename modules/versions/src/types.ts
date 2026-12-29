@@ -135,24 +135,10 @@ export interface VersionHead {
   readonly isForgotten: boolean;
 }
 
-export interface ChangeHead {
-  readonly changeID: string;
-  readonly kind: ChangeKind;
-  readonly version: number;
-  readonly flag: { readonly name: string; readonly on: boolean } | null;
-  readonly undoes: string | null;
-  readonly atMs: number;
-  readonly actorID: string;
-}
-
 export interface ListFilter<Flag extends string = string> {
   // active when absent
   readonly state?: 'active' | 'retired' | 'any';
   readonly flag?: Flag;
-  readonly limit?: number;
-
-  // the last head of the page before, to read the next page
-  readonly after?: ItemHead | undefined;
 }
 
 export interface Change<Body> {
@@ -270,10 +256,6 @@ export interface VersionedCore<
     tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
     item: SubjectRef,
   ) => Promise<readonly VersionHead[]>;
-  readonly changes: (
-    tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
-    item: SubjectRef,
-  ) => Promise<readonly ChangeHead[]>;
 }
 
 export interface VersionedUndo<

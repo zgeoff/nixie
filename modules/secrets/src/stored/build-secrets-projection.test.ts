@@ -60,9 +60,11 @@ test('it keeps the audit lines of an erased secret', async () => {
   await ctx.erase({ subject: subject ?? { type: 'locker.secret', id: '' } });
   await ctx.rebuild();
 
-  const audit = await ctx.audit(head.ref);
+  const rows = await ctx.readRows();
 
-  expect(audit).toStrictEqual([{ version: 1, change: 'created', atMs: 0, actorID: 'owner' }]);
+  expect(rows.audit).toMatchObject([
+    { ref: head.ref, version: 1, change: 'created', at_ms: 0, actor_id: 'owner' },
+  ]);
 });
 
 test('it refuses to read a damaged secret, so nothing is sent', async () => {
@@ -318,13 +320,13 @@ test('it forgets the replaced version, so its value leaves the store file, and k
 
   const text = new TextDecoder('latin1').decode(ctx.store.readBytes());
 
-  const audit = await ctx.audit(head.ref);
+  const rows = await ctx.readRows();
 
-  expect({ old: text.includes('trowel-token-1'), audit }).toStrictEqual({
+  expect({ old: text.includes('trowel-token-1'), audit: rows.audit }).toMatchObject({
     old: false,
     audit: [
-      { version: 1, change: 'created', atMs: 0, actorID: 'owner' },
-      { version: 2, change: 'replaced', atMs: 0, actorID: 'owner' },
+      { ref: head.ref, version: 1, change: 'created', at_ms: 0, actor_id: 'owner' },
+      { ref: head.ref, version: 2, change: 'replaced', at_ms: 0, actor_id: 'owner' },
     ],
   });
 });

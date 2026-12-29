@@ -1,5 +1,4 @@
 export {
-  EXEC_OUTPUT_LIMIT_BYTES,
   GUEST_PROXY_PORT,
   GUEST_TOOL_PORT,
   GUEST_TUNNEL_PORT,
@@ -17,12 +16,7 @@ export { buildGuestFiles } from './guest/build-guest-files.ts';
 export type { GuestFiles, GuestProcesses, StartGuestProcess } from './guest/build-guest-files.ts';
 export { HostSilentError } from './host-silent-error.ts';
 export { parseMemoryEvents } from './memory/parse-memory-events.ts';
-
-export {
-  MIN_DISK_MIB,
-  MIN_MEMORY_MIB,
-  requireSandboxSpec,
-} from './sandbox/require-sandbox-spec.ts';
+export { requireSandboxSpec } from './sandbox/require-sandbox-spec.ts';
 
 export type {
   AnswerGuest,

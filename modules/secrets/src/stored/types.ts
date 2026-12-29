@@ -163,13 +163,6 @@ interface SecretHead {
   readonly fingerprint: string | null;
 }
 
-interface SecretAuditLine {
-  readonly version: number;
-  readonly change: SecretChange;
-  readonly atMs: number;
-  readonly actorID: string;
-}
-
 interface SecretMeta {
   readonly label: string;
 
@@ -266,10 +259,6 @@ export interface StoredSecrets<
   readonly list: (
     tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
   ) => Promise<readonly SecretHead[]>;
-  readonly audit: (
-    tx: SecretsReadTx<SecretsScope<Owner, Type, Tables>>,
-    ref: SecretRef,
-  ) => Promise<readonly SecretAuditLine[]>;
 
   // The version of one kept secret, without opening any value; null once it is withdrawn or gone.
   readonly readKeptVersion: (

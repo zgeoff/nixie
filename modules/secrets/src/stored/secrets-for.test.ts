@@ -54,7 +54,15 @@ async function setupTest() {
     replace: (ref: SecretRef, value: string, base: number) =>
       testHost.write(locker, (tx) => secrets.replace(tx, ref, value, { base })),
     list: () => testHost.read(locker, (tx) => secrets.list(tx)),
-    audit: (ref: SecretRef) => testHost.read(locker, (tx) => secrets.audit(tx, ref)),
+    readAudit: (ref: SecretRef) =>
+      testHost.read(locker, (tx) =>
+        tx.db
+          .selectFrom('locker_secret_audit')
+          .select(['version', 'change', 'at_ms', 'actor_id'])
+          .where('ref', '=', ref)
+          .orderBy('version')
+          .execute(),
+      ),
     withdraw: (ref: SecretRef) => testHost.write(locker, (tx) => secrets.withdraw(tx, ref)),
     readKeptVersion: (ref: SecretRef) =>
       testHost.read(locker, (tx) => secrets.readKeptVersion(tx, ref)),
@@ -207,11 +215,11 @@ test('it leaves one audit line per change, with the actor and the time', async (
 
   await ctx.replace(ref, 'trowel-token-2', 1);
 
-  const audit = await ctx.audit(ref);
+  const audit = await ctx.readAudit(ref);
 
   expect(audit).toStrictEqual([
-    { version: 1, change: 'created', atMs: 1000, actorID: 'owner' },
-    { version: 2, change: 'replaced', atMs: 6000, actorID: 'system/locker' },
+    { version: 1, change: 'created', at_ms: 1000, actor_id: 'owner' },
+    { version: 2, change: 'replaced', at_ms: 6000, actor_id: 'system/locker' },
   ]);
 });
 
@@ -313,11 +321,14 @@ test('it forgets the replaced version on the real host, so its value leaves the 
 
   const text = new TextDecoder('latin1').decode(ctx.store.readBytes());
 
-  expect({ old: text.includes('trowel-token-1'), audit: await ctx.audit(head.ref) }).toStrictEqual({
+  expect({
+    old: text.includes('trowel-token-1'),
+    audit: await ctx.readAudit(head.ref),
+  }).toStrictEqual({
     old: false,
     audit: [
-      { version: 1, change: 'created', atMs: 1000, actorID: 'system/locker' },
-      { version: 2, change: 'replaced', atMs: 1000, actorID: 'system/locker' },
+      { version: 1, change: 'created', at_ms: 1000, actor_id: 'system/locker' },
+      { version: 2, change: 'replaced', at_ms: 1000, actor_id: 'system/locker' },
     ],
   });
 });

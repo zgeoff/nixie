@@ -438,6 +438,25 @@ test('it silently replaces the notice when an item goes, and says so when none i
   ]);
 });
 
+test('it silently sends the replacement text once when the number of waiting items stays the same', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'moss', level: 'silent', text: 'Water the moss' });
+  await ctx.pass(30);
+  await ctx.removeBed('moss');
+  await ctx.addBed({ id: 'fern', level: 'silent', text: 'Move the fern' });
+  await ctx.pass(30);
+  await ctx.skip(2 * HOUR_MS);
+
+  expect(ctx.listReceived(phone)).toStrictEqual([
+    { text: 'Water the moss', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+    { text: 'Move the fern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+  ]);
+});
+
 test('it tells every browser that nothing waits once any got a notice, and none before', async () => {
   const ctx = await setupTest();
 

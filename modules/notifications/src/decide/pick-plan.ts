@@ -96,18 +96,16 @@ function pickNew(
   return items.filter((_, index) => marked[index]?.isNew === true);
 }
 
-// Whether a silent notice has something to say. With nothing new, one only replaces a count that you
-// were told, and only once something went since the last notice, so a push that a push service refuses
-// is never repeated.
+// A new item can change the text at the same count. Keep an alert already on its way from being
+// carried into a notice due only to that text change.
 function isSilentDue(facts: PlanFacts): boolean {
+  const hasNew = pickNew(facts.items, facts.covered).length > 0;
+
   if (facts.items.length === facts.toldCount) {
-    return false;
+    return hasNew && !facts.isAlertPending;
   }
 
-  return (
-    pickNew(facts.items, facts.covered).length > 0 ||
-    (facts.toldCount > 0 && (facts.isMissed || hasItemGone(facts)))
-  );
+  return hasNew || (facts.toldCount > 0 && (facts.isMissed || hasItemGone(facts)));
 }
 
 function hasItemGone(facts: PlanFacts): boolean {
