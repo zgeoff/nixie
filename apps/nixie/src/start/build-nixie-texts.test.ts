@@ -125,6 +125,16 @@ test('it sends a text to a number you know at once, and asks before one to any o
   });
 });
 
+test('it sends a text to your own connected number at once', async () => {
+  const ctx = await setupTest();
+  const own = await ctx.send(ctx.twilio.number);
+
+  expect({ own: own.kind, sent: ctx.listSent() }).toStrictEqual({
+    own: 'done',
+    sent: [ctx.twilio.number],
+  });
+});
+
 test.each(['+44 7700 900123', '+44-7700-900123', '+447700900123', '+44\u{A0}7700\u{A0}900123'])(
   'it sends nothing to a number that you blocked as %s, whatever a rule allows',
   async (place) => {
