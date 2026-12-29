@@ -204,8 +204,8 @@ test('it adds no request to a run that is stopped while none is out', async () =
 });
 
 test.each([
-  { title: 'has a price', dollarsEach: 2, used: { dollars: 122, unpriced: 0 } },
-  { title: 'has no known price', dollarsEach: null, used: { dollars: null, unpriced: 61 } },
+  { title: 'has a price', dollarsEach: 4, used: { dollars: 124, unpriced: 0 } },
+  { title: 'has no known price', dollarsEach: null, used: { dollars: null, unpriced: 31 } },
 ])('it never holds a long run whose model $title, and shows what it used', async (row) => {
   const ctx = await setupTest();
 
@@ -214,7 +214,7 @@ test.each([
   const usage = { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
   const isForTask = ctx.isFor('Sow');
 
-  // With 60 tool results the discarded work can grow a busy test process by over 200 MiB.
+  // With many tool results the discarded work can grow a busy test process by over 200 MiB.
   // Collect it in batches while keeping the full transcript and every request.
   const acceptsTurn: typeof isForTask = (request) => {
     if (!isForTask(request)) {
@@ -226,15 +226,16 @@ test.each([
     return true;
   };
 
+  // 31 requests cost $124, over a round $100, and stay in one turn, under its limit of 100 requests.
   ctx.script(
-    ...Array.from({ length: 60 }, (_, index) => ({
+    ...Array.from({ length: 30 }, (_, index) => ({
       toolUses: [
-        index === 59
+        index === 29
           ? { name: 'yard_plant', input: { seed: 'peas' } }
           : { name: 'time_now', input: {} },
       ],
       usage,
-      when: (index + 1) % 20 === 0 ? acceptsTurn : isForTask,
+      when: (index + 1) % 10 === 0 ? acceptsTurn : isForTask,
     })),
     { text: 'Sown.', usage, when: ctx.isFor('Sow') },
     { text: 'Good.', when: ctx.isForConversation },
@@ -247,17 +248,17 @@ test.each([
   const requests = ctx.requests.filter(isForTask);
   const results = requests.at(-1)?.messages.filter((message) => message.role === 'result');
 
-  expect(requests).toHaveLength(61);
+  expect(requests).toHaveLength(31);
 
   expect(results?.map((result) => ({ name: result.name, isError: result.isError }))).toStrictEqual([
-    ...Array.from({ length: 59 }, () => ({ name: 'time_now', isError: false })),
+    ...Array.from({ length: 29 }, () => ({ name: 'time_now', isError: false })),
     { name: 'yard_plant', isError: false },
   ]);
 
   expect({ state: task.state, problem: task.problem, runs: listed.runs }).toStrictEqual({
     state: 'done',
     problem: null,
-    runs: [expect.objectContaining({ outcome: 'done', turns: 61, ...row.used })],
+    runs: [expect.objectContaining({ outcome: 'done', turns: 31, ...row.used })],
   });
 });
 
