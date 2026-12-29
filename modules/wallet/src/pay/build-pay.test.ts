@@ -102,6 +102,45 @@ test.each(['card-number', 'card-expiry', 'card-code'])(
   },
 );
 
+test('it fills separate expiry controls and returns the receipt with an unconfirmed result', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    fields: [
+      buildCardField({ control: 'E1', role: null }),
+      buildCardField({ control: 'E2', role: null }),
+      buildCardField({ control: 'E3', role: null }),
+      buildCardField({ control: 'E5', role: null }),
+    ],
+    landing: { text: 'Thank you for your order' },
+  });
+
+  const result = await ctx.pay({
+    card: { number: 'E1', expiryMonth: 'E2', expiryYear: 'E3', code: 'E5' },
+  });
+
+  expect({
+    result,
+    expiry: ctx.browser.typed.slice(1, 3),
+    charges: ctx.countCharges(),
+  }).toMatchObject({
+    result: {
+      kind: 'done',
+      value: {
+        status: 'unconfirmed',
+        page: { text: 'Thank you for your order' },
+        reason: expect.stringContaining('the checkout did not mark all the card fields'),
+      },
+    },
+    expiry: [
+      { control: 'E2', value: '04' },
+      { control: 'E3', value: '29' },
+    ],
+    charges: 1,
+  });
+});
+
 test('it leaves no part of the card in the log, in a result or in a kept page', async () => {
   const ctx = await setupTest();
 

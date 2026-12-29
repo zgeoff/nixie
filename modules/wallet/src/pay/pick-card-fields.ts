@@ -1,71 +1,80 @@
+import type { FillRequest } from '@heynixie/secrets';
 import type { CheckoutField, CheckoutView } from '../types.ts';
+import type { CardControls } from './card-controls.ts';
+
+type CardField = NonNullable<FillRequest['cardFields']>[number];
+
+type Part = CardField['part'];
+
+const ROLES: Readonly<Record<Part, string>> = {
+  number: 'card-number',
+  expiry: 'card-expiry',
+  expiryMonth: 'card-expiry-month',
+  expiryYear: 'card-expiry-year',
+  code: 'card-code',
+};
 
 export interface CardFields {
-  // the controls that each part of the card goes into
-  readonly number: string;
-  readonly expiry: string;
-  readonly code: string;
-
-  // the site of each frame that holds one of them, such as https://pay.example
+  readonly controls: readonly CardField[];
   readonly frames: readonly string[];
+  readonly hasUnmarked: boolean;
 }
 
-export type PickedFields =
-  | { readonly kind: 'picked'; readonly fields: CardFields }
-  | { readonly kind: 'no-card-field' }
-
-  // a form sends to a site that is neither the shop nor its frame's
-  | { readonly kind: 'posts-elsewhere' };
-
-// The one field for each part of a card. A page that shows a part twice, or not at all, takes no card.
-export function pickCardFields(view: Pick<CheckoutView, 'fields' | 'origin'>): PickedFields {
-  const usable = view.fields.filter(
-    (field) =>
-      field.skipped === null &&
-      field.depth <= 1 &&
-      field.origin.startsWith('https://') &&
-      !isPostedElsewhere(field, view.origin),
-  );
-
-  const number = findOnly(usable, 'card-number');
-  const expiry = findOnly(usable, 'card-expiry');
-  const code = findOnly(usable, 'card-code');
-
-  if (number === null || expiry === null || code === null || !view.origin.startsWith('https://')) {
-    return view.fields.some((field) => isPostedElsewhere(field, view.origin))
-      ? { kind: 'posts-elsewhere' }
-      : { kind: 'no-card-field' };
+export function pickCardFields(
+  view: Pick<CheckoutView, 'fields' | 'origin'>,
+  asked: CardControls = {},
+): CardFields | null {
+  if (!view.origin.startsWith('https://')) {
+    return null;
   }
 
-  const origins = new Set([number, expiry, code].map((field) => field.origin));
+  const usable = view.fields.filter(
+    (field) => field.depth <= 1 && field.origin.startsWith('https://'),
+  );
+
+  const parts: readonly Part[] =
+    asked.expiryMonth === undefined && asked.expiryYear === undefined
+      ? ['number', 'expiry', 'code']
+      : ['number', 'expiryMonth', 'expiryYear', 'code'];
+
+  const controls: CardField[] = [];
+
+  const origins = new Set<string>();
+
+  let hasUnmarked = false;
+
+  for (const part of parts) {
+    const field = findField(usable, ROLES[part], asked[part]);
+
+    if (field === null || controls.some((picked) => picked.control === field.control)) {
+      return null;
+    }
+
+    controls.push({ control: field.control, part });
+    origins.add(field.origin);
+
+    if (field.postsTo !== null) {
+      origins.add(field.postsTo);
+    }
+
+    hasUnmarked ||= field.role !== ROLES[part];
+  }
 
   origins.delete(view.origin);
 
-  return {
-    kind: 'picked',
-    fields: {
-      number: number.control,
-      expiry: expiry.control,
-      code: code.control,
-      frames: [...origins],
-    },
-  };
+  return { controls, frames: [...origins], hasUnmarked };
 }
 
-const CARD_ROLES: ReadonlySet<string> = new Set(['card-number', 'card-expiry', 'card-code']);
-
-// The browser gives a field whose form sends elsewhere no role, so its reason may be all there is.
-function isPostedElsewhere(field: CheckoutField, origin: string): boolean {
-  return (
-    (field.role === null || CARD_ROLES.has(field.role)) &&
-    field.postsTo !== null &&
-    field.postsTo !== origin &&
-    field.postsTo !== field.origin
+function findField(
+  fields: readonly CheckoutField[],
+  role: string,
+  control: string | undefined,
+): CheckoutField | null {
+  const [only, another] = fields.filter((field) =>
+    control === undefined
+      ? field.role === role && field.skipped === null
+      : field.control === control,
   );
-}
-
-function findOnly(fields: readonly CheckoutField[], role: string): CheckoutField | null {
-  const [only, another] = fields.filter((field) => field.role === role);
 
   return only === undefined || another !== undefined ? null : only;
 }

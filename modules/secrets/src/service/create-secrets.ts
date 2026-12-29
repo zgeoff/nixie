@@ -327,10 +327,10 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         return signature;
       },
-      seal: (ref, part) => {
+      seal: (ref, part, expiryPart) => {
         const target = { ref: parseOwn(ref), options: own };
 
-        return seal({ ref: target.ref, part, readUse: () => readUse(target) });
+        return seal({ ref: target.ref, part, expiryPart, readUse: () => readUse(target) });
       },
     };
   };
@@ -443,6 +443,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             expect: request.expect ?? [],
             submit: request.submit,
             ...(request.submitOrigin === undefined ? {} : { submitOrigin: request.submitOrigin }),
+            ...(request.cardFields === undefined ? {} : { cardFields: request.cardFields }),
           },
           fillPage,
         );

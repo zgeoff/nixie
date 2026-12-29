@@ -199,6 +199,8 @@ export interface Card {
 interface CardSecrets {
   readonly number: SealedSecret;
   readonly expiry: SealedSecret;
+  readonly expiryMonth: SealedSecret;
+  readonly expiryYear: SealedSecret;
   readonly code: SealedSecret;
 }
 

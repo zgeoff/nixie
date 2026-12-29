@@ -2,6 +2,7 @@ import type { GuestPage } from '@heynixie/computer-wire';
 import { systemClock } from '@zgeoff/std';
 import type { TabReply } from '../browser/build-stop.ts';
 import type { FillNews, FoundFill } from '../daemon/types.ts';
+import type { FillAsk } from '../fill/type-secrets.ts';
 import { typeSecrets } from '../fill/type-secrets.ts';
 import { findTestControl } from './find-test-control.ts';
 import type { TestBrowser, TestBrowserOptions } from './start-test-browser.ts';
@@ -13,6 +14,9 @@ interface TestFill {
 
   // the secret values by the names of their controls, or null when nixie opens none
   readonly secrets: Readonly<Record<string, string>>;
+  readonly cardFields?: Readonly<
+    Record<string, NonNullable<FillAsk['cardFields']>[number]['part']>
+  >;
   readonly submit: string;
 
   // whether the page's total must stay
@@ -76,6 +80,14 @@ export async function startTestFill(options: TestBrowserOptions): Promise<TestFi
             value,
           })),
           fields: Object.keys(fill.secrets).map((name) => nameControl(name)),
+          ...(fill.cardFields === undefined
+            ? {}
+            : {
+                cardFields: Object.entries(fill.cardFields).map(([name, part]) => ({
+                  control: nameControl(name),
+                  part,
+                })),
+              }),
           expect: [...total, ...(fill.expect ?? [])],
           submit: nameControl(fill.submit),
         },

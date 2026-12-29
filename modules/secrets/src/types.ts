@@ -18,6 +18,8 @@ export type PartHiding = 'as-text' | 'as-lone-digits' | 'never';
 // what a part is.
 export type SecretParts = Readonly<Record<string, { readonly hide: PartHiding }>>;
 
+export type ExpiryPart = 'month' | 'year';
+
 // Typed into a page in nixie's own browser. No request of nixie's own carries it.
 export interface TypedPlacement {
   readonly kind: 'typed';

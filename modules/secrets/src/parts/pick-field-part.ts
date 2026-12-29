@@ -1,5 +1,5 @@
 import { SecretRefusedError } from '../secret-refused-error.ts';
-import type { PartHiding, TypedPlacement } from '../types.ts';
+import type { ExpiryPart, PartHiding, TypedPlacement } from '../types.ts';
 import { parseParts } from './parse-parts.ts';
 
 // What one field of a fill takes of a secret's value.
@@ -15,11 +15,12 @@ export interface FieldPart {
 export function pickFieldPart(
   placement: Pick<TypedPlacement, 'parts'>,
   name: string | undefined,
+  expiryPart?: ExpiryPart,
 ): FieldPart {
   const parts = placement.parts;
 
   if (parts === undefined) {
-    if (name !== undefined) {
+    if (name !== undefined || expiryPart !== undefined) {
       throw new SecretRefusedError('this secret has no parts, so a field can’t name one');
     }
 
@@ -43,7 +44,22 @@ export function pickFieldPart(
         throw new SecretRefusedError('this secret does not hold exactly the parts it should');
       }
 
-      return text;
+      return expiryPart === undefined ? text : pickExpiryPart(text, expiryPart);
     },
   };
+}
+
+function pickExpiryPart(text: string, part: ExpiryPart): string {
+  const groups = /^(?<month>0?[1-9]|1[0-2])\s*\/\s*(?<year>\d{2}|\d{4})$/u.exec(
+    text.trim(),
+  )?.groups;
+
+  const month = groups?.['month'];
+  const year = groups?.['year'];
+
+  if (month === undefined || year === undefined) {
+    throw new SecretRefusedError('the saved card expiry could not be split into a month and year');
+  }
+
+  return part === 'month' ? month.padStart(2, '0') : year.slice(-2);
 }

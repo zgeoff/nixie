@@ -184,6 +184,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'wallet.pay': computing,
     'wallet.read': ['you', ...computing],
     'wallet.cancel': computing,
+    'wallet.mark-paid': computing,
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.

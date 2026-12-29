@@ -9,6 +9,7 @@ export interface RawField {
   readonly name: string | null;
   readonly id: string | null;
   readonly autocomplete: string | null;
+  readonly isCardField?: boolean;
   readonly label: string | null;
 
   // the origin the field's form posts to, or null for a field in no form
@@ -85,7 +86,7 @@ function pickCardRoles(
     named.map((one) => {
       const reason =
         pickHiddenReason(one.field) ??
-        pickCardRefusal(one.frame, one.field, topOrigin) ??
+        pickCardRefusal(one.frame, topOrigin) ??
         (shown.filter((other) => other.role === one.role).length > 1
           ? 'another field names the same part'
           : null);
@@ -132,7 +133,7 @@ function pickHiddenReason(field: RawField): string | null {
   return field.isDisabled ? 'disabled' : null;
 }
 
-function pickCardRefusal(frame: FrameFields, field: RawField, topOrigin: string): string | null {
+function pickCardRefusal(frame: FrameFields, topOrigin: string): string | null {
   if (!isHTTPS(topOrigin) || !isHTTPS(frame.origin)) {
     return 'not on https';
   }
@@ -141,10 +142,7 @@ function pickCardRefusal(frame: FrameFields, field: RawField, topOrigin: string)
     return 'frame is not the page or a frame it embeds directly';
   }
 
-  const isOwnPost =
-    field.postsTo === null || field.postsTo === topOrigin || field.postsTo === frame.origin;
-
-  return isOwnPost ? null : 'form posts to another origin';
+  return null;
 }
 
 function isHTTPS(origin: string): boolean {

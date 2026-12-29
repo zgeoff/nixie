@@ -105,16 +105,22 @@ export async function runPayAttempt<View extends CheckoutView>(
 
   const issue = pickLandingIssue(landing, ready.view.origin);
 
+  const reason =
+    issue ??
+    (ready.fields.hasUnmarked && landing.hasMoved
+      ? 'The page changed after pay was pressed, and the checkout did not mark all the card fields'
+      : null);
+
   const text =
     landing.bankCheck === 'passed' && (issue !== null || landing.text === undefined)
       ? null
       : report.page.text;
 
-  return issue === null
+  return reason === null
     ? { kind: 'paid', text }
     : {
         kind: 'unconfirmed',
-        reason: issue,
+        reason,
         text,
         page: landing.hasMoved ? null : await readFailedPage(plan, ready.view, context.signal),
       };
@@ -132,11 +138,11 @@ function buildFillRequest<View extends CheckoutView>(
   return {
     attempt: context,
     tab: ready.view.tab,
-    fields: [
-      { control: ready.fields.number, secret: secrets.number },
-      { control: ready.fields.expiry, secret: secrets.expiry },
-      { control: ready.fields.code, secret: secrets.code },
-    ],
+    fields: ready.fields.controls.map((field) => ({
+      control: field.control,
+      secret: secrets[field.part],
+    })),
+    cardFields: ready.fields.controls,
     ...(total === null ? {} : { expect: [{ control: total.control, text: total.text }] }),
     submit: intent.submit,
   };

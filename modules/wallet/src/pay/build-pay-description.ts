@@ -5,9 +5,17 @@ import type { CheckoutTotal, CheckoutView, PurchaseRow } from '../types.ts';
 import type { PayInput } from './build-pay-input.ts';
 import type { PayTarget } from './pick-pay-target.ts';
 
+const CARD_LABELS = {
+  number: 'Card number field',
+  expiry: 'Expiry field',
+  expiryMonth: 'Expiry month field',
+  expiryYear: 'Expiry year field',
+  code: 'Security code field',
+};
+
 // The card that you approve. It never holds a part of the payment card.
 export function buildPayDescription<View extends CheckoutView>(
-  input: Pick<PayInput, 'amount' | 'item' | 'repeats' | 'submit' | 'viewID'>,
+  input: Pick<PayInput, 'amount' | 'card' | 'item' | 'repeats' | 'submit' | 'viewID'>,
   target: PayTarget<View>,
 ): Description {
   const view = target.view;
@@ -16,7 +24,8 @@ export function buildPayDescription<View extends CheckoutView>(
   const point = view.controls.find((control) => control.control === input.submit)?.point ?? null;
 
   const fields: readonly DescriptionField[] = [
-    { label: 'Shop', value: view.host },
+    { label: 'Shop', value: target.shop },
+    ...(view.host === target.shop ? [] : [{ label: 'Checkout site', value: view.host }]),
     ...target.fields.frames.map((frame) => ({ label: 'Payment frame', value: frame })),
     { label: 'Amount', value: declared },
     { label: 'Total on the page', value: formatTotal(view.total) },
@@ -29,6 +38,12 @@ export function buildPayDescription<View extends CheckoutView>(
     },
     { label: 'Item', value: input.item },
     { label: 'Card', value: target.card.label },
+    ...(input.card === undefined
+      ? []
+      : target.fields.controls.map((field) => ({
+          label: CARD_LABELS[field.part],
+          value: field.control,
+        }))),
     { label: 'Repeats', value: input.repeats ?? 'no' },
     ...(target.repeat === null
       ? []
@@ -39,7 +54,7 @@ export function buildPayDescription<View extends CheckoutView>(
   ];
 
   return {
-    sentence: `Pay ${declared} for ${input.item} at ${view.host} with ${target.card.label}`,
+    sentence: `Pay ${declared} for ${input.item} at ${target.shop} with ${target.card.label}`,
     approveLabel: 'Pay',
     fields,
 

@@ -1,6 +1,5 @@
 import { MICROS } from '../constants.ts';
 import type { CheckoutView } from '../types.ts';
-import { isTotalUnclear } from './is-total-unclear.ts';
 import { pickCardFields } from './pick-card-fields.ts';
 import type { PayFacts } from './read-pay-facts.ts';
 
@@ -9,8 +8,7 @@ import type { PayFacts } from './read-pay-facts.ts';
 export function buildPayImpact<View extends CheckoutView>(facts: PayFacts<View>) {
   const view = facts.view;
   const card = 'refusal' in facts.card ? null : facts.card;
-  const picked = view === null ? null : pickCardFields(view);
-  const frames = picked?.kind === 'picked' ? picked.fields.frames : [];
+  const frames = view === null ? [] : (pickCardFields(view, facts.asked.card)?.frames ?? []);
   const charged = facts.charge?.chargedMicros ?? null;
 
   return {
@@ -35,9 +33,7 @@ export function buildPayImpact<View extends CheckoutView>(facts: PayFacts<View>)
     effects: [
       'wallet.pay' as const,
       ...(facts.repeat === null ? [] : ['wallet.repeat-unconfirmed' as const]),
-      ...(charged === null || (view !== null && isTotalUnclear(view, facts.asked.amount.currency))
-        ? ['wallet.unclear-total' as const]
-        : []),
+      ...(charged === null || view?.total === null ? ['wallet.unclear-total' as const] : []),
       ...(card?.isLocked === true ? ['wallet.open-locked' as const] : []),
     ],
   };

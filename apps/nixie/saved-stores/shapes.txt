@@ -1179,6 +1179,7 @@ vault.page-kept clear{fileID:string} payload{fields:[{control:string,isFilled:bo
 vault.recovery-copy-set clear{version:number} payload{copy:string} references[] attachments[]
 wallet.cancelled clear{} payload{} references[] attachments[]
 wallet.item-kept clear{} payload{item:string} references[] attachments[]
+wallet.marked-paid clear{} payload{} references[] attachments[]
 wallet.not-charged clear{} payload{} references[] attachments[]
 wallet.payment-started clear{actionID:string,allowedBy:string} payload{} references[] attachments[]
 wallet.purchased clear{actionID:string,allowedBy:string,amountMicros:number,cardID:string,chargedMicros:number,currency:string,itemID:string,pageTotalMicros:number,purchasedAtMs:number,rate:{date:string,dollars:string},repeats:null,shop:string,status:string,threadID:string} payload{} references[] attachments[]

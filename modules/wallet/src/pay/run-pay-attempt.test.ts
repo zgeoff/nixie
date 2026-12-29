@@ -93,7 +93,7 @@ test('it is unconfirmed when the browser fails after it got the card', async () 
   });
 });
 
-test('it is unconfirmed when the bank’s check was still open, and says to look at the bank', async () => {
+test('it is unconfirmed while the bank’s check is open and says how to settle it', async () => {
   const ctx = await setupTest();
 
   ctx.checkouts.show({ viewID: 'vue_1', landing: { bankCheck: 'timeout' } });
@@ -106,7 +106,9 @@ test('it is unconfirmed when the bank’s check was still open, and says to look
       kind: 'done',
       value: {
         status: 'unconfirmed',
-        reason: expect.stringContaining("Ask marlow to look at the bank's app."),
+        reason: expect.stringMatching(
+          /receipt.*wallet_mark_paid.*wallet_mark_not_charged.*bank's app/u,
+        ),
       },
     },
     purchases: [{ status: 'unconfirmed' }],

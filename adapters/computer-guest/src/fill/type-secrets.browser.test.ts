@@ -1,13 +1,15 @@
 import { expect, test } from 'bun:test';
 import { CONTROL_CLOSE, CONTROL_OPEN } from '@heynixie/computer-wire';
-import { ignoreRejection } from '@zgeoff/std';
+import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { buildFramePage } from '../test-utils/build-frame-page.ts';
 import { buildShopPages } from '../test-utils/build-shop-pages.ts';
 import { buildTestCard } from '../test-utils/build-test-card.ts';
 import { buildControlAsk, findTestControl } from '../test-utils/find-test-control.ts';
 import type { TestBrowserOptions } from '../test-utils/start-test-browser.ts';
 import { startTestFill } from '../test-utils/start-test-fill.ts';
+import { readLanding } from './read-landing.ts';
 
 function setupTest(options: Partial<TestBrowserOptions> = {}) {
   return startTestFill({ ...options, pages: { ...buildShopPages(), ...options.pages } });
@@ -107,6 +109,48 @@ test('it fills a card and presses once while the total still matches', async () 
 
   expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt: null, text: 'Thank you' });
   expect(ctx.site.arrived.at(-1)?.body).toBe('number=4242+4242+4242+4242&month=04&code=123');
+});
+
+test.each([
+  {
+    widget: 'a list with a four-digit year label',
+    year: '<select aria-label="Year" name="year"><option value="">Choose</option><option value="next">2031</option></select>',
+    submittedYear: 'next',
+  },
+  {
+    widget: 'a field limited to four characters',
+    year: '<input aria-label="Year" name="year" maxlength="4" autocomplete="cc-exp">',
+    submittedYear: '2031',
+  },
+  {
+    widget: 'a field limited to two characters',
+    year: '<input aria-label="Year" name="year" maxlength="2">',
+    submittedYear: '31',
+  },
+])('it fills selected card fields with $widget', async (row) => {
+  const ctx = await setupTest({
+    pages: {
+      '/checkout': `<p>Total $41.20</p><form method="post" action="/paid">
+        <input aria-label="Card number" name="number">
+        <select aria-label="Month" name="month"><option value="">Choose</option><option value="4">April</option></select>
+        ${row.year}
+        <input aria-label="Code" name="code"><button>Pay</button></form>`,
+    },
+  });
+
+  const page = await ctx.open('/checkout');
+
+  const reply = await ctx.fill(page, {
+    cardFields: { 'Card number': 'number', Month: 'expiryMonth', Year: 'expiryYear', Code: 'code' },
+    secrets: { 'Card number': 'fixture-card', Month: '04', Year: '31', Code: '737' },
+    submit: 'Pay',
+    keepsTotal: true,
+  });
+
+  expect({ reply, post: ctx.site.arrived.at(-1)?.body }).toStrictEqual({
+    reply: { kind: 'typed-secrets', stoppedAt: null, hasFilled: true, text: 'Thank you' },
+    post: `number=fixture-card&month=4&year=${row.submittedYear}&code=737`,
+  });
 });
 
 test('it tells of the tab that left the page after the submit', async () => {
@@ -227,6 +271,87 @@ test('it presses nothing and clears the card when the total changes after it typ
   expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/checkout']);
 });
 
+test('it clears selected unmarked card fields when the total changes before submit', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/checkout': `<p id="total">Total €41.20</p><form method="post" action="/paid">
+        <input aria-label="Card number" name="number">
+        <select aria-label="Year" name="year"><option value="2031">2031</option></select>
+        <input aria-label="Code" name="code" oninput="if (this.value) document.querySelector('#total').textContent = 'Total €99.00'">
+        <button>Pay</button></form>`,
+    },
+  });
+
+  const page = await ctx.open('/checkout');
+
+  const reply = await ctx.fill(page, {
+    cardFields: { 'Card number': 'number', Year: 'expiryYear', Code: 'code' },
+    secrets: { 'Card number': 'fixture-card', Year: '31', Code: '737' },
+    submit: 'Pay',
+    keepsTotal: true,
+  });
+
+  expect({
+    reply,
+    values: await ctx.runScript(
+      "[...document.querySelectorAll('input, select')].map((el) => el.value)",
+    ),
+    lines: ctx.site.readLines(),
+  }).toStrictEqual({
+    reply: {
+      kind: 'typed-secrets',
+      stoppedAt: { kind: 'expect', control: page.total?.control },
+      hasFilled: true,
+      text: expect.stringContaining('Total €99.00'),
+    },
+    values: ['', '', ''],
+    lines: ['GET shop.example/checkout'],
+  });
+});
+
+test.each([
+  { label: 'stayed', stop: ' onsubmit="return false"', hasCardField: true, hasMoved: false },
+  { label: 'reloaded', stop: '', hasCardField: false, hasMoved: true },
+])('it reports the site and card fields after an unmarked checkout $label', async (row) => {
+  const form = `<form method="post" action="/checkout"${row.stop}>
+    <input aria-label="Card number"><button>Pay</button></form>`;
+
+  const ctx = await setupTest({ pages: { '/checkout': form } });
+  const page = await ctx.open('/checkout');
+
+  await ctx.fill(page, {
+    cardFields: { 'Card number': 'number' },
+    secrets: { 'Card number': 'fixture-card' },
+    submit: 'Pay',
+  });
+
+  const tab = ctx.state.tabs.get(page.tab);
+
+  invariant(tab);
+
+  const reply = await readLanding(
+    tab,
+    {
+      kind: 'read-landing',
+      tab: page.tab,
+      page: page.page,
+      paymentOrigins: [],
+      timeLimitMs: 1000,
+    },
+    { clock: systemClock, signal: new AbortController().signal, settleMs: 20 },
+  );
+
+  expect(reply).toStrictEqual({
+    kind: 'landing',
+    origin: ctx.shop,
+    address: `${ctx.shop}/checkout`,
+    hasMoved: row.hasMoved,
+    hasPasswordField: false,
+    hasCardField: row.hasCardField,
+    bankCheck: 'none',
+  });
+});
+
 test('it cancels the press when the page redraws its total as the press lands', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/checkout');
@@ -280,26 +405,38 @@ test.each([
   });
 });
 
-test('it types no card into a form that posts to another site', async () => {
-  const pages = buildShopPages();
-
+test('it asks the host to open the card with the live form destination on another origin', async () => {
   const ctx = await setupTest({
     pages: {
-      '/checkout': String(pages['/checkout']).replace('action="', 'action="https://other.example'),
+      '/checkout': (_request, port) =>
+        new Response(
+          `<form method="post" action="https://till.example:${String(port)}/paid">
+          <input aria-label="Card number" name="number"><button>Pay</button></form>`,
+          { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+        ),
     },
   });
 
   const page = await ctx.open('/checkout');
-  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay' });
 
-  const typed = await ctx.runScript(
-    "[...document.querySelectorAll('input')].map((el) => el.value).join('')",
-  );
+  const reply = await ctx.fill(page, {
+    cardFields: { 'Card number': 'number' },
+    secrets: { 'Card number': 'fixture-card' },
+    submit: 'Pay',
+  });
 
-  expect({ reply, asked: ctx.found, typed }).toMatchObject({
-    reply: { kind: 'typed-secrets', stoppedAt: { kind: 'submit' }, hasFilled: false },
-    asked: [],
-    typed: '',
+  expect({ reply, asked: ctx.found, lines: ctx.site.readLines() }).toStrictEqual({
+    reply: { kind: 'typed-secrets', stoppedAt: null, hasFilled: true, text: null },
+    asked: [
+      {
+        controls: [
+          { control: findTestControl(page, 'Card number').control, origin: ctx.shop, depth: 0 },
+        ],
+        origin: ctx.shop,
+        submitPostsTo: `https://till.example:${String(ctx.site.port)}`,
+      },
+    ],
+    lines: ['GET shop.example/checkout', 'POST till.example/paid'],
   });
 });
 
@@ -602,99 +739,120 @@ test('it keeps to its stops when the page says that its full card field is empty
   expect(reply).toMatchObject({ kind: 'stopped', reason: 'card-held' });
 });
 
-test('it gives no picture and takes no act of a tab that holds a card, and still reads it', async () => {
-  const ctx = await setupTest({
-    pages: {
-      '/stays-4242':
-        '<form onsubmit="return false"><input aria-label="Card number" autocomplete="cc-number"><button>Pay</button></form>',
-    },
-  });
+test.each([
+  {
+    fields: 'marked',
+    autocomplete: ' autocomplete="cc-number"',
+    cardFields: {},
+    role: 'card-number',
+    skipped: null,
+  },
+  {
+    fields: 'selected',
+    autocomplete: '',
+    cardFields: { cardFields: { 'Card number': 'number' } },
+    role: null,
+    skipped: 'nothing on it marks a sign-in field',
+  },
+] as const)(
+  'it gives no picture, takes no act and hides the value of $fields card fields that still hold a card',
+  async (row) => {
+    const ctx = await setupTest({
+      pages: {
+        '/stays-4242': `<form onsubmit="return false"><input aria-label="Card number"${row.autocomplete}><button>Pay</button></form>`,
+      },
+    });
 
-  const page = await ctx.open('/stays-4242');
+    const page = await ctx.open('/stays-4242');
 
-  await ctx.fill(page, { secrets: { 'Card number': '4242 4242 4242 4242' }, submit: 'Pay' });
+    await ctx.fill(page, {
+      ...row.cardFields,
+      secrets: { 'Card number': '4242 4242 4242 4242' },
+      submit: 'Pay',
+    });
 
-  const pay = buildControlAsk(page, 'Pay');
-  const picture = { tab: pay.tab, page: pay.page, control: pay.control, expect: pay.expect };
+    const pay = buildControlAsk(page, 'Pay');
+    const picture = { tab: pay.tab, page: pay.page, control: pay.control, expect: pay.expect };
 
-  const read = await ctx.answer({ kind: 'read', tab: 't1', withPicture: true });
+    const read = await ctx.answer({ kind: 'read', tab: 't1', withPicture: true });
 
-  const stopped = [
-    await ctx.answer({ kind: 'click', ...pay }),
-    await ctx.answer({ kind: 'picture-control', ...picture }),
-    await ctx.answer({ kind: 'scroll', tab: 't1', to: 'down', withPicture: false }),
-    await ctx.answer({
-      kind: 'upload',
-      ...pay,
-      files: [{ name: 'note.txt', mediaType: 'text/plain', base64: 'YWJj' }],
-    }),
-  ];
+    const stopped = [
+      await ctx.answer({ kind: 'click', ...pay }),
+      await ctx.answer({ kind: 'picture-control', ...picture }),
+      await ctx.answer({ kind: 'scroll', tab: 't1', to: 'down', withPicture: false }),
+      await ctx.answer({
+        kind: 'upload',
+        ...pay,
+        files: [{ name: 'note.txt', mediaType: 'text/plain', base64: 'YWJj' }],
+      }),
+    ];
 
-  expect(stopped).toMatchObject([
-    { reason: 'card-held' },
-    { reason: 'card-held' },
-    { reason: 'card-held' },
-    { reason: 'card-held' },
-  ]);
+    expect(stopped).toMatchObject([
+      { reason: 'card-held' },
+      { reason: 'card-held' },
+      { reason: 'card-held' },
+      { reason: 'card-held' },
+    ]);
 
-  // The whole read is pinned, because its address and float points can hold '4242' with no card in
-  // it, so a search of its JSON for a part of the card fails. The path holds '4242' on purpose.
-  expect(read).toStrictEqual({
-    kind: 'page',
-    page: {
-      tab: 't1',
-      page: 1,
-      address: `${ctx.shop}/stays-4242`,
-      status: 200,
-      title: '',
-      text: `${CONTROL_OPEN}E1${CONTROL_CLOSE}Pay${CONTROL_OPEN}E2${CONTROL_CLOSE}`,
-      controls: [
-        {
-          control: 'E1',
-          role: 'textbox',
-          name: 'Card number',
-          value: null,
-          address: null,
-          isPlainLink: false,
-          takesPassword: false,
-          postsTo: null,
-          form: 0,
-          frame: `${ctx.shop}/stays-4242`,
-          depth: 0,
-          point: { x: expect.any(Number), y: expect.any(Number) },
-        },
-        {
-          control: 'E2',
-          role: 'button',
-          name: 'Pay',
-          value: null,
-          address: null,
-          isPlainLink: false,
-          takesPassword: false,
-          postsTo: ctx.shop,
-          form: 0,
-          frame: `${ctx.shop}/stays-4242`,
-          depth: 0,
-          point: { x: expect.any(Number), y: expect.any(Number) },
-        },
-      ],
-      fields: [
-        {
-          control: 'E1',
-          role: 'card-number',
-          origin: ctx.shop,
-          depth: 0,
-          postsTo: ctx.shop,
-          form: 0,
-          skipped: null,
-        },
-      ],
-      total: null,
-      challenge: null,
-      blocked: null,
-      picture: null,
-      frames: [],
-    },
-    isAtEnd: null,
-  });
-});
+    // The whole read is pinned, because its address and float points can hold '4242' with no card in
+    // it, so a search of its JSON for a part of the card fails. The path holds '4242' on purpose.
+    expect(read).toStrictEqual({
+      kind: 'page',
+      page: {
+        tab: 't1',
+        page: 1,
+        address: `${ctx.shop}/stays-4242`,
+        status: 200,
+        title: '',
+        text: `${CONTROL_OPEN}E1${CONTROL_CLOSE}Pay${CONTROL_OPEN}E2${CONTROL_CLOSE}`,
+        controls: [
+          {
+            control: 'E1',
+            role: 'textbox',
+            name: 'Card number',
+            value: null,
+            address: null,
+            isPlainLink: false,
+            takesPassword: false,
+            postsTo: null,
+            form: 0,
+            frame: `${ctx.shop}/stays-4242`,
+            depth: 0,
+            point: { x: expect.any(Number), y: expect.any(Number) },
+          },
+          {
+            control: 'E2',
+            role: 'button',
+            name: 'Pay',
+            value: null,
+            address: null,
+            isPlainLink: false,
+            takesPassword: false,
+            postsTo: ctx.shop,
+            form: 0,
+            frame: `${ctx.shop}/stays-4242`,
+            depth: 0,
+            point: { x: expect.any(Number), y: expect.any(Number) },
+          },
+        ],
+        fields: [
+          {
+            control: 'E1',
+            role: row.role,
+            origin: ctx.shop,
+            depth: 0,
+            postsTo: ctx.shop,
+            form: 0,
+            skipped: row.skipped,
+          },
+        ],
+        total: null,
+        challenge: null,
+        blocked: null,
+        picture: null,
+        frames: [],
+      },
+      isAtEnd: null,
+    });
+  },
+);

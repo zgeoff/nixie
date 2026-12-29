@@ -232,6 +232,7 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'computer.take-back',
     'wallet.pay',
     'wallet.cancel',
+    'wallet.mark-paid',
     'scripts.run',
     'models.list-for-tasks',
     'tasks.message',

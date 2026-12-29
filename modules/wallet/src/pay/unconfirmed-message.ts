@@ -13,5 +13,5 @@ export const unconfirmedMessage = threads.messages.type({
     ownerName: z.string(),
   }),
   formatWords: (shown) =>
-    `Your payment of ${shown.amount} at ${shown.shop} was cut off after it began, so it may have gone through. The Wallet page shows ${shown.purchase} as unconfirmed. Ask ${shown.ownerName} to look at the bank's app. Don't pay again before that.`,
+    `Your payment of ${shown.amount} at ${shown.shop} was cut off after it began, so it may have gone through. The Wallet page shows ${shown.purchase} as unconfirmed. Before paying again, check the page, a receipt or the shop’s order list. Use wallet_mark_paid if it went through or wallet_mark_not_charged if you confirm that it did not. If you still cannot tell, ask ${shown.ownerName} to look at the bank's app.`,
 });

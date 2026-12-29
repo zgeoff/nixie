@@ -55,18 +55,19 @@ export function pickFillPlace(
   // Each rule that the secret is under has to allow the place.
   if (
     (hasParts && approved === null) ||
-    (!('approvedByAction' in target.sites) && bound === null) ||
-    (!hasParts && page.submitPostsTo !== null && bound?.includes(page.submitPostsTo) !== true)
+    (!('approvedByAction' in target.sites) && bound === null)
   ) {
     return stopped;
   }
 
   const allowed = approved ?? bound ?? [];
+  const origins = bound === null ? allowed : allowed.filter((origin) => bound.includes(origin));
 
-  return {
-    kind: 'allowed',
-    origins: bound === null ? allowed : allowed.filter((origin) => bound.includes(origin)),
-  };
+  if (page.submitPostsTo !== null && !origins.includes(page.submitPostsTo)) {
+    return stopped;
+  }
+
+  return { kind: 'allowed', origins };
 }
 
 interface Spot {

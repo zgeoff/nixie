@@ -6,12 +6,11 @@ import { readRate } from '../rates/read-rate.ts';
 import { readUnconfirmedRepeat } from '../state/read-unconfirmed-repeat.ts';
 import type { Card, CheckoutView, PayPlan, PurchaseRow, WalletReadTx } from '../types.ts';
 import type { PayInput } from './build-pay-input.ts';
+import { parseShopHost } from './parse-shop-host.ts';
 import { readPayCard } from './read-pay-card.ts';
 import type { Refused } from './wallet-refusal.ts';
 
-export type PayAsked = Pick<PayInput, 'amount' | 'submit' | 'viewID'> & {
-  readonly entryID?: string;
-};
+export type PayAsked = Pick<PayInput, 'amount' | 'card' | 'entryID' | 'shop' | 'submit' | 'viewID'>;
 
 export interface PayFacts<View extends CheckoutView> {
   readonly asked: PayAsked;
@@ -24,6 +23,7 @@ export interface PayFacts<View extends CheckoutView> {
 
   // null for a page that nixie no longer has
   readonly view: View | null;
+  readonly shop: string | null;
   readonly card: Card | Refused;
 
   // the newest equal payment that is unconfirmed, or null
@@ -40,6 +40,9 @@ export async function readPayFacts<View extends CheckoutView>(
   const amount = parseAmount(asked.amount);
 
   const view = await plan.checkout.readView(tx.wired, asked.viewID);
+
+  const shop = view === null ? null : (parseShopHost(asked.shop ?? view.host) ?? view.host);
+
   const card = await readPayCard(tx, plan.cards, asked.entryID);
 
   const rate = amount === null || currency === HOME_CURRENCY ? null : await readRate(tx, currency);
@@ -48,15 +51,15 @@ export async function readPayFacts<View extends CheckoutView>(
     amount === null ? null : buildCharge(amount, currency, rate, plan.conversionMargin);
 
   const repeat =
-    charge === null || view === null
+    charge === null || shop === null
       ? null
       : await readUnconfirmedRepeat(tx, {
-          shop: view.host,
+          shop,
           amountMicros: charge.amountMicros,
           currency,
         });
 
-  return { asked, amount, charge, view, card, repeat };
+  return { asked, amount, charge, view, shop, card, repeat };
 }
 
 function parseAmount(declared: PayAsked['amount']): string | null {

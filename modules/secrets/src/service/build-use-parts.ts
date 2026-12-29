@@ -41,7 +41,7 @@ export function buildUseParts(): UseParts {
       remove: (tx, ref, options) => getHandle().remove(tx, ref, options),
       list: (tx) => getHandle().list(tx),
       sign: (ref, bytes) => getHandle().sign(ref, bytes),
-      seal: (ref, part) => getHandle().seal(ref, part),
+      seal: (ref, part, expiryPart) => getHandle().seal(ref, part, expiryPart),
       [serviceUseMark]: { bind: () => () => {} },
     },
   };

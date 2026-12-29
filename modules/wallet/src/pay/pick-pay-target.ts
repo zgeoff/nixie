@@ -1,4 +1,3 @@
-import { match } from 'ts-pattern';
 import type { Charge } from '../money/build-charge.ts';
 import { isSameMoney } from '../money/is-same-money.ts';
 import type { Card, CheckoutView, PurchaseRow } from '../types.ts';
@@ -11,6 +10,7 @@ import { refuseWallet } from './wallet-refusal.ts';
 export interface PayTarget<View extends CheckoutView> {
   readonly kind: 'found';
   readonly view: View;
+  readonly shop: string;
   readonly card: Card;
   readonly fields: CardFields;
   readonly charge: Charge;
@@ -22,6 +22,7 @@ export function pickPayTarget<View extends CheckoutView>(
   facts: PayFacts<View>,
 ): PayTarget<View> | Refused {
   const view = facts.view;
+  const shop = facts.shop;
   const card = facts.card;
   const currency = facts.asked.amount.currency;
 
@@ -36,7 +37,7 @@ export function pickPayTarget<View extends CheckoutView>(
     return card;
   }
 
-  if (view === null) {
+  if (view === null || shop === null) {
     return refuseWallet(
       'page-changed',
       'No view of a web page has that ID now. Read the page again, and ask again with the new view.',
@@ -61,27 +62,12 @@ export function pickPayTarget<View extends CheckoutView>(
 
   const charge = facts.charge;
   const repeat = facts.repeat;
+  const fields = pickCardFields(view, facts.asked.card);
 
-  return match(pickCardFields(view))
-    .with({ kind: 'picked' }, (picked) => ({
-      kind: 'found' as const,
-      view,
-      card,
-      fields: picked.fields,
-      charge,
-      repeat,
-    }))
-    .with({ kind: 'no-card-field' }, () =>
-      refuseWallet(
+  return fields === null
+    ? refuseWallet(
         'no-card-field',
-        'The page needs one field each for the number, the expiry and the code of a card, on https, in the page or in a frame directly in it. vault_inspect with kind card says why each field was skipped.',
-      ),
-    )
-    .with({ kind: 'posts-elsewhere' }, () =>
-      refuseWallet(
-        'posts-elsewhere',
-        'The form of a card field sends to another site than the shop or its payment frame. Check that this is the real checkout.',
-      ),
-    )
-    .exhaustive();
+        'Name the controls in card for the number, expiry and security code. Use vault_inspect with kind card to find them. Each needs its own control, on HTTPS in the page or a frame directly in it.',
+      )
+    : { kind: 'found', view, shop, card, fields, charge, repeat };
 }

@@ -8,6 +8,7 @@ export const PURCHASE_KINDS = {
   started: 'wallet.payment-started',
   purchased: 'wallet.purchased',
   cancelled: 'wallet.cancelled',
+  paid: 'wallet.marked-paid',
   notCharged: 'wallet.not-charged',
 } as const;
 

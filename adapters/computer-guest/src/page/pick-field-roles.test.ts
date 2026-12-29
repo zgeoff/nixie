@@ -273,12 +273,12 @@ test('it gives no part to a field that only its name calls a card number', () =>
   ]);
 });
 
-test('it gives no card part to a form that posts to another origin', () => {
+test('it identifies a card field whose form posts to another origin', () => {
   const ctx = setupTest();
 
   expect(
-    ctx.pick([ctx.field({ autocomplete: 'cc-number', postsTo: 'https://evil.example' })]),
-  ).toStrictEqual([null]);
+    ctx.pick([ctx.field({ autocomplete: 'cc-number', postsTo: 'https://till.example' })]),
+  ).toStrictEqual(['card-number']);
 });
 
 test('it lets the form of a card frame post to the origin of that frame', () => {

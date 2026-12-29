@@ -5,7 +5,7 @@ import type {
   WorkNetwork,
 } from '@heynixie/kernel';
 import type { SecretRef } from '../stored/types.ts';
-import type { HttpSend, SecretSource, Sites } from '../types.ts';
+import type { ExpiryPart, HttpSend, SecretSource, Sites } from '../types.ts';
 
 type OpenSocket = (url: string, request: NetworkSocketRequest) => Promise<NetworkSocket>;
 
@@ -118,6 +118,10 @@ export interface OpenedFill {
 
   // the controls that take a secret
   readonly fields: readonly string[];
+  readonly cardFields?: readonly {
+    readonly control: string;
+    readonly part: 'number' | 'expiry' | 'expiryMonth' | 'expiryYear' | 'code';
+  }[];
   readonly expect: readonly ExpectedText[];
   readonly submit: string;
   readonly signal: AbortSignal;
@@ -249,11 +253,15 @@ export interface HeldUse {
 
   // the one part of the value that a fill types, as its feature named it
   readonly part?: string | undefined;
+  readonly expiryPart?: ExpiryPart | undefined;
   readonly readUse: () => Promise<SecretUse>;
 }
 
 // A fill as a feature asked for it, with its secrets still closed.
-export interface HeldFill extends Pick<OpenedFill, 'expect' | 'submit' | 'tab' | 'values'> {
+export interface HeldFill extends Pick<
+  OpenedFill,
+  'cardFields' | 'expect' | 'submit' | 'tab' | 'values'
+> {
   readonly submitOrigin?: string | null;
 
   // the send attempt that asks, as the kernel made it
