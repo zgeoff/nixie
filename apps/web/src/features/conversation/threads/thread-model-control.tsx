@@ -13,6 +13,7 @@ import type { Participant } from './types.ts';
 
 interface ThreadModelControlProps {
   readonly participant: Participant;
+  readonly name?: string | undefined;
 }
 
 export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
@@ -46,7 +47,9 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
 
   return (
     <details>
-      <summary className={pageStyles.link}>Change model</summary>
+      <summary className={pageStyles.link}>
+        {props.name === undefined ? 'Change model' : `Change model for ${props.name}`}
+      </summary>
       <form
         className={pageStyles.form}
         onSubmit={(event) => {

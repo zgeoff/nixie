@@ -383,6 +383,11 @@ test.each([
   ],
   ['agent.interrupt', { turnID: 't-1' }, { kind: 'interrupt', turnID: 't-1' }],
   [
+    'agent.interrupt',
+    { turnID: 't-1', post: { type: 'workshop.post', id: 'p-1' } },
+    { kind: 'interrupt', turnID: 't-1', post: { type: 'workshop.post', id: 'p-1' } },
+  ],
+  [
     'agent.news',
     { turnID: 't-1', version: '2.0.0', personaFingerprint: 'p-1', zone: 'Asia/Tokyo' },
     {

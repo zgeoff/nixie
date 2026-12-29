@@ -259,6 +259,401 @@ test('it reads an event on a call with its words fenced, because somebody else m
   );
 });
 
+test('it gives identical calendar reads separate approval cards whether agents work alone or together', async () => {
+  const ctx = await startGoogleTestNixie();
+  const connected = await ctx.connect();
+
+  ctx.google.calendar.seed('wren@example.org', {
+    id: 'museum-roof',
+    summary: 'Museum roof inspection',
+    start: '2027-03-02T10:00:00Z',
+    end: '2027-03-02T11:00:00Z',
+  });
+
+  const readCards = async () => {
+    const read = await ctx.nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(read.kind === 'done', () => JSON.stringify(read));
+
+    return read.value;
+  };
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const solo = await ctx.readOrdinaryThread(threadID);
+
+  const [source] = solo.thread.participants;
+
+  invariant(source);
+
+  const added = await ctx.actWithTap('agents.create', {
+    name: 'Lark',
+    instructions: 'Keep exhibit notes in alphabetical order.',
+    tools: ['calendar_list_events'],
+  });
+
+  invariant(added.kind === 'done', () => JSON.stringify(added));
+
+  const ask = await ctx.nixie.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Review calendar reads',
+      ruling: 'ask',
+      effects: ['google.calendar-list-events'],
+    },
+  });
+
+  expect(ask.kind).toBe('done');
+
+  const calendarInput = {
+    accountID: connected.accountID,
+    from: '2027-03-02T00:00:00Z',
+    to: '2027-03-03T00:00:00Z',
+  };
+
+  const readCalendar = { toolUses: [{ name: 'calendar_list_events', input: calendarInput }] };
+  const endSilently = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
+  const silentTurn = { outcome: 'finished', hasReply: false } as const;
+
+  ctx.script(readCalendar, endSilently);
+
+  await ctx.postToThread(threadID, 'Check the museum bookings.');
+
+  const card = await waitFor(async () => {
+    const cards = await readCards();
+
+    expect(cards).toHaveLength(1);
+
+    return cards[0];
+  });
+
+  invariant(card?.description.kind === 'drawn');
+
+  await waitFor(async () => {
+    const turns = await ctx.readOrdinaryTurns(source.inboxID);
+
+    expect(turns).toStrictEqual([silentTurn]);
+  });
+
+  ctx.script(endSilently);
+
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    agentID: source.agentID,
+    message: 'Keep a shared record of museum visits here.',
+  });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  const boardID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const boardBeforeJoin = await ctx.readOrdinaryThread(boardID);
+
+  const [first] = boardBeforeJoin.thread.participants;
+
+  invariant(first);
+
+  await waitFor(
+    async () => {
+      const turns = await ctx.readOrdinaryTurns(first.inboxID);
+
+      expect(turns).toStrictEqual([silentTurn]);
+    },
+    { label: 'board opening' },
+  );
+
+  const joined = await ctx.actWithTap('conversation.add-agent', {
+    threadID: boardID,
+    agentID: field.id('agents.agent').parse(added.value.agentID),
+  });
+
+  invariant(joined.kind === 'done', () => JSON.stringify(joined));
+
+  const board = await ctx.readOrdinaryThread(boardID);
+
+  const second = board.thread.participants.find(
+    (member) => member.membershipID === joined.value.membershipID,
+  );
+
+  invariant(second);
+
+  const beforeSharedPost = ctx.requests.length;
+  const gate = Promise.withResolvers<void>();
+  const heldRead = { ...readCalendar, gate: gate.promise };
+
+  ctx.script(heldRead, heldRead, endSilently, endSilently);
+
+  const boardQuestion = 'Check the museum bookings together.';
+
+  await ctx.postToThread(boardID, boardQuestion);
+
+  await waitFor(
+    () => {
+      expect(ctx.requests).toHaveLength(beforeSharedPost + 2);
+    },
+    { label: 'overlapping board requests' },
+  );
+
+  const overlappingRequests = ctx.requests.slice(beforeSharedPost);
+
+  expect(overlappingRequests.map((request) => JSON.stringify(request.messages))).toStrictEqual([
+    expect.stringContaining(boardQuestion),
+    expect.stringContaining(boardQuestion),
+  ]);
+
+  expect(new Set(overlappingRequests.map((request) => request.cacheKey)).size).toBe(2);
+
+  expect(
+    overlappingRequests.filter((request) =>
+      request.system.includes('Keep exhibit notes in alphabetical order.'),
+    ),
+  ).toHaveLength(1);
+
+  const cardsDuringDrafts = await readCards();
+
+  expect(cardsDuringDrafts.map((item) => item.id)).toStrictEqual([card.id]);
+
+  gate.resolve();
+
+  const sharedCards = await waitFor(
+    async () => {
+      const firstTurns = await ctx.readOrdinaryTurns(first.inboxID);
+      const secondTurns = await ctx.readOrdinaryTurns(second.inboxID);
+
+      expect(firstTurns).toStrictEqual([silentTurn, silentTurn]);
+      expect(secondTurns).toStrictEqual([silentTurn]);
+
+      const cards = await readCards();
+
+      expect(cards).toHaveLength(3);
+
+      return cards.filter((item) => item.id !== card.id);
+    },
+    { label: 'both calendar cards and silent endings' },
+  );
+
+  const countCalendarReads = () =>
+    ctx.google.requests.filter(
+      (request) => request.address.endsWith('/events') && request.query.has('timeMin'),
+    ).length;
+
+  expect(new Set(sharedCards.map((item) => item.actionID)).size).toBe(2);
+  expect(countCalendarReads()).toBe(0);
+
+  ctx.script({ text: 'Bring a pencil and a small sketchbook.' });
+
+  await ctx.postToThread(threadID, 'What should I bring to sketch the exhibits?');
+
+  await waitFor(async () => {
+    const turns = await ctx.readOrdinaryTurns(source.inboxID);
+
+    expect(turns).toStrictEqual([silentTurn, { outcome: 'finished', hasReply: true }]);
+  });
+
+  const waiting = await readCards();
+
+  await ctx.restart();
+
+  const afterRestart = await readCards();
+
+  const waitingIDs = waiting.map((item) => item.id).toSorted();
+
+  expect(afterRestart.map((item) => item.id).toSorted()).toStrictEqual(waitingIDs);
+
+  const beforeApproval = ctx.requests.length;
+
+  ctx.script(endSilently);
+
+  const approved = await ctx.nixie.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  expect(approved.kind).toBe('done');
+
+  await waitFor(() => {
+    expect(countCalendarReads()).toBe(1);
+  });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(beforeApproval + 1);
+  });
+
+  await waitFor(async () => {
+    const turns = await ctx.readOrdinaryTurns(source.inboxID);
+
+    expect(turns).toStrictEqual([silentTurn, { outcome: 'finished', hasReply: true }, silentTurn]);
+  });
+
+  const afterApproval = await readCards();
+
+  expect({
+    cards: afterApproval.map((item) => item.id).toSorted(),
+    result: JSON.stringify(ctx.requests.at(-1)?.messages.at(-1)),
+  }).toStrictEqual({
+    cards: sharedCards.map((item) => item.id).toSorted(),
+    result: expect.stringContaining('Museum roof inspection'),
+  });
+});
+
+test('it delivers one ordinary cross-thread message to both inboxes and keeps both silent turns out of history', async () => {
+  const ctx = await startGoogleTestNixie(true);
+
+  const allowed = await ctx.actWithTap('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Allow posting to threads',
+      ruling: 'allow',
+      effects: ['conversation.post-thread'],
+    },
+  });
+
+  invariant(allowed.kind === 'done', () => JSON.stringify(allowed));
+
+  const sourceID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const source = await ctx.readOrdinaryThread(sourceID);
+
+  const [sender] = source.thread.participants;
+
+  invariant(sender);
+
+  const created = await ctx.actWithTap('agents.create', {
+    name: 'Lark',
+  });
+
+  invariant(created.kind === 'done', () => JSON.stringify(created));
+
+  const boardOpening = 'Keep a shared record of museum visits here.';
+  const sendRequest = 'Post the inspection time in the museum thread.';
+  const sentText = 'The museum roof inspection starts at ten.';
+  const endSilently = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
+  const silentTurn = { outcome: 'finished', hasReply: false } as const;
+
+  ctx.script(endSilently);
+
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    message: boardOpening,
+    agentID: sender.agentID,
+  });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  const boardID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const initial = await ctx.readOrdinaryThread(boardID);
+
+  const [first] = initial.thread.participants;
+
+  invariant(first);
+
+  await waitFor(
+    async () => {
+      const turns = await ctx.readOrdinaryTurns(first.inboxID);
+
+      expect(turns).toStrictEqual([silentTurn]);
+    },
+    { label: 'the board opening ends silently' },
+  );
+
+  const joined = await ctx.actWithTap('conversation.add-agent', {
+    threadID: boardID,
+    agentID: field.id('agents.agent').parse(created.value.agentID),
+  });
+
+  invariant(joined.kind === 'done', () => JSON.stringify(joined));
+
+  const joinedBoard = await ctx.readOrdinaryThread(boardID);
+
+  const second = joinedBoard.thread.participants.find(
+    (participant) => participant.membershipID === joined.value.membershipID,
+  );
+
+  invariant(second);
+
+  ctx.script(
+    { toolUses: [{ name: 'threads_send', input: { threadID: boardID, message: sentText } }] },
+    endSilently,
+    endSilently,
+    endSilently,
+  );
+
+  await ctx.postToThread(sourceID, sendRequest);
+
+  await waitFor(
+    () => {
+      expect(ctx.requests).toHaveLength(5);
+    },
+    { label: 'the sender and both recipients get requests' },
+  );
+
+  await waitFor(
+    async () => {
+      const senderTurns = await ctx.readOrdinaryTurns(sender.inboxID);
+      const firstTurns = await ctx.readOrdinaryTurns(first.inboxID);
+      const secondTurns = await ctx.readOrdinaryTurns(second.inboxID);
+
+      expect(senderTurns).toStrictEqual([silentTurn]);
+      expect(firstTurns).toStrictEqual([silentTurn, silentTurn]);
+      expect(secondTurns).toStrictEqual([silentTurn]);
+    },
+    { label: 'all participants ended silently' },
+  );
+
+  await ctx.restart();
+
+  const sourceHistory = await ctx.readOrdinaryThread(sourceID);
+  const boardHistory = await ctx.readOrdinaryThread(boardID);
+
+  expect(sourceHistory.messages.map((message) => message.text)).toStrictEqual([sendRequest]);
+
+  expect(boardHistory.messages.map((message) => message.text)).toStrictEqual([
+    boardOpening,
+    sentText,
+  ]);
+
+  const posted = boardHistory.messages.at(-1);
+
+  expect(posted).toStrictEqual({
+    atMs: expect.any(Number),
+    author: { kind: 'agent', agentID: sender.agentID },
+    messageID: expect.any(String),
+    originThreadID: sourceID,
+    recipientMembershipIDs: expect.toIncludeSameMembers([first.membershipID, second.membershipID]),
+    replyTo: null,
+    scheduleID: null,
+    sourceMessageID: null,
+    text: sentText,
+    turnID: null,
+  });
+
+  expect(ctx.requests).toHaveLength(5);
+
+  const [sourceBodies, firstBodies, secondBodies] = await Promise.all([
+    ctx.readSavedRequests(sender.inboxID),
+    ctx.readSavedRequests(first.inboxID),
+    ctx.readSavedRequests(second.inboxID),
+  ]);
+
+  expect([sourceBodies, firstBodies, secondBodies].map((bodies) => bodies.length)).toStrictEqual([
+    2, 2, 1,
+  ]);
+
+  expect([...sourceBodies, ...firstBodies, ...secondBodies].toSorted()).toStrictEqual(
+    ctx.requests.map((request) => JSON.stringify(request)).toSorted(),
+  );
+
+  expect(firstBodies.at(-1)).toInclude(sentText);
+  expect(secondBodies.at(-1)).toInclude(sentText);
+
+  const sendResult = /"role":"result","toolUseID":"[^"]+","name":"threads_send"/u;
+
+  expect(sourceBodies.at(-1)).toMatch(sendResult);
+  expect(firstBodies.at(-1)).not.toMatch(sendResult);
+  expect(secondBodies.at(-1)).not.toMatch(sendResult);
+  expect(secondBodies.at(-1)).not.toInclude(boardOpening);
+});
+
 test('it previews a limited agent and gives its model protected previews and inspections', async () => {
   const ctx = await startGoogleTestNixie(true);
 
@@ -404,6 +799,52 @@ test('it previews a limited agent and gives its model protected previews and ins
   invariant(copies.kind === 'done');
 
   expect(copies.value).toHaveLength(2);
+
+  const home = await ctx.readOrdinaryThread(
+    field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  );
+
+  const [original] = home.thread.participants;
+
+  invariant(original !== undefined);
+
+  const joined = await ctx.actWithTap('conversation.add-agent', {
+    threadID,
+    agentID: field.id('agents.agent').parse(original.agentID),
+  });
+
+  const edited = await ctx.actWithTap('agents.edit', {
+    agentID: created.value.agentID,
+    name: 'Alder',
+  });
+
+  const removed = await ctx.actWithTap('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(member.membershipID),
+  });
+
+  invariant(joined.kind === 'done', () => JSON.stringify(joined));
+  invariant(edited.kind === 'done', () => JSON.stringify(edited));
+  invariant(removed.kind === 'done', () => JSON.stringify(removed));
+
+  const past = await ctx.readOrdinaryThread(threadID);
+  const departedReply = await you.act('models.inspect-reply', { messageID });
+
+  expect(past.departedParticipants?.map((participant) => participant.inboxID)).toStrictEqual([
+    member.inboxID,
+  ]);
+
+  expect(
+    past.messages.find((message) => message.messageID === messageID)?.replyAuthor,
+  ).toStrictEqual({
+    name: 'Juniper',
+    model: inspected.value.requests[0]?.model ?? '',
+  });
+
+  expect(departedReply).toMatchObject({
+    kind: 'done',
+    value: { agent: 'Juniper', body: JSON.stringify(firstRequest), source: 'copy' },
+  });
 });
 
 test.each(['copy', 'reconstructed'] as const)(
@@ -673,11 +1114,16 @@ test('it opens the originating request behind a cross-thread post after restarti
 
   invariant(rule.kind === 'done', () => JSON.stringify(rule));
 
+  const toolName = 'threads_send';
+
+  const hasSendResult = (request: ModelRequest) =>
+    request.messages.some((message) => message.role === 'result' && message.name === toolName);
+
   ctx.script(
     {
       toolUses: [
         {
-          name: 'threads_send',
+          name: toolName,
           input: {
             threadID: destinationID,
             message: 'The courier left the parcel beside the steps.',
@@ -685,8 +1131,8 @@ test('it opens the originating request behind a cross-thread post after restarti
         },
       ],
     },
-    { text: 'I sent the parcel note.' },
-    { text: 'I have the parcel note.' },
+    { text: 'I sent the parcel note.', when: hasSendResult },
+    { text: 'I have the parcel note.', when: (request) => !hasSendResult(request) },
   );
 
   const source = await you.act('conversation.create-thread', {
@@ -696,14 +1142,12 @@ test('it opens the originating request behind a cross-thread post after restarti
   invariant(source.kind === 'done');
 
   await waitFor(() => {
-    expect(ctx.requests.length).toBeGreaterThanOrEqual(2);
+    const toolResult = ctx.requests
+      .find(hasSendResult)
+      ?.messages.find((message) => message.role === 'result' && message.name === toolName);
+
+    expect(toolResult).toMatchObject({ isError: false });
   });
-
-  const toolResult = ctx.requests
-    .flatMap((entry) => entry.messages)
-    .find((message) => message.role === 'result' && message.name === 'threads_send');
-
-  expect(toolResult).toMatchObject({ isError: false });
 
   const posted = await waitFor(async () => {
     const result = await you.act('conversation.read-thread', { threadID: destinationID });

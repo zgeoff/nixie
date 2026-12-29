@@ -54,6 +54,7 @@ export function buildModelRequest(
   plan: RequestPlan,
 ): ModelRequest {
   const records = dropOmittedTurns(allRecords);
+  const system = plan.system;
   const findInput = makeToolUseInputFinder(records, payloads);
   const cacheKey = pickCacheKey(records, plan.threadID);
 
@@ -66,7 +67,7 @@ export function buildModelRequest(
   if (opening?.kind === 'renewed') {
     return {
       cacheKey,
-      system: plan.system,
+      system,
       tools: plan.tools,
       messages: buildRenewedMessages(records, payloads, openingIndex, plan),
     };
@@ -78,7 +79,7 @@ export function buildModelRequest(
   if (compacted === undefined || compacted.kind !== 'compacted') {
     return {
       cacheKey,
-      system: plan.system,
+      system,
       tools: plan.tools,
       messages: [
         ...buildLead(records, records, payloads),
@@ -98,7 +99,7 @@ export function buildModelRequest(
     ...collectMessages(sent, payloads, findInput, plan),
   ];
 
-  return { cacheKey, system: plan.system, tools: plan.tools, messages };
+  return { cacheKey, system, tools: plan.tools, messages };
 }
 
 // Finds the input of an answer's tool use, by the answer's event and the tool use's ID.

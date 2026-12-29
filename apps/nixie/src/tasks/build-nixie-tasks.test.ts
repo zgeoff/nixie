@@ -802,6 +802,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     'proposals_list',
     'rules_list_all',
     'spending_read',
+    'threads_add_agent',
+    'threads_remove_agent',
   ];
 
   expect(started.tools).toIncludeAllMembers(shared);

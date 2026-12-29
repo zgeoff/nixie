@@ -1336,6 +1336,56 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Adds an agent to a thread and optionally shares earlier messages.
+    // effects: conversation.add-agent
+    readonly 'conversation.add-agent': {
+      readonly input: {
+        // field: id of agents.agent
+        readonly agentID: string;
+
+        // field: id of conversation.thread
+        readonly threadID: string;
+        readonly share?: readonly string[];
+      };
+      readonly output: {
+        readonly threadID: string;
+        readonly agentID: string;
+        readonly membershipID: string;
+        readonly membershipVersion: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'unknown-author';
+          }
+        | {
+            readonly kind: 'unknown-thread';
+          }
+        | {
+            readonly kind: 'unknown-agent';
+          }
+        | {
+            readonly kind: 'already-participating';
+          }
+        | {
+            readonly kind: 'unknown-share';
+            readonly messageID: string;
+          }
+        | {
+            readonly kind: 'stale-membership';
+          }
+        | {
+            readonly kind: 'last-participant';
+          }
+        | {
+            readonly kind: 'no-file';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'too-many-files';
+            readonly fileID: string;
+          };
+    };
+
     // Cancels future openings and returns the schedule ID. Use this when you need the schedule to stop opening fresh threads. Threads it already opened keep going.
     // effects: conversation.cancel-schedule
     readonly 'conversation.cancel-schedule': {
@@ -1780,6 +1830,55 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Shows what a participant has pending before you remove them from a thread.
+    // effects: conversation.read-removal-preview
+    readonly 'conversation.read-removal-preview': {
+      readonly input: {
+        // field: id of conversation.membership
+        readonly membershipID: string;
+
+        // field: id of conversation.thread
+        readonly threadID: string;
+      };
+      readonly output: {
+        readonly threadID: string;
+        readonly agentID: string;
+        readonly membershipID: string;
+        readonly pendingActions: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'unknown-author';
+          }
+        | {
+            readonly kind: 'unknown-thread';
+          }
+        | {
+            readonly kind: 'unknown-agent';
+          }
+        | {
+            readonly kind: 'already-participating';
+          }
+        | {
+            readonly kind: 'unknown-share';
+            readonly messageID: string;
+          }
+        | {
+            readonly kind: 'stale-membership';
+          }
+        | {
+            readonly kind: 'last-participant';
+          }
+        | {
+            readonly kind: 'no-file';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'too-many-files';
+            readonly fileID: string;
+          };
+    };
+
     // Reads the latest messages or the page before a message, oldest first.
     // effects: conversation.read-thread
     readonly 'conversation.read-thread': {
@@ -1843,6 +1942,13 @@ declare module '@heynixie/contract' {
           } | null;
         }[];
         readonly next: string | null;
+        readonly departedParticipants?: readonly {
+          readonly membershipID: string;
+          readonly threadID: string;
+          readonly inboxID: string;
+          readonly agentID: string;
+          readonly model: string | null;
+        }[];
       };
       readonly refusal: {
         readonly kind: 'unknown-thread';
@@ -1858,6 +1964,55 @@ declare module '@heynixie/contract' {
         readonly isDamaged: boolean;
       };
       readonly refusal: never;
+    };
+
+    // Removes an agent from a thread and stops its work there.
+    // effects: conversation.remove-agent
+    readonly 'conversation.remove-agent': {
+      readonly input: {
+        // field: id of conversation.membership
+        readonly membershipID: string;
+
+        // field: id of conversation.thread
+        readonly threadID: string;
+      };
+      readonly output: {
+        readonly threadID: string;
+        readonly membershipID: string;
+        readonly membershipVersion: number;
+        readonly joined: false;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'unknown-author';
+          }
+        | {
+            readonly kind: 'unknown-thread';
+          }
+        | {
+            readonly kind: 'unknown-agent';
+          }
+        | {
+            readonly kind: 'already-participating';
+          }
+        | {
+            readonly kind: 'unknown-share';
+            readonly messageID: string;
+          }
+        | {
+            readonly kind: 'stale-membership';
+          }
+        | {
+            readonly kind: 'last-participant';
+          }
+        | {
+            readonly kind: 'no-file';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'too-many-files';
+            readonly fileID: string;
+          };
     };
 
     // Tries again after a turn of the conversation failed, or while it waits to try again.

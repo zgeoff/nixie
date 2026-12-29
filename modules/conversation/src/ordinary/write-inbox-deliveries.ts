@@ -27,16 +27,18 @@ export async function writeInboxDeliveries(
 
   const from = post.action === null ? nativeSource : { from: { action: post.action } };
 
+  const wakeChain = post.resetsWakeCount
+    ? ({ kind: 'reset' } as const)
+    : ({
+        kind: 'peer',
+        ...(post.sourceInboxID === null ? {} : { from: post.sourceInboxID }),
+      } as const);
+
   const delivery = {
     key: message.messageID,
-    reference: { type: 'conversation.message', id: message.messageID } as const,
-    wake: true,
-    wakeChain: post.resetsWakeCount
-      ? ({ kind: 'reset' } as const)
-      : ({
-          kind: 'peer',
-          ...(post.sourceInboxID === null ? {} : { from: post.sourceInboxID }),
-        } as const),
+    reference: post.reference ?? ({ type: 'conversation.message', id: message.messageID } as const),
+    wake: post.wake !== false,
+    ...(post.wake === false ? {} : { wakeChain }),
     ...from,
     ...(post.dueAtMs === undefined ? {} : { dueAtMs: post.dueAtMs }),
   };

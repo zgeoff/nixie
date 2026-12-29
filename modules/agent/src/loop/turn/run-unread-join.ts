@@ -62,6 +62,24 @@ export async function runUnreadJoin(run: StepRun, open: OpenTurn): Promise<Joine
       return { kind: 'joined' };
     }
 
+    const opening = turn.find((record) => record.kind === 'input');
+
+    const audience = await run.thread.readAudience?.(tx.wired);
+
+    if (
+      audience !== undefined &&
+      audience !== null &&
+      (opening?.kind !== 'input' ||
+        opening.membershipVersion !== audience.membershipVersion ||
+        opening.audienceMembershipIDs === undefined ||
+        audience.membershipIDs.length !== opening.audienceMembershipIDs.length ||
+        !audience.membershipIDs.every(
+          (membershipID) => opening.audienceMembershipIDs?.includes(membershipID) === true,
+        ))
+    ) {
+      return { kind: 'full', askedBy: null };
+    }
+
     const batch = pickBatch(unread, room.count, files.fittingIDs);
     const messages = batch.messages;
     const hasWords = messages.some((message) => message.text !== null);

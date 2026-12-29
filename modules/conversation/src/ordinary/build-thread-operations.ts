@@ -9,6 +9,7 @@ import { pickPostWords } from './pick-post-words.ts';
 import { readAuthor } from './read-author.ts';
 import type { HistoryQuery } from './read-history.ts';
 import { HISTORY_LIMIT } from './read-history.ts';
+import { readParticipants } from './read-participants.ts';
 import { readReceipt } from './read-receipt.ts';
 import { readThreadList } from './read-thread-list.ts';
 import { readThreadSummary } from './read-thread-summary.ts';
@@ -101,6 +102,10 @@ const historyOutput = z.object({
   thread: schemas.summarySchema,
   messages: z.array(schemas.historyMessage),
   next: z.string().nullable(),
+});
+
+const clientHistoryOutput = historyOutput.extend({
+  departedParticipants: z.array(schemas.participantSchema).optional(),
 });
 
 const unknownThread = z.object({ kind: z.literal('unknown-thread') });
@@ -258,7 +263,7 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
     'conversation.read-thread': kit.operation({
       description: 'Reads the latest messages or the page before a message, oldest first.',
       input: clientRead,
-      output: historyOutput,
+      output: clientHistoryOutput,
       refusal: unknownThread,
       impact: readImpact,
       describe: () => ({ sentence: 'Read a thread', fields: [] }),
@@ -296,10 +301,13 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
 
         const shown = page.slice(-HISTORY_LIMIT);
 
+        const departedParticipants = await readParticipants(tx, input.threadID, 'departed');
+
         return done({
           thread,
           messages: shown.map((message) => showHistoryMessage(message, deps.options.scrubText)),
           next: page.length > HISTORY_LIMIT ? (shown[0]?.messageID ?? null) : null,
+          ...(departedParticipants.length === 0 ? {} : { departedParticipants }),
         });
       },
     }),

@@ -80,7 +80,10 @@ function readInboxPost(
   query: InboxReference,
   read: Parameters<typeof createInboxMessageTypes>[0],
 ) {
-  if (query.reference.type !== 'conversation.message') {
+  if (
+    query.reference.type !== 'conversation.message' &&
+    query.reference.type !== 'threads.message'
+  ) {
     return Promise.resolve(null);
   }
 

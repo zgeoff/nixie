@@ -34,7 +34,15 @@ export function buildInspectReply(inspection: ModelInspection, copies: CopyPorts
         reply.reference,
       );
 
-      return selected === null ? null : { ...selected, inboxID: reply.inboxID };
+      return selected === null
+        ? null
+        : {
+            ...selected,
+            inboxID: reply.inboxID,
+            ...(reply.replyAuthorName === undefined
+              ? {}
+              : { replyAuthorName: reply.replyAuthorName }),
+          };
     },
   };
 

@@ -207,7 +207,7 @@ async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): P
   const from = request.delivery.from;
   const wakeChain = request.delivery.wakeChain;
 
-  if (wakeChain?.kind === 'reset') {
+  if (wakeChain?.kind === 'reset' || request.delivery.wake === false) {
     return { wakesInRow: 0, wokenBy: null, from: null };
   }
 

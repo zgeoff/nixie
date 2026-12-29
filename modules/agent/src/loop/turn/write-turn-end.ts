@@ -24,6 +24,13 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
   const isSilent = end.outcome === 'finished' && end.silent === true;
   const failure = end.outcome === 'failed' ? await readFailure(run, turnID, end.reason) : null;
 
+  const interrupt = run.records.findLast(
+    (record) => record.kind === 'interrupt' && record.turnID === turnID,
+  );
+
+  const post =
+    end.outcome === 'interrupted' && interrupt?.kind === 'interrupt' ? interrupt.post : undefined;
+
   await run.ctx.write(async (tx) => {
     await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
       clear: {
@@ -40,6 +47,7 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
       turnID,
       outcome: end.outcome,
       ...(failure === null ? {} : { failure }),
+      ...(post === undefined ? {} : { interruptedBy: post }),
       ...pickOpenedScope(run.records, turnID),
     });
   });

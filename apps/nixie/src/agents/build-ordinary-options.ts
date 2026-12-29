@@ -14,6 +14,7 @@ interface OrdinaryWiring {
   readonly models: ReturnType<typeof createModels<ProviderProfile>>;
   readonly files: FilesService;
   readonly scrubText: OrdinaryOptions['scrubText'];
+  readonly stopMembershipTriggers: NonNullable<OrdinaryOptions['stopMembershipTriggers']>;
   readonly slots?: number;
 }
 
@@ -91,7 +92,8 @@ export function buildOrdinaryOptions(wiring: OrdinaryWiring): OrdinaryOptions {
       });
     },
     scrubText: wiring.scrubText,
-    ...(wiring.slots === undefined ? {} : { slots: wiring.slots }),
+    stopMembershipTriggers: wiring.stopMembershipTriggers,
+    slots: Math.max(2, wiring.slots ?? 2),
     userSlots: 1,
   };
 }

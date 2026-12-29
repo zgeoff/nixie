@@ -16,7 +16,7 @@ import { useThreadDraft } from './use-thread-draft.ts';
 export function NewThreadPage(): ReactNode {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const agents = useThreadAgents();
+  const agents = useThreadAgents().agents ?? [];
   const unsent = useUnsentMessages();
   const draft = useThreadDraft('new-thread');
   const [agentID, setAgentID] = useState('');

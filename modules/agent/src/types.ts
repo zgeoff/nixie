@@ -99,6 +99,7 @@ export interface TurnFailure {
 export interface TurnEnded {
   readonly turnID: string;
   readonly outcome: TurnOutcome;
+  readonly interruptedBy?: SubjectRef;
 
   // The scope the turn opened under, which can differ from the listed thread's once the turn
   // ends because the thread moved on, such as to a task's next run.

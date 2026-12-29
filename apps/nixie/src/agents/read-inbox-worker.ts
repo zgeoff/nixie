@@ -45,14 +45,14 @@ export async function readInboxWorker(
     return worker.kind === 'active' ? { ...worker, membership } : worker;
   }
 
-  if (cause.some((subject) => subject.type === 'conversation.membership')) {
-    return { kind: 'held', reason: 'missing-identity' };
-  }
-
   const historical = await agents.readParticipation?.(wired, askingInbox, 'historical');
 
   if (historical !== undefined && historical !== null) {
     return { kind: 'stopped' };
+  }
+
+  if (cause.some((subject) => subject.type === 'conversation.membership')) {
+    return { kind: 'held', reason: 'missing-identity' };
   }
 
   const bound = cause.filter((subject) => subject.type === AGENT_SUBJECT_TYPE);

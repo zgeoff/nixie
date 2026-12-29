@@ -899,6 +899,44 @@ test('it brings a late result to the thread that started one that has ended', as
   ]);
 });
 
+test('it leaves a withdrawn approval on its action when the inbox cause stops', async () => {
+  const ctx = await setupTest();
+
+  const membership = { type: 'desk.session', id: 'terrace-entry' } as const;
+
+  ctx.askAbout('yard.plant');
+
+  ctx.script.model = buildScript({
+    'heard: plant mint': {
+      text: '',
+      calls: [{ id: 'plant-mint', operation: 'yard.plant', input: { seed: 'mint' } }],
+    },
+  });
+
+  await ctx.inDesk((tx) =>
+    ctx.parts().desk.work.open(tx.wired, { id: 'terrace', cause: [membership] }),
+  );
+
+  await ctx.tell('terrace', 'plant mint');
+  await ctx.runDesk();
+
+  const before = await ctx.readMessageRows('terrace');
+
+  await ctx.inDesk((tx) => tx.stopCause(membership));
+  await ctx.runDue();
+  await ctx.runDesk();
+
+  expect({
+    rows: await ctx.readMessageRows('terrace'),
+    inbox: await ctx.readThread('terrace'),
+    planted: ctx.outside.plants,
+  }).toStrictEqual({
+    rows: before,
+    inbox: { kind: 'desk', state: 'open', startedBy: null },
+    planted: [],
+  });
+});
+
 test('it tells a step of a slow answer once, before its next model request', async () => {
   const ctx = await setupTest();
 

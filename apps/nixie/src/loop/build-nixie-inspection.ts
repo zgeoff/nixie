@@ -224,8 +224,16 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
       );
 
       const found = matches.filter((match) => match !== null);
+      const selected = found.length === 1 ? found[0] : undefined;
+      const replyAuthorName = message.replyAuthor?.name;
 
-      return found.length === 1 ? (found[0] ?? null) : null;
+      if (selected === undefined) {
+        return null;
+      }
+
+      return replyAuthorName === null || replyAuthorName === undefined
+        ? selected
+        : { ...selected, replyAuthorName };
     },
     readTurnAgent: async (wired, caller, origin, selection) => {
       const turn = await readTurn(wired, caller, origin.inboxID, selection.kind);

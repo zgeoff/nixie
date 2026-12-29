@@ -30,6 +30,12 @@ interface PromptBinding {
   readonly inboxID?: string;
 }
 
+interface PromptContext {
+  readonly tools: readonly ToolSpec[];
+  readonly capability: ToolStep['capability'];
+  readonly audienceAgentIDs?: readonly string[] | undefined;
+}
+
 export function buildNixiePromptPorts(options: PromptPortsOptions) {
   const attached = Promise.withResolvers<MakePreviewCapability | null>();
   const registry = options.readRegistry;
@@ -72,26 +78,28 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
   const readFacts = async (
     wired: WiredRead,
     binding: PromptBinding,
-    tools: readonly ToolSpec[],
-    capability: ToolStep['capability'],
+    context: PromptContext,
   ): Promise<ThreadPromptFacts> => {
     const profile = binding.profile;
     const thread = binding.thread;
+    const captured = context.audienceAgentIDs;
 
-    const readParticipants =
-      thread === null ? undefined : await ordinary()?.readParticipants(wired, thread.threadID);
+    const current =
+      captured === undefined && thread !== null
+        ? await ordinary()?.readParticipants(wired, thread.threadID)
+        : undefined;
 
-    const participants = readParticipants ?? [];
+    const participants = captured ?? current?.map((member) => member.agentID) ?? [];
 
     const peers = await Promise.all(
       participants
-        .filter((peer) => peer.agentID !== profile.agentID)
-        .map((peer) => readProfile(wired, null, peer.agentID)),
+        .filter((agentID) => agentID !== profile.agentID)
+        .map((agentID) => registry().readAgent(wired, agentID)),
     );
 
-    const names = new Set(tools.map((tool) => tool.name));
+    const names = new Set(context.tools.map((tool) => tool.name));
 
-    const offered = await capability.listOffered(wired);
+    const offered = await context.capability.listOffered(wired);
 
     const inboxID = thread?.inboxID ?? binding.inboxID;
     const explainsIdle = options.hasIdleWake && inboxID === CONVERSATION_THREAD_ID;
@@ -104,7 +112,11 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
           ? null
           : {
               id: thread.threadID,
-              otherAgents: peers.flatMap((peer) => (peer === null ? [] : [peer.name])),
+              otherAgents: peers.flatMap((peer) =>
+                peer.kind === 'missing'
+                  ? []
+                  : [peer.kind === 'active' ? peer.profile.name : peer.identity.actor.label],
+              ),
             },
       memory: pickMemory(names.has('memory_recall'), names.has('memory_remember')),
       canSend: names.has('threads_send'),
@@ -112,7 +124,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
       hasReminders: names.has('reminders_set'),
       ...(explainsIdle ? { idleWakeGuidance: IDLE_WAKE_SENTENCE } : {}),
       features: collectFeatureNames(offered.map((listing) => listing.operation)),
-      tools: tools.map((tool) => ({ name: tool.name, description: tool.description })),
+      tools: context.tools.map((tool) => ({ name: tool.name, description: tool.description })),
     };
   };
 
@@ -245,7 +257,11 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
       const list = await tools.readTools({ wired, canLoad: false, carried: [] });
 
-      return readFacts(wired, { profile: buildProfile(agent), thread }, list.loaded, capability);
+      return readFacts(
+        wired,
+        { profile: buildProfile(agent), thread },
+        { tools: list.loaded, capability },
+      );
     },
   };
 
@@ -276,12 +292,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
       return { profile: buildProfile(agent), memory };
     },
-    readTurnFacts: async (
-      wired: WiredRead,
-      inboxID: string,
-      tools: readonly ToolSpec[],
-      capability: ToolStep['capability'],
-    ) => {
+    readTurnFacts: async (wired: WiredRead, inboxID: string, context: PromptContext) => {
       const member = await ordinary()?.readParticipation(wired, inboxID);
 
       const thread = member ?? null;
@@ -291,11 +302,11 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
       const profile = registered?.kind === 'active' ? buildProfile(registered) : null;
 
       if (profile !== null) {
-        return readFacts(wired, { profile, thread }, tools, capability);
+        return readFacts(wired, { profile, thread }, context);
       }
 
       return inboxID === CONVERSATION_THREAD_ID && thread === null
-        ? readFacts(wired, { profile: legacy, thread: null, inboxID }, tools, capability)
+        ? readFacts(wired, { profile: legacy, thread: null, inboxID }, context)
         : null;
     },
   };

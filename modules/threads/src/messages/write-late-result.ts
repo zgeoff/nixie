@@ -1,6 +1,7 @@
 import type { JsonValue, LateNotice, OutboxReceipt, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MESSAGE_SUBJECT_TYPE, THREADS_SERVICE, THREAD_SUBJECT_TYPE } from '../constants.ts';
+import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
 import { writeDelivery } from './write-delivery.ts';
@@ -26,6 +27,14 @@ export async function writeLateResult(
     }
 
     if (thread.state !== 'ended') {
+      if (thread.started_by === null) {
+        const state = await tx.readCauseState(collectThreadSubjects(thread));
+
+        if (state.stopped !== null) {
+          return { kind: 'delivered' };
+        }
+      }
+
       break;
     }
 

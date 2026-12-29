@@ -1,18 +1,133 @@
 import { expect, test } from 'bun:test';
+import { join } from 'node:path';
+import type { ModelRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
+import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
+import { openTestProcess } from '@heynixie/script-replay/test-utils';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { systemIDs } from '../start/system-ids.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
+import type { AssistantTestHostOptions } from './test-utils/start-assistant-test-host.ts';
 
-async function setupTest() {
-  const ctx = await startAssistantTestHost([], { isStoreInMemory: true });
-
+async function setupTest(
+  tools: readonly string[],
+  options: Pick<AssistantTestHostOptions, 'scripts'> = {},
+) {
+  const silent = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
   const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+  const membershipIDField = field.id('conversation.membership');
+  const messageIDField = field.id('conversation.message');
+
+  const host = await startAssistantTestHost([], options);
+
+  const scripted = host.scripted;
+  let nixie = host.nixie;
+  const guestName = 'Kestrel';
+
+  const created = await nixie.you.act('agents.create', { name: guestName, tools: [...tools] });
+
+  invariant(created.kind === 'done', () => `agent creation returned ${JSON.stringify(created)}`);
+
+  const guestID = created.value.agentID;
+
+  const readThread = async () => {
+    const result = await nixie.you.act('conversation.read-thread', { threadID });
+
+    invariant(result.kind === 'done', () => `thread read returned ${JSON.stringify(result)}`);
+
+    return result.value;
+  };
+
+  const initial = await readThread();
+
+  const [original] = initial.thread.participants;
+
+  invariant(original !== undefined, 'the original agent takes part');
+
+  const addGuest = async (share?: readonly string[]) => {
+    const result = await nixie.you.act('conversation.add-agent', {
+      threadID,
+      agentID: guestID,
+      ...(share === undefined ? {} : { share: share.map((id) => messageIDField.parse(id)) }),
+    });
+
+    invariant(result.kind === 'done', () => `adding a guest returned ${JSON.stringify(result)}`);
+
+    const page = await readThread();
+
+    const guest = page.thread.participants.find(
+      (participant) => participant.membershipID === result.value.membershipID,
+    );
+
+    invariant(guest !== undefined, 'the guest takes part');
+
+    return { guest, membershipVersion: result.value.membershipVersion };
+  };
+
+  const removeGuest = (membershipID: string) =>
+    nixie.you.act('conversation.remove-agent', {
+      threadID,
+      membershipID: membershipIDField.parse(membershipID),
+    });
+
+  const readRemovalPreview = (membershipID: string) =>
+    nixie.you.act('conversation.read-removal-preview', {
+      threadID,
+      membershipID: membershipIDField.parse(membershipID),
+    });
+
+  const send = (message: string, membershipVersion: number) =>
+    nixie.you.act('conversation.send', { threadID, message, membershipVersion });
+
+  const readTurns = async (inboxID: string) => {
+    const result = await nixie.you.act('agent.turns', { threadID: inboxID, sinceMs: 0 });
+
+    invariant(result.kind === 'done', () => `turn read returned ${JSON.stringify(result)}`);
+
+    return result.value;
+  };
+
+  const readOpenQuestions = async () => {
+    const result = await nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(result.kind === 'done', 'the open cards are readable');
+
+    return result.value;
+  };
+
+  const restart = async () => {
+    await nixie.stop({ graceMs: 0 });
+
+    const started = await startInlineNixie(
+      {
+        dataPath: join(host.folder, 'nixie.db'),
+        rootKeyPath: join(host.folder, 'root.key'),
+        homeZone: 'UTC',
+      },
+      {
+        clock: host.clock,
+        ids: systemIDs,
+        log: throwHookFailure,
+        model: host.model,
+        ...options,
+      },
+    );
+
+    invariant(started.kind === 'started', () => `restart returned ${JSON.stringify(started)}`);
+
+    host.replaceHost(started.nixie);
+
+    nixie = started.nixie;
+  };
 
   const asAgent = (inboxID: string) =>
-    ctx.nixie.host.capability(
-      ctx.nixie.actors.assistant,
+    nixie.host.capability(
+      nixie.actors.assistant,
       ['conversation.history', 'conversation.post-thread', 'threads.read'],
       { cause: [{ type: 'threads.thread', id: inboxID }] },
     );
@@ -25,7 +140,7 @@ async function setupTest() {
 
     invariant(asked.kind === 'asked', () => JSON.stringify(asked));
 
-    const questions = await ctx.nixie.you.act('kernel.questions', { state: 'open' });
+    const questions = await nixie.you.act('kernel.questions', { state: 'open' });
 
     invariant(questions.kind === 'done');
 
@@ -33,7 +148,7 @@ async function setupTest() {
 
     invariant(question?.description.kind === 'drawn');
 
-    const approved = await ctx.nixie.you.act('kernel.answer', {
+    const approved = await nixie.you.act('kernel.answer', {
       questionID: question.id,
       choice: 'approve',
       seenDescriptionVersion: question.description.version,
@@ -43,7 +158,7 @@ async function setupTest() {
   };
 
   const postAsUser = async (_inboxID: string, destination: string, words: string) => {
-    const post = await ctx.nixie.you.act('conversation.send', {
+    const post = await nixie.you.act('conversation.send', {
       threadID: field.id('conversation.thread').parse(destination),
       membershipVersion: 1,
       message: words,
@@ -52,8 +167,824 @@ async function setupTest() {
     invariant(post.kind === 'done', () => JSON.stringify(post));
   };
 
-  return { ...ctx, threadID, asAgent, postAsAgent, postAsUser, you: ctx.nixie.you };
+  const isGuest = (request: ModelRequest) => request.system.includes(`You are ${guestName}.`);
+  const isOriginal = (request: ModelRequest) => !isGuest(request);
+
+  return {
+    scripted,
+    original,
+    threadID,
+    silent,
+    isOriginal,
+    isGuest,
+    addGuest,
+    removeGuest,
+    readRemovalPreview,
+    send,
+    readThread,
+    readTurns,
+    readOpenQuestions,
+    restart,
+    clock: host.clock,
+    advanceClock: host.advanceClock,
+    readNixie: () => nixie,
+    you: nixie.you,
+    asAgent,
+    postAsAgent,
+    postAsUser,
+  };
 }
+
+test('it replays identical scripts after restart with one nested action for each agent’s inbox', async () => {
+  const scriptProcess = await openTestProcess();
+
+  const replayed = new Set<string>();
+  const replayedAfterRestart = new Set<string>();
+
+  let isRestarting = false;
+
+  const ctx = await setupTest(['execute', 'time_now'], {
+    scripts: {
+      runtime: createFakeRuntime().runtime,
+      process: {
+        ...scriptProcess,
+        replay: async (script, heard, signal) => {
+          if (heard.some((call) => call.operation === 'time.now' && call.answer.ok)) {
+            if (isRestarting) {
+              replayedAfterRestart.add(script.seed);
+            } else {
+              replayed.add(script.seed);
+              signal.throwIfAborted();
+
+              await new Promise<void>((resolve) => {
+                signal.addEventListener(
+                  'abort',
+                  () => {
+                    resolve();
+                  },
+                  { once: true },
+                );
+              });
+
+              signal.throwIfAborted();
+            }
+          }
+
+          return scriptProcess.replay(script, heard, signal);
+        },
+      },
+    },
+  });
+
+  const you = ctx.readNixie().you;
+
+  const allowed = await you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'Allow time reads', ruling: 'allow', effects: ['time.now'] },
+  });
+
+  invariant(allowed.kind === 'done', () => JSON.stringify(allowed));
+
+  const joined = await ctx.addGuest();
+
+  const toolUses = [{ name: 'execute', input: { code: 'return nixie.time.now({})' } }];
+
+  ctx.scripted.push(
+    { when: ctx.isOriginal, toolUses },
+    { when: ctx.isGuest, toolUses },
+    { ...ctx.silent, when: ctx.isOriginal },
+    { ...ctx.silent, when: ctx.isGuest },
+  );
+
+  await ctx.send('Read the time at the packing bench.', joined.membershipVersion);
+
+  await waitFor(() => {
+    expect(replayed.size).toBe(2);
+  });
+
+  isRestarting = true;
+
+  await ctx.restart();
+
+  await waitFor(() => {
+    expect(replayedAfterRestart).toStrictEqual(replayed);
+    expect(ctx.scripted.requests).toHaveLength(4);
+  });
+
+  const activity = await ctx.readNixie().you.act('kernel.activity', { limit: 100 });
+
+  invariant(activity.kind === 'done', () => JSON.stringify(activity));
+
+  const reads = activity.value.records.filter((record) => record.operation === 'time.now');
+  const scripts = activity.value.records.filter((record) => record.operation === 'scripts.run');
+
+  const expectedInboxes = new Set([ctx.original.inboxID, joined.guest.inboxID]);
+
+  const readInboxes = reads.map(
+    (record) =>
+      record.cause.find((cause) => cause.type === 'threads.thread' && expectedInboxes.has(cause.id))
+        ?.id,
+  );
+
+  expect({
+    count: reads.length,
+    uniqueReads: new Set(reads.map((record) => record.id)).size,
+    inboxes: new Set(readInboxes),
+    scripts: scripts.length,
+  }).toStrictEqual({
+    count: 2,
+    uniqueReads: 2,
+    inboxes: expectedInboxes,
+    scripts: 2,
+  });
+});
+
+test('it stops a departing agent’s trigger across restart and rejoin while a peer’s trigger still fires', async () => {
+  const ctx = await setupTest(['triggers_set']);
+  const joined = await ctx.addGuest();
+
+  const you = ctx.readNixie().you;
+  const agentID = field.id('agents.agent').parse(joined.guest.agentID);
+  const nextMinute = Math.ceil(ctx.clock.now() / 60_000) * 60_000 + 60_000;
+
+  const triggers = [nextMinute, nextMinute + 180_000].map((atMs) => ({
+    name: 'triggers_set',
+    input: {
+      when: { on: 'time.at', match: { at: new Date(atMs).toISOString().slice(0, 16) } },
+    },
+  }));
+
+  ctx.scripted.push(
+    { when: ctx.isOriginal, toolUses: triggers.slice(1) },
+    { ...ctx.silent, when: ctx.isOriginal },
+    {
+      when: ctx.isGuest,
+      toolUses: triggers,
+    },
+    { ...ctx.silent, when: ctx.isGuest },
+  );
+
+  await ctx.send('Watch for the two sampling times.', joined.membershipVersion);
+
+  await waitFor(async () => {
+    const waits = await you.act('threads.list-waits', {});
+
+    const [guestTurns, originalTurns] = await Promise.all([
+      ctx.readTurns(joined.guest.inboxID),
+      ctx.readTurns(ctx.original.inboxID),
+    ]);
+
+    invariant(waits.kind === 'done', () => JSON.stringify(waits));
+
+    expect(waits.value).toHaveLength(3);
+    expect(guestTurns.at(-1)?.outcome).toBe('finished');
+    expect(originalTurns.at(-1)?.outcome).toBe('finished');
+  });
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isGuest });
+  ctx.advanceClock(nextMinute + 5000 - ctx.clock.now());
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(joined.guest.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished', 'finished']);
+  });
+
+  const removed = await ctx.removeGuest(joined.guest.membershipID);
+  const waits = await you.act('threads.list-waits', {});
+
+  expect(removed).toMatchObject({ kind: 'done' });
+
+  invariant(waits.kind === 'done', () => JSON.stringify(waits));
+
+  expect(waits.value).toHaveLength(1);
+
+  await ctx.restart();
+
+  const rejoined = await ctx.addGuest();
+
+  const restarted = ctx.readNixie().you;
+
+  const scheduled = await restarted.act('conversation.schedule', {
+    agentID,
+    message: 'Check the next sample rack.',
+    when: { at: nextMinute + 180_000 },
+  });
+
+  invariant(scheduled.kind === 'done', () => JSON.stringify(scheduled));
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+  ctx.advanceClock(nextMinute + 185_000 - ctx.clock.now());
+
+  await waitFor(async () => {
+    const listed = await restarted.act('conversation.list', {});
+
+    invariant(listed.kind === 'done');
+
+    const opened = listed.value.items.find(
+      (thread) => thread.subject === 'Check the next sample rack.',
+    );
+
+    expect(opened?.participants.map((member) => member.agentID)).toStrictEqual([agentID]);
+    expect(ctx.scripted.requests).toHaveLength(7);
+  });
+
+  const page = await ctx.readThread();
+  const originalTurns = await ctx.readTurns(ctx.original.inboxID);
+  const rejoinedTurns = await ctx.readTurns(rejoined.guest.inboxID);
+
+  expect(page.departedParticipants).toStrictEqual([joined.guest]);
+
+  expect(page.messages.map((message) => message.text)).toStrictEqual([
+    'Watch for the two sampling times.',
+    expect.stringContaining('It is '),
+    expect.stringContaining('It is '),
+  ]);
+
+  expect(originalTurns).toHaveLength(2);
+  expect(rejoinedTurns).toStrictEqual([]);
+});
+
+test('it interrupts overlapping drafts at the canonical human and peer posts and never wakes for silence', async () => {
+  const ctx = await setupTest(['threads_send']);
+  const joined = await ctx.addGuest();
+
+  const guest = joined.guest;
+
+  const originalDraft = ctx.scripted.hold({
+    text: 'Discarded original draft.',
+    when: ctx.isOriginal,
+  });
+
+  const guestDraft = ctx.scripted.hold({ text: 'Discarded guest draft.', when: ctx.isGuest });
+
+  const firstPost = await ctx.send('Choose a trail.', joined.membershipVersion);
+
+  expect(firstPost).toMatchObject({ kind: 'done' });
+
+  await Promise.all([originalDraft.entered, guestDraft.entered]);
+
+  const nextDraft = ctx.scripted.hold({ text: 'Discarded by a peer.', when: ctx.isGuest });
+
+  const keptDraft = ctx.scripted.hold({
+    text: 'Take the path by the jetty.',
+    when: ctx.isOriginal,
+  });
+
+  ctx.scripted.push(ctx.silent);
+
+  const nixie = ctx.readNixie();
+
+  const before = await nixie.host.readHeadSeq();
+  const cut = await ctx.send('Choose a sheltered trail.', joined.membershipVersion);
+
+  invariant(cut.kind === 'done', 'the second human post is stored');
+
+  await Promise.all([nextDraft.entered, keptDraft.entered]);
+
+  keptDraft.release();
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(guest.inboxID);
+
+    expect(
+      turns.filter((turn) => turn.endedAtMs !== null).map((turn) => turn.outcome),
+    ).toStrictEqual(['interrupted', 'interrupted', 'finished']);
+  });
+
+  const page = await ctx.readThread();
+
+  const peerPost = page.messages.find((message) => message.text === 'Take the path by the jetty.');
+
+  invariant(peerPost !== undefined, 'the peer post is public');
+
+  const interrupted = [];
+
+  for await (const event of nixie.you.follow(before, AbortSignal.timeout(2000))) {
+    if (event.kind === 'agent.interrupt') {
+      interrupted.push(event.clear['post']);
+    }
+
+    if (interrupted.length === 3) {
+      break;
+    }
+  }
+
+  expect(interrupted).toStrictEqual([
+    { type: 'conversation.message', id: cut.value.messageID },
+    { type: 'conversation.message', id: cut.value.messageID },
+    { type: 'conversation.message', id: peerPost.messageID },
+  ]);
+
+  expect(peerPost.author).toStrictEqual({ kind: 'agent', agentID: ctx.original.agentID });
+  expect(peerPost.recipientMembershipIDs).toStrictEqual([guest.membershipID]);
+
+  expect(page.messages.map((message) => message.text)).toStrictEqual([
+    'Choose a trail.',
+    'Choose a sheltered trail.',
+    'Take the path by the jetty.',
+  ]);
+
+  expect(ctx.scripted.requests).toHaveLength(5);
+  expect(ctx.scripted.requests.find(ctx.isOriginal)?.system).toContain('You and Kestrel receive');
+});
+
+test('it delivers reminders once to current agents, leaves drafts running and avoids replay after restart', async () => {
+  const ctx = await setupTest([]);
+  const leaving = await ctx.addGuest();
+
+  const nixie = ctx.readNixie();
+  const nowMs = ctx.clock.now();
+
+  const reminder = await nixie.you.act('reminders.set', {
+    threadID: ctx.threadID,
+    name: 'Drying rack',
+    note: 'Check the clay tiles.',
+    when: { at: nowMs + 60_000 },
+  });
+
+  const later = await nixie.you.act('reminders.set', {
+    threadID: ctx.threadID,
+    name: 'Cooling rack',
+    note: 'Count the fired tiles.',
+    when: { at: nowMs + 120_000 },
+  });
+
+  invariant(reminder.kind === 'done' && later.kind === 'done');
+
+  const stayingName = 'Alder';
+
+  const created = await nixie.you.act('agents.create', {
+    name: stayingName,
+    tools: ['notebook_write'],
+  });
+
+  invariant(created.kind === 'done');
+
+  const joined = await nixie.you.act('conversation.add-agent', {
+    threadID: ctx.threadID,
+    agentID: created.value.agentID,
+  });
+
+  invariant(joined.kind === 'done');
+
+  const thread = await ctx.readThread();
+
+  const staying = thread.thread.participants.find(
+    (participant) => participant.membershipID === joined.value.membershipID,
+  );
+
+  invariant(staying !== undefined);
+
+  const removed = await ctx.removeGuest(leaving.guest.membershipID);
+
+  invariant(removed.kind === 'done');
+
+  const isStaying = (request: ModelRequest) => request.system.includes(`You are ${stayingName}.`);
+  const isOriginal = (request: ModelRequest) => !isStaying(request) && !ctx.isGuest(request);
+  const draft = ctx.scripted.hold({ ...ctx.silent, when: isOriginal });
+
+  ctx.scripted.push(
+    { ...ctx.silent, when: isStaying },
+    { ...ctx.silent, when: isStaying },
+    { ...ctx.silent, when: isOriginal },
+  );
+
+  const opened = await ctx.send('Start the kiln log.', removed.value.membershipVersion);
+
+  invariant(opened.kind === 'done');
+
+  await draft.entered;
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(staying.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+  });
+
+  ctx.advanceClock(60_000);
+
+  const posted = await waitFor(async () => {
+    const history = await ctx.readThread();
+
+    const note = history.messages.find((message) => message.author.kind === 'reminder');
+
+    invariant(note !== undefined, 'the timer posts its note');
+
+    return note;
+  });
+
+  const recipients = [ctx.original.membershipID, staying.membershipID].toSorted();
+
+  expect(posted.recipientMembershipIDs.toSorted()).toStrictEqual(recipients);
+
+  await waitFor(async () => {
+    expect(ctx.scripted.requests).toHaveLength(3);
+
+    const turns = await ctx.readTurns(staying.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished', 'finished']);
+  });
+
+  const drafting = await ctx.readTurns(ctx.original.inboxID);
+
+  expect(drafting.map((turn) => turn.endedAtMs)).toStrictEqual([null]);
+
+  draft.release();
+
+  await waitFor(async () => {
+    expect(ctx.scripted.requests).toHaveLength(4);
+
+    const turns = await ctx.readTurns(ctx.original.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished', 'finished']);
+  });
+
+  await ctx.restart();
+
+  ctx.scripted.push(
+    {
+      when: isOriginal,
+      toolUses: [
+        { name: 'notebook_write', input: { title: 'Kiln tally', body: 'Count the fired tiles.' } },
+      ],
+    },
+    {
+      when: isStaying,
+      toolUses: [
+        { name: 'notebook_write', input: { title: 'Rack tally', body: 'Count the fired tiles.' } },
+      ],
+    },
+    { ...ctx.silent, when: isOriginal },
+    { ...ctx.silent, when: isStaying },
+  );
+
+  ctx.advanceClock(60_000);
+
+  await waitFor(async () => {
+    expect(ctx.scripted.requests).toHaveLength(8);
+
+    const originalTurns = await ctx.readTurns(ctx.original.inboxID);
+    const stayingTurns = await ctx.readTurns(staying.inboxID);
+
+    expect(originalTurns.map((turn) => turn.outcome)).toStrictEqual([
+      'finished',
+      'finished',
+      'finished',
+    ]);
+
+    expect(stayingTurns.map((turn) => turn.outcome)).toStrictEqual([
+      'finished',
+      'finished',
+      'finished',
+    ]);
+  });
+
+  const history = await ctx.readThread();
+
+  const notes = history.messages.flatMap((message) =>
+    message.author.kind === 'reminder'
+      ? [
+          {
+            reminderID: message.author.reminderID,
+            recipients: message.recipientMembershipIDs.toSorted(),
+          },
+        ]
+      : [],
+  );
+
+  const reminderRequests = ctx.scripted.requests.slice(2).flatMap((request) => {
+    const message = request.messages.at(-1);
+
+    return message?.role === 'user'
+      ? [
+          {
+            agentID: isOriginal(request) ? ctx.original.agentID : staying.agentID,
+            text: message.text,
+          },
+        ]
+      : [];
+  });
+
+  const notebook = await ctx.readNixie().you.act('notebook.list', {});
+
+  invariant(notebook.kind === 'done');
+
+  expect({
+    notes,
+    written: notebook.value.notes.map((note) => note.title).toSorted(),
+    firstRequests: reminderRequests.slice(0, 2),
+    laterRequests: reminderRequests.slice(2),
+    departedTurns: await ctx.readTurns(leaving.guest.inboxID),
+  }).toStrictEqual({
+    notes: [
+      { reminderID: reminder.value.reminderID, recipients },
+      { reminderID: later.value.reminderID, recipients },
+    ],
+    written: ['Kiln tally', 'Rack tally'],
+    firstRequests: [
+      { agentID: staying.agentID, text: expect.stringContaining('Check the clay tiles.') },
+      { agentID: ctx.original.agentID, text: expect.stringContaining('Check the clay tiles.') },
+    ],
+    laterRequests: expect.arrayContaining([
+      { agentID: staying.agentID, text: expect.stringContaining('Count the fired tiles.') },
+      { agentID: ctx.original.agentID, text: expect.stringContaining('Count the fired tiles.') },
+    ]),
+    departedTurns: [],
+  });
+});
+
+test('it excludes a rejoined agent from an existing draft and refuses a stale composer version', async () => {
+  const ctx = await setupTest([]);
+  const first = await ctx.addGuest();
+
+  const draft = ctx.scripted.hold({
+    text: 'The lookout is open.',
+    when: ctx.isOriginal,
+  });
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isGuest });
+
+  const post = await ctx.send('Check the lookout.', first.membershipVersion);
+
+  expect(post).toMatchObject({ kind: 'done' });
+
+  await draft.entered;
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(first.guest.inboxID);
+
+    expect(turns.at(-1)?.outcome).toBe('finished');
+  });
+
+  const removed = await ctx.removeGuest(first.guest.membershipID);
+
+  expect(removed).toMatchObject({ kind: 'done' });
+
+  const second = await ctx.addGuest();
+  const stale = await ctx.send('Stale text.', first.membershipVersion);
+
+  expect(second.guest.inboxID).not.toBe(first.guest.inboxID);
+
+  expect(stale).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'membership-changed', membershipVersion: second.membershipVersion },
+  });
+
+  draft.release();
+
+  await waitFor(async () => {
+    const page = await ctx.readThread();
+
+    expect(page.messages.map((message) => message.text)).toStrictEqual([
+      'Check the lookout.',
+      'The lookout is open.',
+    ]);
+  });
+
+  const page = await ctx.readThread();
+
+  const reply = page.messages.at(-1);
+
+  const turns = await ctx.readTurns(second.guest.inboxID);
+
+  expect(reply?.recipientMembershipIDs).toStrictEqual([]);
+  expect(turns).toStrictEqual([]);
+  expect(ctx.scripted.requests).toHaveLength(2);
+});
+
+test('it shares a real attachment by reference without waking the guest or sharing other history', async () => {
+  const ctx = await setupTest([]);
+
+  const nixie = ctx.readNixie();
+
+  const bytes = await encodeTestPicture({ width: 8, height: 8 }, 'png');
+
+  const upload = await nixie.you.act('files.upload', {
+    mediaType: 'image/png',
+    bytes: bytes.length,
+  });
+
+  invariant(upload.kind === 'done', 'the trail sketch was uploaded');
+
+  await nixie.files.writeUpload(upload.value.file, { name: 'trail.png', bytes });
+
+  ctx.scripted.push(ctx.silent, ctx.silent);
+
+  const shared = await nixie.you.act('conversation.send', {
+    threadID: ctx.threadID,
+    membershipVersion: 1,
+    message: 'Here is the trail sketch.',
+    files: [upload.value.file],
+  });
+
+  invariant(shared.kind === 'done', 'the trail sketch was posted');
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(ctx.original.inboxID);
+
+    expect(turns.at(-1)?.outcome).toBe('finished');
+  });
+
+  const unshared = await ctx.send('The bridge code is hazel.', 1);
+
+  expect(unshared).toMatchObject({ kind: 'done' });
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(ctx.original.inboxID);
+
+    const ended = turns.filter((turn) => turn.endedAtMs !== null);
+
+    expect(ended).toHaveLength(2);
+  });
+
+  const joined = await ctx.addGuest([shared.value.messageID]);
+  const guestTurns = await ctx.readTurns(joined.guest.inboxID);
+
+  expect(ctx.scripted.requests).toHaveLength(2);
+  expect(guestTurns).toStrictEqual([]);
+
+  ctx.scripted.push(ctx.silent, ctx.silent);
+
+  const post = await ctx.send('What route do you suggest?', joined.membershipVersion);
+
+  expect(post).toMatchObject({ kind: 'done' });
+
+  const guestRequest = await waitFor(() => {
+    const found = ctx.scripted.requests.find(ctx.isGuest);
+
+    invariant(found !== undefined, 'the guest sent a request');
+
+    return JSON.stringify(found.messages);
+  });
+
+  const rendered = await new Bun.Image(bytes).png().toBase64();
+
+  const page = await ctx.readThread();
+
+  expect(guestRequest).toContain('Here is the trail sketch.');
+  expect(guestRequest).toContain(rendered);
+  expect(guestRequest).not.toContain('The bridge code is hazel.');
+
+  expect(
+    page.messages.find((message) => message.messageID === shared.value.messageID)
+      ?.recipientMembershipIDs,
+  ).toStrictEqual([ctx.original.membershipID]);
+});
+
+test('it approves only the original action after restart while the peer keeps its separate card and grant', async () => {
+  const ctx = await setupTest(['skills_write']);
+  const joined = await ctx.addGuest();
+
+  const guest = joined.guest;
+
+  const rule = await ctx.readNixie().you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'Ask before changing a skill', ruling: 'ask', effects: ['skills.write'] },
+  });
+
+  expect(rule).toMatchObject({ kind: 'done' });
+
+  ctx.scripted.push(
+    {
+      when: ctx.isOriginal,
+      toolUses: [
+        {
+          name: 'skills_write',
+          input: {
+            name: 'canoes',
+            files: [
+              {
+                path: 'SKILL.md',
+                text: '---\nname: canoes\ndescription: Secures the canoe.\n---\nCheck canoe straps.',
+              },
+            ],
+          },
+        },
+      ],
+    },
+    {
+      when: (request) =>
+        ctx.isGuest(request) && request.tools.some((tool) => tool.name === 'skills_write'),
+      toolUses: [
+        {
+          name: 'skills_write',
+          input: {
+            name: 'paddles',
+            files: [
+              {
+                path: 'SKILL.md',
+                text: '---\nname: paddles\ndescription: Checks the paddle.\n---\nInspect paddle blades.',
+              },
+            ],
+          },
+        },
+      ],
+    },
+    ctx.silent,
+    ctx.silent,
+  );
+
+  const post = await ctx.send('Write the two equipment notes.', joined.membershipVersion);
+
+  expect(post).toMatchObject({ kind: 'done' });
+
+  const questions = await waitFor(
+    async () => {
+      const cards = await ctx.readOpenQuestions();
+
+      expect(cards).toHaveLength(2);
+
+      return cards;
+    },
+    {
+      timeoutMs: 2000,
+      label: 'each agent has a card',
+    },
+  );
+
+  const originalCard = questions.find(
+    (card) => card.actorID === ctx.readNixie().actors.assistant.id,
+  );
+
+  const guestCard = questions.find((card) => card.actorID !== ctx.readNixie().actors.assistant.id);
+
+  invariant(
+    originalCard?.description.kind === 'drawn' && guestCard !== undefined,
+    'both actors have a card',
+  );
+
+  expect(originalCard.cause).toContainEqual({
+    type: 'conversation.membership',
+    id: ctx.original.membershipID,
+  });
+
+  expect(guestCard.cause).toContainEqual({
+    type: 'conversation.membership',
+    id: guest.membershipID,
+  });
+
+  expect(guestCard.cause.some((cause) => cause.type === 'agents.lifetime')).toBeTrue();
+
+  await ctx.restart();
+
+  const afterRestart = await ctx.readOpenQuestions();
+
+  expect(afterRestart.map((card) => card.actionID).toSorted()).toStrictEqual(
+    questions.map((card) => card.actionID).toSorted(),
+  );
+
+  ctx.scripted.push(ctx.silent);
+
+  const answered = await ctx.readNixie().you.act('kernel.answer', {
+    choice: 'approve',
+    questionID: originalCard.id,
+    seenDescriptionVersion: originalCard.description.version,
+  });
+
+  expect(answered).toMatchObject({ kind: 'done' });
+
+  await waitFor(
+    async () => {
+      const skill = await ctx.readNixie().you.act('skills.read', { name: 'canoes' });
+
+      expect(skill).toMatchObject({
+        kind: 'done',
+        value: { kind: 'skill', text: expect.stringContaining('Check canoe straps.') },
+      });
+    },
+    { timeoutMs: 2000, label: 'the approved skill exists' },
+  );
+
+  const stillOpen = await ctx.readOpenQuestions();
+  const turns = await ctx.readTurns(guest.inboxID);
+  const page = await ctx.readThread();
+  const preview = await ctx.readRemovalPreview(guest.membershipID);
+
+  expect(stillOpen.map((card) => card.actionID)).toStrictEqual([guestCard.actionID]);
+
+  expect(turns.flatMap((turn) => turn.tools).map((tool) => tool.actionID)).toStrictEqual([
+    guestCard.actionID,
+  ]);
+
+  expect(page.messages.map((message) => message.text)).toStrictEqual([
+    'Write the two equipment notes.',
+  ]);
+
+  expect(preview).toMatchObject({ kind: 'done', value: { pendingActions: 1 } });
+
+  const removed = await ctx.removeGuest(guest.membershipID);
+  const open = await ctx.readOpenQuestions();
+  const withdrawn = await ctx.readNixie().you.act('kernel.questions', { state: 'withdrawn' });
+
+  expect(removed).toMatchObject({ kind: 'done' });
+  expect(open).toStrictEqual([]);
+
+  expect(withdrawn).toMatchObject({
+    kind: 'done',
+    value: [expect.objectContaining({ actionID: guestCard.actionID })],
+  });
+});
 
 test.each([
   { sender: 'the user', send: 'postAsUser', words: 'Leave the funnel in the top drawer.' },
@@ -63,7 +994,7 @@ test.each([
   async (fixture) => {
     const words = fixture.words;
 
-    const ctx = await setupTest();
+    const ctx = await setupTest([]);
     const origin = await ctx.you.act('conversation.create-thread', { message: 'Workshop notes' });
 
     invariant(origin.kind === 'done');
@@ -149,7 +1080,7 @@ test.each([
 );
 
 test('it renders a model text block for a post from another thread and keeps the owner’s pasted spans', async () => {
-  const ctx = await setupTest();
+  const ctx = await setupTest([]);
   const read = await ctx.you.act('conversation.read-thread', { threadID: ctx.threadID });
 
   invariant(read.kind === 'done');

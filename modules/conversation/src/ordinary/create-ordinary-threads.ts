@@ -4,14 +4,15 @@ import type { ActionOrigin, ReadTx, WiredRead, WriteTx } from '@heynixie/kernel'
 import type { SearchQueries } from '@heynixie/search';
 import type { SendingAction } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import { writeCutIn } from '../chat/operations/write-cut-in.ts';
 import type { ChatKit, ChatScope, CreateConversationOptions } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { buildMembershipOperations } from './build-membership-operations.ts';
 import { buildModelOperations } from './build-model-operations.ts';
 import { buildThreadOperations } from './build-thread-operations.ts';
 import { collectChatLine } from './collect-chat-line.ts';
 import { pickPostWords } from './pick-post-words.ts';
 import { readAgentThreads } from './read-agent-threads.ts';
+import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readForgetTarget } from './read-forget-target.ts';
@@ -24,9 +25,16 @@ import { readParticipation } from './read-participation.ts';
 import { readReceipt } from './read-receipt.ts';
 import { readRecordPlaces } from './read-record-places.ts';
 import { showHistoryMessage } from './show-history-message.ts';
-import type { OrdinaryAuthor, OrdinaryOptions, OrdinaryWords, RecordPlaceQuery } from './types.ts';
+import type {
+  OrdinaryAuthor,
+  OrdinaryOptions,
+  OrdinaryReply,
+  OrdinaryWords,
+  RecordPlaceQuery,
+} from './types.ts';
 import { wireTimedDeliveries } from './wire-timed-deliveries.ts';
 import { writeMessage } from './write-message.ts';
+import { writePostInterruptions } from './write-post-interruptions.ts';
 import { writeThreadOpened } from './write-thread-opened.ts';
 
 interface Opening {
@@ -86,14 +94,6 @@ interface ScheduledOpening {
   readonly agentID: string;
   readonly message: string;
   readonly dueAtMs: number;
-}
-
-interface Reply {
-  readonly inboxID: string;
-  readonly key: string;
-  readonly text: string;
-  readonly sourceMessageID: string;
-  readonly model: string;
 }
 
 export function createOrdinaryThreads(deps: Dependencies) {
@@ -241,14 +241,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
       return refuse(written);
     }
 
-    for (const inboxID of written.wokenInboxIDs) {
-      await writeCutIn(
-        tx.wired,
-        { interrupt: (wired) => chat.interrupt(wired, inboxID) },
-        conversation,
-        inboxID,
-      );
-    }
+    await writePostInterruptions(tx.wired, written, chat);
 
     return done(written.receipt);
   };
@@ -318,9 +311,10 @@ export function createOrdinaryThreads(deps: Dependencies) {
         readHistory: readHistoryPage,
       }),
       ...buildModelOperations(kit, options),
+      ...buildMembershipOperations(kit, { chat, options, deliver, readHistory: readHistoryPage }),
     },
     openOriginal: kit.port(async (tx) => {
-      const present = await readParticipation(tx, CONVERSATION_THREAD_ID);
+      const present = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
 
       if (present !== null) {
         return;
@@ -395,6 +389,11 @@ export function createOrdinaryThreads(deps: Dependencies) {
       readAgentThreads(tx, agentID, options.scrubText),
     ),
     readInspectionMessage: kit.readPort(readInspectionMessage),
+    readAudience: kit.readPort(async (tx: ReadTx<ChatScope>, inboxID: string) => {
+      const source = await readParticipation(tx, inboxID);
+
+      return source === null ? null : readAudience(tx, source.threadID);
+    }),
     readMessage: kit.readPort(async (tx: ReadTx<ChatScope>, input: InboxMessageQuery) => {
       const participant = await readParticipation(tx, input.inboxID);
 
@@ -406,15 +405,37 @@ export function createOrdinaryThreads(deps: Dependencies) {
         .selectFrom('conversation_messages')
         .selectAll()
         .where('message_id', '=', input.messageID)
+        .where('thread_id', '=', participant.threadID)
         .executeTakeFirst();
 
       const rows = row === undefined ? [] : [row];
 
       const [message] = await readCanonical(tx, rows);
 
-      return message?.recipientMembershipIDs.includes(participant.membershipID) === true
-        ? message
-        : null;
+      if (message?.recipientMembershipIDs.includes(participant.membershipID) === true) {
+        return message;
+      }
+
+      const shared = await tx.db
+        .selectFrom('conversation_shares')
+        .select('message_id')
+        .where('membership_id', '=', participant.membershipID)
+        .where('message_id', '=', input.messageID)
+        .executeTakeFirst();
+
+      if (shared === undefined) {
+        return null;
+      }
+
+      const [earlier] =
+        message === undefined
+          ? await readHistoryPage(tx, {
+              threadID: participant.threadID,
+              messageID: input.messageID,
+            })
+          : [message];
+
+      return earlier ?? null;
     }),
     readForgetTarget: kit.readPort((tx, messageID: string) =>
       readForgetTarget(tx, messageID, chat.readRecord, options.scrubText),
@@ -495,13 +516,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
         deliver,
       );
     },
-    writeReply: kit.port(async (tx, reply: Reply) => {
-      const source = await readParticipation(tx, reply.inboxID);
-
-      if (source === null) {
-        return null;
-      }
-
+    writeReply: kit.port(async (tx, reply: OrdinaryReply) => {
       const key = `reply/${reply.inboxID}/${reply.key}`;
 
       const repeat = await readReceipt(tx, key);
@@ -510,9 +525,19 @@ export function createOrdinaryThreads(deps: Dependencies) {
         return repeat;
       }
 
+      const source = await readParticipation(tx, reply.inboxID);
+
+      if (source === null) {
+        return null;
+      }
+
       const participants = await readParticipants(tx, source.threadID);
 
-      const recipients = participants.filter((recipient) => recipient.inboxID !== source.inboxID);
+      const captured = new Set(reply.audienceMembershipIDs);
+
+      const recipients = participants.filter(
+        (recipient) => recipient.inboxID !== source.inboxID && captured.has(recipient.membershipID),
+      );
 
       const written = await writeMessage(
         tx,
@@ -534,14 +559,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
 
       invariant(written.kind === 'accepted', 'a reply without files cannot be refused');
 
-      for (const inboxID of written.wokenInboxIDs) {
-        await writeCutIn(
-          tx.wired,
-          { interrupt: (wired) => chat.interrupt(wired, inboxID) },
-          conversation,
-          inboxID,
-        );
-      }
+      await writePostInterruptions(tx.wired, written, chat);
 
       return written.receipt;
     }),

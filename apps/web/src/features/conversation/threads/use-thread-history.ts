@@ -46,7 +46,6 @@ export function useThreadHistory(threadID: string, onErased: (messageID: string)
           pickField(event.clear, 'threadID') === threadID ||
           event.subject.id === threadID ||
           event.eventKind === 'threads.said' ||
-          event.subject.type === 'conversation.membership' ||
           (event.eventKind === ERASED_EVENT_KIND &&
             (event.subject.type === 'conversation.message' ||
               event.subject.type === 'threads.message')),

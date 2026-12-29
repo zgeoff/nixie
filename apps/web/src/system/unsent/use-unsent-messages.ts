@@ -5,7 +5,7 @@ import { UnsentContext } from './unsent-context.ts';
 
 export interface UnsentMessages extends Pick<
   UnsentSender,
-  'add' | 'send' | 'discard' | 'lookAgain'
+  'add' | 'send' | 'discard' | 'lookAgain' | 'list'
 > {
   // every message this browser holds, and each one this page posted
   readonly entries: readonly UnsentEntry[];
@@ -21,6 +21,7 @@ export function useUnsentMessages(): UnsentMessages {
 
   return {
     entries,
+    list: sender.list,
     add: sender.add,
     send: sender.send,
     discard: sender.discard,

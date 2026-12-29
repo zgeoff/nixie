@@ -7,13 +7,28 @@
 Reopen a thread from **Threads**, or use **Find threads** to search by subject.
 
 You can keep writing in the thread while an approval card waits. Answer the request on the card.
-While the agent is writing a reply, press **Interrupt** to stop the turn.
+While the agent is writing a reply, press **Interrupt** to stop its turn. If the thread has several
+participants, press the button that names the agent, such as **Interrupt Fern**.
+
+## Add or remove an agent
+
+1. Press **Add agent** and choose the agent you want to bring in.
+2. To share earlier posts, open **Share earlier messages** and select the posts you want to share.
+3. Confirm with the button that names the agent, such as **Add Fern**. The agent joins the thread
+   and can receive future posts.
+
+If only one agent remains, add another agent before removing it. Press the button beside the agent
+you want to remove, such as **Remove Fern**. Check the pending actions and confirm the removal.
+
+If nixie asks you to review the participants, check who is in the thread. To try again, press
+**Send** on the refused message in the conversation list.
 
 ## Use a model in one thread
 
 If the model you want is missing, [add a named model](models.md#choose-what-runs-on-it) on
-**Models**. Choose a model when you start a thread. In an existing thread, open **Change model**,
-pick a model and press **Use this model**. Read how nixie handles a
+**Models**. Choose a model when you start a thread. In a thread with one agent, open **Change
+model**. With several agents, open the control by name, such as **Change model for Fern**. Pick a
+model and press **Use this model**. Read how nixie handles a
 [model change during a turn](../architecture/assistant/models.md#what-an-empty-choice-means).
 
 ## Change how often agents wake each other

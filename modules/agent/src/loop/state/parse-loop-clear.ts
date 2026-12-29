@@ -279,7 +279,7 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
     .with(LOOP_KINDS.limited, (kind) => ({ kind: 'limited', ...parseStored(kind, request, clear) }))
     .with(LOOP_KINDS.interrupt, (kind) => ({
       kind: 'interrupt',
-      ...parseStored(kind, turn, clear),
+      ...parseStored(kind, turn.extend({ post: subjectRef.exactOptional() }), clear),
     }))
     .with(LOOP_KINDS.news, (kind) => ({ kind: 'news', ...parseStored(kind, news, clear) }))
     .with(LOOP_KINDS.taskState, (kind) => ({
@@ -294,13 +294,21 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
 // An input that a queued wake opened its turn with says so.
 const inputKind = z.object({ wake: z.boolean().optional() });
 
+const audience = {
+  audienceMembershipIDs: z.array(z.string()).exactOptional(),
+  audienceAgentIDs: z.array(z.string()).exactOptional(),
+  membershipVersion: z.number().exactOptional(),
+};
+
 const wakeInput = z.object({
+  ...audience,
   turnID: z.string(),
   key: z.string(),
   scopeID: z.string().exactOptional(),
 });
 
 const messageInput = z.object({
+  ...audience,
   turnID: z.string(),
   messageID: z.string(),
   source: subjectRef,

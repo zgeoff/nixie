@@ -27,6 +27,7 @@ interface EndedThread {
   readonly feature: string;
   readonly threadID: string;
   readonly run: SubjectRef | null;
+  readonly endsTurn?: true;
 }
 
 export interface AgentPorts {
@@ -44,6 +45,11 @@ export interface AgentPorts {
   // For a thread that ended: closes the request that was out, whose end no step will write, and gives
   // up its sandboxes. run is the run that ended with it.
   readonly closeEnded: (wired: WiredTx, ended: EndedThread) => Promise<void>;
+  readonly writeDraftInterrupt: (
+    wired: WiredTx,
+    inboxID: string,
+    post: SubjectRef,
+  ) => Promise<boolean>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
   readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
 }

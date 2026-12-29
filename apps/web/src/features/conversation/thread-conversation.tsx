@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -23,10 +23,15 @@ import { ThreadRequestInspection } from './inspector/thread-request-inspection.t
 import { isWorking } from './is-working.ts';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
+import { ParticipantInterrupt } from './threads/participant-interrupt.tsx';
+import { pickParticipantActivity } from './threads/pick-participant-activity.ts';
+import type { Participant } from './threads/types.ts';
+import type { InboxPreview } from './threads/use-thread-previews.ts';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import { toTimelineMessage } from './to-timeline-message.ts';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { collectTurnWindows } from './turns/collect-turn-windows.ts';
+import { placeInboxTurns } from './turns/place-inbox-turns.ts';
 import { placeSentFiles } from './turns/place-sent-files.ts';
 import { placeTurns } from './turns/place-turns.ts';
 import { TranscriptSwitch } from './turns/transcript-switch.tsx';
@@ -80,6 +85,11 @@ export interface ThreadConversationProps {
   readonly outbox: Outbox;
   readonly onEarlierWanted: (wanted: boolean) => void;
   readonly shownWait: RetryWait | null;
+  readonly members?: readonly Participant[];
+  readonly departedMembers?: readonly Participant[] | undefined;
+  readonly names?: ReadonlyMap<string, string>;
+  readonly previews?: ReadonlyMap<string, InboxPreview>;
+  readonly erasedMessageIDs?: readonly string[];
 }
 
 export function ThreadConversation(props: ThreadConversationProps): ReactNode {
@@ -89,15 +99,48 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const outbox = props.outbox;
   const inboxID = props.inboxID;
   const threadID = props.threadID;
+  const members = props.members;
+  const departedMembers = props.departedMembers;
+  const isGroup = (members?.length ?? 0) > 1;
+
+  const inboxIDs = useMemo(
+    () => members?.map((member) => member.inboxID) ?? [inboxID],
+    [members, inboxID],
+  );
+
+  const readInboxes = inboxIDs.length === 0 ? inboxID : inboxIDs;
+
+  const historicalInboxes = useMemo(
+    () =>
+      departedMembers === undefined
+        ? readInboxes
+        : [...inboxIDs, ...departedMembers.map((member) => member.inboxID)],
+    [departedMembers, inboxIDs, readInboxes],
+  );
+
+  const labels = new Map(
+    [...(members ?? []), ...(departedMembers ?? [])].map((member) => [
+      member.inboxID,
+      props.names?.get(member.agentID) ?? 'Agent',
+    ]),
+  );
+
   const transcript = useTranscriptSwitch();
-  const records = useTurnRecords(transcript.isOn, conversation.pageStarts, inboxID);
+
+  const records = useTurnRecords(
+    transcript.isOn,
+    conversation.pageStarts,
+    readInboxes,
+    props.isOrdinary,
+  );
+
   const actors = useActors();
   const line = useWorkingLine(inboxID);
 
   const turns = useTurns(
     collectTurnWindows(conversation.pageStarts, conversation.hasEarlier),
     conversation.status === 'ready',
-    inboxID,
+    historicalInboxes,
   );
 
   const placed = placeSentFiles({
@@ -114,11 +157,12 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const [sends, setSends] = useState(0);
   const [inspectionRevision, setInspectionRevision] = useState(0);
   const shownInboxID = props.isSendDisabled === true ? null : inboxID;
+  const legacyShownInbox = props.isOrdinary === true ? null : shownInboxID;
 
   useShownThread(shownInboxID);
   usePopupThread(threadID);
 
-  const popupInboxID = shownInboxID === threadID ? null : shownInboxID;
+  const popupInboxID = legacyShownInbox === threadID ? null : legacyShownInbox;
 
   usePopupThread(popupInboxID);
 
@@ -133,7 +177,11 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const running =
     props.isOrdinary === true
       ? turns.turns.findLast(
-          (stored) => stored.endedAtMs === null && !records.endedTurnIDs.includes(stored.turnID),
+          (stored) =>
+            turns.inboxes.get(stored.turnID) === inboxID &&
+            stored.endedAtMs === null &&
+            !records.endedTurnIDs.includes(stored.turnID) &&
+            !conversation.endedTurns.some((ended) => ended.turnID === stored.turnID),
         )
       : undefined;
 
@@ -142,8 +190,15 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const retryWait = hasTurnEnded ? null : props.shownWait;
   const hasTurn = turn !== null || retryWait !== null;
   const interrupt = useInterrupt(turn?.turnID ?? pickWaitIdentity(retryWait), inboxID);
+  const inboxPreviews = props.previews ?? new Map<string, InboxPreview>();
 
-  const lines = placeTurns({
+  const cutTexts = new Map(
+    conversation.endedTurns
+      .filter((ended) => ended.outcome === 'interrupted' && ended.text !== '')
+      .map((ended) => [ended.turnID, ended.text]),
+  );
+
+  const turnPlacement = {
     messages: placed.messages,
     turns: turns.turns,
     actions: turns.actions,
@@ -151,13 +206,57 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     records: records.records,
     showsRecords: transcript.isOn,
     isOrdinary: props.isOrdinary,
-    cutTexts: new Map(
-      conversation.endedTurns
-        .filter((ended) => ended.outcome === 'interrupted' && ended.text !== '')
-        .map((ended) => [ended.turnID, ended.text]),
-    ),
+    cutTexts,
     youID: actors.youID,
-  });
+  };
+
+  const lines = isGroup
+    ? placeInboxTurns(turnPlacement, labels, turns.inboxes, records.inboxes)
+    : placeTurns(turnPlacement);
+
+  const participantActivity = isGroup
+    ? pickParticipantActivity({
+        members: members ?? [],
+        labels,
+        previews: inboxPreviews,
+        turns,
+        records,
+      })
+    : [];
+
+  const hiddenPreviews = new Set([
+    ...(props.erasedMessageIDs ?? []),
+    ...conversation.messages.flatMap((message) =>
+      message.sourceMessageID === undefined
+        ? [message.messageID]
+        : [message.messageID, message.sourceMessageID],
+    ),
+  ]);
+
+  const singlePreviews =
+    conversation.turn !== null &&
+    conversation.turn.text.trim() !== '' &&
+    (!hasTurnEnded || conversation.turn.messageID !== undefined)
+      ? [...conversation.replies, conversation.turn]
+      : conversation.replies;
+
+  const shownPreviews = isGroup
+    ? participantActivity.flatMap((activity) =>
+        [...activity.replies, ...(activity.turn === null ? [] : [activity.turn])]
+          .filter(
+            (draft) =>
+              draft.text.trim() !== '' &&
+              (draft.messageID === undefined || !hiddenPreviews.has(draft.messageID)),
+          )
+          .map((draft) => ({
+            text: draft.text,
+            agentLabel: activity.label,
+            key: `${activity.member.inboxID}/${draft.messageID ?? activity.turn?.turnID}`,
+          })),
+      )
+    : singlePreviews.filter(
+        (draft) => draft.messageID === undefined || !hiddenPreviews.has(draft.messageID),
+      );
 
   const isLinkMissing =
     linkedMessageID !== undefined &&
@@ -206,6 +305,11 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
 
   const content = (
     <main className={layout}>
+      {inboxIDs
+        .filter((id) => props.isOrdinary === true && id !== threadID)
+        .map((id) => (
+          <InboxApprovals key={id} inboxID={id} />
+        ))}
       {props.header}
       {threadID === CONVERSATION_THREAD_ID ? (
         <StartFreshControl
@@ -278,7 +382,11 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
       ) : null}
       <ConversationScroller
         anchor={linkedMessageID === undefined ? undefined : toMessageAnchor(linkedMessageID)}
-        arrivals={conversation.messages.length + outbox.entries.length + (turn?.text.length ?? 0)}
+        arrivals={
+          conversation.messages.length +
+          outbox.entries.length +
+          shownPreviews.reduce((total, draft) => total + draft.text.length, 0)
+        }
         onEarlierWanted={props.onEarlierWanted}
         sends={sends}
         startKey={conversation.messages[0]?.messageID}
@@ -294,7 +402,11 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           entries={outbox.entries}
           filesAfter={placed.filesAfter}
           isOrdinary={props.isOrdinary}
-          isWorking={working}
+          isWorking={
+            isGroup
+              ? working && !participantActivity.some((activity) => activity.shown !== null)
+              : working
+          }
           line={retryWait === null ? line : null}
           lines={conversation.hasEarlier ? dropEarliest(lines) : lines}
           messages={placed.messages}
@@ -308,21 +420,52 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           onSend={outbox.send}
           renderNotesAfter={notes.renderAfter}
           threadID={inboxID}
-          previews={
-            conversation.turn !== null &&
-            conversation.turn.text.trim() !== '' &&
-            (!hasTurnEnded || conversation.turn.messageID !== undefined)
-              ? [...conversation.replies, conversation.turn]
-              : conversation.replies
+          previews={shownPreviews}
+          participantActivity={
+            isGroup ? (
+              <div className={notice}>
+                {participantActivity.map((activity) =>
+                  activity.shown === null ? null : (
+                    <div key={activity.member.membershipID}>
+                      <p role="status">
+                        {activity.label} is working. {activity.line}
+                      </p>
+                      <ParticipantInterrupt
+                        inboxID={activity.member.inboxID}
+                        name={activity.label}
+                        turnID={activity.shown}
+                      />
+                    </div>
+                  ),
+                )}
+              </div>
+            ) : null
           }
         />
       </ConversationScroller>
-      <TurnTroubleNotice
-        canRetry={threadID === CONVERSATION_THREAD_ID}
-        isOrdinary={props.isOrdinary}
-        retryWait={retryWait}
-        trouble={records.trouble}
-      />
+      {isGroup ? (
+        participantActivity.map((activity) => {
+          const trouble = records.troubleByInbox.get(activity.member.inboxID);
+
+          return trouble === undefined ? null : (
+            <TurnTroubleNotice
+              key={activity.member.membershipID}
+              agentLabel={activity.label}
+              canRetry={false}
+              isOrdinary={props.isOrdinary}
+              retryWait={activity.wait}
+              trouble={trouble}
+            />
+          );
+        })
+      ) : (
+        <TurnTroubleNotice
+          canRetry={threadID === CONVERSATION_THREAD_ID}
+          isOrdinary={props.isOrdinary}
+          retryWait={retryWait}
+          trouble={records.trouble}
+        />
+      )}
       <HeldCallsNotice />
       <PressWait press={interrupt.press} />
       {interrupt.error === null ? null : (
@@ -341,7 +484,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
 
             outbox.add(message);
           }}
-          onInterrupt={hasTurn ? interrupt.interrupt : undefined}
+          onInterrupt={hasTurn && !isGroup ? interrupt.interrupt : undefined}
         />
       </div>
     </main>
@@ -350,6 +493,8 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   return (
     <ThreadRequestInspection
       agentLabel={props.agentLabel}
+      inboxes={turns.inboxes}
+      labels={labels}
       messages={conversation.messages}
       revision={inspectionRevision}
       threadID={threadID}
@@ -358,6 +503,16 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
       {content}
     </ThreadRequestInspection>
   );
+}
+
+interface InboxApprovalsProps {
+  readonly inboxID: string;
+}
+
+function InboxApprovals(props: InboxApprovalsProps): null {
+  usePopupThread(props.inboxID);
+
+  return null;
 }
 
 // What came before the first message shown stands among the earlier ones, once they load.
