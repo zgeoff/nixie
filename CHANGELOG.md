@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.202.0](https://github.com/zgeoff/nixie/compare/v0.201.0...v0.202.0) (2026-12-29)
+
+
+### Features
+
+* **google:** edit documents and spreadsheets in place ([cb4b69f](https://github.com/zgeoff/nixie/commit/cb4b69f481f7f92813b93b066f3ac6523bc839fc))
+
 ## [0.201.0](https://github.com/zgeoff/nixie/compare/v0.200.0...v0.201.0) (2026-12-29)
 
 
