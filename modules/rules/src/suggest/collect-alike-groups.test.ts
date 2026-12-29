@@ -66,3 +66,25 @@ test('it leaves out an answer to an operation that is gone', () => {
 
   expect(groups).toStrictEqual([]);
 });
+
+test('it counts a rejection of any use against an operation that a rule names alone', () => {
+  const ctx = setupTest();
+
+  const groups = collectAlikeGroups(
+    [
+      ctx.buildAnswer('a-1', 'git status'),
+      ctx.buildAnswer('a-2', 'git push'),
+      ctx.buildAnswer('a-3', 'git log', 'reject'),
+    ],
+    new Map(
+      [...ctx.taken].map(([operation, taken]) => [operation, { ...taken, isNamedAlone: true }]),
+    ),
+  );
+
+  expect(
+    groups.map((group) => ({
+      approvals: group.approvals.map((answer) => answer.answerID),
+      rejectedCount: group.rejectedCount,
+    })),
+  ).toStrictEqual([{ approvals: ['a-1', 'a-2'], rejectedCount: 1 }]);
+});
