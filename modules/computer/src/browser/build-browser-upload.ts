@@ -5,6 +5,7 @@ import { buildRefused, refuseAct } from '../act/refuse-act.ts';
 import { MAX_FILE_BYTES } from '../constants.ts';
 import { buildPageOperation } from '../page/build-page-operation.ts';
 import type { ActPlan } from '../page/build-page-operation.ts';
+import { findSiteHost } from '../page/find-site-host.ts';
 import { PAGE_NOTE, browserInput } from './browser-input.ts';
 import {
   checkPageTarget,
@@ -77,7 +78,7 @@ export function buildBrowserUpload(plan: ActPlan) {
       const names = files.flatMap((file) => (file === null || 'kind' in file ? [] : [file.name]));
 
       return {
-        sentence: `Upload ${names.join(', ') || 'files'} to ${target.hosts[0] ?? 'a site'}`,
+        sentence: `Upload ${names.join(', ') || 'files'} to ${findSiteHost(target.control.frame) ?? 'a site'}`,
         fields: [
           ...asked.fileIDs.map((id) => ({ label: 'File', file: { type: 'files.file', id } })),
           describeTarget(target),

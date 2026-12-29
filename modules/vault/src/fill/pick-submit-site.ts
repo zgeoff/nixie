@@ -6,7 +6,7 @@ export function pickSubmitSite(
 ): string | null {
   const control = view.controls.find((one) => one.control === submit);
 
-  if (control === undefined || control.depth !== 0 || control.form < 0) {
+  if (control === undefined || control.form < 0) {
     return null;
   }
 
@@ -17,7 +17,7 @@ export function pickSubmitSite(
   return (
     view.fields.find(
       (field) =>
-        field.depth === 0 &&
+        field.depth === control.depth &&
         field.form === control.form &&
         field.skipped === null &&
         ['username', 'password', 'new-password'].includes(field.role ?? ''),

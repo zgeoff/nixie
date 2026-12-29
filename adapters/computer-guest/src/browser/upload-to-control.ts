@@ -3,6 +3,7 @@ import { actOnControl } from './act-on-control.ts';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
 import { ACTION_LIMIT_MS } from './constants.ts';
+import { setChooserFiles } from './set-chooser-files.ts';
 import type { RunAct } from './settle-by-abort.ts';
 import type { Tab } from './types.ts';
 
@@ -39,7 +40,7 @@ export function uploadToControl(
         element.click(options),
       ]);
 
-      await chooser.setFiles(files, options);
+      await setChooserFiles(chooser, ask.expect.frame, files);
     },
   });
 }

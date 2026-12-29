@@ -7,10 +7,12 @@ import { readEntryFields } from '../entry/read-entry-fields.ts';
 import { refuseVault, vaultRefusal } from '../entry/vault-refusal.ts';
 import type { Refused } from '../entry/vault-refusal.ts';
 import { writeEntryChange } from '../entry/write-entry-change.ts';
+import { readEntryWords } from '../state/read-entry-words.ts';
 import { readEntry } from '../state/read-entry.ts';
 import { readGroupName } from '../state/read-group-name.ts';
 import type { Entry, FillPlan, PageView, VaultKit, VaultReadTx } from '../types.ts';
 import type { FillInputs } from './build-fill-inputs.ts';
+import { pickFillControls } from './pick-fill-controls.ts';
 import { pickSubmitSite } from './pick-submit-site.ts';
 import { requireTarget } from './require-target.ts';
 
@@ -135,18 +137,19 @@ async function readSiteTarget<View extends PageView>(
         );
   }
 
+  const words = await readEntryWords(tx, [entry.entryID]);
+
+  const hasUsername = typeof words.get(entry.entryID)?.username === 'string';
+
   const forms = view.controls.flatMap((control) => {
     const site = pickSubmitSite(view, control.control);
+    const asked = { submit: control.control, hasUsername };
 
-    const hasPassword = view.fields.some(
-      (field) =>
-        field.depth === 0 &&
-        field.form === control.form &&
-        field.skipped === null &&
-        (field.role === 'password' || field.role === 'new-password'),
-    );
+    const isUsable =
+      pickFillControls({ ...asked, purpose: 'sign-in' }, view).kind === 'picked' ||
+      pickFillControls({ ...asked, purpose: 'change-password' }, view).kind === 'picked';
 
-    return site === null || !hasPassword ? [] : [{ control: control.control, site }];
+    return site === null || !isUsable ? [] : [{ control: control.control, site }];
   });
 
   const destinations = [...new Set(forms.map((form) => form.site))];
@@ -168,7 +171,7 @@ async function readSiteTarget<View extends PageView>(
   if (site === undefined) {
     return refuseVault(
       'no-field',
-      `Control ${input.submit ?? ''} submits no password form in this view.`,
+      `Control ${input.submit ?? ''} submits no sign-in or password form in this view.`,
     );
   }
 

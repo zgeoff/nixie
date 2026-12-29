@@ -35,7 +35,7 @@ function setupTest() {
 
   const fill = (
     fields: readonly StandInField[],
-    change: Partial<Pick<HeldFill, 'expect' | 'values'>> & {
+    change: Partial<Pick<HeldFill, 'expect' | 'submitOrigin' | 'values'>> & {
       readonly destinations?: HeldFill['attempt']['destinations'];
       readonly signal?: AbortSignal;
     } = {},
@@ -53,6 +53,7 @@ function setupTest() {
         fields: fields.map((field) => buildTypedField(field)),
         expect: change.expect ?? [],
         submit: 'E9',
+        ...(change.submitOrigin === undefined ? {} : { submitOrigin: change.submitOrigin }),
       },
       drive,
     );
@@ -954,6 +955,36 @@ test('it opens no password if the live submit destination is outside its binding
     kind: 'stopped',
     hasFilled: false,
     at: { kind: 'site', control: 'E1' },
+    page: null,
+  });
+});
+
+test('it opens no password if the live destination changes to another bound origin', async () => {
+  const ctx = setupTest();
+
+  const field = {
+    control: 'E1',
+    value: 'plum-basket-83',
+    origins: ['https://shop.test', 'https://first.test', 'https://second.test'],
+  };
+
+  const report = await ctx.fillPage(
+    [field],
+    { submitOrigin: 'https://first.test' },
+    async (fill) => {
+      await fill.open({
+        ...buildFoundPage('https://shop.test', 'E1'),
+        submitPostsTo: 'https://second.test',
+      });
+
+      return { kind: 'filled', hasFilled: true, page: { text: 'done' } };
+    },
+  );
+
+  expect(report).toStrictEqual({
+    kind: 'stopped',
+    hasFilled: false,
+    at: { kind: 'changed', control: 'E9' },
     page: null,
   });
 });

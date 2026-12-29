@@ -30,6 +30,7 @@ export interface FillPageTarget<View extends PageView> {
 export interface FillTarget<View extends PageView> extends FillPageTarget<View> {
   readonly entry: Entry;
   readonly words: EntryWords;
+  readonly submitOrigin: string | null;
 }
 
 type ReadView<View extends PageView> = Pick<VaultBrowser<View>, 'readView'>;
@@ -94,7 +95,7 @@ export async function readFillTarget<View extends PageView>(
         'wrong-site',
         `The form sends to ${site}, which is no site of “${words.label}”. Use vault_add_site with the same view and submit control to add that site.`,
       )
-    : { ...page, entry, words };
+    : { ...page, entry, words, submitOrigin: site };
 }
 
 function refuseGoneView(): Refused {

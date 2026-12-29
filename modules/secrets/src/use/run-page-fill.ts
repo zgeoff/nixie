@@ -142,6 +142,14 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
     return { kind: 'stopped', at: { kind: 'site' } };
   }
 
+  if (
+    fill.submitOrigin !== undefined &&
+    page.submitPostsTo !== undefined &&
+    fill.submitOrigin !== page.submitPostsTo
+  ) {
+    return { kind: 'stopped', at: { kind: 'changed', control: fill.submit } };
+  }
+
   for (const field of fill.fields) {
     const use = await field.held.readUse();
 

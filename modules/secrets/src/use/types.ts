@@ -254,6 +254,8 @@ export interface HeldUse {
 
 // A fill as a feature asked for it, with its secrets still closed.
 export interface HeldFill extends Pick<OpenedFill, 'expect' | 'submit' | 'tab' | 'values'> {
+  readonly submitOrigin?: string | null;
+
   // the send attempt that asks, as the kernel made it
   readonly attempt: Pick<CheckedAttempt, 'actionID' | 'destinations' | 'signal'>;
   readonly fields: readonly { readonly control: string; readonly held: HeldUse }[];

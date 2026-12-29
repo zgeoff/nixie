@@ -27,7 +27,7 @@ export interface BrowserView {
   // with its frame's depth and its form, so a fill types into the form that the control submits.
   readonly controls: readonly Pick<
     SavedPage['controls'][number],
-    'control' | 'depth' | 'form' | 'point' | 'postsTo'
+    'control' | 'depth' | 'form' | 'frame' | 'point' | 'postsTo'
   >[];
 
   // Each field a password or a card could go in, picked by the guest. The assistant picks none.

@@ -69,7 +69,12 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
         ...(isLocked ? ['vault.open-locked' as const] : []),
       ];
 
-      return buildFillImpact(target.view, buildEntryUses(target.entry), effects);
+      return buildFillImpact(
+        target.view,
+        buildEntryUses(target.entry),
+        effects,
+        target.submitOrigin,
+      );
     },
     describe: async (input, tx) => {
       const found = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
@@ -83,6 +88,7 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
           words: target.words,
           groupName: await readGroupName(tx, target.entry.groupID),
           submit: input.submit,
+          submitOrigin: target.submitOrigin,
         }),
         approveLabel: 'Change the password',
         basis: `${String(target.entry.version)} ${input.viewID}`,

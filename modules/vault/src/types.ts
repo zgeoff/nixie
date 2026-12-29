@@ -140,6 +140,7 @@ interface PageControl {
   readonly control: string;
   readonly depth: number;
   readonly form: number;
+  readonly frame?: string;
   readonly postsTo?: string | null;
 
   // Its middle on the picture, from 0 to 1 across and down, or null out of view.

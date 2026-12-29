@@ -55,6 +55,41 @@ test('it adds the destination of the password form when the page is already boun
   });
 });
 
+test.each([
+  { step: 'the username step', role: 'username', depth: 0 },
+  { step: 'a password form in a same-origin frame', role: 'password', depth: 1 },
+])('it approves the destination of $step', async (row) => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E2', role: row.role, depth: row.depth })],
+    submits: [
+      {
+        control: 'E9',
+        depth: row.depth,
+        form: 0,
+        point: null,
+        postsTo: 'https://login.reef.example',
+      },
+    ],
+  });
+
+  ctx.asks.add('vault.add-site');
+
+  await ctx.you.act('vault.add-site', { viewID: 'vue_1', entryID, submit: 'E9' });
+
+  const card = await ctx.readApproval();
+  const result = await ctx.you.act('kernel.answer', card);
+  const entry = await ctx.readEntry(entryID);
+
+  expect({ result, sites: entry?.sites }).toMatchObject({
+    result: { kind: 'done' },
+    sites: ['https://tide.example', 'https://login.reef.example'],
+  });
+});
+
 test('it lists the submit controls when their password destinations differ', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();
