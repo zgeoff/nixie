@@ -229,7 +229,9 @@ test('it keeps an ordinary backup under a schema name through upgrade copy rotat
 
   const keys = new Database(join(ctx.folder, backup, COPY_FILES.apart), { readonly: true });
 
-  onTestFinished(() => keys.close());
+  onTestFinished(() => {
+    keys.close();
+  });
 
   expect({
     refused,

@@ -1874,9 +1874,17 @@ test('it refuses an incomplete backup renamed to match the local upgrade copy pa
 
   invariant(opened.kind === 'opened', 'the store did not open');
 
-  const revisions = await opened.store.readMigrations([]).finally(() => opened.store.close());
+  let ran: number;
 
-  const renamed = `${ctx.dataPath}.schema-${String(revisions.ran)}`;
+  try {
+    const revisions = await opened.store.readMigrations([]);
+
+    ran = revisions.ran;
+  } finally {
+    await opened.store.close();
+  }
+
+  const renamed = `${ctx.dataPath}.schema-${String(ran)}`;
 
   renameSync(saved, renamed);
 
