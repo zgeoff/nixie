@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.204.1](https://github.com/zgeoff/nixie/compare/v0.204.0...v0.204.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **agent:** frame idle turns as heartbeats ([#2954](https://github.com/zgeoff/nixie/issues/2954)) ([9a92062](https://github.com/zgeoff/nixie/commit/9a92062ee04d034be289308938e5446d8e368558))
+
 ## [0.204.0](https://github.com/zgeoff/nixie/compare/v0.203.0...v0.204.0) (2026-12-29)
 
 
