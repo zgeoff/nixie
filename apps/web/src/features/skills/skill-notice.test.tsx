@@ -148,6 +148,7 @@ test('it undoes an edit by saving the preceding files against the version in the
     input: {
       name: 'kites',
       version: notice.version,
+      changeID: notice.changeID,
       files: [{ path: 'SKILL.md', text: 'Check the wind.' }],
     },
     clientActionID: expect.any(String),
@@ -198,7 +199,7 @@ test.each([
 
   expect(stub.calls).toContainEqual({
     operation: 'skills.retire',
-    input: { name: 'kites' },
+    input: { name: 'kites', changeID: notice.changeID },
     clientActionID: expect.any(String),
   });
 });
@@ -215,18 +216,19 @@ test('it offers no Undo for a version that is no longer in force', async () => {
   const opener = await rendered.findByRole('button', { name: 'View' });
 
   await user.click(opener);
-  await rendered.findByText('This version is no longer in force.');
+  await rendered.findByText('The skill has changed since then.');
 
   expect(rendered.queryByRole('button', { name: 'Undo' })).toBeNull();
 });
 
-test('it keeps Undo and says why when the undo is refused', async () => {
+test('it tells you when the skill changed between opening its notice and pressing Undo', async () => {
   const stub = setupTest();
 
   stub.updateResult('skills.retire', {
     kind: 'refused',
     actionID: 'action-1',
-    refusal: { kind: 'refused', reason: 'No skill in force has that name.' },
+    refusal: { kind: 'refused', reason: 'The skill has changed since then. Nothing was undone.' },
+    sentence: 'The skill has changed since then. Nothing was undone.',
   });
 
   const user = userEvent.setup();
@@ -248,6 +250,7 @@ test('it keeps Undo and says why when the undo is refused', async () => {
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert).toHaveTextContent('The undo did not finish.');
+  expect(alert).toHaveTextContent('The skill has changed since then. Nothing was undone.');
+  expect(rendered.queryByText('Undone.')).toBeNull();
   expect(rendered.getByRole('button', { name: 'Undo' })).toBeEnabled();
 });

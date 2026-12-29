@@ -11,7 +11,7 @@ export function collectNotices(
   return entries
     .flatMap((entry) => {
       const skill = entry.skill;
-      const currentNumber = skill.state === 'active' ? skill.number : null;
+      const currentChangeID = skill.state === 'active' ? entry.changes.at(-1)?.changeID : null;
 
       return collectShown(entry.changes)
         .filter((change) => !isOwner({ id: change.actorID }))
@@ -26,7 +26,7 @@ export function collectNotices(
             version: change.version,
             number: change.number,
             isNew: change.isNew,
-            isInForce: change.number === currentNumber,
+            isInForce: change.changeID === currentChangeID,
           },
         }));
     })

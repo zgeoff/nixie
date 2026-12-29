@@ -8830,6 +8830,7 @@ declare module '@heynixie/contract' {
     readonly 'skills.retire': {
       readonly input: {
         readonly name: string;
+        readonly changeID?: string;
       };
       readonly output: {
         readonly name: string;
@@ -8867,6 +8868,7 @@ declare module '@heynixie/contract' {
       readonly input: {
         readonly name: string;
         readonly version?: string;
+        readonly changeID?: string;
         readonly files: readonly {
           readonly path: string;
           readonly text: string;

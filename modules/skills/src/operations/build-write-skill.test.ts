@@ -48,6 +48,49 @@ test('it saves writes from both callers in one skill', async () => {
   });
 });
 
+test('it leaves a restored skill in force when Undo of an old edit sends the same file version', async () => {
+  const ctx = await setupTest();
+
+  await writeSkill(ctx, 'you', 'garden', 'Water at dawn.');
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dusk.');
+
+  const [notice] = await ctx.owner.act('skills.notices', {});
+
+  invariant(notice !== undefined, 'the edit yielded an Undo notice');
+
+  await ctx.owner.attempt('skills.retire', { name: 'garden' });
+  await ctx.owner.attempt('skills.restore', { name: 'garden' });
+
+  const [before] = await listSkills(ctx);
+
+  const undo = await ctx.owner.attempt('skills.write', {
+    name: 'garden',
+    version: notice.version,
+    changeID: notice.changeID,
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Tends beds.\n---\nWater at dawn.',
+      },
+    ],
+  });
+
+  const [after] = await listSkills(ctx);
+  const words = await readSkill(ctx, 'conversation', 'garden');
+
+  expect({
+    result: undo.kind,
+    sentence: undo.kind === 'refused' ? undo.sentence : null,
+    versionBefore: before?.version,
+    after: [after?.state, after?.version, after?.number, words],
+  }).toStrictEqual({
+    result: 'refused',
+    sentence: 'The skill has changed since then. Nothing was undone.',
+    versionBefore: notice.version,
+    after: ['in-force', notice.version, 2, 'Water at dusk.\n'],
+  });
+});
+
 test('it brings back your retired skill when you write the same text', async () => {
   const ctx = await setupTest();
 

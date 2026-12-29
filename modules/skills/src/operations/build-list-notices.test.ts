@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import invariant from 'tiny-invariant';
 import { buildSkills } from '../test-utils/build-skills.ts';
+import { listSkills } from '../test-utils/list-skills.ts';
 import { openThread } from '../test-utils/open-thread.ts';
 import { readSkill } from '../test-utils/read-skill.ts';
 import { writeSkill } from '../test-utils/write-skill.ts';
@@ -92,7 +93,7 @@ test('it gives one for a skill that the assistant writes again under the name it
   ]);
 });
 
-test('it gives one for a skill that the assistant restores, and none for one that you restore', async () => {
+test('it offers Undo on neither older notice after you restore the skill', async () => {
   const ctx = await setupTest();
 
   await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
@@ -105,9 +106,39 @@ test('it gives one for a skill that the assistant restores, and none for one tha
   const notices = await ctx.owner.act('skills.notices', {});
 
   expect(notices.map((notice) => [notice.isNew, notice.isInForce])).toStrictEqual([
-    [false, true],
-    [true, true],
+    [false, false],
+    [true, false],
   ]);
+});
+
+test('it leaves a later edit in force when Undo of a new skill reaches retirement', async () => {
+  const ctx = await setupTest();
+
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
+
+  const [notice] = await ctx.owner.act('skills.notices', {});
+
+  invariant(notice !== undefined, 'the write yielded an Undo notice');
+
+  await writeSkill(ctx, 'you', 'garden', 'Water at dusk.');
+
+  const undo = await ctx.owner.attempt('skills.retire', {
+    name: 'garden',
+    changeID: notice.changeID,
+  });
+
+  const [current] = await listSkills(ctx);
+  const words = await readSkill(ctx, 'conversation', 'garden');
+
+  expect({
+    result: undo.kind,
+    sentence: undo.kind === 'refused' ? undo.sentence : null,
+    skill: [current?.state, current?.number, words],
+  }).toStrictEqual({
+    result: 'refused',
+    sentence: 'The skill has changed since then. Nothing was undone.',
+    skill: ['in-force', 2, 'Water at dusk.\n'],
+  });
 });
 
 test('it says that a version is no longer in force once you retire the skill, across a restart too', async () => {

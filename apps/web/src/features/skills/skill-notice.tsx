@@ -134,11 +134,12 @@ function NoticeUndo(props: NoticeUndoProps): ReactNode {
   const undo = useMutation({
     mutationFn: async () => {
       if (props.retires) {
-        await runOperation(retire, { name: notice.name });
+        await runOperation(retire, { name: notice.name, changeID: notice.changeID });
       } else if (props.before !== undefined) {
         await runOperation(write, {
           name: notice.name,
           version: notice.version,
+          changeID: notice.changeID,
           files: [...props.before],
         });
       }
@@ -151,7 +152,7 @@ function NoticeUndo(props: NoticeUndoProps): ReactNode {
   }
 
   if (!notice.isInForce) {
-    return <p>This version is no longer in force.</p>;
+    return <p>The skill has changed since then.</p>;
   }
 
   if (!props.canUndo) {

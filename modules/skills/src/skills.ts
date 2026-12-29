@@ -15,7 +15,7 @@ import { buildReadSkill } from './operations/build-read-skill.ts';
 import { buildRetirement } from './operations/build-retirement.ts';
 import { buildSwitchSkill } from './operations/build-switch-skill.ts';
 import { buildWriteSkill } from './operations/build-write-skill.ts';
-import { readOutputSchema } from './schema/constants.ts';
+import { readOutputSchema, restoreInputSchema, retireInputSchema } from './schema/constants.ts';
 import type { ReadOutput } from './schema/constants.ts';
 import { buildShownSkill } from './state/build-shown-skill.ts';
 import { createHeldSkills } from './state/create-held-skills.ts';
@@ -48,17 +48,27 @@ export function skills(options: SkillsOptions) {
     'skills.open': buildOpenSkill(kit, parts),
     'skills.write': buildWriteSkill(kit, parts),
     'skills.edit': buildEditSkill(kit, parts),
-    'skills.retire': buildRetirement(kit, parts, {
-      retired: true,
-      toolName: 'skills_retire',
-      description:
-        'Retires a skill, whoever wrote it. Every version stays, and skills_restore brings it back.',
-    }),
-    'skills.restore': buildRetirement(kit, parts, {
-      retired: false,
-      toolName: 'skills_restore',
-      description: 'Restores a retired skill, whoever retired it.',
-    }),
+    'skills.retire': buildRetirement(
+      kit,
+      parts,
+      {
+        retired: true,
+        toolName: 'skills_retire',
+        description:
+          'Retires a skill, whoever wrote it. Every version stays, and skills_restore brings it back.',
+      },
+      retireInputSchema,
+    ),
+    'skills.restore': buildRetirement(
+      kit,
+      parts,
+      {
+        retired: false,
+        toolName: 'skills_restore',
+        description: 'Restores a retired skill, whoever retired it.',
+      },
+      restoreInputSchema,
+    ),
     'skills.switch': buildSwitchSkill(kit, parts),
     'skills.notices': buildListNotices(kit, parts),
   } as const;
