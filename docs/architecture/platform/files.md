@@ -42,9 +42,6 @@ upload and leaves those external bytes alone.
 The assistant can open a saved file by ID from any thread. A feature that needs to read a file for
 background work has a separate way to read files it saved itself.
 
-An agent working in an ordinary thread can use a file ID to open a file the user uploaded or the
-agent made, including files from other threads.
-
 A [picture in the library](../connections/pictures.md) has a private file. The server removes that
 file when the user [forgets the picture](event-log.md#erasing).
 

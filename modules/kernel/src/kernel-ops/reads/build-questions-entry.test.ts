@@ -153,25 +153,36 @@ test('#proposals_list shows waiting cards from every asker with their tool and t
   });
 });
 
-test('#proposals_list finds the cards the caller can withdraw by actor and cause', async () => {
+test('#proposals_list filters by actor across threads and by tool', async () => {
   const ctx = await setupTest();
 
   const caller = ctx.inSession('pots');
 
   const own = await caller.act('garden.plant', { name: 'thyme' });
+  const otherThread = await ctx.inSession('seeds').act('garden.plant', { name: 'basil' });
+  const otherActor = await ctx.capability.act('garden.plant', { name: 'mint' });
 
-  await ctx.inSession('seeds').act('garden.plant', { name: 'basil' });
-  await ctx.capability.act('garden.plant', { name: 'mint' });
-
-  invariant(own.kind === 'asked', 'the assistant has a waiting card');
+  invariant(
+    own.kind === 'asked' && otherThread.kind === 'asked' && otherActor.kind === 'asked',
+    'each planting has a waiting card',
+  );
 
   const listed = await caller.act('kernel.questions', { by: 'me', tool: 'garden_plant' });
+  const others = await caller.act('kernel.questions', { by: 'others', tool: 'garden_plant' });
   const missing = await caller.act('kernel.questions', { tool: 'garden_water' });
 
-  invariant(listed.kind === 'done' && missing.kind === 'done', 'the filters return cards');
+  invariant(
+    listed.kind === 'done' && others.kind === 'done' && missing.kind === 'done',
+    'the filters return cards',
+  );
 
   expect({
     mine: listed.value.map((proposal) => proposal.shortID),
+    others: others.value.map((proposal) => proposal.shortID),
     missing: missing.value,
-  }).toStrictEqual({ mine: [own.shortID], missing: [] });
+  }).toStrictEqual({
+    mine: [own.shortID, otherThread.shortID],
+    others: [otherActor.shortID],
+    missing: [],
+  });
 });

@@ -2049,7 +2049,7 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
 
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'denied' });
   await page.waitForText('Voice typing blocked');
-  await page.view.click('main summary');
+  await page.view.click('form:has(textarea[aria-label="Message"]) summary');
   await page.waitForText('Set Microphone to Allow.');
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'granted' });
   await page.waitForText('Voice typing on');
