@@ -2154,7 +2154,9 @@ test('it reports a truncated restored attachment in trial health', async () => {
   await waitFor(async () => {
     const code = await ctx.run(['health'], env);
 
-    expect({ code, report: JSON.parse(ctx.lines.at(-1) ?? 'null') }).toMatchObject({
+    const report: unknown = JSON.parse(ctx.lines.at(-1) ?? 'null');
+
+    expect({ code, report }).toMatchObject({
       code: 1,
       report: {
         parts: expect.arrayContaining([
