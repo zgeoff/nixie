@@ -1,4 +1,4 @@
-import { field, refuse } from '@heynixie/kernel';
+import { SendRefusedError, field, refuse } from '@heynixie/kernel';
 import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -75,13 +75,29 @@ export function buildPush(kit: NotificationsKit, options: NotificationsOptions) 
 
       // A push that may have arrived never buzzes twice.
       retry: { kind: 'never' },
-      tries: (intent) => (intent.kind === 'ring' ? 1 : 3),
+
+      // A message has one more, because waiting out quiet hours spends one.
+      tries: (intent) =>
+        match(intent.kind)
+          .with('ring', () => 1)
+          .with('count', () => 3)
+          .with('message', () => 4)
+          .exhaustive(),
       whenUnknown: 'fail',
       runsWhileHeld: true,
       timeLimitMs: TIME_LIMIT_MS,
       startBeforeMs: (intent) => intent.endsAtMs,
       attempt: async (intent, context): Promise<Sent> => {
         const next = await context.read((tx) => readNextPush(tx, options, intent));
+
+        // Only a refusal tries again later. Ending the push here would lose the message.
+        if (next.kind === 'quiet') {
+          throw new SendRefusedError('quiet hours hold it', {
+            changed: 'nothing',
+            canClear: true,
+            retryAfterMs: next.waitMs,
+          });
+        }
 
         if (next.kind !== 'push') {
           return next;

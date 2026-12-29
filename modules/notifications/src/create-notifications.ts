@@ -37,7 +37,7 @@ export function createNotifications(options: NotificationsOptions) {
       settings: { shortIDPrefix: 'nst', forget: 'plain' },
       keys: { shortIDPrefix: 'nky', forget: 'never' },
       browser: { shortIDPrefix: 'nbr', forget: 'never' },
-      notice: { shortIDPrefix: 'ntc', forget: 'never' },
+      notice: { shortIDPrefix: 'ntc', forget: 'plain' },
     },
     migrations: NOTIFICATIONS_MIGRATIONS,
     uses: { pushKeys: secrets.use({ type: 'push-key' }) },
@@ -53,7 +53,7 @@ export function createNotifications(options: NotificationsOptions) {
       'notifications.turn-on': kit.operation(buildTurnOn(options)),
       'notifications.change-settings': kit.operation(buildChangeSettings()),
       'notifications.push': buildPush(kit, options),
-      'notifications.send': kit.operation(buildSend()),
+      'notifications.send': kit.operation(buildSend(options)),
     },
     projections: [
       kit.projection(notificationsSettings.projection),

@@ -1621,3 +1621,91 @@ test('it sends a card whose words are longer than one push holds, cut short', as
 
   expect(ctx.listReceived(phone)).toMatchObject([{ text: expect.stringMatching(/^Sow .*…$/u) }]);
 });
+
+test('it says that quiet hours hold a message, and when they end', async () => {
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+
+  await ctx.turnOn('phone', ctx.createBrowser());
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  const sent = await ctx.actAs(null, 'notifications.send', { text: 'The greenhouse is open' });
+
+  expect(sent).toMatchObject({
+    kind: 'done',
+    value: { browsers: 1, note: 'Quiet hours hold it until 07:00, and then it goes.' },
+  });
+});
+
+test('it holds the next try of a message until quiet hours end, after two busy answers too', async () => {
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T21:58:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '90' } }),
+  );
+
+  await ctx.actAs(null, 'notifications.send', { text: 'The greenhouse is open' });
+  await ctx.pass(95);
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  await ctx.pass(600);
+
+  const during = ctx.listReceived(phone).length;
+
+  await ctx.skip(9 * HOUR_MS);
+  await ctx.pass(1);
+
+  // The first two are the tries that the busy service turned away.
+  expect([during, ctx.listReceived(phone).length]).toStrictEqual([2, 3]);
+});
+
+test('it sends nothing of a message whose notice you forgot, and erases its words', async () => {
+  const ctx = await setupTest({ startMs: Date.parse('2031-03-05T22:30:00Z') });
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+
+  await ctx.actAs('phone', 'notifications.change-settings', {
+    quietHours: { from: '22:00', until: '07:00' },
+  });
+
+  await ctx.actAs(null, 'notifications.send', { text: 'Prune the quince' });
+
+  const log = await ctx.readOpenedLog();
+
+  const asked = log.find((event) => event.envelope.kind === 'notifications.message-asked');
+
+  invariant(asked, 'the message was asked for');
+
+  const subject = asked.envelope.subject;
+
+  const forgot = await ctx.actAs(null, 'kernel.forget', { subject });
+
+  await ctx.skip(9 * HOUR_MS);
+  await ctx.pass(1);
+
+  const kept = await ctx.readOpenedLog();
+
+  const texts = kept
+    .filter((event) => event.envelope.subject.id === subject.id)
+    .flatMap((event) => event.texts);
+
+  expect([
+    forgot,
+    ctx.listReceived(phone).length,
+    texts.join('\n').includes('Prune the quince'),
+  ]).toMatchObject([{ kind: 'done' }, 0, false]);
+});

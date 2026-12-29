@@ -17,7 +17,8 @@ export const NOTIFICATIONS_PROJECTION: Projection<NotificationsTables> = {
   },
   apply: (db, event) => applyEvent(db, event),
 
-  // A browser is the one subject that is forgotten, and it goes as soon as it is off.
+  // A forgotten browser goes, as soon as it is off. A forgotten notice keeps its row, which holds no
+  // words.
   forget: async (db, event) => {
     if (event.subject.type === BROWSER_SUBJECT_TYPE) {
       await removeBrowser(db, event.subject.id);

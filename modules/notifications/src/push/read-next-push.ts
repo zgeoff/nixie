@@ -4,8 +4,10 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { hasUrgentBrought } from '../decide/has-urgent-brought.ts';
 import { pickHoldUntilMs } from '../decide/pick-hold-until-ms.ts';
+import { pickQuietHeld } from '../decide/pick-quiet-held.ts';
 import { readHoldFacts } from '../decide/read-hold-facts.ts';
 import { readSources } from '../decide/read-sources.ts';
+import { readQuietEndMs } from '../settings/read-quiet-end-ms.ts';
 import { parseCovers } from '../state/parse-notification-event.ts';
 import { readBrowser } from '../state/read-browser.ts';
 import { readKeys } from '../state/read-keys.ts';
@@ -25,6 +27,12 @@ import { buildMessagePayload } from './build-message-payload.ts';
 import { buildRingPayload } from './build-ring-payload.ts';
 import type { WebPush } from './post-web-push.ts';
 
+// Quiet hours hold this message for now, and end after waitMs.
+interface QuietWait {
+  readonly kind: 'quiet';
+  readonly waitMs: number;
+}
+
 export type NextPush =
   | {
       readonly kind: 'push';
@@ -37,7 +45,8 @@ export type NextPush =
       // How often the browser had registered, to tell a late answer.
       readonly registrations: number;
     }
-  | { readonly kind: 'off' | 'nothing' | 'held' };
+  | { readonly kind: 'off' | 'nothing' | 'held' }
+  | QuietWait;
 
 interface AskedPush {
   readonly noticeID: string;
@@ -51,7 +60,8 @@ type Said =
       readonly toldCount: number | null;
       readonly timeToLiveSeconds: number;
     }
-  | { readonly kind: 'nothing' | 'held' };
+  | { readonly kind: 'nothing' | 'held' }
+  | QuietWait;
 
 // What to push now. It counts again and asks again whether to hold it, because a push can wait a long
 // time for a busy push service or for nixie to start.
@@ -81,7 +91,7 @@ export async function readNextPush(
     .returnType<Promise<Said>>()
     .with('ring', () => readRing(tx, options, notice, origin))
     .with('count', () => readCount(tx, { options, notice, browser, origin }))
-    .with('message', () => readMessage(tx, notice, origin))
+    .with('message', () => readMessage(tx, { options, notice, origin }))
     .exhaustive();
 
   return said.kind === 'said'
@@ -220,27 +230,42 @@ async function readItems(
 const MESSAGE_KEPT_FOR_SECONDS = 24 * 3600;
 const storedWords = z.object({ text: z.string() });
 
-// The worker holds a message through quiet hours, so it goes once it is asked here.
-async function readMessage(
-  tx: ReadTx<NotificationsScope>,
-  notice: NoticeRow,
-  origin: string,
-): Promise<Said> {
+interface MessageParts {
+  readonly options: NotificationsOptions;
+  readonly notice: NoticeRow;
+  readonly origin: string;
+}
+
+// The worker holds a new message through quiet hours. A later try asks again here, because quiet
+// hours can start between two tries.
+async function readMessage(tx: ReadTx<NotificationsScope>, parts: MessageParts): Promise<Said> {
+  const notice = parts.notice;
+
   invariant(notice.link !== null && notice.event_id !== null, 'a message has a link and words');
 
   const read = await tx.readPayload(notice.event_id);
 
-  return read.kind === 'present'
-    ? {
-        kind: 'said',
-        payload: buildMessagePayload({
-          noticeID: notice.notice_id,
-          text: storedWords.parse(read.payload).text,
-          link: notice.link,
-          origin,
-        }),
-        toldCount: null,
-        timeToLiveSeconds: MESSAGE_KEPT_FOR_SECONDS,
-      }
-    : { kind: 'nothing' };
+  if (read.kind !== 'present') {
+    return { kind: 'nothing' };
+  }
+
+  const quietEndMs = await readQuietEndMs(tx, parts.options);
+
+  const held = pickQuietHeld([notice], quietEndMs);
+
+  if (held.untilMs !== null) {
+    return { kind: 'quiet', waitMs: held.untilMs - tx.nowMs };
+  }
+
+  return {
+    kind: 'said',
+    payload: buildMessagePayload({
+      noticeID: notice.notice_id,
+      text: storedWords.parse(read.payload).text,
+      link: notice.link,
+      origin: parts.origin,
+    }),
+    toldCount: null,
+    timeToLiveSeconds: MESSAGE_KEPT_FOR_SECONDS,
+  };
 }
