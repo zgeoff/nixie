@@ -212,7 +212,17 @@ test('it downloads from a button and from a link without asking', async () => {
 });
 
 test('it hands a file to the guest from the same conversation', async () => {
-  const ctx = await setupTest();
+  const uploads: object[] = [];
+
+  const ctx = await setupTest({
+    policy: (_wired, asked) => {
+      if (asked.operation === 'computer.browser-upload') {
+        uploads.push(asked.impact);
+      }
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'The shop is known', credits: [] } });
+    },
+  });
 
   ctx.desktop.files.set('manifest.txt', new TextEncoder().encode('Three lanterns'));
 
@@ -228,13 +238,19 @@ test('it hands a file to the guest from the same conversation', async () => {
     fileIDs: [copied.value.fileID],
   });
 
-  expect({ uploaded, ask: ctx.desktop.asked.at(-1) }).toMatchObject({
+  expect({ uploaded, ask: ctx.desktop.asked.at(-1), uploads }).toMatchObject({
     uploaded: { kind: 'done' },
     ask: {
       kind: 'upload',
       control: 'E9',
       files: [{ name: 'manifest.txt', mediaType: 'text/plain', base64: 'VGhyZWUgbGFudGVybnM=' }],
     },
+    uploads: expect.arrayContaining([
+      expect.objectContaining({
+        contacts: [],
+        destinations: [{ kind: 'host', id: 'tide.example' }],
+      }),
+    ]),
   });
 });
 

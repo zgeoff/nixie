@@ -38,7 +38,7 @@ export function buildBrowserUpload(plan: ActPlan) {
     input,
     effects: EFFECTS,
     pins: { viewID: 'any' },
-    opens: 'own',
+    opens: 'last',
     whileHeld: 'refused',
     check: async (asked, tx) => {
       const fault = await checkPageTarget(tx, asked);
