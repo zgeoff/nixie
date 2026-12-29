@@ -102,8 +102,8 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
 
   const summary = collectAnswerText(sent.event.message);
   const hasCalls = sent.event.message.content.some((block) => block.type === 'tool-use');
-  const usesTools = sent.event.stop === 'tool_uses' && hasCalls;
-  const isSummary = sent.event.stop === 'end' && summary !== '';
+  const usesTools = hasCalls && (sent.event.stop === 'tool_uses' || sent.event.stop === 'end');
+  const isSummary = sent.event.stop === 'end' && !hasCalls && summary !== '';
 
   const ended: RequestEnded = {
     turnID,
@@ -122,7 +122,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
       await writeModelMessage(tx, run.thread.threadID, {
         turnID,
         requestID: sent.requestID,
-        event: sent.event,
+        event: { ...sent.event, stop: 'tool_uses' },
         reply: null,
         isRepeat: false,
       });

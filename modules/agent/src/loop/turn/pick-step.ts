@@ -11,6 +11,7 @@ import { collectEndsInUse } from './collect-ends-in-use.ts';
 import { collectMovedTurn } from './collect-moved-turn.ts';
 import { collectSummaryFailures } from './collect-summary-failures.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
+import { countTurnRequests } from './count-turn-requests.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
 import type { Oversize } from './find-oversize.ts';
@@ -443,14 +444,7 @@ function pickRequestStep(
     (record) => record.kind === 'request-started' && record.purpose === 'turn',
   ).length;
 
-  const uncounted = turn.filter(
-    (record) =>
-      record.kind === 'request-ended' &&
-      record.purpose === 'turn' &&
-      (record.error === 'auth' || record.cutBy === 'forget'),
-  ).length;
-
-  if (facts.requestLimit !== null && requests - uncounted >= facts.requestLimit) {
+  if (facts.requestLimit !== null && countTurnRequests(turn) >= facts.requestLimit) {
     return { kind: 'end-turn', turnID, end: { outcome: 'limit' } };
   }
 
@@ -500,7 +494,8 @@ function pickRequestStep(
     return { kind: 'heads-up', turnID, tokensLeft };
   }
 
-  const contextTokens = findContextTokens(records);
+  const transcript = isSummarizing ? records.slice(0, -turn.length) : records;
+  const contextTokens = findContextTokens(transcript);
 
   if (
     requests === 0 &&

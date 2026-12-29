@@ -793,7 +793,11 @@ test('it runs tools for a summary and gives their results to the model before ta
       toolUses: [{ name: 'notes_write', input: { text: 'March' } }],
       usage: { ...usage, inputTokens: 700 },
     },
-    { toolUses: [{ name: 'notes_write', input: { text: 'April' } }] },
+    {
+      stop: 'end',
+      text: 'One more note.',
+      toolUses: [{ name: 'notes_write', input: { text: 'April' } }],
+    },
     { text: 'Both dates saved.' },
     { text: 'Use trays.' },
   );
@@ -837,6 +841,32 @@ test('it runs tools for a summary and gives their results to the model before ta
     said: ['said: March.', 'said: Use trays.'],
     warnings: [],
   });
+});
+
+test('it shows a summary call before the pending question when the next summary request fails', async () => {
+  const ctx = await setupTest({ contextWindow: 1000, tools: [buildNoteTool()] });
+
+  const usage = { inputTokens: 860, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 };
+
+  ctx.script(
+    { text: 'The bulbs are dry.', usage },
+    { toolUses: [{ name: 'notes_write', input: {} }] },
+    { fail: { error: 'server_error', detail: 'Unavailable' } },
+    { text: 'Use peat.' },
+  );
+
+  await ctx.say('How are the bulbs?');
+  await ctx.settle();
+  await ctx.say('How should I store them?');
+  await ctx.settle();
+
+  expect(ctx.requests.at(-1)?.messages.slice(-2)).toStrictEqual([
+    expect.objectContaining({ role: 'result', name: 'notes_write' }),
+    expect.objectContaining({
+      role: 'user',
+      text: expect.stringContaining('How should I store them?'),
+    }),
+  ]);
 });
 
 test('it gives summary tools only the items shown before the pending input', async () => {
