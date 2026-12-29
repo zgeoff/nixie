@@ -1,8 +1,8 @@
 # places
 
-The user keeps a list of the sites, addresses and phone numbers that they know or block. nixie never
-reaches a blocked place, however it is written, and treats a known one by the rule the user wrote
-for the places they know.
+The user keeps a list of the sites, addresses and phone numbers that they know or block. While the
+starter rule `deny-blocked` stands, nixie never reaches a blocked place, however it is written.
+nixie treats a known place by the rule the user wrote for the places they know.
 
 ## Sub-features
 
@@ -104,7 +104,8 @@ the folder of the store. Run the other two the same way, with these words in pla
 
 ## Gotchas
 
-- Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you lift a block.
+- Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you lift a block on its row
+  or on the assistant's card, because both take one. A card that marks places known takes none.
 - A block of a site covers its subdomains, and a known site covers itself alone.
 - Read the address, number or host of a place on the page. `db query` gives only its ID, kind and
   level, because the tables hold no address.
