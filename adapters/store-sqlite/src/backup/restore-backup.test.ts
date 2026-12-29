@@ -645,7 +645,7 @@ test('it restores a marked local upgrade copy after the damaged store is moved a
   ctx.moveFolder('nixie.db', 'damaged.db');
 
   const ended = await ctx.restore(ctx.readUpgradeCopyName(), openWriterLock, filesDir, () =>
-    Promise.resolve(['beans']),
+    Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
   );
 
   const restored = await ctx.start(3000);
@@ -701,7 +701,9 @@ test('it recognizes a local upgrade copy when the upgrade was killed just after 
 
   writeFileSync(join(folder, UPGRADE_STAGE_MARK), identity);
 
-  const ended = await ctx.restore(copy, openWriterLock, filesDir, () => Promise.resolve(['beans']));
+  const ended = await ctx.restore(copy, openWriterLock, filesDir, () =>
+    Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
+  );
 
   expect(ended).toBe('put-back');
 });
@@ -2022,7 +2024,10 @@ test('it refuses an incomplete backup even when the destination already has its 
   const before = ctx.readDataFile();
 
   const ended = await ctx.restore('saved', openWriterLock, destination, () =>
-    Promise.resolve(['beans', 'rain']),
+    Promise.resolve([
+      { name: 'beans', sealedBytes: 9 },
+      { name: 'rain', sealedBytes: 11 },
+    ]),
   );
 
   expect({
@@ -2051,7 +2056,7 @@ test('it refuses a restore while a directory occupies a required attachment path
   const before = ctx.readDataFile();
 
   const ended = await ctx.restore('complete', openWriterLock, dirname(occupied), () =>
-    Promise.resolve(['beans']),
+    Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
   );
 
   expect({
@@ -2080,7 +2085,7 @@ test('it refuses a restore when a directory takes a required attachment path bef
   const restored = await restoreBackup(
     {
       ...ctx.buildRequest('complete', destination),
-      listKeptFiles: () => Promise.resolve(['beans']),
+      listKeptFiles: () => Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
     },
     {
       ...RESTORE_STEPS,
@@ -2117,7 +2122,7 @@ test('it refuses a backup whose files folder links to the destination', async ()
   const before = ctx.readDataFile();
 
   const ended = await ctx.restore('saved', openWriterLock, destination, () =>
-    Promise.resolve(['beans']),
+    Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
   );
 
   expect({ ended, storeKept: ctx.readDataFile().equals(before) }).toStrictEqual({
@@ -2142,7 +2147,7 @@ test('it restores a set that an earlier release staged for its backup job, and l
   ctx.removeFile(join('kept-files', 'b7e3c1a0-file'));
 
   const ended = await ctx.restore('000000000041', openWriterLock, filesDir, () =>
-    Promise.resolve(['b7e3c1a0-file']),
+    Promise.resolve([{ name: 'b7e3c1a0-file', sealedBytes: 9 }]),
   );
 
   const restored = await ctx.start(2000);

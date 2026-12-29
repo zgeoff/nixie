@@ -1,31 +1,42 @@
-import { readdir } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import { countMissingFiles } from './count-missing-files.ts';
-import type { MissingFiles } from './count-missing-files.ts';
+import type { KeptFile, MissingFiles } from './count-missing-files.ts';
 
 export interface KeptFolder {
   // null when no folder is set.
   readonly filesDir: string | null;
 
-  // The name of each file that nixie keeps in a folder.
-  readonly listKept: () => Promise<readonly string[]>;
+  readonly listKept: () => Promise<readonly KeptFile[]>;
 }
 
 // Counts the kept files that the folder lacks.
 export function countMissingInFolder(folder: KeptFolder): Promise<MissingFiles> {
-  return countMissingFiles(folder.listKept, () => listFileNames(folder.filesDir));
+  return countMissingFiles(folder.listKept, (kept) => listWholeFiles(folder.filesDir, kept));
 }
 
-// None for a folder that isn't there or can't be read, so its files count as missing.
-async function listFileNames(folder: string | null): Promise<readonly string[]> {
+async function listWholeFiles(
+  folder: string | null,
+  kept: readonly KeptFile[],
+): Promise<readonly string[]> {
   if (folder === null) {
     return [];
   }
 
-  try {
-    const entries = await readdir(folder, { withFileTypes: true });
+  const names: string[] = [];
 
-    return entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
-  } catch {
-    return [];
+  for (const file of kept) {
+    const entry = await toSettledResult(lstat(join(folder, file.name)));
+
+    if (
+      entry.status === 'fulfilled' &&
+      entry.value.isFile() &&
+      entry.value.size === file.sealedBytes
+    ) {
+      names.push(file.name);
+    }
   }
+
+  return names;
 }

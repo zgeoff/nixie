@@ -14,9 +14,10 @@ function setupTest() {
   return {
     folder,
     readReport: (filesDir: string | null, kept: readonly string[]) =>
-      createFilesCheck({ filesDir, listKept: () => Promise.resolve(kept) }).check(
-        new AbortController().signal,
-      ),
+      createFilesCheck({
+        filesDir,
+        listKept: () => Promise.resolve(kept.map((name) => ({ name, sealedBytes: 9 }))),
+      }).check(new AbortController().signal),
   };
 }
 
@@ -51,7 +52,7 @@ test.each([
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: `nixie can't find ${String(row.missing)} of the 2 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup`,
+    reason: `nixie can't find complete copies of ${String(row.missing)} of the 2 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup`,
   });
 });
 
@@ -64,8 +65,18 @@ test('it counts a file as missing when a folder has its name', async () => {
 
   expect(report).toStrictEqual({
     isReady: false,
-    reason: expect.stringMatching(/^nixie can't find 1 of the 1 files /u),
+    reason: expect.stringMatching(/^nixie can't find complete copies of 1 of the 1 files /u),
   });
+});
+
+test('it reports a kept attachment cut to an empty file in the health check', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(join(ctx.folder, 'beans'), '');
+
+  const report = await ctx.readReport(ctx.folder, ['beans']);
+
+  expect(report).toMatchObject({ isReady: false });
 });
 
 test('it says to set the folder when nixie keeps files in one and none is set', async () => {

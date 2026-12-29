@@ -42,9 +42,10 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
     getNextPageParam: (page) => page.next ?? undefined,
   });
 
-  const moments = (found.data?.pages.flatMap((page) => page.moments) ?? []).toSorted(
-    (left, right) => right.keptAtMs - left.keptAtMs,
-  );
+  const rows = found.data?.pages.flatMap((page) => page.moments) ?? [];
+
+  const moments =
+    query === undefined ? rows.toSorted((left, right) => right.keptAtMs - left.keptAtMs) : rows;
 
   const isWordsOnly = query !== undefined && found.data?.pages[0]?.isMeaningReady === false;
 

@@ -18,6 +18,8 @@
 **/node_modules
 **/dist
 **/*.tsbuildinfo
+**/*.test.ts
+**/*.test.tsx
 **/e2e
 **/.env
 **/.env.*

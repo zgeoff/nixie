@@ -180,9 +180,9 @@ originals in place for the restore. Then follow
 `compose.yaml`, the previous deployment settings and any mounts the providers need. Leave out the
 `backup` service of an older recipe, because that job can delete keys that your older backups need.
 
-To list the copies, newest first, run this command in place of the `ls` there. Take the folder on
-the first line: `nixie.db.schema-104-2` is newer than `nixie.db.schema-104`, also when their dates
-are the same.
+To list the copies, newest first, run this command in place of the `ls` there. If the displayed
+times match, use the runbook's `test … -nt …` comparison in the container. For tied modification
+times, take the higher schema number, then the higher copy number within that schema.
 
 ```bash
 docker compose run --rm --no-deps --entrypoint sh nixie -c 'ls -lt /data/nixie.db.schema-*[0-9]/nixie.db'
@@ -205,7 +205,10 @@ In each command, write the name of a new volume for `<restore_volume>`.
    ```
 
 2. Get the newest backup back from storage. For an older one, write its snapshot ID in place of
-   `latest`:
+   `latest`.
+
+   If the repository is a folder on the host, use the same bind mount as for [Back up](#back-up).
+   Add the mount before the image name in the `docker run` command.
 
    ```bash
    docker volume create <restore_volume>

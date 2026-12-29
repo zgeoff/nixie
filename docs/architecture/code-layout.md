@@ -180,8 +180,8 @@ needs an entry in `reserved-kinds.ts` too.
 
 A feature never depends on another feature or an adapter, so a distribution can leave any feature
 out: a feature declares each port it needs, and the distribution wires an implementation in. The
-verify CLI checks nixie from outside and starts it by its path, so it depends on no feature and no
-app.
+verify CLI checks nixie from outside and starts it by its path. The local harness imports the Google
+stand-in from the feature's test utilities.
 
 ## Checks
 

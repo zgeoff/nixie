@@ -2,7 +2,7 @@ import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { match } from 'ts-pattern';
-import type { MissingFiles } from '../files-folder/count-missing-files.ts';
+import type { KeptFile, MissingFiles } from '../files-folder/count-missing-files.ts';
 import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
@@ -12,7 +12,7 @@ import { formatStageIdentity } from './format-stage-identity.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { probeUpgradeCopy } from './probe-upgrade-copy.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
-import { readCopiedNames } from './read-copied-names.ts';
+import { readCopiedFiles } from './read-copied-files.ts';
 import { removeRestoreStages } from './remove-restore-stages.ts';
 import type { BackupRestoreRequest, RefusedRestore, RestoreWork, RestoredBackup } from './types.ts';
 
@@ -52,7 +52,7 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   const kept =
     isUpgradeCopy || listKept === undefined
       ? []
-      : await readCopiedNames(files.backupData, listKept);
+      : await readCopiedFiles(files.backupData, listKept);
 
   const counted = await countMissingInFolder({
     filesDir: files.filesCopy?.from ?? null,
@@ -91,7 +91,7 @@ async function writeJoinedStore(
   work: RestoreWork,
   staging: string,
   isUpgradeCopy: boolean,
-  kept: readonly string[],
+  kept: readonly KeptFile[],
 ): Promise<RestoredBackup> {
   const request = work.request;
   const steps = work.steps;
@@ -136,17 +136,17 @@ async function writeJoinedStore(
   if (files.filesCopy !== null) {
     const destination = files.filesCopy.to;
 
-    const blocked = kept.find((name) => {
-      const entry = lstatSync(join(destination, name), { throwIfNoEntry: false });
+    const blocked = kept.find((file) => {
+      const entry = lstatSync(join(destination, file.name), { throwIfNoEntry: false });
 
-      return entry?.isFile() === false;
+      return entry !== undefined && (!entry.isFile() || entry.size !== file.sealedBytes);
     });
 
     if (blocked !== undefined) {
       return {
         kind: 'refused',
         reason: 'files-missing',
-        detail: `${join(destination, blocked)} is in the way of a required file. Move the entry aside, then run the restore again`,
+        detail: `${join(destination, blocked.name)} does not hold the required file. Move the entry aside, then run the restore again`,
       };
     }
 
@@ -156,15 +156,17 @@ async function writeJoinedStore(
       return buildFilesRefusal(work, counted);
     }
 
-    const unavailable = kept.find(
-      (name) => lstatSync(join(destination, name), { throwIfNoEntry: false })?.isFile() !== true,
-    );
+    const unavailable = kept.find((file) => {
+      const entry = lstatSync(join(destination, file.name), { throwIfNoEntry: false });
+
+      return entry?.isFile() !== true || entry.size !== file.sealedBytes;
+    });
 
     if (unavailable !== undefined) {
       return {
         kind: 'refused',
         reason: 'files-missing',
-        detail: `${join(destination, unavailable)} is unavailable after copying. Check that path, then run the restore again`,
+        detail: `${join(destination, unavailable.name)} is unavailable or incomplete after copying. Check that path, then run the restore again`,
       };
     }
   }

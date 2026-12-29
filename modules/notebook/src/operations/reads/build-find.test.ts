@@ -142,6 +142,23 @@ test.each([
   },
 );
 
+test('it reports partial meaning coverage when encoding a visible note failed', async () => {
+  const ctx = await startNotebookTestHost({
+    meanings: { mint: 2, herbs: 2 },
+    failingWord: 'mint',
+  });
+
+  await ctx.asAssistant('notebook.write', { title: 'Pots', body: 'Robin planted mint.' });
+  await ctx.indexAll();
+
+  const found = await ctx.asOwner('notebook.find', { query: 'herbs' });
+
+  expect({ found, failures: ctx.failures }).toMatchObject({
+    found: { notes: [], next: null, searchedBy: 'both', isMeaningPartial: true },
+    failures: [{ kind: 'document-encode' }],
+  });
+});
+
 test('it keeps the notes with every tag, in any case, and retired ones only with all', async () => {
   const ctx = await setupTest();
 

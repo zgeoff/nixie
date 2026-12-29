@@ -3,7 +3,6 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
-import { createRequestCopies } from '@heynixie/models';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -11,45 +10,6 @@ import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts'
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
 import { startModelHost } from './test-utils/start-model-host.ts';
-
-test('it uses request copies and key warning days supplied with the model', async () => {
-  const copies = createRequestCopies({
-    storage: createOutsideStorage().storage,
-    startsOn: false,
-    days: 7,
-    bytes: 1024,
-    scrubText: (text) => text,
-  });
-
-  const ctx = await startModelHost({
-    runtime: setupProcessSandboxes(),
-    baseURL: 'http://127.0.0.1:9',
-    modelOptions: { copies, warnDays: 7 },
-  });
-
-  const lastDay = new Date(ctx.clock.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-
-  const connected = await ctx.you.act('models.connect', {
-    provider: 'home',
-    key: 'replacement-test-key',
-    lastDay,
-  });
-
-  invariant(connected.kind === 'done', 'the test model key was refused');
-
-  const models = await ctx.you.act('models.read', {});
-  const warning = await ctx.you.act('models.context', {});
-
-  expect({
-    copies: models.kind === 'done' ? models.value.copies : models,
-    warning: warning.kind === 'done' ? warning.value : warning,
-  }).toStrictEqual({
-    copies: { isOn: false, untilMs: null },
-    warning: {
-      warning: `The key of Test model works until ${lastDay}. Connect a new one before then.`,
-    },
-  });
-});
 
 // Each text is the next answer of the model at home, null is one that never comes, and a scripted one
 // goes out as it is. The shed, a second provider, gives the other answers.

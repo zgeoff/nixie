@@ -11,6 +11,7 @@ import type { SearchFailure } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
+import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { readWalk } from '../links/read-walk.ts';
 import type { WalkRequest } from '../links/read-walk.ts';
@@ -32,6 +33,7 @@ export interface NotebookTestHostOptions {
 
   // words that share a number mean the same; without it, search has no meaning
   readonly meanings?: Readonly<Record<string, number>>;
+  readonly failingWord?: string;
 }
 
 export interface LetterRef {
@@ -70,7 +72,10 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
         ? null
         : {
             id: 'test-encoder',
-            open: () => Promise.resolve(buildFakeEncoderSession({ meanings })),
+            open: () =>
+              Promise.resolve(
+                buildFakeEncoderSession({ meanings, ...pick(options, ['failingWord']) }),
+              ),
           };
 
     const searching = search.create({

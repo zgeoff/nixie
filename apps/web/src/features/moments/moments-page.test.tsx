@@ -140,6 +140,32 @@ test('it searches for the words you type', async () => {
   expect(ctx.onSearch).toHaveBeenCalledExactlyOnceWith({ query: 'landing' });
 });
 
+test('it shows search results in the order the search ranks them', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find', {
+    moments: [
+      buildMockMomentSummary({ title: 'The ladder on the landing' }),
+      buildMockMomentSummary({
+        momentID: 'moment-2',
+        title: 'The boiler repair',
+        keptAtMs: Date.UTC(2026, 9, 5, 21),
+      }),
+    ],
+    next: null,
+    isMeaningReady: true,
+  });
+
+  const rendered = ctx.open({ query: 'landing' });
+
+  const rows = await rendered.findAllByRole('listitem');
+
+  expect(rows.map((row) => within(row).getByRole('link').textContent)).toStrictEqual([
+    'The ladder on the landing',
+    'The boiler repair',
+  ]);
+});
+
 test('it shows retired moments only once you ask, and keeps your words', async () => {
   const ctx = setupTest();
   const rendered = ctx.open({ query: 'landing' });

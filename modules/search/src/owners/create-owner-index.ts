@@ -254,11 +254,21 @@ export function createOwnerIndex(options: OwnerIndexOptions): OwnerIndex {
         });
 
       // A subject the owner hides can't be found, so its missing vector leaves no result short.
-      const hasWaiting = [...entries].some(
+      const documents = [...entries];
+
+      const hasWaiting = documents.some(
         ([key, entry]) => entry.vectors.kind === 'waiting' && isShown(key),
       );
 
-      return { hits, ...pickSearchMode({ isVectoring, query: request.query, hasWaiting }) };
+      const hasFailedDocuments =
+        request.query.kind === 'vector' &&
+        documents.some(([key, entry]) => entry.vectors.kind === 'failed' && isShown(key));
+
+      return {
+        hits,
+        ...pickSearchMode({ isVectoring, query: request.query, hasWaiting }),
+        ...(hasFailedDocuments ? { hasFailedDocuments } : {}),
+      };
     },
   };
 }

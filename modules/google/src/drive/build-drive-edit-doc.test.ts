@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startDriveHost } from '../test-utils/drive/start-drive-host.ts';
 
-test('it changes a passage in a shared Doc with one batch and no revision condition', async () => {
+test('it changes a passage in a shared Doc with one batch guarded by the revision it read', async () => {
   const ctx = await startDriveHost();
 
   const file = await ctx.showFile({
@@ -14,6 +14,7 @@ test('it changes a passage in a shared Doc with one batch and no revision condit
 
   ctx.google.answers.set(url, () =>
     Response.json({
+      revisionId: 'read-revision',
       tabs: [
         {
           documentTab: {
@@ -54,6 +55,7 @@ test('it changes a passage in a shared Doc with one batch and no revision condit
   expect(read?.query.get('includeTabsContent')).toBe('true');
 
   expect(JSON.parse(write?.body ?? 'null')).toStrictEqual({
+    writeControl: { requiredRevisionId: 'read-revision' },
     requests: [
       {
         replaceAllText: {
@@ -68,6 +70,30 @@ test('it changes a passage in a shared Doc with one batch and no revision condit
     effects: ['google.drive-edit-doc'],
     reaches: [],
     undoable: true,
+  });
+});
+
+test('it leaves a shared Doc alone when a collaborator adds another match before the batch', async () => {
+  const ctx = await startDriveHost();
+
+  const file = await ctx.showFile({
+    mimeType: 'application/vnd.google-apps.document',
+    isShared: true,
+    text: 'Basil',
+  });
+
+  ctx.runBefore('POST', `/documents/${file.id}:batchUpdate`, () => {
+    ctx.changeFile(file.id, { bytes: new TextEncoder().encode('Basil and Basil') });
+  });
+
+  const result = await ctx.act('google.drive-edit-doc', {
+    fileID: file.fileID,
+    changes: [{ find: 'Basil', replace: 'Mint' }],
+  });
+
+  expect({ result, text: ctx.readText(file.id) }).toMatchObject({
+    result: { kind: 'sent', outcome: { kind: 'failed' } },
+    text: 'Basil and Basil',
   });
 });
 
@@ -146,6 +172,7 @@ test('it permits all matches and validates each later change against the earlier
 
   ctx.google.answers.set(url, () =>
     Response.json({
+      revisionId: 'read-revision',
       tabs: [
         {
           documentTab: {

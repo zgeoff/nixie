@@ -61,7 +61,11 @@ function toDocument(file: StoredFile, includeTabs: boolean) {
 const containsText = z.object({ text: z.string().min(1), matchCase: z.literal(true) });
 const replaceAllText = z.object({ containsText, replaceText: z.string() });
 const replacement = z.object({ replaceAllText });
-const batch = z.object({ requests: z.array(replacement) });
+
+const batch = z.object({
+  requests: z.array(replacement),
+  writeControl: z.object({ requiredRevisionId: z.string() }).optional(),
+});
 
 function writeBatch(
   drive: StandInDrive,
@@ -72,6 +76,12 @@ function writeBatch(
   const parsed = batch.safeParse(JSON.parse(body));
 
   if (!parsed.success) {
+    return buildFailure(400, 'badRequest');
+  }
+
+  const requiredRevisionId = parsed.data.writeControl?.requiredRevisionId;
+
+  if (requiredRevisionId !== undefined && requiredRevisionId !== file.version) {
     return buildFailure(400, 'badRequest');
   }
 

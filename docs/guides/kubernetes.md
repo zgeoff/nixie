@@ -187,12 +187,14 @@ wrote since the upgrade.
      sh -c 'ls -lt /data/nixie.db.schema-*[0-9]/nixie.db'
    ```
 
-   Take the folder on the first line, such as `/data/nixie.db.schema-104-2`, whatever its number. A
-   second copy at one version gets a number of its own at the end, so `nixie.db.schema-104-2` is
-   newer than `nixie.db.schema-104`. Of two copies at one version with the same date, take the
-   higher number. After a restore of older data, the newest copy can have a lower version than the
-   others. When there is no copy, or the first line is older than your upgrade, the upgrade changed
-   nothing in the store. In that case, put the old component version and `image` back, run
+   Take the folder with the newest `nixie.db`. If the displayed times match, use the
+   [runbook's `test … -nt …` comparison](../runbooks/backup-and-restore.md#go-back-after-an-upgrade)
+   in the temporary pod. For tied modification times, take the higher schema number, then the higher
+   copy number within that schema. After a restore of older data, the newest copy can have a lower
+   schema number than the others.
+
+   When there is no copy, or the newest copy is older than your upgrade, the upgrade changed nothing
+   in the store. In that case, put the old component version and `image` back, run
    `pulumi up --refresh`, and skip the steps below.
 
 2. Do steps 1 to 5 of [Restore the store](#restore-the-store), with the `image` of the new release
