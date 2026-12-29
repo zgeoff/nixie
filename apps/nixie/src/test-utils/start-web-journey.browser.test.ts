@@ -11,6 +11,28 @@ function setupTest(plan: WebJourneyPlan) {
   return startWebJourney(plan);
 }
 
+test('it opens a page from the menu only once the menu has given focus back to its button', async () => {
+  const ctx = await setupTest({ conversation: [] });
+
+  // Holds back the close event of the menu, which gives focus back to its button, as a busy page does.
+  await ctx.view.evaluate(`(() => {
+    globalThis.addEventListener('close', (event) => {
+      if (event.isTrusted !== true) return;
+      event.stopImmediatePropagation();
+      setTimeout(() => event.target.dispatchEvent(new Event('close')), 300);
+    }, { capture: true });
+  })()`);
+
+  await ctx.openPage('Tasks');
+
+  const menu: unknown = await ctx.view.evaluate(`(() => {
+    const button = document.querySelector('button[aria-label="Menu"]');
+    return { expanded: button.getAttribute('aria-expanded'), focused: document.activeElement === button };
+  })()`);
+
+  expect(menu).toStrictEqual({ expanded: 'false', focused: true });
+});
+
 test('it asks you as the rule that you saved says, writes the note once you approve, and shows both in the activity', async () => {
   const ctx = await setupTest({
     conversation: [
