@@ -2,16 +2,17 @@
 
 A browser with no session opens nixie on the form "Enrol this browser", except on a preview, which
 signs the browser in. The user gets an enrolment code from the host command `nixie enrol-code`,
-types it and a device name into the form, and presses Enrol. The page then shows the conversation,
-and nixie keeps the browser signed in on later visits.
+types it and a device name into the form, and presses Enrol. On the first visit, the user chooses
+whether to allow notifications and microphone access, then presses "Continue" to open the
+conversation.
 
 ## Sub-features
 
 - enrol-form: the start page shows the heading "Enrol this browser", the textboxes "Enrolment code"
   and "Device name", and the button "Enrol". A wrong code leaves the form up, with an alert that
   asks for a new code.
-- session: after Enrol, the page shows the textbox "Message", and nixie lists a device with the name
-  the user typed.
+- session: after the first visit, the page shows the textbox "Message", and nixie lists a device
+  with the name the user typed.
 - kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
   after nixie itself stopped and started again.
 - passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press
@@ -85,7 +86,8 @@ bun verify http request --method POST --path /control/devices
 
 ## Gotchas
 
-- `sign-in` and `enrol-code` press "Not now" on the offer of a passkey.
+- `sign-in` and `enrol-code` press "Not now" on the offer of a passkey and "Continue" on the
+  permissions page without changing either switch.
 - Leave each passkey sheet alone, because the browser holds passkeys in software and accepts each
   sheet by itself.
 - One tap covers most presses of the next 10 minutes. Run `action advance-clock --minutes 11` to
