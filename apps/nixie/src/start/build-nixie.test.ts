@@ -258,20 +258,16 @@ test('it turns on the devices, the timers, search, the files, the secrets, the t
   ]);
 });
 
-test('it gives the conversation the activity, and only you what a past action was given and returned', () => {
+test('it gives the user, threads and calls the activity and past action result operations', () => {
   const ctx = setupTest();
   const built = ctx.build();
+  const callers = ['you', 'conversation', 'calls', 'host', 'sign-in', 'context'];
 
-  const conversation = new Set(built.capabilities.forKind('conversation'));
+  const reach = (operation: 'kernel.activity' | 'kernel.result') =>
+    callers.filter((kind) => built.capabilities.forKind(kind).includes(operation));
 
-  expect({
-    conversation: ['kernel.activity', 'kernel.result'].map((operation) =>
-      conversation.has(operation),
-    ),
-    result: ['you', 'conversation', 'host', 'sign-in', 'context'].filter((kind) =>
-      built.capabilities.forKind(kind).includes('kernel.result'),
-    ),
-  }).toStrictEqual({ conversation: [true, false], result: ['you'] });
+  expect(reach('kernel.activity')).toStrictEqual(['you', 'conversation', 'calls']);
+  expect(reach('kernel.result')).toStrictEqual(['you', 'conversation', 'calls']);
 });
 
 test('it installs every operation the consent config sets a longer wait for', () => {
