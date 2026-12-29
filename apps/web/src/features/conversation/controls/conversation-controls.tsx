@@ -20,6 +20,7 @@ import { useHoldState } from '../../../system/timeline/use-hold-state.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { collectOfferedControls } from './collect-offered-controls.ts';
+import { PendingConversationWork } from './pending-conversation-work.tsx';
 import { runStop } from './run-stop.ts';
 import { StopConfirmation } from './stop-confirmation.tsx';
 import type { ConversationControl } from './types.ts';
@@ -27,6 +28,7 @@ import type { ConversationControl } from './types.ts';
 export interface ConversationControlsProps {
   // a turn is open, which a pause waits for
   readonly hasTurn: boolean;
+  readonly isOrdinary?: boolean | undefined;
 }
 
 interface Asked {
@@ -65,7 +67,7 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
   const queryClient = useQueryClient();
   const holds = useQuery(buildOperationQuery(nixie, 'kernel.status', {})).data?.holds;
   const state = useHoldState();
-  const isCatchingUp = useConversationCatchingUp();
+  const isCatchingUp = useConversationCatchingUp(props.isOrdinary);
   const [isConfirming, setConfirming] = useState(false);
   const pause = usePress('kernel.pause', holds);
   const resume = usePress('kernel.resume', holds);
@@ -77,16 +79,23 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       await match(asked.control)
         .with('pause', () => runOperation(pause, { only }))
         .with('resume', 'restart', () => runOperation(resume, { only }))
-        .with('stop', () =>
-          runStop(
+        .with('stop', async () => {
+          if (props.isOrdinary === true) {
+            await runOperation(pause, { only });
+            await runOperation(stop, { sendIDs: [] });
+
+            return;
+          }
+
+          await runStop(
             nixie,
             { pause, stop, stopWait },
             {
               sendIDs: asked.sendIDs,
               timerTriggers: modules.flatMap((module) => module.timerTriggers ?? []),
             },
-          ),
-        )
+          );
+        })
         .exhaustive();
     },
     onSuccess: () => {
@@ -132,7 +141,32 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
           {controlLabels[control]}
         </button>
       ))}
-      {isConfirming ? (
+      {isConfirming && props.isOrdinary === true ? (
+        <div role="group" aria-label="Stop the conversation">
+          <p>Stop interrupts the turn and pauses the conversation.</p>
+          <button
+            className={pageStyles.button}
+            disabled={isCatchingUp || sent.isPending}
+            onClick={() => {
+              sent.mutate({ control: 'stop', sendIDs: [] });
+            }}
+            type="button"
+          >
+            Stop the conversation
+          </button>
+          <button
+            className={pageStyles.button}
+            disabled={sent.isPending}
+            onClick={() => {
+              setConfirming(false);
+            }}
+            type="button"
+          >
+            Keep it running
+          </button>
+        </div>
+      ) : null}
+      {isConfirming && props.isOrdinary !== true ? (
         <StopConfirmation
           isPending={sent.isPending}
           onConfirm={(sendIDs) => {
@@ -143,6 +177,7 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
           }}
         />
       ) : null}
+      {props.isOrdinary === true ? <PendingConversationWork disabled={isCatchingUp} /> : null}
       <PressWait press={pause} />
       <PressWait press={resume} />
       <PressWait press={stop} />

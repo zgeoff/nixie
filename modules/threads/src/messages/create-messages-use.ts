@@ -37,6 +37,10 @@ export function createMessagesUse<const Types extends MessageTypes>(
         throw new Error(`${feature} declares no message type ${name}`);
       }
 
+      if (delivery.reference !== undefined && type.readValue === undefined) {
+        throw new Error(`${feature}.${name} has no reader for a delivery reference`);
+      }
+
       const schema: z.ZodType = type.value;
       const parsed = schema.parse(delivery.value);
       const placed = isText ? toPlacedText(parsed) : parsed;

@@ -320,6 +320,12 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const rejectLabel =
     question.choices.find((choice) => choice.choice === 'reject')?.label ?? 'Reject';
 
+  const canCancelHeld =
+    outcome?.kind === 'answered' &&
+    outcome.choice === 'approve' &&
+    outcome.answer.kind === 'held' &&
+    choices.some((choice) => choice.choice === 'reject');
+
   const answeredDrafts = collectAnsweredDrafts(lists.answered, drafts, schemaDrafts);
   const noteField = <NoteField note={note} onNote={setNote} />;
 
@@ -419,11 +425,16 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
       ) : null}
-      {outcome === null && answer.isError ? (
+      {(outcome === null || canCancelHeld) && answer.isError ? (
         <p role="alert">{describeRequestError(answer.error)}</p>
       ) : null}
       {outcome === null ? <OfferWarnings warnings={offered?.warnings ?? []} /> : null}
-      {props.outcome === null && isWhole && isRejecting ? (
+      {canCancelHeld && isWhole && !isRejecting ? (
+        <button disabled={areChoicesOff} onClick={() => setRejecting(true)} type="button">
+          Cancel approved action
+        </button>
+      ) : null}
+      {(props.outcome === null || canCancelHeld) && isWhole && isRejecting ? (
         <div className={controls}>
           {noteField}
           <button

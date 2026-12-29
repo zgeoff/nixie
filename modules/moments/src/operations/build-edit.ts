@@ -1,11 +1,11 @@
 import type { ThreadToolUse } from '@heynixie/agent';
 import { done, invalid, refuse } from '@heynixie/kernel';
-import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
-import { edgeRef, momentTarget, titleField } from '../inputs/constants.ts';
-import type { EdgeRef } from '../inputs/constants.ts';
+import { buildEdgeRef } from '../inputs/build-edge-ref.ts';
+import { momentTarget, titleField } from '../inputs/constants.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { Refused } from '../reads/read-changeable-moment.ts';
 import type { KeptMoment, MomentBody } from '../state/build-moment-items.ts';
@@ -20,24 +20,11 @@ import { readShownTitle } from './read-shown-title.ts';
 import { versionOutput } from './version-output.ts';
 import { writeMomentEdit } from './write-moment-edit.ts';
 
-const editInput = z.strictObject({
-  ...momentTarget,
-  title: titleField
-    .exactOptional()
-    .describe('A new title, up to 120 characters. Pass it alone, or pass first and last.'),
-  first: edgeRef
-    .exactOptional()
-    .describe('The new first message or tool use, on the thread of the moment. Pass it with last.'),
-  last: edgeRef
-    .exactOptional()
-    .describe('The new last message or tool use, no earlier than first. Pass it with first.'),
-});
-
 export function buildEdit(parts: MomentParts) {
   return parts.kit.operation({
     description:
       'Changes the title of a moment, or where its stretch starts and ends, and returns its new version. Use it to fix either after you kept it. Only the thread that a moment is from can move its ends. To write your reading of a moment, use moments_reflect.',
-    input: editInput,
+    input: buildEditInput(parts.options.messageReference),
     content: ['title'],
     output: versionOutput,
     refusal: momentRefusal,
@@ -85,6 +72,25 @@ export function buildEdit(parts: MomentParts) {
   });
 }
 
+function buildEditInput(reference: MomentParts['options']['messageReference']) {
+  const edgeRef = buildEdgeRef(reference);
+
+  return z.strictObject({
+    ...momentTarget,
+    title: titleField
+      .exactOptional()
+      .describe('A new title, up to 120 characters. Pass it alone, or pass first and last.'),
+    first: edgeRef
+      .exactOptional()
+      .describe(
+        'The new first message or tool use, on the thread of the moment. Pass it with last.',
+      ),
+    last: edgeRef
+      .exactOptional()
+      .describe('The new last message or tool use, no earlier than first. Pass it with first.'),
+  });
+}
+
 type PlannedEdit =
   | {
       readonly kind: 'planned';
@@ -96,7 +102,7 @@ type PlannedEdit =
     }
   | Refused;
 
-type EditInput = z.infer<typeof editInput>;
+type EditInput = z.infer<ReturnType<typeof buildEditInput>>;
 
 async function readPlannedEdit(
   tx: ReadTx<MomentScope>,
@@ -129,8 +135,8 @@ async function readPlannedEdit(
 
 interface Move {
   readonly moment: KeptMoment;
-  readonly first: EdgeRef;
-  readonly last: EdgeRef;
+  readonly first: SubjectRef;
+  readonly last: SubjectRef;
 
   // The thread that asks, or null when the user does.
   readonly askingID: string | null;

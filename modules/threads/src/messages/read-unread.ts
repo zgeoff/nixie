@@ -2,7 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { AnyMessageType, Message, PastLimit, ThreadsScope } from '../types.ts';
 import { collectPastLimit } from './collect-past-limit.ts';
-import { pickTypedPayload } from './pick-typed-payload.ts';
+import { readMessagePayload } from './read-message-payload.ts';
 import { readOpenedMessages } from './read-opened-messages.ts';
 import { readWakeTimes } from './read-wake-times.ts';
 import { toMessage } from './to-message.ts';
@@ -31,10 +31,12 @@ export async function readUnread(
 
   const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-  const read = rows.map((row) => ({
-    row,
-    said: pickTypedPayload(row, payloads.get(row.event_id), types),
-  }));
+  const read = await Promise.all(
+    rows.map(async (row) => ({
+      row,
+      said: await readMessagePayload(tx.wired, row, payloads.get(row.event_id), types),
+    })),
+  );
 
   const messages = read.map((one) => toMessage(one.row, one.said, types));
 

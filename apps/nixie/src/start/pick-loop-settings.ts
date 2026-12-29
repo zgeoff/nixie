@@ -29,7 +29,6 @@ export function pickLoopSettings(settings: NixieEnvSettings): PickedLoop {
       headsUp,
       summaryTokens: settings.NIXIE_COMPACTION_SUMMARY_TOKENS,
       recentTokens: settings.NIXIE_COMPACTION_RECENT_TOKENS,
-      maxRequestsPerTurn: settings.NIXIE_MODEL_CALLS_PER_TURN,
       unansweredLimit: settings.NIXIE_UNANSWERED_REQUESTS,
     }),
   };

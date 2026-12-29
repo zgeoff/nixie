@@ -39,6 +39,8 @@ counts from the next turn.
   conversation's.
 - For "Small requests", choose a small, cheap model to write the line saying what the assistant is
   doing during a long turn. Until you choose one, no line shows.
+- Under "Models that agents can choose", press "Add a model for agents" and name a model for use in
+  [threads](threads.md#use-a-model-in-one-thread).
 - For "Models that a task can ask for", press "Add a model for tasks", and choose a model that the
   assistant may pick for a task.
 

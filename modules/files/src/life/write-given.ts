@@ -70,7 +70,7 @@ export async function writeGiven(
         held,
         feature: FILES_SERVICE,
         madeWith: request.message,
-        threadIDs: [request.threadID],
+        threadIDs: request.threadID === null ? [] : [request.threadID],
       });
 
       if (saved === null) {

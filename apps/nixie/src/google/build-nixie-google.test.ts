@@ -1,296 +1,15 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
-import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import { ACCOUNT_SUBJECT_TYPE } from '@heynixie/google';
-import { startStandInGoogle } from '@heynixie/google/test-utils';
-import type { InputOf } from '@heynixie/kernel/test-utils';
-import type { Network } from '@heynixie/network';
 import { ruleBodySchema } from '@heynixie/rules';
-import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { NixieOperations } from '../start/build-nixie-features.ts';
-import { systemIDs } from '../start/system-ids.ts';
-import { signInDevice } from '../start/test-utils/sign-in-device.ts';
-import { startTestCall } from '../start/test-utils/start-test-call.ts';
-import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
-import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
-import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
-import { createTestStack } from '../test-utils/create-test-stack.ts';
-import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
-import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
-
-type TappedOperation =
-  | 'agents.create'
-  | 'agents.clone'
-  | 'calls.connect'
-  | 'google.set-client'
-  | 'google.connect'
-  | 'rules.change';
-
-// The standard distribution on a web address, with a browser that you signed in and gave a passkey. Its
-// requests to Google and to the speech service reach stand-ins on this machine, and any other request
-// fails.
-async function setupTest() {
-  const stack = createTestStack();
-  const folder = mkdtempSync(join(tmpdir(), 'nixie-google-'));
-
-  stack.defer(() => {
-    rmSync(folder, { recursive: true, force: true });
-  });
-
-  const installed = await writeInstalledStore(folder);
-
-  const google = startStandInGoogle();
-
-  stack.defer(() => google.stop());
-
-  const speechServers = stack.use(new AsyncDisposableStack());
-  const standIns: Record<string, string> = {};
-
-  // The token site, Gmail, and Calendar with Drive.
-  const origins = new Set([
-    'https://oauth2.googleapis.com',
-    'https://gmail.googleapis.com',
-    'https://www.googleapis.com',
-  ]);
-
-  const answerRequest: Network['fetch'] = (pass, url, init) =>
-    origins.has(new URL(url).origin)
-      ? google.network.fetch(pass, url, init)
-      : Promise.reject(new Error(`a request went to ${url}`));
-
-  const network: Network = { ...google.network, fetch: answerRequest };
-  const scripted = buildScriptedProvider([]);
-  const clock = buildJourneyClock(Date.parse('2027-03-01T09:00:00Z'));
-
-  google.gmail.settings.nowMs = () => clock.now();
-
-  const started = await startTestNixie({
-    config: { ...installed, homeZone: 'UTC', ownerName: 'Wren' },
-    deps: {
-      clock,
-      ids: systemIDs,
-      log: throwHookFailure,
-      origin: 'https://nixie.example',
-      model: { ...buildScriptedModels(), harness: () => scripted.provider },
-    },
-    network: buildStandInNetwork(network, standIns),
-  });
-
-  invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
-
-  const nixie = started.nixie;
-
-  stack.defer(async () => {
-    await nixie.stop({ graceMs: 0 });
-  });
-
-  const device = await signInDevice(nixie, 'Potting shed laptop');
-
-  const sessionID = device.sessionID;
-  const browser = nixie.youOn(sessionID);
-
-  const authenticator = await createTestAuthenticator();
-
-  const begun = await nixie.devices.passkeys.begin({
-    sessionID,
-    by: { kind: 'sign-in-code' },
-    endsOthers: false,
-  });
-
-  invariant(begun.kind === 'begun', `no passkey was begun: ${begun.kind}`);
-
-  const added = await nixie.devices.passkeys.finish({
-    sessionID,
-    clientActionID: 'passkey-1',
-    response: await authenticator.register(begun.options),
-    label: null,
-  });
-
-  invariant(added.kind === 'added', `no passkey was added: ${added.kind}`);
-
-  // Does it as you do on the page, with a tap of your passkey.
-  const actWithTap = async <Name extends TappedOperation>(
-    operation: Name,
-    input: InputOf<NixieOperations[Name]>,
-  ) => {
-    const purpose = { kind: 'act', operation, inputDigest: operation } as const;
-
-    const asked = await nixie.devices.taps.ask({ sessionID, purpose });
-
-    invariant(asked.kind === 'asked', `no tap was asked for: ${asked.kind}`);
-
-    const tapped = await nixie.devices.taps.verify({
-      sessionID,
-      purpose,
-      evidence: await authenticator.assert(asked.options),
-    });
-
-    invariant(tapped.kind === 'tapped', `the tap was refused: ${tapped.kind}`);
-
-    return browser.act(operation, input, { presence: tapped.presence });
-  };
-
-  const listAccounts = async () => {
-    const listed = await browser.act('google.list-accounts', {});
-
-    invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
-
-    return listed.value;
-  };
-
-  const setClient = {
-    clientID: 'plots-1.apps.googleusercontent.com',
-    clientSecret: 'client-secret-marrow',
-  };
-
-  return {
-    google,
-    browser,
-    nixie,
-    client: setClient,
-    isTask: (request: ModelRequest) => request.system.includes('Look at the beds'),
-
-    // How an action ends that waits for your passkey.
-    untapped: { kind: 'denied', canRetry: true, reason: { detail: { level: 'recent' } } },
-    actWithTap,
-    listAccounts,
-    requests: scripted.requests,
-    script: scripted.push,
-    advance: (durationMs: number) => {
-      clock.advance(durationMs);
-    },
-
-    // Sets the client, signs in on Google's page and returns the account's ID.
-    connect: async () => {
-      await actWithTap('google.set-client', setClient);
-
-      const asked = await actWithTap('google.connect', {});
-
-      invariant(asked.kind === 'done', `the sign-in began ${JSON.stringify(asked)}`);
-
-      const back = await google.agree(asked.value.authorizeURL, {
-        subject: 'google-wren',
-        address: 'wren@example.org',
-      });
-
-      const finished = await nixie.finishSignIn({
-        sessionID,
-        state: back.get('state') ?? '',
-        code: back.get('code'),
-        error: back.get('error'),
-        issuer: back.get('iss'),
-      });
-
-      const listed = await listAccounts();
-
-      const [account] = listed.accounts;
-
-      invariant(account !== undefined, 'an account is connected');
-
-      return { finished, accountID: account.accountID };
-    },
-
-    // The operations of Google that nixie shows your browser now.
-    listOffered: async () => {
-      const listed = await nixie.listOffered({ kind: 'session', sessionID, sessionKind: 'app' });
-
-      return listed.map((one) => one.operation).filter((name) => name.startsWith('google.'));
-    },
-    startSpeech: () => {
-      const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
-
-      speechServers.defer(() => speech.stop());
-
-      standIns['https://api.grok.com'] = speech.url;
-
-      return speech;
-    },
-
-    // Gives nixie the key of the speech service, and starts a call from your browser.
-    startCall: async () => {
-      await actWithTap('calls.connect', { key: 'plum-plum-plum-plum' });
-
-      return startTestCall(nixie, sessionID);
-    },
-    markKnown: (place: string) => nixie.you.act('places.mark', { places: [{ place }] }),
-
-    // How the rules decide a mail of the assistant's to this address.
-    readMailRuling: async (address: string) => {
-      const tested = await nixie.you.act('rules.test', {
-        draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
-        action: {
-          operation: 'google.mail-send',
-          actorID: nixie.actors.assistant.id,
-          input: {},
-          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-          impact: {
-            changesData: true,
-            undoable: false,
-            widensAccess: false,
-            destinations: [{ kind: 'address', id: address }],
-            contacts: ['https://gmail.googleapis.com'],
-          },
-        },
-      });
-
-      invariant(tested.kind === 'done', `the test ended ${JSON.stringify(tested)}`);
-
-      return tested.value.current.kind;
-    },
-    readHealth: async () => {
-      const read = await nixie.you.act('health.read', {});
-
-      invariant(read.kind === 'done', `the health read ended ${read.kind}`);
-
-      return read.value.parts.map((part) => part.part);
-    },
-    post: (text: string) => nixie.you.act('conversation.post', { text }),
-    createTask: async (name: string) => {
-      const created = await nixie.you.act('tasks.create', {
-        name,
-        brief: 'Say how the beds look.',
-        actions: ['time_now'],
-        ongoing: true,
-      });
-
-      invariant(created.kind === 'done', `the create ended ${created.kind}`);
-
-      return created.value.taskID;
-    },
-    createOneOff: async (name: string, actions?: readonly string[]) => {
-      const created = await nixie.you.act('tasks.create', {
-        name,
-        brief: 'Ask by mail when the seeds come, and say what the answer is.',
-        ...(actions === undefined ? {} : { actions: [...actions] }),
-      });
-
-      invariant(created.kind === 'done', `the create ended ${JSON.stringify(created)}`);
-
-      return created.value.taskID;
-    },
-    readTask: async (taskID: InputOf<NixieOperations['tasks.read']>['taskID']) => {
-      const read = await nixie.you.act('tasks.read', { taskID });
-
-      invariant(read.kind === 'done', `the read ended ${JSON.stringify(read)}`);
-
-      return read.value;
-    },
-    messageTask: (taskID: InputOf<NixieOperations['tasks.post']>['to']) =>
-      nixie.you.act('tasks.post', { to: taskID, text: 'Look once more.' }),
-  };
-}
+import { startGoogleTestNixie } from './test-utils/start-google-test-nixie.ts';
 
 test('it connects an account that you sign in to on the page of Google, and comes back to its page', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
   const listed = await ctx.listAccounts();
 
@@ -301,7 +20,7 @@ test('it connects an account that you sign in to on the page of Google, and come
 });
 
 test('it waits for your passkey before it sets a client, and before it connects an account', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const untapped = await ctx.browser.act('google.set-client', ctx.client);
   const tapped = await ctx.actWithTap('google.set-client', ctx.client);
 
@@ -318,7 +37,7 @@ test('it waits for your passkey before it sets a client, and before it connects 
 });
 
 test('it turns an account off and on again without a tap', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
 
   const accountID = connected.accountID;
@@ -334,7 +53,7 @@ test('it turns an account off and on again without a tap', async () => {
 });
 
 test('it holds a new task to the accounts that are on', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
 
   await ctx.connect();
 
@@ -354,7 +73,7 @@ test('it holds a new task to the accounts that are on', async () => {
 });
 
 test('it shows your browser the setup and the accounts while no client is set', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const offered = await ctx.listOffered();
 
   expect(offered).toIncludeSameMembers([
@@ -370,7 +89,7 @@ test('it shows your browser the setup and the accounts while no client is set', 
 });
 
 test('it lets a mail go at once to your own address and to people you know, and asks for any other', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const before = await ctx.readMailRuling('wren@example.org');
 
   await ctx.connect();
@@ -395,7 +114,7 @@ test.each([
 ] as const)(
   'it applies a calendar %s for the installed actor to the right agents',
   async (ruling, originalKind, addedKind) => {
-    const ctx = await setupTest();
+    const ctx = await startGoogleTestNixie();
     const connected = await ctx.connect();
 
     ctx.google.calendar.seed('wren@example.org', {
@@ -468,7 +187,7 @@ test.each([
 );
 
 test('it lets a call find Google tools by search after the account connects', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
 
   await ctx.connect();
 
@@ -497,7 +216,7 @@ test('it lets a call find Google tools by search after the account connects', as
 });
 
 test('it reads an event on a call with its words fenced, because somebody else may have written them', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
 
   await ctx.connect();
 
@@ -540,14 +259,14 @@ test('it reads an event on a call with its words fenced, because somebody else m
 });
 
 test('it names Google in the health of nixie', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const health = await ctx.readHealth();
 
   expect(health).toContain('google');
 });
 
 test('it refuses a connected account outside the creation capability’s recorded limits', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
 
   const creator = ctx.nixie.host
@@ -574,7 +293,7 @@ test.each([
   { places: [], rulings: ['allow', 'deny'], outcome: 'denied' },
   { places: ['address desk@bindery.example'], rulings: ['deny'], outcome: 'denied' },
 ] as const)('it applies $outcome with mail rules $rulings and places $places', async (row) => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
 
   await ctx.connect();
 
@@ -624,8 +343,106 @@ test.each([
   expect(sent).toMatchObject({ kind: row.outcome });
 });
 
+test.each([
+  { places: ['address desk@bindery.example'], ruling: 'allow', sent: 1, questions: 0 },
+  { places: [], ruling: null, sent: 0, questions: 1 },
+  { places: [], ruling: 'allow', sent: 1, questions: 0 },
+  { places: ['address desk@bindery.example'], ruling: 'deny', sent: 0, questions: 0 },
+] as const)(
+  'it applies the mail rule $ruling with places $places in an ordinary thread',
+  async (row) => {
+    const ctx = await startGoogleTestNixie();
+
+    await ctx.connect();
+
+    const known = await ctx.markKnown('desk@bindery.example');
+
+    invariant(known.kind === 'done');
+
+    const created = await ctx.actWithTap('agents.create', {
+      name: 'Maple',
+      tools: ['gmail_send'],
+      accounts: ['wren@example.org'],
+      places: [...row.places],
+    });
+
+    invariant(created.kind === 'done', () => JSON.stringify(created));
+
+    const actors = await ctx.nixie.you.act('kernel.actors', {});
+
+    invariant(actors.kind === 'done');
+
+    const actor = actors.value.find((entry) => entry.label === 'Maple');
+
+    invariant(actor);
+
+    if (row.ruling !== null) {
+      const rule = await ctx.actWithTap('rules.change', {
+        kind: 'write',
+        body: {
+          name: 'Bindery mail',
+          ruling: row.ruling,
+          actors: [actor.id],
+          effects: ['google.mail-send'],
+        },
+      });
+
+      invariant(rule.kind === 'done', () => JSON.stringify(rule));
+    }
+
+    ctx.script(
+      {
+        toolUses: [
+          {
+            name: 'gmail_send',
+            input: {
+              to: ['desk@bindery.example'],
+              subject: 'Book cover',
+              text: 'Please leave the cover untrimmed.',
+            },
+          },
+        ],
+      },
+      { text: 'I checked on the letter.' },
+    );
+
+    const opened = await ctx.nixie.you.act('conversation.create-thread', {
+      agentID: created.value.agentID,
+      message: 'Send the bindery our cover measurements.',
+    });
+
+    invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+    const mailResult = await waitFor(() => {
+      const result = ctx.requests[1]?.messages.findLast(
+        (message) => message.role === 'result' && message.name === 'gmail_send',
+      );
+
+      invariant(result?.role === 'result');
+
+      return result;
+    });
+
+    if (row.ruling === 'deny') {
+      expect(mailResult).toMatchObject({
+        isError: true,
+        text: "Wren's rule `Bindery mail` refuses this call, so it did not run.",
+      });
+    }
+
+    const questions = await ctx.nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(questions.kind === 'done');
+
+    expect({
+      sent: ctx.google.gmail.open('wren@example.org').listSent().length,
+      questions: questions.value.length,
+    }).toStrictEqual({ sent: row.sent, questions: row.questions });
+  },
+);
+
 test('it applies an edited starter rule outside the agent’s places with its original note', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
 
   await ctx.connect();
 
@@ -684,7 +501,7 @@ test('it applies an edited starter rule outside the agent’s places with its or
 });
 
 test('it applies an accepted Always allow offer outside the agent’s places on the next calendar read', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
 
   const created = await ctx.actWithTap('agents.create', {
@@ -750,7 +567,7 @@ test('it applies an accepted Always allow offer outside the agent’s places on 
 });
 
 test('it shows the connected account address on a clone approval', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
 
   const source = await ctx.actWithTap('agents.create', {
@@ -784,7 +601,7 @@ test.each([
   { accounts: ['wren@example.org'], response: 'Prune the pears' },
   { accounts: [], response: 'No Google account is connected that this work may use' },
 ])('it uses the cloned agent’s account setting on a call with $accounts', async (row) => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
 
   ctx.google.calendar.seed('wren@example.org', {
@@ -849,8 +666,81 @@ test.each([
   });
 });
 
+test('it uses the participating agent’s accounts and skills in an ordinary thread', async () => {
+  const ctx = await startGoogleTestNixie();
+  const connected = await ctx.connect();
+
+  ctx.google.calendar.seed('wren@example.org', {
+    id: 'workshop',
+    summary: 'Refinish the workbench',
+    start: '2027-03-02T09:00:00Z',
+    end: '2027-03-02T10:00:00Z',
+  });
+
+  const skill = await ctx.nixie.you.act('skills.write', {
+    name: 'wood-finishing',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: wood-finishing\ndescription: Finishing instructions.\n---\nWax the edges first.\n',
+      },
+    ],
+  });
+
+  invariant(skill.kind === 'done', () => JSON.stringify(skill));
+
+  const agent = await ctx.actWithTap('agents.create', {
+    name: 'Cedar',
+    tools: ['calendar_list_events', 'skills_read'],
+    accounts: [],
+    skills: [],
+  });
+
+  invariant(agent.kind === 'done', () => JSON.stringify(agent));
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'calendar_list_events',
+          input: {
+            accountID: connected.accountID,
+            from: '2027-03-02T00:00:00Z',
+            to: '2027-03-03T00:00:00Z',
+          },
+        },
+        { name: 'skills_read', input: { name: 'wood-finishing' } },
+      ],
+    },
+    { text: 'I checked what I can use.' },
+  );
+
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    agentID: agent.value.agentID,
+    message: 'Check tomorrow’s workshop plans and the finishing instructions.',
+  });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  const results = await waitFor(() => {
+    const [, request] = ctx.requests;
+
+    invariant(request !== undefined);
+
+    return request.messages.filter((message) => message.role === 'result');
+  });
+
+  expect(results.map((result) => ({ name: result.name, text: result.text }))).toStrictEqual([
+    {
+      name: 'calendar_list_events',
+      text: expect.stringContaining('No Google account is connected that this work may use'),
+    },
+    { name: 'skills_read', text: expect.stringContaining('not-listed') },
+  ]);
+});
+
 test('it keeps a mail trigger while the account is off and leaves it alone when the account is forgotten', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
 
   const accountID = connected.accountID;
@@ -896,7 +786,7 @@ test('it keeps a mail trigger while the account is off and leaves it alone when 
 test.each(['task', 'account'])(
   'it gives no warning about a forgotten task when the %s goes first',
   async (first) => {
-    const ctx = await setupTest();
+    const ctx = await startGoogleTestNixie();
     const connected = await ctx.connect();
 
     const accountID = connected.accountID;
@@ -942,7 +832,7 @@ test.each(['task', 'account'])(
 );
 
 test('it wakes the conversation on matching mail and keeps delivered words after you forget the account', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
 
   ctx.script(
@@ -1005,7 +895,7 @@ test('it wakes the conversation on matching mail and keeps delivered words after
 });
 
 test('it tells the conversation of an account whose sign-in ended, and each run of a task once', async () => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
 
   ctx.script(
     { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isTask },
@@ -1063,7 +953,7 @@ test.each([
   ['given only the tool that sends', ['gmail_send']],
   ['given the tool that sends and the trigger', ['gmail_send', 'google.mail-arrived']],
 ])('it ends a one-off task once it read the answer to its mail, %s', async (_case, actions) => {
-  const ctx = await setupTest();
+  const ctx = await startGoogleTestNixie();
 
   await ctx.connect();
 

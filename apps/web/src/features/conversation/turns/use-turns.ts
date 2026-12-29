@@ -47,7 +47,12 @@ const batchDelayMs = 1000;
 // The turns of each stretch of time that the page shows, oldest first, with what nixie recorded of
 // their tools. The newest stretch reads again as its turns go on. The records of an earlier one read
 // again while one is unfinished.
-export function useTurns(windows: readonly TurnWindow[], isReady: boolean): TurnsView {
+export function useTurns(
+  windows: readonly TurnWindow[],
+  isReady: boolean,
+  threadID = CONVERSATION_THREAD_ID,
+): TurnsView {
+  const threadTurnsKey = [...turnsKey, threadID];
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
@@ -62,17 +67,17 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
     queryFn: () => readStops(nixie, sinceMs),
     meta: { hasLiveReader: true },
     gcTime: 0,
-    enabled: isReady,
+    enabled: isReady && threadID === CONVERSATION_THREAD_ID,
     refetchOnWindowFocus: false,
   });
 
   const turnReads = useQueries({
     queries: windows.map((window) => ({
-      queryKey: [...turnsKey, window],
+      queryKey: [...threadTurnsKey, window],
       queryFn: async (context) => {
         const signal = context.signal;
 
-        const turns = await readTurns(nixie, window);
+        const turns = await readTurns(nixie, window, threadID);
 
         signal.throwIfAborted();
 
@@ -92,13 +97,13 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       const key = index === windows.length - 1 ? newestActionsKey : earlierActionsKey;
 
       return {
-        queryKey: [...key, window, range],
+        queryKey: [...key, threadID, window, range],
 
         // Taking the signal before the read starts lets a page that closes cancel it, so the words it
         // holds don't wait for the read to end.
         queryFn: async (context) => {
           const signal = context.signal;
-          const records = range === null ? [] : await readThreadActions(nixie, range);
+          const records = range === null ? [] : await readThreadActions(nixie, range, threadID);
 
           signal.throwIfAborted();
 
@@ -123,8 +128,8 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
 
     const pickTurnKey = (event: WireEvent | null) =>
       event === null || event.eventKind === ERASED_EVENT_KIND
-        ? turnsKey
-        : [...turnsKey, newest.current];
+        ? [...turnsKey, threadID]
+        : [...turnsKey, threadID, newest.current];
 
     const stops = [
       batcher.stop,
@@ -142,8 +147,8 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         shouldRead: (event) =>
           (event.eventKind === ERASED_EVENT_KIND &&
             event.subject.type === 'agent.thread' &&
-            event.subject.id === CONVERSATION_THREAD_ID) ||
-          (event.subject.id === CONVERSATION_THREAD_ID && event.eventKind.startsWith('agent.')),
+            event.subject.id === threadID) ||
+          (event.subject.id === threadID && event.eventKind.startsWith('agent.')),
         shouldBatch: () => true,
         isReading: (event) =>
           queryClient.isFetching({ queryKey: pickTurnKey(event), type: 'active' }) > 0,
@@ -176,7 +181,7 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
         stop();
       }
     };
-  }, [feed, nixie, queryClient]);
+  }, [feed, nixie, queryClient, threadID]);
 
   // a turn that began in one stretch and ended in the next is in both
   const turns = new Map(
@@ -186,7 +191,7 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
   const failed = [history, ...turnReads, ...actionReads].filter((read) => read.isError);
 
   return {
-    stops: history.data ?? [],
+    stops: threadID === CONVERSATION_THREAD_ID ? (history.data ?? []) : [],
     turns: [...turns.values()],
     actions: new Map(
       actionReads.flatMap((read) => read.data ?? []).map((record) => [record.id, record]),

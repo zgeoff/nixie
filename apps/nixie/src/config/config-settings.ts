@@ -83,10 +83,6 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many tokens of the newest messages a compaction keeps whole. 20000 by default.',
   },
-  NIXIE_MODEL_CALLS_PER_TURN: {
-    shape: 'integer',
-    about: 'How many requests one turn may send to the model. 100 by default.',
-  },
   NIXIE_UNANSWERED_REQUESTS: {
     shape: 'integer',
     about: 'How many requests in a row may go unanswered before a turn waits. 3 by default.',

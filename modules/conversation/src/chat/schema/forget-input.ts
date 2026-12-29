@@ -7,9 +7,10 @@ export const forgetInput = z
   .strictObject(
     {
       messageID: z
-        .string()
-        .min(1)
-        .meta({ field: 'id', subjectType: 'threads.message' })
+        .union([
+          z.string().min(1).meta({ field: 'id', subjectType: 'conversation.message' }),
+          z.string().min(1).meta({ field: 'id', subjectType: 'threads.message' }),
+        ])
         .describe('The message to forget, such as msg_4k2p. Leave out actionID with it.')
         .exactOptional(),
       actionID: z

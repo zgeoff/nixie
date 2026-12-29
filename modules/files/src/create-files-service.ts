@@ -1,6 +1,13 @@
 import { createContentKey, sealBytes, unsealBytes } from '@heynixie/events';
 import { declined, defineFeature } from '@heynixie/kernel';
-import type { Feature, Service, ServiceContext, SubjectRef, WiredReadPort } from '@heynixie/kernel';
+import type {
+  Feature,
+  Service,
+  ServiceContext,
+  SubjectRef,
+  WiredReadPort,
+  WiredTx,
+} from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { attachKey, readAttachable } from './attach-key.ts';
 import type { FilesPorts, ReadLegacyOwner } from './attach-key.ts';
@@ -80,6 +87,7 @@ export interface FilesService extends Service<typeof FILES_SERVICE, FilesOwner> 
   // For whatever delivers a message, which hands on the files that the message's schema marks, in the
   // same transaction.
   readonly give: GiveFiles;
+  readonly giveIDs: (wired: WiredTx, request: GivenFiles) => Promise<GiveRefusal | null>;
 
   // For the agent and the tool surface, which read a thread's files.
   readonly readThreadFile: ThreadFiles;
@@ -461,6 +469,7 @@ export function createFilesService(options: FilesOptions): FilesService {
             ...(request.isPartial === true ? { isPartial: true } : {}),
           });
     },
+    giveIDs: giveFiles,
     readThreadFile,
     web,
 

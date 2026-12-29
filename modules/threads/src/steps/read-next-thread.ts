@@ -18,6 +18,7 @@ export interface NextThread {
 interface ListedRunner {
   readonly feature: string;
   readonly runsWhileHeld: RunsWhileHeld;
+  readonly forUser?: boolean;
 }
 
 // The open thread of the feature to step now: one cut mid-step, interrupted or due, then the one whose
@@ -39,6 +40,7 @@ export async function readNextThread(
       'is_interrupted',
       'next_at_ms',
       'is_turn_full',
+      'has_user_input',
     ])
     .where('feature', '=', runner.feature)
     .where('state', '=', 'open')
@@ -65,6 +67,7 @@ export async function readNextThread(
 
   // A full turn waits for its own time, or for the user.
   const hearing = free.filter((thread) => thread.is_turn_full === 0);
+  const own = runner.forUser === true ? free.filter((thread) => thread.has_user_input === 1) : free;
 
   const waking =
     hearing.length === 0
@@ -73,8 +76,8 @@ export async function readNextThread(
           .selectFrom('threads_messages')
           .select((eb) => [
             'thread_id',
-            eb.fn.min('seq').as('seq'),
-            eb.fn.min('wakes_at_ms').as('wakes_at_ms'),
+            eb.fn.min('seq').filterWhere('wakes_at_ms', '<=', tx.nowMs).as('due_seq'),
+            eb.fn.min('wakes_at_ms').filterWhere('wakes_at_ms', '>', tx.nowMs).as('next_wake_ms'),
           ])
           .where(
             'thread_id',
@@ -88,18 +91,30 @@ export async function readNextThread(
               eb.and([eb('is_forgotten', '=', 1), eb('thread_id', 'in', working)]),
             ]),
           )
+          .$if(runner.forUser === true, (query) =>
+            query.where((eb) =>
+              eb.or([
+                eb('from_kind', '=', 'user'),
+                eb(
+                  'thread_id',
+                  'in',
+                  own.map((thread) => thread.thread_id),
+                ),
+              ]),
+            ),
+          )
           .groupBy('thread_id')
-          .orderBy('seq')
+          .orderBy('due_seq')
           .execute();
 
-  const cut = free.filter(
+  const cut = own.filter(
     (thread) =>
       thread.is_stepping === 1 ||
       thread.is_interrupted === 1 ||
       (thread.next_at_ms !== null && thread.next_at_ms <= tx.nowMs),
   );
 
-  const ready = waking.filter((message) => message.wakes_at_ms <= tx.nowMs);
+  const ready = waking.filter((message) => message.due_seq !== null);
 
   const nextID = pickNextThreadID(
     [...cut.map((thread) => thread.thread_id), ...ready.map((message) => message.thread_id)],
@@ -107,8 +122,8 @@ export async function readNextThread(
   );
 
   const dueAtMs = [
-    ...free.map((thread) => thread.next_at_ms).filter((atMs) => atMs !== null),
-    ...waking.map((message) => message.wakes_at_ms).filter((atMs) => atMs > tx.nowMs),
+    ...own.map((thread) => thread.next_at_ms).filter((atMs) => atMs !== null),
+    ...waking.map((message) => message.next_wake_ms).filter((atMs) => atMs !== null),
   ];
 
   return {

@@ -94,6 +94,19 @@ export interface ModelRequestProps {
   readonly atMs: number;
 }
 
+export interface ThreadAgent {
+  readonly agentID: string;
+  readonly name: string | null;
+  readonly state: string;
+  readonly isOriginal: boolean;
+}
+
+export interface ThreadModelPickerProps {
+  readonly agentID?: string | undefined;
+  readonly model: string;
+  readonly onChange: (model: string) => void;
+}
+
 export type OperationCall = {
   readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
 }[OperationName];
@@ -339,6 +352,8 @@ export interface WebModule<Feature extends string> {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
+  readonly useThreadAgents?: () => readonly ThreadAgent[];
+  readonly ThreadModelPicker?: ComponentType<ThreadModelPickerProps>;
   readonly shownItems?: ShownItemsView;
 
   // Opens what this module kept of a request to a model. It draws nothing for a request of which it

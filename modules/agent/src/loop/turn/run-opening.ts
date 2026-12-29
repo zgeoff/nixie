@@ -36,7 +36,7 @@ export async function runOpening(
 
   const definitions = await readOpeningDefinitions(run, model.canLoadTools);
 
-  const starting = pickStartingDefinitions(definitions, run.runtime.ownerName);
+  const starting = pickStartingDefinitions(definitions);
 
   const startingNames = new Set(starting.tools.map((tool) => tool.name));
 

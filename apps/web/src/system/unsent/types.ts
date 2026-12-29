@@ -31,6 +31,7 @@ export interface UnsentMessage {
 
   // whose page you wrote it on, such as a task. null for the conversation
   readonly about: SubjectRef | null;
+  readonly fields?: MessageFields;
 
   // The ID protects only the session that made it.
   readonly sessionID: string;
@@ -94,6 +95,7 @@ export interface UnsentEntry extends Partial<UnsentPost> {
 export interface UnsentDraft {
   readonly operation: string;
   readonly about: SubjectRef | null;
+  readonly fields?: MessageFields;
   readonly text: string;
   readonly pasted?: readonly PastedSpan[];
   readonly files?: readonly File[];
@@ -136,7 +138,7 @@ export interface UnsentSender {
   readonly add: (draft: UnsentDraft) => void;
 
   // Sends a message that waits for you, or one that waits to try again, now.
-  readonly send: (clientActionID: string) => void;
+  readonly send: (clientActionID: string, fields?: MessageFields) => void;
   readonly discard: (clientActionID: string) => void;
 
   // Tries every message that waits to try again, now.
@@ -151,3 +153,5 @@ export interface UnsentSender {
   // Sends what waits until the returned function runs.
   readonly start: () => () => void;
 }
+
+export type MessageFields = Readonly<Record<string, string | number>>;

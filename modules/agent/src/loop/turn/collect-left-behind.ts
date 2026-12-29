@@ -15,6 +15,7 @@ export function collectLeftBehind(
   return ahead.filter(
     (message) =>
       message.wakesAtMs === null &&
+      message.wakeLimitReached !== true &&
       message.messageType !== EVENTS_TYPE &&
       message.seq < leftBeforeSeq,
   );

@@ -3,6 +3,8 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createKernelPorts } from '@heynixie/kernel';
 import type { KernelPorts, Policy } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { search } from '@heynixie/search';
+import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { buildPlainSurface } from './build-plain-surface.ts';
@@ -24,7 +26,7 @@ const THREAD = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
 // The conversation on a host whose workers run, with a scripted model that can dig, post letters and
 // ask to forget. A test restarts it or crashes it, and goes on with the same model and the same jobs.
 export async function startTalkHost(
-  options: Pick<TestConversationOptions, 'renderCompaction'> = {},
+  options: Pick<TestConversationOptions, 'renderCompaction' | 'ordinary'> = {},
 ) {
   const owner = { id: 'owner', label: 'Owner' };
   const assistant = { id: 'assistant', label: 'Assistant' };
@@ -62,7 +64,17 @@ export async function startTalkHost(
     return {
       ports,
       features: [...built.features, buildYard(jobs)] as const,
-      services: built.services,
+      services: [
+        ...built.services,
+        search.create({
+          openKeywordIndex: buildFakeKeywordIndex,
+          encoder: {
+            id: 'test',
+            open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })),
+          },
+          report: () => {},
+        }),
+      ] as const,
       policy: built.guardPolicy(decide),
       outbox: built.outbox,
       open: built.open,
@@ -107,6 +119,10 @@ export async function startTalkHost(
 
   return {
     you,
+    askInConversation: (to: string) =>
+      testHost.host
+        .capability(assistant, ['yard.mail'], { cause: [THREAD] })
+        .actByName('yard.mail', { to }),
     askForTask: () =>
       testHost.host
         .capability(assistant, ['yard.mail'], {

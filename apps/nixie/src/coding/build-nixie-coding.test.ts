@@ -294,7 +294,7 @@ test('it holds a steer while nixie is paused, and still stops a session', async 
   }).toStrictEqual({ stopped: 'done', calls: ['start', 'stop'] });
 });
 
-test('it wakes the assistant only as many times in a row as you set for tasks', async () => {
+test('it uses the conversation wake limit for coding notes and keeps them for the next user turn', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'I am here.' }]);
 
   await ctx.you.act('places.mark', { places: [{ place: 'code.example' }] });
@@ -305,7 +305,10 @@ test('it wakes the assistant only as many times in a row as you set for tasks', 
 
   const codingID = started.value.codingID;
 
-  await ctx.you.act('tasks.set-wake-limit', { times: 1 });
+  const limit = await ctx.you.act('conversation.set-wake-limit', { times: 1 });
+
+  invariant(limit.kind === 'done', JSON.stringify(limit));
+
   await ctx.assistant.act('coding.steer', { codingID, text: 'Use oak.' });
 
   ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The oak is wet.' });

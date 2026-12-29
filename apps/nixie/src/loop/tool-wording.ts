@@ -15,12 +15,6 @@ const MAIL_LINKS = {
 // as a tool of another feature.
 export const TOOL_WORDING = {
   'kernel.withdraw': {
-    description: [
-      "Takes back a proposal of yours that still waits, so it leaves {{ owner.name }}'s list.",
-      'Use it when a proposal no longer fits, such as after {{ owner.name }} changed the plan.',
-      'It returns closed when the proposal was already answered, lapsed or withdrawn.',
-      "You can't withdraw a proposal that another task made.",
-    ].join(' '),
     alongside: {
       'kernel.questions': 'To find the ID of a proposal, use proposals_list.',
     },

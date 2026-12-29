@@ -20,11 +20,10 @@ flowchart TD
 
 ## From the request to the first reply
 
-The [conversation](assistant/conversation.md) is the history the user can return to on another
-device. The model gets a selection of that history called a transcript. The
-[agent](assistant/agent.md) is the part of the server that gathers the context, asks the
-[model](assistant/models.md) for an answer and acts on its requests. It can go back to the model
-several times before the user sees a reply.
+The user can return to a [conversation thread](assistant/conversation.md) on another device. The
+model gets a selection of that history called a transcript. The [agent](assistant/agent.md) is the
+part of the server that gathers the context, asks the [model](assistant/models.md) for an answer and
+acts on its requests. It can go back to the model several times before the user sees a reply.
 
 A [tool](assistant/tools.md) lets the model ask the server to do something, such as look up the
 studio's address. The assistant might find it in [memory](assistant/memory.md) or on a

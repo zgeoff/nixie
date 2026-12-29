@@ -123,6 +123,7 @@ export type WorkContext = Omit<WorkerContext<LoopScope>, 'closing' | 'network'>;
 export interface UnreadMessage extends ThreadMessage {
   // The earliest time it may start a step, or null when it starts none.
   readonly wakesAtMs: number | null;
+  readonly wakeLimitReached?: true;
 
   // Its place in the log.
   readonly seq: number;
@@ -263,6 +264,7 @@ export interface LoopThread {
 
 interface LoopReply {
   readonly reservation: ReservedReply;
+  readonly model: string;
 
   // Stable per reply.
   readonly key: string;

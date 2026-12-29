@@ -9,6 +9,7 @@ export function buildUnsentMessage(
     ...details,
     operation: draft.operation,
     about: draft.about,
+    ...(draft.fields === undefined ? {} : { fields: draft.fields }),
     text: draft.text,
     pasted: draft.pasted ?? [],
     filesID: details.clientActionID,

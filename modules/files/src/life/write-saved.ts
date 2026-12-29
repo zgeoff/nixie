@@ -46,7 +46,12 @@ export async function writeSaved(
       ...(saving.isShared === true ? { isShared: true } : {}),
       ...(saving.isListed === false ? { isListed: false } : {}),
     },
-    payload: { name: held.name, key: held.key.toBase64(), durationMs: held.durationMs },
+    payload: {
+      name: held.name,
+      key: held.key.toBase64(),
+      durationMs: held.durationMs,
+      ...(held.action === null ? {} : { makerActorID: held.action.actor.id }),
+    },
   });
 
   // Only now: a transaction that rolls back leaves the file staged, for the next try to save.

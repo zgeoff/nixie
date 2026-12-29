@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
-import type { UnsentEntry } from '../../system/unsent/types.ts';
+import type { UnsentDraft, UnsentEntry, UnsentSender } from '../../system/unsent/types.ts';
 import { useUnsentMessages } from '../../system/unsent/use-unsent-messages.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { EMPTY_DRAFT } from './composer/constants.ts';
@@ -17,7 +17,7 @@ export interface Outbox {
   // the newest message this tab sent that nixie took since the stream last opened
   readonly sentMessageID: string | null;
   readonly add: (message: ComposedMessage) => void;
-  readonly send: (clientActionID: string) => void;
+  readonly send: UnsentSender['send'];
   readonly discard: (clientActionID: string) => void;
   readonly lookAgain: (messageID: string) => void;
 
@@ -28,13 +28,25 @@ export interface Outbox {
 
 // The conversation's own messages among the unsent ones, and the composer's draft, which lives in
 // this page alone.
-export function useOutbox(): Outbox {
+const original = { about: null, operation: 'conversation.post' };
+
+export function useOutbox(
+  destination: Pick<UnsentDraft, 'about' | 'operation' | 'fields'> = original,
+  inboxID = CONVERSATION_THREAD_ID,
+): Outbox {
   const unsent = useUnsentMessages();
   const feed = useLiveFeed();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
   const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
-  const entries = unsent.entries.filter((entry) => entry.message.about === null);
+
+  const entries = unsent.entries.filter(
+    (entry) =>
+      entry.message.operation === destination.operation &&
+      entry.message.about?.type === destination.about?.type &&
+      entry.message.about?.id === destination.about?.id,
+  );
+
   const latest = useRef(entries);
   const isShown = useRef(false);
 
@@ -78,7 +90,7 @@ export function useOutbox(): Outbox {
       } else if (
         event.kind === 'event' &&
         event.event.subject.type === 'agent.thread' &&
-        event.event.subject.id === CONVERSATION_THREAD_ID
+        event.event.subject.id === inboxID
       ) {
         const turnID = pickField(event.event.clear, 'turnID');
         const messageID = pickField(event.event.clear, 'messageID');
@@ -92,7 +104,7 @@ export function useOutbox(): Outbox {
         } else if (event.event.eventKind === 'agent.turn-ended') {
           endInputs(turnID);
         }
-      } else if (event.kind === 'preview' && event.preview.threadID === CONVERSATION_THREAD_ID) {
+      } else if (event.kind === 'preview' && event.preview.threadID === inboxID) {
         const preview = event.preview;
 
         if (preview.kind === 'turn-started') {
@@ -111,13 +123,14 @@ export function useOutbox(): Outbox {
         }
       }
     });
-  }, [feed]);
+  }, [feed, inboxID]);
 
   const newest = entries.findLast((entry) => {
     const messageID = pickPostedMessageID(entry);
 
     return (
       entry.state === 'sent' &&
+      pickField(entry.value, 'wakes') !== false &&
       entry.isEarlier !== true &&
       !passed.has(entry.message.clientActionID) &&
       messageID !== null &&
@@ -132,7 +145,7 @@ export function useOutbox(): Outbox {
     draft,
     updateDraft: setDraft,
     add: (message) => {
-      unsent.add({ operation: 'conversation.post', about: null, ...message });
+      unsent.add({ ...destination, ...message });
     },
     send: unsent.send,
     discard: unsent.discard,

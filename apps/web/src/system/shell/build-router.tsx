@@ -76,7 +76,9 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
     ...(module.routes?.(rootRoute) ?? []),
   ]);
 
-  const ownsHome = modules.some((module) => module.nav?.some((entry) => entry.to === '/') === true);
+  const ownsHome = moduleRoutes.some(
+    (route) => 'path' in route.options && route.options.path === '/',
+  );
 
   const routeTree = rootRoute.addChildren([
     questionsRoute,

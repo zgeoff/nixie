@@ -246,7 +246,7 @@ export interface QuestionsFilter {
   readonly questionID?: QuestionID;
   readonly cause?: SubjectRef;
   readonly state?: QuestionState<string>['kind'];
-  readonly by?: 'me';
+  readonly by?: 'me' | 'others';
   readonly tool?: string;
 }
 

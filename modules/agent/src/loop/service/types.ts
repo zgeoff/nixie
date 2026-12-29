@@ -248,7 +248,10 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
 // What the model said to the thread, in the transaction that keeps it.
 export interface ModelReply {
   readonly threadID: string;
+  readonly messageID: string;
   readonly run: SubjectRef | null;
+
+  readonly model: string;
 
   // Stable for one reply.
   readonly key: string;
@@ -280,7 +283,7 @@ export interface SummaryTarget {
 // of, as the feature, so a crash keeps both or neither.
 export interface ModelThreadsOptions<S extends Scope> extends Pick<
   RunnerOptions<S>,
-  'slots' | 'onWoken' | 'runsWhileHeld'
+  'slots' | 'userSlots' | 'onWoken' | 'runsWhileHeld'
 > {
   // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
   // one opens the next transcript.
@@ -298,7 +301,7 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   ) => Promise<string>;
 
   // Wakes a thread that sat idle, whose turn may then end with nothing said.
-  readonly idleWake?: IdleWake;
+  readonly idleWake?: IdleWake & { readonly threadID?: string };
 
   readonly onReplied?: (tx: WriteTx<S>, reply: ModelReply) => Promise<void>;
   readonly onTurnEnded?: (tx: WriteTx<S>, end: ModelTurnEnd) => Promise<void>;

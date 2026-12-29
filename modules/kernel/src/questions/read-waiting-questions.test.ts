@@ -145,6 +145,36 @@ test.each([
   },
 );
 
+test('it keeps an uncertain send open when its actor tries to withdraw it', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.deliver = () => Promise.reject(new Error('connection dropped'));
+
+  await ctx.mail();
+  await ctx.waitForCard();
+
+  const waiting = await ctx.readWaiting();
+
+  const [question] = waiting;
+
+  invariant(question?.why === 'unknown-send', 'the send outcome is unknown');
+
+  const withdrawn = await ctx.you.act('kernel.withdraw', { proposalID: question.shortID });
+
+  expect({ withdrawn, waiting: await ctx.readWaiting() }).toStrictEqual({
+    withdrawn: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: {
+        code: 'not-withdrawable',
+        message: 'Ask the user to answer whether the send happened on its card.',
+      },
+      sentence: 'Ask the user to answer whether the send happened on its card.',
+    },
+    waiting,
+  });
+});
+
 test('it leaves out a question once it is answered', async () => {
   const ctx = await setupTest();
 

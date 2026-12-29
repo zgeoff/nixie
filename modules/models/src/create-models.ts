@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
 import { findAdded } from './choices/find-added.ts';
+import { readAgentModelOptions } from './choices/read-agent-model-options.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
 import { runRecorder } from './choices/run-recorder.ts';
@@ -19,6 +20,7 @@ import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildKeepCopies } from './operations/build-keep-copies.ts';
 import { buildListForTasks } from './operations/build-list-for-tasks.ts';
+import { buildList } from './operations/build-list.ts';
 import { buildReadCopies } from './operations/build-read-copies.ts';
 import { buildReadCopy } from './operations/build-read-copy.ts';
 import { buildReadModels } from './operations/build-read-models.ts';
@@ -34,7 +36,14 @@ import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { modelsSettings } from './settings/models-settings.ts';
 import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
 import { SIGN_INS_PROJECTION } from './sign-in/sign-ins-projection.ts';
-import type { AskedFor, FirstModel, ModelsTables, Provider } from './types.ts';
+import type {
+  AskedFor,
+  FirstModel,
+  ModelAgentTarget,
+  ModelsTables,
+  Provider,
+  ReadAgentModelAccess,
+} from './types.ts';
 
 export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
@@ -48,6 +57,8 @@ export interface ModelsOptions<Profile> {
 
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly warnDays?: number;
+
+  readonly readAgentModelAccess?: ReadAgentModelAccess;
 }
 
 // How a request ended, as the agent tells it.
@@ -136,6 +147,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       'models.disconnect': kit.operation(buildDisconnect(deps)),
       'models.choose': kit.operation(buildChoose(deps)),
       'models.set-model': kit.operation(buildSetModel(deps)),
+      'models.list': kit.operation(buildList(deps, options.readAgentModelAccess)),
       'models.list-for-tasks': kit.operation(buildListForTasks(deps)),
       'models.context': kit.operation(buildReadWarning(deps)),
       'models.keep-copies': kit.operation(buildKeepCopies(copies)),
@@ -158,6 +170,10 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const readModel = kit.readPort(
     (tx, asked: AskedFor & { readonly inTurn?: ModelChoice | undefined }) =>
       readChosenModel(tx, deps, asked),
+  );
+
+  const listAgentModels = kit.readPort((tx, target: ModelAgentTarget) =>
+    readAgentModelOptions(tx, deps, target, options.readAgentModelAccess),
   );
 
   const listTaskModels = kit.readPort(async (tx) => {
@@ -222,6 +238,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
         needs,
       ),
     listTaskModels,
+    listAgentModels,
     findPrice,
     noteRequestEnded,
     check,

@@ -1,6 +1,6 @@
 import type { ModelChoice } from '@heynixie/agent';
 import { P, match } from 'ts-pattern';
-import type { AskedFor, Choices } from '../types.ts';
+import type { AskedFor, Choices, NamedModel } from '../types.ts';
 
 export type AskedChoice =
   | { readonly kind: 'chosen'; readonly choice: ModelChoice }
@@ -8,7 +8,8 @@ export type AskedChoice =
   // Small requests are off.
   | { readonly kind: 'off' }
   | { readonly kind: 'none-chosen' }
-  | { readonly kind: 'name-gone'; readonly name: string };
+  | { readonly kind: 'name-gone'; readonly name: string }
+  | { readonly kind: 'task-name-gone'; readonly name: string };
 
 export function pickAskedChoice(choices: Choices, asked: AskedFor): AskedChoice {
   return match(asked)
@@ -21,17 +22,26 @@ export function pickAskedChoice(choices: Choices, asked: AskedFor): AskedChoice 
       toChosen(choices.task ?? choices.conversation),
     )
     .with({ taskModel: P.string }, (named) => {
-      const taskModel = Object.hasOwn(choices.taskModels, named.taskModel)
-        ? choices.taskModels[named.taskModel]
-        : undefined;
+      const choice = findNamed(choices.taskModels, named.taskModel);
 
-      return taskModel === undefined
-        ? { kind: 'name-gone', name: named.taskModel }
-        : { kind: 'chosen', choice: taskModel.choice };
+      return choice === null
+        ? { kind: 'task-name-gone', name: named.taskModel }
+        : { kind: 'chosen', choice };
+    })
+    .with({ agentModel: P.string }, (named) => {
+      const choice = findNamed(choices.agentModels, named.agentModel);
+
+      return choice === null
+        ? { kind: 'name-gone', name: named.agentModel }
+        : { kind: 'chosen', choice };
     })
     .exhaustive();
 }
 
 function toChosen(choice: ModelChoice | null): AskedChoice {
   return choice === null ? { kind: 'none-chosen' } : { kind: 'chosen', choice };
+}
+
+function findNamed(models: Readonly<Record<string, NamedModel>>, name: string): ModelChoice | null {
+  return Object.hasOwn(models, name) ? (models[name]?.choice ?? null) : null;
 }

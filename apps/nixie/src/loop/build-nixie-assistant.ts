@@ -43,12 +43,11 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import { toTaskID } from '@heynixie/tasks';
-import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildNixieAgents } from '../agents/build-nixie-agents.ts';
+import { buildOrdinaryOptions } from '../agents/build-ordinary-options.ts';
 import { buildProfilePorts } from '../agents/build-profile-ports.ts';
 import { readInboxSkills } from '../agents/read-inbox-skills.ts';
-import { readInboxWorker } from '../agents/read-inbox-worker.ts';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { buildNixieCoding } from '../coding/build-nixie-coding.ts';
@@ -67,13 +66,13 @@ import {
   TASKS_FEATURE,
   TASK_SETTING_TOOLS,
   TRIGGER_DESCRIPTIONS,
-  WAKE_SETTINGS,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
+import { buildNixieThreads } from './build-nixie-threads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { collectNixieOperations } from './collect-nixie-operations.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
@@ -83,6 +82,7 @@ import { logUnusedPrompts } from './log-unused-prompts.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeReadCallOpening } from './make-read-call-opening.ts';
 import { makeThreadNames } from './make-thread-names.ts';
+import { openNixieConversation } from './open-nixie-conversation.ts';
 import { pickNixieTaskTools } from './pick-nixie-task-tools.ts';
 import { SESSION_PARTS } from './session-parts.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
@@ -171,31 +171,20 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
 
-  // It delivers each late result.
-  const threading = threads.create({
-    actorID: actors.assistant.id,
-    resolveWorker: (wired, inboxID, cause) =>
-      readInboxWorker(wired, inboxID, cause, { registry, originalActorID: actors.assistant.id }),
-    userID: actors.owner.id,
-    operationsFor: (kind) => [...reach.forKind(kind), ...listContextOperations()],
-    isKindNamed: reach.isKindNamed,
-    wakeLimit: {
-      times: (wired): Promise<number> => tasked.readWakeLimit(wired),
-      tells: CONVERSATION_THREAD_ID,
-    },
-    waits: {
-      windowMs: parts.wakes?.windowMs ?? WAKE_SETTINGS.windowMs,
-      recentMs: 10 * 60_000,
-      recentCount: 20,
-    },
-    isRecordSearchable: true,
+  const inboxes = buildNixieThreads({
+    actors,
+    parts,
+    reach,
+    readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
+    readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
+    readWakeLimit: (wired): Promise<number> => chatting.readWakeLimit(wired),
     scrubText: needs.secretsService.scrubText,
     giveFiles: needs.files.give,
-    homeZone: parts.homeZone,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
       running.wordMessage(wired, recent, threadID),
   });
 
+  const threading = inboxes.threading;
   const readZone = threading.readZone;
   const words = createModelWords({ readZone, files: needs.files.readThreadFile });
 
@@ -241,13 +230,19 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const hostReads = buildHostReads(parts.clock);
 
   const chatting = createConversation({
-    renderSystem: () => {
-      const system = instructing.renderSession({
-        owner,
-        features: collectFeatureNames(reach.forKind(CONVERSATION_FEATURE)),
-      });
-
-      const whole = wakeAfterMs === null ? system : `${system}\n\n${IDLE_WAKE_SENTENCE}`;
+    ordinary: buildOrdinaryOptions({
+      actors,
+      readRegistry: () => registry,
+      models: needs.modelChoice,
+      files: needs.files,
+      scrubText: needs.secretsService.scrubText,
+      ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
+    }),
+    renderSystem: (_wired, inboxID) => {
+      const features = collectFeatureNames(reach.forKind(CONVERSATION_FEATURE));
+      const system = instructing.renderSession({ owner, features });
+      const explainsIdle = wakeAfterMs !== null && inboxID === CONVERSATION_THREAD_ID;
+      const whole = explainsIdle ? `${system}\n\n${IDLE_WAKE_SENTENCE}` : system;
 
       return Promise.resolve(whole);
     },
@@ -255,8 +250,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     renderCompaction,
     ownerName,
     readZone,
-    wordForUser: (wired, message): Promise<string | null> =>
-      running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
+    wordForUser: (wired, message, inboxID): Promise<string | null> =>
+      running.wordForUser(wired, message, inboxID ?? CONVERSATION_THREAD_ID),
     readDeviceName: (wired, cause) => {
       const session = cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE);
 
@@ -323,6 +318,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const momentKeeping = buildNixieMoments({
     ownerName,
     readRecord: threading.readRecord,
+    ordinary: chatting.ordinary,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
     readTask: async (wired, threadID) => {
@@ -357,7 +353,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const sessions = buildNixieCoding(parts, {
     service: needs.codingService,
-    wakeLimit: (wired) => tasked.readWakeLimit(wired),
+    wakeLimit: (wired) => chatting.readWakeLimit(wired),
     readRecord: threading.readRecord,
   });
 
@@ -449,6 +445,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const profilePorts = buildProfilePorts({
     registry,
     originalActorID: actors.assistant.id,
+    readParticipation: inboxes.readParticipation,
     modelChoice: needs.modelChoice,
     modelOptions: {
       readSandboxHost: needs.readSandboxHost,
@@ -506,6 +503,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isCodeFile: coding.isCodeFile,
     readTaskGrant: tasked.readTaskGrant,
     agents: registry,
+    readParticipation: inboxes.readParticipation,
     threads: threading,
     agent: running,
     readShortID: hostReads.readShortID,
@@ -532,7 +530,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     openConversation: async (host: StartedHost) => {
       hostReads.bind(host);
 
-      await host.writePorts((wired) => chatting.open(wired));
+      await host.writePorts((wired) => openNixieConversation(wired, chatting, tasked));
     },
 
     // What keeps a send that the user stopped from going.

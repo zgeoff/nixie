@@ -5,6 +5,7 @@ import type { ScriptedProvider, ScriptedToolUse } from '@heynixie/agent/test-uti
 import type { OutputOf } from '@heynixie/contract';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { field } from '@heynixie/kernel';
 import type { InputOf } from '@heynixie/kernel/test-utils';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -23,6 +24,16 @@ async function setupTest() {
   const you = testHost.nixie.you;
   const scripted = testHost.scripted;
   const readMessages = () => scripted.requests.flatMap((request) => request.messages);
+  const sender = z.object({ agentID: z.optional(z.string()) });
+
+  const logEntry = z.object({
+    messageID: z.string().regex(/^(?:msg|cvm)_[a-z0-9]{4}$/u),
+    who: z.string(),
+    text: z.string().nullable(),
+    sentBy: sender.optional(),
+  });
+
+  const logPage = z.object({ entries: z.array(logEntry) });
 
   const waitForReply = async (count: number, reply: string) => {
     await waitFor(() => {
@@ -75,6 +86,44 @@ async function setupTest() {
       invariant(result?.role === 'result', `the model read a result of ${tool}`);
 
       return patterns.map((pattern) => pattern.exec(result.text)?.groups?.['id'] ?? null);
+    },
+
+    readLogMessageID: (words: string, who: 'user' | 'assistant') => {
+      const result = readMessages().findLast(
+        (one) => one.role === 'result' && one.name === 'log_read',
+      );
+
+      invariant(result?.role === 'result' && !result.isError, 'the model read the log');
+
+      const [json = '', ...blocks] = result.text.split('\n');
+      const page = logPage.parse(JSON.parse(json));
+
+      const entry = page.entries.find((one) => {
+        if (one.who !== who) {
+          return false;
+        }
+
+        if (who === 'user') {
+          return one.text === words;
+        }
+
+        const blockID = /^\(text from a model, in the block (?<id>[^)]+)\)$/u.exec(one.text ?? '')
+          ?.groups?.['id'];
+
+        if (blockID === undefined) {
+          return false;
+        }
+
+        return blocks.includes(`<model-text id="${blockID}">${words}</model-text id="${blockID}">`);
+      });
+
+      invariant(entry !== undefined, 'the log shows the requested message');
+
+      if (who === 'assistant') {
+        expect(entry.sentBy?.agentID).toMatch(/^agn_[a-z0-9]{4}$/u);
+      }
+
+      return entry.messageID;
     },
 
     // Posts what a memory can cite, and returns the short ID that the model reads for it.
@@ -272,11 +321,8 @@ test('it keeps a stretch by the IDs that the model finds in the log, and still r
 
   await ctx.turn('Keep that.', { name: 'log_read', input: {} }, 'One moment.');
 
-  const [first = null, last = null] = ctx.readShown(
-    'log_read',
-    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"The beans want shade\."/u,
-    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"Noted\."/u,
-  );
+  const first = ctx.readLogMessageID('The beans want shade.', 'user');
+  const last = ctx.readLogMessageID('Noted.', 'assistant');
 
   await ctx.turn(
     'Go on.',
@@ -312,6 +358,98 @@ test('it keeps a stretch by the IDs that the model finds in the log, and still r
   ]);
 
   expect(after.entries).toStrictEqual(before.entries);
+});
+
+test('it keeps and moves a moment using the canonical message IDs from an ordinary thread', async () => {
+  const ctx = await setupTest();
+
+  const opening = 'The north path is flooded.';
+  const reply = 'Use the footbridge.';
+
+  ctx.scripted.push({ text: reply });
+
+  const opened = await ctx.you.act('conversation.create-thread', { message: opening });
+
+  invariant(opened.kind === 'done', 'the thread opened');
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const waitForThreadReply = async (words: string) => {
+    await waitFor(async () => {
+      const history = await ctx.you.act('conversation.read-thread', { threadID });
+
+      invariant(history.kind === 'done', 'the thread is readable');
+
+      expect(history.value.messages.at(-1)?.text).toBe(words);
+    });
+  };
+
+  const send = async (message: string, tool: ScriptedToolUse, words: string) => {
+    ctx.scripted.push({ toolUses: [tool] }, { text: words });
+
+    const sent = await ctx.you.act('conversation.send', {
+      threadID,
+      membershipVersion: 1,
+      message,
+    });
+
+    invariant(sent.kind === 'done', `the send ended ${JSON.stringify(sent)}`);
+
+    await waitForThreadReply(words);
+  };
+
+  await waitForThreadReply(reply);
+  await send('Find the route.', { name: 'log_read', input: {} }, 'Found.');
+
+  const first = ctx.readLogMessageID(opening, 'user');
+  const last = ctx.readLogMessageID(reply, 'assistant');
+
+  expect(first).toMatch(/^cvm_/u);
+  expect(last).toMatch(/^cvm_/u);
+
+  await send(
+    'Keep the route.',
+    { name: 'moments_keep', input: { first, last, title: 'The footbridge' } },
+    'Kept.',
+  );
+
+  const before = await ctx.readOnlyMoment();
+
+  expect(before.entries).toMatchObject([
+    { who: 'user', text: opening },
+    { who: 'assistant', text: reply },
+  ]);
+
+  const [momentID] = ctx.readShown('moments_keep', /(?<id>mom_[a-z0-9]{4})/u);
+
+  invariant(typeof momentID === 'string', 'the model read the kept moment ID');
+
+  await send(
+    'Keep just the reply.',
+    { name: 'moments_edit', input: { momentID, version: before.version, first: last, last } },
+    'Updated.',
+  );
+
+  const after = await ctx.readOnlyMoment();
+
+  expect(after.version).toBe(before.version + 1);
+  expect(after.entries).toMatchObject([{ who: 'assistant', text: reply }]);
+
+  await ctx.turn(
+    'Try the route here.',
+    { name: 'moments_keep', input: { first, last, title: 'A second stretch' } },
+    'I tried.',
+  );
+
+  const refused = ctx.scripted.requests
+    .flatMap((request) => request.messages)
+    .findLast((message) => message.role === 'result' && message.name === 'moments_keep');
+
+  expect(refused).toMatchObject({ isError: true });
+
+  const afterRefusal = await ctx.readOnlyMoment();
+
+  expect(afterRefusal).toStrictEqual(after);
 });
 
 test('it keeps a stretch that ends at a tool use, and shows a gap for a message of it that you forget', async () => {
@@ -766,11 +904,8 @@ test('it keeps the IDs and versions of a recall, shows you the words beside them
   await ctx.turn('What do you know?', { name: 'memory_recall', input: {} }, 'About one tree.');
   await ctx.turn('Find it.', { name: 'log_read', input: {} }, 'One moment.');
 
-  const [first = null, last = null] = ctx.readShown(
-    'log_read',
-    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"What do you know\?"/u,
-    /"(?<id>msg_[a-z0-9]{4})"[^{}]*"About one tree\."/u,
-  );
+  const first = ctx.readLogMessageID('What do you know?', 'user');
+  const last = ctx.readLogMessageID('About one tree.', 'assistant');
 
   await ctx.turn(
     'Keep that.',

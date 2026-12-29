@@ -10,6 +10,7 @@ const pageSize = 200;
 export async function readThreadActions(
   nixie: NixieClient,
   picked: ActionRange | { readonly state: 'open' },
+  threadID = CONVERSATION_THREAD_ID,
 ): Promise<readonly ActionRecord[]> {
   const records = new Map<string, ActionRecord>();
 
@@ -18,7 +19,7 @@ export async function readThreadActions(
 
   while (hasMore) {
     const page = await runRead(nixie, 'kernel.activity', {
-      about: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
+      about: { type: 'threads.thread', id: threadID },
       ...picked,
       limit: pageSize,
       ...(afterSeq === undefined ? {} : { afterSeq }),

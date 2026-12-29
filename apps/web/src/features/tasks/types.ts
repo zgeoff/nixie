@@ -24,7 +24,7 @@ export type PassedTime = WholeTask['passed'][number];
 
 export type TaskNotice = OutputOf<'tasks.notices'>['notices'][number];
 
-export type ThreadEntry = OutputOf<'threads.read'>['entries'][number];
+export type { ThreadLogMessage as ThreadEntry } from '../../system/timeline/types.ts';
 
 export type TaskTurn = OutputOf<'agent.turns'>[number];
 

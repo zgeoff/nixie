@@ -61,7 +61,12 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
   });
 
   const turns = useQuery(buildOperationQuery(nixie, 'agent.turns', { threadID, sinceMs: 0 }));
-  const received = (pages.data?.pages ?? []).flatMap((page) => page.entries).toReversed();
+
+  const received = (pages.data?.pages ?? [])
+    .flatMap((page) => page.entries)
+    .filter((entry) => 'messageID' in entry)
+    .toReversed();
+
   const hash = useLocation({ select: (location) => location.hash });
   const placeAtMs = parsePlaceHash(hash);
   const sinceMs = received[0]?.atMs ?? null;
@@ -313,7 +318,7 @@ function EntryItem(props: EntryItemProps): ReactNode {
 
   // A forgotten message has no words in the list, and a whole read that fails keeps the old ones.
   const page = entry.text === null ? undefined : whole.data;
-  const message = page?.entries[0];
+  const message = page?.entries.find((candidate) => 'messageID' in candidate);
   const text = message === undefined ? entry.text : message.text;
   const isCut = page === undefined ? entry.isCut : page.next !== null;
 
@@ -348,7 +353,16 @@ function EntrySpeaker(props: EntrySpeakerProps): ReactNode {
     return `nixie · ${entry.sentBy.feature}`;
   }
 
+  if ('reminderID' in entry.sentBy) {
+    return 'nixie · reminder';
+  }
+
   const threadID = entry.sentBy.thread;
+
+  if (threadID === undefined) {
+    return 'nixie';
+  }
+
   const [area, taskID] = threadID.split('/');
 
   if (taskID === props.ownTaskID) {

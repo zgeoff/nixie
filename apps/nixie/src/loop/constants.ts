@@ -16,6 +16,9 @@ export const IDLE_WAKE_SENTENCE =
 // script. It finds the rest with a search, or with a script's help.
 export const STARTS_LOADED = [
   'calls.goodbye',
+  'conversation.find',
+  'conversation.list',
+  'conversation.post-thread',
   'memory.edit',
   'memory.recall',
   'memory.remember',

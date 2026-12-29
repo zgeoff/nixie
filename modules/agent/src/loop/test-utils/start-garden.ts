@@ -8,7 +8,7 @@ import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import type { Answered, Ask } from '../asks/types.ts';
-import type { ToolUseQuery } from '../reads/types.ts';
+import type { ToolUseQuery, TurnFailureQuery } from '../reads/types.ts';
 import { createAgentService } from '../service/create-agent-service.ts';
 import type { ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
@@ -49,7 +49,6 @@ export async function startGarden(options: GardenOptions = {}) {
   const priced: PricedRequest[] = [];
   const sentBodies: string[] = [];
   const secret = options.secret;
-  const onRequestSent = options.onRequestSent;
 
   const sendBytes: SendThrough = async (_network, _url, init) => {
     const body = await new Response(init.body ?? null).text();
@@ -147,11 +146,11 @@ export async function startGarden(options: GardenOptions = {}) {
             send: sendBytes,
           };
         },
-        ...(onRequestSent === undefined
+        ...(options.onRequestSent === undefined
           ? {}
           : {
               onRequestSent: (sent: SentCopy) => {
-                onRequestSent(sent);
+                options.onRequestSent?.(sent);
 
                 return Promise.resolve();
               },
@@ -367,6 +366,8 @@ export async function startGarden(options: GardenOptions = {}) {
       }),
 
     // The reads that a distribution hands to other features.
+    readTurnFailures: (query: TurnFailureQuery) =>
+      testHost.read(parts.feature, (tx) => parts.running.readTurnFailures(tx.wired, query)),
     readToolUses: (query: ToolUseQuery) =>
       testHost.read(parts.feature, (tx) => parts.running.readToolUses(tx.wired, query)),
 

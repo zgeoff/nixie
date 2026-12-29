@@ -19,6 +19,10 @@ requests during a turn. A feature can also [ask a question](asks-and-reads.md) o
 
 ## What an empty choice means
 
+In an ordinary thread, nixie uses the model chosen for the agent there. If nobody chose a model for
+the thread, nixie uses the agent's preferred model. If the agent has no preference, nixie uses the
+conversation model.
+
 A task without a named model uses the default for tasks. If the user left that choice empty, it uses
 the conversation model. A named model that disappears has a different meaning. The task waits, even
 in the middle of a turn. Falling back could send the task's words somewhere the user never chose for

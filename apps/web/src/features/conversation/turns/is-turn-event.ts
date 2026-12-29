@@ -9,6 +9,6 @@ const turnKinds: ReadonlySet<string> = new Set([
 ]);
 
 // Whether the event may change what the page shows of the conversation's turns.
-export function isTurnEvent(event: WireEvent): boolean {
-  return event.subject.id === CONVERSATION_THREAD_ID && turnKinds.has(event.eventKind);
+export function isTurnEvent(event: WireEvent, threadID = CONVERSATION_THREAD_ID): boolean {
+  return event.subject.id === threadID && turnKinds.has(event.eventKind);
 }

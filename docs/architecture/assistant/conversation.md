@@ -1,8 +1,8 @@
 # The conversation and its transcript
 
-The user has one conversation across devices. Even before the user writes, another feature can leave
-a message there. The conversation keeps the messages, while the assistant works from a transcript
-that can start over many times.
+The user can return to a conversation thread from any signed-in device. Each thread keeps its
+messages across changes to the agent's transcript. Even before the user writes, another feature can
+leave a message in the home conversation.
 
 ```mermaid
 flowchart LR
@@ -28,6 +28,13 @@ Both messages can refer to the same task. The conversation keeps who wrote each 
 the work it describes. Otherwise the user could mistake a report from nixie for an answer from the
 task.
 
+When an agent writes to another thread, nixie records the author and the thread it wrote from. Any
+reply stays in the recipient's thread. The recipient can send a separate message back.
+
+An agent with permission to read ordinary threads can look up their messages, message authors and
+failed turns with their reasons. The lookup wakes nobody. nixie keeps private instructions and raw
+tool results with the agent that used them.
+
 When the browser can tell which parts of a message the user pasted, nixie records that distinction.
 Without usable information about a paste, the message counts as typed. Text a feature delivers
 carries no such evidence. For example, when [opening a web page](../connections/web-pages.md), nixie
@@ -40,10 +47,8 @@ another. If a tool is at work, the turn continues. The agent can bring the messa
 request once the tool calls have answers. That keeps the calls beside their results even when the
 user changes direction.
 
-Stopping a turn and stopping a [send](../policy/sends.md) have different effects. The conversation
-records the sends the user stopped by ID. Before another attempt, nixie refuses those sends even if
-the user's rules would allow them. The record needs none of the message text, so forgetting a
-message cannot revive a stopped send.
+When the user interrupts a turn, nixie keeps its pending actions open. If the user approves an
+action later, nixie sends the result to the inbox that requested it.
 
 Forgetting a message on its own doesn't stop a queued send. The send can still deliver the words it
 already holds. A [transcript or saved request](request-copies.md) can keep those words too, because

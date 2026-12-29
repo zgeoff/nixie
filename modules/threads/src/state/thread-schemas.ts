@@ -60,6 +60,8 @@ export const THREAD_SCHEMAS = {
       actionID: z.string().nullable(),
     }),
     wakes: z.boolean(),
+    wakeLimitReached: z.literal(true).optional(),
+    wakeChain: z.enum(['peer', 'reset']).optional(),
     wakesAtMs: z.int(),
     wakesInRow: z.int().nonnegative(),
     actionID: z.string().nullable(),

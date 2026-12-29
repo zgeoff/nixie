@@ -31,7 +31,11 @@ const firstLimit = 200;
 // What the conversation's transcript says of the turns shown, read whenever the live feed asks for it.
 // pageStarts: when the first message of each page shown was sent, oldest first. An earlier page of
 // messages reads the records that belong with it.
-export function useTurnRecords(showsRecords: boolean, pageStarts: readonly number[]): TurnRecords {
+export function useTurnRecords(
+  showsRecords: boolean,
+  pageStarts: readonly number[],
+  threadID = CONVERSATION_THREAD_ID,
+): TurnRecords {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
@@ -42,7 +46,7 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
 
   const transcript = useQuery({
     ...buildOperationQuery(nixie, 'agent.transcript', {
-      threadID: CONVERSATION_THREAD_ID,
+      threadID,
       limit,
     }),
 
@@ -70,17 +74,14 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
       feed.addReader({
         operation: 'agent.transcript',
         shouldRead: (event) =>
-          shouldReadTrouble(event, latestTrouble.current) ||
-          hasReopened(event) ||
+          shouldReadTrouble(event, latestTrouble.current, threadID) ||
+          hasReopened(event, threadID) ||
           (event.eventKind === ERASED_EVENT_KIND &&
             event.subject.type === 'agent.thread' &&
-            event.subject.id === CONVERSATION_THREAD_ID) ||
-          (showsRecords && isTurnEvent(event)),
+            event.subject.id === threadID) ||
+          (showsRecords && isTurnEvent(event, threadID)),
         read: async (event) => {
-          const queryKey = [
-            ...buildOperationKey('agent.transcript'),
-            { threadID: CONVERSATION_THREAD_ID },
-          ];
+          const queryKey = [...buildOperationKey('agent.transcript'), { threadID }];
 
           if (event?.eventKind !== ERASED_EVENT_KIND) {
             return readAgain(queryClient, queryKey);
@@ -97,7 +98,7 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
           return isReadCurrent(queryClient, queryKey);
         },
       }),
-    [feed, queryClient, showsRecords],
+    [feed, queryClient, showsRecords, threadID],
   );
 
   return {
@@ -110,9 +111,9 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
 }
 
 // Whether a summary or a rebuild opened a new context, whose line on the page needs the record.
-function hasReopened(event: WireEvent): boolean {
+function hasReopened(event: WireEvent, threadID: string): boolean {
   return (
-    event.subject.id === CONVERSATION_THREAD_ID &&
+    event.subject.id === threadID &&
     (event.eventKind === 'agent.compacted' || event.eventKind === 'agent.renewed')
   );
 }

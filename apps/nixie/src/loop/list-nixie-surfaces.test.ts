@@ -247,7 +247,7 @@ test.each([
     tool: 'actions_list',
     input: { newestFirst: true, limit: 1 },
     shown:
-      /"cause":\[\{"type":"agents\.agent","id":"[^"]+"\},\{"type":"threads\.thread","id":"conversation"\},\{"type":"agents\.lifetime","id":"[^"]+"\}\],"at":"2027-01-04T11:00:/u,
+      /"cause":\[\{"type":"agents\.agent","id":"[^"]+"\},\{"type":"threads\.thread","id":"conversation"\},\{"type":"conversation\.membership","id":"[^"]+"\},\{"type":"agents\.lifetime","id":"[^"]+"\}\],"at":"2027-01-04T11:00:/u,
   },
   { tool: 'time_now', input: {}, shown: '"now":"2027-01-04T11:00:' },
 ])('it shows the assistant each time in $tool as a date, as every other tool does', async (row) => {

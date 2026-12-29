@@ -190,6 +190,12 @@ export function createTasks(options: CreateTasksOptions) {
 
     // How many times in a row threads may wake each other. It is the one limit for the threads service
     // and for each feature whose sessions wake threads, such as coding.
+    readWakeLimitSnapshot: kit.readPort(async (tx) => {
+      const limit = await readWakeLimit(tx);
+      const settings = await tasksSettings.read(tx);
+
+      return settings.version > 0 || limit.isDamaged ? limit : null;
+    }),
     readWakeLimit: kit.readPort(async (tx): Promise<number> => {
       const limit = await readWakeLimit(tx);
 

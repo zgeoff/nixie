@@ -278,7 +278,7 @@ test('it drops an approval held by a pause when the user puts the question off i
   expect({ held: held.kind, posted: ctx.posted }).toStrictEqual({ held: 'held', posted: [] });
 });
 
-test('it takes back a question for the thread that asked it, and for no other', async () => {
+test('it takes back a question from another thread and returns closed on a second attempt', async () => {
   const ctx = await setupTest();
 
   const asked = await ctx
@@ -289,20 +289,17 @@ test('it takes back a question for the thread that asked it, and for no other', 
 
   const proposalID = asked.shortID;
 
-  const other = await ctx.helper('shed').act('kernel.withdraw', { proposalID });
-  const own = await ctx.helper('desk').act('kernel.withdraw', { proposalID });
+  const withdrawn = await ctx.helper('shed').act('kernel.withdraw', { proposalID });
   const again = await ctx.helper('desk').act('kernel.withdraw', { proposalID });
   const closed = await ctx.user().act('kernel.questions', { state: 'withdrawn' });
 
   expect({
-    other: other.kind === 'refused' ? other.refusal : other.kind,
-    own: own.kind === 'done' ? own.value : own.kind,
+    withdrawn: withdrawn.kind === 'done' ? withdrawn.value : withdrawn.kind,
     again: again.kind === 'done' ? again.value : again.kind,
     states: closed.kind === 'done' ? closed.value.map((question) => question.state) : [],
     heard: ctx.readNotices(),
   }).toStrictEqual({
-    other: { code: 'not-yours', message: 'You have no proposal with that ID.' },
-    own: { status: 'withdrawn' },
+    withdrawn: { status: 'withdrawn' },
     again: { status: 'closed' },
     states: [{ kind: 'withdrawn', by: { kind: 'asker' }, atMs: 1_000_000 }],
     heard: [],

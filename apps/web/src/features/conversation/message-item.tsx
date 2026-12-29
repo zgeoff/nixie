@@ -20,6 +20,7 @@ export interface MessageItemProps {
   readonly message: Message;
   readonly actors: Actors;
   readonly onForgotten: (messageID: string) => void;
+  readonly isOrdinary?: boolean | undefined;
 }
 
 export function MessageItem(props: MessageItemProps): ReactNode {
@@ -27,7 +28,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   const threadID = message.author.kind === 'sender' ? message.author.threadID : undefined;
   const isAbout = message.author.kind === 'sender' && message.author.isAbout === true;
 
-  return threadID === undefined || isAbout ? (
+  return threadID === undefined || isAbout || props.isOrdinary === true ? (
     <WholeMessageItem {...props} />
   ) : (
     <ThreadMessageItem atMs={message.atMs} messageID={message.messageID} threadID={threadID}>
@@ -46,6 +47,10 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
 
+  const sourceThreadID =
+    message.originThreadID ??
+    (message.author.kind === 'sender' ? message.author.threadID : undefined);
+
   // set by a forget on this page, and kept past it, when the message has lost its words
   const [forgotten, setForgotten] = useState<true | null>(null);
 
@@ -56,9 +61,14 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   return (
     <li id={toMessageAnchor(message.messageID)}>
       <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
-      {message.author.kind === 'sender' && message.author.threadID !== undefined ? (
-        <MessageSource atMs={message.atMs} threadID={message.author.threadID} />
-      ) : null}
+      {sourceThreadID === undefined ? null : (
+        <MessageSource atMs={message.atMs} threadID={sourceThreadID} />
+      )}
+      {message.replyTo === undefined || message.state !== 'present' ? null : (
+        <a className={muted} href={`#${toMessageAnchor(message.replyTo)}`}>
+          In reply
+        </a>
+      )}
       {match(message)
         .with({ state: 'forgotten' }, () => <span className={muted}>— forgotten</span>)
         .with({ state: 'damaged' }, () => (
@@ -85,6 +95,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
             <>
               {isCaption ? null : words}
               <MessageForgetControl
+                isOrdinary={props.isOrdinary}
                 messageID={present.messageID}
                 noun={isModels ? 'reply' : 'message'}
                 onForgotten={() => {
@@ -129,6 +140,10 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
 }
 
 function formatSpeaker(message: Message, actors: Actors): string {
+  if (message.agentLabel !== undefined) {
+    return message.agentLabel;
+  }
+
   return match(message.author)
     .with({ kind: 'actor' }, (author) => formatActor(author.actorID, actors.youID, actors.labels))
     .with({ kind: 'sender' }, (author) => `nixie · ${author.sender}`)

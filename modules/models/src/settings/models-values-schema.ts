@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { TASK_MODEL_NAME_PATTERN } from '../constants.ts';
+import { MODEL_NAME_PATTERN } from '../constants.ts';
 import { addedModelSchema } from './added-model-schema.ts';
 
-const nameSchema = z.string().regex(TASK_MODEL_NAME_PATTERN);
+const nameSchema = z.string().regex(MODEL_NAME_PATTERN);
 
 const choiceSchema = z.object({
   provider: z.string().min(1),
@@ -12,7 +12,7 @@ const choiceSchema = z.object({
   upstream: z.string().min(1).exactOptional(),
 });
 
-const taskModelSchema = z.object({
+const namedModelSchema = z.object({
   choice: choiceSchema,
   about: z.string(),
 });
@@ -21,7 +21,8 @@ const choicesSchema = z.object({
   conversation: choiceSchema.nullable(),
   task: choiceSchema.nullable(),
   small: choiceSchema.nullable(),
-  taskModels: z.record(nameSchema, taskModelSchema),
+  taskModels: z.record(nameSchema, namedModelSchema),
+  agentModels: z.record(nameSchema, namedModelSchema).default({}),
 });
 
 const windowSchema = z.int().positive().nullable();

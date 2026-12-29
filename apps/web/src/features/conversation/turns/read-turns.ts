@@ -8,7 +8,11 @@ const mostTurns = 200;
 
 // Every turn of the conversation in the window, oldest first. It reads on for as long as a read comes
 // back full.
-export async function readTurns(nixie: NixieClient, window: TurnWindow): Promise<readonly Turn[]> {
+export async function readTurns(
+  nixie: NixieClient,
+  window: TurnWindow,
+  threadID = CONVERSATION_THREAD_ID,
+): Promise<readonly Turn[]> {
   const turns = new Map<string, Turn>();
 
   let untilMs = window.untilMs;
@@ -16,7 +20,7 @@ export async function readTurns(nixie: NixieClient, window: TurnWindow): Promise
 
   while (isFull) {
     const read = await runRead(nixie, 'agent.turns', {
-      threadID: CONVERSATION_THREAD_ID,
+      threadID,
       sinceMs: window.sinceMs ?? 0,
       ...(untilMs === undefined ? {} : { untilMs }),
     });

@@ -836,7 +836,18 @@ test('it marks the edges that another device moved while you have marked none', 
     isCut: false,
   };
 
-  const messages = [...moment.entries.filter((entry) => 'messageID' in entry), last];
+  const messages = [
+    ...moment.entries
+      .filter((entry) => 'messageID' in entry)
+      .map((entry) => ({
+        messageID: entry.messageID,
+        who: entry.who === 'user' ? ('user' as const) : ('assistant' as const),
+        atMs: entry.atMs,
+        text: entry.text,
+        isCut: entry.isCut,
+      })),
+    last,
+  ];
 
   ctx.stub.updateValueByInput('threads.read', (input) => ({
     entries: isRecord(input) && 'to' in input ? [] : messages,

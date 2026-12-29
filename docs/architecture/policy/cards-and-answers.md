@@ -80,6 +80,9 @@ happened after it made the copy.
 
 ## Which questions disappear
 
+An agent can withdraw a waiting approval request from any thread. Before closing the card, nixie
+checks that the agent asked for the action.
+
 Forgetting a picture on a card leaves the question open. The server still checks what the user would
 approve, so a missing picture can change whether the action can go ahead.
 

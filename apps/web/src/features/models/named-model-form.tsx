@@ -5,21 +5,23 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ChoiceFields } from './choice-fields.tsx';
 import { fieldStyles } from './field-styles.ts';
-import type { ModelsRead, ShownTaskModel } from './types.ts';
+import type { ModelsRead, NamedModelsField, ShownNamedModel } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
-export interface TaskModelFormProps {
+export interface NamedModelFormProps {
   readonly models: ModelsRead;
+  readonly field: NamedModelsField;
+  readonly addLabel: string;
 
   // The one to change, or null to add one.
-  readonly named: { readonly name: string; readonly model: ShownTaskModel } | null;
+  readonly named: { readonly name: string; readonly model: ShownNamedModel } | null;
   readonly onClose: () => void;
 }
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/u;
 
 // Adds or changes a model that a task can ask for by name.
-export function TaskModelForm(props: TaskModelFormProps): ReactNode {
+export function NamedModelForm(props: NamedModelFormProps): ReactNode {
   const models = props.models;
   const nameHintID = useId();
   const aboutHintID = useId();
@@ -28,17 +30,17 @@ export function TaskModelForm(props: TaskModelFormProps): ReactNode {
   const [choice, setChoice] = useState(saved?.choice ?? null);
   const [about, setAbout] = useState(saved?.about ?? '');
   const saving = useModelsChange('models.choose', models, props.onClose);
-  const isTaken = props.named === null && Object.hasOwn(models.taskModels, name);
+  const isTaken = props.named === null && Object.hasOwn(models[props.field], name);
 
   return (
     <form
-      aria-label={props.named === null ? 'Add a model for tasks' : `Change ${name}`}
+      aria-label={props.named === null ? props.addLabel : `Change ${name}`}
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
 
         if (choice !== null) {
-          saving.mutate({ taskModels: { [name]: { choice, about } } });
+          saving.mutate({ [props.field]: { [name]: { choice, about } } });
         }
       }}
     >

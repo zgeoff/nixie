@@ -8,6 +8,7 @@ export function buildNixieModels(
   model: Pick<Partial<ModelsOptions<ProviderProfile>>, 'providers' | 'first'> | null,
   copies: RequestCopies | null,
   warnDays: number | undefined,
+  readAgentModelAccess: NonNullable<ModelsOptions<ProviderProfile>['readAgentModelAccess']>,
 ) {
   const first = model?.first;
   const requestCopies = copies ?? undefined;
@@ -18,5 +19,6 @@ export function buildNixieModels(
     ...(first === undefined ? {} : { first }),
     ...(requestCopies === undefined ? {} : { copies: requestCopies }),
     ...(keyWarnDays === undefined ? {} : { warnDays: keyWarnDays }),
+    readAgentModelAccess,
   });
 }

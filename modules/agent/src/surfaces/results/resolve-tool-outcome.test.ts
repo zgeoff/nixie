@@ -166,6 +166,29 @@ test('it shows only the short ID of a file the thread may not open', async () =>
   expect(outcome.text).toBe('{"picture":"fle_9f2c"}');
 });
 
+test('it labels model words and outside text separately in the same result', async () => {
+  const ctx = await setupTest();
+
+  const outcome = await ctx.readOutcome(
+    z.object({ peer: field.modelText(), report: field.outsideText(), owner: z.string() }).meta({
+      showsModelText: true,
+    }),
+    {
+      kind: 'done',
+      actionID: toTagged<ActionID>('action-1'),
+      value: { peer: 'Try the clay pot.', report: 'Cold nights ahead.', owner: 'I have a tray.' },
+    },
+  );
+
+  expect(outcome.text).toBe(
+    [
+      '{"peer":"(text from a model, in the block c0ffee123456-model-1)","report":"(text from outside nixie, in the block fenced c0ffee123456-1)","owner":"I have a tray."}',
+      '<tool-result source="untrusted" field="report" fence="c0ffee123456-1">\nCold nights ahead.\n</tool-result fence="c0ffee123456-1">',
+      '<model-text id="c0ffee123456-model-1">Try the clay pot.</model-text id="c0ffee123456-model-1">',
+    ].join('\n'),
+  );
+});
+
 test('it says that a file is damaged', async () => {
   const ctx = await setupTest();
 

@@ -19,14 +19,21 @@ export function mergeMessages(
     }
   }
 
-  return [...byID.values()].map((message) =>
-    forgotten.has(message.messageID) && message.state !== 'forgotten'
-      ? {
-          messageID: message.messageID,
-          atMs: message.atMs,
-          author: message.author,
-          state: 'forgotten',
-        }
-      : message,
-  );
+  return [...byID.values()].map((message) => {
+    const isForgotten =
+      forgotten.has(message.messageID) ||
+      (message.sourceMessageID !== undefined && forgotten.has(message.sourceMessageID));
+
+    return isForgotten && message.state !== 'forgotten' ? toForgottenMessage(message) : message;
+  });
+}
+
+function toForgottenMessage(message: Message): Message {
+  return {
+    messageID: message.messageID,
+    atMs: message.atMs,
+    author: message.author,
+    ...(message.sourceMessageID === undefined ? {} : { sourceMessageID: message.sourceMessageID }),
+    state: 'forgotten',
+  };
 }

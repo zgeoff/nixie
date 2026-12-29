@@ -10,6 +10,7 @@ import type { TurnEntry } from './types.ts';
 
 export interface ToolsLineProps {
   readonly entry: Extract<TurnEntry, { kind: 'tools' }>;
+  readonly threadID?: string | undefined;
 }
 
 const list = css({ display: 'flex', flexDirection: 'column', gap: '1', paddingInlineStart: '4' });
@@ -56,7 +57,7 @@ export function ToolsLine(props: ToolsLineProps): ReactNode {
             >
               <part.view.View
                 items={part.items}
-                threadID={CONVERSATION_THREAD_ID}
+                threadID={props.threadID ?? CONVERSATION_THREAD_ID}
                 untilMs={entry.totals?.endedAtMs ?? null}
               />
             </section>

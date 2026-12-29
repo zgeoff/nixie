@@ -199,7 +199,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.runs': ['you', 'conversation'],
     'tasks.stop': ['you', 'conversation', 'tasks', 'host'],
 
-    // Only what starts a task picks its model, so a task gets it with tasks.create alone.
+    'models.list': ['you', ...callers],
+
+    // What starts a legacy task can still pick its model.
     'models.list-for-tasks': callers,
     'tasks.message': ['conversation', 'calls'],
 
@@ -414,6 +416,18 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'mail.connect': ['you', ...callers],
     'mail.disconnect': ['you', ...callers],
     'mail.read-mailbox': ['you', ...callers],
+    'conversation.create': callers,
+    'conversation.post-thread': callers,
+    'conversation.list': ['you', ...callers],
+    'conversation.find': ['you', ...callers],
+    'conversation.history': callers,
+    'conversation.change-own-model': callers,
+    'conversation.create-thread': ['you'],
+    'conversation.send': ['you'],
+    'conversation.read-thread': ['you'],
+    'conversation.change-model': ['you'],
+    'conversation.read-wake-limit': ['you', ...callers],
+    'conversation.set-wake-limit': ['you', ...callers],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you', ...callers],

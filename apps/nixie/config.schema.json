@@ -96,10 +96,6 @@
       "description": "How many tokens of the newest messages a compaction keeps whole. 20000 by default.",
       "type": ["integer", "null"]
     },
-    "model_calls_per_turn": {
-      "description": "How many requests one turn may send to the model. 100 by default.",
-      "type": ["integer", "null"]
-    },
     "unanswered_requests": {
       "description": "How many requests in a row may go unanswered before a turn waits. 3 by default.",
       "type": ["integer", "null"]

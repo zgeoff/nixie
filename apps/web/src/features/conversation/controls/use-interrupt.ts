@@ -14,11 +14,11 @@ export interface InterruptControl {
 
 // Ends the turn the page shows, and cancels nothing it queued. shown tells the turn from the next
 // one, and is null when none shows.
-export function useInterrupt(shown: unknown): InterruptControl {
+export function useInterrupt(shown: unknown, threadID = CONVERSATION_THREAD_ID): InterruptControl {
   const press = usePress('agent.interrupt', shown);
 
   const sent = useMutation({
-    mutationFn: () => runOperation(press, { threadID: CONVERSATION_THREAD_ID }),
+    mutationFn: () => runOperation(press, { threadID }),
   });
 
   return {

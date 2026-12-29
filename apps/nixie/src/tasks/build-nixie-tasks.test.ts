@@ -1396,7 +1396,7 @@ test("it posts to the conversation a file that a task's model wrote, once the ta
   });
 });
 
-test('it lets the conversation open saved files that a task made, with or without a send', async () => {
+test('it lets the same agent open both files it made in a task, including the one it sent', async () => {
   const sendCalls: ScriptedToolUse[] = [];
   const openCalls: ScriptedToolUse[] = [];
   const report = { text: '' };

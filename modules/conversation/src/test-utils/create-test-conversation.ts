@@ -12,6 +12,7 @@ import { CONVERSATION_THREAD_ID } from '../constants.ts';
 export interface TestConversationOptions {
   readonly ownerID: string;
   readonly assistantID: string;
+  readonly ordinary?: CreateConversationOptions['ordinary'];
 
   // The model's answers in order. Left out, a turn waits for a model.
   readonly replies?: readonly ScriptedReply[];
@@ -52,6 +53,7 @@ export function createTestConversation(options: TestConversationOptions) {
     readZone,
     wordForUser: () => Promise.resolve(null),
     readToolUses: (wired, query) => running.readToolUses(wired, query),
+    ...(options.ordinary === undefined ? {} : { ordinary: options.ordinary }),
     ...(options.renderCompaction === undefined
       ? {}
       : { renderCompaction: options.renderCompaction }),
@@ -104,6 +106,7 @@ export function createTestConversation(options: TestConversationOptions) {
     open: chat.open,
     guardPolicy: chat.guardPolicy,
     outbox: service.outbox,
+    ordinary: chat.ordinary,
 
     // Every request the model got, in order.
     requests: scripted.requests,

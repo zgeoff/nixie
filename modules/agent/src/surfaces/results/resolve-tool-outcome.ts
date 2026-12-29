@@ -1,4 +1,5 @@
 import type { ActionResult, Listing, WiredRead } from '@heynixie/kernel';
+import { isRecord } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { ToolOutcome } from '../../types.ts';
 import type { ShownOutput } from '../../words/types.ts';
@@ -128,6 +129,8 @@ async function resolveShownOutcome(
       fence,
       isOutside,
       outside: isOutside ? [] : (shown?.outside ?? []),
+      modelTexts:
+        isRecord(schema) && schema['showsModelText'] === true ? (shown?.modelTexts ?? []) : [],
       ownerName: parts.options.ownerName,
       wordRuling: parts.options.wordRuling ?? (() => null),
     });

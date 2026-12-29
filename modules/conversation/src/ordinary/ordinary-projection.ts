@@ -1,0 +1,122 @@
+import type { Projection } from '@heynixie/kernel';
+import { z } from 'zod';
+import type { ChatTables } from '../chat/types.ts';
+import { schemas } from './schemas.ts';
+
+export const ORDINARY_KINDS = {
+  opened: 'conversation.thread-opened',
+  membershipOpened: 'conversation.membership-opened',
+  posted: 'conversation.message-posted',
+  delivered: 'conversation.message-delivered',
+  modelChanged: 'conversation.model-changed',
+} as const;
+
+const posted = schemas.messageMetadata.extend({
+  threadID: z.string(),
+  receiptKey: z.string(),
+  isOpening: z.boolean(),
+  isUserOnly: z.boolean().default(false),
+});
+
+const delivered = z.object({ wakes: z.boolean(), wakeLimitReached: z.boolean() });
+
+export const ORDINARY_PROJECTION: Projection<ChatTables> = {
+  name: 'ordinary-threads',
+  version: 1,
+  kinds: Object.values(ORDINARY_KINDS),
+  reset: async (db) => {
+    await db.deleteFrom('conversation_messages').execute();
+    await db.deleteFrom('conversation_participants').execute();
+    await db.deleteFrom('conversation_threads').execute();
+  },
+  apply: async (db, event) => {
+    if (event.kind === ORDINARY_KINDS.opened) {
+      await db
+        .insertInto('conversation_threads')
+        .values({
+          thread_id: event.subject.id,
+          membership_version: 1,
+          opening_id: null,
+          changed_seq: event.seq,
+        })
+        .execute();
+    }
+
+    if (event.kind === ORDINARY_KINDS.membershipOpened) {
+      const participant = schemas.participantSchema.parse({
+        ...event.clear,
+        membershipID: event.subject.id,
+      });
+
+      await db
+        .insertInto('conversation_participants')
+        .values({
+          membership_id: participant.membershipID,
+          thread_id: participant.threadID,
+          inbox_id: participant.inboxID,
+          agent_id: participant.agentID,
+          model: participant.model,
+          left_seq: null,
+        })
+        .execute();
+    }
+
+    if (event.kind === ORDINARY_KINDS.posted) {
+      const { threadID, receiptKey, isOpening, isUserOnly, ...metadata } = posted.parse(
+        event.clear,
+      );
+
+      await db
+        .insertInto('conversation_messages')
+        .values({
+          message_id: event.subject.id,
+          event_id: event.eventID,
+          thread_id: threadID,
+          seq: event.seq,
+          at_ms: event.atMs,
+          is_user_only: Number(isUserOnly),
+          source_message_id: metadata.sourceMessageID,
+          metadata: JSON.stringify(metadata),
+          receipt_key: receiptKey,
+          wakes: null,
+          wake_limit_reached: null,
+        })
+        .execute();
+
+      await db
+        .updateTable('conversation_threads')
+        .set({
+          changed_seq: event.seq,
+          ...(isOpening ? { opening_id: event.subject.id } : {}),
+        })
+        .where('thread_id', '=', threadID)
+        .execute();
+    }
+
+    if (event.kind === ORDINARY_KINDS.delivered) {
+      const delivery = delivered.parse(event.clear);
+
+      await db
+        .updateTable('conversation_messages')
+        .set({
+          wakes: Number(delivery.wakes),
+          wake_limit_reached: Number(delivery.wakeLimitReached),
+        })
+        .where('message_id', '=', event.subject.id)
+        .execute();
+    }
+
+    if (event.kind === ORDINARY_KINDS.modelChanged) {
+      const changed = z.object({ model: z.string().nullable() }).parse(event.clear);
+
+      await db
+        .updateTable('conversation_participants')
+        .set({ model: changed.model })
+        .where('membership_id', '=', event.subject.id)
+        .execute();
+    }
+  },
+
+  // Keep the metadata and receipt when the payload is forgotten.
+  forget: async () => {},
+};

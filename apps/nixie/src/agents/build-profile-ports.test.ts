@@ -11,7 +11,7 @@ test('it sends a new turn to the preferred model of the installed agent', async 
   const ctx = await setupTest();
 
   const models = await ctx.nixie.you.act('models.choose', {
-    taskModels: {
+    agentModels: {
       quick: {
         choice: { provider: 'shed', model: 'orchard-small' },
         about: 'Short questions',

@@ -378,8 +378,10 @@ export const KERNEL_OP_SCHEMAS = {
       .describe('Which state to list. Leave it out for waiting proposals.')
       .exactOptional(),
     by: z
-      .enum(['me'])
-      .describe('Use me for proposals you made in this work. Leave it out for every asker.')
+      .enum(['me', 'others'])
+      .describe(
+        'Use me for your proposals or others for everyone else’s. Leave it out for every asker.',
+      )
       .exactOptional(),
     tool: z
       .string()

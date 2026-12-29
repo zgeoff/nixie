@@ -8,6 +8,7 @@ export function isInUse(choices: Choices, model: Pick<ModelChoice, 'provider' | 
     choices.task,
     choices.small,
     ...Object.values(choices.taskModels).map((taskModel) => taskModel.choice),
+    ...Object.values(choices.agentModels).map((named) => named.choice),
   ];
 
   return chosen.some(

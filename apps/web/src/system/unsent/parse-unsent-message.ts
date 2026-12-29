@@ -17,12 +17,15 @@ export function parseUnsentMessage(text: string): UnsentMessage | null {
     return null;
   }
 
+  const fields = parseFields(stored['fields']);
+
   return {
     clientActionID: stored['clientActionID'],
     operation: stored['operation'],
     text: stored['text'],
     pasted: parsePasted(stored['pasted']),
     about: parseAbout(stored['about']),
+    ...(fields === undefined ? {} : { fields }),
     sessionID: stored['sessionID'],
     zone: pickText(stored['zone']) ?? 'UTC',
     writtenAtMs: stored['writtenAtMs'],
@@ -43,6 +46,22 @@ function parseJSON(text: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+function parseFields(value: unknown): UnsentMessage['fields'] {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).flatMap((entry) => {
+      const [name, field] = entry;
+
+      return typeof field === 'string' || (typeof field === 'number' && Number.isFinite(field))
+        ? [[name, field] as const]
+        : [];
+    }),
+  );
 }
 
 const pastedSources = ['pasted', 'dropped'] as const;

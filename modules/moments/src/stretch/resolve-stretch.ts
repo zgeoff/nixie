@@ -1,18 +1,17 @@
 import { refuse } from '@heynixie/kernel';
-import type { WiredRead } from '@heynixie/kernel';
+import type { SubjectRef, WiredRead } from '@heynixie/kernel';
 import { MESSAGE_TYPE } from '../constants.ts';
-import type { EdgeRef } from '../inputs/constants.ts';
 import type { Refused } from '../reads/read-changeable-moment.ts';
 import type { MomentOptions, Stretch } from '../types.ts';
 
 export type ResolvedStretch = { readonly kind: 'stretch'; readonly stretch: Stretch } | Refused;
 
-type EdgeReads = Pick<MomentOptions, 'readRecord' | 'readToolUses'>;
+type EdgeReads = Pick<MomentOptions, 'readRecord' | 'readToolUses' | 'messageReference'>;
 
 export interface NamedStretch {
   readonly threadID: string;
-  readonly first: EdgeRef;
-  readonly last: EdgeRef;
+  readonly first: SubjectRef;
+  readonly last: SubjectRef;
 }
 
 // Turns the two edges into places in the log once. Whoever keeps the stretch uses those places, so
@@ -39,12 +38,18 @@ async function readEdgeSeq(
   wired: WiredRead,
   reads: EdgeReads,
   threadID: string,
-  edge: EdgeRef,
+  edge: SubjectRef,
 ): Promise<number | null> {
   if (edge.type === MESSAGE_TYPE) {
     const [message] = await reads.readRecord(wired, threadID, { messageID: edge.id, limit: 1 });
 
     return message?.seq ?? null;
+  }
+
+  const reference = reads.messageReference;
+
+  if (reference !== undefined && edge.type === reference.type) {
+    return reference.readSeq(wired, threadID, edge.id);
   }
 
   const read = await reads.readToolUses(wired, { threadID, limit: 1, actionID: edge.id });

@@ -32,6 +32,10 @@ export interface BenchOptions {
   // The places a step's network goes to.
   readonly reaches?: () => readonly Reach[];
 
+  // How many threads run at once, one by default, and the slots kept for the user, none by default.
+  readonly slots?: number;
+  readonly userSlots?: number;
+
   // What goes on of the bench's threads in a pause of all of nixie, as for a call.
   readonly runsWhileHeld?: RunnerOptions<BenchScope>['runsWhileHeld'];
 }
@@ -83,7 +87,8 @@ export function buildBench(options: BenchOptions) {
     uses: {
       messages: threads.messages.use({}),
       work: threads.runners.use<BenchScope>({
-        slots: 1,
+        slots: options.slots ?? 1,
+        ...(options.userSlots === undefined ? {} : { userSlots: options.userSlots }),
         runStep: (step) => (options.runStep ?? runPlantStep)(step),
         onWoken: (tx, threadID) => options.onWoken?.(tx, threadID) ?? Promise.resolve(),
         ...(options.reaches === undefined ? {} : { reaches: options.reaches }),
