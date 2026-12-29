@@ -85,7 +85,7 @@ async function setupTest() {
   };
 }
 
-test('it shows imported memory, public notes and conversation before the model runs and hides erased content', async () => {
+test('it shows imported memory, both groups of notes and conversation before the model runs and hides erased content', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -112,8 +112,8 @@ test('it shows imported memory, public notes and conversation before the model r
     notes:
       notes.kind === 'done'
         ? notes.value.notes
-            .map((note) => note.title)
-            .toSorted((left, right) => (left < right ? -1 : 1))
+            .toSorted((left, right) => (left.title < right.title ? -1 : 1))
+            .map((note) => [note.title, note.isPrivate])
         : notes.kind,
     hasKeptMessage: reads.includes(reachable.messages.kept),
     sentinels: reachable.sentinels.filter((sentinel) => reads.includes(sentinel)),
@@ -124,7 +124,11 @@ test('it shows imported memory, public notes and conversation before the model r
       [reachable.memory.active, 'active', false],
       [reachable.memory.pinned, 'active', true],
     ].toSorted((left, right) => (String(left) < String(right) ? -1 : 1)),
-    notes: [reachable.notes.active],
+    notes: [
+      [reachable.notes.active, false],
+      ['Old bike lock', true],
+      [reachable.notes.private, true],
+    ],
     hasKeptMessage: true,
     sentinels: [],
   });
