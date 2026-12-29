@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.201.0](https://github.com/zgeoff/nixie/compare/v0.200.0...v0.201.0) (2026-12-29)
+
+
+### Features
+
+* **computer:** open links and act on web pages ([67ad03e](https://github.com/zgeoff/nixie/commit/67ad03e0153d55dfd20fe86f0173ec19a8c163a6))
+
 ## [0.200.0](https://github.com/zgeoff/nixie/compare/v0.199.0...v0.200.0) (2026-12-29)
 
 
