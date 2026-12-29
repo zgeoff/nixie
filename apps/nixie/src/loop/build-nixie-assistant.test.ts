@@ -2979,6 +2979,37 @@ test('it covers later edits once you always allow a change to its instructions, 
   });
 });
 
+test('it asks again about the next change to its instructions after you approve one', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.callTool('instructions_edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    append: 'Name each plant in Latin.',
+    reason: 'Two plants share the name bluebell.',
+  });
+
+  ctx.reply({ text: 'Latin it is.' });
+
+  await ctx.approveOpenQuestion();
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  await ctx.callTool('instructions_edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'You are Wren.',
+    reason: 'You asked for a name.',
+  });
+
+  const asked = await ctx.readAskedOperations();
+
+  expect(asked).toStrictEqual(['instructions.edit']);
+});
+
 test('it asks nothing about your own change to the persona, which opens the next turn', async () => {
   const ctx = await setupTest([{ text: 'Hello.' }]);
 

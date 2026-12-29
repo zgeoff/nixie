@@ -21,8 +21,8 @@ a while with a mandate, a set of allow rules that ends by itself.
   needs.
 - lift: when the user writes a rule that allows an action and names it in full, nixie stops asking
   about that action, even when the action lets nixie do more. A rule that names the action but
-  doesn't allow it never lets it go ahead unasked. A rule from the assistant never lifts that
-  question.
+  doesn't allow it never lets it go ahead unasked. A rule from the assistant lifts that question
+  once the user approves it.
 - host: `nixie rules`, `nixie proposals` and `nixie mandates` list, answer and end the same things
   on the machine that runs nixie.
 

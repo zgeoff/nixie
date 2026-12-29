@@ -34,20 +34,20 @@ as a saved model request, can remain.
 
 ## What the assistant may do
 
-| Term          | Meaning                                                                                                                                                                                        |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Action        | One thing that the assistant, a task or you ask nixie to do, such as sending mail. nixie checks the caller's access before applying your rules. See [Actions](architecture/policy/actions.md). |
-| Always asks   | Said of an action that nixie asks you about by itself, such as one that would let it do more. You answer each of these cards alone.                                                            |
-| Approval      | Your yes to a card, on the "Approvals" page.                                                                                                                                                   |
-| Blocked place | A site, address or phone number you marked as blocked on the "Places" page. You can remove the [starter rule](architecture/policy/outside-access.md#what-a-place-means) that refuses contact.  |
-| Card          | A question on the "Approvals" page that shows what nixie wants to do, and waits for your answer. See [Cards and answers](architecture/policy/cards-and-answers.md).                            |
-| Known place   | A site, address or phone number that you marked as known on the "Places" page. The starter rules let mail and texts go there without asking.                                                   |
-| Lapse         | What a card does when nobody answers it in time. nixie then doesn't do the action.                                                                                                             |
-| Mandate       | A set of allow rules for one piece of work, which ends by itself. See the [example](guides/examples/rules.md#give-freedom-for-a-while).                                                        |
-| Place         | Where an action goes outside nixie: a site, a mail address, a phone number or a tool server. In a rule, `nowhere` means that it stays inside.                                                  |
-| Routine       | Said of a card that you can approve together with others in one press.                                                                                                                         |
-| Rule          | Your answer in advance to a kind of action: allow it, ask first or refuse it. See the [example rules](guides/examples/rules.md).                                                               |
-| Starter rule  | One of the rules that nixie comes with. You can change or retire each one.                                                                                                                     |
+| Term          | Meaning                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Action        | One thing that the assistant, a task or you ask nixie to do, such as sending mail. nixie checks the caller's access before applying your rules. See [Actions](architecture/policy/actions.md).                            |
+| Always asks   | Said of an action that nixie asks you about by itself, such as one that would let it do more, until a rule you wrote or approved lifts the question. When your approval takes a passkey tap, you answer the card alone.   |
+| Approval      | Your yes to a card, on the "Approvals" page.                                                                                                                                                                              |
+| Blocked place | A site, address or phone number that you or the assistant blocked. You can see it on the "Places" page. You can remove the [starter rule](architecture/policy/outside-access.md#what-a-place-means) that refuses contact. |
+| Card          | A question on the "Approvals" page that shows what nixie wants to do, and waits for your answer. See [Cards and answers](architecture/policy/cards-and-answers.md).                                                       |
+| Known place   | A site, address or phone number that you marked as known, or that the assistant marked with your permission. The starter rules let mail and texts go there without asking.                                                |
+| Lapse         | What a card does when nobody answers it in time. nixie then doesn't do the action.                                                                                                                                        |
+| Mandate       | A set of allow rules for one piece of work, which ends by itself. See the [example](guides/examples/rules.md#give-freedom-for-a-while).                                                                                   |
+| Place         | Where an action goes outside nixie: a site, a mail address, a phone number or a tool server. In a rule, `nowhere` means that it stays inside.                                                                             |
+| Routine       | Said of a card that you can approve together with others in one press.                                                                                                                                                    |
+| Rule          | Your answer in advance to a kind of action: allow it, ask first or refuse it. See the [example rules](guides/examples/rules.md).                                                                                          |
+| Starter rule  | One of the rules that nixie comes with. You can change or retire each one.                                                                                                                                                |
 
 ## What the assistant keeps and reads
 

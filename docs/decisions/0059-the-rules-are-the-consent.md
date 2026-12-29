@@ -7,10 +7,9 @@
 
 ## Outcome
 
-Your rules are still the consent. A rule that you approved on a card counts as one you last wrote,
-so it can lift a question that requires your permission. Approving a rule leaves the assistant as
-its author. The rule must still explicitly cover widening access, or name in full every effect that
-requires a question.
+Your rules are still the consent. A rule that you approved on a card can lift a question that
+requires your permission, as a rule you last wrote does. The assistant stays its author. The rule
+must still explicitly cover widening access, or name in full every effect that requires a question.
 
 Marking a place known needs no passkey tap, although nixie asks before the assistant marks one.
 
