@@ -19,6 +19,7 @@ purchases.
 ## Ask for a purchase
 
 1. In the conversation, name the shop, item, price and card label. Say whether the payment repeats.
+   If the checkout shows only `$` and you know the currency, include it with the price.
 2. If nixie asks you to approve a payment, open it in "Approvals". Check the shop, payment sites,
    item, total, card and how often the payment repeats. If the details match, press "Pay".
    Otherwise, press "Reject", then press "Reject" again to confirm.
@@ -35,9 +36,12 @@ if the page stopped responding. nixie never retries an unconfirmed payment. With
 nixie asks before paying the same amount in the same currency at that shop again. For this check,
 nixie treats all dollar currencies as the same currency.
 
-Leave the payment unconfirmed while the bank is still checking. Marking it as never charged removes
-it from spending totals and stops it from triggering a warning about a repeat payment. You can't
-undo the mark.
+Ask the assistant to look for a receipt or check the shop's order history. If the shop shows the
+payment went through, ask the assistant to mark the purchase as paid. Leave it unconfirmed while the
+outcome is unclear.
+
+Marking it as never charged removes it from spending totals. Marking it as paid or never charged
+stops it from triggering a warning about a repeat payment. You can't undo either mark.
 
 Only when the bank confirms there was no charge, press "Never charged" on the purchase in "Wallet".
 The purchase stays in the list with a note that you marked it.

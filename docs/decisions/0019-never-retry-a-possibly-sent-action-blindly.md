@@ -26,7 +26,10 @@ nixie asks nothing in these cases:
 
 - When you forget an action whose send may have gone, nixie ends the send as abandoned and records
   that it may have gone.
-- A payment that may have gone out is recorded as unconfirmed, and nixie never tries it again.
+- A payment that may have gone out is recorded as unconfirmed, and nixie never tries it again. The
+  assistant can
+  [record it as paid](../architecture/policy/payments.md#after-the-browser-stops-answering) when a
+  page or receipt shows it went through.
 
 After a restore, each send that waited in the copy counts as one whose attempt may have gone, so
 nixie settles it by the steps above and never sends it as new.
