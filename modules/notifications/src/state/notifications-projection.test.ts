@@ -5,6 +5,7 @@ import { NOTIFICATIONS_MIGRATIONS } from '../schema/notifications-migrations.ts'
 import { readDeliveryState } from '../test-utils/read-delivery-state.ts';
 import type { NotificationsTables } from '../types.ts';
 import { NOTIFICATIONS_PROJECTION } from './notifications-projection.ts';
+import { parseCovers } from './parse-notification-event.ts';
 
 function setupTest() {
   return createProjectionStore<
@@ -28,9 +29,12 @@ function setupTest() {
           .execute(),
         notices: await db
           .selectFrom('notifications_notices')
-          .select(['notice_id', 'told_count', 'is_alert_held'])
+          .select(['notice_id', 'told_count', 'is_alert_held', 'covers'])
           .orderBy('seq')
-          .execute(),
+          .execute()
+          .then((notices) =>
+            notices.map((notice) => ({ ...notice, covers: parseCovers(notice.covers) })),
+          ),
         pushes: await db
           .selectFrom('notifications_pushes')
           .select(['browser_id', 'state'])
@@ -110,7 +114,17 @@ test('it builds the same rows live and after a rebuild, without the browser that
         isAlertHeld: true,
       } satisfies Awaited<ReturnType<typeof readDeliveryState>>,
       browsers: [{ browser_id: 'phone', session_id: 'ses-1', registrations: 2 }],
-      notices: [{ notice_id: 'n1', told_count: 2, is_alert_held: 1 }],
+      notices: [
+        {
+          notice_id: 'n1',
+          told_count: 2,
+          is_alert_held: 1,
+          covers: {
+            planned: [{ type: 'garden.bed', id: 'a', sinceMs: 5, isNew: true }],
+            delivered: {},
+          },
+        },
+      ],
       pushes: [
         { browser_id: 'desk', state: 'asked' },
         { browser_id: 'phone', state: 'sent' },
@@ -119,6 +133,73 @@ test('it builds the same rows live and after a rebuild, without the browser that
   ];
 
   const built = await store.readLiveAndRebuilt();
+
+  expect(built).toStrictEqual({ live: rows, rebuilt: rows });
+});
+
+test('it rebuilds late coverage for the browser that received it', async () => {
+  const store = await setupTest();
+
+  const notice = { type: 'notifications.notice', id: 'n1' };
+  const planned = [{ type: 'garden.bed', id: 'roses', sinceMs: 1, isNew: true }];
+  const delivered = [{ type: 'garden.bed', id: 'fern', sinceMs: 5, isNew: true }];
+
+  await store.append(
+    {
+      kind: 'notifications.decided',
+      subject: notice,
+      clear: {
+        level: 'alert',
+        isUrgent: false,
+        count: 1,
+        covers: planned,
+        browserIDs: ['desk', 'phone'],
+      },
+    },
+    10,
+  );
+
+  await store.append(
+    {
+      kind: 'notifications.pushed',
+      subject: notice,
+      clear: { browserID: 'phone', outcome: 'sent', toldCount: 1 },
+    },
+    11,
+  );
+
+  await store.append(
+    {
+      kind: 'notifications.pushed',
+      subject: notice,
+      clear: { browserID: 'desk', outcome: 'sent', toldCount: 1, covers: delivered },
+    },
+    12,
+  );
+
+  const built = await store.readLiveAndRebuilt();
+
+  const rows = [
+    {
+      delivery: {
+        pushes: [{ state: 'sent' }, { state: 'sent' }],
+        isAlertHeld: false,
+      } satisfies Awaited<ReturnType<typeof readDeliveryState>>,
+      browsers: [],
+      notices: [
+        {
+          notice_id: 'n1',
+          told_count: 1,
+          is_alert_held: null,
+          covers: { planned, delivered: { desk: delivered } },
+        },
+      ],
+      pushes: [
+        { browser_id: 'desk', state: 'sent' },
+        { browser_id: 'phone', state: 'sent' },
+      ],
+    },
+  ];
 
   expect(built).toStrictEqual({ live: rows, rebuilt: rows });
 });

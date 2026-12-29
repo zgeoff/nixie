@@ -193,9 +193,17 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
     return { kind: 'nothing' };
   }
 
+  if (!isLoud) {
+    const alreadyDelivered = await probeAlreadyDelivered(tx, parts, items);
+
+    if (alreadyDelivered) {
+      return { kind: 'nothing' };
+    }
+  }
+
   const hold = await readHoldFacts(tx, parts.options);
 
-  const covers = parseCovers(parts.notice.covers);
+  const covers = parseCovers(parts.notice.covers).planned;
 
   const holdUntilMs = pickHoldUntilMs(hold, {
     level: parts.notice.level,
@@ -233,17 +241,36 @@ async function readItems(
   }
 }
 
+async function probeAlreadyDelivered(
+  tx: ReadTx<NotificationsScope>,
+  parts: CountParts,
+  items: readonly WaitingItem[],
+): Promise<boolean> {
+  const prior = await tx.db
+    .selectFrom('notifications_pushes as push')
+    .innerJoin('notifications_notices as notice', 'notice.notice_id', 'push.notice_id')
+    .select('notice.covers')
+    .where('push.browser_id', '=', parts.browser.browser_id)
+    .where('push.notice_seq', '<', parts.notice.seq)
+    .where('push.state', 'in', ['sent', 'failed'])
+    .where('notice.kind', '=', 'count')
+    .orderBy('push.notice_seq', 'desc')
+    .executeTakeFirst();
+
+  const covers =
+    prior === undefined ? undefined : parseCovers(prior.covers).delivered[parts.browser.browser_id];
+
+  return covers?.length === items.length && markItems(items, covers).every((item) => !item.isNew);
+}
+
 function pickToldCovers(
   items: readonly WaitingItem[],
   covers: readonly CoveredItem[],
 ): readonly CoveredItem[] | undefined {
   const silent = items.filter((item) => item.level === 'silent');
+  const addedSilent = markItems(silent, covers).some((item) => item.isNew);
 
-  const added = markItems(silent, covers)
-    .filter((item) => item.isNew)
-    .map((item) => ({ type: item.type, id: item.id, sinceMs: item.sinceMs, isNew: false }));
-
-  return added.length === 0 ? undefined : [...covers, ...added];
+  return addedSilent ? markItems(items, covers) : undefined;
 }
 
 // A phone that is off for the night still gets it.

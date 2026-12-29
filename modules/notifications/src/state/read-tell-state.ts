@@ -33,7 +33,7 @@ export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<Tel
       ? null
       : {
           level: notice.level,
-          covers: parseCovers(notice.covers),
+          covers: parseCovers(notice.covers).planned,
           pushes: await readPushStates(tx, notice.notice_id),
           isTold: notice.told_count !== null,
           isAlertHeld: notice.is_alert_held === null ? null : notice.is_alert_held === 1,

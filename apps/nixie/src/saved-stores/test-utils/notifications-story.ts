@@ -52,6 +52,7 @@ export const NOTIFICATIONS_STORY: StoryPart = {
     await writeStoryAnswer(nixie, question, { choice: 'reject' });
     await writeNotice(nixie, 1);
     await writeMessage(nixie);
+    await writeLateNotice(nixie);
   },
   reads: [{ operation: 'notifications.read', input: {} }],
 };
@@ -101,5 +102,37 @@ async function writeMessage(nixie: StoryNixie): Promise<void> {
   await nixie.actAs('assistant', 'notifications.send', { text: 'The cherries are netted.' });
   await nixie.runWorker(NOTIFY);
 
+  await waitForPushes(1);
+}
+
+async function writeLateNotice(nixie: StoryNixie): Promise<void> {
+  await writeAskedReminders(nixie, [{ note: 'Water the mint', hours: 40 }]);
+
+  const mint = await readStoryQuestion(nixie, 'Water the mint');
+
+  await writeStoryAnswer(nixie, mint, {
+    choice: 'later',
+    laterUntilMs: STORY_START_MS + 2 * HOUR_MS,
+  });
+
+  await nixie.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask before a push', ruling: 'ask', effects: ['notifications.push'] },
+  });
+
+  const waitForPushes = await createStoryPushWaiter(nixie);
+
+  nixie.advance(HOUR_MS);
+
+  await nixie.runWorker(NOTIFY);
+
+  nixie.advance(WAIT_FOR_MORE_MS);
+
+  await nixie.runWorker(NOTIFY);
+
+  const push = await readStoryQuestion(nixie, 'Send one of your browsers a notification');
+
+  await writeAskedReminders(nixie, [{ note: 'Move the fern', hours: 40 }]);
+  await writeStoryAnswer(nixie, push, { choice: 'approve' });
   await waitForPushes(1);
 }

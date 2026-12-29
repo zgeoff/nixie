@@ -215,7 +215,6 @@ function toPushEnd(
   notice: NoticeRow | null,
 ): Omit<PushEnded, 'noticeID' | 'browserID'> {
   const noticeCount = notice?.kind === 'count' ? notice.count : null;
-  const isFirstDelivery = notice?.told_count === null;
 
   return (
     match(outcome)
@@ -225,7 +224,7 @@ function toPushEnd(
           ? {
               outcome: 'sent',
               toldCount: done.sent.toldCount,
-              ...toExactOptional({ covers: isFirstDelivery ? done.sent.covers : undefined }),
+              ...toExactOptional({ covers: done.sent.covers }),
             }
           : {
               outcome: done.sent?.kind === 'quiet' ? 'held' : (done.sent?.kind ?? 'failed'),
