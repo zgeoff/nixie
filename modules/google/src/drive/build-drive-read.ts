@@ -87,7 +87,7 @@ export function buildDriveRead(deps: DriveReadDeps) {
   return buildGoogleRead<z.output<typeof readInput>, z.output<typeof readOutput>, FoundFile>(deps, {
     toolName: 'drive_read',
     description:
-      "Reads a file in {{ owner.name }}'s Google Drive, in parts when it is long. A Google Doc comes back as Markdown, the first sheet of a Google Sheet as CSV, Google Slides as plain text, and a text or JSON file as it is. For an image, picture holds its file ID in scripts. The file field holds the file ID for other downloadable files, such as PDFs. A folder or a Google file without an export supported here comes back with unsupported. To find a file, or see what a folder holds, use drive_search. A file over 25 MiB can't be read.",
+      "Reads a file in {{ owner.name }}'s Google Drive, in parts when it is long. A Google Doc comes back as Markdown, the first sheet of a Google Sheet as CSV, Google Slides as plain text, and a text or JSON file as it is. Use drive_read_sheet to read any sheet or range. For an image, picture holds its file ID in scripts. The file field holds the file ID for other downloadable files, such as PDFs. A folder or a Google file without an export supported here comes back with unsupported. To find a file, or see what a folder holds, use drive_search. A file over 25 MiB can't be read.",
     input: readInput,
     output: readOutput,
     permission: 'drive',

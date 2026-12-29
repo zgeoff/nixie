@@ -12,10 +12,11 @@ import { writeWorksAgain } from '../accounts/write-works-again.ts';
 import {
   ACCOUNT_KINDS,
   ACCOUNT_SUBJECT_TYPE,
+  APIS_ORIGIN,
   DAY_MS,
+  GMAIL_ORIGIN,
   PERMISSIONS,
   PERMISSION_SCOPES,
-  SIGN_IN_SITES,
 } from '../constants.ts';
 import { readAccount } from '../state/read-account.ts';
 import { readAccounts } from '../state/read-accounts.ts';
@@ -47,7 +48,7 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
       return accounts
         .filter((account) => isCheckable(account))
         .flatMap((account) =>
-          SIGN_IN_SITES.origins.map((origin) => toAccountReach(account, origin)),
+          [GMAIL_ORIGIN, APIS_ORIGIN].map((origin) => toAccountReach(account, origin)),
         );
     },
     work: async (context) => {

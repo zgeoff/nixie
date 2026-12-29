@@ -50,6 +50,7 @@ interface GoogleRead<Input extends ReadInput, Output, Found> {
   readonly input: z.ZodType<Input>;
   readonly output: z.ZodType<Output>;
   readonly permission: Permission;
+  readonly contacts?: readonly string[];
 
   // The item that the call names, or null for none. Left out, a call names none.
   readonly pickItemID?: (input: Input) => string | null;
@@ -123,7 +124,7 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
         ? READS_ACCOUNTS
         : {
             ...READS_ACCOUNTS,
-            contacts: [APIS_ORIGIN],
+            contacts: spec.contacts ?? [APIS_ORIGIN],
             uses: [{ type: ACCOUNT_SUBJECT_TYPE, id: settled.account.accountID }],
           };
     },

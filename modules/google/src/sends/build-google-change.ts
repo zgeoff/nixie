@@ -88,6 +88,7 @@ interface GoogleChange<Input extends ChangeInput, Output, Plan, Sent> {
   readonly output: z.ZodType<Output>;
   readonly effects: readonly Effect[];
   readonly permission: Permission;
+  readonly contacts?: readonly string[];
 
   // The item that the call names. Left out, a call names none.
   readonly pickItemID?: (input: Input) => string;
@@ -211,7 +212,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
         undoable: read.planned.undoable,
         destinations: read.planned.destinations.map((id) => ({ kind: ADDRESS_KIND, id })),
         widensAccess: false,
-        contacts: [APIS_ORIGIN],
+        contacts: spec.contacts ?? [APIS_ORIGIN],
         uses: [{ type: ACCOUNT_SUBJECT_TYPE, id: read.account.accountID }],
         price: 0,
         effects: [read.planned.effect],

@@ -18,6 +18,7 @@ interface RulingRow {
 
   // Which of the operation's effects the action has. Left out, all of them.
   readonly effects?: readonly string[];
+  readonly contacts?: readonly string[];
   readonly changesData: boolean;
   readonly undoable: boolean;
   readonly kind: 'allow' | 'ask';
@@ -213,7 +214,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
     // How the rules in force decide one action of the assistant's in the conversation.
     testRuling: (
-      row: Pick<RulingRow, 'operation' | 'effects' | 'changesData' | 'undoable'> & {
+      row: Pick<RulingRow, 'operation' | 'effects' | 'contacts' | 'changesData' | 'undoable'> & {
         readonly destinations?: { kind: string; id: string }[];
         readonly price?: number | null;
       },
@@ -231,7 +232,9 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
             ...(row.effects === undefined ? {} : { effects: [...row.effects] }),
             widensAccess: false,
             destinations: row.destinations ?? [],
-            contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
+            contacts: [
+              ...(row.contacts ?? (row.destinations ?? []).map((place) => `https://${place.id}`)),
+            ],
             ...(row.price === undefined ? {} : { price: row.price }),
           },
         },
@@ -1118,11 +1121,43 @@ test.each<RulingRow>([
   },
   {
     operation: 'google.drive-change',
+    effects: ['google.drive-change'],
+    contacts: ['https://www.googleapis.com'],
     changesData: true,
-    undoable: false,
+    undoable: true,
     kind: 'allow',
     text: 'the rule allow-google-changes allows google.drive-change (A change inside your own Google account that reaches nobody else never asks.)',
     credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.drive-change',
+    effects: ['google.drive-change-shared'],
+    contacts: ['https://www.googleapis.com'],
+    changesData: true,
+    undoable: true,
+    kind: 'ask',
+    text: 'no rule allows google.drive-change',
+    credits: [],
+  },
+  {
+    operation: 'google.drive-edit-doc',
+    effects: ['google.drive-edit-doc'],
+    contacts: ['https://www.googleapis.com', 'https://docs.googleapis.com'],
+    changesData: true,
+    undoable: true,
+    kind: 'allow',
+    text: 'the rule allow-everyday-actions allows google.drive-edit-doc (An everyday action on your own things never asks.)',
+    credits: ['allow-everyday-actions'],
+  },
+  {
+    operation: 'google.drive-edit-sheet',
+    effects: ['google.drive-edit-sheet'],
+    contacts: ['https://www.googleapis.com', 'https://sheets.googleapis.com'],
+    changesData: true,
+    undoable: true,
+    kind: 'allow',
+    text: 'the rule allow-everyday-actions allows google.drive-edit-sheet (An everyday action on your own things never asks.)',
+    credits: ['allow-everyday-actions'],
   },
   {
     operation: 'google.calendar-create-event',

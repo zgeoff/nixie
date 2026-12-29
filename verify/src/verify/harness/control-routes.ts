@@ -142,12 +142,18 @@ const writtenEventSchema = z.strictObject({
   emails: z.array(eventEmailSchema),
 });
 
+const sheetCell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const sheetRow = z.array(sheetCell).readonly();
+const sheetRows = z.array(sheetRow).readonly();
+
 const driveFileSchema = z.strictObject({
   account: z.string(),
   name: z.string(),
   mimeType: z.string(),
   text: z.string(),
   isInTrash: z.boolean(),
+  isShared: z.boolean().optional(),
+  sheets: z.record(z.string(), sheetRows).readonly().optional(),
 });
 
 // what the speech service was told in one session of a call

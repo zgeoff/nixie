@@ -18,22 +18,31 @@ code can appear in the log.
 
 ## What each feature needs
 
-| Feature                           | Page in nixie | What you bring                                  | Steps                                                |
-| --------------------------------- | ------------- | ----------------------------------------------- | ---------------------------------------------------- |
-| The assistant itself              | "Models"      | a sandbox host, then a plan or an API key       | [Sandbox host](sandbox-host.md), [models](models.md) |
-| Gmail, Google Calendar and Drive  | "Google"      | a Google client of your own                     | on the page itself                                   |
-| A mailbox for the assistant       | "Mailbox"     | a Fastmail account that only nixie uses         | on the page itself                                   |
-| Texts                             | "Texts"       | a phone number at Twilio                        | [Texts](texts.md)                                    |
-| Calls                             | "Calls"       | an API key from xAI                             | [Voice calls](voice-calls.md)                        |
-| Questions about a recording       | "Recordings"  | an API key from Google Gemini                   | [Recordings](recordings.md)                          |
-| Web search                        | "Web search"  | an API key from Kagi                            | [Web search](#web-search)                            |
-| Drawing                           | "Images"      | an API key from OpenAI, Google Gemini or Venice | [Drawing](#drawing)                                  |
-| Notices on your phone or computer | "Notices"     | permission in each browser                      | [Notices](notices.md)                                |
-| A wall screen                     | "Screens"     | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
-| Card payments                     | "Vault"       | a card and the assistant's computer             | [Pay with a card](wallet.md)                         |
-| Coding sessions                   | "Coding"      | an atc gateway                                  | [Coding service](coding-service.md)                  |
-| Tools of another server           | "Servers"     | an MCP server that can sign nixie in            | [Tool servers](tool-servers.md)                      |
-| Challenges on web pages           | none          | an API key from CapSolver                       | [Challenges](#challenges-on-web-pages)               |
+| Feature                                 | Page in nixie | What you bring                                  | Steps                                                |
+| --------------------------------------- | ------------- | ----------------------------------------------- | ---------------------------------------------------- |
+| The assistant itself                    | "Models"      | a sandbox host, then a plan or an API key       | [Sandbox host](sandbox-host.md), [models](models.md) |
+| Gmail, Calendar, Drive, Docs and Sheets | "Google"      | a Google client of your own                     | [Google](#google)                                    |
+| A mailbox for the assistant             | "Mailbox"     | a Fastmail account that only nixie uses         | on the page itself                                   |
+| Texts                                   | "Texts"       | a phone number at Twilio                        | [Texts](texts.md)                                    |
+| Calls                                   | "Calls"       | an API key from xAI                             | [Voice calls](voice-calls.md)                        |
+| Questions about a recording             | "Recordings"  | an API key from Google Gemini                   | [Recordings](recordings.md)                          |
+| Web search                              | "Web search"  | an API key from Kagi                            | [Web search](#web-search)                            |
+| Drawing                                 | "Images"      | an API key from OpenAI, Google Gemini or Venice | [Drawing](#drawing)                                  |
+| Notices on your phone or computer       | "Notices"     | permission in each browser                      | [Notices](notices.md)                                |
+| A wall screen                           | "Screens"     | a tablet or a monitor with a browser            | [Wall screen](wall-screen.md)                        |
+| Card payments                           | "Vault"       | a card and the assistant's computer             | [Pay with a card](wallet.md)                         |
+| Coding sessions                         | "Coding"      | an atc gateway                                  | [Coding service](coding-service.md)                  |
+| Tools of another server                 | "Servers"     | an MCP server that can sign nixie in            | [Tool servers](tool-servers.md)                      |
+| Challenges on web pages                 | none          | an API key from CapSolver                       | [Challenges](#challenges-on-web-pages)               |
+
+## Google
+
+Follow the setup steps on nixie's "Google" page. In your Google Cloud project, enable the Google
+Docs API to edit Docs. Enable the Google Sheets API to read or edit spreadsheet ranges.
+
+If you connected your account before nixie added Docs and Sheets support, press "Sign in again" once
+on nixie's "Google" page. Use your passkey to approve the start of sign-in. Finish signing in on
+Google's page so nixie can use your existing Drive permission with the Docs and Sheets APIs.
 
 ## Web search
 

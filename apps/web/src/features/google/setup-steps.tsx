@@ -30,12 +30,14 @@ export function SetupSteps(props: SetupStepsProps): ReactNode {
         <ConsoleLinks links={[{ label: 'Create a project', path: '/projectcreate' }]} />
       </Step>
       <Step title="Turn on the APIs">
-        <p>Turn on the Gmail, Google Calendar and Google Drive APIs.</p>
+        <p>Turn on the Gmail, Google Calendar, Google Drive, Google Docs and Google Sheets APIs.</p>
         <ConsoleLinks
           links={[
             { label: 'Gmail API', path: '/apis/library/gmail.googleapis.com' },
             { label: 'Google Calendar API', path: '/apis/library/calendar-json.googleapis.com' },
             { label: 'Google Drive API', path: '/apis/library/drive.googleapis.com' },
+            { label: 'Google Docs API', path: '/apis/library/docs.googleapis.com' },
+            { label: 'Google Sheets API', path: '/apis/library/sheets.googleapis.com' },
           ]}
         />
       </Step>

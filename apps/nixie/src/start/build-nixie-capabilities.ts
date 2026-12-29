@@ -290,6 +290,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'google.drive-read': callers,
     'google.drive-create': callers,
     'google.drive-change': callers,
+    'google.drive-edit-doc': callers,
+    'google.drive-read-sheet': callers,
+    'google.drive-edit-sheet': callers,
     'google.drive-trash': callers,
 
     // The memory each turn starts with, which no model sees as a tool.

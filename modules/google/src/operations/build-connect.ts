@@ -111,8 +111,7 @@ export function buildConnect(
         // This action stands in for your answer when a worker goes to Google for the account.
         contacts: [TOKEN_ORIGIN, ...SIGN_IN_SITES.origins],
 
-        // An account from an earlier nixie has its sign-in from there, so your client is new to it.
-        widensAccess: account === null || account.signedInBy === null,
+        widensAccess: true,
         ...uses,
       };
     },

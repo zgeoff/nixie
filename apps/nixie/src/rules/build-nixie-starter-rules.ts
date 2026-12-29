@@ -302,6 +302,8 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
         'recordings.disconnect',
         'web.disconnect',
         'google.remove-client',
+        'google.drive-edit-doc',
+        'google.drive-edit-sheet',
         'mail.disconnect',
         'texts.disconnect',
         'mcp.disconnect',

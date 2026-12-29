@@ -79,3 +79,39 @@ test('it sends the browser back with a refusal when the user cancels', async () 
     query: { error: 'access_denied', state: 'state-1', iss: 'https://accounts.google.com' },
   });
 });
+
+test('it starts with a shared document and an editable spreadsheet in the local account', () => {
+  const ctx = setupTest();
+  const files = ctx.api.google.drive.listFiles('fern@example.org');
+
+  expect(
+    files.map((file) => ({
+      name: file.name,
+      mimeType: file.mimeType,
+      isShared: file.isShared,
+      sheets: file.sheets,
+      text: new TextDecoder().decode(file.bytes),
+    })),
+  ).toStrictEqual([
+    {
+      name: 'Harbor roster',
+      mimeType: 'application/vnd.google-apps.document',
+      isShared: true,
+      sheets: undefined,
+      text: 'The launch is at nine.\nBring a lantern.',
+    },
+    {
+      name: 'Garden ledger',
+      mimeType: 'application/vnd.google-apps.spreadsheet',
+      isShared: false,
+      sheets: {
+        Orders: [
+          ['Date', 'Item', 'Cost'],
+          ['12 April', 'Seed trays', 18.5],
+        ],
+        Archive: [],
+      },
+      text: '',
+    },
+  ]);
+});
