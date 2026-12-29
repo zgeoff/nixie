@@ -19,6 +19,12 @@ The user can [start a call](../../guides/voice-calls.md) directly. A ring goes t
 [browser notices](notifications.md). The [conversation](../assistant/conversation.md) can send a
 brief to the call without taking over its thread.
 
+## What the speech model starts with
+
+When a speech session opens or reconnects, nixie includes pinned memories in the instructions. It
+also sends recent chat and the call so far as background, so the caller can pick up where they left
+off.
+
 ## Who has the call
 
 Several browsers can receive the same ring. The server checks the deadline at the moment of the

@@ -51,8 +51,10 @@ survive the script itself.
 
 The assistant can look up [tools](tools.md) while writing the program. Before the first action,
 nixie checks which operations the program names and whether the model has read the instructions they
-require. The server checks each call that comes back from the sandbox against the program. A call
-the program didn't name or a call out of sequence ends the script.
+require. The program can refer to a function by an alias or pass it as a value. It still has to name
+the function before it runs so nixie can make the same functions available on every replay. The
+server checks each call that comes back from the sandbox against the program. A call the program
+didn't name or a call out of sequence ends the script.
 
 Each action still goes through the user's [rules](../policy/rules.md). The user can approve one
 reminder and decline the next. Declining gives the program an answer it can handle. It doesn't undo

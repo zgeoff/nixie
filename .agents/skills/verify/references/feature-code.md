@@ -4,6 +4,9 @@ The model can run a short program in a sandbox with no network, and read its out
 wrote. nixie destroys the sandbox when the call returns. The user sees the result in the reply, and
 each file that the model sends, as the [files map](feature-files.md) says.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - run: the model's call returns the program's exit code, its output and its files.
@@ -50,6 +53,14 @@ another message and check the output in `bun verify model input`.
 
 ```wringer
 bun verify action script-reply --tool-calls '{"calls":[{"name":"execute","input":{"code":"return nixie.code.run({ language: \"bash\", program: \"echo $((6 * 7)) herons\" })"}}]}' --text 'I ran the script.'
+```
+
+Set a reminder as the [reminders map](feature-reminders.md) describes. Queue the `execute` call
+below to test destructuring `reminders` from `nixie`. Send a new message. Look for the reminder in
+the script result in `bun verify model input`.
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"execute","input":{"code":"const { reminders } = nixie; return await reminders.list()"}}]}' --text 'I checked the reminders.'
 ```
 
 To check that the model sees a picture, queue the image of the [files map](feature-files.md) without
@@ -102,7 +113,7 @@ To check a program that fails, end it with `exit 3`, and read the exit code with
 
 To check the card, write a rule that asks before `code.run`, as the [rules map](feature-rules.md)
 says. Queue the program, then one more plain reply for the turn that your answer starts, and send a
-message. Open the program, run it, and read the same code run on the activity page:
+message. Open the card and run the program.
 
 ```wringer
 bun verify browser goto /approvals
@@ -111,6 +122,11 @@ bun verify browser click --text 'What nixie will run'
 bun verify browser snapshot --until-text 'herons'
 bun verify browser click --role button --name 'Run program'
 bun verify browser snapshot --until-text 'nixie ran it'
+```
+
+Open "Activity" and find the output from the same code run.
+
+```wringer
 bun verify browser goto /activity
 bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
 bun verify browser snapshot --until-text '42 herons'

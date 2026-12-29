@@ -4,6 +4,9 @@ The user connects one coding service, and the assistant starts coding sessions t
 The sessions run outside nixie. nixie follows each one, and tells the assistant when it waits, ends
 or writes a note.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - connect: `/coding` takes the address, the key and the machines, then shows what is connected. It
@@ -16,6 +19,7 @@ or writes a note.
 - session: `/coding/<id>` shows the brief, the question that the session waits on and its history.
   The user can write to the session there, pause it, stop it, close it and forget it.
 - told: the assistant hears of each event it watches for, and of each answer to a message.
+- menu: the assistant reads the permission menu and answers with the option number and exact label.
 - service: a real coding service. Can't be driven: the build under test talks to the stand-in alone.
 
 ## How a user reaches it
@@ -72,6 +76,19 @@ bun verify action script-reply --tool-calls '{"calls":[{"name":"coding_find_sess
 
 Steer or stop it the same way, with `coding_steer` or `coding_stop` and the `codingID` from
 `coding_list`. A session that nixie joined keeps running in `coding sessions` after the stop.
+
+Add a session with
+`bun verify action coding-session --name 'Inspect the mill' --add --permission-menu` and join it as
+above. Read the menu by calling `coding_choose` with only the session's `codingID`. In
+`bun verify model input`, find the menu token and the number of the "Allow once" option. Call
+`coding_choose` again with the same `codingID`, the returned token as `menuToken`, the option number
+and the exact label. Check the choice in `bun verify coding sessions`.
+
+After the menu closes, queue a reply for the waiting event. Have the same session ask a question
+with
+`bun verify action coding-session --name 'Inspect the mill' --state waiting --question 'Steel or brass?'`.
+Answer with `coding_steer`. Run `bun verify coding sessions` to read the answer the stand-in
+received.
 
 To restart nixie while a start is out, hold the start with the first command, and send the message.
 Once `coding sessions` lists the session, run the second, which stops nixie, moves its clock and
