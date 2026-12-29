@@ -101,6 +101,8 @@ changes:
   explains.
 - Drop the words "Background information only" from messages that arrive during a call and from the
   call's history after a reconnect. Keep each message's author and any outside label.
+- Replace "Use only the available tools" with a direction to look for others with `tool_search` and
+  use them through `tool_call`.
 - Drop the directions to use `tasks_create` for longer work and for pictures. The agent chooses from
   the tools it has in any thread. Keep the sentence that it can't see pictures on a call for as long
   as that is true of the speech model.
@@ -167,7 +169,8 @@ to the new prompts. Finish turns already open with the prompt they started with.
 - Change instructions between two requests and restart. Verify the old version on both requests, the
   new version on the next turn and the original input in history.
 - Read the same web page in a thread and on a call. Expect the same label around its text and the
-  same safety text in both requests, and the same tools.
+  same safety text in both requests. Search for the same tool in each, and expect to find and use it
+  in both.
 - Inspect a progress reply, a final reply, a silent turn and a message sent to another thread.
   Repeat with copying off, a deleted copy, a missing opening and a denied reader.
 - Upgrade an untouched installation and one with edited prompts. Expect every saved edit and version

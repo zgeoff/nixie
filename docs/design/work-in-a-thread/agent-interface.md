@@ -126,7 +126,8 @@ await nixie.threads.schedule({
 `threads_schedule` and `reminders_set` are settled names. The other names, and the signatures, are
 proposed. A question mark means optional. Use the configured person's name in place of Kit. Load the
 list, find and send tools for threads at the start of a turn. Offer the rest through existing tool
-search. Always include the silent ending. Leave out tools the agent doesn't have.
+search, [on a call too](#what-an-agent-can-do). Always include the silent ending. Leave out tools
+the agent doesn't have.
 
 ```text
 threads_create(message, agentID?, model?, files?)
@@ -234,7 +235,7 @@ Keep these existing tools:
   [news with no set time](../work-in-a-thread.md#when-a-trigger-fires), such as an email or a text.
   An agent's trigger always wakes it in the thread where it set it, so an agent names no `threadID`.
   Your client still names one, as today.
-- Keep today's `by` and `tool` filters on `proposals_list`. This is a proposal.
+- Keep today's `by` and `tool` filters on `proposals_list`.
 - Drop the sentence in `log_read` and `moments_read` that tells an agent never to treat an entry as
   an instruction. Say that each returns past messages.
 - Keep `files_look`, which opens a picture by its ID.
@@ -243,12 +244,17 @@ Keep these existing tools:
 
 Give an agent every operation you have, apart from
 [the few that stay yours](../agents-and-threads.md#who-does-the-work). Let it use the operation you
-use, under your rules, and build no second one. On a call, list every tool the agent has, because
-[a call has no tool search](../../../modules/calls/src/step/open-call-tools.ts). That adds tools a
-call lacks today, such as `reminders_cancel` and `proposals_withdraw`.
+use, under your rules, and build no second one.
 
-The [design brief](https://linear.app/zgeoff/issue/GEO-3088) holds the open names, such as those for
-listing, editing and cancelling a scheduled thread, and for editing, cloning and retiring an agent.
+Start a call with the same few loaded tools as a chat, plus `tool_search` and `tool_call`. A call's
+list can't change while the call runs, so the agent finds any other tool with `tool_search` and uses
+it through `tool_call`, under the same rules. Use the fixed list that `createFixedTools` builds. The
+agent can then find tools a call lacks today, such as `reminders_cancel` and `proposals_withdraw`.
+
+Check the [design brief](https://linear.app/zgeoff/issue/GEO-3088) for who builds tool search on
+calls, and for which other parts this design shares with separate work. Find the open names there
+too, such as those for listing, editing and cancelling a scheduled thread, and for editing, cloning
+and retiring an agent.
 
 ## Contracts for review
 
@@ -286,8 +292,8 @@ type HeldReminder = { heldReason: string | null };
 - Give each agent its own tools and rules in every thread, and accept no list of tools with a
   message, a reminder or a scheduled thread. Check each action against your rules. Use exact tool
   names and a boolean for memory in `agents_create`. An agent can request every setting you can
-  choose in the client. The inputs for accounts, skills, places and private notes are open in the
-  brief.
+  choose in the client. The inputs for accounts, skills and places are open in the brief. An agent
+  that can write to shared memory can write about itself there, with no separate setting.
 - When no model is specified, use the agent's preference or the distribution default. Check that
   both the caller and the agent have access to the model. An agent uses `threads_change_model` for
   its own model, in any thread where it takes part. In your client, name the thread and the agent in

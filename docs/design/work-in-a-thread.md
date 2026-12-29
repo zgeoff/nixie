@@ -276,8 +276,7 @@ interface ScheduledThread {
 - Keep every existing reminder's destination, and store that thread's ID with it. Do the same for a
   reminder that still waits for approval when you upgrade.
 - Turn each task into an ordinary thread with the same history and agent. The agent works there with
-  its normal tools and accounts, even if the task had fewer. A rule that refers to the task
-  [keeps its meaning, or you choose what replaces it](work-in-a-thread/ownership.md#rules-that-name-a-task).
+  its normal tools and accounts, even if the task had fewer.
 - Turn a task's timed start into a reminder when it reuses a thread, and into a scheduled thread
   when it starts fresh each time. A start that waits for an event is an open choice in the
   [design brief](https://linear.app/zgeoff/issue/GEO-3088).
@@ -345,7 +344,8 @@ These defaults are also proposed. Find the open choices in the
    says nobody was woken. Make a turn fail, and expect an agent that reads the thread to see the
    reason. Give a turn work that takes more than 100 model requests, and expect it to finish.
 6. During a live call, have the agent set a reminder, cancel it and add another agent to a thread.
-   Expect the same rules as in a text thread.
+   Have it find any tool that didn't start loaded with `tool_search`, and use it through
+   `tool_call`. Expect the same rules as in a text thread.
 7. With live models, ask an agent to check something in another thread and tell you. Record how
    often it forgets, before adding any guarantee.
 
