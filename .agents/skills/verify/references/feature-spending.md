@@ -35,8 +35,10 @@ bun verify browser snapshot --until-text 'Paid tools'
 bun verify db query "select tool, date, micros, is_credited from spending_charges"
 ```
 
-To see what a model cost, queue a reply with `action script-reply`, send a message, and open the
-page again. Read the day's rows beside it:
+To check a model charge,
+[add a priced model under "Test model"](feature-models.md#add-a-model-for-scripted-replies) and
+choose it in "Conversation". Queue a reply with `action script-reply` and send a message. Open
+"Spending" again and compare the model's cost with the day's rows.
 
 ```wringer
 bun verify db query "select date, provider, model, micros, unpriced from spending_requests"
@@ -44,8 +46,7 @@ bun verify db query "select date, provider, model, micros, unpriced from spendin
 
 ## Gotchas
 
-- The scripted model has no price until you type one in, as the [models map](feature-models.md)
-  says. Until then its cost reads "unknown".
+- The cost of the default scripted model shows as "unknown".
 - To start a new day, move the clock past midnight in the user's zone with `action advance-clock`.
   To see an open page turn to the new day, move the clock to the last minute before midnight, load
   the page, then move the clock past midnight. The page reads again within about a minute, with no

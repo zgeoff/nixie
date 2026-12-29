@@ -76,6 +76,7 @@ export async function startServedJourney(
       fetch,
       openRuntime: model?.ports.openRuntime ?? openImpdRuntime,
       readGuestScript: model?.ports.readGuestScript ?? readGuestProgram,
+      ...(model === undefined ? {} : { model: model.ports.model }),
       readText: (path) => readFile(path, 'utf8'),
       ...(options.clock === undefined ? {} : { clock: options.clock }),
       env: { ...env, ...extra },

@@ -51,9 +51,7 @@ process writes the store. To run nixie on one host without a cluster, follow
 
    Set the keys of nixie's `config.yaml` in `settings`. Each key is described in the release's
    `config.schema.json`. When a key holds the path of a secret file, put it in `secretFiles`
-   instead, with the text of the file. For the key of your own model server, name its entry in
-   `home_models` by ID:
-   `secretFiles: { 'home_models.attic.key_path': config.requireSecret('atticKey') }`.
+   instead, with the text of the file.
 
 5. Point your ingress at `nixie.service`, port 8080. Turn on WebSocket upgrades, and HTTP/2 to the
    browser.
@@ -109,7 +107,9 @@ in nixie's pod, so use it for nothing else.
 ## Upgrade
 
 1. Read the release notes for a setting that came or went. If your program passes `backup` to the
-   component, first [replace the backup job](#replace-the-backup-job-of-an-older-release).
+   component, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If nixie
+   read a key file for a supported model provider,
+   [move its setup to Models](models.md#move-model-setup-to-models).
 2. Check that the volume has
    [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade), because
    Kubernetes stops the old release before the new one can refuse to start. nixie then stays down
@@ -162,8 +162,9 @@ includes `keys.db`, because older releases remove it from the originals on start
 originals in place for the restore. If you need to list the copies, use this pod as `<copy_pod>`
 below. Delete the temporary pod before restoring or starting a server so it releases the claim.
 
-If you roll back to a component that takes `backup`, leave that argument out, because the job it
-makes can delete keys that your older backups need.
+Restore the previous deployment settings with the old component version and image. Include any
+mounts the providers need. If you roll back to a component that takes `backup`, leave that argument
+out, because the job it makes can delete keys that your older backups need.
 
 When the new release refuses to start, `pulumi up` waits for up to 30 minutes. Read why in
 `kubectl --namespace nixie logs nixie-0 --container nixie`, and press Ctrl+C. When the log says that

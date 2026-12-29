@@ -262,6 +262,11 @@ function buildUpstreamHeaders(received: Headers) {
     headers.delete(name);
   }
 
+  // The test model sends no credential. The deployment's broker replaces this marker.
+  if (!headers.has('authorization') && !headers.has('x-api-key')) {
+    headers.set('authorization', 'Bearer placeholder');
+  }
+
   // an uncompressed reply lets the proxy read the usage as it passes
   headers.set('accept-encoding', 'identity');
 

@@ -15,8 +15,6 @@ const nixieEnvSchema = z
     NIXIE_DATA_PATH: z.string(),
     NIXIE_FILES_DIR: z.string().optional(),
     NIXIE_ROOT_KEY_PATH: z.string(),
-    NIXIE_MODEL_KEY_PATH: z.string(),
-    NIXIE_IMPD_TOKEN_PATH: z.string(),
   })
   .catchall(z.string());
 
@@ -172,9 +170,6 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
 
     running.model = model;
     running.skippedMs = 0;
-
-    await writeFile(env.NIXIE_MODEL_KEY_PATH, 'placeholder', { mode: 0o600 });
-    await writeFile(env.NIXIE_IMPD_TOKEN_PATH, 'placeholder', { mode: 0o600 });
 
     await writeFile(env.NIXIE_ROOT_KEY_PATH, crypto.getRandomValues(new Uint8Array(32)), {
       mode: 0o600,

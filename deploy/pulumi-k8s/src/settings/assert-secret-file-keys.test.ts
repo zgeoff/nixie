@@ -1,39 +1,37 @@
 import { expect, test } from 'bun:test';
 import { assertSecretFileKeys } from './assert-secret-file-keys.ts';
 
-test('it takes keys of the file and fields of its entries', () => {
+test('it takes keys of the file', () => {
   expect(() => {
-    assertSecretFileKeys([
-      'impd_token_path',
-      'home_models.attic.key_path',
-      'home_models.cellar.key_path',
-    ]);
+    assertSecretFileKeys(['impd_token_path', 'captcha_solver_key_path', 'reader_tokens']);
   }).not.toThrow();
 });
 
 test.each([
   '',
   '_path',
-  'home_models.attic',
-  'home_models..key_path',
-  'home_models.attic.key_path.more',
-  'home_models.the attic.key_path',
-  'home_models/attic',
+  'greenhouse.token_path',
+  'greenhouse.attic.token_path',
+  'greenhouse token_path',
+  'greenhouse/token_path',
 ])('it refuses the key %j, which names no setting', (key) => {
   expect(() => {
     assertSecretFileKeys([key]);
-  }).toThrow(`secretFiles can't take ${key}: name a key of config.yaml`);
+  }).toThrowWithMessage(
+    Error,
+    `secretFiles can't take ${key}: name a key of config.yaml, such as impd_token_path`,
+  );
 });
 
 test.each([
   {
-    keys: ['home_models.attic_1.key_path', 'home_models.attic-1.key_path'],
+    keys: ['impd_token_path', 'impd-token_path'],
     issue:
-      "secretFiles can't take home_models.attic-1.key_path: its file would replace the one of home_models.attic_1.key_path",
+      "secretFiles can't take impd-token_path: its file would replace the one of impd_token_path",
   },
   {
-    keys: ['model_key', 'model_key_path'],
-    issue: "secretFiles can't take model_key_path: its file would replace the one of model_key",
+    keys: ['impd_token', 'impd_token_path'],
+    issue: "secretFiles can't take impd_token_path: its file would replace the one of impd_token",
   },
   {
     keys: ['nixie_root_key_path'],

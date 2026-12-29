@@ -42,9 +42,6 @@ interface PurchasesTable {
   // millionths of a dollar, or null when nixie knew no rate
   charged_micros: number | null;
 
-  // what one unit cost in dollars, and the day it did, or null for a page in dollars
-  rate_dollars: string | null;
-  rate_date: string | null;
   shop: string;
   card_id: string;
   status: PurchaseStatus;

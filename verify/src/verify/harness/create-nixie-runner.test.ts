@@ -92,7 +92,7 @@ test('it installs an empty store on the real time at a reset, and keeps nothing 
     store: await Bun.file(ctx.dataPath).text(),
     skippedMs: runner.readSkippedMs(),
   }).toStrictEqual({
-    names: ['impd.token', 'kept.json', 'model.key', 'nixie.db', 'root.key'],
+    names: ['kept.json', 'nixie.db', 'root.key'],
     store: 'empty',
     skippedMs: 0,
   });
@@ -170,14 +170,7 @@ test('it removes the store and the files that it set aside once the backup is in
 
   const names = await readdir(join(ctx.dataPath, '..'));
 
-  expect(names.toSorted()).toStrictEqual([
-    'files',
-    'impd.token',
-    'kept.json',
-    'model.key',
-    'nixie.db',
-    'root.key',
-  ]);
+  expect(names.toSorted()).toStrictEqual(['files', 'kept.json', 'nixie.db', 'root.key']);
 });
 
 test('it leaves what it did not set aside itself, whatever its name', async () => {
@@ -252,7 +245,7 @@ test('it removes the files that a failed restore wrote where no files folder was
 
   expect({ store, names: names.toSorted() }).toStrictEqual({
     store: 'empty',
-    names: ['impd.token', 'kept.json', 'model.key', 'nixie.db', 'root.key'],
+    names: ['kept.json', 'nixie.db', 'root.key'],
   });
 });
 
@@ -292,7 +285,7 @@ test('it leaves no folder behind when there is no store to set aside', async () 
 
   const names = await readdir(join(ctx.dataPath, '..'));
 
-  expect(names.toSorted()).toStrictEqual(['impd.token', 'kept.json', 'model.key', 'root.key']);
+  expect(names.toSorted()).toStrictEqual(['kept.json', 'root.key']);
 });
 
 test('it puts the store back when it cannot set the files aside', async () => {

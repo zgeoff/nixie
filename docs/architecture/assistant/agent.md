@@ -55,8 +55,7 @@ at the user's expense.
 Suppose the software names two models in the same request. The broker could check the first name
 while the provider charges for the second. The broker builds the outgoing request from the values it
 checked, so the provider sees the same choice. The sandbox uses a stand-in credential. The broker
-supplies the real one when the provider needs one. A model the user runs at home can take requests
-without a key.
+supplies the real one when the provider needs one.
 
 Even a valid request to use a tool still needs permission. The agent asks the server to check and
 carry out the [action](../policy/actions.md). The software in the sandbox never needs direct access

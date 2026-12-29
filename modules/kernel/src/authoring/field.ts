@@ -63,16 +63,6 @@ export const field = {
         ...(rule.maxBytes === undefined ? {} : { maxBytes: rule.maxBytes }),
         ...(rule.isShown === undefined ? {} : { isShown: rule.isShown }),
       }),
-  limit: () =>
-    z
-      .object({
-        name: z.string(),
-        period: z.enum(['day', 'week', 'month', 'run']),
-        limit: z.number(),
-        spent: z.number(),
-        resetsAtMs: z.int().nullable(),
-      })
-      .meta({ field: 'limit' }),
 };
 
 // Zod cannot carry a generic brand through parse, so a new subject's ID is branded here, by the

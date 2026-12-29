@@ -9,13 +9,9 @@ port: 8080
 compaction_threshold: 0.8
 request_copies: off
 approvals_defer_evening_at: 18:00
-model_sees_pictures: yes
 egress_deny:
   - 198.51.100.0/24
   - 192.0.2.9
-home_models:
-  - id: attic
-    context_window: 128000
 mcp_tool_overrides:
   garden.water:
     changes_data: true
@@ -29,9 +25,7 @@ owner_name:
       NIXIE_COMPACTION_THRESHOLD: '0.8',
       NIXIE_REQUEST_COPIES: 'off',
       NIXIE_APPROVALS_DEFER_EVENING_AT: '18:00',
-      NIXIE_MODEL_SEES_PICTURES: 'yes',
       NIXIE_EGRESS_DENY: '198.51.100.0/24,192.0.2.9',
-      NIXIE_HOME_MODELS: '[{"id":"attic","context_window":128000}]',
       NIXIE_MCP_TOOL_OVERRIDES: '{"garden.water":{"changes_data":true}}',
     },
     refusals: [],
@@ -63,6 +57,7 @@ test.each([
   ['a key in capitals', 'Owner_Zone'],
   ["a variable's full name", 'NIXIE_OWNER_ZONE'],
   ['the key that would name another file', 'config_path'],
+  ['the old model key file', 'model_key_path'],
 ])('it lists %s as unknown, and reads the other settings', (_name, key) => {
   expect(parseConfigFile(`${key}: marker-larkspur\nport: 80\n`)).toStrictEqual({
     given: { NIXIE_PORT: '80' },
@@ -89,7 +84,6 @@ test.each([
   ['text for a number', 'key_warn_days: "3"', 'key_warn_days', 'must be a number'],
   ['text for a list', 'egress_deny: 192.0.2.9', 'egress_deny', 'must be a list of texts'],
   ['a list of numbers', 'egress_deny: [7]', 'egress_deny', 'must be a list of texts'],
-  ['a list of texts', 'home_models: [attic]', 'home_models', 'must be a list of mappings'],
   ['a list for a mapping', 'mcp_tool_overrides: []', 'mcp_tool_overrides', 'must be a mapping'],
 ])('it refuses %s, and keeps the other settings', (_name, line, key, expected) => {
   expect(parseConfigFile(`owner_zone: UTC\n${line}\n`)).toStrictEqual({

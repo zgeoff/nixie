@@ -31,7 +31,6 @@ const EXPECTED: Readonly<Record<ConfigSetting['shape'], string>> = {
   number: 'must be a number',
   list: 'must be a list of texts',
   mapping: 'must be a mapping',
-  mappings: 'must be a list of mappings',
 };
 
 // Reads the settings file into the variables that its keys stand for, so one schema checks a setting
@@ -103,9 +102,6 @@ function formatValue(value: unknown, shape: ConfigSetting['shape']): string | nu
         : null,
     )
     .with('mapping', () => (isRecord(value) ? JSON.stringify(value) : null))
-    .with('mappings', () =>
-      Array.isArray(value) && value.every((item) => isRecord(item)) ? JSON.stringify(value) : null,
-    )
     .exhaustive();
 }
 

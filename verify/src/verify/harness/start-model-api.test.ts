@@ -37,6 +37,7 @@ function setupTest() {
     asked,
     refused,
     model,
+    upstreamHost: real.url.host,
     ask: () =>
       fetch(`${model.url}/v1/messages`, {
         method: 'POST',
@@ -64,6 +65,19 @@ test('it keeps a request, and passes it to the real model and the answer back', 
     asked: ['Bearer placeholder {"messages":[{"role":"user","content":"Are the plums ripe?"}]}'],
     kept: [{ messages: [{ role: 'user', content: 'Are the plums ripe?' }] }],
   });
+});
+
+test('it forwards a double slash as part of the gateway path', async () => {
+  const ctx = setupTest();
+
+  const modelOrigin = new URL(ctx.model.url).origin;
+
+  const answer = await fetch(`${modelOrigin}//${ctx.upstreamHost}/orchard/v1/messages`, {
+    method: 'POST',
+    redirect: 'error',
+  });
+
+  expect({ status: answer.status, asked: ctx.asked }).toStrictEqual({ status: 404, asked: [] });
 });
 
 test('it answers from the script after a reset to the scripted model, and asks the real one nothing', async () => {

@@ -20,16 +20,28 @@ process.once('SIGTERM', () => {
   stopped.abort();
 });
 
-// compose sets it empty when the host names no commit
-const commit = process.env['PREVIEW_COMMIT'];
+const {
+  PREVIEW_COMMIT: commit,
+  PREVIEW_MODEL_URL: modelURL,
+  PREVIEW_MODEL: model,
+  ...env
+} = process.env;
+
+if (modelURL !== 'http://127.0.0.1:8082/preview') {
+  throw new Error('expected the local preview gateway');
+}
+
+if (model === undefined || model === '') {
+  throw new Error('PREVIEW_MODEL must name the model the gateway meters');
+}
 
 await runControlProgram({
   cliPath: '/app/apps/nixie/dist/fault-build/run-fault-nixie.js',
-  env: process.env,
-  nixiePort: Number(process.env['NIXIE_PORT']),
+  env,
+  nixiePort: Number(env['NIXIE_PORT']),
   controlPort: 8083,
   toolServerPort: 8085,
-  realModelURL: process.env['NIXIE_MODEL_BASE_URL'] ?? null,
+  realModel: { url: modelURL, model },
   realModelPersona: TEST_PERSONA,
   commit: commit === undefined || commit === '' ? null : commit,
   resetRefusal: null,

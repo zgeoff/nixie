@@ -27,7 +27,7 @@ test.each([
   `;
 
   const result = Bun.spawnSync([process.execPath, '-e', script], {
-    env: { NIXIE_MODEL_BASE_URL: 'http://127.0.0.1:8082/preview', NIXIE_MODEL: 'fern' },
+    env: { PREVIEW_MODEL_URL: 'http://127.0.0.1:8082/preview', PREVIEW_MODEL: 'fern' },
     stderr: 'pipe',
   });
 
@@ -55,7 +55,7 @@ test.each([
   const script = `globalThis.fetch = async () => { ${scenario.answer} }; ${buildPreviewModelProbe()}`;
 
   const result = Bun.spawnSync([process.execPath, '-e', script], {
-    env: { NIXIE_MODEL_BASE_URL: 'http://127.0.0.1:8082/preview', NIXIE_MODEL: 'fern' },
+    env: { PREVIEW_MODEL_URL: 'http://127.0.0.1:8082/preview', PREVIEW_MODEL: 'fern' },
     stderr: 'pipe',
   });
 

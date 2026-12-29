@@ -216,7 +216,7 @@ async function readProviders<Profile>(
       id: provider.id,
       name: provider.name,
       state: connection.state,
-      connect: pickConnect(provider),
+      connect: provider.connect.kind,
       account: await readAccount(tx, connection.row),
       signIn: await readShownSignIn(tx, provider.id, findBlock),
       isPlainHTTP: isPlainHTTP(provider.reaches.origin),
@@ -228,42 +228,7 @@ async function readProviders<Profile>(
     });
   }
 
-  // One that this release lacks stays by its ID until the user disconnects it.
-  const gone = await tx.db
-    .selectFrom('models_providers')
-    .select(['provider', 'fingerprint', 'last_day'])
-    .where('is_connected', '=', 1)
-    .orderBy('provider')
-    .execute();
-
-  for (const row of gone) {
-    if (!deps.providers.some((provider) => provider.id === row.provider)) {
-      shown.push({
-        id: row.provider,
-        name: row.provider,
-        state: 'not-connected',
-        connect: 'none',
-        account: null,
-        signIn: null,
-        isPlainHTTP: false,
-        fingerprint: row.fingerprint,
-        lastDay: row.last_day,
-        asks: null,
-        pricesFrom: null,
-        models: [],
-      });
-    }
-  }
-
   return shown;
-}
-
-function pickConnect<Profile>(provider: Provider<Profile>): ProviderOutput['connect'] {
-  return match(provider.connect.kind)
-    .returnType<ProviderOutput['connect']>()
-    .with('paste', 'code', (kind) => kind)
-    .with('deployment', 'none', () => 'none')
-    .exhaustive();
 }
 
 async function readAccount(

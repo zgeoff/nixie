@@ -1,11 +1,11 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { FileStorage } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { readSocketPath, serveStarting } from '@heynixie/local-server';
-import { createDeploymentProvider } from '@heynixie/model-provider';
+import { createAnthropicKey } from '@heynixie/model-provider';
 import type { SandboxRuntime } from '@heynixie/sandbox';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -20,7 +20,7 @@ import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NixieModelPorts } from '../open-nixie-model.ts';
 import { openNixieModel } from '../open-nixie-model.ts';
-import type { NixieModelSettings } from '../pick-model-settings.ts';
+import { pickModelSettings } from '../pick-model-settings.ts';
 import { pickNetworkSettings } from '../pick-network-settings.ts';
 import type { NixieStartDeps } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
@@ -38,7 +38,7 @@ export interface ModelHostPlan {
   // Left out, there is only the model at home.
   readonly shedURL?: string;
 
-  // A new nixie, whose settings name no model and whose shed holds no key.
+  // Starts with no model chosen and the shed available to connect.
   readonly isNew?: true;
 
   // The web client's build, which nixie then serves on a free port. Left out, it serves nothing.
@@ -47,6 +47,8 @@ export interface ModelHostPlan {
   // Where the copies of the requests go. Left out, nixie offers none.
   readonly requestCopyStorage?: FileStorage;
 
+  readonly modelOptions?: Pick<NonNullable<NixieModelPorts['model']>, 'copies' | 'warnDays'>;
+
   // Makes the network of the start. Left out, the real one.
   readonly openNetwork?: NixieStartDeps['openNetwork'];
 
@@ -54,8 +56,7 @@ export interface ModelHostPlan {
   readonly readGuestScript?: NixieModelPorts['readGuestScript'];
 }
 
-// Starts nixie with the model that its settings name, whose requests go out from sandboxes of the
-// given runtime. It stops when the test ends, or before.
+// Starts nixie with loopback model providers whose requests go out from the given runtime.
 export async function startModelHost(plan: ModelHostPlan) {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-model-'));
 
@@ -68,51 +69,52 @@ export async function startModelHost(plan: ModelHostPlan) {
   const store = await (plan.store ?? writeInstalledStore(folder));
 
   const clock = buildJourneyClock(Date.now());
-  const keyPath = join(folder, 'model.key');
-
-  await writeFile(keyPath, 'orchard-secret-key\n');
-
-  const shedKeyPath = join(folder, 'shed.key');
-
-  await writeFile(shedKeyPath, 'shed-secret-key\n');
 
   const mountedSecrets = new Set<string>();
 
   const logLines: string[] = [];
+  const homeModel = 'claude-haiku-5-5';
 
-  const opened = await openNixieModel(
-    {
-      ...(plan.isNew === true
-        ? { choice: null, home: null, homeModels: [], keyPath: null }
-        : { ...buildHomeSettings(plan.baseURL), keyPath }),
-      impdURL: 'http://127.0.0.1:9',
-      impdTokenPath: join(folder, 'impd.token'),
-      image: TEST_IMAGE,
-      codeImage: null,
-      computerImage: null,
-      renderImage: null,
-    },
-    {
-      // only impd holds an image under nixie's name for it
-      openRuntime: (_settings, images) =>
-        Promise.resolve({
-          ...plan.runtime,
-          create: (id, spec, answer) =>
-            plan.runtime.create(id, { ...spec, image: images.model.ref }, answer),
-        }),
-      readGuestScript: plan.readGuestScript ?? readGuestProgram,
-      mounted: { readText: (path) => readFile(path, 'utf8'), secrets: mountedSecrets },
-    },
-  );
-
-  const model = opened.model;
-
-  invariant(model !== undefined, 'the settings name a model');
-
-  const shed =
-    plan.shedURL === undefined
+  const providers = [
+    ...(plan.isNew === true
       ? []
-      : [buildShedProvider(plan.shedURL, shedKeyPath, plan.isNew !== true)];
+      : [buildPastedProvider('home', 'Test model', plan.baseURL, homeModel)]),
+    ...(plan.shedURL === undefined
+      ? []
+      : [buildPastedProvider('shed', 'The shed', plan.shedURL, 'claude-sonnet-5-5')]),
+  ];
+
+  const settings = pickModelSettings({
+    NIXIE_OWNER_ZONE: 'UTC',
+    NIXIE_IMPD_URL: 'http://127.0.0.1:9',
+    NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
+    NIXIE_MODEL_IMAGE: TEST_IMAGE,
+  });
+
+  invariant(settings.kind === 'set', 'the tests configure the sandbox runtime');
+
+  const opened = await openNixieModel(settings.settings, {
+    // only impd holds an image under nixie's name for it
+    openRuntime: (_settings, images) =>
+      Promise.resolve({
+        ...plan.runtime,
+        create: (id, spec, answer) =>
+          plan.runtime.create(id, { ...spec, image: images.model.ref }, answer),
+      }),
+    readGuestScript: plan.readGuestScript ?? readGuestProgram,
+    mounted: { readText: (path) => readFile(path, 'utf8'), secrets: mountedSecrets },
+    ...(providers.length === 0 && plan.modelOptions === undefined
+      ? {}
+      : {
+          model: {
+            ...plan.modelOptions,
+            providers,
+            ...(plan.isNew === true
+              ? {}
+              : { first: { choice: { provider: 'home', model: homeModel, effort: 'medium' } } }),
+          },
+        }),
+  });
 
   const web =
     plan.webDir === undefined
@@ -127,11 +129,8 @@ export async function startModelHost(plan: ModelHostPlan) {
         ? {}
         : { origin: web.url, live: web.live, readLastShownAtMs: web.live.readLastShownAtMs }),
       networkSettings: pickNetworkSettings({
-        NIXIE_LOCAL_ORIGINS: [plan.baseURL, plan.shedURL ?? plan.baseURL].map(
-          (url) => new URL(url).origin,
-        ),
+        NIXIE_LOCAL_ORIGINS: providers.map((provider) => provider.reaches.origin),
       }),
-      model: { ...model, providers: [...(model.providers ?? []), ...shed] },
       mountedSecrets,
       ...(plan.openNetwork === undefined ? {} : { openNetwork: plan.openNetwork }),
       ...(plan.requestCopyStorage === undefined
@@ -168,6 +167,18 @@ export async function startModelHost(plan: ModelHostPlan) {
 
   const you = started.nixie.you;
 
+  if (plan.isNew !== true && plan.store === undefined) {
+    const home = await you.act('models.connect', { provider: 'home', key: 'orchard-secret-key' });
+
+    invariant(home.kind === 'done', `the test model connection ended ${home.kind}`);
+
+    if (plan.shedURL !== undefined) {
+      const shed = await you.act('models.connect', { provider: 'shed', key: 'shed-secret-key' });
+
+      invariant(shed.kind === 'done', `the shed connection ended ${shed.kind}`);
+    }
+  }
+
   web?.listening.attach({
     web: serveWeb(started.nixie, { clock, log: started.nixie.log, live: web.live }),
     health: started.nixie.health.status,
@@ -180,7 +191,6 @@ export async function startModelHost(plan: ModelHostPlan) {
     store,
     stop,
     you,
-    keyPath,
     logLines,
     clock,
     url: web?.url ?? '',
@@ -225,51 +235,29 @@ export async function startModelHost(plan: ModelHostPlan) {
   };
 }
 
-function buildHomeSettings(
-  baseURL: string,
-): Pick<NixieModelSettings, 'choice' | 'home' | 'homeModels'> {
-  return {
-    choice: { provider: 'home', model: 'claude-haiku-5-5', effort: 'medium' },
-    home: {
-      profile: {
-        api: 'anthropic-messages',
-        model: 'claude-haiku-5-5',
-        baseURL,
-        credential: { kind: 'api_key' },
-        effort: 'medium',
-        cacheLifetime: 'short',
-      },
-      contextWindow: 200_000,
-    },
-    homeModels: [],
-  };
-}
+function buildPastedProvider(id: string, name: string, baseURL: string, model: string) {
+  const provider = createAnthropicKey();
 
-function buildShedProvider(baseURL: string, keyPath: string, hasKey: boolean) {
-  const provider = createDeploymentProvider({
-    profile: {
-      api: 'anthropic-messages',
-      model: 'claude-sonnet-5-5',
-      baseURL,
-      credential: { kind: 'api_key' },
-      effort: 'low',
-      cacheLifetime: 'short',
-    },
-    contextWindow: 200_000,
-    readKey: () => readFile(keyPath, 'utf8'),
-  });
+  const url = new URL(baseURL);
 
-  const connect = provider.connect;
+  const path = url.pathname.replace(/\/+$/u, '');
 
-  invariant(connect.kind === 'deployment', 'the shed takes a key');
+  invariant(url.hostname === '127.0.0.1', 'the scripted model listens on loopback');
 
   return {
     ...provider,
-    id: 'shed',
-    name: 'The shed',
-    connect: hasKey
-      ? connect
-      : { kind: 'paste' as const, sites: connect.sites, asks: 'Paste the key of the shed.' },
+    id,
+    name,
+    reaches: { origin: url.origin },
+    models: provider.models.filter((listed) => listed.id === model),
+    connect: {
+      ...provider.connect,
+      sites: { ...provider.connect.sites, origins: [url.origin], paths: [`${path}/v1/messages`] },
+    },
+    buildProfile: (...args: Parameters<typeof provider.buildProfile>) => ({
+      ...provider.buildProfile(...args),
+      baseURL,
+    }),
   };
 }
 

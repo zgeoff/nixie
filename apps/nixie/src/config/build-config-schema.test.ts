@@ -18,7 +18,6 @@ test('it describes each shape of setting, and marks any other key', () => {
       port: { type: ['integer', 'null'] },
       compaction_threshold: { type: ['number', 'null'] },
       egress_deny: { type: ['array', 'null'], items: { type: 'string' } },
-      home_models: { type: ['array', 'null'], items: { type: 'object' } },
       mcp_tool_overrides: { type: ['object', 'null'] },
     },
   });

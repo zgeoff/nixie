@@ -181,8 +181,12 @@ function parseBody(text: string): ScriptedBody {
 
 async function sendToReal(request: Request, text: string, realURL: string): Promise<Response> {
   const asked = new URL(request.url);
+  const gateway = new URL(realURL);
 
-  const answer = await fetch(new URL(`${asked.pathname}${asked.search}`, realURL), {
+  gateway.pathname = asked.pathname;
+  gateway.search = asked.search;
+
+  const answer = await fetch(gateway, {
     method: request.method,
     headers: collectPassedHeaders(request.headers),
     signal: request.signal,

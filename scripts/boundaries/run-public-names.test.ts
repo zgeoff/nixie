@@ -52,18 +52,18 @@ test.each([
     removed: ['field.subject.id'],
   },
   {
-    title: 'adds a key to a limit',
-    from: 'spent: z.number(),',
-    to: 'spent: z.number(), unit: z.string(),',
-    added: ['field.limit.unit'],
+    title: 'adds a key to a trigger',
+    from: 'match: z.json()',
+    to: 'match: z.json(), source: z.string()',
+    added: ['field.trigger.source'],
     removed: [],
   },
   {
-    title: 'removes a key of a limit',
-    from: 'spent: z.number(),',
-    to: '',
+    title: 'removes a key of a trigger',
+    from: 'on: z.string(), match: z.json()',
+    to: 'on: z.string()',
     added: [],
-    removed: ['field.limit.spent'],
+    removed: ['field.trigger.match'],
   },
 ])('it refuses the list, and says how to write it, when a change $title', async (row) => {
   const ctx = await setupTest();

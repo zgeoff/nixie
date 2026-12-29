@@ -1,10 +1,10 @@
-import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import { startStubServer } from '@zgeoff/testing/server';
 import type { StubServer } from '@zgeoff/testing/server';
 import { z } from 'zod';
 import { readModelToolResult } from '../read-model-tool-result.ts';
+import type { TestModelOptions } from '../types.ts';
 
 export interface ToolCall {
   readonly name: string;
@@ -30,6 +30,18 @@ export interface TurnModelOptions {
   readonly callsFor?: string;
 }
 
+// Serves the model's API for turns of one tool call, after a search when the tool waits for one. It
+// answers by the results that a request holds, so a turn repeated after a restart gets the same answers.
+// It refuses any other request.
+export function startTurnModel(
+  folder: string,
+  call: ToolCall,
+  lastAnswer: string,
+  options: TurnModelOptions = {},
+): Promise<TurnModel> {
+  return Promise.try(() => serveTurnModel(folder, call, lastAnswer, options));
+}
+
 const CALL_ID = 'toolu_1';
 const SEARCH_ID = 'toolu_search';
 
@@ -38,21 +50,13 @@ interface Hold {
   readonly gate: PromiseWithResolvers<void>;
 }
 
-// Serves the model's API for turns of one tool call, after a search when the tool waits for one. It
-// answers by the results that a request holds, so a turn repeated after a restart gets the same answers.
-// It refuses any other request, and writes the key files in folder.
-export async function startTurnModel(
+function serveTurnModel(
   folder: string,
   call: ToolCall,
   lastAnswer: string,
-  options: TurnModelOptions = {},
-): Promise<TurnModel> {
+  options: TurnModelOptions,
+): TurnModel {
   const hold: { next: Hold | null } = { next: null };
-  const keyPath = join(folder, 'model.key');
-  const tokenPath = join(folder, 'impd.token');
-
-  await writeFile(keyPath, 'fern-key');
-  await writeFile(tokenPath, 'unused');
 
   const server = startStubServer(async (request) => {
     const path = new URL(request.url).pathname;
@@ -100,15 +104,15 @@ export async function startTurnModel(
     url: server.url,
     requests: server.requests,
     env: {
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'claude-haiku-5-5',
-      NIXIE_MODEL_BASE_URL: server.url,
+      NIXIE_TEST_MODEL: JSON.stringify({
+        baseURL: server.url,
+        model: 'claude-haiku-5-5',
+        effort: 'medium',
+        contextWindow: 200_000,
+      } satisfies TestModelOptions),
       NIXIE_LOCAL_ORIGINS: new URL(server.url).origin,
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: keyPath,
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
       NIXIE_IMPD_URL: 'http://127.0.0.1:9',
-      NIXIE_IMPD_TOKEN_PATH: tokenPath,
+      NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
     },
     holdLastAnswer: () => {

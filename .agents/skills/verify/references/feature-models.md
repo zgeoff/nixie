@@ -51,34 +51,40 @@ bun verify db query "select provider, is_connected, fingerprint, last_day from m
 Read that the row of the provider you chose is connected, with the fingerprint that the page shows.
 Then press its "Disconnect", and "Disconnect it", so no turn runs on the made-up key.
 
-To choose a model, press `ArrowUp` or `ArrowDown` on the "Model" field of the conversation, by its
-ref, then press "Use it". `End` picks the last one, which is on "Your own model server". Read the
-wait on the same form when its provider isn't connected.
+To choose a model, press `ArrowUp` or `ArrowDown` on the "Model" field in "Conversation" by its ref,
+then press "Use it". If the provider is disconnected, read the wait message on the same form.
 
-To add a model, open "Models and prices" under "Your own model server" by its ref, and press "Add a
-model". Type any ID, because the scripted model answers to each one. Choose the model for the
-conversation with `End`, and type a number in "Most tokens in one request" beside it before "Use
-it". Queue a reply with `action script-reply`, send a message, and read which model and window the
-request had:
+### Add a model for scripted replies
+
+On `local` or on `preview` in scripted mode, open `/models`. Open "Models and prices" under "Test
+model" by ref and press "Add a model". Enter an unused ID and a context window in tokens. To check a
+displayed cost, enter 1000 for "Input" and 2000 for "Output" under "Price, in dollars for a million
+tokens" so even a short scripted reply shows a cost. Press "Save it".
+
+### Check the request and remove the model
+
+Choose the added model in "Conversation". Set "Most tokens in one request" below its context window
+and press "Use it". Queue a reply with `action script-reply`, send a message and read the model and
+token limit on the request.
 
 ```wringer
 bun verify db query "select clear from events_log where kind = 'agent.request-started' order by seq desc limit 1"
 ```
 
-Press "Remove it" on that model while the conversation is on it, and read why nixie keeps it. Choose
-another model, and remove it then.
+Press "Remove it" on the added model while the conversation uses it. Read why nixie keeps it. Switch
+the conversation back to the default under "Test model", then remove the added model.
 
 To add a task model, press "Add a model for tasks", and fill in the name, the model and what it is
 for. "Change" and "Remove" are on its row.
 
 ### Checks that need `local`
 
-Use `local` for request copies, OpenRouter and ChatGPT plan sign-in. On `preview`, the copy controls
-are absent. A reset with `--model scripted` changes how "Your own model server" answers, but
-requests for OpenRouter and ChatGPT still go to the real providers.
+Check request copies and use the OpenRouter and ChatGPT plan stand-ins on `local`. On `preview`,
+OpenRouter and ChatGPT requests still reach their providers in scripted mode.
 
 On `local`, the harness sets both `NIXIE_REQUEST_COPIES_DIR` and `NIXIE_REQUEST_COPIES=off`. The
-default Compose and Pulumi deployments set only the directory, so the controls are absent.
+default Compose and Pulumi deployments set only the directory, so the controls are absent. The copy
+controls are also absent on `preview`.
 
 Under "Copies of requests", press "Keep them for a day", and read when the copies stop. Send a
 message, and read that nixie kept a copy of its request. Then press "Stop":
@@ -114,19 +120,20 @@ bun verify action plan-sign-in --state approved
 bun verify browser snapshot --until-text 'Sign in again'
 ```
 
-Choose one of the plan's models for the conversation. Then end the sign-in, and send a message. Read
-what the conversation says it waits for, and how the plan stands on the page:
+Choose one of the plan's models for the conversation and end the sign-in.
 
 ```wringer
 bun verify action plan-sign-in --state ended
 ```
 
-Move the conversation back to "Your own model server", and the waiting turn goes on.
+Send a message and read why the turn waits. Check the plan's sign-in state on "Models". Choose a
+model under "Test model" in "Conversation". The waiting turn goes on.
 
 ## Gotchas
 
-- For a queued answer on either target, choose "Your own model server" in scripted mode. With a
-  made-up OpenRouter key, the scripted model answers for OpenRouter only on `local`.
+- Choose a model under "Test model" for scripted replies on `local`. On `preview`, "Test model"
+  starts in real model mode and sends requests through the spend gateway. Follow the
+  [preview setup](preview-setup.md#check-a-feature-there) to switch to scripted replies.
 - The stand-in for the ChatGPT plan runs no model, so a message on it gets no answer while the
   sign-in stands.
 - The snapshot is long, because it lists every model of every provider. Read it from its evidence

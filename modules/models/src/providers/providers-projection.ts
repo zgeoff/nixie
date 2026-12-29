@@ -28,13 +28,12 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
         fingerprint: connected.clear.fingerprint,
         refused_at_ms: null,
         account_event_id: event.eventID,
-        connected_at_ms: event.atMs,
       }))
       .with({ kind: PROVIDER_KINDS.keyRefused }, (refused) => ({
         refused_at_ms: refused.clear.atMs,
       }))
 
-      // Who connected it stays, so the deployment's key never comes back over the user's choice.
+      // Who connected it stays, as in the rows that an earlier release built.
       .with({ kind: PROVIDER_KINDS.disconnected }, () => ({
         is_connected: 0,
         action_id: null,
@@ -73,7 +72,6 @@ async function writeRow(
       refused_at_ms: null,
       taken_digest: null,
       account_event_id: null,
-      connected_at_ms: null,
       ...change,
     })
     .onConflict((conflict) => conflict.column('provider').doUpdateSet(change))

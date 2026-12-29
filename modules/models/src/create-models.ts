@@ -25,7 +25,6 @@ import { buildReadSignIn } from './operations/build-read-sign-in.ts';
 import { buildReadWarning } from './operations/build-read-warning.ts';
 import { buildSetModel } from './operations/build-set-model.ts';
 import { buildCredentials } from './providers/build-credentials.ts';
-import { createKeyTaker } from './providers/create-key-taker.ts';
 import { createPlansWatch } from './providers/create-plans-watch.ts';
 import { PROVIDERS_PROJECTION } from './providers/providers-projection.ts';
 import { writeKeyRefused } from './providers/write-key-refused.ts';
@@ -40,7 +39,7 @@ export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
   readonly providers: readonly Provider<Profile>[];
 
-  // What the deployment sets up. Left out, everything waits until the user chooses a model.
+  // What the distribution sets up. Left out, everything waits until the user chooses a model.
   readonly first?: FirstModel;
 
   // Left out, nixie keeps no copy of any request.
@@ -57,8 +56,6 @@ interface EndedRequest extends RefusedRequest {
 
 // What ends a wait for a model: a provider that was connected, a choice, or a sign-in's own change.
 const WAKES_ON = ['models.provider', 'models.settings', 'secrets.secret'] as const;
-const TAKE_KEY_EVERY_MS = 60_000;
-const TAKE_KEY_BACK_OFF_MS = 5000;
 const SIGN_IN_EVERY_MS = 60_000;
 const SIGN_IN_BACK_OFF_MS = 5000;
 const PLANS_EVERY_MS = 30_000;
@@ -82,7 +79,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     warnDays: options.warnDays ?? DEFAULT_WARN_DAYS,
   };
 
-  const keyTaker = createKeyTaker(deps);
   const signInRunner = createSignInRunner(deps);
   const plansWatch = createPlansWatch(deps);
   const copies = options.copies ?? null;
@@ -99,16 +95,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     },
     migrations: MODELS_MIGRATIONS,
     uses: credentials,
-  });
-
-  const takeKey = kit.worker({
-    name: 'take-key',
-    everyMs: TAKE_KEY_EVERY_MS,
-    backOffMs: TAKE_KEY_BACK_OFF_MS,
-
-    // It acts for nobody, and a turn of the user's own may wait for the key.
-    runsWhileHeld: true,
-    work: keyTaker.takeKeys,
   });
 
   const runSignIns = kit.worker({
@@ -155,7 +141,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     ],
     workers: [
       watchPlans,
-      ...(keyTaker.hasSources ? [takeKey] : []),
       ...(signInRunner.hasCodes ? [runSignIns] : []),
       ...(copies === null ? [] : [buildCopiesWorker(kit, copies)]),
     ],
@@ -199,19 +184,14 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     }
   };
 
-  // Says how each plan stands, and tells the user of a key file that is gone. nixie goes on with the
-  // key it has.
+  // Says how each plan stands.
   const check = {
     part: 'models',
     weight: 'advice',
-    check: async (): Promise<PartReport> => {
-      const lost = await keyTaker.checkFiles();
-
+    check: (): Promise<PartReport> => {
       const plans = plansWatch.getLine();
 
-      return lost === null
-        ? { isReady: true, ...(plans === null ? {} : { note: plans }) }
-        : { isReady: false, reason: plans === null ? lost : `${lost} ${plans}` };
+      return Promise.resolve({ isReady: true, ...(plans === null ? {} : { note: plans }) });
     },
     hasLooked: () => plansWatch.getLine() !== null,
   } as const;
@@ -238,9 +218,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     listTaskModels,
     findPrice,
     noteRequestEnded,
-
-    // For a start, so no turn hears that a provider isn't connected while nixie still takes its key.
-    waitForFirstKeys: keyTaker.waitForFirstRound,
     check,
     copies: copyPorts,
   };

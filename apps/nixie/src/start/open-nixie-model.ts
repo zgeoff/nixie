@@ -1,11 +1,12 @@
-import { createDeploymentProvider, createSandboxHarness } from '@heynixie/model-provider';
+import { createSandboxHarness } from '@heynixie/model-provider';
+import type { ProviderProfile } from '@heynixie/model-provider';
+import type { ModelsOptions } from '@heynixie/models';
 import { createPageReader } from '@heynixie/page-reader';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
 import { createScriptProcess } from '@heynixie/script-process';
 import { systemClock } from '@zgeoff/std';
 import type { NixieRuntime } from '../types.ts';
 import type { NixieModelSettings } from './pick-model-settings.ts';
-import { readMountedSecret } from './read-mounted-secret.ts';
 import { toPinnedImage } from './to-pinned-image.ts';
 import type { MountedFiles, NixieHostDeps } from './types.ts';
 
@@ -38,12 +39,14 @@ export interface NixieModelPorts {
   // Reads a bundled program.
   readonly readGuestScript: (program: GuestProgram) => Promise<Uint8Array<ArrayBuffer>>;
 
-  // Where the key and the host's token are read.
+  // Where the sandbox runtime's token is read.
   readonly mounted: MountedFiles;
+
+  // Model options supplied by the caller, such as a scripted provider in tests.
+  readonly model?: Partial<ModelsOptions<ProviderProfile>>;
 }
 
-// The first model as its settings name it. Each request goes out from a sandbox, and gets the
-// provider's key only on its way out of nixie.
+// Each request goes out from a sandbox, and gets the provider's key on its way out of nixie.
 export async function openNixieModel(
   settings: NixieModelSettings,
   ports: NixieModelPorts,
@@ -72,24 +75,9 @@ export async function openNixieModel(
     clock: systemClock,
   });
 
-  const key = buildDeploymentKey(settings.keyPath, 'NIXIE_MODEL_KEY_PATH', ports.mounted);
-
   return {
     model: {
-      providers: [
-        ...settings.homeModels.map((listed) => {
-          const { keyPath, ...home } = listed;
-
-          return createDeploymentProvider({
-            ...home,
-            ...buildDeploymentKey(keyPath, 'NIXIE_HOME_MODELS', ports.mounted),
-          });
-        }),
-        ...(settings.home === null ? [] : [createDeploymentProvider({ ...settings.home, ...key })]),
-      ],
-      ...(settings.choice === null
-        ? {}
-        : { first: { choice: settings.choice, ...(settings.home === null ? key : {}) } }),
+      ...ports.model,
       harness: sending.harness,
       sandboxes: { kind: sending.kind, runtime },
     },
@@ -111,14 +99,4 @@ export async function openNixieModel(
     ...(images.computer === null ? {} : { computer: { runtime, image: images.computer.name } }),
     ...(images.render === null ? {} : { render: { runtime, image: images.render.name } }),
   };
-}
-
-// The key in the deployment's file, which nixie keeps sealed and takes again when the file changes.
-function buildDeploymentKey(keyPath: string | null, keySetting: string, mounted: MountedFiles) {
-  return keyPath === null
-    ? {}
-    : {
-        readKey: () => readMountedSecret(keyPath, mounted),
-        keySetting,
-      };
 }

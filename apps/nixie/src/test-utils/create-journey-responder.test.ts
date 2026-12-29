@@ -7,7 +7,7 @@ test('it records the request that the scripted turn answers', async () => {
   ]);
 
   const response = await responder.answerRequest(
-    new Request('https://model.example.test/v1/messages', { method: 'POST', body: 'five' }),
+    new Request('http://127.0.0.1:9/v1/messages', { method: 'POST', body: 'five' }),
   );
 
   const text = await response.text();
@@ -22,5 +22,5 @@ test('it gives the in-process model a fixed origin', () => {
   const responder = createJourneyResponder([]);
   const direct = responder.buildDirect();
 
-  expect(direct.providers?.[0]?.reaches.origin).toBe('https://model.example.test');
+  expect(direct.providers?.[0]?.reaches.origin).toBe('http://127.0.0.1:9');
 });

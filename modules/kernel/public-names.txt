@@ -1130,12 +1130,6 @@
 @heynixie/kernel field.file.maxBytes
 @heynixie/kernel field.file.types
 @heynixie/kernel field.id
-@heynixie/kernel field.limit
-@heynixie/kernel field.limit.limit
-@heynixie/kernel field.limit.name
-@heynixie/kernel field.limit.period
-@heynixie/kernel field.limit.resetsAtMs
-@heynixie/kernel field.limit.spent
 @heynixie/kernel field.modelText
 @heynixie/kernel field.outsideText
 @heynixie/kernel field.ownerText

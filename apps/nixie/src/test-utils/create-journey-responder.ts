@@ -1,7 +1,8 @@
-import { createDeploymentProvider, streamModelAnswer } from '@heynixie/model-provider';
+import { streamModelAnswer } from '@heynixie/model-provider';
 import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import type { NixieModelDeps } from '../start/types.ts';
+import { buildTestModel } from './build-test-model.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
 const MODEL = 'claude-haiku-5-5';
@@ -32,20 +33,12 @@ export function createJourneyResponder(turns: readonly JourneyTurn[]) {
   };
 
   const buildDirect = (): NixieModelDeps => ({
-    providers: [
-      createDeploymentProvider({
-        profile: {
-          api: 'anthropic-messages',
-          model: MODEL,
-          baseURL: 'https://model.example.test',
-          credential: { kind: 'api_key' },
-          effort: 'medium',
-          cacheLifetime: 'short',
-        },
-        contextWindow: CONTEXT_WINDOW,
-      }),
-    ],
-    first: { choice: { provider: 'home', model: MODEL, effort: 'medium' } },
+    ...buildTestModel({
+      baseURL: 'http://127.0.0.1:9',
+      model: MODEL,
+      effort: 'medium',
+      contextWindow: CONTEXT_WINDOW,
+    }),
     harness: (profile) => ({
       stream: (request, signal) =>
         streamModelAnswer(

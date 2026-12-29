@@ -1,11 +1,11 @@
-import { createDeploymentProvider } from '@heynixie/model-provider';
+import { createTestProvider } from '@heynixie/model-provider/test-utils';
 import type { NixieModelDeps } from '../start/types.ts';
 
 // Two providers for a test whose harness answers from a script, so nothing is sent. Everything runs on
 // orchard-large at home, with no known price and every tool loaded, until the test chooses
 // orchard-small in the shed, which has a price and loads tools by search.
 export function buildScriptedModels(): Required<Pick<NixieModelDeps, 'providers' | 'first'>> {
-  const home = createDeploymentProvider({
+  const home = createTestProvider({
     profile: {
       api: 'anthropic-messages',
       model: 'orchard-large',
@@ -17,7 +17,7 @@ export function buildScriptedModels(): Required<Pick<NixieModelDeps, 'providers'
     contextWindow: 200_000,
   });
 
-  const shed = createDeploymentProvider({
+  const shed = createTestProvider({
     id: 'shed',
     name: 'The shed',
     profile: {

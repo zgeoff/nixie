@@ -127,7 +127,9 @@ When the repository is a folder of this host, mount it in both `docker run` comm
 ## Upgrade
 
 1. Read the release notes for a setting that came or went. If your `compose.yaml` has a `backup`
-   service, first [replace the backup job](#replace-the-backup-job-of-an-older-release).
+   service, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If nixie
+   read a key file for a supported model provider,
+   [move its setup to Models](models.md#move-model-setup-to-models).
 2. In `compose.yaml`, set each `image` to the new release's, by version and digest. When the
    repository's `deploy/compose/compose.yaml` changed between the two releases, make the same change
    in yours.
@@ -174,9 +176,9 @@ Before rolling back, even if the upgrade failed, stop nixie and copy every compl
 includes `keys.db`, because older releases remove it from the originals on startup. Leave the
 originals in place for the restore. Then follow
 [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run each
-`nixie` command there as `docker compose run --rm nixie <command>`. To start the older release, put
-its images back in `compose.yaml`. Leave out the `backup` service of an older recipe, because that
-job can delete keys that your older backups need.
+`nixie` command there as `docker compose run --rm nixie <command>`. Restore the old images in
+`compose.yaml`, the previous deployment settings and any mounts the providers need. Leave out the
+`backup` service of an older recipe, because that job can delete keys that your older backups need.
 
 To list the copies, newest first, run this command in place of the `ls` there. Take the folder on
 the first line: `nixie.db.schema-104-2` is newer than `nixie.db.schema-104`, also when their dates

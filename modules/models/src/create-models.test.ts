@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ModelChoice } from '@heynixie/agent';
+import { EVENTS_OWNER } from '@heynixie/events';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -7,6 +9,7 @@ import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
+import { writeProviderEvent } from './providers/write-provider-event.ts';
 import { buildTestProvider } from './test-utils/build-test-provider.ts';
 import type { TestProfile } from './test-utils/build-test-provider.ts';
 import type { AskedFor, ReadModel } from './types.ts';
@@ -80,7 +83,37 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
       }),
     readHeadSeq: () => testHost.read(built.models.feature, (tx) => tx.readHeadSeq()),
     check: () => built.models.check.check(),
-    waitForFirstKeys: () => built.models.waitForFirstKeys(),
+    readProvider: (provider: string) =>
+      testHost.read(built.models.feature, (tx) =>
+        tx.db
+          .selectFrom('models_providers')
+          .select(['action_id', 'connected_by', 'fingerprint', 'origin', 'taken_digest'])
+          .where('provider', '=', provider)
+          .executeTakeFirstOrThrow(),
+      ),
+
+    // Leaves a kept key as an earlier release did when it took the key from a file.
+    writeKeyFromFile: async (provider: string, key: string) => {
+      await testHost.capability().actByName('models.connect', { provider, key });
+
+      await testHost.write(built.models.feature, async (tx) => {
+        await writeProviderEvent(tx, {
+          kind: 'models.connected',
+          clear: {
+            provider,
+            by: 'deployment',
+            actionID: null,
+            fingerprint: '0a1b2c3d',
+            origin: `https://${provider}.test`,
+          },
+        });
+
+        await writeProviderEvent(tx, {
+          kind: 'models.key-taken',
+          clear: { provider, digest: 'digest-1' },
+        });
+      });
+    },
 
     send: (model: ReadModel<TestProfile> | null, headers: Record<string, string> = {}) => {
       if (model?.kind !== 'ready') {
@@ -106,6 +139,17 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
         headers,
       });
     },
+    markProvidersStale: () =>
+      seedStaleProjections(testHost.store, { owner: 'models', name: 'providers' }),
+    readProviderProjection: () =>
+      testHost.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_projections')
+          .select('stale')
+          .where('owner', '=', 'models')
+          .where('name', '=', 'providers')
+          .executeTakeFirstOrThrow(),
+      ),
     restart: async (next: Partial<ModelsOptions<TestProfile>>) => {
       built = createParts(next);
 
@@ -130,12 +174,13 @@ test('it waits for a choice when nothing is chosen or set up', async () => {
   ]);
 });
 
-test('it runs every role on the first choice of the deployment, once its key is taken', async () => {
+test('it runs the conversation and tasks on the first choice of the distribution, once you connect its provider', async () => {
   const choice = { provider: 'orchard', model: 'pear-1', effort: 'high' };
 
-  const ctx = await setupTest({
-    first: { choice, readKey: () => Promise.resolve('key-from-the-file\n') },
-  });
+  const ctx = await setupTest({ first: { choice } });
+  const connected = await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+
+  invariant('actionID' in connected, 'the provider did not connect');
 
   const models = [
     await ctx.readModel({ role: 'conversation' }),
@@ -153,7 +198,7 @@ test('it runs every role on the first choice of the deployment, once its key is 
       profile: { provider: 'orchard', model: 'pear-1', effort: 'high' },
       isPriced: true,
       owner: 'models',
-      reaches: [{ origin: 'https://orchard.test' }],
+      reaches: [{ origin: 'https://orchard.test', coveredBy: connected.actionID }],
       send: expect.any(Function),
     })),
   );
@@ -161,11 +206,10 @@ test('it runs every role on the first choice of the deployment, once its key is 
 
 test('it runs the first model at its usual effort when it no longer offers the configured effort', async () => {
   const ctx = await setupTest({
-    first: {
-      choice: { provider: 'orchard', model: 'pear-1', effort: 'max' },
-      readKey: () => Promise.resolve('file-key-1'),
-    },
+    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'max' } },
   });
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
 
   const model = await ctx.readModel({ role: 'conversation' });
 
@@ -687,13 +731,12 @@ test('#readStoredFingerprint reads a new fingerprint once the key is replaced', 
   expect(second).not.toBe(first);
 });
 
-test('it reports nothing for a deployment that names no expiry', async () => {
+test('it shows no last day for a key that you connected without one', async () => {
   const ctx = await setupTest({
-    first: {
-      choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-      readKey: () => Promise.resolve('key-from-the-file'),
-    },
+    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } },
   });
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
 
   const read = await ctx.act('models.read', {});
 
@@ -717,114 +760,49 @@ test('it reports nothing for a deployment that names no expiry', async () => {
   });
 });
 
-test('it takes a changed key file, and never over a key that the user pasted', async () => {
-  const file = { key: 'file-key-1' };
+test('it uses the key an earlier release kept for a built-in provider after rebuilding the projection', async () => {
+  const provider = 'openai-key';
+  const options = { providers: [buildTestProvider({ id: provider })] };
 
-  const ctx = await setupTest({
-    first: {
-      choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-      readKey: () => Promise.resolve(file.key),
+  const ctx = await setupTest(options);
+
+  await ctx.writeKeyFromFile(provider, 'file-key');
+  await ctx.act('models.choose', { conversation: { provider, model: 'pear-1' } });
+  await ctx.markProvidersStale();
+
+  const beforeRestart = await ctx.readProviderProjection();
+
+  await ctx.restart(options);
+
+  const afterRestart = await ctx.readProviderProjection();
+  const connection = await ctx.readProvider(provider);
+  const stored = await ctx.readModel({ role: 'conversation' });
+
+  await ctx.send(stored);
+  await ctx.act('models.connect', { provider, key: 'pasted-key' });
+
+  const pasted = await ctx.readModel({ role: 'conversation' });
+
+  await ctx.send(pasted);
+
+  expect({ beforeRestart, afterRestart, connection, sent: ctx.sent }).toStrictEqual({
+    beforeRestart: { stale: 1 },
+    afterRestart: { stale: 0 },
+    connection: {
+      action_id: null,
+      connected_by: 'deployment',
+      fingerprint: '0a1b2c3d',
+      origin: 'https://openai-key.test',
+      taken_digest: 'digest-1',
     },
-  });
-
-  const sendNow = async () => {
-    const model = await ctx.readModel({ role: 'conversation' });
-
-    await ctx.send(model);
-  };
-
-  await sendNow();
-
-  file.key = 'file-key-2';
-
-  ctx.clock.advance(60_000);
-
-  await waitForQuiet();
-  await sendNow();
-
-  await ctx.act('models.connect', { provider: 'orchard', key: 'pasted-key' });
-
-  file.key = 'file-key-3';
-
-  ctx.clock.advance(60_000);
-
-  await waitForQuiet();
-  await sendNow();
-
-  expect(ctx.sent.map((request) => request.authorization)).toStrictEqual([
-    'Bearer file-key-1',
-    'Bearer file-key-2',
-    'Bearer pasted-key',
-  ]);
-});
-
-test.each([
-  { name: 'the deployment holds no key', options: {} },
-  {
-    name: 'its key file is missing',
-    options: {
-      first: {
-        choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-        readKey: () => Promise.reject(new Error('no file at /run/keys/orchard')),
-      },
-    },
-  },
-])('it holds no start up for a first key when $name', async (row) => {
-  const ctx = await setupTest(row.options);
-
-  await expect(ctx.waitForFirstKeys()).resolves.toBeUndefined();
-});
-
-test('it sends the key of a model at home to no other server that the settings name later, until the file is back', async () => {
-  const file = { key: 'home-key' };
-
-  const buildHome = (origin: string) =>
-    buildTestProvider({
-      id: 'home',
-      origin,
-      connect: {
-        kind: 'deployment',
-        readKey: () => Promise.resolve(file.key),
-        sites: {
-          origins: [origin],
-          methods: ['POST'],
-          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-        },
-      },
-    });
-
-  const first = { choice: { provider: 'home', model: 'pear-1', effort: 'high' } };
-
-  const ctx = await setupTest({ providers: [buildHome('https://attic.test')], first });
-
-  file.key = '';
-
-  await ctx.restart({ providers: [buildHome('https://cellar.test')], first });
-
-  const whileMissing = await ctx.readModel({ role: 'conversation' });
-
-  file.key = 'home-key';
-
-  ctx.clock.advance(60_000);
-
-  await waitForQuiet();
-
-  const model = await ctx.readModel({ role: 'conversation' });
-
-  await ctx.send(model);
-
-  expect({ whileMissing, sent: ctx.sent }).toStrictEqual({
-    whileMissing: {
-      kind: 'waiting',
-      provider: 'home',
-      reason: 'not-connected',
-      text: "The home isn't connected.",
-    },
-    sent: [{ url: 'https://cellar.test/v1', authorization: 'Bearer home-key' }],
+    sent: [
+      { url: 'https://openai-key.test/v1', authorization: 'Bearer file-key' },
+      { url: 'https://openai-key.test/v1', authorization: 'Bearer pasted-key' },
+    ],
   });
 });
 
-test('it sends a model at home that takes no key no stand-in for one', async () => {
+test('it sends no stand-in for a key to a provider that takes none', async () => {
   const ctx = await setupTest({
     providers: [buildTestProvider({ id: 'home', connect: { kind: 'none' } })],
     first: { choice: { provider: 'home', model: 'pear-1', effort: 'high' } },
@@ -837,58 +815,24 @@ test('it sends a model at home that takes no key no stand-in for one', async () 
   expect(ctx.sent).toStrictEqual([{ url: 'https://home.test/v1', authorization: null }]);
 });
 
-test("it leaves a provider that the user disconnected alone when the deployment's file changes", async () => {
-  const file = { key: 'file-key-1' };
+test('it keeps a provider that you disconnected apart from the first choice across a restart', async () => {
+  const first = { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } };
 
-  const ctx = await setupTest({
-    first: {
-      choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-      readKey: () => Promise.resolve(file.key),
-    },
-  });
+  const ctx = await setupTest({ first });
 
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
   await ctx.act('models.disconnect', { provider: 'orchard' });
-
-  file.key = 'file-key-2';
-
-  ctx.clock.advance(60_000);
-
-  await waitForQuiet();
+  await ctx.restart({ first });
 
   const model = await ctx.readModel({ role: 'conversation' });
 
-  expect(model).toMatchObject({ kind: 'waiting', reason: 'not-connected' });
+  expect(model).toStrictEqual({
+    kind: 'waiting',
+    provider: 'orchard',
+    reason: 'not-connected',
+    text: "The orchard isn't connected.",
+  });
 });
-
-test.each([
-  { name: 'missing', readKey: () => Promise.reject(new Error('no file at /run/keys/orchard')) },
-  { name: 'empty', readKey: () => Promise.resolve('\n') },
-])(
-  'it starts with a key file that is $name, keeps the key it has and names the setting',
-  async (row) => {
-    const choice = { provider: 'orchard', model: 'pear-1', effort: 'high' };
-
-    const ctx = await setupTest({
-      first: { choice, readKey: () => Promise.resolve('file-key-1') },
-    });
-
-    const before = await ctx.check();
-
-    await ctx.restart({ first: { choice, readKey: row.readKey, keySetting: 'ORCHARD_KEY_FILE' } });
-
-    const model = await ctx.readModel({ role: 'conversation' });
-
-    expect({ kind: model?.kind, before, now: await ctx.check() }).toStrictEqual({
-      kind: 'ready',
-      before: { isReady: true, note: 'No plan is signed in.' },
-      now: {
-        isReady: false,
-        reason:
-          "The key file for The orchard (ORCHARD_KEY_FILE) is missing or empty, so a new key there can't be taken. No plan is signed in.",
-      },
-    });
-  },
-);
 
 test('it finds no price for a model whose provider sets none, and the price of the same model elsewhere', async () => {
   const ctx = await setupTest({
@@ -982,7 +926,7 @@ test('it takes no window of nothing', async () => {
   expect(result.kind).toBe('invalid');
 });
 
-test("it keeps following the deployment's model when you set a window alone", async () => {
+test("it keeps following the distribution's model when you set a window alone", async () => {
   const ctx = await setupTest({
     first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } },
   });

@@ -3,13 +3,11 @@ import { LOG_LEVELS } from '@heynixie/logger';
 import { isOneOf } from '@zgeoff/std';
 import { z } from 'zod';
 import { isTimeZone } from '../start/is-time-zone.ts';
-import { parseIPNetwork } from '../start/parse-ip-network.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { isLocale } from './is-locale.ts';
 import { parseDuration } from './parse-duration.ts';
-import { parseHomeModels } from './parse-home-models.ts';
 import { parseHTTPSOrigin } from './parse-https-origin.ts';
 import { parseOrigin } from './parse-origin.ts';
 import { parseToolOverrides } from './parse-tool-overrides.ts';
@@ -42,11 +40,6 @@ const origin = buildSetting(
 const httpsOrigin = buildSetting(
   'must be an https address with no path, such as https://api.twilio.com',
   parseHTTPSOrigin,
-);
-
-const contextWindow = buildSetting(
-  "must be the model's context window in tokens, such as 200000",
-  (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
 const maxNotes = buildSetting('must be how many notes the notebook holds, such as 250', (value) =>
@@ -85,10 +78,6 @@ const toolOverrides = z
     return parsed.overrides;
   })
   .optional();
-
-const yesOrNo = buildSetting('must be yes or no', (value) =>
-  value === 'yes' || value === 'no' ? value : null,
-);
 
 const milliseconds = buildSetting('must be a whole number of milliseconds above 0', (value) =>
   parseWholeNumber(value, 1, 600_000),
@@ -131,21 +120,6 @@ const bytes = buildSetting('must be a whole number of bytes above 0', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
-const homeModels = z
-  .string()
-  .transform((value, ctx) => {
-    const parsed = parseHomeModels(value);
-
-    if (parsed.kind === 'invalid') {
-      ctx.issues.push({ code: 'custom', input: value, message: parsed.issue });
-
-      return z.NEVER;
-    }
-
-    return parsed.models;
-  })
-  .optional();
-
 const logLevel = buildSetting('must be debug, info, warn or error', (value) =>
   isOneOf(value, LOG_LEVELS) ? value : null,
 );
@@ -154,8 +128,6 @@ const ranges = buildSetting(
   'must hold addresses or networks, such as 203.0.113.4 or 10.0.0.0/8, split on commas or spaces',
   parseIPRanges,
 );
-
-const network = buildSetting('must be one network, such as 192.168.1.20/32', parseIPNetwork);
 
 const locale = buildSetting('must be a language tag, such as en-AU', (value) =>
   isLocale(value) ? value : null,
@@ -282,16 +254,6 @@ export const nixieEnvSchema = z.object({
   NIXIE_REQUEST_COPIES_DAYS: copiesDays,
   NIXIE_REQUEST_COPIES_BYTES: bytes,
   NIXIE_REQUEST_COPIES_DIR: text,
-  NIXIE_MODEL_API: text,
-  NIXIE_MODEL: text,
-  NIXIE_MODEL_BASE_URL: text,
-  NIXIE_MODEL_EFFORT: text,
-  NIXIE_MODEL_CREDENTIAL: text,
-  NIXIE_MODEL_KEY_PATH: text,
-  NIXIE_MODEL_CONTEXT_WINDOW: contextWindow,
-  NIXIE_MODEL_WITHIN: network,
-  NIXIE_MODEL_SEES_PICTURES: yesOrNo,
-  NIXIE_HOME_MODELS: homeModels,
   NIXIE_KEY_WARN_DAYS: warnDays,
   NIXIE_COMPACTION_THRESHOLD: share,
   NIXIE_COMPACTION_FAILURE_LIMIT: count,

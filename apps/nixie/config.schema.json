@@ -57,7 +57,7 @@
       "type": ["string", "null"]
     },
     "request_copies": {
-      "description": "always to keep a copy of each request to the model, or off. off by default.",
+      "description": "With a copies directory, always starts copying and off lets you turn copying on in Models. Leave this unset to hide the controls.",
       "type": ["string", "null"]
     },
     "request_copies_days": {
@@ -71,49 +71,6 @@
     "request_copies_dir": {
       "description": "The folder that keeps a copy of each request to the model.",
       "type": ["string", "null"]
-    },
-    "model_api": {
-      "description": "The API that the first model speaks.",
-      "type": ["string", "null"]
-    },
-    "model": {
-      "description": "The name of the first model.",
-      "type": ["string", "null"]
-    },
-    "model_base_url": {
-      "description": "The address of the model's API.",
-      "type": ["string", "null"]
-    },
-    "model_effort": {
-      "description": "How hard the model thinks.",
-      "type": ["string", "null"]
-    },
-    "model_credential": {
-      "description": "The kind of credential the key file holds.",
-      "type": ["string", "null"]
-    },
-    "model_key_path": {
-      "description": "The file that holds the model's key.",
-      "type": ["string", "null"]
-    },
-    "model_context_window": {
-      "description": "The model's context window in tokens, for a model server of your own.",
-      "type": ["integer", "null"]
-    },
-    "model_within": {
-      "description": "The one private network that the model may answer from, such as 192.168.1.20/32.",
-      "type": ["string", "null"]
-    },
-    "model_sees_pictures": {
-      "description": "yes when the model reads images, or no.",
-      "type": ["string", "null"]
-    },
-    "home_models": {
-      "description": "The model servers of your own, each with an id, a base_url and a model.",
-      "type": ["array", "null"],
-      "items": {
-        "type": "object"
-      }
     },
     "key_warn_days": {
       "description": "How many days before a model's credential ends nixie warns you. 3 by default.",

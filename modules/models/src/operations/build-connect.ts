@@ -88,7 +88,6 @@ export function buildConnect<Profile>(
         ref: connection.ref,
         key: input.key,
         label: 'a key you pasted',
-        by: 'you',
         actionID: tx.action.id,
         lastDay: input.lastDay,
       });

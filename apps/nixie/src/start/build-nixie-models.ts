@@ -3,18 +3,20 @@ import { createModels } from '@heynixie/models';
 import type { ModelsOptions, RequestCopies } from '@heynixie/models';
 import { listShippedProviders } from './list-shipped-providers.ts';
 
-// The models feature over every provider nixie ships with, then the deployment's own.
+// The models feature over the five shipped providers and any test fixtures.
 export function buildNixieModels(
-  deployment: Partial<ModelsOptions<ProviderProfile>> | null,
+  model: Partial<ModelsOptions<ProviderProfile>> | null,
   copies: RequestCopies | null,
   warnDays: number | undefined,
 ) {
-  const first = deployment?.first;
+  const first = model?.first;
+  const requestCopies = copies ?? model?.copies;
+  const keyWarnDays = warnDays ?? model?.warnDays;
 
   return createModels<ProviderProfile>({
-    providers: [...listShippedProviders(), ...(deployment?.providers ?? [])],
+    providers: [...listShippedProviders(), ...(model?.providers ?? [])],
     ...(first === undefined ? {} : { first }),
-    ...(copies === null ? {} : { copies }),
-    ...(warnDays === undefined ? {} : { warnDays }),
+    ...(requestCopies === undefined ? {} : { copies: requestCopies }),
+    ...(keyWarnDays === undefined ? {} : { warnDays: keyWarnDays }),
   });
 }
