@@ -22,12 +22,14 @@ function setupTest() {
     to,
     flushed,
     writeMissing: () =>
-      writeMissingFiles({ from, to }, [], storeStage, async (flushedPath) => {
-        const names = readdirSync(flushedPath).toSorted();
+      writeMissingFiles({ from, to }, [], storeStage, {
+        flushFolder: async (flushedPath) => {
+          const names = readdirSync(flushedPath).toSorted();
 
-        await writeFolderFlushed(flushedPath);
+          await writeFolderFlushed(flushedPath);
 
-        flushed.push({ folder: flushedPath, names });
+          flushed.push({ folder: flushedPath, names });
+        },
       }),
   };
 }

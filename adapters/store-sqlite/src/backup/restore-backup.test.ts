@@ -2635,19 +2635,19 @@ test.each([
       return 'started';
     },
     result: 'started',
-    files: ['.restoring-user'],
+    files: ['.restoring-!note', '.restoring-user'],
   },
   {
     recovery: 'a restore retry',
     run: (ctx: ReturnType<typeof setupTest>, filesDir: string) =>
       ctx.restore('saved', openWriterLock, filesDir),
     result: 'held',
-    files: ['.restoring-user', 'beans'],
+    files: ['.restoring-!note', '.restoring-user', 'beans'],
   },
 ])('it removes staged attachments after a killed copy during $recovery', async (row) => {
   const ctx = setupTest();
   const source = ctx.writeFilesFolder('source-files', { beans: 'a picture of the beans' });
-  const filesDir = ctx.writeFilesFolder('kept-files', {});
+  const filesDir = ctx.writeFilesFolder('kept-files', { '.restoring-!note': 'a planting date' });
   const kept = ctx.writeFilesFolder('kept-files/.restoring-user', { notes: 'a list of seeds' });
 
   const original = await ctx.start(1000);
@@ -2657,25 +2657,35 @@ test.each([
 
   const exit = await ctx.killRestore('copyAttachment', 'saved', filesDir);
 
-  const stage = readdirSync(filesDir).find((name) => name !== '.restoring-user');
+  expect({ exit, published: existsSync(join(filesDir, 'beans')) }).toStrictEqual({
+    exit: 'SIGKILL',
+    published: false,
+  });
+
+  const stage = readdirSync(filesDir, { withFileTypes: true }).find(
+    (entry) =>
+      entry.isDirectory() &&
+      entry.name.startsWith(RESTORE_STAGE_PREFIX) &&
+      entry.name !== '.restoring-user',
+  );
 
   invariant(stage !== undefined, 'the killed restore left its attachment stage');
 
-  const staged = readFileSync(join(filesDir, stage, 'beans'), 'utf8');
+  const staged = readFileSync(join(filesDir, stage.name, 'beans'), 'utf8');
 
   const ended = await row.run(ctx, filesDir);
 
   expect({
-    exit,
     staged,
     ended,
     files: readdirSync(filesDir).toSorted(),
+    note: readFileSync(join(filesDir, '.restoring-!note'), 'utf8'),
     user: readFileSync(join(kept, 'notes'), 'utf8'),
   }).toStrictEqual({
-    exit: 'SIGKILL',
     staged: 'a picture of the beans',
     ended: row.result,
     files: [...row.files],
+    note: 'a planting date',
     user: 'a list of seeds',
   });
 });

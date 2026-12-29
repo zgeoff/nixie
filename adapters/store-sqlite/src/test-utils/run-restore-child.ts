@@ -1,7 +1,6 @@
 // Restores a backup as nixie restore does, and kills itself right after the named step. A test starts it
 // by its path with the paths and the step as one JSON argument.
-import { promises as fs } from 'node:fs';
-import { syncBuiltinESMExports } from 'node:module';
+import { copyFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { RESTORE_STEPS, restoreBackup } from '../backup/restore-backup.ts';
 
@@ -36,20 +35,14 @@ await restoreBackup(
 
       return joined;
     },
-    writeMissingFiles: async (...args) => {
-      if (step === 'copyAttachment') {
-        const copyFile = fs.copyFile;
-
-        fs.copyFile = async (...copyArgs) => {
-          await copyFile(...copyArgs);
+    writeMissingFiles: async (copy, kept, storeStage) => {
+      const counted = await RESTORE_STEPS.writeMissingFiles(copy, kept, storeStage, {
+        copyAttachment: async (source, staged) => {
+          await copyFile(source, staged);
 
           killAfter('copyAttachment');
-        };
-
-        syncBuiltinESMExports();
-      }
-
-      const counted = await RESTORE_STEPS.writeMissingFiles(...args);
+        },
+      });
 
       killAfter('writeMissingFiles');
 

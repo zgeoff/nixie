@@ -9,14 +9,22 @@ import { RESTORE_FILES_MARK, RESTORE_STAGE_PREFIX } from './constants.ts';
 import { formatStageIdentity } from './format-stage-identity.ts';
 import type { BackupFiles } from './types.ts';
 
+interface WriteMissingFilesOptions {
+  readonly flushFolder?: typeof writeFolderFlushed;
+  readonly copyAttachment?: typeof copyFile;
+}
+
 // Adds each whole file of a backup's files that the files' folder lacks, and never replaces or
 // removes one there. Check that every kept file is available before writing any.
 export async function writeMissingFiles(
   copy: NonNullable<BackupFiles['filesCopy']>,
   kept: readonly string[],
   storeStage: string,
-  flushFolder: typeof writeFolderFlushed = writeFolderFlushed,
+  options: WriteMissingFilesOptions = {},
 ): Promise<MissingFiles> {
+  const flushFolder = options.flushFolder ?? writeFolderFlushed;
+  const copyAttachment = options.copyAttachment ?? copyFile;
+
   const entries = await readdir(copy.from, { withFileTypes: true });
 
   const available = entries
@@ -39,7 +47,7 @@ export async function writeMissingFiles(
   await createFolderFlushed(copy.to, flushFolder);
 
   if (missing.length > 0) {
-    await writeStagedFiles(copy.from, copy.to, missing, storeStage);
+    await writeStagedFiles(copy, missing, storeStage, copyAttachment);
   }
 
   await flushFolder(copy.to);
@@ -48,12 +56,12 @@ export async function writeMissingFiles(
 }
 
 async function writeStagedFiles(
-  from: string,
-  to: string,
+  copy: NonNullable<BackupFiles['filesCopy']>,
   names: readonly string[],
   storeStage: string,
+  copyAttachment: typeof copyFile,
 ): Promise<void> {
-  const destination = realpathSync(to);
+  const destination = realpathSync(copy.to);
 
   const staging = await mkdtemp(join(destination, RESTORE_STAGE_PREFIX));
 
@@ -67,7 +75,7 @@ async function writeStagedFiles(
     );
 
     for (const name of names) {
-      await writeStagedFile(join(from, name), join(staging, name));
+      await writeStagedFile(join(copy.from, name), join(staging, name), copyAttachment);
     }
 
     for (const name of names) {
@@ -82,8 +90,12 @@ async function writeStagedFiles(
   }
 }
 
-async function writeStagedFile(source: string, staged: string): Promise<void> {
-  await copyFile(source, staged);
+async function writeStagedFile(
+  source: string,
+  staged: string,
+  copyAttachment: typeof copyFile,
+): Promise<void> {
+  await copyAttachment(source, staged);
 
   // What carried the backup here can have opened its files to other users.
   await chmod(staged, 0o600);
