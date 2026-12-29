@@ -8,7 +8,8 @@ import type { PayFacts } from './read-pay-facts.ts';
 export function buildPayImpact<View extends CheckoutView>(facts: PayFacts<View>) {
   const view = facts.view;
   const card = 'refusal' in facts.card ? null : facts.card;
-  const frames = view === null ? [] : (pickCardFields(view, facts.asked.card)?.frames ?? []);
+  const submit = view?.controls.find((control) => control.control === facts.asked.submit);
+  const cardFields = view === null ? null : pickCardFields(view, facts.asked.card, submit?.postsTo);
   const charged = facts.charge?.chargedMicros ?? null;
 
   return {
@@ -20,7 +21,10 @@ export function buildPayImpact<View extends CheckoutView>(facts: PayFacts<View>)
         ? []
         : [
             { kind: 'host' as const, id: view.host },
-            ...frames.map((id) => ({ kind: 'payment-frame' as const, id })),
+            ...(cardFields?.destinations ?? []).map((id) => ({
+              kind: 'payment-frame' as const,
+              id,
+            })),
           ],
 
     // The page sends the payment, and nixie sends nothing of its own.

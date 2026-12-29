@@ -18,6 +18,7 @@ interface FakeCheckout {
 
   // What the control E4 shows now, where it changed since the assistant read the page.
   readonly nowShows?: string;
+  readonly submitPostsTo?: string;
 
   // What the page reads once it is filled, with {E1} where the value of a control shows.
   readonly text?: string;
@@ -75,7 +76,11 @@ export function createFakeCheckouts(
         picture: null,
         controls: [
           ...fields.map((field) => ({ control: field.control, point: null })),
-          { control: 'E9', point: { x: 0.5, y: 0.75 } },
+          {
+            control: 'E9',
+            point: { x: 0.5, y: 0.75 },
+            ...(page.submitPostsTo === undefined ? {} : { postsTo: page.submitPostsTo }),
+          },
         ],
         fields,
         total: total === null ? null : { ...total, control: 'E4', text },
@@ -86,6 +91,7 @@ export function createFakeCheckouts(
         text: page.text ?? '',
         shows: { E4: page.nowShows ?? text },
         frames: Object.fromEntries(frames),
+        ...(page.submitPostsTo === undefined ? {} : { submitPostsTo: page.submitPostsTo }),
         ...(page.missing === undefined ? {} : { missing: page.missing }),
         ...(page.beforeSubmit === undefined ? {} : { beforeSubmit: page.beforeSubmit }),
         ...(page.failure === undefined ? {} : { failure: page.failure }),

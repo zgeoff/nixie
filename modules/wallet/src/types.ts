@@ -130,6 +130,7 @@ export interface CheckoutTotal {
 
 interface CheckoutControl {
   readonly control: string;
+  readonly postsTo?: string | null;
 
   // Its middle on the picture, from 0 to 1 across and down, or null out of view.
   readonly point: { readonly x: number; readonly y: number } | null;

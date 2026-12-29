@@ -130,7 +130,7 @@ test('it fills separate expiry controls and returns the receipt with an unconfir
       value: {
         status: 'unconfirmed',
         page: { text: 'Thank you for your order' },
-        reason: expect.stringContaining('the checkout did not mark all the card fields'),
+        reason: expect.stringContaining('The checkout did not mark all the card fields'),
       },
     },
     expiry: [

@@ -107,8 +107,8 @@ export async function runPayAttempt<View extends CheckoutView>(
 
   const reason =
     issue ??
-    (ready.fields.hasUnmarked && landing.hasMoved
-      ? 'The page changed after pay was pressed, and the checkout did not mark all the card fields'
+    (ready.fields.hasUnmarked
+      ? 'The checkout did not mark all the card fields, so nixie could not tell whether the payment went through'
       : null);
 
   const text =
@@ -144,6 +144,7 @@ function buildFillRequest<View extends CheckoutView>(
     })),
     cardFields: ready.fields.controls,
     ...(total === null ? {} : { expect: [{ control: total.control, text: total.text }] }),
+    ...(ready.submitOrigin === undefined ? {} : { submitOrigin: ready.submitOrigin }),
     submit: intent.submit,
   };
 }

@@ -12,6 +12,7 @@ export interface PayTarget<View extends CheckoutView> {
   readonly view: View;
   readonly shop: string;
   readonly card: Card;
+  readonly submitOrigin?: string | null;
   readonly fields: CardFields;
   readonly charge: Charge;
   readonly repeat: PurchaseRow | null;
@@ -53,7 +54,9 @@ export function pickPayTarget<View extends CheckoutView>(
     );
   }
 
-  if (!view.controls.some((control) => control.control === facts.asked.submit)) {
+  const submit = view.controls.find((control) => control.control === facts.asked.submit);
+
+  if (submit === undefined) {
     return refuseWallet(
       'page-changed',
       `The view has no control ${facts.asked.submit}. Read the page again, and ask again with the control that submits the payment.`,
@@ -62,12 +65,22 @@ export function pickPayTarget<View extends CheckoutView>(
 
   const charge = facts.charge;
   const repeat = facts.repeat;
-  const fields = pickCardFields(view, facts.asked.card);
+  const submitOrigin = submit.postsTo;
+  const fields = pickCardFields(view, facts.asked.card, submitOrigin);
 
   return fields === null
     ? refuseWallet(
         'no-card-field',
         'Name the controls in card for the number, expiry and security code. Use vault_inspect with kind card to find them. Each needs its own control, on HTTPS in the page or a frame directly in it.',
       )
-    : { kind: 'found', view, shop, card, fields, charge, repeat };
+    : {
+        kind: 'found',
+        view,
+        shop,
+        card,
+        ...(submitOrigin === undefined ? {} : { submitOrigin }),
+        fields,
+        charge,
+        repeat,
+      };
 }

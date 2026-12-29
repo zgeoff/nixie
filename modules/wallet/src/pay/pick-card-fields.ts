@@ -17,12 +17,14 @@ const ROLES: Readonly<Record<Part, string>> = {
 export interface CardFields {
   readonly controls: readonly CardField[];
   readonly frames: readonly string[];
+  readonly destinations: readonly string[];
   readonly hasUnmarked: boolean;
 }
 
 export function pickCardFields(
   view: Pick<CheckoutView, 'fields' | 'origin'>,
   asked: CardControls = {},
+  submitOrigin?: string | null,
 ): CardFields | null {
   if (!view.origin.startsWith('https://')) {
     return null;
@@ -39,7 +41,8 @@ export function pickCardFields(
 
   const controls: CardField[] = [];
 
-  const origins = new Set<string>();
+  const frames = new Set<string>();
+  const destinations = new Set<string>();
 
   let hasUnmarked = false;
 
@@ -51,18 +54,24 @@ export function pickCardFields(
     }
 
     controls.push({ control: field.control, part });
-    origins.add(field.origin);
+    frames.add(field.origin);
+    destinations.add(field.origin);
 
     if (field.postsTo !== null) {
-      origins.add(field.postsTo);
+      destinations.add(field.postsTo);
     }
 
     hasUnmarked ||= field.role !== ROLES[part];
   }
 
-  origins.delete(view.origin);
+  if (submitOrigin !== undefined && submitOrigin !== null) {
+    destinations.add(submitOrigin);
+  }
 
-  return { controls, frames: [...origins], hasUnmarked };
+  frames.delete(view.origin);
+  destinations.delete(view.origin);
+
+  return { controls, frames: [...frames], destinations: [...destinations], hasUnmarked };
 }
 
 function findField(

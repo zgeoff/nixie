@@ -75,8 +75,8 @@ Open `https://tide-shop.example/checkout?way=split-expiry` to check a bare `$` a
 fields. Use `vault_inspect` with kind `card` to find the controls. Queue `wallet_pay` for 8.00 CAD
 with the selected controls in `card.number`, `card.expiryMonth`, `card.expiryYear` and `card.code`.
 Check the receipt. The fixture accepts the payment only when it receives April and the four-digit
-year 2031. Check that the bare sign raises no approval question and Wallet records CAD. The receipt
-loads on a different page, so check that Wallet starts with the purchase unconfirmed.
+year 2031. Check that the bare sign raises no approval question and Wallet records CAD. Wallet
+records the purchase as unconfirmed when nixie cannot verify the outcome from the unmarked fields.
 
 On the "Vault" page, press "Reveal card". If you have no passkey yet, press "Add a passkey" in the
 sheet. Adding one counts as the tap. Check that one tap reveals the number, expiry and security code

@@ -27,6 +27,7 @@ test('it picks the field for each part, and names each frame once', () => {
       { control: 'E3', part: 'code' },
     ],
     frames: ['https://pay.example'],
+    destinations: ['https://pay.example'],
     hasUnmarked: false,
   });
 });
@@ -77,7 +78,10 @@ test.each(['card-number', 'card-expiry', 'card-code'])(
       ),
     });
 
-    expect(picked?.frames).toStrictEqual(['https://elsewhere.example']);
+    expect({ frames: picked?.frames, destinations: picked?.destinations }).toStrictEqual({
+      frames: [],
+      destinations: ['https://elsewhere.example'],
+    });
   },
 );
 
@@ -106,6 +110,7 @@ test('it points to a named number field and uses the marks for the other parts',
       { control: 'E3', part: 'code' },
     ],
     frames: [],
+    destinations: [],
     hasUnmarked: true,
   });
 });

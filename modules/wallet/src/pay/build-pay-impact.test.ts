@@ -331,11 +331,41 @@ test('it includes the named fields and their form destination on the payment car
   expect(question?.description).toMatchObject({
     value: {
       fields: expect.toIncludeAllPartialMembers([
-        { label: 'Payment frame', value: 'https://process.example' },
+        { label: 'Payment destination', value: 'https://process.example' },
         { label: 'Card number field', value: 'E1' },
         { label: 'Expiry field', value: 'E2' },
         { label: 'Security code field', value: 'E3' },
       ]),
     },
+  });
+});
+
+test('it shows the Pay button’s destination in the approval and opens the card for that destination', async () => {
+  const ctx = await setupTest();
+
+  const receiver = 'https://receiver.example';
+
+  ctx.asks.add('wallet.pay');
+  ctx.checkouts.show({ viewID: 'vue_1', submitPostsTo: receiver });
+
+  await ctx.pay();
+
+  const [question] = await ctx.readQuestions();
+
+  await ctx.approve();
+
+  expect({
+    question: question?.description,
+    destinations: ctx.places[0],
+    charges: ctx.countCharges(),
+    frames: ctx.checkouts.landingAsks,
+  }).toMatchObject({
+    question: { value: { fields: expect.toIncludeAllPartialMembers([{ value: receiver }]) } },
+    destinations: [
+      { kind: 'host', id: 'shop.example' },
+      { kind: 'payment-frame', id: receiver },
+    ],
+    charges: 1,
+    frames: [[]],
   });
 });

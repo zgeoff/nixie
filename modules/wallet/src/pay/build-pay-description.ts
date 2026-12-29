@@ -26,7 +26,10 @@ export function buildPayDescription<View extends CheckoutView>(
   const fields: readonly DescriptionField[] = [
     { label: 'Shop', value: target.shop },
     ...(view.host === target.shop ? [] : [{ label: 'Checkout site', value: view.host }]),
-    ...target.fields.frames.map((frame) => ({ label: 'Payment frame', value: frame })),
+    ...target.fields.destinations.map((destination) => ({
+      label: target.fields.frames.includes(destination) ? 'Payment frame' : 'Payment destination',
+      value: destination,
+    })),
     { label: 'Amount', value: declared },
     { label: 'Total on the page', value: formatTotal(view.total) },
     {
