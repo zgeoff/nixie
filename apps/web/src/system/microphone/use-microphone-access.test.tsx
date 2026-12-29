@@ -84,7 +84,7 @@ test.each([
   ['blocked', 'you block the prompt', { permission: 'prompt', answer: 'block' }],
   ['not-asked', 'you close the prompt', { permission: 'prompt', answer: 'dismiss' }],
   [
-    'blocked',
+    'unknown',
     'a browser that hides the permission refuses',
     { permission: 'unsupported', answer: 'block' },
   ],

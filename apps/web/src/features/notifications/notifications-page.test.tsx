@@ -110,7 +110,8 @@ test('it lets you unsubscribe even when nixie refuses the registration refresh',
   const turnOn = await ctx.findToggle(page);
 
   expect(turnOn).toHaveAttribute('aria-checked', 'true');
-  expect(page.getByRole('alert')).toHaveTextContent('This browser is subscribed');
+
+  await expect(page.findByRole('alert')).resolves.toHaveTextContent('This browser is subscribed');
 
   await ctx.user.click(turnOn);
 
@@ -477,4 +478,50 @@ test('it lets you retry removing the address after the browser stops receiving n
     'notifications.turn-off',
     'notifications.turn-off',
   ]);
+});
+
+test('it can stop delivery before the registration refresh answers', async () => {
+  const ctx = setupTest();
+
+  await ctx.push.register('orchard-key');
+
+  const refresh = ctx.stub.hold('notifications.turn-on');
+  const page = ctx.open();
+
+  const toggle = await page.findByRole('switch', { name: 'Notifications', checked: true });
+
+  await ctx.user.click(toggle);
+
+  await waitFor(() => {
+    expect(ctx.browser.held).toStrictEqual({ kind: 'off' });
+  });
+
+  refresh.resolve();
+
+  await waitFor(() => {
+    expect(ctx.readPresses().at(-1)?.operation).toBe('notifications.turn-off');
+  });
+
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+});
+
+test('it offers removal on a later visit when only nixie still holds the address', async () => {
+  const ctx = setupTest({ isOn: true });
+  const page = ctx.open();
+
+  await page.findByText(/^This browser stopped notifications/u);
+
+  ctx.stub.updateValue('notifications.read', {
+    isOn: false,
+    publicKey: 'orchard-key',
+    quietHours: null,
+  });
+
+  await ctx.user.click(page.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => {
+    expect(ctx.readPresses()).toStrictEqual([{ operation: 'notifications.turn-off', input: {} }]);
+  });
+
+  expect(page.queryByRole('alert')).toBeNull();
 });

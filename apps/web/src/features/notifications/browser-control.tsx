@@ -26,8 +26,21 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
     queryKey: stateKey,
     enabled: !read.isPending || read.isPaused,
     networkMode: 'always',
-    queryFn: () =>
-      resolveBrowserState(push, publicKey, (registration) => runOperation(press, registration)),
+    queryFn: (context) =>
+      resolveBrowserState(push, publicKey, async (registration) => {
+        context.signal.throwIfAborted();
+        queryClient.setQueryData(stateKey, 'confirming');
+
+        await runOperation(press, registration);
+
+        if (context.signal.aborted) {
+          const held = await push.readHeld();
+
+          if (held.kind === 'off') {
+            await runOperation(turnOff, {});
+          }
+        }
+      }),
 
     // A fresh read writes the subscription to nixie.
     staleTime: Number.POSITIVE_INFINITY,
@@ -42,11 +55,14 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
   const change = useMutation({
     mutationFn: async (registration: ReturnType<BrowserPush['register']> | null) => {
       if (registration === null) {
+        await queryClient.cancelQueries({ queryKey: stateKey }, { revert: false });
         await push.unregister();
 
         queryClient.setQueryData(stateKey, 'off');
 
         await runOperation(turnOff, {});
+
+        await read.refetch();
 
         return;
       }
@@ -88,7 +104,7 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
     };
   }, [pending, refetch]);
 
-  const isOn = state.data === 'on' || state.data === 'unconfirmed';
+  const isOn = state.data === 'confirming' || state.data === 'on' || state.data === 'unconfirmed';
 
   return (
     <PermissionRow
@@ -96,7 +112,7 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
       description="Get alerts for messages, reminders, calls and approvals."
       isOn={isOn}
       isDisabled={
-        pending || state.isFetching || (!isOn && (state.data !== 'off' || publicKey === null))
+        pending || (!isOn && (state.isFetching || state.data !== 'off' || publicKey === null))
       }
       onChange={() => {
         if (isOn) {
@@ -148,7 +164,10 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
       {change.isError && state.data === 'off' && change.variables !== null ? (
         <p role="alert">Notices did not turn on. Try again.</p>
       ) : null}
-      {change.isError && !isOn && change.variables === null ? (
+      {!pending &&
+      !isOn &&
+      ((change.isError && change.variables === null) ||
+        (state.data === 'off' && read.data?.isOn === true)) ? (
         <p role="alert">
           This browser stopped notifications, but nixie couldn’t confirm removal of its address.{' '}
           <button

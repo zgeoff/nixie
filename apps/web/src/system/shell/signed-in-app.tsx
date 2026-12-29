@@ -1,7 +1,7 @@
 import type { NixieClient as ContractNixieClient } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { CatchBoundary, RouterProvider } from '@tanstack/react-router';
+import { CatchBoundary, Matches, RouterContextProvider } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { YouContext } from '../actors/you-context.ts';
@@ -200,7 +200,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
           <module.Provider onSignedOut={app.endSession}>{children}</module.Provider>
         </CatchBoundary>
       ),
-    <RouterProvider router={app.router} />,
+    <Matches />,
   );
 
   return (
@@ -211,7 +211,9 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
             <BrowserLockContext value={props.lock}>
               <LiveProvider onLocked={props.lock.cover} onRefused={app.endSession}>
                 <UnsentProvider onSignedOut={app.endSession} sessionID={props.sessionID}>
-                  <SignOutContext value={app.signOut}>{pages}</SignOutContext>
+                  <SignOutContext value={app.signOut}>
+                    <RouterContextProvider router={app.router}>{pages}</RouterContextProvider>
+                  </SignOutContext>
                   <PasskeyGate desk={app.desk} isNewlySignedIn={props.isNewlySignedIn === true} />
                 </UnsentProvider>
               </LiveProvider>

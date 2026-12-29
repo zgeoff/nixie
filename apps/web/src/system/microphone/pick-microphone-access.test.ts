@@ -35,7 +35,7 @@ test.each([
   ['denied', 'blocked'],
   ['prompt', 'not-asked'],
   ['granted', 'on'],
-  [null, 'blocked'],
+  [null, 'unknown'],
 ] as const)('it reads a refusal with a %p permission as %s', (state, expected) => {
   expect(pickMicrophoneAccess('asking', { kind: 'refused', state })).toBe(expected);
 });

@@ -33,6 +33,7 @@ export interface BrowserPush {
 }
 
 export type BrowserState =
+  | 'confirming'
   | 'unconfirmed'
   | 'blocked-app'
   | 'install'

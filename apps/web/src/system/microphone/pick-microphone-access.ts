@@ -26,10 +26,8 @@ export function pickMicrophoneAccess(
       .with({ kind: 'requested' }, () => (requestable.has(access) ? 'asking' : access))
       .with({ kind: 'granted' }, () => (access === 'asking' ? 'on' : access))
 
-      // A browser that can't read the permission gives no way to tell a block from a closed prompt, so
-      // its refusal counts as a block.
       .with({ kind: 'refused' }, (refused) =>
-        access === 'asking' ? toAccess(refused.state ?? 'denied') : access,
+        access === 'asking' ? toAccess(refused.state) : access,
       )
       .with({ kind: 'not-started' }, () => (access === 'asking' ? 'failed' : access))
       .exhaustive()
