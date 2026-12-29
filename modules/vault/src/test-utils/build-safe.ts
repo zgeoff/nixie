@@ -9,6 +9,9 @@ const LINE = z.object({ line: z.string().nullable() });
 const LOCK = z.object({ lockID: z.string() });
 const SHED = { origins: ['https://shed.test'], methods: [], placement: { kind: 'typed' } } as const;
 const inside = { changesData: true, undoable: false, destinations: [], widensAccess: false };
+const SPLIT_EXPIRY = { splitExpiry: z.boolean().optional() };
+const CARD_REFS = REFS.extend(SPLIT_EXPIRY);
+const PAY_INPUT = PAID.extend(SPLIT_EXPIRY);
 
 // A safe whose passwords the vault keeps, and may lock.
 export function buildSafe(vault: Vault, fill: StandInFill) {
@@ -123,7 +126,7 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
       }),
       'safe.pay': kit.operation({
         description: 'Types a card into the page in the tab vue_1, at the shop.',
-        input: PAID,
+        input: PAY_INPUT,
         output: LINE,
         impact: (input) => ({
           ...inside,
@@ -135,23 +138,44 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
         apply: async (tx, input) => {
           const card = await vault.readCard(tx.wired, input.entryID);
 
-          return tx.send(REFS.parse(card));
+          return tx.send({
+            ...REFS.parse(card),
+            ...(input.splitExpiry === undefined ? {} : { splitExpiry: input.splitExpiry }),
+          });
         },
         send: {
-          intent: REFS,
+          intent: CARD_REFS,
           retry: { kind: 'never' },
           waitMs: 10_000,
           attempt: async (intent, context) => {
             const card = vault.sealCard(intent);
+            const splitExpiry = intent.splitExpiry === true;
+
+            const expiryFields = splitExpiry
+              ? [
+                  { control: 'E4', secret: card.expiryMonth },
+                  { control: 'E5', secret: card.expiryYear },
+                ]
+              : [{ control: 'E2', secret: card.expiry }];
 
             const report = await fill({
               attempt: context,
               tab: 'vue_1',
               fields: [
                 { control: 'E1', secret: card.number },
-                { control: 'E2', secret: card.expiry },
+                ...expiryFields,
                 { control: 'E3', secret: card.code },
               ],
+              ...(splitExpiry
+                ? {
+                    cardFields: [
+                      { control: 'E1', part: 'number' },
+                      { control: 'E4', part: 'expiryMonth' },
+                      { control: 'E5', part: 'expiryYear' },
+                      { control: 'E3', part: 'securityCode' },
+                    ],
+                  }
+                : {}),
               submit: 'E9',
             });
 

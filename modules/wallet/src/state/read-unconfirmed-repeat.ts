@@ -17,7 +17,7 @@ export async function readUnconfirmedRepeat(
     .selectFrom('wallet_purchases')
     .selectAll()
     .where('status', '=', 'unconfirmed')
-    .where('shop', '=', payment.shop)
+    .where('shop', 'in', [payment.shop, `www.${payment.shop}`])
     .where('amount_micros', '=', payment.amountMicros)
     .where('currency', 'in', collectSameMarkCurrencies(payment.currency))
     .orderBy('seq', 'desc')

@@ -14,7 +14,7 @@ import type {
   SignInAccount,
   SignInHooks,
 } from '../sign-in/types.ts';
-import type { PasswordLimits, Sites } from '../types.ts';
+import type { ExpiryPart, PasswordLimits, Sites } from '../types.ts';
 import type { GrantSite, SignInTrouble } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
 
@@ -188,7 +188,7 @@ export interface SecretHandle {
 
   // What a fetch, a socket or a page takes in place of the secret. For a value with parts, a page
   // takes one part alone, by its name.
-  readonly seal: (ref: string, part?: string) => SealedSecret;
+  readonly seal: (ref: string, part?: string, expiryPart?: ExpiryPart) => SealedSecret;
 }
 
 // Which of a feature's secrets are sealed.

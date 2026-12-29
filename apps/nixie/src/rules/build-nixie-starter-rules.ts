@@ -313,6 +313,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
         'vault.edit',
         'vault.lock',
         'wallet.mark-not-charged',
+        'wallet.mark-paid',
         'rules.end-mandate',
         'rules.take-back-grant',
         'screens.switch',

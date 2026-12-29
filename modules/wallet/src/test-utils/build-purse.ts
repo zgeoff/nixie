@@ -49,6 +49,8 @@ export function buildPurse(held: HeldCards, onSeal: () => void) {
       return {
         number: kept.seal(ref, 'number'),
         expiry: kept.seal(ref, 'expiry'),
+        expiryMonth: kept.seal(ref, 'expiry', 'month'),
+        expiryYear: kept.seal(ref, 'expiry', 'year'),
         code: kept.seal(ref, 'code'),
       };
     },

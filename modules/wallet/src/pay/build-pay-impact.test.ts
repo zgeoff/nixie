@@ -94,8 +94,8 @@ test.each([
     title: 'that calls bare dollars Canadian',
     total: { amount: '8.00', currency: null },
     currency: 'CAD',
-    kind: 'asked',
-    effects: ['wallet.pay', 'wallet.unclear-total'],
+    kind: 'done',
+    effects: ['wallet.pay'],
   },
   {
     title: 'that calls bare dollars US ones',
@@ -198,6 +198,72 @@ test('it leaves a purchase to the rules once you mark the unconfirmed one as nev
   expect(ctx.ruled[0]?.effects).toStrictEqual(['wallet.pay']);
 });
 
+test('it leaves a purchase to the rules once you mark the unconfirmed one as paid', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', landing: { hasCardField: true } });
+
+  const purchaseID = await ctx.payUnconfirmed();
+
+  await ctx.assistant().actByName('wallet.mark-paid', { purchaseID });
+  await ctx.pay();
+
+  expect(ctx.ruled[0]?.effects).toStrictEqual(['wallet.pay']);
+});
+
+test.each([
+  {
+    shop: 'moss.example',
+    kind: 'done',
+    effects: ['wallet.pay'],
+    shops: ['moss.example', 'reef.example'],
+    fields: undefined,
+  },
+  {
+    shop: 'reef.example',
+    kind: 'asked',
+    effects: ['wallet.pay', 'wallet.repeat-unconfirmed'],
+    shops: ['reef.example'],
+    fields: [
+      { label: 'Shop', value: 'reef.example' },
+      { label: 'Checkout site', value: 'checkout.example' },
+    ],
+  },
+])('it ends as $kind for $shop after an unclear purchase at the same processor', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    origin: 'https://checkout.example',
+    landing: { origin: 'https://reef.example' },
+  });
+
+  await ctx.payUnconfirmed({ shop: 'https://WWW.reef.example/orders' });
+
+  const result = await ctx.pay({ shop: row.shop });
+  const wallet = await ctx.readWallet();
+  const [question] = await ctx.readQuestions();
+
+  expect({
+    kind: result.kind,
+    effects: ctx.ruled[0]?.effects,
+    shops: wallet.purchases.map((purchase) => purchase.shop),
+    destinations: ctx.places[0],
+    fields:
+      question?.description.kind === 'drawn'
+        ? question.description.value.fields.filter((field) =>
+            ['Shop', 'Checkout site'].includes(field.label),
+          )
+        : undefined,
+  }).toStrictEqual({
+    kind: row.kind,
+    effects: row.effects,
+    shops: [...row.shops],
+    destinations: [{ kind: 'host', id: 'checkout.example' }],
+    fields: row.fields === undefined ? undefined : [...row.fields],
+  });
+});
+
 test.each([
   { title: 'from another shop', page: { origin: 'https://fonts.example' }, value: '8.00' },
   { title: 'for another amount', page: {}, value: '9.00' },
@@ -242,4 +308,64 @@ test('it names the shop and each payment frame as the places that a payment reac
       { kind: 'payment-frame', id: frame },
     ],
   ]);
+});
+
+test('it includes the named fields and their form destination on the payment card', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('wallet.pay');
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    fields: [
+      buildCardField({ control: 'E1', role: null, postsTo: 'https://process.example' }),
+      buildCardField({ control: 'E2', role: 'card-expiry' }),
+      buildCardField({ control: 'E3', role: 'card-code' }),
+    ],
+  });
+
+  await ctx.pay({ card: { number: 'E1' } });
+
+  const [question] = await ctx.readQuestions();
+
+  expect(question?.description).toMatchObject({
+    value: {
+      fields: expect.toIncludeAllPartialMembers([
+        { label: 'Payment destination', value: 'https://process.example' },
+        { label: 'Card number field', value: 'E1' },
+        { label: 'Expiry field', value: 'E2' },
+        { label: 'Security code field', value: 'E3' },
+      ]),
+    },
+  });
+});
+
+test('it shows the Pay button’s destination in the approval and opens the card for that destination', async () => {
+  const ctx = await setupTest();
+
+  const receiver = 'https://receiver.example';
+
+  ctx.asks.add('wallet.pay');
+  ctx.checkouts.show({ viewID: 'vue_1', submitPostsTo: receiver });
+
+  await ctx.pay();
+
+  const [question] = await ctx.readQuestions();
+
+  await ctx.approve();
+
+  expect({
+    question: question?.description,
+    destinations: ctx.places[0],
+    charges: ctx.countCharges(),
+    frames: ctx.checkouts.landingAsks,
+  }).toMatchObject({
+    question: { value: { fields: expect.toIncludeAllPartialMembers([{ value: receiver }]) } },
+    destinations: [
+      { kind: 'host', id: 'shop.example' },
+      { kind: 'payment-frame', id: receiver },
+    ],
+    charges: 1,
+    frames: [[]],
+  });
 });

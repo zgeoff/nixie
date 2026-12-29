@@ -10539,7 +10539,6 @@ declare module '@heynixie/contract' {
           | 'not-repeating'
           | 'not-unconfirmed'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'total-changed'
           | 'total-mismatch'
           | 'unconfirmed-repeat'
@@ -10565,7 +10564,6 @@ declare module '@heynixie/contract' {
           | 'not-repeating'
           | 'not-unconfirmed'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'total-changed'
           | 'total-mismatch'
           | 'unconfirmed-repeat'
@@ -10575,7 +10573,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the payment cards in the vault with what you spent with each this month, the purchases that you made with them, and the ones that repeat and that you have not cancelled. Use it to see which card to pay with and what you bought. What a card spent is an estimate in dollars. unconfirmed means that nixie could not tell whether the money left. When next is not null, older purchases are left. To mark a repeating purchase as cancelled after you cancelled it on the shop's site, use wallet_cancel.
+    // Lists the payment cards in the vault with what you spent with each this month, the purchases that you made with them, and the ones that repeat and that you have not cancelled. Use it to see which card to pay with and what you bought. What a card spent is an estimate in dollars. For an unconfirmed purchase, check the page, a receipt or the shop’s order list. Use wallet_mark_paid if the payment went through or wallet_mark_not_charged if you confirm that it did not. When next is not null, older purchases are left. To mark a repeating purchase as cancelled after you cancelled it on the shop's site, use wallet_cancel.
     // effects: wallet.read
     readonly 'wallet.read': {
       readonly input: {

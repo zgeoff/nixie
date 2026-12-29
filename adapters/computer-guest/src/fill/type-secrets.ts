@@ -111,7 +111,7 @@ async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> 
   }
 
   const plan = planned.plan;
-  const refusal = pickPlanRefusal(plan, toOrigin(tab.page.url()));
+  const refusal = pickPlanRefusal(plan, ask, toOrigin(tab.page.url()));
 
   if (refusal !== null) {
     return refusal;
@@ -238,9 +238,13 @@ function toPlainText(text: string): string {
 
 const CARD_FIELD = /(?:^|\s)cc-/u;
 
-// The host checks where a sign-in can send a stored password before the guest opens it.
-function pickPlanRefusal(plan: FillPlan, topOrigin: string): FillStop {
-  const cards = plan.secrets.filter((one) => CARD_FIELD.test(one.facts.autocomplete));
+// The host checks where a form can send a stored secret before the guest opens it.
+function pickPlanRefusal(plan: FillPlan, ask: FillAsk, topOrigin: string): FillStop {
+  const cards = plan.secrets.filter(
+    (one) =>
+      ask.cardFields?.some((field) => field.control === one.control) === true ||
+      CARD_FIELD.test(one.facts.autocomplete),
+  );
 
   const origins = new Set([topOrigin, ...cards.map((one) => one.origin)]);
 
@@ -250,21 +254,7 @@ function pickPlanRefusal(plan: FillPlan, topOrigin: string): FillStop {
     return { kind: 'control', control: stray.control };
   }
 
-  if (cards.length === 0) {
-    return null;
-  }
-
-  const isFieldLeaving = [...plan.plain, ...plan.secrets].some(
-    (one) =>
-      one.facts.postsTo !== null &&
-      one.facts.postsTo !== topOrigin &&
-      !(one.facts.postsTo === one.origin && origins.has(one.origin)),
-  );
-
-  const submitsTo = plan.submit.facts.postsTo;
-  const isLeaving = isFieldLeaving || (submitsTo !== null && !origins.has(submitsTo));
-
-  return isLeaving ? { kind: 'submit', control: plan.submit.control } : null;
+  return null;
 }
 
 // 0 in the page, and 1 in a frame directly in it
@@ -278,7 +268,12 @@ interface PlannedValue {
   readonly guarded: GuardedControl;
   readonly value: string;
   readonly isSecret: boolean;
+  readonly isCard: boolean;
+  readonly isExpiryYear: boolean;
 }
+
+const CARD_PART = /(?:^|\s)cc-(?:number|exp|csc)/u;
+const EXPIRY_YEAR = /(?:^|\s)cc-exp-year(?:\s|$)/u;
 
 // Each control with what goes into it, or null when nixie opened no value for one of them.
 function pairValues(
@@ -290,12 +285,29 @@ function pairValues(
     guarded,
     value: ask.values[index]?.value ?? '',
     isSecret: false,
+    isCard: false,
+    isExpiryYear: false,
   }));
 
   const secrets = plan.secrets.flatMap((guarded) => {
     const own = opened.find((one) => one.control === guarded.control);
+    const cardField = ask.cardFields?.find((field) => field.control === guarded.control);
+    const autocomplete = guarded.facts.autocomplete;
 
-    return own === undefined ? [] : [{ guarded, value: own.value, isSecret: true }];
+    return own === undefined
+      ? []
+      : [
+          {
+            guarded,
+            value: own.value,
+            isSecret: true,
+            isCard: cardField !== undefined || CARD_PART.test(autocomplete),
+            isExpiryYear:
+              cardField === undefined
+                ? EXPIRY_YEAR.test(autocomplete)
+                : cardField.part === 'expiryYear',
+          },
+        ];
   });
 
   return secrets.length === plan.secrets.length ? [...plain, ...secrets] : null;
@@ -330,8 +342,6 @@ interface CheckedFill {
   readonly check: (withTexts: boolean) => Promise<FillStop>;
 }
 
-const CARD_PART = /(?:^|\s)cc-(?:number|exp|csc)/u;
-
 // Null once the submit was pressed.
 async function typeValues(tab: Tab, fill: CheckedFill, run: FillRun): Promise<FillStop> {
   const plan = fill.plan;
@@ -343,22 +353,20 @@ async function typeValues(tab: Tab, fill: CheckedFill, run: FillRun): Promise<Fi
       return change;
     }
 
-    const isCard = CARD_PART.test(typed.guarded.facts.autocomplete);
-
     if (typed.isSecret) {
       // from here the value may be on the page, even when the write fails
-      tab.holdsCard ||= isCard;
+      tab.holdsCard ||= typed.isCard;
 
       watchLeaving(tab, run);
 
-      run.progress.hasTypedCard ||= isCard;
+      run.progress.hasTypedCard ||= typed.isCard;
     }
 
     const hadFilled = run.progress.hasFilled;
 
     run.progress.hasFilled = true;
 
-    const isWritten = await writeSecret(typed.guarded, typed.value, typed.isSecret);
+    const isWritten = await writeSecret(typed.guarded, typed.value, typed);
 
     if (!isWritten) {
       run.progress.hasFilled = hadFilled;

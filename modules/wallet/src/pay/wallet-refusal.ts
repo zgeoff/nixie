@@ -8,7 +8,6 @@ const KINDS = [
   'not-repeating',
   'not-unconfirmed',
   'page-changed',
-  'posts-elsewhere',
   'total-changed',
   'total-mismatch',
   'unconfirmed-repeat',

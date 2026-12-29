@@ -1,6 +1,5 @@
 import { MICROS } from '../constants.ts';
 import type { CheckoutView } from '../types.ts';
-import { isTotalUnclear } from './is-total-unclear.ts';
 import { pickCardFields } from './pick-card-fields.ts';
 import type { PayFacts } from './read-pay-facts.ts';
 
@@ -9,8 +8,8 @@ import type { PayFacts } from './read-pay-facts.ts';
 export function buildPayImpact<View extends CheckoutView>(facts: PayFacts<View>) {
   const view = facts.view;
   const card = 'refusal' in facts.card ? null : facts.card;
-  const picked = view === null ? null : pickCardFields(view);
-  const frames = picked?.kind === 'picked' ? picked.fields.frames : [];
+  const submit = view?.controls.find((control) => control.control === facts.asked.submit);
+  const cardFields = view === null ? null : pickCardFields(view, facts.asked.card, submit?.postsTo);
   const charged = facts.charge?.chargedMicros ?? null;
 
   return {
@@ -22,7 +21,10 @@ export function buildPayImpact<View extends CheckoutView>(facts: PayFacts<View>)
         ? []
         : [
             { kind: 'host' as const, id: view.host },
-            ...frames.map((id) => ({ kind: 'payment-frame' as const, id })),
+            ...(cardFields?.destinations ?? []).map((id) => ({
+              kind: 'payment-frame' as const,
+              id,
+            })),
           ],
 
     // The page sends the payment, and nixie sends nothing of its own.
@@ -35,9 +37,7 @@ export function buildPayImpact<View extends CheckoutView>(facts: PayFacts<View>)
     effects: [
       'wallet.pay' as const,
       ...(facts.repeat === null ? [] : ['wallet.repeat-unconfirmed' as const]),
-      ...(charged === null || (view !== null && isTotalUnclear(view, facts.asked.amount.currency))
-        ? ['wallet.unclear-total' as const]
-        : []),
+      ...(charged === null || view?.total === null ? ['wallet.unclear-total' as const] : []),
       ...(card?.isLocked === true ? ['wallet.open-locked' as const] : []),
     ],
   };

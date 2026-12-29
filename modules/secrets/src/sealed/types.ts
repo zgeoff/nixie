@@ -9,7 +9,7 @@ import type {
 } from '../use/types.ts';
 
 // What a feature asks of a page in nixie's own browser, inside a send's attempt.
-export interface FillRequest extends Partial<Pick<OpenedFill, 'expect' | 'values'>> {
+export interface FillRequest extends Partial<Pick<OpenedFill, 'cardFields' | 'expect' | 'values'>> {
   // the context that the attempt got, which says whose tap and which shop
   readonly attempt: object;
   readonly tab: string;

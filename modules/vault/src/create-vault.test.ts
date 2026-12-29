@@ -1,8 +1,10 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { PutResult, PutSecret, PutTx } from '@heynixie/secrets';
+import { buildFoundPage } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
 import type { Vault } from './create-vault.ts';
 import { createTestLockClient } from './lock/cipher/test-utils/create-test-lock-client.ts';
+import { startEntryHost } from './test-utils/start-entry-host.ts';
 import { startGateHost } from './test-utils/start-gate-host.ts';
 import { startLockHost } from './test-utils/start-lock-host.ts';
 
@@ -13,6 +15,62 @@ async function setupTest() {
 
   return { ...host, client };
 }
+
+test('it fills separate expiry fields from a locked card using its existing parts', async () => {
+  const browserCalls: unknown[] = [];
+
+  const host = await startEntryHost({
+    fillPage: async (fill) => {
+      const opening = await fill.open(buildFoundPage('https://garden.test', ...fill.fields));
+
+      browserCalls.push({ cardFields: fill.cardFields, opening });
+
+      return { kind: 'filled', hasFilled: true, page: { text: 'Thanks' } };
+    },
+  });
+
+  const added = await host.you.act('vault.add', {
+    kind: 'card',
+    label: 'Garden shop fixture',
+    number: '0000000000000039',
+    expiry: '06/2038',
+    code: '518',
+  });
+
+  invariant(added.kind === 'done', 'the test card was saved');
+
+  const entryID = added.value.entryID;
+
+  const client = await host.lockEntry(entryID);
+
+  const paid = await host.actWithTap(client, 'fern', 'safe.pay', {
+    entryID,
+    shop: 'garden.test',
+    splitExpiry: true,
+  });
+
+  expect(paid.result).toMatchObject({ kind: 'done', value: { line: 'filled' } });
+
+  expect(browserCalls).toStrictEqual([
+    {
+      cardFields: [
+        { control: 'E1', part: 'number' },
+        { control: 'E4', part: 'expiryMonth' },
+        { control: 'E5', part: 'expiryYear' },
+        { control: 'E3', part: 'securityCode' },
+      ],
+      opening: {
+        kind: 'opened',
+        values: [
+          { control: 'E1', value: '0000000000000039' },
+          { control: 'E4', value: '06' },
+          { control: 'E5', value: '38' },
+          { control: 'E3', value: '518' },
+        ],
+      },
+    },
+  ]);
+});
 
 test('it opens a locked secret with the recovery code after every passkey ended', async () => {
   const ctx = await setupTest();

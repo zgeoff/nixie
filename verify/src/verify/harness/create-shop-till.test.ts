@@ -48,6 +48,31 @@ test('it leads to a receipt that repeats the card', async () => {
   ]);
 });
 
+test('it shows a bare dollar total and takes the payment when the expiry lists submit both parts', async () => {
+  const ctx = setupTest();
+
+  const checkout = await ctx.readText('https://tide-shop.example/checkout?way=split-expiry');
+
+  const answered = await ctx.till.answer(
+    new Request('https://tide-shop.example/pay', {
+      method: 'POST',
+      body: new URLSearchParams({
+        way: 'split-expiry',
+        number: '4000 0000 0000 0002',
+        month: '04',
+        year: '2031',
+      }),
+    }),
+  );
+
+  expect([checkout, answered?.headers.get('location')]).toStrictEqual([
+    expect.toIncludeMultiple(['Total: $8.00', 'select name="month"', 'select name="year"']),
+    '/receipt',
+  ]);
+
+  expect(checkout).not.toInclude('autocomplete=');
+});
+
 test("it shows the bank's check in a frame of the bank's own site", async () => {
   const ctx = setupTest();
 

@@ -18,6 +18,7 @@ interface StandInPage {
 
   // the text that a control shows, for what a fill expects to read
   readonly shows?: Readonly<Record<string, string>>;
+  readonly submitPostsTo?: string;
 
   // what the page tries to request once its controls are filled, with {E4} for a value
   readonly requests?: readonly { readonly url: string; readonly text: string }[];
@@ -124,6 +125,9 @@ export function createStandInBrowser(): StandInBrowser {
 
       const opening = await fill.open({
         origin: live.page.origin,
+        ...(live.page.submitPostsTo === undefined
+          ? {}
+          : { submitPostsTo: live.page.submitPostsTo }),
         controls: found,
         left: live.left.promise,
         secretGone: live.secretGone.promise,

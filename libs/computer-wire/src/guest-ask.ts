@@ -14,6 +14,12 @@ const withPicture = z.boolean();
 const words = z.strictObject({ kind: z.literal('text'), text: z.string() });
 const keyPress = z.strictObject({ kind: z.literal('keys'), keys: z.string() });
 const typedValue = z.strictObject({ control: z.string(), value: z.string() });
+
+const cardField = z.strictObject({
+  control: z.string(),
+  part: z.enum(['number', 'expiry', 'expiryMonth', 'expiryYear', 'securityCode']),
+});
+
 const expectedText = z.strictObject({ control: z.string(), text: z.string() });
 const uploadFile = z.strictObject({ name: z.string(), mediaType: z.string(), base64: z.string() });
 const names = z.array(z.string());
@@ -116,6 +122,7 @@ export const guestAsk = z.discriminatedUnion('kind', [
     ...onPage,
     values: z.array(typedValue),
     fields: names,
+    cardFields: z.array(cardField).exactOptional(),
     expect: z.array(expectedText),
     submit: z.string(),
   }),

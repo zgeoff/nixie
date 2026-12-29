@@ -90,6 +90,7 @@ export async function runPageFill(
         tab: fill.tab,
         values: fill.values,
         fields: fill.fields.map((field) => field.control),
+        ...(fill.cardFields === undefined ? {} : { cardFields: fill.cardFields }),
         expect: fill.expect,
         submit: fill.submit,
         signal,
@@ -159,7 +160,7 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
       throw new SecretRefusedError('this secret is never typed into a page');
     }
 
-    const part = pickFieldPart(placement, field.held.part);
+    const part = pickFieldPart(placement, field.held.part, field.held.expiryPart);
 
     const place = pickFillPlace(
       { control: field.control, sites: use.sites },

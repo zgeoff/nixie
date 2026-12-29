@@ -38,6 +38,6 @@ export function buildPayOutput(
     : {
         status: 'unconfirmed',
         ...shown,
-        reason: `${sent.reason}. The Wallet page shows the purchase as unconfirmed. Ask ${ownerName} to look at the bank's app. Another payment of the same amount to this shop asks ${ownerName} first, until they mark this one as never charged.`,
+        reason: `${sent.reason}. The Wallet page shows the purchase as unconfirmed. Check the page, a receipt or the shop’s order list. Use wallet_mark_paid if it went through or wallet_mark_not_charged if you confirm that it did not. If you still cannot tell, ask ${ownerName} to look at the bank's app. Another payment of the same amount to this shop asks ${ownerName} first while this one is unconfirmed.`,
       };
 }

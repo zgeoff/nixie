@@ -1,6 +1,7 @@
 import type { Frame } from 'playwright-core';
 import { z } from 'zod';
 import { CONTROL_ATTRIBUTE } from '../browser/constants.ts';
+import { IS_CARD_FIELD_SCRIPT } from '../browser/is-card-field-script.ts';
 import { readWithin } from '../screen/read-within.ts';
 import type { FrameFields } from './pick-field-roles.ts';
 import { toOrigin } from './to-origin.ts';
@@ -14,6 +15,7 @@ export function readFrameFields(frames: readonly Frame[]): Promise<readonly Fram
 // The script that runs inside a frame and lists its fields. It reads each one's marks and never its
 // value, so what it returns holds no secret. The browser has no DOM types here, so it is a string.
 const FIELDS_SCRIPT = `(() => {
+  const isCardField = ${IS_CARD_FIELD_SCRIPT};
   const originOf = (url) => {
     try { return new URL(url, document.baseURI).origin; } catch { return 'null'; }
   };
@@ -37,6 +39,7 @@ const FIELDS_SCRIPT = `(() => {
       name: text(el.getAttribute('name')),
       id: text(el.getAttribute('id')),
       autocomplete: text(el.getAttribute('autocomplete')),
+      isCardField: isCardField(el),
       label: labelOf(el),
       postsTo: form ? originOf(form.getAttribute('action') || location.href) : null,
       form: form ? forms.indexOf(form) : -1,
@@ -55,6 +58,7 @@ const rawFieldSchema = z.object({
   name: z.string().nullable(),
   id: z.string().nullable(),
   autocomplete: z.string().nullable(),
+  isCardField: z.boolean(),
   label: z.string().nullable(),
   postsTo: z.string().nullable(),
   form: z.number(),

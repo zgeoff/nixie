@@ -323,6 +323,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'computer.take-back': {},
     'wallet.cancel': { purchaseID: 'pur_2k7m' },
     'wallet.mark-not-charged': { purchaseID: 'pur_2k7m' },
+    'wallet.mark-paid': { purchaseID: 'pur_2k7m' },
     'vault.edit': { entryID: 'entry-1' },
     'vault.lock': { entryID: 'entry-1' },
     'images.draw': { prompt: 'A heron in a pond' },

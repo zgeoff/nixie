@@ -20,7 +20,6 @@ export interface LandingOptions {
 }
 
 const QUIET_LIMIT_MS = 3000;
-const CARD_PART = /(?:^|\s)cc-(?:number|exp|csc)/iu;
 
 // Where a tab stands after a fill, once a bank's check over the page has ended or the time is up.
 export async function readLanding(
@@ -79,7 +78,7 @@ export async function readLanding(
     hasPasswordField: shown.some(
       (one) => one.origin === origin && one.field.type?.toLowerCase() === 'password',
     ),
-    hasCardField: shown.some((one) => CARD_PART.test(one.field.autocomplete ?? '')),
+    hasCardField: shown.some((one) => one.field.isCardField === true),
     bankCheck,
     ...(receipt !== null && receipt === after ? { text: receipt } : {}),
   };

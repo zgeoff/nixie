@@ -58,7 +58,14 @@ export const PURCHASES_PROJECTION: Projection<WalletTables> = {
         .where('purchase_id', '=', purchaseID)
         .where('cancelled_at_ms', 'is', null)
         .execute();
-    } else {
+    } else if (event.kind === PURCHASE_KINDS.paid) {
+      await db
+        .updateTable('wallet_purchases')
+        .set({ status: 'paid' })
+        .where('purchase_id', '=', purchaseID)
+        .where('status', '=', 'unconfirmed')
+        .execute();
+    } else if (event.kind === PURCHASE_KINDS.notCharged) {
       await db
         .updateTable('wallet_purchases')
         .set({ status: 'not-charged' })

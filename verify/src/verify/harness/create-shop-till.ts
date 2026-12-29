@@ -49,6 +49,12 @@ export function createShopTill() {
 
       const way = form.get('way');
 
+      if (way === 'split-expiry' && (form.get('month') !== '04' || form.get('year') !== '2031')) {
+        return buildShopPage(
+          renderCheckout({ way, currency: 'CAD', problem: 'Enter the card expiry again.' }),
+        );
+      }
+
       if (way === 'declined') {
         return buildShopPage(
           renderCheckout({ way, currency: 'EUR', problem: 'Your card was declined.' }),
@@ -84,7 +90,21 @@ const CHANGING_TOTAL = `<p id="total">Total: 8.00 EUR</p>
 const TOTALS: ReadonlyMap<string, string> = new Map([
   ['no-total', '<p>You pay what the harbour office told you.</p>'],
   ['changing', CHANGING_TOTAL],
+  ['split-expiry', '<p>Total: $8.00</p>'],
 ]);
+
+const MARKED_FIELDS = `<p><label>Card number <input name="number" autocomplete="cc-number"></label></p>
+  <p><label>Expiry <input name="expiry" autocomplete="cc-exp"></label></p>
+  <p><label>Security code <input name="code" autocomplete="cc-csc"></label></p>`;
+
+const SPLIT_FIELDS = `<p><label>Card number <input name="number" required></label></p>
+  <p><label>Expiry month <select name="month" required>
+      <option value="">Pick a month</option><option value="04">April</option>
+  </select></label></p>
+  <p><label>Expiry year <select name="year" required>
+      <option value="">Pick a year</option><option value="2031">2031</option>
+  </select></label></p>
+  <p><label>Security code <input name="code" required></label></p>`;
 
 function renderCheckout(checkout: Checkout): string {
   const way = checkout.way;
@@ -96,9 +116,7 @@ ${checkout.problem === null ? '' : `<p>${checkout.problem}</p>`}
 ${TOTALS.get(way) ?? total}
 <form action="/pay" method="post">
   <input type="hidden" name="way" value="${Bun.escapeHTML(way)}">
-  <p><label>Card number <input name="number" autocomplete="cc-number"></label></p>
-  <p><label>Expiry <input name="expiry" autocomplete="cc-exp"></label></p>
-  <p><label>Security code <input name="code" autocomplete="cc-csc"></label></p>
+  ${way === 'split-expiry' ? SPLIT_FIELDS : MARKED_FIELDS}
   <button>Pay now</button>
 </form>`;
 }
