@@ -1,8 +1,6 @@
 export { settingsFor, type SettingsFactory } from './settings-for.ts';
 
 export type {
-  AuditLine,
-  ChangeOptions,
   PatchIssue,
   Settings,
   SettingsChange,

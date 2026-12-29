@@ -26,14 +26,12 @@ async function setupTest() {
 
   const changeSettings = kit.operation({
     description: 'Changes the orchard settings.',
-    input: z.object({ patch: z.unknown(), base: z.number().int().optional() }),
+    input: z.object({ patch: z.unknown() }),
     output: z.object({ kind: z.string() }),
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Change the orchard settings.', fields: [] }),
     apply: async (tx, input) => {
-      const options = input.base === undefined ? {} : { base: input.base };
-
-      const changed = await settings.change(tx, input.patch, options);
+      const changed = await settings.change(tx, input.patch);
 
       return done({ kind: changed.kind });
     },
@@ -48,15 +46,18 @@ async function setupTest() {
 
   return {
     ...testHost,
-    change: (patch: unknown, base?: number) => {
-      const options = base === undefined ? {} : { base };
-
-      return testHost.write(orchard, (tx) => settings.change(tx, patch, options));
-    },
+    change: (patch: unknown) => testHost.write(orchard, (tx) => settings.change(tx, patch)),
     changeAsOwner: (patch: unknown) =>
       testHost.capability().actByName('orchard.change-settings', { patch }),
     read: () => testHost.read(orchard, (tx) => settings.read(tx)),
-    audit: () => testHost.read(orchard, (tx) => settings.audit(tx)),
+    readAudit: () =>
+      testHost.read(orchard, (tx) =>
+        tx.db
+          .selectFrom('orchard_settings_audit')
+          .select(['version', 'at_ms', 'actor_id', 'keys_json'])
+          .orderBy('version')
+          .execute(),
+      ),
     readAfterRestart: async () => {
       const next = await testHost.restart();
 
@@ -102,20 +103,6 @@ test('it reads a changed value back over its default', async () => {
   });
 });
 
-test('it refuses a change made from an older version, and writes nothing', async () => {
-  const ctx = await setupTest();
-
-  await ctx.change({ zone: 'Asia/Tokyo' });
-
-  const stale = await ctx.change({ zone: 'Europe/Oslo' }, 0);
-  const read = await ctx.read();
-
-  expect({ stale, read }).toStrictEqual({
-    stale: { kind: 'stale', current: 1 },
-    read: { values: { zone: 'Asia/Tokyo', wakeAfterMs: null }, version: 1, issues: [] },
-  });
-});
-
 test.each([
   ['a key the schema leaves out', { bedCount: 4 }, []],
   ['a value of the wrong type', { wakeAfterMs: 'soon' }, ['wakeAfterMs']],
@@ -123,7 +110,7 @@ test.each([
 ])('it returns invalid for %s, and writes no audit line', async (_name, patch, path) => {
   const ctx = await setupTest();
   const changed = await ctx.change(patch);
-  const audit = await ctx.audit();
+  const audit = await ctx.readAudit();
 
   expect({ changed, audit }).toStrictEqual({
     changed: { kind: 'invalid', issues: [{ path, message: expect.any(String) }] },
@@ -134,7 +121,7 @@ test.each([
 test('it writes no audit line for a change that changes nothing', async () => {
   const ctx = await setupTest();
   const changed = await ctx.change({ zone: 'UTC' });
-  const audit = await ctx.audit();
+  const audit = await ctx.readAudit();
 
   expect({ changed, audit }).toStrictEqual({
     changed: { kind: 'unchanged', values: { zone: 'UTC', wakeAfterMs: null }, version: 0 },
@@ -151,11 +138,11 @@ test('it leaves one audit line per change, with the actor, the time and the keys
 
   await ctx.changeAsOwner({ zone: 'Europe/Oslo', wakeAfterMs: 60_000 });
 
-  const audit = await ctx.audit();
+  const audit = await ctx.readAudit();
 
   expect(audit).toStrictEqual([
-    { version: 1, atMs: 1000, actorID: 'owner', keys: ['zone'] },
-    { version: 2, atMs: 6000, actorID: 'owner', keys: ['wakeAfterMs', 'zone'] },
+    { version: 1, at_ms: 1000, actor_id: 'owner', keys_json: '["zone"]' },
+    { version: 2, at_ms: 6000, actor_id: 'owner', keys_json: '["wakeAfterMs","zone"]' },
   ]);
 });
 

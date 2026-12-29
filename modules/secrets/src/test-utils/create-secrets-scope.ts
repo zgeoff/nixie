@@ -122,7 +122,6 @@ export async function createSecretsScope<
     replace: (ref: SecretRef, value: string, base: number) =>
       store.withWriteTransaction((tx) => secrets.replace(toWriteTx(tx), ref, value, { base })),
     list: () => store.withReadTransaction((tx) => secrets.list(toReadTx(tx))),
-    audit: (ref: SecretRef) => store.withReadTransaction((tx) => secrets.audit(toReadTx(tx), ref)),
     readSecret: (ref: SecretRef) =>
       secrets
         .source(ref, (work) => store.withReadTransaction((tx) => work(toReadTx(tx))))

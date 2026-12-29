@@ -1,8 +1,10 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { toExactOptional } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { hasUrgentBrought } from '../decide/has-urgent-brought.ts';
+import { markItems } from '../decide/mark-items.ts';
 import { pickHoldUntilMs } from '../decide/pick-hold-until-ms.ts';
 import { pickQuietHeld } from '../decide/pick-quiet-held.ts';
 import { readHoldFacts } from '../decide/read-hold-facts.ts';
@@ -16,6 +18,7 @@ import { readRegistration } from '../state/read-registration.ts';
 import { readToldCount } from '../state/read-told-count.ts';
 import type {
   BrowserRow,
+  CoveredItem,
   NoticeRow,
   NotificationsOptions,
   NotificationsScope,
@@ -39,6 +42,7 @@ export type NextPush =
 
       // The count that it tells, or null for a message or a ring.
       readonly toldCount: number | null;
+      readonly covers?: readonly CoveredItem[];
 
       // How often the browser had registered, to tell a late answer.
       readonly registrations: number;
@@ -56,6 +60,7 @@ type Said =
       readonly kind: 'said';
       readonly payload: PushPayload;
       readonly toldCount: number | null;
+      readonly covers?: readonly CoveredItem[];
       readonly timeToLiveSeconds: number;
     }
   | { readonly kind: 'nothing' | 'held' }
@@ -105,6 +110,7 @@ export async function readNextPush(
         },
         keyRef: keys.key_ref,
         toldCount: said.toldCount,
+        ...toExactOptional({ covers: said.covers }),
         registrations: browser.registrations,
       }
     : said;
@@ -181,17 +187,24 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
   // Counted without this notice, which another browser may have got already.
   const toldBefore = await readToldCount(tx, parts.notice.seq);
 
-  const isCountTold = toldBefore > 0;
+  const prior = isLoud ? undefined : await readEarlierCoverage(tx, parts);
+  const isCountTold = toldBefore > 0 || (prior !== undefined && prior.length > 0);
 
   if (count === 0 && (isLoud || (!isCountTold && (parts.notice.told_count ?? 0) === 0))) {
     return { kind: 'nothing' };
   }
 
+  if (prior?.length === count && markItems(items, prior).every((item) => !item.isNew)) {
+    return { kind: 'nothing' };
+  }
+
   const hold = await readHoldFacts(tx, parts.options);
+
+  const covers = parseCovers(parts.notice.covers).planned;
 
   const holdUntilMs = pickHoldUntilMs(hold, {
     level: parts.notice.level,
-    isUrgent: hasUrgentBrought(items, parseCovers(parts.notice.covers)),
+    isUrgent: hasUrgentBrought(items, covers),
     isCountTold,
   });
 
@@ -207,6 +220,7 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
       origin: parts.origin,
     }),
     toldCount: count,
+    ...toExactOptional({ covers: isLoud ? pickToldCovers(items, covers) : undefined }),
     timeToLiveSeconds: KEPT_FOR_SECONDS,
   };
 }
@@ -222,6 +236,37 @@ async function readItems(
   } catch {
     return null;
   }
+}
+
+async function readEarlierCoverage(
+  tx: ReadTx<NotificationsScope>,
+  parts: CountParts,
+): Promise<readonly CoveredItem[] | undefined> {
+  const prior = await tx.db
+    .selectFrom('notifications_pushes as push')
+    .innerJoin('notifications_notices as notice', 'notice.notice_id', 'push.notice_id')
+    .select('notice.covers')
+    .where('push.browser_id', '=', parts.browser.browser_id)
+    .where('push.notice_seq', '<', parts.notice.seq)
+    .where('push.state', 'in', ['sent', 'failed'])
+    .where('notice.kind', '=', 'count')
+    .orderBy('push.notice_seq', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+  return prior === undefined
+    ? undefined
+    : parseCovers(prior.covers).delivered[parts.browser.browser_id];
+}
+
+function pickToldCovers(
+  items: readonly WaitingItem[],
+  covers: readonly CoveredItem[],
+): readonly CoveredItem[] | undefined {
+  const silent = items.filter((item) => item.level === 'silent');
+  const addedSilent = markItems(silent, covers).some((item) => item.isNew);
+
+  return addedSilent ? markItems(items, covers) : undefined;
 }
 
 // A phone that is off for the night still gets it.

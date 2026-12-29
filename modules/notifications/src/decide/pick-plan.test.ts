@@ -82,8 +82,18 @@ test.each([
 test.each([
   { title: 'a covered item brings nothing new', facts: { covered: [COVERED_BED] } },
   {
-    title: 'a silent item leaves the count as it was told',
-    facts: { items: [PATH], toldCount: 1 },
+    title: 'a covered silent item leaves the notice as it was told',
+    facts: { items: [PATH], covered: [COVERED_PATH], toldCount: 1 },
+  },
+  {
+    title: 'a same-count silent replacement would carry an alert still on its way',
+    facts: {
+      items: [PATH],
+      covered: [{ ...COVERED_BED, isNew: true }],
+      unheard: [{ ...COVERED_BED, isNew: true }],
+      isAlertPending: true,
+      toldCount: 1,
+    },
   },
   {
     title: 'an item went away and no count was told',
@@ -189,6 +199,22 @@ test('it alerts again for what no browser has got yet, once something else chang
       isUrgent: false,
       count: 1,
       covers: [{ ...COVERED_BED, isNew: true }],
+    },
+  });
+});
+
+test('it silently replaces a waiting item when the count stays the same', () => {
+  const plan = pickPlan(
+    buildPlanFacts({ items: [PATH], covered: [COVERED_BED], toldCount: 1, quietEndMs: 900_000 }),
+  );
+
+  expect(plan).toStrictEqual({
+    kind: 'notify',
+    notice: {
+      level: 'silent',
+      isUrgent: false,
+      count: 1,
+      covers: [{ ...COVERED_PATH, isNew: true }],
     },
   });
 });

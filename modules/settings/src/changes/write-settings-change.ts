@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { toTableReader } from '../tables/to-table-reader.ts';
 import type {
   AuditRow,
-  ChangeOptions,
   PatchIssue,
   SettingsChange,
   SettingsScope,
@@ -29,7 +28,6 @@ export async function writeSettingsChange<
   tx: SettingsWriteTx<SettingsScope<Owner, Type, Tables>>,
   context: SettingsContext<Owner, Type, Schema>,
   patch: unknown,
-  options: ChangeOptions,
 ): Promise<SettingsChange<z.output<Schema>>> {
   const parsed = context.patchSchema.safeParse(patch);
 
@@ -46,11 +44,9 @@ export async function writeSettingsChange<
       issueKeys: current.issues.map((issue) => issue.key),
     },
     collectNamedValues(patch, parsed.data),
-    options.base,
   );
 
   return match(step)
-    .with({ kind: 'stale' }, (stale) => stale)
     .with({ kind: 'unchanged' }, () => ({
       kind: 'unchanged' as const,
       values: current.values,

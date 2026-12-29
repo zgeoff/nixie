@@ -9,7 +9,6 @@ import { KIND_SUFFIXES } from './constants.ts';
 import { buildVersionsProjection } from './projection/build-versions-projection.ts';
 import { buildTableNames } from './schema/build-table-names.ts';
 import { buildVersionsSchema } from './schema/build-versions-schema.ts';
-import { readChangeRows } from './tables/read-change-rows.ts';
 import { readVersionRows } from './tables/read-version-rows.ts';
 import { toVersionsReader } from './tx/to-versions-reader.ts';
 import { toVersionsWriter } from './tx/to-versions-writer.ts';
@@ -130,19 +129,6 @@ function buildVersionedType<
         atMs: row.at_ms,
         actorID: row.actor_id,
         isForgotten: row.is_erased === 1,
-      }));
-    },
-    changes: async (tx, item) => {
-      const rows = await readChangeRows(tx.db, names, item.id);
-
-      return rows.map((row) => ({
-        changeID: row.change_id,
-        kind: row.kind,
-        version: row.version,
-        flag: row.flag === null ? null : { name: row.flag, on: row.is_on === 1 },
-        undoes: row.undoes,
-        atMs: row.at_ms,
-        actorID: row.actor_id,
       }));
     },
   };

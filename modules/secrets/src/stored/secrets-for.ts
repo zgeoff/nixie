@@ -220,21 +220,6 @@ export function secretsFor<Tables extends TableShape<Tables>>(): SecretsFactory<
           };
         });
       },
-      audit: async (tx, ref) => {
-        const rows = await toTableReader<SecretAuditRow>(tx.db)
-          .selectFrom(names.audit)
-          .selectAll()
-          .where('ref', '=', ref)
-          .orderBy('version')
-          .execute();
-
-        return rows.map((row) => ({
-          version: row.version,
-          change: row.change,
-          atMs: row.at_ms,
-          actorID: row.actor_id,
-        }));
-      },
       readKeptVersion: async (tx, ref) => {
         const row = await toTableReader<SecretRow>(tx.db)
           .selectFrom(names.current)

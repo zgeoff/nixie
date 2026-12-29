@@ -14,11 +14,6 @@ export async function readItemHeads<Body>(
   const rows = await readItemRows(reader.db, context.names, {
     state: filter.state ?? 'active',
     flag: filter.flag ?? null,
-    limit: filter.limit ?? null,
-    after:
-      filter.after === undefined
-        ? null
-        : { changedAtMs: filter.after.changedAtMs, itemID: filter.after.item.id },
   });
 
   const itemIDs = rows.map((row) => row.item_id);

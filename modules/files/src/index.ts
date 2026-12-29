@@ -1,4 +1,3 @@
-export { collectFileFields, type FileField } from './fields/collect-file-fields.ts';
 export { fitPicture } from './pictures/fit-picture.ts';
 export type { FittedPicture, PictureFit, PictureRegion } from './pictures/types.ts';
 export { FILE_SUBJECT_TYPE } from './constants.ts';

@@ -10,6 +10,7 @@ export interface PlanFacts extends HoldFacts, NoticeState {
 
   // The last count that a browser got, or 0 when none got one.
   readonly toldCount: number;
+  readonly delivered: readonly (readonly CoveredItem[])[];
 
   // When a round first found something due, or null when none has since the last notice.
   readonly firstDueAtMs: number | null;
@@ -63,7 +64,7 @@ export function pickPlan(facts: PlanFacts): Plan {
   const heldUntilMs = pickHoldUntilMs(facts, {
     level,
     isUrgent,
-    isCountTold: facts.toldCount > 0,
+    isCountTold: facts.toldCount > 0 || facts.delivered.some((covers) => covers.length > 0),
   });
 
   if (heldUntilMs !== null) {
@@ -96,24 +97,24 @@ function pickNew(
   return items.filter((_, index) => marked[index]?.isNew === true);
 }
 
-// Whether a silent notice has something to say. With nothing new, one only replaces a count that you
-// were told, and only once something went since the last notice, so a push that a push service refuses
-// is never repeated.
+// A new item can change the text at the same count. Keep an alert already on its way from being
+// carried into a notice due only to that text change.
 function isSilentDue(facts: PlanFacts): boolean {
+  const hasNew = pickNew(facts.items, facts.covered).length > 0;
+  const waiting = markItems(facts.items, []);
+
+  if (facts.delivered.some((covers) => pickOthers(covers, waiting).length > 0)) {
+    return true;
+  }
+
   if (facts.items.length === facts.toldCount) {
-    return false;
+    return hasNew && !facts.isAlertPending;
   }
 
   return (
-    pickNew(facts.items, facts.covered).length > 0 ||
-    (facts.toldCount > 0 && (facts.isMissed || hasItemGone(facts)))
+    hasNew ||
+    (facts.toldCount > 0 && (facts.isMissed || pickOthers(facts.covered, waiting).length > 0))
   );
-}
-
-function hasItemGone(facts: PlanFacts): boolean {
-  const waiting = markItems(facts.items, []);
-
-  return pickOthers(facts.covered, waiting).length > 0;
 }
 
 function pickOthers(

@@ -47,6 +47,7 @@ const storedPushed = z.object({
 
   // The count that the browser got, or null when it got none.
   toldCount: z.int().nonnegative().nullable(),
+  covers: z.array(storedCover).optional(),
 });
 
 export const NOTIFICATION_KINDS = [
@@ -123,6 +124,11 @@ export function parseNotificationEvent(kind: string, clear: JsonObject): Notific
     });
 }
 
-export function parseCovers(text: string): readonly z.infer<typeof storedCover>[] {
-  return z.array(storedCover).parse(JSON.parse(text));
+const noticeCovers = z.object({
+  planned: z.array(storedCover),
+  delivered: z.record(z.string(), z.array(storedCover)),
+});
+
+export function parseCovers(text: string): z.infer<typeof noticeCovers> {
+  return noticeCovers.parse(JSON.parse(text));
 }

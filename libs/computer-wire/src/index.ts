@@ -13,9 +13,9 @@ export { isAddressBarChord } from './chord/is-address-bar-chord.ts';
 export { parseChord, type Chord } from './chord/parse-chord.ts';
 export { encodeMessage } from './frame/encode-message.ts';
 export { encodeScreenBytes } from './frame/encode-screen-bytes.ts';
-export { fieldRole, type FieldRole } from './page/field-role.ts';
+export type { FieldRole } from './page/field-role.ts';
 export { fromGuestMessage, type FromGuest, type GuestQuestion } from './from-guest-message.ts';
-export { front, type Front } from './page/front.ts';
+export type { Front } from './page/front.ts';
 export type { GuestAsk } from './guest-ask.ts';
 
 export type {

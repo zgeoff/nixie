@@ -86,21 +86,7 @@ export type SettingsChange<Values> =
       readonly changed: readonly string[];
     }
   | { readonly kind: 'unchanged'; readonly values: Values; readonly version: number }
-  | { readonly kind: 'stale'; readonly current: number }
   | { readonly kind: 'invalid'; readonly issues: readonly PatchIssue[] };
-
-// base is the version the change was made from; without it the change applies to any version.
-export interface ChangeOptions {
-  readonly base?: number;
-}
-
-// One line per change: who changed which keys and when. It never holds a value.
-export interface AuditLine {
-  readonly version: number;
-  readonly atMs: number;
-  readonly actorID: string;
-  readonly keys: readonly string[];
-}
 
 export interface Settings<
   Owner extends string,
@@ -117,9 +103,5 @@ export interface Settings<
   readonly change: (
     tx: SettingsWriteTx<SettingsScope<Owner, Type, Tables>>,
     patch: unknown,
-    options?: ChangeOptions,
   ) => Promise<SettingsChange<Values>>;
-  readonly audit: (
-    tx: SettingsReadTx<SettingsScope<Owner, Type, Tables>>,
-  ) => Promise<readonly AuditLine[]>;
 }

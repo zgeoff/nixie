@@ -11,7 +11,9 @@ import { buildOwner } from '@heynixie/storage';
 import type { ReadTransaction, WriteTransaction } from '@heynixie/storage';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import invariant from 'tiny-invariant';
+import { toTableReader } from '../tables/to-table-reader.ts';
 import type {
+  AuditRow,
   Settings,
   SettingsReadTx,
   SettingsScope,
@@ -75,7 +77,14 @@ export async function createSettingsScope<
     change: (patch: unknown) =>
       store.withWriteTransaction((tx) => settings.change(toWriteTx(tx), patch)),
     read: () => store.withReadTransaction((tx) => settings.read(toReadTx(tx))),
-    audit: () => store.withReadTransaction((tx) => settings.audit(toReadTx(tx))),
+    readAudit: () =>
+      store.withReadTransaction((tx) =>
+        toTableReader<AuditRow>(featureOwner.toTables(tx))
+          .selectFrom(`${settings.subjectType.replace('.', '_')}_audit`)
+          .selectAll()
+          .orderBy('version')
+          .execute(),
+      ),
     readEventIDs: () =>
       store.withReadTransaction(async (tx) => {
         const events = await log.read(tx, { limit: 100 });

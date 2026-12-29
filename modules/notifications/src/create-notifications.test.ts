@@ -438,6 +438,25 @@ test('it silently replaces the notice when an item goes, and says so when none i
   ]);
 });
 
+test('it silently sends the replacement text once when the number of waiting items stays the same', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'moss', level: 'silent', text: 'Water the moss' });
+  await ctx.pass(30);
+  await ctx.removeBed('moss');
+  await ctx.addBed({ id: 'fern', level: 'silent', text: 'Move the fern' });
+  await ctx.pass(30);
+  await ctx.skip(2 * HOUR_MS);
+
+  expect(ctx.listReceived(phone)).toStrictEqual([
+    { text: 'Water the moss', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+    { text: 'Move the fern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false },
+  ]);
+});
+
 test('it tells every browser that nothing waits once any got a notice, and none before', async () => {
   const ctx = await setupTest();
 
@@ -1050,6 +1069,216 @@ test('it still alerts for a card whose alert waits for a busy push service when 
   expect(ctx.listReceived(phone).slice(busy)).toStrictEqual([
     { text: 'beans', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
   ]);
+});
+
+test('it clears a late waiting line after a busy push service accepts the alert retry', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser(OTHER_PUSH_ORIGIN);
+
+  await ctx.turnOn('phone', phone);
+  await ctx.turnOn('desk', desk);
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  ctx.answers.set(
+    OTHER_PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '65' } }),
+  );
+
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.clear();
+
+  ctx.world.beds.push({
+    subject: { type: 'garden.bed', id: 'fern' },
+    sinceMs: ctx.now(),
+    level: 'silent',
+    text: 'fern',
+  });
+
+  await ctx.pass(61);
+
+  const retry = ctx.listReceived(phone).at(-1);
+
+  await ctx.removeBed('fern');
+  await ctx.pass(5);
+
+  const deskRetry = ctx.listReceived(desk).at(-1);
+
+  await ctx.pass(120);
+
+  expect({ retry, deskRetry, phone: ctx.listReceived(phone).slice(2) }).toStrictEqual({
+    retry: { text: 'roses\nfern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    deskRetry: { text: 'roses', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    phone: [{ text: 'roses', link: `${NIXIE_ORIGIN}/approvals`, isLoud: false }],
+  });
+});
+
+test('it sends a same-count silent replacement once when an alert retries after a busy push service', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  await ctx.addBed({ id: 'beans' });
+  await ctx.pass(30);
+
+  const waiting: WaitingItem = {
+    subject: { type: 'garden.bed', id: 'fern' },
+    sinceMs: ctx.now(),
+    level: 'silent',
+    text: 'Move the fern',
+  };
+
+  ctx.world.beds = [waiting];
+
+  await ctx.touchBeds();
+
+  ctx.answers.delete(PUSH_ORIGIN);
+
+  await ctx.pass(59);
+
+  const beforeRetry = ctx.posted.length;
+
+  await ctx.pass(61);
+
+  const written = JSON.stringify([ctx.lines, await ctx.readOpenedLog()]);
+
+  expect({
+    beforeRetry,
+    pushes: ctx.listReceived(phone),
+    hasTextInLog: written.includes(waiting.text),
+  }).toStrictEqual({
+    beforeRetry: 2,
+    pushes: [
+      { text: 'roses', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+      { text: 'roses\nbeans', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+      { text: 'Move the fern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true },
+    ],
+    hasTextInLog: false,
+  });
+});
+
+test('it sends a same-count replacement to the browser whose alert retry is held', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser(OTHER_PUSH_ORIGIN);
+
+  await ctx.turnOn('phone', phone);
+  await ctx.turnOn('desk', desk);
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.set(
+    PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  ctx.answers.set(
+    OTHER_PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '120' } }),
+  );
+
+  await ctx.addBed({ id: 'beans' });
+  await ctx.pass(30);
+
+  const beforeRetry = [ctx.listReceived(phone).at(-1), ctx.listReceived(desk).at(-1)];
+
+  ctx.answers.clear();
+
+  ctx.world.beds = [];
+
+  await ctx.addBed({ id: 'fern', level: 'silent', text: 'Move the fern' });
+  await ctx.pass(61);
+
+  const retry = ctx.listReceived(phone).at(-1);
+
+  ctx.world.shownAtMs = ctx.now();
+
+  await ctx.restart();
+  await ctx.pass(150);
+
+  const oldAlert = { text: 'roses\nbeans', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true };
+  const retried = { text: 'Move the fern', link: `${NIXIE_ORIGIN}/approvals`, isLoud: true };
+
+  const pushes = await ctx.readPushes();
+
+  expect({
+    beforeRetry,
+    retry,
+    phone: ctx.listReceived(phone).slice(2),
+    desk: ctx.listReceived(desk).slice(2),
+    replacements: pushes
+      .slice(-2)
+      .map((push) => push.state)
+      .toSorted(),
+  }).toStrictEqual({
+    beforeRetry: [oldAlert, oldAlert],
+    retry: retried,
+    phone: [retried],
+    desk: [{ ...retried, isLoud: false }],
+    replacements: ['nothing', 'sent'],
+  });
+});
+
+test('it sends a replacement once to the browser that retries after another browser got the alert', async () => {
+  const ctx = await setupTest();
+
+  const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser(OTHER_PUSH_ORIGIN);
+
+  await ctx.turnOn('phone', phone);
+  await ctx.turnOn('desk', desk);
+  await ctx.addBed({ id: 'roses' });
+  await ctx.pass(30);
+
+  ctx.answers.set(
+    OTHER_PUSH_ORIGIN,
+    () => new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+  );
+
+  await ctx.addBed({ id: 'beans' });
+  await ctx.pass(30);
+  await ctx.pass(59);
+
+  const beforeRetry = await ctx.readPushes();
+
+  ctx.answers.clear();
+
+  ctx.world.beds = [];
+
+  await ctx.addBed({ id: 'fern', level: 'silent', text: 'Move the fern' });
+  await ctx.pass(61);
+
+  const replacement = { text: 'Move the fern', link: `${NIXIE_ORIGIN}/approvals` };
+
+  expect({
+    statesBeforeRetry: beforeRetry
+      .slice(2)
+      .map((push) => push.state)
+      .toSorted(),
+    phone: ctx.listReceived(phone).slice(2),
+    desk: ctx.listReceived(desk).slice(2),
+  }).toStrictEqual({
+    statesBeforeRetry: ['asked', 'sent'],
+    phone: [{ ...replacement, isLoud: false }],
+    desk: [{ ...replacement, isLoud: true }],
+  });
 });
 
 test('it sends a push at the next start when nixie stops between the notice and the push', async () => {
