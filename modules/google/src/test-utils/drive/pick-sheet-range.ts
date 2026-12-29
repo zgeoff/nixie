@@ -26,12 +26,12 @@ export function pickSheetRange(titles: readonly string[], a1: string): SheetRang
     return null;
   }
 
-  const [, startColumn, startRow, endColumn, endRow] = match;
-  const isSingleCell = endColumn === undefined && Boolean(startColumn && startRow);
+  const [, startColumn = '', startRow = '', endColumn, endRow = ''] = match;
+  const isSingleCell = endColumn === undefined && startColumn !== '' && startRow !== '';
   const firstColumn = toColumn(startColumn) ?? 0;
-  const firstRow = startRow ? Number(startRow) - 1 : 0;
+  const firstRow = startRow === '' ? 0 : Number(startRow) - 1;
   const lastColumn = isSingleCell ? firstColumn : toColumn(endColumn);
-  const boundedRow = endRow ? Number(endRow) - 1 : undefined;
+  const boundedRow = endRow === '' ? undefined : Number(endRow) - 1;
   const lastRow = isSingleCell ? firstRow : boundedRow;
 
   return firstRow < 0 ||
@@ -42,14 +42,15 @@ export function pickSheetRange(titles: readonly string[], a1: string): SheetRang
 }
 
 function toColumn(letters: string | undefined): number | undefined {
-  if (!letters) {
+  if (letters === undefined || letters === '') {
     return undefined;
   }
 
-  return (
-    [...letters.toUpperCase()].reduce(
-      (column, letter) => column * 26 + (letter.codePointAt(0) ?? 0) - 64,
-      0,
-    ) - 1
-  );
+  let column = 0;
+
+  for (const letter of letters.toUpperCase()) {
+    column = column * 26 + (letter.codePointAt(0) ?? 0) - 64;
+  }
+
+  return column - 1;
 }

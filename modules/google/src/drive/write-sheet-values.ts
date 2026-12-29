@@ -114,10 +114,15 @@ function parseRangeBounds(range: string) {
 }
 
 function parseColumn(letters: string | undefined): number | undefined {
-  return letters === undefined
-    ? undefined
-    : [...letters.toUpperCase()].reduce(
-        (value, letter) => value * 26 + (letter.codePointAt(0) ?? 0) - 64,
-        0,
-      ) - 1;
+  if (letters === undefined) {
+    return undefined;
+  }
+
+  let column = 0;
+
+  for (const letter of letters.toUpperCase()) {
+    column = column * 26 + (letter.codePointAt(0) ?? 0) - 64;
+  }
+
+  return column - 1;
 }
