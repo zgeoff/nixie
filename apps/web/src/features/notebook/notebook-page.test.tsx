@@ -66,7 +66,7 @@ test('it lists the assistant’s own notes below the other notes', async () => {
 });
 
 test.each([
-  { searchedBy: 'words', isMeaningPartial: false, expected: /isn't ready/u },
+  { searchedBy: 'words', isMeaningPartial: true, expected: /isn't ready/u },
   { searchedBy: 'both', isMeaningPartial: true, expected: /hasn't reached every note/u },
 ] as const)(
   'it shows the passage that matched, and how far the search by $searchedBy got',
@@ -105,6 +105,31 @@ test.each([
     expect(rendered.getByText(/The assistant's own notes/u)).toBeVisible();
   },
 );
+
+test('it reports a word search for the excluded owner name in the default mode', async () => {
+  const stub = buildStubNixie({
+    'notebook.find': { notes: [], next: null, searchedBy: 'words', isMeaningPartial: false },
+  });
+
+  const rendered = renderWithRouter(
+    <NotebookPage onSearch={() => {}} search={{ query: 'Robin' }} />,
+    {
+      nixie: stub.nixie,
+    },
+  );
+
+  await rendered.findByText('No note matches.');
+
+  expect({
+    calls: stub.calls,
+    wordsOnly: rendered.queryByText('This search went by words alone.')?.textContent,
+    warning: rendered.queryByText(/search by meaning isn't ready/iu)?.textContent,
+  }).toStrictEqual({
+    calls: [{ operation: 'notebook.find', input: { query: 'Robin', include: 'current' } }],
+    wordsOnly: 'This search went by words alone.',
+    warning: undefined,
+  });
+});
 
 test('it shows the next notes below the first ones on "Load more"', async () => {
   const user = userEvent.setup();

@@ -105,15 +105,15 @@ test('it searches by the words when meaning is not ready, and says so', async ()
   expect([found.notes.length, found.searchedBy]).toStrictEqual([1, 'words']);
 });
 
-test.each(['meaning', 'both'] as const)(
-  'it reports a word search when %s is requested for the excluded owner name alone',
-  async (by) => {
+test.each([{ by: 'meaning' }, { by: 'both' }, {}] as const)(
+  'it reports a word search for the excluded owner name alone with search options %j',
+  async (options) => {
     const ctx = await startNotebookTestHost({ meanings: { robin: 1, beans: 2 } });
 
     await ctx.asAssistant('notebook.write', { title: 'Beds', body: 'Robin sowed beans.' });
     await ctx.indexAll();
 
-    const found = await ctx.asAssistant('notebook.find', { query: 'Robin', by });
+    const found = await ctx.asOwner('notebook.find', { query: 'Robin', ...options });
 
     expect(found).toStrictEqual({
       notes: [],
