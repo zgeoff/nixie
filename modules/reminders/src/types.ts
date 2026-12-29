@@ -56,10 +56,7 @@ export interface ReminderOptions {
   readonly notify?: WiredPort<[text: string], unknown>;
 }
 
-export interface ReminderPorts extends Pick<
-  ReminderOptions,
-  'readZone' | 'addressing' | 'notify'
-> {
+export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'addressing' | 'notify'> {
   readonly timers: Pick<
     FeatureTimers,
     | 'at'

@@ -90,7 +90,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
   );
 
-
   const inboxes = buildNixieThreads({
     actors,
     parts,
