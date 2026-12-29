@@ -59,8 +59,9 @@ threads can read differently. Delivery, approvals and restarts always follow the
 
 ## Contracts for review
 
-These names and signatures are proposed. Read the full tool descriptions in the
-[agent interface](work-in-a-thread/agent-interface.md).
+Use `threads.schedule` to open a fresh thread each time, and `reminders.set` to bring a note to an
+existing thread. The other names, and the signatures, are proposed. Read the full tool descriptions
+in the [agent interface](work-in-a-thread/agent-interface.md).
 
 ```ts
 // Rowan, in Trip. The host records Rowan as the author and Trip as the origin.
@@ -127,7 +128,7 @@ interface Message {
   readonly recipientMembershipIDs: readonly string[]; // Who gets it as input. Others can read it.
 }
 
-// The reminders feature adds two fields to the name, note and when it stores today.
+// The reminders feature adds two fields to the `name`, `note` and `when` it stores today.
 interface ReminderDestination {
   readonly agentID: string; // The one named, else the agent that set it, or your default agent if you did.
   readonly threadID: string; // An existing thread where that agent takes part.
@@ -247,7 +248,8 @@ interface ScheduledThread {
 
 ## Existing installations
 
-- Keep every existing reminder's destination, and store that thread's ID with it.
+- Keep every existing reminder's destination, and store that thread's ID with it. Do the same for a
+  reminder that still waits for approval when you upgrade.
 - Turn a task's future start into a reminder when it reuses a thread, and into a scheduled thread
   when it starts fresh each time.
 - Never turn an existing recurring task with narrower tools, accounts or spending into a reminder or
@@ -321,6 +323,9 @@ These defaults are also proposed. Find the open choices in the
   you asked. Open the other thread to read the answer, or ask the agent to look it up.
 - **An agent can ask twice for the same thing.** This can happen when a reminder or a scheduled
   thread comes due while last week's request still waits. You see both cards, and can decline one.
+- **Two scheduled threads can overlap.** Today a repeating task
+  [never works beside itself](../architecture/assistant/times.md#late-times). As proposed, the next
+  scheduled thread opens on time even if the last one still works, including after an upgrade.
 
 Two agents can also book the same thing twice, because each booking has its own key. That can't
 always be undone, so keep the [proposed approval for each booking](work-in-a-thread/multiplayer.md)

@@ -22,8 +22,9 @@ result to another thread and never decides that a piece of work is finished. An 
 tool can look up any ordinary thread. Neither reading nor receiving a message grants a right to act.
 [Capabilities](0064-capabilities-decide-reach.md) still decide that.
 
-The [design](../design/work-in-a-thread.md) holds the contracts. Its names, defaults and signatures
-are proposals.
+The [design](../design/work-in-a-thread.md) holds the contracts. The user settled `threads.schedule`
+for opening a fresh thread each time and `reminders.set` for a note to an existing thread. The
+design's other names, defaults and signatures are proposals.
 
 ## Why
 

@@ -104,10 +104,10 @@ await nixie.threads.schedule({
 // → { scheduleID: 'timetable', timing: 'every Monday at 08:00', next: [/* 3 times */] }
 ```
 
-These names and signatures are proposed. A question mark means optional. Use the configured person's
-name in place of Kit. Load the list, find and send tools for threads at the start of a turn. Offer
-the rest through existing tool search. Always include the silent ending. Leave out tools the agent
-doesn't have.
+`threads_schedule` and `reminders_set` are settled names. The other names, and the signatures, are
+proposed. A question mark means optional. Use the configured person's name in place of Kit. Load the
+list, find and send tools for threads at the start of a turn. Offer the rest through existing tool
+search. Always include the silent ending. Leave out tools the agent doesn't have.
 
 ```text
 threads_create(message, agentID?, model?)
