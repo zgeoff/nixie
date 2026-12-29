@@ -8,7 +8,6 @@ import type {
   StoppedProjection,
   Store,
 } from '../core-tier/types.ts';
-import type { UpgradeRefusal } from '../installation/open-installation.ts';
 import { resolveInstallation } from '../installation/resolve-installation.ts';
 import type {
   InstallationRequest,
@@ -38,10 +37,6 @@ export interface OpenPoints {
 
   // Runs in a commit hook for each projection that skipped an event, so it only changes memory.
   readonly onProjectionMarked?: (marked: MarkedProjection) => void;
-
-  // Runs before an upgrade changes a store, on one with migrations to run, or with a projection that
-  // another version built. A refusal stops the start before anything changed.
-  readonly beforeUpgrade?: () => Promise<UpgradeRefusal | null>;
 }
 
 // Refuses a store that a newer release wrote, then migrates. One transaction then checks and writes
@@ -74,7 +69,6 @@ export async function openLoggedStore(
 
   const ledger = await plan.store.readMigrations(schemas);
 
-  // Before a copy is taken, so a store that is only ahead gets none.
   if (ledger.refusal !== null) {
     return buildMigrateRefusal(ledger.refusal);
   }
@@ -91,14 +85,6 @@ export async function openLoggedStore(
       reason: 'newer-store',
       detail: `a newer release wrote this store: it holds version ${String(versions.recorded)} of ${versions.owner}.${versions.name}, and this release has version ${String(versions.installed)}`,
     };
-  }
-
-  if (ledger.pending > 0 || versions.kind === 'changed') {
-    const refusal = await points.beforeUpgrade?.();
-
-    if (refusal !== undefined && refusal !== null) {
-      return refusal;
-    }
   }
 
   const migrated = await plan.store.runMigrations(schemas, plan.clock.now());

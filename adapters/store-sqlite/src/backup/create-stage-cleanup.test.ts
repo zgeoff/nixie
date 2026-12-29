@@ -1,0 +1,56 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { seedRestoreStage } from '../test-utils/seed-restore-stage.ts';
+import { createStageCleanup } from './create-stage-cleanup.ts';
+
+function setupTest() {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-stages-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  return {
+    // A store's file, with the folder that a cut restore leaves beside it.
+    writeStoreWithStage: (name: string) => {
+      const store = join(folder, name);
+
+      writeFileSync(store, '');
+      seedRestoreStage(store);
+    },
+    linkStore: (name: string, target: string) => {
+      rmSync(join(folder, name), { force: true });
+      symlinkSync(join(folder, target), join(folder, name));
+    },
+    createCleanup: (name: string) => createStageCleanup(join(folder, name), [], () => {}),
+    readStages: () => readdirSync(folder).filter((name) => name.includes('.restoring-')),
+  };
+}
+
+test('it clears the stage beside the real file when the store is named through a symlink', () => {
+  const ctx = setupTest();
+
+  ctx.writeStoreWithStage('nixie.db');
+  ctx.linkStore('linked.db', 'nixie.db');
+  ctx.createCleanup('linked.db')();
+
+  expect(ctx.readStages()).toStrictEqual([]);
+});
+
+test('it leaves the stage of a store that the symlink is moved to after the store was opened', () => {
+  const ctx = setupTest();
+
+  ctx.writeStoreWithStage('nixie.db');
+  ctx.writeStoreWithStage('other.db');
+  ctx.linkStore('linked.db', 'nixie.db');
+
+  const clear = ctx.createCleanup('linked.db');
+
+  ctx.linkStore('linked.db', 'other.db');
+
+  clear();
+
+  expect(ctx.readStages()).toStrictEqual(['other.db.restoring-a1B2c3']);
+});

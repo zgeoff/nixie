@@ -49,8 +49,6 @@ export async function startMemoryJourney(
       {
         keyRing: openLocalKeyRing(rootKey),
         rootKeyTexts: [],
-        beforeUpgrade: null,
-        endUpgrade: null,
       },
       { homeZone: 'UTC' },
       {

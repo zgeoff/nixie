@@ -204,89 +204,38 @@ You can restore any later backup you still have, even after you resume. Pause yo
 so it can't delete the backup you want. Stop nixie and [restore](#restore) the later backup over the
 current store. You lose any changes you made since the first restore.
 
+## Back up before an upgrade
+
+nixie takes no copy of the store before it upgrades it. Before you start a new release:
+
+1. [Back up](#back-up) with the release you have.
+2. Move the backup off the machine, and write down where it is. Keep your schedule from deleting it
+   until you know the new release works.
+
 ## Make room for an upgrade
 
-Before nixie upgrades the store, it copies the store beside itself. Keep free space of 2.1 times the
-size of the store's data on the volume that holds the store. The copy takes up to the size of the
-data. While the upgrade rebuilds the store, it can write as much again. The extra tenth of the
-data's size is for SQLite's log and for what a migration adds. When SQLite's temporary folder is on
-that volume too, as in the Compose recipe, keep 3.1 times the size free, because a rebuild can write
-as much there once more.
-
-nixie keeps the copy it just took and the newest earlier one, and deletes the others. When there is
-too little room for an upgrade, nixie first deletes earlier copies, starting with the oldest, until
-there is enough. It deletes even the newest earlier one when it must. It logs each one as
-`store.upgrade_copy_removed`. When all of them together wouldn't make enough room, nixie deletes
-none and refuses to start with the reason `no-room`.
-
-Read how many bytes the upgrade needs, and how many are free, in the `nixie.start_refused` log line.
-To upgrade, free space or grow the volume until it has the bytes the upgrade needs free, then start
-the new release again. Until then, start the release you had: the refused start changed nothing in
-the store.
+While an upgrade rebuilds the store, it can write as much again as the store's data takes. Keep free
+space of 1.1 times the size of that data on the volume that holds the store. When SQLite's temporary
+folder is on that volume too, as in the Compose recipe, keep 2.1 times the size free. nixie doesn't
+check the room first, so on a full volume the upgrade fails.
 
 ## Go back after an upgrade
 
-Before starting an older release, even after a failed upgrade, stop nixie and copy every complete
-`<data_path>.schema-*` folder to private storage away from the store. Verify the copies include both
-`nixie.db` and `keys.db`, because older releases can delete `keys.db` from the originals on startup.
-A new copy can't be restored without its keys. Leave the originals in place for rollback.
+An upgrade is more than one transaction. nixie commits the migrations first, in more than one step,
+and then rebuilds what it derives from the log. When a migration fails, or is killed, nixie keeps
+nothing from that migration's transaction. When a start fails after some migrations are in, they
+stay in the store, and your old release refuses the store with the reason `newer-store`.
 
-When `nixie start` refuses a store because of the release you changed to, read how to go back in the
-`wayBack` of its `nixie.start_refused` log line.
+When the new release refuses to start, read the `reason` and `detail` of its `nixie.start_refused`
+log line. To go back:
 
-- When it says that nothing in the store was changed, start the release named in the line.
-- When it says that the store was upgraded, do these steps:
+1. Stop nixie, and start the release you had. When it starts, you're done.
+2. When it refuses with `newer-store`, stop nixie, and [restore](#restore) the backup you took
+   before the upgrade, with the release you had. You lose what nixie wrote since that backup.
 
-  1. Run the `nixie restore` command that it prints, with the release that printed it.
-
-     Expect:
-     `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, with no new hold`.
-
-  2. Start the release you had. A rollback adds a hold unless you use the exact copy the failed
-     upgrade marked and the store's history hasn't advanced or changed. An earlier hold stays in
-     force.
-
-When the new release started, and turned out bad later, you can still go back to the copy from
-before the upgrade. You then lose everything nixie wrote since the upgrade. These copies include the
-store and keys but omit the separate files folder. Keep that folder in place. Once nixie runs,
-forget again anything you forgot after the upgrade. A forgotten file comes back without its
-contents, and `nixie backup` refuses with `files-missing` until you forget that file again.
-
-Keep a marked upgrade copy beside its store for rollback. To restore an unmarked copy, follow the
-regular backup requirements. If `keys.db` is missing, use a complete backup.
-
-1. List the copies by date, newest first:
-
-   ```bash
-   ls -lt <data_path>.schema-*[0-9]/nixie.db
-   ```
-
-   Take the folder with the newest `nixie.db` as `<copy_folder>`. When the displayed times match,
-   run `test "<first_copy>/nixie.db" -nt "<second_copy>/nixie.db"` in both orders. Exit code 0 means
-   the first file is newer.
-
-   When both checks exit 1, take the higher schema number. If that also ties, take the higher copy
-   number, so `nixie.db.schema-104-10` comes before `nixie.db.schema-104-2`. The folder with no
-   second number is copy 1. After a restore of older data, the newest copy can have a lower schema
-   number than the others.
-
-   When there is no copy, or the newest copy is older than your upgrade, the upgrade changed nothing
-   in the store. In that case, stop nixie, start the release you had, and skip the steps below.
-
-2. Stop nixie. With the new release, restore the copy:
-
-   ```bash
-   nixie restore --from <copy_folder> --yes
-   ```
-
-   Expect: `restored <data_path> from <copy_folder>`.
-
-3. Start the release you had, sign in again, then check the time and resume nixie, as steps 7 and 8
-   of [Restore](#restore) say.
-
-If nixie starts held, the rollback added a hold or the store was already held. Start the release you
-had, sign in again when nixie asks for it, then check the time and resume nixie, as steps 7 and 8 of
-[Restore](#restore) say.
+When the new release started, and turned out bad later, stop nixie and restore that backup with the
+release you had. You lose what nixie wrote since the backup, and anything you forgot after it can
+come back.
 
 ## Upgrade from a release with the backup job
 
@@ -329,6 +278,5 @@ want an older copy to bring the item back, delete that copy:
 3. Delete unwanted copies from your storage, and any versions your storage provider retained.
    Include manual backups, restored folders, exports, copies on other disks and the repositories of
    the [old backup job](#upgrade-from-a-release-with-the-backup-job).
-4. Check the [upgrade copies](#go-back-after-an-upgrade) beside the store. Stop nixie before
-   removing obsolete copies. Leave the copy needed for an unfinished upgrade in place until you
-   finish the upgrade or roll back.
+4. Delete any `<data_path>.schema-*` folder beside the store. Each holds a copy of the store with
+   its keys, and nixie neither reads nor removes it.

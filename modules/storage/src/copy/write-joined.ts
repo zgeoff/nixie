@@ -11,12 +11,7 @@ import { readMarkRow } from './read-mark-row.ts';
 type JoinRefusal = 'no-mark' | 'apart-incomplete' | PairIssue;
 
 export type Joined =
-  | {
-      readonly kind: 'joined';
-
-      // The joined store carries a copy's mark, so what was about to go out may have gone since.
-      readonly isCopy: boolean;
-    }
+  | { readonly kind: 'joined' }
   | { readonly kind: 'refused'; readonly reason: JoinRefusal };
 
 export interface JoinRequest {
@@ -25,11 +20,6 @@ export interface JoinRequest {
 
   // A random ID for the line of history the joined store starts at the seq after the data's.
   readonly lineID: string;
-
-  // Puts back the copy that an upgrade took of the store the apart rows come from. When that store's
-  // log has no event after the copy, nothing ran on it since, so the joined store carries only the
-  // mark that the copied one did.
-  readonly putsBack: boolean;
 }
 
 // Both files carry the same mark. Check the count of rows kept apart when the mark records it.
@@ -71,11 +61,9 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
       db,
     );
 
-    const isCopy = request.putsBack && apart.seq === data.seq ? await restoreEarlierMark(db) : true;
-
     await sql`drop table if exists ${sql.id('main', EARLIER_MARK_TABLE)}`.execute(db);
 
-    return { kind: 'joined', isCopy };
+    return { kind: 'joined' };
   } finally {
     await sql`detach apart`.execute(db);
   }
@@ -110,22 +98,4 @@ async function readPairMark(
   const apartRows = readRowNumber(counted.rows[0], 'apart_rows');
 
   return apartRows === undefined ? null : { ...mark, apartRows };
-}
-
-// Gives the store back the mark it had when it was copied, and says whether it had one.
-async function restoreEarlierMark(db: Kysely<unknown>): Promise<boolean> {
-  const earlier =
-    await sql`select name from main.sqlite_schema where name = ${EARLIER_MARK_TABLE}`.execute(db);
-
-  await sql`drop table ${sql.id('main', COPY_MARK_TABLE)}`.execute(db);
-
-  if (earlier.rows.length === 0) {
-    return false;
-  }
-
-  await sql`alter table ${sql.id('main', EARLIER_MARK_TABLE)} rename to ${sql.id(COPY_MARK_TABLE)}`.execute(
-    db,
-  );
-
-  return true;
 }

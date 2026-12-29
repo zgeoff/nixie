@@ -175,3 +175,4 @@ to the architecture at the time of the decision. For current behaviour, use the
 - [Settings and secrets are two stores; the secrets service keeps every value and hands out sealed secrets](decisions/0076-settings-and-secrets-are-two-stores.md)
 - [No bridge packages or shared contract libs between features](decisions/0077-no-bridge-packages.md)
 - [A restored store starts held](decisions/0079-a-restored-store-starts-held.md)
+- [nixie takes no copy of the store before an upgrade](decisions/0083-nixie-takes-no-copy-before-an-upgrade.md)

@@ -1,27 +1,18 @@
-import { Database } from 'bun:sqlite';
-import { realpathSync } from 'node:fs';
 import { EVENTS_OWNER } from '@heynixie/events';
-import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { sql } from 'kysely';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
-import { isSystemError } from './is-system-error.ts';
-import { readMarkedCopy } from './read-marked-copy.ts';
 import { readStoreFiles } from './read-store-files.ts';
 import { readStoreIssue } from './read-store-issue.ts';
-import { resolveRealPath } from './resolve-real-path.ts';
 import type { RefusedRestore, RestoreWork } from './types.ts';
 
 const checkedRows = z.array(z.object({ integrity_check: z.string() }));
 
-// A restore can skip the hold only for a failed upgrade on this store with no intervening work.
-export async function checkLiveStore(
-  work: RestoreWork,
-  isUpgradeCopy: boolean,
-): Promise<boolean | RefusedRestore> {
+// A restore replaces the store only when it is whole and no other program writes to it.
+export async function checkLiveStore(work: RestoreWork): Promise<RefusedRestore | null> {
   const request = work.request;
   const steps = work.steps;
   const lock = work.lock;
@@ -59,63 +50,19 @@ export async function checkLiveStore(
 
   try {
     // Taking a write transaction detects a writer that lets readers through.
-    const head = await opened.store.withWriteTransaction(async (tx) => {
-      const db = EVENTS_OWNER.toTables(tx);
-
-      const checked = await sql`pragma integrity_check(1)`.execute(db);
+    return await opened.store.withWriteTransaction(async (tx) => {
+      const checked = await sql`pragma integrity_check(1)`.execute(EVENTS_OWNER.toTables(tx));
 
       const damage = checkedRows.parse(checked.rows).find((row) => row.integrity_check !== 'ok');
 
-      if (damage !== undefined) {
-        return buildDamageRefusal(
-          work,
-          storeFiles,
-          damage.integrity_check.replaceAll(/\s+/gu, ' ').trim(),
-        );
-      }
-
-      const row = await db
-        .selectFrom('events_log')
-        .select((eb) => eb.fn.max('seq').as('seq'))
-        .executeTakeFirstOrThrow();
-
-      return row.seq ?? 0;
+      return damage === undefined
+        ? null
+        : buildDamageRefusal(
+            work,
+            storeFiles,
+            damage.integrity_check.replaceAll(/\s+/gu, ' ').trim(),
+          );
     });
-
-    if (typeof head !== 'number') {
-      return head;
-    }
-
-    if (!isUpgradeCopy) {
-      return false;
-    }
-
-    const lineID = await opened.store.readLineID();
-    const marked = await readMarkedCopy(request.dataPath, lineID);
-
-    if (marked === null || resolveRealPath(marked.folder) !== realpathSync(work.files.from)) {
-      return false;
-    }
-
-    const copy = new Database(work.files.backupData, { readonly: true });
-
-    try {
-      const mark = copy
-        .query(
-          `select 1 from ${COPY_MARK_TABLE} where seq = ? and json_extract(lines, '$[#-1].lineID') = ?`,
-        )
-        .get(head, lineID);
-
-      return mark !== null;
-    } catch (error) {
-      if (!isSystemError(error)) {
-        throw error;
-      }
-
-      return false;
-    } finally {
-      copy.close();
-    }
   } catch (error) {
     // Another program may lock only the writes, which still lets the store open.
     if (isLockError(error)) {

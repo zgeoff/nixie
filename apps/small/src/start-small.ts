@@ -3,8 +3,8 @@ import { openInstallation, startHost } from '@heynixie/kernel';
 import type { Actor, Clock, Feature, HostPlan, IDSource, Log, Service } from '@heynixie/kernel';
 import {
   createDiskCheck,
+  createStageCleanup,
   createStoreCheck,
-  createUpgradeCopy,
   openInstalledStore,
 } from '@heynixie/store-sqlite';
 import type { StoreFiles } from '@heynixie/store-sqlite';
@@ -96,9 +96,7 @@ export async function startOnStore<
     return opened;
   }
 
-  const upgrade = createUpgradeCopy(opened.store, { ...parts, dataPath: files.dataPath }, [
-    files.rootKeyPath,
-  ]);
+  const clearStages = createStageCleanup(files.dataPath, [files.rootKeyPath], parts.log);
 
   const installation = await openInstallation(opened.store, {
     keyRing: opened.keyRing,
@@ -106,8 +104,6 @@ export async function startOnStore<
     ids: parts.ids,
     roles,
     rootKeyTexts: opened.rootKeyTexts,
-    beforeUpgrade: upgrade.before,
-    endUpgrade: upgrade.end,
   }).catch(async (error: unknown) => {
     await opened.store.close();
 
@@ -134,6 +130,8 @@ export async function startOnStore<
   if (started.kind === 'refused') {
     return started;
   }
+
+  clearStages();
 
   return {
     kind: 'started' as const,

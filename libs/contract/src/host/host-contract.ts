@@ -102,7 +102,7 @@ export const hostContract = {
   ping: hostCall.input(z.object({})).output(z.object({})),
 
   // A copy of the store the host holds, into a new folder named by its absolute path. A backup is
-  // machine work, like the copy before an upgrade, so it runs no operation and meets no rule.
+  // machine work, so it runs no operation and meets no rule.
   backup: optionalCall.input(z.object({ folder: z.string() })).output(backupAnswer),
 
   // The whole log in clear text, into a new file named by its absolute path. The rules judge it like

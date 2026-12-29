@@ -24,7 +24,6 @@ import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import {
-  createUpgradeCopy,
   openNodeFolder,
   openRootKeyRing,
   openSqliteStore,
@@ -330,12 +329,6 @@ function setupTest() {
       await opened.store.close();
     },
 
-    // each folder beside the store that holds an upgrade copy, with the files in it
-    readUpgradeCopies: () =>
-      readdirSync(folder)
-        .filter((name) => name.startsWith('nixie.db.schema-'))
-        .map((name) => ({ name, files: readdirSync(join(folder, name)).toSorted() })),
-
     // every file in the test's folder with its bytes, and each folder by name
     readFolder: () =>
       Object.fromEntries(
@@ -580,43 +573,7 @@ test('it starts and stops an installed store with no server when NIXIE_PORT is u
   });
 });
 
-test('it keeps the whole upgrade snapshot beside the data file after a good start', async () => {
-  const ctx = setupTest();
-
-  await ctx.installOneMigrationBehind();
-
-  const code = await ctx.run(['start']);
-
-  expect({ code, lines: ctx.readLog(), copies: ctx.readUpgradeCopies() }).toStrictEqual({
-    code: 0,
-    lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
-    copies: [
-      { name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u), files: ['keys.db', 'nixie.db'] },
-    ],
-  });
-});
-
-test('it holds a store put back from its upgrade copy once nixie has written since the copy', async () => {
-  const ctx = setupTest();
-
-  await ctx.installOneMigrationBehind();
-  await ctx.run(['start']);
-
-  const [copy] = ctx.readUpgradeCopies();
-
-  invariant(copy !== undefined, 'the upgrade left no copy');
-
-  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes']);
-
-  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
-    code: 0,
-    line: expect.stringMatching(
-      /; nixie starts held, and runs its work again once you resume it$/u,
-    ),
-  });
-});
-
-test('it refuses a store that a newer release wrote, changes nothing, and says which release to start', async () => {
+test('it refuses a store that a newer release wrote, and changes nothing', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -624,7 +581,7 @@ test('it refuses a store that a newer release wrote, changes nothing, and says w
 
   const code = await ctx.run(['start']);
 
-  expect({ code, lines: ctx.readLog(), copies: ctx.readUpgradeCopies() }).toStrictEqual({
+  expect({ code, lines: ctx.readLog() }).toStrictEqual({
     code: 1,
     lines: [
       {
@@ -634,11 +591,8 @@ test('it refuses a store that a newer release wrote, changes nothing, and says w
         detail: expect.stringMatching(
           /^a newer release wrote this store: it holds version 900 of reminders\.\w+, and this release has version \d+$/u,
         ),
-        wayBack:
-          'Nothing in the store was changed. Start the release that wrote it, or a later one.',
       },
     ],
-    copies: [],
   });
 });
 
@@ -1899,118 +1853,6 @@ test('it refuses to replace the store when a required destination attachment is 
   });
 });
 
-test('it refuses an incomplete backup renamed to match the local upgrade copy path', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
-
-  const filesDir = join(ctx.folder, 'kept-files');
-
-  await ctx.writeKeptFile(filesDir);
-
-  const saved = join(ctx.folder, 'saved');
-
-  const backedUp = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: filesDir });
-
-  invariant(backedUp === 0, 'the backup did not complete');
-  rmSync(join(saved, 'files'), { recursive: true });
-
-  const opened = await openSqliteStore(ctx.dataPath, { log: throwHookFailure });
-
-  invariant(opened.kind === 'opened', 'the store did not open');
-
-  let ran: number;
-
-  try {
-    const revisions = await opened.store.readMigrations([]);
-
-    ran = revisions.ran;
-  } finally {
-    await opened.store.close();
-  }
-
-  const renamed = `${ctx.dataPath}.schema-${String(ran)}`;
-
-  renameSync(saved, renamed);
-
-  const destination = ctx.writeFilesFolder('restore-files', { sentinel: 'keep this file' });
-  const before = readFileSync(ctx.dataPath);
-
-  const code = await ctx.run(['restore', '--from', renamed, '--yes'], {
-    NIXIE_FILES_DIR: destination,
-  });
-
-  expect({
-    code,
-    line: ctx.lines.at(-1),
-    isOriginalKept: readFileSync(ctx.dataPath).equals(before),
-    files: ctx.readTexts('restore-files'),
-  }).toStrictEqual({
-    code: 1,
-    line: expect.stringContaining(
-      `refused files-missing: the restore from ${renamed} would lack 1 of the 1 files`,
-    ),
-    isOriginalKept: true,
-    files: { sentinel: 'keep this file' },
-  });
-});
-
-test('it restores a local upgrade copy after a file it names was forgotten', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
-
-  const filesDir = join(ctx.folder, 'kept-files');
-
-  const kept = await ctx.writeKeptFile(filesDir);
-  const opened = await openSqliteStore(ctx.dataPath, { log: throwHookFailure });
-
-  invariant(opened.kind === 'opened', 'the store did not open');
-
-  try {
-    const refused = await createUpgradeCopy(opened.store, {
-      dataPath: ctx.dataPath,
-      clock: systemClock,
-      ids: systemIDs,
-      log: throwHookFailure,
-    }).before();
-
-    invariant(refused === null, 'the upgrade copy was refused');
-  } finally {
-    await opened.store.close();
-  }
-
-  const [copy] = ctx.readUpgradeCopies();
-
-  invariant(copy !== undefined, 'the upgrade left no copy');
-
-  const forgetting = await ctx.startFilesHost(filesDir);
-
-  const forgotten = await forgetting.you.act('kernel.forget', {
-    subject: { type: 'files.file', id: kept.fileID },
-  });
-
-  invariant(forgotten.kind === 'done', 'the file was not forgotten');
-
-  await waitFor(() => {
-    invariant(!existsSync(join(filesDir, kept.fileID)), 'the forgotten file still exists');
-  });
-
-  await forgetting.stop({ graceMs: 0 });
-
-  invariant(!existsSync(`${ctx.dataPath}.upgrading`), 'the upgrade still has a pending mark');
-
-  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes'], {
-    NIXIE_FILES_DIR: filesDir,
-  });
-
-  expect({ code, line: ctx.lines.at(-1), files: ctx.readFiles('kept-files') }).toStrictEqual({
-    code: 0,
-    line: expect.stringMatching(/^restored .*; nixie starts held,/u),
-    files: [],
-  });
-});
-
 test('it refuses a restore of a backup that holds files while NIXIE_FILES_DIR is unset, and changes nothing', async () => {
   const ctx = setupTest();
 
@@ -3237,7 +3079,7 @@ test("it exits when the store's thread ends", async () => {
   });
 });
 
-test('it answers health --live with 0 through a whole start that copies and upgrades the store', async () => {
+test('it answers health --live with 0 through a whole start that upgrades the store', async () => {
   const ctx = setupTest();
 
   await ctx.installOneMigrationBehind();
@@ -3246,11 +3088,9 @@ test('it answers health --live with 0 through a whole start that copies and upgr
 
   const codes = await ctx.readExitsUntilRunning(['--live']);
 
-  const copies = ctx.readUpgradeCopies().length;
-
   await started.stop();
 
-  expect({ codes, copies }).toStrictEqual({ codes: [0], copies: 1 });
+  expect(codes).toStrictEqual([0]);
 });
 
 test('it answers health with each part and its line within seconds of a start', async () => {
