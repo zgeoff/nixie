@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { isRecord } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
@@ -67,7 +74,14 @@ test('it gives SQLite a folder on the data volume for large journals', async () 
   });
 });
 
-test('it retries setup when a read-only staged secret remains from an interrupted copy', async () => {
+test.each([
+  {
+    operation: 'replaces',
+    source: [['orchard', 'replacement']] as const,
+    published: [{ name: 'orchard', content: 'replacement', mode: 0o400 }],
+  },
+  { operation: 'removes', source: [], published: [] },
+])('it $operation a read-only staged secret on setup retry', async (row) => {
   const folder = createTempDir('nixie-compose-retry').path;
 
   const text = await Bun.file(
@@ -85,14 +99,21 @@ test('it retries setup when a read-only staged secret remains from an interrupte
 
   mkdirSync(join(folder, 'data'));
   mkdirSync(join(folder, 'host'));
-  mkdirSync(join(folder, 'secrets'));
 
-  const secretPath = join(folder, 'secrets', 'orchard');
-  const stagedPath = join(folder, 'secrets', '.orchard');
+  const secrets = join(folder, 'secrets');
+  const protectedPath = join(folder, 'protected');
 
-  writeFileSync(join(folder, 'host', 'orchard'), 'replacement');
-  writeFileSync(secretPath, 'previous', { mode: 0o400 });
-  writeFileSync(stagedPath, 'interrupted', { mode: 0o400 });
+  mkdirSync(secrets);
+  mkdirSync(join(secrets, '.directory'));
+  writeFileSync(join(secrets, '..kept'), 'kept');
+  writeFileSync(protectedPath, 'protected');
+  symlinkSync(protectedPath, join(secrets, '.link'));
+  writeFileSync(join(secrets, 'orchard'), 'previous', { mode: 0o400 });
+  writeFileSync(join(secrets, '.orchard'), 'interrupted', { mode: 0o400 });
+
+  for (const [name, content] of row.source) {
+    writeFileSync(join(folder, 'host', name), content);
+  }
 
   const setupScript = script
     .replaceAll('$$', '$')
@@ -114,20 +135,30 @@ test('it retries setup when a read-only staged secret remains from an interrupte
     env: { PATH: '/usr/bin:/bin' },
   });
 
+  const entries = readdirSync(secrets).toSorted();
+
+  const published = entries
+    .filter((name) => !name.startsWith('.'))
+    .map((name) => {
+      const path = join(secrets, name);
+
+      return { name, content: readFileSync(path, 'utf8'), mode: statSync(path).mode & 0o777 };
+    });
+
   expect({
     exitCode: result.exitCode,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
-    secret: readFileSync(secretPath, 'utf8'),
-    mode: statSync(secretPath).mode & 0o777,
-    isStaged: existsSync(stagedPath),
+    staged: entries.filter((name) => name.startsWith('.')),
+    protected: readFileSync(protectedPath, 'utf8'),
+    published,
   }).toStrictEqual({
     exitCode: 0,
     stdout: '',
     stderr: '',
-    secret: 'replacement',
-    mode: 0o400,
-    isStaged: false,
+    staged: ['..kept', '.directory', '.link'],
+    protected: 'protected',
+    published: [...row.published],
   });
 });
 

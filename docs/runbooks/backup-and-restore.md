@@ -139,8 +139,9 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
 
 1. Restore into a new trial folder without `--yes`. Use the backup's root key as `<root_key_path>`.
    Keep steps 1–3 in the same Bash shell. The commands set `NIXIE_FILES_DIR` when the backup has a
-   `files` folder. Leave it unset when the backup keeps attachments in SQLite. Keep `env -i` on each
-   command so your live settings stay out of the trial.
+   `files` folder. Leave it unset when the backup keeps attachments in SQLite. Use `env -i` on each
+   command to clear the live environment and `BUN_OPTIONS=--no-env-file` to stop Bun from loading
+   `.env` files.
 
    ```bash
    trial_files=()
@@ -148,7 +149,7 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
      trial_files=("NIXIE_FILES_DIR=<trial_folder>/files")
    fi
    mkdir "<trial_folder>" &&
-     env -i PATH="$PATH" NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
        "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
        nixie restore --from "<backup_folder>"
    ```
@@ -161,18 +162,17 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
 2. Run the same restore with `--yes`:
 
    ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
      "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
      nixie restore --from "<backup_folder>" --yes
    ```
 
    Expect: `restored <trial_folder>/nixie.db from <backup_folder>`.
 
-3. Start nixie on the restored store with only the settings below. `env -i` leaves out the rest of
-   your live settings, so the trial runs no model and serves no port:
+3. Start nixie on the restored store. The trial runs without a model or a listening port.
 
    ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
      "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
      nixie start
    ```
@@ -185,7 +185,7 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
 4. While the trial runs, check its health from another terminal:
 
    ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db nixie health
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" nixie health
    ```
 
    Check that the `files` part reports `"isReady":true`. Repeat the command if the check has yet to
