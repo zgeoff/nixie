@@ -98,15 +98,10 @@ bun verify browser goto /tasks/ended
 bun verify browser snapshot --until-text 'The moon is full.'
 ```
 
-The line of the task run says "cost unknown" after its turns, because the scripted model has no
-price until the user types one in. To see an amount, do this before the task starts:
-
-1. On `/models`, open "Models and prices" under "Your own model server", and press "Add a model".
-2. Fill in "ID, as the provider writes it", "Context window, in tokens", and "Input" and "Output"
-   under "Price, in dollars for a million tokens". Give a high price, such as 1000 and 2000, because
-   a scripted turn is short. Press "Save it".
-3. In the "Tasks" form, focus "Model" by its ref, and choose the new model with
-   `browser press End --ref <ref>`. Press "Use it".
+To check a task run's cost with scripted replies,
+[add a priced model under "Test model"](feature-models.md#add-a-model-for-scripted-replies). Choose
+it in the "Tasks" form and press "Use it" before the task starts. Read the cost on the task run in
+"Past runs". A task run on the default scripted model shows "cost unknown".
 
 For `wake-limit`, type 1 into "Times in a row they may wake each other" at the foot of `/tasks`, and
 press "Save". Expect: "Saved.", and 1 in the field after a reload. A 0 there turns "Save" off. Queue

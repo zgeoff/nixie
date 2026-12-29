@@ -31,7 +31,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.copy-removed': 'the story sets no folder for copies of requests, so nixie keeps none',
   'models.copy-staged': 'the story sets no folder for copies of requests, so nixie keeps none',
   'models.key-refused': 'the story sends no model request that a provider could refuse',
-  'models.key-taken': 'the story sets up no key file',
+  'models.key-taken': 'nixie reads this event from older stores and no longer writes it',
   'moments.moment-flagged': 'no operation or worker flags a moment',
   'notebook.note-flagged': 'no operation or worker flags a note',
   'notifications.message-deferred':

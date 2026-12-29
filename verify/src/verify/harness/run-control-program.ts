@@ -53,8 +53,8 @@ export interface ControlProgramOptions {
   // of its own.
   readonly toolServerPort: number;
 
-  // where the real model answers, or null for the scripted model alone
-  readonly realModelURL: string | null;
+  // The preview gateway and the model it meters. A local harness only scripts replies.
+  readonly realModel: { readonly url: string; readonly model: string } | null;
 
   // The persona of each new store that the real model answers, or null for none. A store on the
   // scripted model gets none, so a check there sees nixie as it ships.
@@ -103,7 +103,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     process.stdout.write(`${line}\n`);
   };
 
-  const firstModel = options.realModelURL === null ? 'scripted' : 'real';
+  const firstModel = options.realModel === null ? 'scripted' : 'real';
   const current: { session: AppSession | null } = { session: null };
 
   // A line among the records of the conversation, for what a page doesn't say.
@@ -120,7 +120,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   const model = startModelAPI({
     model: firstModel,
-    realURL: options.realModelURL,
+    realURL: options.realModel?.url ?? null,
     onRefused: (reason) => {
       writeRecord('scripted-model.refused', reason);
     },
@@ -147,18 +147,18 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   // Where the real model answers, a person may connect a number of their own.
   const texts =
-    options.realModelURL === null
+    options.realModel === null
       ? startStandInTwilio({ nowMs: () => Date.now() + time.readSkippedMs() })
       : null;
 
   stack.defer(() => texts?.stop());
 
   // Where the real model answers, a person may sign in to a provider of their own.
-  const signIn = options.realModelURL === null ? startSignInAPI() : null;
+  const signIn = options.realModel === null ? startSignInAPI() : null;
 
   stack.defer(() => signIn?.stop());
 
-  const listener = options.realModelURL === null ? startStandInGemini() : null;
+  const listener = options.realModel === null ? startStandInGemini() : null;
 
   stack.defer(() => listener?.stop());
 
@@ -167,7 +167,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   stack.defer(coding.stop);
 
   // It draws for nothing, so a check needs no key that works.
-  const images = options.realModelURL === null ? startImageAPI() : null;
+  const images = options.realModel === null ? startImageAPI() : null;
 
   stack.defer(() => images?.stop());
 
@@ -178,13 +178,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => gemini?.stop());
 
-  const speech = options.realModelURL === null ? startSpeechAPI() : null;
+  const speech = options.realModel === null ? startSpeechAPI() : null;
 
   stack.defer(() => speech?.stop());
 
   // The real model reads the real web.
   const webAPI =
-    options.realModelURL === null
+    options.realModel === null
       ? startWebAPI((address) => {
           writeRecord('web-site.asked', address);
         })
@@ -199,22 +199,35 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   // Where the real model answers, a person may connect a mailbox of their own.
   const mail =
-    options.realModelURL === null ? startMailAPI(() => Date.now() + time.readSkippedMs()) : null;
+    options.realModel === null ? startMailAPI(() => Date.now() + time.readSkippedMs()) : null;
 
   stack.defer(() => mail?.stop());
 
   // A mail that comes carries the time on nixie's clock.
   const google =
-    options.realModelURL === null ? startGoogleAPI(() => Date.now() + nixie.readSkippedMs()) : null;
+    options.realModel === null ? startGoogleAPI(() => Date.now() + nixie.readSkippedMs()) : null;
 
   stack.defer(() => google?.stop());
+
+  const testModel =
+    options.realModel === null
+      ? { baseURL: model.url, model: 'claude-haiku-5-5', effort: 'medium', contextWindow: 200_000 }
+      : {
+          baseURL: model.url,
+          model: options.realModel.model,
+          effort: 'low',
+          contextWindow: 1_000_000,
+          plan: true,
+        };
 
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
       ...options.env,
-      NIXIE_MODEL_BASE_URL: model.url,
-      NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
+      NIXIE_TEST_MODEL: JSON.stringify(testModel),
+      NIXIE_LOCAL_ORIGINS: [options.env['NIXIE_LOCAL_ORIGINS'], new URL(model.url).origin]
+        .filter(Boolean)
+        .join(','),
       NIXIE_TEST_TOOL_SERVER: toolServer.connection,
       NIXIE_TEST_TOOL_SERVER_ORIGIN: toolServer.origin,
       NODE_EXTRA_CA_CERTS: trustPath,
@@ -341,7 +354,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       throw new Error(options.resetRefusal);
     }
 
-    if (kind === 'real' && options.realModelURL === null) {
+    if (kind === 'real' && options.realModel === null) {
       throw new Error('this target runs no real model');
     }
 

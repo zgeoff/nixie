@@ -39,7 +39,7 @@ async function runPreviewCheck(url: string): Promise<number> {
     operations: listed.operations.map((listing) => listing.operation),
   });
 
-  // Only the containers share the gateway's loopback. Use nixie's own settings.
+  // Only the containers share the gateway's loopback.
   const model = runCompose(['exec', '-T', 'nixie', 'bun', '-e', buildPreviewModelProbe()]);
 
   if (model.exitCode !== 0) {

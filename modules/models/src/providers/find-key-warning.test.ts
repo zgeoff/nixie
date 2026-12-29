@@ -28,7 +28,7 @@ test.each([
 });
 
 test.each([
-  { title: 'a deployment that names no expiry', state: 'connected', lastDay: null },
+  { title: 'a key with no last day', state: 'connected', lastDay: null },
   { title: 'a key that was refused already', state: 'key-refused', lastDay: '2027-03-15' },
 ] as const)('it reports nothing for $title', (row) => {
   const warning = findKeyWarning(

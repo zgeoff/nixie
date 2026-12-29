@@ -1,4 +1,3 @@
-import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { buildMessagesStream } from '@heynixie/model-provider/test-utils';
 import type { SandboxRuntime } from '@heynixie/sandbox';
@@ -6,6 +5,7 @@ import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import invariant from 'tiny-invariant';
 import type { CommandIO } from '../run-nixie-command.ts';
 import { buildSplitRuntime } from './build-split-runtime.ts';
+import { buildTestModel } from './build-test-model.ts';
 import { createJourneyResponder } from './create-journey-responder.ts';
 import { readGuestProgram } from './read-guest-program.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
@@ -24,41 +24,44 @@ export interface JourneyModelOptions {
 }
 
 export interface JourneyModel {
-  // The model settings nixie start reads, pointed at the scripted API on this machine.
+  readonly origin: string;
+
   readonly env: Readonly<Record<string, string>>;
 
-  // Process sandboxes for the model's requests and the given runtime for its code, in place of
-  // impd, and the guest the release build writes.
-  readonly ports: Pick<CommandIO, 'openRuntime' | 'readGuestScript'>;
+  // The model choice, process sandboxes for its requests, and the guest the release build writes.
+  readonly ports: Pick<CommandIO, 'openRuntime' | 'readGuestScript'> &
+    Required<Pick<CommandIO, 'model'>>;
 
   // The body of each request the model got, in order.
   readonly requests: readonly string[];
 }
 
-// what the key file holds, which only the host broker reads
-const MODEL_KEY = 'journey-model-key';
-
-// Serves a scripted model on a local port until the test ends, and writes its key into folder. Each
-// request runs the release guest as a process of this host, and the next turn answers it. A request
+// Serves a scripted model on a local port until the test ends. Each request runs the release guest
+// as a process of this host, and the next turn answers it. A request
 // past the last turn gets an error, so a re-delivery shows as an extra request.
-export async function writeJourneyModel(
+export function writeJourneyModel(
   folder: string,
   turns: readonly JourneyTurn[],
   stack: AsyncDisposableStack,
   options: JourneyModelOptions = {},
 ): Promise<JourneyModel> {
-  const keyPath = join(folder, 'model.key');
+  return Promise.try(() => startJourneyModel(folder, turns, stack, options));
+}
 
-  await writeFile(keyPath, `${MODEL_KEY}\n`);
-
+function startJourneyModel(
+  folder: string,
+  turns: readonly JourneyTurn[],
+  stack: AsyncDisposableStack,
+  options: JourneyModelOptions,
+): JourneyModel {
   const responder = createJourneyResponder(turns);
   const code = options.code;
   const processes = setupProcessSandboxes(stack);
 
   const answerBrokerRequest = (request: Request): Promise<Response> => {
     invariant(
-      request.headers.get('x-api-key') === MODEL_KEY,
-      'the broker sent the model a request without the key',
+      !request.headers.has('x-api-key') && !request.headers.has('authorization'),
+      'the broker sent a credential to the scripted model',
     );
 
     return responder.answerRequest(request);
@@ -76,20 +79,21 @@ export async function writeJourneyModel(
   const origin = `http://127.0.0.1:${String(server.port)}`;
 
   return {
+    origin,
     env: {
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: responder.model,
-      NIXIE_MODEL_BASE_URL: origin,
       NIXIE_LOCAL_ORIGINS: origin,
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: keyPath,
-      NIXIE_MODEL_CONTEXT_WINDOW: String(responder.contextWindow),
       NIXIE_IMPD_URL: 'http://127.0.0.1:9',
       NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
       NIXIE_MODEL_IMAGE: TEST_IMAGE,
       ...(code === undefined ? {} : { NIXIE_CODE_IMAGE: TEST_IMAGE }),
     },
     ports: {
+      model: buildTestModel({
+        baseURL: origin,
+        model: responder.model,
+        effort: 'medium',
+        contextWindow: responder.contextWindow,
+      }),
       openRuntime: (_settings, images) => {
         const runtime =
           code === undefined

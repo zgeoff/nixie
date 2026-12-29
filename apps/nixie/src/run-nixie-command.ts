@@ -61,11 +61,14 @@ import { systemIDs } from './start/system-ids.ts';
 import type { MountedFiles } from './start/types.ts';
 import type { NixieEnv } from './types.ts';
 
-export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGuestScript'> {
+export interface CommandIO extends Pick<
+  NixieModelPorts,
+  'openRuntime' | 'readGuestScript' | 'model'
+> {
   readonly argv: readonly string[];
   readonly env: NixieEnv;
 
-  // Reads the text of a file that a setting names, such as the model's key.
+  // Reads the text of a file that a setting names, such as the sandbox runtime's token.
   readonly readText: MountedFiles['readText'];
 
   // the platform's fetch, which each command that asks a running nixie sends through

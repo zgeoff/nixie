@@ -91,8 +91,8 @@ test('it answers the preview model check on the Compose route without forwarding
   const ctx = setupTest('2026-03-30');
 
   const env = {
-    NIXIE_MODEL_BASE_URL: 'http://127.0.0.1:8082/preview',
-    NIXIE_MODEL: ctx.config.model,
+    PREVIEW_MODEL_URL: 'http://127.0.0.1:8082/preview',
+    PREVIEW_MODEL: ctx.config.model,
   };
 
   const compose: unknown = Bun.YAML.parse(
@@ -195,10 +195,12 @@ test('it streams a preview reply through verify and saves the reported spend for
   expect({
     urls: ctx.calls,
     version: forwarded[0]?.headers.get('anthropic-version'),
+    authorization: forwarded[0]?.headers.get('authorization'),
     body: await forwarded[0]?.text(),
   }).toStrictEqual({
     urls: ['https://api.anthropic.com/v1/messages?beta=true'],
     version: '2023-06-01',
+    authorization: 'Bearer placeholder',
     body: JSON.stringify(body),
   });
 

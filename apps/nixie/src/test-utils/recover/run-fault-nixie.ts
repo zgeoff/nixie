@@ -20,6 +20,7 @@ import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { buildSwitchedSite } from '../build-switched-site.ts';
+import { buildTestModel } from '../build-test-model.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
 import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
 import { buildStandInNetwork } from './build-stand-in-network.ts';
@@ -28,11 +29,13 @@ import { connectToolServer } from './connect-tool-server.ts';
 import { formatKillLine } from './format-kill-line.ts';
 import { makeSwitchedVolumeReader } from './make-switched-volume-reader.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
+import { parseTestModel } from './parse-test-model.ts';
 import { toolServerSchema } from './tool-server-schema.ts';
 
-// nixie refuses a setting it doesn't know, so the test build's own never reach it
+// The command would warn about the test build's own settings.
 const {
   NIXIE_FAULT_POINT: faultPoint,
+  NIXIE_TEST_MODEL: testModel,
   NIXIE_TEST_SKIPPED_MS: skippedMs,
   NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
   NIXIE_TEST_TOOL_SERVER: toolServer,
@@ -93,6 +96,7 @@ process.exitCode = await runNixieCommand({
   print,
   stopRequested,
   clock,
+  ...(testModel === undefined ? {} : { model: buildTestModel(parseTestModel(testModel)) }),
   toolServerOrigins: toolServerOrigin === undefined ? [] : [toolServerOrigin],
   readVolume: makeSwitchedVolumeReader(diskFullPath),
   openNetwork: (settings) => {

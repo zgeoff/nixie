@@ -1124,12 +1124,12 @@ test.each([
   {
     why: 'NIXIE_EGRESS_DENY covers it',
     env: { NIXIE_EGRESS_DENY: '127.0.0.0/8' },
-    reason: 'nixie did not contact http://127.0.0.1:',
+    reason: 'which is in a denied range',
   },
   {
     why: 'NIXIE_LOCAL_ORIGINS leaves it out',
     env: { NIXIE_LOCAL_ORIGINS: 'http://localhost:9' },
-    reason: '{"detail":"a secret goes over plain http only to this machine',
+    reason: 'which is not a public address',
   },
 ])(
   'it sends a model on this machine nothing when $why, ends the turn with the reason, and tries no more',
@@ -1215,7 +1215,7 @@ test('it begins no model request while one of your rules denies models.step, and
 
   expect({ written: written.kind, refused, requests, sent: model.requests }).toStrictEqual({
     written: 'done',
-    refused: [{ work: 'models.step', origin: String(model.env['NIXIE_MODEL_BASE_URL']) }],
+    refused: [{ work: 'models.step', origin: model.origin }],
     requests: [],
     sent: [],
   });

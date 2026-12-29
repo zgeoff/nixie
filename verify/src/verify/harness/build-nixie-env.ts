@@ -39,14 +39,6 @@ export function buildNixieEnv(options: NixieEnvOptions) {
     NIXIE_REQUEST_COPIES: 'off',
     NIXIE_REQUEST_COPIES_DIR: join(dataFolder, 'request-copies'),
     NIXIE_WEB_DIR: options.webDir,
-    NIXIE_MODEL_API: 'anthropic-messages',
-
-    // nixie refuses a model that its provider catalog does not list
-    NIXIE_MODEL: 'claude-haiku-5-5',
-    NIXIE_MODEL_EFFORT: 'medium',
-    NIXIE_MODEL_KEY_PATH: join(dataFolder, 'model.key'),
-    NIXIE_MODEL_CONTEXT_WINDOW: '200000',
-    NIXIE_MODEL_SEES_PICTURES: 'yes',
 
     // the test build runs its guests as processes, so nothing reaches an impd
     NIXIE_IMPD_URL: 'http://127.0.0.1:9',

@@ -4,7 +4,7 @@ import { runPreviewModelCheck } from './run-preview-model-check.ts';
 test.each([200, 400, 404])(
   'it rejects an unrelated gateway reply with status %i',
   async (status) => {
-    const env = { NIXIE_MODEL_BASE_URL: 'http://127.0.0.1:8082/preview', NIXIE_MODEL: 'fern' };
+    const env = { PREVIEW_MODEL_URL: 'http://127.0.0.1:8082/preview', PREVIEW_MODEL: 'fern' };
 
     const send = () =>
       Promise.resolve(

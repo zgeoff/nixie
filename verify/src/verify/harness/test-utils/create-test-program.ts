@@ -90,7 +90,6 @@ if (command !== 'start') {
           NIXIE_DATA_PATH: dataPath,
           NIXIE_FILES_DIR: filesDir,
           NIXIE_ROOT_KEY_PATH: join(folder, 'data', 'root.key'),
-          NIXIE_MODEL_KEY_PATH: join(folder, 'data', 'model.key'),
           NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
         },
         standIns: { 'https://api.orchard.test': 'http://127.0.0.1:9' },

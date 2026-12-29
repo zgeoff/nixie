@@ -5,6 +5,8 @@ import { PROVIDER_KINDS } from '../constants.ts';
 
 const connected = z.object({
   provider: z.string(),
+
+  // deployment, with an origin and no action: an earlier release took the key from a file.
   by: z.enum(['you', 'deployment']),
   actionID: z.string().nullable(),
 
@@ -12,12 +14,14 @@ const connected = z.object({
   fingerprint: z.string(),
   lastDay: z.string().exactOptional(),
 
-  // Where the deployment's key goes. It belongs to the server at this address and to no other.
+  // Where a key from a file goes. It belongs to the server at this address and to no other.
   origin: z.string().exactOptional(),
 });
 
 const refused = z.object({ provider: z.string(), atMs: z.int() });
 const disconnected = z.object({ provider: z.string() });
+
+// Only an earlier release wrote it, for each key file it read. Stored logs still hold it.
 const taken = z.object({ provider: z.string(), digest: z.string() });
 
 export type ProviderClear =

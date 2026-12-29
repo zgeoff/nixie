@@ -44,23 +44,13 @@ services:
       PREVIEW_COMMIT: ${PREVIEW_COMMIT:-}
       # an invented name, so the preview shows how nixie addresses the person it works for
       NIXIE_OWNER_NAME: Juniper Vale
-      NIXIE_MODEL_API: anthropic-messages
-      NIXIE_MODEL: claude-haiku-5-5
-      NIXIE_MODEL_EFFORT: low
-      # the model's context window in tokens, from the provider's model list
-      NIXIE_MODEL_CONTEXT_WINDOW: '1000000'
-      NIXIE_MODEL_SEES_PICTURES: 'yes'
-      # the model gateway's route, which goes in front of every model API path. The program that runs
-      # nixie stands between the two, so `bun verify` can read each call
-      NIXIE_MODEL_BASE_URL: http://127.0.0.1:8082/preview
-      # a placeholder that the host's credential broker replaces in the authorization header on the
-      # way out; claude_plan sends it in that header
-      NIXIE_MODEL_CREDENTIAL: claude_plan
-      NIXIE_MODEL_KEY_PATH: /data/placeholder
+      PREVIEW_MODEL: claude-haiku-5-5
+      # the preview's runner records each request and sends it through the model gateway
+      PREVIEW_MODEL_URL: http://127.0.0.1:8082/preview
       # nixie refuses a model without these three, and the test build uses none of them, because it
       # runs the model's guest as a process
       NIXIE_IMPD_URL: http://127.0.0.1:9
-      NIXIE_IMPD_TOKEN_PATH: /data/placeholder
+      NIXIE_IMPD_TOKEN_PATH: /data/impd.token
       NIXIE_MODEL_IMAGE: preview@sha256:0000000000000000000000000000000000000000000000000000000000000000
     volumes:
       - data:/data

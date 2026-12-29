@@ -12,7 +12,7 @@ export async function runPreviewModelCheck(
     );
   },
 ): Promise<void> {
-  const baseURL = env['NIXIE_MODEL_BASE_URL'];
+  const baseURL = env['PREVIEW_MODEL_URL'];
 
   if (baseURL !== 'http://127.0.0.1:8082/preview') {
     throw new Error('expected the local preview gateway');
@@ -22,7 +22,7 @@ export async function runPreviewModelCheck(
   const response = await send(`${baseURL}/v1/messages`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: env['NIXIE_MODEL'], provider: 'preview-check' }),
+    body: JSON.stringify({ model: env['PREVIEW_MODEL'], provider: 'preview-check' }),
     redirect: 'error',
     signal: AbortSignal.timeout(5000),
   });

@@ -11,17 +11,15 @@ async function setupTest() {
   const folder = createTempDir('build-release').path;
   const outdir = join(folder, 'out');
   const impdTokenPath = join(folder, 'impd.token');
-  const modelKeyPath = join(folder, 'model.key');
 
   const store = await writeInstalledStore(folder);
 
   await writeReleaseBundle(outdir, join(import.meta.dir, '..', 'src', 'main.ts'));
   await writeFile(impdTokenPath, 'garden-impd-token');
-  await writeFile(modelKeyPath, 'garden-model-key');
 
   const guestPath = join(outdir, 'model-guest.js');
 
-  // The bundled command outside the workspace, with a model and an impd that no one runs.
+  // The bundled command outside the workspace, with sandbox settings for an impd that no one runs.
   const command = [process.execPath, join(outdir, 'main.js')];
 
   const options = {
@@ -30,12 +28,6 @@ async function setupTest() {
     env: buildFaultEnv(process.env, {
       NIXIE_DATA_PATH: store.dataPath,
       NIXIE_ROOT_KEY_PATH: store.rootKeyPath,
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'garden-model-1',
-      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: modelKeyPath,
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
       NIXIE_IMPD_URL: 'http://127.0.0.1:9',
       NIXIE_IMPD_TOKEN_PATH: impdTokenPath,
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
@@ -46,18 +38,24 @@ async function setupTest() {
     guestPath,
     removeGuest: () => rm(guestPath),
 
-    startWithModel: () => start(command, options),
+    startWithSandbox: (env: Readonly<Record<string, string>> = {}) =>
+      start(command, {
+        ...options,
+        env: (port) => ({ ...options.env, ...env, NIXIE_PORT: String(port) }),
+      }),
 
     // One that wrongly starts never exits, and run stops it only at a time limit.
-    runWithModel: () => run(command, { ...options, timeoutMs: 8000 }),
+    runWithSandbox: () => run(command, { ...options, timeoutMs: 8000 }),
   };
 }
 
 // nixie reads the guest before it asks impd for a sandbox, so the line about impd shows that the
 // bundle found its guest.
-test('it reads the model guest beside the bundled command, then starts and waits for impd, when it starts with a model', async () => {
+test('it reads the model guest beside the bundled command and waits for impd with the sandbox configured', async () => {
   const ctx = await setupTest();
-  const nixie = await ctx.startWithModel();
+
+  await using nixie = await ctx.startWithSandbox();
+
   const waiting = await nixie.waitForLine(/"event":"kernel\.worker_failed"/u);
   const exitCode = await nixie.stop();
 
@@ -67,12 +65,12 @@ test('it reads the model guest beside the bundled command, then starts and waits
   });
 });
 
-test('it refuses the model, naming the guest file, when the bundle has no guest beside the command', async () => {
+test('it refuses to start and names the model guest file when the bundle is missing it', async () => {
   const ctx = await setupTest();
 
   await ctx.removeGuest();
 
-  const result = await ctx.runWithModel();
+  const result = await ctx.runWithSandbox();
 
   expect(result).toStrictEqual({
     exitCode: 1,
@@ -81,4 +79,14 @@ test('it refuses the model, naming the guest file, when the bundle has no guest 
     ),
     stderr: '',
   });
+});
+
+test('it warns that the fault build model setting is unknown and starts the release', async () => {
+  const ctx = await setupTest();
+
+  await using nixie = await ctx.startWithSandbox({ NIXIE_TEST_MODEL: 'not JSON' });
+
+  await nixie.waitForLine(/"event":"nixie\.serving"/u);
+
+  expect(nixie.output()).toMatch(/"event":"config\.unknown_key",[^\n]*"key":"NIXIE_TEST_MODEL"/u);
 });

@@ -232,7 +232,7 @@ async function openHost(
       {
         reason: 'model',
         detail:
-          'check the NIXIE_MODEL, NIXIE_CODE_IMAGE, NIXIE_COMPUTER_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
+          'check the sandbox image settings, NIXIE_IMPD_URL and NIXIE_IMPD_TOKEN_PATH, or unset the sandbox settings to start without the sandbox runtime',
       },
       { ...toErrorFields(started.error), ...pickErrorPath(started.error) },
     );
@@ -329,8 +329,7 @@ type Opened<T> =
   | ({ readonly kind: 'open' } & T)
   | { readonly kind: 'failed'; readonly error: unknown };
 
-// Opens the model from its settings, or none when no model is set. Its failure is the operator's to
-// fix in the settings or their files, so it comes back as a value.
+// Opens the sandbox runtime and its model harness when sandbox settings are present.
 async function openModel(
   io: CommandIO,
   settings: NixieSettings,
@@ -345,6 +344,7 @@ async function openModel(
       openRuntime: io.openRuntime,
       readGuestScript: io.readGuestScript,
       mounted,
+      ...(io.model === undefined ? {} : { model: io.model }),
     });
 
     return { kind: 'open', model };

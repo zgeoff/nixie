@@ -191,13 +191,13 @@ test('it registers the root key and each secret file as a secret', async () => {
   });
 });
 
-test('it writes tool overrides and mounts a model key from settings Pulumi resolves', async () => {
+test('it writes tool overrides and mounts a captcha key from values Pulumi resolves', async () => {
   const ctx = await setupTest();
 
   createNixie('nixie', {
     ...buildTestNixieArgs(),
     settings: {
-      home_models: output([{ id: 'attic', model: 'moss-7b' }]),
+      captcha_solver: output('capsolver'),
       mcp_tool_overrides: output({
         'postbox.send': {
           changes_data: true,
@@ -207,7 +207,7 @@ test('it writes tool overrides and mounts a model key from settings Pulumi resol
         },
       }),
     },
-    secretFiles: { 'home_models.attic.key_path': 'an invented key' },
+    secretFiles: { captcha_solver_key_path: output('an invented key') },
   });
 
   const config = await ctx.stub.whenRegistered('kubernetes:core/v1:ConfigMap::nixie-config');
@@ -218,13 +218,14 @@ test('it writes tool overrides and mounts a model key from settings Pulumi resol
       data: {
         'config.yaml': [
           '"origin": "https://nixie.example.com"',
-          '"home_models": [{"id":"attic","model":"moss-7b","key_path":"/run/secrets/home-models.attic.key"}]',
+          '"captcha_solver": "capsolver"',
           '"mcp_tool_overrides": {"postbox.send":{"changes_data":true,"destinations":{"recipient":"address"},"content":["subject","body"],"check":null}}',
+          '"captcha_solver_key_path": "/run/secrets/captcha-solver-key"',
           '',
         ].join('\n'),
       },
     },
-    { stringData: { value: { 'home-models.attic.key': 'an invented key' } } },
+    { stringData: { value: { 'captcha-solver-key': 'an invented key' } } },
   ]);
 });
 
@@ -248,9 +249,9 @@ test('it refuses a secret file whose key names no setting', async () => {
   expect(() =>
     createNixie('nixie', {
       ...buildTestNixieArgs(),
-      secretFiles: { 'home_models.attic': 'an invented key' },
+      secretFiles: { 'greenhouse.token_path': 'an invented token' },
     }),
-  ).toThrow("secretFiles can't take home_models.attic:");
+  ).toThrow("secretFiles can't take greenhouse.token_path:");
 });
 
 test.each([undefined, {}])(

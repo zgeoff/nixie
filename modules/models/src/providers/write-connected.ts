@@ -12,12 +12,8 @@ interface NewConnection {
   readonly ref: string | null;
   readonly key: string;
   readonly label: string;
-  readonly by: 'you' | 'deployment';
-  readonly actionID: ActionID | null;
+  readonly actionID: ActionID;
   readonly lastDay?: string | undefined;
-
-  // Where a key of the deployment goes.
-  readonly origin?: string;
 
   // Who signed in, in the provider's words. Left out for a key.
   readonly account?: string;
@@ -34,7 +30,7 @@ export async function writeConnected(
   const kept = {
     value: connection.key,
     ...(connection.ref === null ? { label: connection.label } : { ref: connection.ref }),
-    ...(connection.actionID === null ? {} : { signedInBy: connection.actionID }),
+    signedInBy: connection.actionID,
   };
 
   const words = connection.account === undefined ? undefined : { account: connection.account };
@@ -47,11 +43,10 @@ export async function writeConnected(
       kind: PROVIDER_KINDS.connected,
       clear: {
         provider: connection.provider,
-        by: connection.by,
+        by: 'you',
         actionID: connection.actionID,
         fingerprint: tx.fingerprint(connection.key).slice(0, FINGERPRINT_LENGTH),
         ...(connection.lastDay === undefined ? {} : { lastDay: connection.lastDay }),
-        ...(connection.origin === undefined ? {} : { origin: connection.origin }),
       },
     },
     words,

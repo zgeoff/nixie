@@ -48,7 +48,6 @@ export async function writeAccepted(
     ref: list.kept.at(-1)?.ref ?? null,
     key: accepted.token,
     label: 'a sign-in with a code',
-    by: 'you',
     actionID: current.actionID,
     account: accepted.account,
   });

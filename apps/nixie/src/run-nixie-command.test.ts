@@ -69,9 +69,6 @@ function setupTest() {
 
   writeFileSync(rootKeyPath, crypto.getRandomValues(new Uint8Array(32)));
 
-  // the key file that modelEnv names
-  writeFileSync(join(folder, 'model.key'), 'orchard-key-1');
-
   const dataPath = join(folder, 'nixie.db');
   const lines: string[] = [];
 
@@ -151,12 +148,6 @@ function setupTest() {
     run,
     startUntilStopped,
     modelEnv: {
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'garden-model-1',
-      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: join(folder, 'model.key'),
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
       NIXIE_IMPD_URL: 'http://127.0.0.1:9',
       NIXIE_IMPD_TOKEN_PATH: join(folder, 'impd.token'),
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
@@ -698,17 +689,14 @@ test('it takes no flag at a start, such as one that names a network', async () =
   });
 });
 
-test('it refuses a start whose model settings are incomplete, before it opens the store', async () => {
+test('it refuses a start whose sandbox settings are incomplete, before it opens the store', async () => {
   const ctx = setupTest();
 
-  const code = await ctx.run(['start'], {
-    NIXIE_MODEL_API: 'anthropic-messages',
-    NIXIE_MODEL: 'garden-model-1',
-  });
+  const code = await ctx.run(['start'], { NIXIE_IMPD_URL: 'http://127.0.0.1:9' });
 
   expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
     code: 1,
-    line: 'refused model: NIXIE_MODEL_API is set, so set NIXIE_MODEL_EFFORT, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+    line: 'refused model: a sandbox host needs all of NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE, so set NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
 });
 
@@ -2096,18 +2084,12 @@ test('it exits 1 when the host socket cannot open, and a later start works', asy
   });
 });
 
-test('it refuses a model whose impd token file is missing, naming the settings to check, and a later start without the model works', async () => {
+test('it refuses startup when the impd token file is missing and a later start without the sandbox works', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
   const code = await ctx.run(['start'], {
-    NIXIE_MODEL_API: 'anthropic-messages',
-    NIXIE_MODEL: 'garden-model-1',
-    NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-    NIXIE_MODEL_EFFORT: 'medium',
-    NIXIE_MODEL_KEY_PATH: '/nonexistent/model-key',
-    NIXIE_MODEL_CONTEXT_WINDOW: '200000',
     NIXIE_IMPD_URL: 'http://127.0.0.1:9',
     NIXIE_IMPD_TOKEN_PATH: '/nonexistent/impd-token',
     NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
@@ -2124,7 +2106,7 @@ test('it refuses a model whose impd token file is missing, naming the settings t
       level: 'error',
       reason: 'model',
       detail:
-        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE, NIXIE_COMPUTER_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
+        'check the sandbox image settings, NIXIE_IMPD_URL and NIXIE_IMPD_TOKEN_PATH, or unset the sandbox settings to start without the sandbox runtime',
       error: 'Error',
       code: 'ENOENT',
       path: '/nonexistent/impd-token',
@@ -2263,7 +2245,7 @@ test('it starts while nothing answers at the impd address, and logs that it reac
   });
 });
 
-test('it starts on a provider that nixie knows with no address and no context window', async () => {
+test('it starts with removed model file settings and logs unknown keys without their values', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -2272,26 +2254,30 @@ test('it starts on a provider that nixie knows with no address and no context wi
 
   const started = await ctx.startRunning({
     ...ctx.modelEnv,
-    NIXIE_MODEL: 'claude-haiku-5-5',
-    NIXIE_MODEL_BASE_URL: '',
-    NIXIE_MODEL_CONTEXT_WINDOW: '',
+    NIXIE_MODEL_API: 'Secret-Marker-91',
+    NIXIE_MODEL_KEY_PATH: '/nonexistent/Secret-Marker-91',
   });
 
   const code = await started.stop();
 
-  expect(code).toBe(0);
+  expect({
+    code,
+    warned: ctx.readLog().slice(0, 2),
+    isValueShown: ctx.lines.join('\n').includes('Secret-Marker-91'),
+  }).toMatchObject({
+    code: 0,
+    warned: [
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_MODEL_API' },
+      { level: 'warn', event: 'config.unknown_key', key: 'NIXIE_MODEL_KEY_PATH' },
+    ],
+    isValueShown: false,
+  });
 });
 
-test('it refuses to start a store nobody installed before it reads the model settings files', async () => {
+test('it refuses to start a store nobody installed before it reads the impd token file', async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['start'], {
-    NIXIE_MODEL_API: 'anthropic-messages',
-    NIXIE_MODEL: 'garden-model-1',
-    NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-    NIXIE_MODEL_EFFORT: 'medium',
-    NIXIE_MODEL_KEY_PATH: '/nonexistent/model-key',
-    NIXIE_MODEL_CONTEXT_WINDOW: '200000',
     NIXIE_IMPD_URL: 'http://127.0.0.1:9',
     NIXIE_IMPD_TOKEN_PATH: '/nonexistent/impd-token',
     NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
@@ -2423,36 +2409,10 @@ test.each([
     /^refused bad-setting: NIXIE_LOCAL_ORIGINS must hold origins, such as http:\/\/localhost:11434, split on commas or spaces$/u,
   ],
   [
-    'NIXIE_MODEL_CONTEXT_WINDOW',
-    {
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'Secret-Marker-91',
-      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: 'Secret-Marker-91',
-      NIXIE_MODEL_CONTEXT_WINDOW: 'Secret-Marker-91',
-      NIXIE_IMPD_URL: 'Secret-Marker-91',
-      NIXIE_IMPD_TOKEN_PATH: 'Secret-Marker-91',
-      NIXIE_MODEL_IMAGE: 'Secret-Marker-91',
-    },
+    'NIXIE_MODEL_IMAGE',
+    { NIXIE_IMPD_URL: 'Secret-Marker-91', NIXIE_IMPD_TOKEN_PATH: 'Secret-Marker-91' },
     1,
-    /^refused bad-setting: NIXIE_MODEL_CONTEXT_WINDOW must be the model's context window in tokens, such as 200000$/u,
-  ],
-  [
-    'NIXIE_MODEL_EFFORT',
-    {
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'Secret-Marker-91',
-      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-      NIXIE_MODEL_EFFORT: 'Secret-Marker-91',
-      NIXIE_MODEL_KEY_PATH: 'Secret-Marker-91',
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
-      NIXIE_IMPD_URL: 'Secret-Marker-91',
-      NIXIE_IMPD_TOKEN_PATH: 'Secret-Marker-91',
-      NIXIE_MODEL_IMAGE: 'Secret-Marker-91',
-    },
-    1,
-    /^refused model: set effort to low, medium, high, xhigh or max; api, model, baseURL, effort, credential and within are NIXIE_MODEL_API, NIXIE_MODEL, NIXIE_MODEL_BASE_URL, NIXIE_MODEL_EFFORT, NIXIE_MODEL_CREDENTIAL and NIXIE_MODEL_WITHIN$/u,
+    /^refused model: a sandbox host needs all of NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE, so set NIXIE_MODEL_IMAGE too$/u,
   ],
 ] as const)(
   'it refuses a start over a bad %s with its own refusal, printing no setting value',
@@ -2791,12 +2751,6 @@ test.each([
     title: 'has a model it cannot open',
     refusal: 'model',
     env: {
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'garden-model-1',
-      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: '/nonexistent/model-key',
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
       NIXIE_IMPD_URL: 'http://127.0.0.1:9',
       NIXIE_IMPD_TOKEN_PATH: '/nonexistent/impd-token',
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
@@ -3091,7 +3045,6 @@ test('it names the sandboxes in its health when their host is away as nixie star
 
   await ctx.writeInstalledStore();
 
-  writeFileSync(ctx.modelEnv.NIXIE_MODEL_KEY_PATH, 'garden-model-key');
   writeFileSync(ctx.modelEnv.NIXIE_IMPD_TOKEN_PATH, 'garden-impd-token');
 
   // nothing listens at the impd address in these settings
@@ -3153,7 +3106,6 @@ test("it exits when the store's thread ends while the model still opens", async 
 
   await ctx.writeInstalledStore();
 
-  writeFileSync(join(ctx.folder, 'model.key'), 'leek-key');
   writeFileSync(join(ctx.folder, 'impd.token'), 'leek-token');
 
   const workers = recordWorkers();

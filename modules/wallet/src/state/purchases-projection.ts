@@ -41,8 +41,6 @@ export const PURCHASES_PROJECTION: Projection<WalletTables> = {
           currency: purchased.currency,
           page_total_micros: purchased.pageTotalMicros,
           charged_micros: purchased.chargedMicros,
-          rate_dollars: purchased.rate?.dollars ?? null,
-          rate_date: purchased.rate?.date ?? null,
           shop: purchased.shop,
           card_id: purchased.cardID,
           status: purchased.status,

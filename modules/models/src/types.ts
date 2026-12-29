@@ -102,30 +102,13 @@ export interface StartedSignIn {
   readonly lastsMs: number;
 }
 
-// A key that only the deployment holds, so there is nothing for the user to connect.
-interface DeploymentKey extends KeySource {
-  readonly kind: 'deployment';
-  readonly sites: Sites;
-}
-
-// Where the deployment keeps a key.
-export interface KeySource {
-  readonly readKey: () => Promise<string>;
-
-  // What the deployment calls the setting that names the key's file, for the user to look at.
-  readonly keySetting?: string;
-
-  // The last day the key works, as YYYY-MM-DD.
-  readonly lastDay?: string;
-}
-
 // Somewhere a model runs, such as a Claude plan or OpenRouter. Each one is an adapter that holds
 // its own address, and the distribution lists them.
 export interface Provider<Profile> {
   // Kept with the user's choice, so it never changes. It is also the type of its secrets use.
   readonly id: string;
   readonly name: string;
-  readonly connect: PastedKey | CodeSignIn | DeploymentKey | { readonly kind: 'none' };
+  readonly connect: PastedKey | CodeSignIn | { readonly kind: 'none' };
 
   // Where its model requests go.
   readonly reaches: { readonly origin: string; readonly within?: string };
@@ -149,8 +132,8 @@ export interface Provider<Profile> {
   readonly findPrice: (model: string, usage: ModelUsage, added?: AddedModel) => number | null;
 }
 
-// What the deployment sets nixie up with, until the user chooses.
-export interface FirstModel extends Partial<KeySource> {
+// What the distribution sets nixie up with, until the user chooses.
+export interface FirstModel {
   readonly choice: ModelChoice;
 }
 
@@ -223,24 +206,25 @@ export interface ProviderRow {
   // The place of the last connect in the log, or null before the first.
   connected_seq: number | null;
 
-  // The action that connected it, or null when the deployment did.
+  // The action that connected it, or null for a key that an earlier release took from a file.
   action_id: string | null;
+
+  // deployment: only in the history of an earlier release, which took keys from files.
   connected_by: 'you' | 'deployment' | null;
   last_day: string | null;
 
-  // Where the deployment's key goes, or null for a key that the user pasted.
+  // Where a key from a file goes, or null for one that the user connected.
   origin: string | null;
   fingerprint: string | null;
 
   // When it refused the credential it has now.
   refused_at_ms: number | null;
 
-  // Of the deployment's key file, as nixie last read it.
+  // Of the key file that an earlier release last read. Nothing reads it now.
   taken_digest: string | null;
 
   // The last connect, whose event seals which account signed in.
   account_event_id: string | null;
-  connected_at_ms: number | null;
 }
 
 // Each provider's last try to sign in with a code, until it is kept.

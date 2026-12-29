@@ -485,12 +485,6 @@ test('it reads the idle wake of a start with a model as milliseconds', () => {
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
       NIXIE_WAKE_AFTER: '15m',
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'garden-model-1',
-      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: '/keys/model.key',
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
       NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
       NIXIE_IMPD_TOKEN_PATH: '/keys/impd.token',
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
@@ -500,7 +494,7 @@ test('it reads the idle wake of a start with a model as milliseconds', () => {
 
   expect(picked).toMatchObject({
     kind: 'picked',
-    settings: { wakeAfterMs: 900_000, model: { choice: { model: 'garden-model-1' } } },
+    settings: { wakeAfterMs: 900_000, model: { impdURL: 'http://127.0.0.1:7070' } },
   });
 });
 
@@ -565,17 +559,11 @@ test('it installs with an owner name and an idle wake but no model, since instal
   });
 });
 
-test('it reads the model a start runs from its settings', () => {
+test('it reads the sandbox host that a start runs its models on', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'garden-model-1',
-      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: '/keys/model.key',
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
       NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
       NIXIE_IMPD_TOKEN_PATH: '/keys/impd.token',
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
@@ -587,10 +575,8 @@ test('it reads the model a start runs from its settings', () => {
     kind: 'picked',
     settings: {
       model: {
-        choice: { provider: 'home', model: 'garden-model-1' },
-        home: { contextWindow: 200_000 },
-        keyPath: '/keys/model.key',
         impdURL: 'http://127.0.0.1:7070',
+        impdTokenPath: '/keys/impd.token',
         image: `guest@sha256:${'a'.repeat(64)}`,
         codeImage: null,
       },
@@ -598,13 +584,12 @@ test('it reads the model a start runs from its settings', () => {
   });
 });
 
-test('it refuses a start whose model settings are incomplete, naming what to set', () => {
+test('it refuses a start whose sandbox settings are incomplete, naming what to set', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'garden-model-1',
+      NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
     }).settings,
     'start',
   );
@@ -613,16 +598,16 @@ test('it refuses a start whose model settings are incomplete, naming what to set
     kind: 'refused',
     reason: 'model',
     detail:
-      'NIXIE_MODEL_API is set, so set NIXIE_MODEL_EFFORT, NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
+      'a sandbox host needs all of NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE, so set NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too',
   });
 });
 
-test('it installs with model and serve settings set, since install runs and serves nothing', () => {
+test('it installs with sandbox and serve settings set, since install runs and serves nothing', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_MODEL_API: 'anthropic-messages',
+      NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
       NIXIE_PORT: '8080',
     }).settings,
     'install',
@@ -653,12 +638,6 @@ test("it reads the code image a start runs the model's code in, beside the model
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_MODEL_API: 'anthropic-messages',
-      NIXIE_MODEL: 'garden-model-1',
-      NIXIE_MODEL_BASE_URL: 'https://models.example.test',
-      NIXIE_MODEL_EFFORT: 'medium',
-      NIXIE_MODEL_KEY_PATH: '/keys/model.key',
-      NIXIE_MODEL_CONTEXT_WINDOW: '200000',
       NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
       NIXIE_IMPD_TOKEN_PATH: '/keys/impd.token',
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
@@ -680,7 +659,7 @@ test.each([
   'NIXIE_OWNER_NAME',
   'NIXIE_WAKE_AFTER',
   'NIXIE_ENCODER_DIR',
-  'NIXIE_MODEL_API',
+  'NIXIE_IMPD_URL',
   'NIXIE_CODE_IMAGE',
   'NIXIE_COMPUTER_IMAGE',
 ])('it reads an empty %s as unset', (name) => {

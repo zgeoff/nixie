@@ -9,7 +9,6 @@ const JSON_TYPES: Readonly<Record<ConfigSetting['shape'], JsonObject>> = {
   number: { type: ['number', 'null'] },
   list: { type: ['array', 'null'], items: { type: 'string' } },
   mapping: { type: ['object', 'null'] },
-  mappings: { type: ['array', 'null'], items: { type: 'object' } },
 };
 
 // The JSON Schema of the settings file, which an editor checks the file against.

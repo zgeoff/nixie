@@ -46,35 +46,13 @@ counts from the next turn.
 When a model stops working, such as after its key ends, the work waits. It goes on once you connect
 the provider again or choose another model.
 
-## Use a model server of your own
+## Move model setup to Models
 
-nixie can call a server that speaks Anthropic's Messages API or OpenAI's Responses API.
+If your deployment set up a provider from a key file, remove that setup when you upgrade.
 
-1. Add the server to `home_models` in `config.yaml`:
-
-   ```yaml
-   home_models:
-     - id: shed
-       name: Shed server
-       api: openai-responses
-       base_url: https://models.example.com/v1
-       model: <model_name>
-       context_window: 131072
-       key_path: /run/secrets/shed-key
-   ```
-
-   `context_window` is how many tokens the model holds. Leave out `key_path` when the server needs
-   no key. Add `sees_pictures: true` when the model reads pictures.
-
-   On Kubernetes, put `home_models` in the `settings` of the [component](kubernetes.md#install).
-   Leave `key_path` out of the entry, and put the key in `secretFiles`, named by the server's ID:
-   `secretFiles: { 'home_models.shed.key_path': config.requireSecret('shedKey') }`.
-
-2. When the server's address is private, add `within` with the one network it is in, such as
-   `within: 192.0.2.20/32`. When the server is on nixie's own host, list its origin in
-   `local_origins` instead.
-3. Start nixie again, as [Change a setting or a secret](compose.md#change-a-setting-or-a-secret)
-   says. On Kubernetes, run `pulumi up`.
-
-Expect: the server by its name on the "Models" page. Use HTTPS when the server takes a key, because
-anyone on the network can read a key sent over plain HTTP.
+1. Remove `model`, `model_api`, `model_base_url`, `model_credential`, `model_effort` and
+   `model_key_path` from `config.yaml` or the Pulumi `settings`. Remove any matching environment
+   variables. Remove the model key file mount from Compose or its entry from Pulumi `secretFiles`.
+2. Finish the [Compose](compose.md#upgrade) or [Kubernetes](kubernetes.md#upgrade) upgrade.
+3. Open "Models". If your provider is disconnected, [connect it](#connect-a-provider). If the
+   conversation has no model selected, [choose one](#choose-what-runs-on-it).

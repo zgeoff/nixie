@@ -9,9 +9,6 @@ export interface Connection {
   // The kept credential, or null for a provider that takes none or has none.
   readonly ref: string | null;
   readonly row: ProviderRow | null;
-
-  // Whether the deployment's settings now name another server than the one its key was taken for.
-  readonly isMoved: boolean;
 }
 
 // How a provider stands now. It is connected while the secrets service keeps its credential, and one
@@ -31,18 +28,19 @@ export async function readConnection<Profile>(
 
   const kept = list?.kept.at(-1) ?? null;
   const origin = row?.origin ?? null;
-  const isMoved = origin !== null && origin !== provider.reaches.origin;
+
+  // A key that an earlier release took from a file goes to the server it was taken for and to no other.
+  const isForAnotherServer = origin !== null && origin !== provider.reaches.origin;
 
   return {
     state: pickState({
       takesCredential: provider.connect.kind !== 'none',
-      kept: isMoved ? null : kept,
+      kept: isForAnotherServer ? null : kept,
       row: row ?? null,
       nowMs: tx.nowMs,
     }),
     ref: kept?.ref ?? null,
     row: row ?? null,
-    isMoved,
   };
 }
 

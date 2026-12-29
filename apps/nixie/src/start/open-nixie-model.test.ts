@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { writeFile } from 'node:fs/promises';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
+import { createRequestCopies } from '@heynixie/models';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -11,6 +11,45 @@ import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts'
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
 import { startModelHost } from './test-utils/start-model-host.ts';
+
+test('it uses request copies and key warning days supplied with the model', async () => {
+  const copies = createRequestCopies({
+    storage: createOutsideStorage().storage,
+    startsOn: false,
+    days: 7,
+    bytes: 1024,
+    scrubText: (text) => text,
+  });
+
+  const ctx = await startModelHost({
+    runtime: setupProcessSandboxes(),
+    baseURL: 'http://127.0.0.1:9',
+    modelOptions: { copies, warnDays: 7 },
+  });
+
+  const lastDay = new Date(ctx.clock.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+
+  const connected = await ctx.you.act('models.connect', {
+    provider: 'home',
+    key: 'replacement-test-key',
+    lastDay,
+  });
+
+  invariant(connected.kind === 'done', 'the test model key was refused');
+
+  const models = await ctx.you.act('models.read', {});
+  const warning = await ctx.you.act('models.context', {});
+
+  expect({
+    copies: models.kind === 'done' ? models.value.copies : models,
+    warning: warning.kind === 'done' ? warning.value : warning,
+  }).toStrictEqual({
+    copies: { isOn: false, untilMs: null },
+    warning: {
+      warning: `The key of Test model works until ${lastDay}. Connect a new one before then.`,
+    },
+  });
+});
 
 // Each text is the next answer of the model at home, null is one that never comes, and a scripted one
 // goes out as it is. The shed, a second provider, gives the other answers.
@@ -139,7 +178,7 @@ async function setupTest(
       });
     },
 
-    // Starts a nixie whose settings name no model, on the same runtime and shed.
+    // Starts nixie with no model chosen, on the same runtime and shed.
     startNew: () =>
       startModelHost({
         runtime,
@@ -365,18 +404,34 @@ test('it runs the conversation and a task on two providers at once, each with it
   });
 });
 
-test('it has connected each provider whose key the deployment holds by the time a new nixie has started', async () => {
-  const ctx = await setupTest([]);
-  const read = await ctx.you.act('models.read', {});
+test('it starts with five built-in connections and waits for the user to choose a model', async () => {
+  const host = await startModelHost({
+    runtime: setupProcessSandboxes(),
+    baseURL: 'http://127.0.0.1:9',
+    isNew: true,
+  });
+
+  const read = await host.you.act('models.read', {});
 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-  expect(
-    read.value.providers.map((provider) => ({ id: provider.id, state: provider.state })),
-  ).toIncludeAllMembers([
-    { id: 'home', state: 'connected' },
-    { id: 'shed', state: 'connected' },
-  ]);
+  expect({
+    providers: read.value.providers.map((provider) => ({
+      id: provider.id,
+      connect: provider.connect,
+      state: provider.state,
+    })),
+    choice: read.value.conversation.choice,
+  }).toStrictEqual({
+    providers: [
+      { id: 'claude-plan', connect: 'paste', state: 'not-connected' },
+      { id: 'chatgpt-plan', connect: 'code', state: 'not-connected' },
+      { id: 'anthropic-key', connect: 'paste', state: 'not-connected' },
+      { id: 'openai-key', connect: 'paste', state: 'not-connected' },
+      { id: 'openrouter', connect: 'paste', state: 'not-connected' },
+    ],
+    choice: null,
+  });
 });
 
 test('it makes a turn wait and say so when the provider refuses the key, and goes on once another model is chosen', async () => {
@@ -480,7 +535,7 @@ test('it says that a rule keeps the turn from its model before the network that 
   });
 });
 
-test('it goes on with a turn whose key was refused once the key file holds another key', async () => {
+test('it goes on with a turn whose key was refused once you replace the key in Models', async () => {
   const ctx = await setupTest([
     {
       kind: 'error',
@@ -498,9 +553,12 @@ test('it goes on with a turn whose key was refused once the key file holds anoth
     expect(previews.map((preview) => preview.kind)).toContain('model-wait');
   });
 
-  await writeFile(ctx.keyPath, 'orchard-new-key\n');
+  const connected = await ctx.you.act('models.connect', {
+    provider: 'home',
+    key: 'orchard-new-key',
+  });
 
-  ctx.clock.advance(60_000);
+  invariant(connected.kind === 'done', `the connection ended ${connected.kind}`);
 
   const texts = await ctx.waitForTexts(2);
 

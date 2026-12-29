@@ -1,10 +1,10 @@
 import type { NixieEnvSettings } from '../types.ts';
 
-type SettingShape = 'text' | 'integer' | 'number' | 'list' | 'mapping' | 'mappings';
+type SettingShape = 'text' | 'integer' | 'number' | 'list' | 'mapping';
 
 export interface ConfigSetting {
-  // What the settings file holds for it. The variable holds a list split on commas, and one mapping or
-  // a list of them as JSON.
+  // What the settings file holds for it. The variable holds a list split on commas, and a mapping as
+  // JSON.
   readonly shape: SettingShape;
 
   // What an editor shows beside the key.
@@ -44,7 +44,8 @@ export const CONFIG_SETTINGS = {
   NIXIE_FILES_DIR: { shape: 'text', about: 'The folder that nixie keeps files in.' },
   NIXIE_REQUEST_COPIES: {
     shape: 'text',
-    about: 'always to keep a copy of each request to the model, or off. off by default.',
+    about:
+      'With a copies directory, always starts copying and off lets you turn copying on in Models. Leave this unset to hide the controls.',
   },
   NIXIE_REQUEST_COPIES_DAYS: {
     shape: 'integer',
@@ -57,25 +58,6 @@ export const CONFIG_SETTINGS = {
   NIXIE_REQUEST_COPIES_DIR: {
     shape: 'text',
     about: 'The folder that keeps a copy of each request to the model.',
-  },
-  NIXIE_MODEL_API: { shape: 'text', about: 'The API that the first model speaks.' },
-  NIXIE_MODEL: { shape: 'text', about: 'The name of the first model.' },
-  NIXIE_MODEL_BASE_URL: { shape: 'text', about: "The address of the model's API." },
-  NIXIE_MODEL_EFFORT: { shape: 'text', about: 'How hard the model thinks.' },
-  NIXIE_MODEL_CREDENTIAL: { shape: 'text', about: 'The kind of credential the key file holds.' },
-  NIXIE_MODEL_KEY_PATH: { shape: 'text', about: "The file that holds the model's key." },
-  NIXIE_MODEL_CONTEXT_WINDOW: {
-    shape: 'integer',
-    about: "The model's context window in tokens, for a model server of your own.",
-  },
-  NIXIE_MODEL_WITHIN: {
-    shape: 'text',
-    about: 'The one private network that the model may answer from, such as 192.168.1.20/32.',
-  },
-  NIXIE_MODEL_SEES_PICTURES: { shape: 'text', about: 'yes when the model reads images, or no.' },
-  NIXIE_HOME_MODELS: {
-    shape: 'mappings',
-    about: 'The model servers of your own, each with an id, a base_url and a model.',
   },
   NIXIE_KEY_WARN_DAYS: {
     shape: 'number',
