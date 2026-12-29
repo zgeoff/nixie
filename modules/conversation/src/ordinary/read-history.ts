@@ -1,5 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { findMessageType, text } from '@heynixie/threads';
+import { findMessageType, text as threadText } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage } from '@heynixie/threads';
 import { CHAT_MESSAGE_TYPES } from '../chat/chat-message-types.ts';
 import { parsePostedFiles } from '../chat/operations/parse-posted-files.ts';
@@ -170,7 +170,9 @@ function isLegacyVisible(entry: RecordedMessage, query: HistoryQuery): boolean {
   if (query.isChatOnly === true) {
     return (
       (entry.from.kind === 'user' && CHAT_MESSAGE_TYPES.posted.is(entry)) ||
-      (entry.from.kind === 'thread' && entry.from.threadID === entry.threadID && text.is(entry))
+      (entry.from.kind === 'thread' &&
+        entry.from.threadID === entry.threadID &&
+        threadText.is(entry))
     );
   }
 

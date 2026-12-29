@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -239,7 +240,8 @@ test('it gives a new speech session pinned instructions and the recent chat as b
 
   invariant(pinned.kind === 'done', `the pin ended ${pinned.kind}`);
 
-  const threadID = CONVERSATION_THREAD_ID;
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
   const thread = await ctx.desk.act('conversation.read-thread', { threadID });
 
   invariant(thread.kind === 'done', 'the ordinary conversation is available');
@@ -247,7 +249,8 @@ test('it gives a new speech session pinned instructions and the recent chat as b
   const sent = await ctx.desk.act('conversation.send', {
     threadID,
     membershipVersion: thread.value.thread.membershipVersion,
-    message: 'We are baking rolls on Saturday. Compare plum-plum-plum-plum with sample-mint-lantern.',
+    message:
+      'We are baking rolls on Saturday. Compare plum-plum-plum-plum with sample-mint-lantern.',
   });
 
   invariant(sent.kind === 'done', 'the ordinary message was sent');
