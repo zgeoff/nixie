@@ -75,7 +75,7 @@ test.each([
   expect(pickUsedFunctions(code)).toStrictEqual({ kind: 'found', functions: [] });
 });
 
-test('it finds both areas when their aliases share a name', () => {
+test('it finds each area where its alias is in scope', () => {
   const code = `
     { const patch = nixie.beds; await patch.read() }
     { const patch = nixie.orchard; await patch.read() }
@@ -85,8 +85,21 @@ test('it finds both areas when their aliases share a name', () => {
     kind: 'found',
     functions: [
       { area: 'beds', name: 'read', line: 2 },
-      { area: 'orchard', name: 'read', line: 2 },
+      { area: 'orchard', name: 'read', line: 3 },
     ],
+  });
+});
+
+test.each([
+  [
+    'a block-local array',
+    'const { beds } = nixie; { const beds = []; beds.map(String); } beds.read()',
+  ],
+  ['a parameter', 'const beds = nixie.beds; const print = (beds) => String(beds); beds.read()'],
+])('it ignores %s that shadows an area alias', (_name, code) => {
+  expect(pickUsedFunctions(code)).toStrictEqual({
+    kind: 'found',
+    functions: [{ area: 'beds', name: 'read', line: 1 }],
   });
 });
 

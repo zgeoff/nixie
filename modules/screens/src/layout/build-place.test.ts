@@ -99,29 +99,44 @@ test('it shows a placement after an offline screen reconnects', async () => {
   ]);
 });
 
-test('it starts a timed placement when the screen reconnects', async () => {
-  const ctx = await setupTest();
-  const tide = await ctx.addWidget();
+test.each([
+  ['after a long absence', 61_000, 10 * 60_000],
+  ['before the offline notice', 0, 15_000],
+  ['after the full duration passes offline', 0, 10 * 60_000],
+])(
+  'it starts a timed placement when the screen reconnects %s',
+  async (_name, awayMs, untilBackMs) => {
+    const ctx = await setupTest();
+    const tide = await ctx.addWidget();
 
-  ctx.tab.close();
-  ctx.advance(61_000);
+    ctx.tab.close();
+    ctx.advance(awayMs);
 
-  await ctx.place({ instanceID: tide.instanceID, minutes: 2 });
+    await ctx.place({ instanceID: tide.instanceID, minutes: 2 });
 
-  ctx.advance(10 * 60_000);
+    ctx.advance(untilBackMs);
 
-  const back = await ctx.openTab('ses-desk');
-  const during = await back.waitForScene((one) => (one.layout?.regions[0]?.page ?? null) !== null);
+    const back = await ctx.openTab('ses-desk');
 
-  ctx.advance(2 * 60_000);
+    const during = await back.waitForScene(
+      (one) => (one.layout?.regions[0]?.page ?? null) !== null,
+    );
 
-  const after = await back.waitForScene((one) => one.layout?.regions[0]?.page === null);
+    ctx.advance(2 * 60_000 - 1);
 
-  expect([listPageNames(during), listPageNames(after)]).toStrictEqual([
-    ['Tides one', null],
-    [null, null],
-  ]);
-});
+    const beforeEnd = await back.waitForScene();
+
+    ctx.advance(1);
+
+    const after = await back.waitForScene((one) => one.layout?.regions[0]?.page === null);
+
+    expect([listPageNames(during), listPageNames(beforeEnd), listPageNames(after)]).toStrictEqual([
+      ['Tides one', null],
+      ['Tides one', null],
+      [null, null],
+    ]);
+  },
+);
 
 test('it refuses an instance that was retired', async () => {
   const ctx = await setupTest();

@@ -96,7 +96,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       }
 
       const restored = step.restored;
-      const isOnline = parts.live.isOnline(given.screenID, tx.nowMs);
+      const hasTab = parts.live.listTabs(given.screenID).length > 0;
 
       const regions = restored.layout.grid.regions.map((region) => {
         const content = restored.regions.get(region.regionID);
@@ -113,14 +113,14 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
 
             return Object.assign(
               coveredPlacement,
-              pickTiming(covered.endsAtMs, covered.waitsMs, isOnline, tx.nowMs),
+              pickTiming(covered.endsAtMs, covered.waitsMs, hasTab, tx.nowMs),
             );
           }),
         };
 
         return Object.assign(
           placement,
-          pickTiming(content?.endsAtMs ?? null, content?.waitsMs, isOnline, tx.nowMs),
+          pickTiming(content?.endsAtMs ?? null, content?.waitsMs, hasTab, tx.nowMs),
         );
       });
 
@@ -150,12 +150,12 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
 function pickTiming(
   endsAtMs: number | null,
   waitsMs: number | undefined,
-  isOnline: boolean,
+  hasTab: boolean,
   nowMs: number,
 ) {
   if (waitsMs === undefined) {
     return { endsAtMs };
   }
 
-  return isOnline ? { endsAtMs: nowMs + waitsMs } : { endsAtMs, waitsMs };
+  return hasTab ? { endsAtMs: nowMs + waitsMs } : { endsAtMs, waitsMs };
 }

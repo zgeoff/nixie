@@ -76,20 +76,25 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
     return { kind: 'done', text: '', data, pictures, leftOut, isBlank: isBlankData(data) };
   }
 
-  if (plan.data !== null && data === undefined && parsed.content.length === 0) {
-    return { kind: 'broken', fault: 'answered with nothing' };
-  }
+  const text = texts.join('\n\n');
+  const hasWords = text.trim() !== '';
+  const lone = (plan.data === null ? texts.length === 0 : !hasWords) ? data : undefined;
+  const isBlank = lone === undefined ? !hasWords : isBlankData(lone);
+  const body = lone === undefined ? text : JSON.stringify(lone);
 
-  // A server that answers with data should repeat it as text, so the data counts only alone.
-  const lone = texts.length === 0 ? data : undefined;
-  const body = lone === undefined ? texts.join('\n\n') : JSON.stringify(lone);
+  if (plan.data !== null && isBlank && pictures.length === 0) {
+    return {
+      kind: 'broken',
+      fault: leftOut === 0 ? 'answered with nothing' : "answered in a form that nixie can't read",
+    };
+  }
 
   return {
     kind: 'done',
     text: cutText(body, plan.textChars),
     pictures,
     leftOut,
-    isBlank: lone === undefined ? body.trim() === '' : isBlankData(lone),
+    isBlank,
   };
 }
 

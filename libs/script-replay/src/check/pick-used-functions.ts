@@ -1,4 +1,4 @@
-import { isRecord } from '@zgeoff/std';
+import { isOneOf, isRecord } from '@zgeoff/std';
 import { parseSync } from 'oxc-parser';
 import type { FunctionPath } from '../to-function-path.ts';
 import type { UsedFunction, UsedFunctions } from '../types.ts';
@@ -117,6 +117,7 @@ function isPlainName(node: Node, parent: Node | undefined): boolean {
 interface Alias {
   readonly name: string;
   readonly area: string | null;
+  readonly scope: Node | null;
 }
 
 type Use =
@@ -125,19 +126,27 @@ type Use =
 
 interface Uses {
   readonly aliases: Map<string, Alias>;
+  readonly scopes: ReadonlyMap<Node, Node>;
   readonly found: Use[];
 }
 
 function collectUses(references: ReadonlyMap<string, readonly Reference[]>): Use[] {
-  const uses: Uses = { aliases: new Map(), found: [] };
+  const scopes = collectBindingScopes(references);
+  const uses: Uses = { aliases: new Map(), scopes, found: [] };
 
-  addAlias(uses, 'nixie', null);
+  addAlias(uses, { name: 'nixie', area: null, scope: null });
 
-  // A map visits entries appended during iteration. Each name and area pair is visited once,
+  // A map visits entries appended during iteration. Each name and area in a scope is visited once,
   // even when the script declares aliases out of order or aliases refer back to one another.
   for (const alias of uses.aliases.values()) {
-    for (const reference of references.get(alias.name) ?? []) {
-      if (!isBindingName(reference.node, reference.above)) {
+    const named = references.get(alias.name) ?? [];
+
+    const bindings = new Set(named.flatMap((reference) => scopes.get(reference.node) ?? []));
+
+    for (const reference of named) {
+      const scope = reference.above.findLast((node) => bindings.has(node));
+
+      if (!scopes.has(reference.node) && (alias.scope === null || scope === alias.scope)) {
         collectPath(reference, alias.area, Number(reference.node['start']), uses);
       }
     }
@@ -146,15 +155,33 @@ function collectUses(references: ReadonlyMap<string, readonly Reference[]>): Use
   return uses.found;
 }
 
-function addAlias(uses: Uses, name: string, area: string | null): void {
-  uses.aliases.set(JSON.stringify([name, area]), { name, area });
+function collectBindingScopes(
+  references: ReadonlyMap<string, readonly Reference[]>,
+): ReadonlyMap<Node, Node> {
+  const scopes = new Map<Node, Node>();
+
+  for (const named of references.values()) {
+    for (const reference of named) {
+      const owner = pickBindingOwner(reference.node, reference.above);
+
+      if (owner !== undefined) {
+        const scope = pickBindingScope(reference, owner);
+
+        if (scope !== undefined) {
+          scopes.set(reference.node, scope);
+        }
+      }
+    }
+  }
+
+  return scopes;
 }
 
-function isBindingName(node: Node, above: readonly Node[]): boolean {
+function pickBindingOwner(node: Node, above: readonly Node[]): Node | undefined {
   const parent = above.at(-1);
 
   if (parent === undefined) {
-    return false;
+    return undefined;
   }
 
   if (
@@ -162,7 +189,7 @@ function isBindingName(node: Node, above: readonly Node[]): boolean {
     parent['param'] === node ||
     (Array.isArray(parent['params']) && parent['params'].includes(node))
   ) {
-    return true;
+    return parent;
   }
 
   const isPattern =
@@ -174,7 +201,54 @@ function isBindingName(node: Node, above: readonly Node[]): boolean {
       parent['value'] === node &&
       above.at(-2)?.['type'] === 'ObjectPattern');
 
-  return isPattern && isBindingName(parent, above.slice(0, -1));
+  return isPattern ? pickBindingOwner(parent, above.slice(0, -1)) : undefined;
+}
+
+const BLOCK_SCOPES = [
+  'BlockStatement',
+  'CatchClause',
+  'ForInStatement',
+  'ForOfStatement',
+  'ForStatement',
+  'SwitchStatement',
+] as const;
+
+function pickBindingScope(reference: Reference, owner: Node): Node | undefined {
+  const kind = String(owner['type']);
+
+  if (
+    kind === 'CatchClause' ||
+    kind === 'ClassExpression' ||
+    (isFunctionScope(kind) && (kind !== 'FunctionDeclaration' || owner['id'] !== reference.node))
+  ) {
+    return owner;
+  }
+
+  const above = reference.above.slice(0, reference.above.indexOf(owner));
+  const isVar = kind === 'VariableDeclarator' && above.at(-1)?.['kind'] === 'var';
+
+  return above.findLast((node) => {
+    const type = String(node['type']);
+
+    return (
+      type === 'Program' ||
+      type === 'StaticBlock' ||
+      isFunctionScope(type) ||
+      (!isVar && isOneOf(type, BLOCK_SCOPES))
+    );
+  });
+}
+
+function isFunctionScope(type: string): boolean {
+  return (
+    type === 'FunctionDeclaration' ||
+    type === 'FunctionExpression' ||
+    type === 'ArrowFunctionExpression'
+  );
+}
+
+function addAlias(uses: Uses, alias: Alias): void {
+  uses.aliases.set(JSON.stringify([alias.name, alias.area, alias.scope?.['start']]), alias);
 }
 
 function collectPath(reference: Reference, area: string | null, at: number, uses: Uses): void {
@@ -259,7 +333,11 @@ function collectBindings(pattern: unknown, area: string | null, at: number, uses
     pattern['type'] === 'Identifier' &&
     typeof pattern['name'] === 'string'
   ) {
-    addAlias(uses, pattern['name'], area);
+    const scope = uses.scopes.get(pattern);
+
+    if (scope !== undefined) {
+      addAlias(uses, { name: pattern['name'], area, scope });
+    }
 
     return;
   }

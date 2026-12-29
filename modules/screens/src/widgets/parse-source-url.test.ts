@@ -11,8 +11,10 @@ test.each([
 
 test.each([
   ['http://192.168.4.7/status', undefined, '192.168.4.7/32'],
+  ['http://100.64.4.7/status', undefined, '100.64.4.7/32'],
   ['https://172.19.4.7/status', undefined, '172.19.4.7/32'],
   ['http://sensor.example/status', '10.4.6.12/24', '10.4.6.0/24'],
+  ['http://127.0.0.1:8080/status', '127.0.0.1/32', '127.0.0.1/32'],
 ])('it keeps %s with its private range', (url, within, kept) => {
   expect(parseSourceURL(url, within)).toStrictEqual({ url, within: kept });
 });
@@ -29,6 +31,6 @@ test.each([
   expect(parseSourceURL(url)).toBe(null);
 });
 
-test('it refuses an invalid range', () => {
-  expect(parseSourceURL('http://sensor.example/status', '10.4.6.12/33')).toBeNull();
+test.each(['10.4.6.12/33', '8.8.8.0/24', '100.64.0.0/9'])('it refuses %s for HTTP', (range) => {
+  expect(parseSourceURL('http://sensor.example/status', range)).toBeNull();
 });

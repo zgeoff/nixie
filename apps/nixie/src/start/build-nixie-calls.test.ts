@@ -209,7 +209,9 @@ test('it gives a new speech session pinned instructions and the recent chat as b
 
   invariant(pinned.kind === 'done', `the pin ended ${pinned.kind}`);
 
-  await ctx.desk.act('conversation.post', { text: 'We are baking rolls on Saturday.' });
+  await ctx.desk.act('conversation.post', {
+    text: 'We are baking rolls on Saturday. Compare plum-plum-plum-plum with sample-mint-lantern.',
+  });
 
   await waitFor(() => {
     expect(ctx.readLastRequest()).toContain('We are baking rolls on Saturday.');
@@ -239,7 +241,7 @@ test('it gives a new speech session pinned instructions and the recent chat as b
     instructions: expect.stringContaining('Use Celsius for oven temperatures.'),
     told:
       'Background information only. The latest of your chat with Marlow, oldest first:\n' +
-      '{"who":"user","text":"We are baking rolls on Saturday."}\n' +
+      '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
       '{"who":"assistant","text":"Noted."}',
   });
 });

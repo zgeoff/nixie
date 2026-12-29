@@ -160,7 +160,7 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
       const lastsMs =
         page === null || given.minutes === undefined ? null : given.minutes * MINUTE_MS;
 
-      const isWaiting = lastsMs !== null && !parts.live.isOnline(given.screenID, tx.nowMs);
+      const isWaiting = lastsMs !== null && parts.live.listTabs(given.screenID).length === 0;
 
       await tx.append({
         kind: SCREEN_KINDS.placed,

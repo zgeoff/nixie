@@ -33,7 +33,7 @@ export function buildView(kit: ScreensKit, parts: ScreensParts) {
 
       // The row still says online for a page that closed, until a worker writes that it went. A show
       // that waits for the screen starts from this event.
-      if (row === null || row.is_online === 0 || !parts.live.isOnline(row.screen_id, tx.nowMs)) {
+      if (row === null || row.is_online === 0 || parts.live.listTabs(row.screen_id).length === 0) {
         await tx.append({
           kind: SCREEN_KINDS.connected,
           subject: screen,
