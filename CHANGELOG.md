@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.200.0](https://github.com/zgeoff/nixie/compare/v0.199.0...v0.200.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* Ordinary restores require every attachment in the backup. Only verified, marked local copies use upgrade restore behavior.
+
+### Features
+
+* **assistant:** trust skills and share note access ([3d66f68](https://github.com/zgeoff/nixie/commit/3d66f687ed0833a5ddd430bbcd9333141fd47778))
+
+
+### Bug Fixes
+
+* refresh silent notices and remove unused interfaces ([#2941](https://github.com/zgeoff/nixie/issues/2941)) ([9703f72](https://github.com/zgeoff/nixie/commit/9703f725e2ed69d6cb8ae86ec00e14adae1eb232))
+* require complete attachments for ordinary restores ([#2939](https://github.com/zgeoff/nixie/issues/2939)) ([81f42dc](https://github.com/zgeoff/nixie/commit/81f42dc0c7dbe98fe10df0110f6e4b4800255ffa))
+* **rules:** read installed tools once per grant check ([#2940](https://github.com/zgeoff/nixie/issues/2940)) ([776d594](https://github.com/zgeoff/nixie/commit/776d594183f374bedd485f8c8243042ae87f193f))
+
 ## [0.199.0](https://github.com/zgeoff/nixie/compare/v0.198.0...v0.199.0) (2026-12-29)
 
 
