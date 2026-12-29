@@ -75,11 +75,15 @@ test('it sends the live connection receipt over a secure WebSocket', async () =>
 
   const socket = new WebSocket(`wss://${ctx.address}/live-socket`, { tls: ctx.tls });
 
-  registerTestCleanup(() => socket.close());
+  registerTestCleanup(() => {
+    socket.close();
+  });
 
   const receipt = Promise.withResolvers<unknown>();
 
-  socket.addEventListener('message', (event: MessageEvent<unknown>) => receipt.resolve(event.data));
+  socket.addEventListener('message', (event: MessageEvent<unknown>) => {
+    receipt.resolve(event.data);
+  });
 
   socket.addEventListener('close', (event) => {
     receipt.reject(new Error(`The live connection closed with code ${String(event.code)}.`));

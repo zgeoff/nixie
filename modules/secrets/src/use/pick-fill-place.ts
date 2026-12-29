@@ -56,7 +56,7 @@ export function pickFillPlace(
   if (
     (hasParts && approved === null) ||
     (!('approvedByAction' in target.sites) && bound === null) ||
-    (!hasParts && page.submitPostsTo !== null && !bound?.includes(page.submitPostsTo))
+    (!hasParts && page.submitPostsTo !== null && bound?.includes(page.submitPostsTo) !== true)
   ) {
     return stopped;
   }

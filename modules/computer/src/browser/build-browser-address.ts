@@ -52,13 +52,15 @@ export function buildBrowserAddress(plan: AddressPlan) {
 
       const found = await read(asked, tx);
 
-      if (found.kind === 'address') {
-        return;
+      if (
+        found.kind === 'refused' &&
+        found.reason === 'unreachable' &&
+        asked.linkID === undefined
+      ) {
+        return invalid('url', found.message);
       }
 
-      return found.reason === 'unreachable' && asked.linkID === undefined
-        ? invalid('url', found.message)
-        : refuseAct(found.reason, found.message);
+      return found.kind === 'address' ? undefined : refuseAct(found.reason, found.message);
     },
     reach: async (asked: AddressInput, tx: AddressTx) => {
       const found = await read(asked, tx);

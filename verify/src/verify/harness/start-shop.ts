@@ -151,7 +151,7 @@ function renderOrder(form: URLSearchParams): string {
 <p>The tide table for ${Bun.escapeHTML(form.get('harbour') ?? '')} is on its way.</p>`;
 }
 
-function sendLiveReceipt(socket: Bun.ServerWebSocket<undefined>): void {
+function sendLiveReceipt(socket: Bun.ServerWebSocket): void {
   socket.send('Live connection received.');
   socket.close();
 }
