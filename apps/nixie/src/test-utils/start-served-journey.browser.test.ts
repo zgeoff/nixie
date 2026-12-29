@@ -1681,6 +1681,8 @@ test('it lets you press an old approval or forget old words only after a tab you
 
   const approvals = await ctx.openHTTP2Page(served, '/approvals');
 
+  // The HTTPS proxy shares the session cookie with chat but has its own local storage.
+  await approvals.clickButton('Continue');
   await approvals.openCards();
   await approvals.waitForSelector('button[name=approve]:enabled');
 
