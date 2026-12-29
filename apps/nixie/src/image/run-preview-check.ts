@@ -1,10 +1,8 @@
 import { join } from 'node:path';
 import invariant from 'tiny-invariant';
 import { buildCheckClient } from './build-check-client.ts';
-import { buildPreviewModelProbe } from './build-preview-model-probe.ts';
 import { collectClientFailures } from './collect-client-failures.ts';
 import { enrolCheckDevice } from './enrol-check-device.ts';
-import { formatPreviewModelFailure } from './format-preview-model-failure.ts';
 import { parseOperatorCode } from './parse-operator-code.ts';
 import { runPreviewBrowserCheck } from './run-preview-browser-check.ts';
 import type { CheckConnection } from './types.ts';
@@ -39,13 +37,6 @@ async function runPreviewCheck(url: string): Promise<number> {
     operations: listed.operations.map((listing) => listing.operation),
   });
 
-  // Only the containers share the gateway's loopback.
-  const model = runCompose(['exec', '-T', 'nixie', 'bun', '-e', buildPreviewModelProbe()]);
-
-  if (model.exitCode !== 0) {
-    failures.push(formatPreviewModelFailure(model.stdout.toString()));
-  }
-
   if (health.status !== 200) {
     failures.unshift(`the preview readiness check failed (HTTP ${health.status})`);
   }
@@ -55,9 +46,7 @@ async function runPreviewCheck(url: string): Promise<number> {
   }
 
   if (failures.length === 0) {
-    console.log(
-      'the preview serves the client, signs in browsers and devices, and reaches the model gateway',
-    );
+    console.log('the preview serves the client, and signs in browsers and devices');
   }
 
   return failures.length === 0 ? 0 : 1;

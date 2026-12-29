@@ -84,8 +84,7 @@
         "rig.config.ts",
         "chex.config.ts",
         "scripts/test-utils/prepare-imp-lane.ts",
-        "preview/run-preview.ts",
-        "preview/model-gateway/main.ts"
+        "preview/run-preview.ts"
       ]
     }
   }

@@ -6,7 +6,7 @@ import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ModelKind, ScriptedBody, ScriptedReply } from './types.ts';
 
 export interface ModelAPI {
-  // the address nixie sends its model requests to, with the path of the real one
+  // the address nixie sends its model requests to
   readonly url: string;
 
   // each request nixie sent since the last reset, whichever model answered it
@@ -102,10 +102,8 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
     fetch: answerRequest,
   });
 
-  const path = options.realURL === null ? '' : new URL(options.realURL).pathname;
-
   return {
-    url: `http://127.0.0.1:${String(server.port)}${path === '/' ? '' : path}`,
+    url: `http://127.0.0.1:${String(server.port)}`,
     requests,
     addReplies: (...replies) => {
       script.push(...replies);
@@ -181,12 +179,12 @@ function parseBody(text: string): ScriptedBody {
 
 async function sendToReal(request: Request, text: string, realURL: string): Promise<Response> {
   const asked = new URL(request.url);
-  const gateway = new URL(realURL);
+  const real = new URL(realURL);
 
-  gateway.pathname = asked.pathname;
-  gateway.search = asked.search;
+  real.pathname = asked.pathname;
+  real.search = asked.search;
 
-  const answer = await fetch(gateway, {
+  const answer = await fetch(real, {
     method: request.method,
     headers: collectPassedHeaders(request.headers),
     signal: request.signal,

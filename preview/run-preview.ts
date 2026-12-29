@@ -20,19 +20,18 @@ process.once('SIGTERM', () => {
   stopped.abort();
 });
 
-const {
-  PREVIEW_COMMIT: commit,
-  PREVIEW_MODEL_URL: modelURL,
-  PREVIEW_MODEL: model,
-  ...env
-} = process.env;
+// The way out through a preview host's credential broker. Only this program takes it, for the model
+// requests that it sends on, so nixie reaches the internet as any installation does.
+const BROKER_VARIABLES = new Set(['HTTPS_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS']);
 
-if (modelURL !== 'http://127.0.0.1:8082/preview') {
-  throw new Error('expected the local preview gateway');
-}
+const { PREVIEW_COMMIT: commit, PREVIEW_MODEL: model, ...settings } = process.env;
+
+const env = Object.fromEntries(
+  Object.entries(settings).filter(([name]) => !BROKER_VARIABLES.has(name)),
+);
 
 if (model === undefined || model === '') {
-  throw new Error('PREVIEW_MODEL must name the model the gateway meters');
+  throw new Error('PREVIEW_MODEL must name the model that answers');
 }
 
 await runControlProgram({
@@ -41,7 +40,7 @@ await runControlProgram({
   nixiePort: Number(env['NIXIE_PORT']),
   controlPort: 8083,
   toolServerPort: 8085,
-  realModel: { url: modelURL, model },
+  realModel: { url: 'https://api.anthropic.com', model },
   realModelPersona: TEST_PERSONA,
   commit: commit === undefined || commit === '' ? null : commit,
   resetRefusal: null,

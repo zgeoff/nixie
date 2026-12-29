@@ -42,9 +42,6 @@ Before you reset the preview, check which services you need for the map.
   there because they can send live requests. Use `local` with the scripted model for the stand-ins
   in the [web map](feature-web.md), [recordings map](feature-recordings.md) and
   [texts map](feature-texts.md).
-- The gateway refuses real model requests once spending reaches $2 for the UTC day or $2 for the UTC
-  month. It records charges after replies, so requests already in progress can take spending over
-  either limit. A new preview starts at zero. To keep checking, switch to scripted replies.
 - On the real model, wait for a turn to end with
   `browser snapshot --wait-ms 60000 --until-no-text 'button "Interrupt"'`. When no reply stands
   under your message yet, run the command again. Judge the reply by reading it.
