@@ -1535,7 +1535,7 @@ test('it opens the turn of an idle wake that was queued as the user interrupted'
   await ctx.interrupt();
   await ctx.settle();
 
-  expect(ctx.readWords(1).at(-1)).toBe('It is quiet.');
+  expect(ctx.readWords(1).at(-1)).toContain('\nIt is quiet.\n');
 });
 
 test('it wakes a thread that sat idle since the user interrupted its turn', async () => {
@@ -1558,7 +1558,7 @@ test('it wakes a thread that sat idle since the user interrupted its turn', asyn
   await ctx.settle();
 
   expect({ last: ctx.readWords(1).at(-1), log: await ctx.readLog() }).toStrictEqual({
-    last: 'It is quiet.',
+    last: expect.stringContaining('\nIt is quiet.\n'),
     log: ['turn interrupted', 'turn finished'],
   });
 });
@@ -1623,7 +1623,7 @@ test('it wakes an idle thread, which may end the turn with nothing said', async 
   await ctx.settle();
 
   expect({ last: ctx.readWords(1).at(-1), log: await ctx.readLog() }).toStrictEqual({
-    last: 'It is quiet.',
+    last: expect.stringContaining('\nIt is quiet.\n'),
     log: ['said: Hello.', 'turn finished', 'turn finished'],
   });
 });

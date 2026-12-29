@@ -166,8 +166,7 @@ export type RequestVerdict = 'go-on' | 'limit';
 export interface IdleWake {
   readonly afterMs: number;
 
-  // Gets the zone that the thread's step reads times in.
-  readonly renderText: (nowMs: number, zone: string) => string;
+  readonly renderText: (afterMs: number) => string;
 }
 
 // What a tool surface needs of a thread's step. It acts through act, under a key that acts once.

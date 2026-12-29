@@ -1,18 +1,28 @@
-import invariant from 'tiny-invariant';
+const units = [
+  ['day', 86_400_000],
+  ['hour', 3_600_000],
+  ['minute', 60_000],
+  ['second', 1000],
+  ['millisecond', 1],
+] as const;
 
-// The idle clock's words: the owner's local time on a 24-hour clock.
-export function formatClockText(nowMs: number, zone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: zone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(nowMs);
+export function formatClockText(afterMs: number): string {
+  const parts: string[] = [];
+  let remainingMs = afterMs;
 
-  const hour = parts.find((part) => part.type === 'hour')?.value;
-  const minute = parts.find((part) => part.type === 'minute')?.value;
+  for (const [unit, sizeMs] of units) {
+    const count = Math.floor(remainingMs / sizeMs);
 
-  invariant(hour !== undefined && minute !== undefined, 'the time has no hour or minute');
+    if (count > 0) {
+      parts.push(`${String(count)} ${unit}${count === 1 ? '' : 's'}`);
 
-  return `It's ${hour}:${minute}.`;
+      remainingMs %= sizeMs;
+    }
+  }
+
+  const duration = new Intl.ListFormat('en').format(parts);
+
+  const singular = units.some(([, sizeMs]) => afterMs === sizeMs);
+
+  return `${duration} ${singular ? 'has' : 'have'} passed.`;
 }
