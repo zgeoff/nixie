@@ -1,4 +1,5 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
+import { resolveObjectURL } from 'node:buffer';
 import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
@@ -314,11 +315,6 @@ test('it loads a thumbnail once the tile is seen, and opens the full size on a p
 
 test('it releases the thumbnail and full picture of an erased file before the list reloads', async () => {
   const ctx = setupTest();
-  const revoke = spyOn(URL, 'revokeObjectURL');
-
-  onTestFinished(() => {
-    revoke.mockRestore();
-  });
 
   ctx.openFile.mockResolvedValue({ kind: 'opened', file: new File(['x'], 'bed.png') });
 
@@ -335,17 +331,25 @@ test('it releases the thumbnail and full picture of an erased file before the li
   await rendered.findByRole('dialog', { name: 'bed.png' });
 
   const urls = [...rendered.baseElement.querySelectorAll('img')].map((image) => image.src);
+  const before = urls.map((url) => resolveObjectURL(url));
 
   ctx.pushErases(1, 'bed');
 
   await waitFor(() => {
-    expect(revoke).toHaveBeenCalledTimes(2);
+    expect(urls.map((url) => resolveObjectURL(url))).toStrictEqual([undefined, undefined]);
   });
 
   expect({
+    distinctURLs: new Set(urls).size,
+    before,
     images: rendered.baseElement.querySelectorAll('img').length,
-    revoked: revoke.mock.calls.map(([url]) => url).toSorted(),
-  }).toStrictEqual({ images: 0, revoked: urls.toSorted() });
+    lists: ctx.countLists(),
+  }).toStrictEqual({
+    distinctURLs: 2,
+    before: [expect.any(Blob), expect.any(Blob)],
+    images: 0,
+    lists: 1,
+  });
 });
 
 test('it offers nothing to open for an image that has no thumbnail', async () => {
