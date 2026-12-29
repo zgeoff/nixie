@@ -594,10 +594,15 @@ test.each(['copy', 'reconstructed'] as const)(
     );
 
     expect(retained).toIncludeSameMembers(
-      operationNames.map((operation) => ({ operation, result: expect.stringContaining(actor.id) })),
+      [...operationNames, 'instructions.render-reference'].map((operation) => ({
+        operation,
+        result: expect.stringContaining(actor.id),
+      })),
     );
 
-    expect(JSON.stringify(retained)).not.toMatch(/checkered vase|linen tape/u);
+    expect(JSON.stringify(retained)).not.toMatch(
+      /checkered vase|linen tape|Keep the measurements in order/u,
+    );
 
     const denied = await ctx.actWithTap('rules.change', {
       kind: 'write',
