@@ -132,6 +132,43 @@ test('it publishes the inventory of a completed store without saving it twice', 
   });
 });
 
+test('it keeps shapes recorded after a store was published without saving it twice', async () => {
+  const ctx = await setupTest();
+
+  const shapesPath = join(ctx.folder, SAVED_FILES.shapes);
+  const completed = join(ctx.folder, '0002');
+  const request = { folder: ctx.folder, parts: [REMINDERS_STORY], isFirst: false };
+
+  await mkdir(join(ctx.folder, '0001'));
+  await writeNextStore(request);
+
+  const savedShapes = await readFile(shapesPath, 'utf8');
+
+  const written = savedShapes.trimEnd().split('\n');
+
+  await rename(shapesPath, join(completed, SAVED_FILES.pendingShapes));
+
+  const added = 'reminders.reminder-set clear{extra:string} payload{} references[] attachments[]';
+
+  await writeFile(shapesPath, `${[added, ...written.slice(0, 1)].toSorted().join('\n')}\n`);
+
+  const step = await writeNextStore(request);
+  const names = await readdir(ctx.folder);
+  const storeEntries = await readdir(completed);
+
+  expect({
+    step,
+    names: names.toSorted(),
+    storeEntries: storeEntries.toSorted(),
+    shapes: await readFile(shapesPath, 'utf8'),
+  }).toStrictEqual({
+    step: { kind: 'nothing' },
+    names: ['0001', '0002', 'shapes.txt'],
+    storeEntries: ['reminders'],
+    shapes: `${[...written, added].toSorted().join('\n')}\n`,
+  });
+});
+
 test('it retries the first inventory after its destination becomes writable', async () => {
   const ctx = await setupTest();
 

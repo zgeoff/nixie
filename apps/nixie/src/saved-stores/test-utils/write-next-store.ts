@@ -44,19 +44,26 @@ export async function writeNextStore(request: NextStoreRequest): Promise<SaveSte
     const stores = names.filter((name) => /^\d{4}$/u.test(name));
     const newest = stores.toSorted().at(-1);
 
-    if (newest !== undefined) {
-      const pending = join(request.folder, newest, SAVED_FILES.pendingShapes);
+    const recordedText = await readOptionalText(shapesPath);
 
-      if ((await readOptionalText(pending)) !== undefined) {
-        await rename(pending, shapesPath);
+    let recorded = splitShapeLines(recordedText);
+
+    if (newest !== undefined) {
+      const pendingPath = join(request.folder, newest, SAVED_FILES.pendingShapes);
+
+      const pending = await readOptionalText(pendingPath);
+
+      if (pending !== undefined) {
+        recorded = [...new Set([...recorded, ...splitShapeLines(pending)])].toSorted();
+
+        await writeRecoveredShapes(request.folder, recorded);
+        await rm(pendingPath, { force: true });
       }
     }
 
-    const recorded = await readOptionalText(shapesPath);
-
     const step = pickSaveStep({
       written: stories,
-      recorded: recorded?.split('\n').filter((line) => line !== '') ?? [],
+      recorded,
       stores,
       isFirst: request.isFirst,
     });
@@ -78,5 +85,22 @@ export async function writeNextStore(request: NextStoreRequest): Promise<SaveSte
     return step;
   } finally {
     await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+function splitShapeLines(text: string | undefined): readonly string[] {
+  return text?.split('\n').filter((line) => line !== '') ?? [];
+}
+
+async function writeRecoveredShapes(folder: string, lines: readonly string[]): Promise<void> {
+  const staging = await mkdtemp(join(folder, '.shapes-'));
+
+  try {
+    const partial = join(staging, SAVED_FILES.shapes);
+
+    await writeFile(partial, `${lines.join('\n')}\n`);
+    await rename(partial, join(folder, SAVED_FILES.shapes));
+  } finally {
+    await rm(staging, { recursive: true, force: true });
   }
 }
