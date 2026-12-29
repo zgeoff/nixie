@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.197.0](https://github.com/zgeoff/nixie/compare/v0.196.0...v0.197.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* Remove custom model server and file sign-in settings from deployment config. Connect a supported provider on the Models page.
+
+### Code Refactoring
+
+* remove custom model servers and file sign-in ([#2922](https://github.com/zgeoff/nixie/issues/2922)) ([4ccd87c](https://github.com/zgeoff/nixie/commit/4ccd87c51ec4c554748154658eb3a611a5052c3a))
+
 ## [0.196.0](https://github.com/zgeoff/nixie/compare/v0.195.3...v0.196.0) (2026-12-29)
 
 
