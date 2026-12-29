@@ -402,7 +402,9 @@ test('it lets a call find Google tools by search after the account connects', as
 
   speech.hear('Can you open a file in Drive?');
 
-  await waitFor(() => expect(speech.sessions[0]?.results[0]).toContain('drive_read'));
+  await waitFor(() => {
+    expect(speech.sessions[0]?.results[0]).toContain('drive_read');
+  });
 });
 
 test('it reads an event on a call with its words fenced, because somebody else may have written them', async () => {

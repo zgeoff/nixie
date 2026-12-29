@@ -95,11 +95,11 @@ async function stageFile(
   head: Head,
   context: FetchContext,
 ): Promise<FetchEnd> {
-  const name = URL.parse(head.url)?.pathname.split('/').at(-1);
+  const name = URL.parse(head.url)?.pathname.split('/').at(-1) ?? '';
 
   const staged = await deps.files.stage(
     {
-      name: name || 'download',
+      name: name === '' ? 'download' : name,
       mediaType: reply.contentType ?? 'application/octet-stream',
       bytes: reply.bytes,
     },
