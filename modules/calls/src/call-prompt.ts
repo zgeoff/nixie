@@ -11,5 +11,6 @@ export const CALL_PROMPT = {
     safety: '{{ outsideSafety }}',
     end: 'Use calls_goodbye only when asked to finish. Say goodbye after the tool returns.',
   },
-  template: '{{ persona }} {{ parts.talk }} {{ parts.history }} {{ parts.tools }} {{ parts.end }}',
+  template:
+    '{{ persona }} {{ parts.talk }} {{ parts.history }} {{ parts.tools }} {{ parts.safety }} {{ parts.end }}',
 } as const;

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { renderSafetyText } from '@heynixie/instructions';
 import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
@@ -145,11 +146,13 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
     model: session.model,
     voice: session.voice,
     speaks: session.instructions.includes('Speak directly in a live voice call.'),
+    outsideGuidanceCount: session.instructions.split(renderSafetyText('Marlow')).length - 1,
     tools: session.tools.toSorted(),
   }).toStrictEqual({
     model: 'grok-voice-3.0',
     voice: 'eve',
     speaks: true,
+    outsideGuidanceCount: 1,
     tools: [
       'calls_goodbye',
       'log_read',
