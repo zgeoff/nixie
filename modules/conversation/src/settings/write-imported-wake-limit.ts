@@ -8,11 +8,16 @@ export async function writeImportedWakeLimit(
   tx: WriteTx<ChatScope>,
   previous: WakeLimitSnapshot,
 ): Promise<void> {
-  const change = await wakeLimitSettings.change(
-    tx,
-    { times: previous.times, isImportedDamaged: previous.isDamaged },
-    { base: 0 },
-  );
+  const current = await wakeLimitSettings.read(tx);
+
+  if (current.version !== 0) {
+    return;
+  }
+
+  const change = await wakeLimitSettings.change(tx, {
+    times: previous.times,
+    isImportedDamaged: previous.isDamaged,
+  });
 
   invariant(change.kind !== 'invalid', 'the previous wake limit fits the wake limit setting');
 }
