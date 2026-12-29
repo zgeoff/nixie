@@ -3,7 +3,7 @@ import { foldCatalog } from '../../surfaces/list/fold-catalog.ts';
 import type { ModelRequest } from '../../types.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
-import type { RequestLayout } from './build-model-request.ts';
+import type { RequestLayout, RequestPlan } from './build-model-request.ts';
 import { buildModelRequest, collectRecent } from './build-model-request.ts';
 import { findOpened } from './find-opened.ts';
 import { pickDefinitions } from './pick-definitions.ts';
@@ -18,7 +18,10 @@ export interface BuiltRequest {
 
 // The thread's next request, or null when the transcript's opening would not open, since nothing else
 // holds the prompt and tools it began with.
-export async function readModelRequest(run: StepRun): Promise<BuiltRequest | null> {
+export async function readModelRequest(
+  run: StepRun,
+  compaction?: RequestPlan['compaction'],
+): Promise<BuiltRequest | null> {
   const layout: RequestLayout = {
     threadID: run.thread.threadID,
     settings: run.runtime.settings,
@@ -42,6 +45,7 @@ export async function readModelRequest(run: StepRun): Promise<BuiltRequest | nul
   return {
     request: buildModelRequest(run.records, payloads, {
       ...sent,
+      ...(compaction === undefined ? {} : { compaction }),
       system: definitions.system,
       tools: definitions.tools.map((tool) => foldCatalog(tool)),
       zone: opened.zone,

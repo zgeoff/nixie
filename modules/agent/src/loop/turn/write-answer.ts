@@ -1,21 +1,18 @@
-import type { JsonObject, ReadTx } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
 import { StepOverError } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import type { AnswerMessage, ModelUsage } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
-import type { ToolUseRef } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { collectAnswerText } from './collect-answer-text.ts';
 import { pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickOpenedScope } from './pick-opened-scope.ts';
 import { pickUnkeptAnswer } from './pick-unkept-answer.ts';
-import type { AnswerEvent } from './run-model-request.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
-import { toJsonObject } from './to-json-object.ts';
 import type { AnsweredRequest, StepRun } from './types.ts';
+import { writeModelMessage } from './write-model-message.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
 // The answer, its reply and the turn's end commit together, so a kill can neither lose the reply nor
@@ -30,8 +27,6 @@ export async function writeAnswer(
   const requestID = answer.requestID;
   const event = answer.event;
   const threadID = run.thread.threadID;
-  const toolUses = event.stop === 'tool_uses' ? collectToolUses(event) : [];
-  const inputs = collectToolUseInputs(event);
   const text = collectAnswerText(event.message);
   const isFinal = event.stop !== 'tool_uses';
 
@@ -67,32 +62,7 @@ export async function writeAnswer(
 
     const reply = messageID === null ? null : { type: 'threads.message', id: messageID };
 
-    await appendLoopEvent(tx, threadID, LOOP_KINDS.message, {
-      clear: {
-        turnID,
-        requestID,
-        stop: event.stop,
-        ...(event.stop === 'output_cap' && event.maxTokens !== undefined
-          ? { maxTokens: event.maxTokens }
-          : {}),
-        toolUses: toolUses.map((ref) => ({ id: ref.id, name: ref.name })),
-        ...(reply === null ? {} : { reply }),
-        ...(event.usage === undefined
-          ? {}
-          : {
-              contextTokens: toContextTokens(event.usage),
-              ...(isRepeat ? {} : { usage: { ...event.usage } }),
-            }),
-      },
-      payload: { message: toJsonObject(buildMessageWithoutInputs(event)) },
-    });
-
-    for (const [toolUseID, input] of inputs) {
-      await appendLoopEvent(tx, threadID, LOOP_KINDS.toolUseInput, {
-        clear: { turnID, toolUseID },
-        payload: { input },
-      });
-    }
+    await writeModelMessage(tx, threadID, { turnID, requestID, event, reply, isRepeat });
 
     if (!isRepeat) {
       await writeRequestVerdict(tx, run, ended);
@@ -144,21 +114,6 @@ export async function writeAnswer(
   }
 }
 
-function collectToolUses(event: AnswerEvent): ToolUseRef[] {
-  return event.message.content.flatMap((block) =>
-    block.type === 'tool-use' ? [{ id: block.id, name: block.name }] : [],
-  );
-}
-
-// Each tool use's input is its own record, so the owner's transcript shows it beside the use.
-function collectToolUseInputs(event: AnswerEvent): Map<string, JsonObject> {
-  return new Map(
-    event.message.content.flatMap((block) =>
-      block.type === 'tool-use' ? [[block.id, block.input] as const] : [],
-    ),
-  );
-}
-
 // An interrupt or new input can make a held answer stale.
 async function readIsStale(
   tx: ReadTx<LoopScope>,
@@ -170,20 +125,6 @@ async function readIsStale(
   const records = pickCurrentTranscript(stored);
 
   return run.thread.step.isInterrupted() || pickUnkeptAnswer(answer, records) === null;
-}
-
-// Every token the request read, and the answer's, which the next request reads too.
-function toContextTokens(usage: ModelUsage): number {
-  return usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens + usage.outputTokens;
-}
-
-function buildMessageWithoutInputs(event: AnswerEvent): AnswerMessage {
-  return {
-    ...event.message,
-    content: event.message.content.map((block) =>
-      block.type === 'tool-use' ? { ...block, input: {} } : block,
-    ),
-  };
 }
 
 interface UnkeptAnswer {

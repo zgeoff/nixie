@@ -162,6 +162,30 @@ test('it waits for new messages on a thread with no open turn', () => {
   ]);
 });
 
+test.each([
+  { limit: 1, step: { kind: 'end-turn', turnID: 't-1', end: { outcome: 'limit' } } },
+  { limit: 2, step: { kind: 'compact', turnID: 't-1', contextTokens: 900 } },
+  { limit: null, step: { kind: 'compact', turnID: 't-1', contextTokens: 900 } },
+])(
+  'it counts summary calls under the existing request limit of $limit and keeps the starting size',
+  (row) => {
+    const ctx = setupTest();
+
+    const records = ctx.build(
+      ctx.answer('r-0', 900, 't-0'),
+      ctx.turnEnded('t-0'),
+      ctx.input(),
+      ctx.compacting('r-1'),
+      ctx.toolUses('r-1', ['c-1']),
+      ctx.ended('c-1'),
+    );
+
+    expect(
+      pickStep(records, { ...ctx.facts, requestLimit: row.limit, isLasting: row.limit === null }),
+    ).toStrictEqual(row.step);
+  },
+);
+
 test('it sends the first request of a turn that holds a new message', () => {
   const ctx = setupTest();
   const records = ctx.build(ctx.input());

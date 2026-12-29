@@ -18,6 +18,7 @@ import { endWhenSilent } from './end-when-silent.ts';
 import { findOversize } from './find-oversize.ts';
 import type { Oversize } from './find-oversize.ts';
 import { isSandboxFailure } from './is-sandbox-failure.ts';
+import { logSummaryFailure } from './log-summary-failure.ts';
 import type { BuiltRequest } from './read-model-request.ts';
 import { runUntilInterrupted } from './run-until-interrupted.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
@@ -374,6 +375,10 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
       isFree: end.isFree,
     });
   });
+
+  if (end.purpose === 'compaction' && end.error !== null) {
+    logSummaryFailure(run, end);
+  }
 
   if (isGivenUp) {
     await run.runtime.guests.close();

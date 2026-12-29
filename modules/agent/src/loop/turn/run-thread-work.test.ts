@@ -11,10 +11,20 @@ import type { GardenOptions } from '../test-utils/types.ts';
 import { formatClockText } from '../time/format-clock-text.ts';
 
 async function setupTest(options: GardenOptions = {}) {
-  const garden = await startGarden(options);
+  const warnings: unknown[] = [];
+
+  const garden = await startGarden({
+    ...options,
+    log: (event, fields, level) => {
+      if (level === 'warn') {
+        warnings.push({ event, fields });
+      }
+    },
+  });
 
   return {
     ...garden,
+    warnings,
     readRenewals: async () => {
       const records = await garden.readRecords();
 
@@ -562,9 +572,26 @@ test('it fails the turn once when the request for a summary is too large', async
 
   const purposes = await ctx.readPurposes();
 
-  expect({ purposes, ends: ctx.turnEnds.map((end) => end.outcome) }).toStrictEqual({
+  expect({
+    purposes,
+    ends: ctx.turnEnds.map((end) => end.outcome),
+    warnings: ctx.warnings,
+  }).toStrictEqual({
     purposes: ['turn'],
     ends: ['finished', 'failed'],
+    warnings: [
+      {
+        event: 'agent.summary_failed',
+        fields: {
+          feature: 'agent',
+          threadID: 'bed',
+          turnID: expect.any(String),
+          error: 'request-too-large',
+          bytes: expect.any(Number),
+          limitBytes: 6000,
+        },
+      },
+    ],
   });
 });
 
@@ -715,7 +742,187 @@ test('it ends a request that a restart cut, tells the feature when it began, and
   });
 });
 
-test('it resumes on recent messages and explains the failed summary without running its tool', async () => {
+test.each([
+  {
+    title: 'a provider error',
+    reply: { fail: { error: 'server_error' as const, detail: 'private detail' } },
+    reason: { error: 'server_error' },
+  },
+  {
+    title: 'a refusal',
+    reply: { stop: 'refusal' as const },
+    reason: { error: 'unknown', stop: 'refusal', hasCalls: false },
+  },
+])('it logs the failed summary without message text after $title', async (row) => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  const usage = { inputTokens: 30, cacheReadTokens: 850, cacheWriteTokens: 15, outputTokens: 8 };
+
+  ctx.script({ text: 'Clay.', usage }, { ...row.reply, usage }, { text: 'Add compost.' });
+
+  await ctx.say('Which soil?');
+  await ctx.settle();
+  await ctx.say('How can I improve it?');
+  await ctx.settle();
+
+  expect(ctx.warnings).toStrictEqual([
+    {
+      event: 'agent.summary_failed',
+      fields: {
+        feature: 'agent',
+        threadID: 'bed',
+        requestID: expect.any(String),
+        model: 'greenhouse-1',
+        provider: 'greenhouse',
+        ...row.reason,
+        ...usage,
+      },
+    },
+  ]);
+});
+
+test('it runs tools for a summary and gives their results to the model before taking new input', async () => {
+  const ctx = await setupTest({ contextWindow: 1000, tools: [buildNoteTool()] });
+
+  const usage = { inputTokens: 850, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 21 };
+
+  ctx.script(
+    { text: 'March.', usage },
+    {
+      text: 'Saving the month.',
+      toolUses: [{ name: 'notes_write', input: { text: 'March' } }],
+      usage: { ...usage, inputTokens: 700 },
+    },
+    {
+      stop: 'end',
+      text: 'One more note.',
+      toolUses: [{ name: 'notes_write', input: { text: 'April' } }],
+    },
+    { text: 'Both dates saved.' },
+    { text: 'Use trays.' },
+  );
+
+  await ctx.say('When should I sow?');
+  await ctx.settle();
+  await ctx.say('What containers?');
+  await ctx.settle();
+
+  const [, first, second, third, next] = ctx.requests;
+
+  const log = await ctx.readLog();
+
+  expect({
+    purposes: await ctx.readPurposes(),
+    failures: await ctx.readRequestOutcomes(),
+    calls: ctx.uses.map((use) => use.input),
+    continued: second?.messages,
+    result: third?.messages.at(-1),
+    summary: next?.messages.some(
+      (message) => message.role === 'user' && message.text.includes('Both dates saved.'),
+    ),
+    input: next?.messages.at(-1),
+    said: log.filter((line) => line.startsWith('said')),
+    warnings: ctx.warnings,
+  }).toStrictEqual({
+    purposes: ['turn', 'compaction', 'compaction', 'compaction', 'turn'],
+    failures: [],
+    calls: [{ text: 'March' }, { text: 'April' }],
+    continued: [
+      ...(first?.messages ?? []),
+      expect.objectContaining({ role: 'assistant' }),
+      expect.objectContaining({ role: 'result', text: expect.stringContaining('March') }),
+    ],
+    result: expect.objectContaining({ role: 'result', text: expect.stringContaining('April') }),
+    summary: true,
+    input: expect.objectContaining({
+      role: 'user',
+      text: expect.stringContaining('What containers?'),
+    }),
+    said: ['said: March.', 'said: Use trays.'],
+    warnings: [],
+  });
+});
+
+test('it shows a summary call before the pending question when the next summary request fails', async () => {
+  const ctx = await setupTest({ contextWindow: 1000, tools: [buildNoteTool()] });
+
+  const usage = { inputTokens: 860, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 };
+
+  ctx.script(
+    { text: 'The bulbs are dry.', usage },
+    { toolUses: [{ name: 'notes_write', input: {} }] },
+    { fail: { error: 'server_error', detail: 'Unavailable' } },
+    { text: 'Use peat.' },
+  );
+
+  await ctx.say('How are the bulbs?');
+  await ctx.settle();
+  await ctx.say('How should I store them?');
+  await ctx.settle();
+
+  expect(ctx.requests.at(-1)?.messages.slice(-2)).toStrictEqual([
+    expect.objectContaining({ role: 'result', name: 'notes_write' }),
+    expect.objectContaining({
+      role: 'user',
+      text: expect.stringContaining('How should I store them?'),
+    }),
+  ]);
+});
+
+test('it gives summary tools only the items shown before the pending input', async () => {
+  const ctx = await setupTest({ contextWindow: 1000, tools: [buildNoteTool()] });
+
+  const usage = { inputTokens: 860, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 9 };
+
+  ctx.script(
+    { text: 'The pot is ready.', usage },
+    { toolUses: [{ name: 'notes_write', input: {} }] },
+    { text: 'Ready to plant.' },
+    { text: 'Use a stake.' },
+  );
+
+  ctx.hooks.shownItems = ['skills:pots@1'];
+
+  await ctx.tell('Prepare a pot.');
+  await ctx.settle();
+
+  ctx.hooks.shownItems = ['skills:staking@1'];
+
+  await ctx.tell('The stem is tall.');
+  await ctx.settle();
+
+  expect(ctx.uses.map((use) => use.seenItems)).toStrictEqual([['skills:pots@1']]);
+});
+
+test('it gives the model the silent end result and continues summarizing before answering', async () => {
+  const ctx = await setupTest({ contextWindow: 1000 });
+
+  const usage = { inputTokens: 850, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 21 };
+
+  ctx.script(
+    { text: 'Damp soil.', usage },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+    { text: 'The soil is damp.' },
+    { text: 'Wait a day.' },
+  );
+
+  await ctx.say('How is the soil?');
+  await ctx.settle();
+  await ctx.say('Water now?');
+  await ctx.settle();
+
+  expect({
+    purposes: await ctx.readPurposes(),
+    result: ctx.requests[2]?.messages.at(-1),
+    failures: await ctx.readRequestOutcomes(),
+  }).toStrictEqual({
+    purposes: ['turn', 'compaction', 'compaction', 'turn'],
+    result: expect.objectContaining({ role: 'result', name: 'turn_end_silently', isError: true }),
+    failures: [],
+  });
+});
+
+test('it resumes on recent messages and explains a refused summary', async () => {
   const ctx = await setupTest({
     contextWindow: 1000,
     loop: { compactionFailureLimit: 1 },
@@ -727,7 +934,7 @@ test('it resumes on recent messages and explains the failed summary without runn
       text: 'Plant in March.',
       usage: { inputTokens: 900, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
     },
-    { toolUses: [{ name: 'notes_write', input: {} }] },
+    { stop: 'refusal' },
     { text: 'Try April.' },
   );
 
@@ -752,7 +959,7 @@ test('it resumes on recent messages and explains the failed summary without runn
   }).toStrictEqual({
     renewals: ['compaction-failed'],
     uses: [],
-    status: expect.stringContaining('You requested a tool'),
+    status: expect.stringContaining('The model refused'),
     input: expect.stringContaining('And outdoors?'),
     end: 'turn finished',
   });

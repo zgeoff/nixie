@@ -1,4 +1,4 @@
-import type { JsonObject, SubjectRef } from '@heynixie/kernel';
+import type { JsonObject, Log, SubjectRef } from '@heynixie/kernel';
 import type { MessageReader } from '../../surfaces/types.ts';
 import type {
   Changed,
@@ -35,6 +35,7 @@ export interface GardenStart {
 }
 
 export interface GardenOptions extends Partial<GardenStart> {
+  readonly log?: Log;
   readonly contextWindow?: number;
 
   // The pictures one request to the model carries, and the fewer that the garden's threads take.
