@@ -430,7 +430,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ) : null}
       {outcome === null ? <OfferWarnings warnings={offered?.warnings ?? []} /> : null}
       {canCancelHeld && isWhole && !isRejecting ? (
-        <button disabled={areChoicesOff} onClick={() => setRejecting(true)} type="button">
+        <button disabled={areChoicesOff} onClick={setRejecting.bind(null, true)} type="button">
           Cancel approved action
         </button>
       ) : null}
