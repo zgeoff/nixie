@@ -335,11 +335,14 @@ test('it keeps failed turns out of speech and attributes another agent’s cross
 
     invariant(history.kind === 'done');
 
-    const failed = history.value.messages.find((message) => message.turnID !== null);
+    const failureText = history.value.messages.find((message) => message.turnID !== null)?.text;
 
-    invariant(failed?.text, 'the failed turn is visible in thread history');
+    invariant(
+      typeof failureText === 'string' && failureText !== '',
+      'the failed turn is visible in thread history',
+    );
 
-    return failed.text;
+    return failureText;
   });
 
   const origin = await ctx.desk.act('conversation.create-thread', { message: 'Brush inventory' });
