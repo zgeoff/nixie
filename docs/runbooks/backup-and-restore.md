@@ -137,16 +137,20 @@ already at the destination. Restore adds files the destination lacks and preserv
 
 Restore a backup into a folder of its own. Your live nixie can keep running.
 
-1. Make an empty folder for the trial. Restore the backup into it without `--yes`, with a data path
-   and a files folder of its own, so the restore never touches your live store. Use the root key for
-   the backup as `<root_key_path>`. Keep `env -i` on each command so a live configuration file can't
-   override the trial paths:
+1. Restore into a new trial folder without `--yes`. Use the backup's root key as `<root_key_path>`.
+   Keep steps 1–3 in the same Bash shell. The commands set `NIXIE_FILES_DIR` when the backup has a
+   `files` folder. Leave it unset when the backup keeps attachments in SQLite. Keep `env -i` on each
+   command so your live settings stay out of the trial.
 
    ```bash
-   mkdir <trial_folder> &&
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
-     nixie restore --from <backup_folder>
+   trial_files=()
+   if [ -d "<backup_folder>/files" ]; then
+     trial_files=("NIXIE_FILES_DIR=<trial_folder>/files")
+   fi
+   mkdir "<trial_folder>" &&
+     env -i PATH="$PATH" NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+       "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
+       nixie restore --from "<backup_folder>"
    ```
 
    Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
@@ -157,9 +161,9 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
 2. Run the same restore with `--yes`:
 
    ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
-     nixie restore --from <backup_folder> --yes
+   env -i PATH="$PATH" NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
+     nixie restore --from "<backup_folder>" --yes
    ```
 
    Expect: `restored <trial_folder>/nixie.db from <backup_folder>`.
@@ -168,8 +172,8 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
    your live settings, so the trial runs no model and serves no port:
 
    ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+   env -i PATH="$PATH" NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
      nixie start
    ```
 

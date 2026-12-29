@@ -282,8 +282,8 @@ function setupTest() {
 
           return joined;
         },
-        writeMissingFiles: async (backupFiles, to, kept) => {
-          const counted = await RESTORE_STEPS.writeMissingFiles(backupFiles, to, kept);
+        writeMissingFiles: async (...args) => {
+          const counted = await RESTORE_STEPS.writeMissingFiles(...args);
 
           stopAt('added-files');
 
@@ -2084,10 +2084,10 @@ test('it refuses a restore when a directory takes a required attachment path bef
     },
     {
       ...RESTORE_STEPS,
-      writeMissingFiles: (from, to, kept) => {
+      writeMissingFiles: (...args) => {
         ctx.writeFilesFolder('kept-files/beans', { note: 'keep this directory' });
 
-        return RESTORE_STEPS.writeMissingFiles(from, to, kept);
+        return RESTORE_STEPS.writeMissingFiles(...args);
       },
     },
   );
@@ -2621,6 +2621,62 @@ test('it refuses when the files folder holds the root key, before it warns or ch
     ended: 'refused',
     lines: [expect.stringMatching(/^refused root-key-in-folder: NIXIE_FILES_DIR is /u)],
     leftovers: [],
+  });
+});
+
+test.each([
+  {
+    recovery: 'startup',
+    run: async (ctx: ReturnType<typeof setupTest>, filesDir: string) => {
+      const started = await ctx.start(2000, { isUpgradeCopied: true, filesDir });
+
+      await started.stop();
+
+      return 'started';
+    },
+    result: 'started',
+    files: ['.restoring-user'],
+  },
+  {
+    recovery: 'a restore retry',
+    run: (ctx: ReturnType<typeof setupTest>, filesDir: string) =>
+      ctx.restore('saved', openWriterLock, filesDir),
+    result: 'held',
+    files: ['.restoring-user', 'beans'],
+  },
+])('it removes staged attachments after a killed copy during $recovery', async (row) => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture of the beans' });
+  const filesDir = ctx.writeFilesFolder('kept-files', {});
+  const kept = ctx.writeFilesFolder('kept-files/.restoring-user', { notes: 'a list of seeds' });
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+  await ctx.backup('saved', ctx.dataPath, source);
+
+  const exit = await ctx.killRestore('copyAttachment', 'saved', filesDir);
+
+  const stage = readdirSync(filesDir).find((name) => name !== '.restoring-user');
+
+  invariant(stage !== undefined, 'the killed restore left its attachment stage');
+
+  const staged = readFileSync(join(filesDir, stage, 'beans'), 'utf8');
+
+  const ended = await row.run(ctx, filesDir);
+
+  expect({
+    exit,
+    staged,
+    ended,
+    files: readdirSync(filesDir).toSorted(),
+    user: readFileSync(join(kept, 'notes'), 'utf8'),
+  }).toStrictEqual({
+    exit: 'SIGKILL',
+    staged: 'a picture of the beans',
+    ended: row.result,
+    files: [...row.files],
+    user: 'a list of seeds',
   });
 });
 
