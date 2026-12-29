@@ -406,6 +406,255 @@ test('it previews a limited agent and gives its model protected previews and ins
   expect(copies.value).toHaveLength(2);
 });
 
+test.each(['copy', 'reconstructed'] as const)(
+  'it delivers protected thread results from %s under the calling agent’s current rules',
+  async (source) => {
+    const ctx = await startGoogleTestNixie(source === 'copy');
+
+    const you = ctx.nixie.you;
+    const inspection = 'models_inspect_request';
+    const replyInspection = 'models_inspect_reply';
+    const render = 'instructions_render';
+
+    const created = await ctx.actWithTap('agents.create', {
+      name: 'Rowan',
+      tools: ['threads_read', 'actions_list', inspection, replyInspection, render],
+    });
+
+    invariant(created.kind === 'done');
+
+    const agentID = created.value.agentID;
+
+    const actors = await you.act('kernel.actors', {});
+
+    invariant(actors.kind === 'done');
+
+    const actor = actors.value.find((one) => one.label === 'Rowan');
+
+    invariant(actor !== undefined);
+
+    const originalText = 'The checkered vase stands beside the window.';
+    const draftText = 'Measure the vase with a linen tape.';
+
+    ctx.script({ text: 'I have the location.' });
+
+    const opened = await you.act('conversation.create-thread', { agentID, message: originalText });
+
+    invariant(opened.kind === 'done');
+
+    const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+    const messageID = await waitFor(async () => {
+      const history = await you.act('conversation.read-thread', { threadID });
+
+      invariant(history.kind === 'done');
+
+      const reply = history.value.messages.at(-1);
+
+      expect(reply?.text).toBe('I have the location.');
+
+      invariant(reply !== undefined);
+
+      return field.id('conversation.message').parse(reply.messageID);
+    });
+
+    const past = await you.act('models.inspect-reply', { messageID });
+
+    const [sent] = ctx.requests;
+
+    invariant(past.kind === 'done' && past.value.source === source && sent !== undefined);
+
+    const body = source === 'copy' ? JSON.stringify(sent) : originalText;
+
+    const chosen = await ctx.browser.act('agents.choose-default', { agentID });
+
+    invariant(chosen.kind === 'done');
+
+    const speech = ctx.startSpeech();
+
+    await ctx.startCall();
+
+    const [session] = speech.sessions;
+
+    invariant(session !== undefined);
+
+    expect(session.instructions).toContain('You are Rowan.');
+    expect(session.instructions).toContain('Find other tools with tool_search');
+    expect(session.tools).toIncludeAllMembers(['tool_search', 'tool_call', 'calls_goodbye']);
+    expect(session.tools).not.toIncludeAnyMembers([inspection, replyInspection, render]);
+
+    const requestInput = { turnID: past.value.turnID, requestID: past.value.requestID };
+
+    const protectedCalls = [
+      { name: inspection, input: requestInput },
+      { name: replyInspection, input: { messageID } },
+      {
+        name: render,
+        input: { agentID, threadID, draft: { version: null, instructions: draftText } },
+      },
+    ];
+
+    const search = [inspection, replyInspection, render].map((name) => ({
+      name: 'tool_search',
+      input: { query: name },
+    }));
+
+    const use = protectedCalls.map((tool) => ({
+      name: 'tool_call',
+      input: { name: tool.name, input: tool.input },
+    }));
+
+    speech.script({ use: search }, { use }, { say: 'I saw both inputs and the preview.' });
+    speech.hear('Open the earlier model input and preview these settings.');
+
+    await waitFor(
+      () => {
+        expect(session.results).toHaveLength(search.length + use.length);
+      },
+      { label: 'deferred search and protected results', timeoutMs: 2000 },
+    );
+
+    expect(session.results.slice(0, search.length)).toStrictEqual(
+      [inspection, replyInspection, render].map((name) => expect.stringContaining(name)),
+    );
+
+    expect(session.results.slice(search.length)).toStrictEqual([
+      expect.stringContaining(body),
+      expect.stringContaining(body),
+      expect.stringContaining(draftText),
+    ]);
+
+    expect(session.results.slice(search.length, search.length + 2).join('\n')).toContain(
+      `"source":"${source}"`,
+    );
+
+    speech.script(
+      {
+        use: [
+          {
+            name: 'tool_call',
+            input: { name: 'models_read_copy', input: { requestID: past.value.requestID } },
+          },
+        ],
+      },
+      { say: 'I have no export tool.' },
+    );
+
+    speech.hear('Can you export that input?');
+
+    await waitFor(() => {
+      expect(session.results.at(-1)).toBe('You have no tool named models_read_copy.');
+    });
+
+    const longDraft = 'Keep the measurements in order. '.repeat(1100);
+
+    speech.script(
+      {
+        use: [
+          {
+            name: 'tool_call',
+            input: {
+              name: render,
+              input: { agentID, threadID, draft: { version: null, instructions: longDraft } },
+            },
+          },
+        ],
+      },
+      { say: 'That preview is too long.' },
+    );
+
+    speech.hear('Preview this long draft.');
+
+    await waitFor(() => {
+      expect(session.results.at(-1)).toBe(
+        'The result is too long for a call. Ask for a smaller result.',
+      );
+    });
+
+    const activity = await you.act('kernel.activity', { newestFirst: true, limit: 100 });
+
+    invariant(activity.kind === 'done');
+
+    const operationNames = [
+      'models.inspect-request-reference',
+      'models.inspect-reply-reference',
+      'instructions.render-reference',
+    ];
+
+    const actions = activity.value.records.filter((action) =>
+      operationNames.includes(action.operation),
+    );
+
+    const retained = await Promise.all(
+      actions.map(async (action) => {
+        const result = await you.act('kernel.result', { actionID: action.id });
+
+        return { operation: action.operation, result: JSON.stringify(result) };
+      }),
+    );
+
+    expect(retained).toIncludeSameMembers(
+      operationNames.map((operation) => ({ operation, result: expect.stringContaining(actor.id) })),
+    );
+
+    expect(JSON.stringify(retained)).not.toMatch(/checkered vase|linen tape/u);
+
+    const denied = await ctx.actWithTap('rules.change', {
+      kind: 'write',
+      body: {
+        name: 'Keep request bodies and prompt previews off this agent',
+        actors: [actor.id],
+        ruling: 'deny',
+        effects: ['models.read-copy', 'instructions.render-reference'],
+      },
+    });
+
+    invariant(denied.kind === 'done');
+
+    speech.script({ use }, { say: 'Those requests were refused.' });
+    speech.hear('Open the same inputs again.');
+
+    await waitFor(
+      () => {
+        expect(session.results).toHaveLength(search.length + use.length * 2 + 2);
+      },
+      { label: 'refused results after the rule change', timeoutMs: 1500 },
+    );
+
+    expect(session.results.slice(-use.length)).toStrictEqual([
+      expect.stringMatching(/denied|cannot open|refus/iu),
+      expect.stringMatching(/denied|cannot open|refus/iu),
+      expect.stringMatching(/denied|cannot open|refus/iu),
+    ]);
+
+    expect(session.results.slice(-use.length).join('\n')).not.toMatch(/checkered vase|linen tape/u);
+
+    const stillOpen = await you.act('models.inspect-reply', { messageID });
+
+    expect(stillOpen).toMatchObject({
+      kind: 'done',
+      value: { source, body: expect.stringContaining(body) },
+    });
+
+    speech.setDown(true);
+    speech.setDown(false);
+
+    const background = await waitFor(
+      () => {
+        const context = speech.sessions[1]?.told[0];
+
+        invariant(context !== undefined);
+
+        return context;
+      },
+      { label: 'call history after reconnect', timeoutMs: 1200 },
+    );
+
+    expect(background).toContain('snapshot');
+    expect(background).not.toMatch(/checkered vase|linen tape/u);
+  },
+);
+
 test('it opens the originating request behind a cross-thread post after restarting', async () => {
   const ctx = await startGoogleTestNixie(true);
 

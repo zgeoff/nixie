@@ -241,6 +241,9 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
         ...definition,
         operations: {
           ...operations,
+          'models.read-copy': kit.operation(
+            buildReadCopy(copyPorts, copyFiles, copies?.ownerActorID, inspection),
+          ),
           'models.inspect-reply': kit.operation(reply.client),
           'models.inspect-request': kit.operation(request.client),
           [INSPECTION_TOOLS.reply.operation]: kit.operation(reply.tool),

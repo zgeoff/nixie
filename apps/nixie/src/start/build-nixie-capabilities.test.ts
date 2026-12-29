@@ -80,6 +80,7 @@ test.each([true, false])(
       'health_read',
       'log_read_result',
       'models_read',
+      'models_read_copy',
       'notifications_change_settings',
       'proposals_list',
       'rules_list_all',
@@ -89,7 +90,16 @@ test.each([true, false])(
 
     for (const names of [toolNames.conversation, toolNames.task]) {
       expect(names).toIncludeAllMembers(shared);
-      expect(names).not.toIncludeAnyMembers(['devices_revoke_passkey', 'secrets_reveal']);
+
+      expect(names).not.toIncludeAnyMembers([
+        'devices_revoke_passkey',
+        'instructions_preview',
+        'instructions_render_for_client',
+        'models_inspect_reply_for_client',
+        'models_inspect_request_for_client',
+        'secrets_reveal',
+      ]);
+
       expect(names?.includes('code_run')).toBe(hasCode);
     }
   },

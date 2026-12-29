@@ -37,6 +37,7 @@ export { COMPACTION_PROMPT, TOOL_SEARCH_NAME } from './constants.ts';
 export { OWN_TOOL_NAMES } from './loop/constants.ts';
 export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';
+export { bindLiveToolResults } from './loop/service/bind-live-tool-results.ts';
 export { makeFenceSource } from './words/make-fence-source.ts';
 export { fillOwnerText } from './words/render/fill-owner-text.ts';
 export { renderOutsideLine } from './words/render/render-outside-line.ts';

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { AgentService, ReplyReference } from '@heynixie/agent';
 import { startGarden } from '@heynixie/agent/test-utils';
+import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
@@ -12,6 +13,7 @@ import type { ModelInspection } from './types.ts';
 
 async function setupTest(options: { readonly agent?: true; readonly ask?: true } = {}) {
   const outside = createOutsideStorage();
+  const savedFiles = createOutsideStorage();
   const access = { turn: true, sources: true, body: true };
 
   const replyReferences = new Map<string, ReplyReference>();
@@ -58,20 +60,30 @@ async function setupTest(options: { readonly agent?: true; readonly ask?: true }
         return Promise.resolve(reader);
       },
       mayInspectSources: () => Promise.resolve(access.sources),
-      mayReadRequest: () => Promise.resolve(access.body),
+      mayReadRequest: (_wired, asker, origin) =>
+        Promise.resolve(
+          access.body &&
+            asker.mayUse('models.read-copy', [{ type: 'models.copy', id: origin.requestID }]),
+        ),
     };
 
     return {
       features: [models.withInspection(inspection)],
-      services: [secrets.create({ alsoKnown: new Set() })],
+      services: [
+        secrets.create({ alsoKnown: new Set() }),
+        files.create({
+          storage: savedFiles.storage,
+          threadType: 'garden.message',
+          uploads: [],
+          scrubBytes: (bytes) => bytes,
+        }),
+      ],
       ...(options.agent === true
         ? {
             operations: [
               INSPECTION_TOOLS.request.operation,
               INSPECTION_TOOLS.reply.operation,
               'models.read-copy',
-              'models.inspect-request',
-              'models.inspect-reply',
             ],
             liveToolResults: models.buildInspectionResults(inspection),
           }
@@ -718,6 +730,37 @@ test('it refuses the saved download and inspection when the original turn is den
     { kind: 'refused', refusal: { kind: 'no-copy' } },
     { kind: 'refused', refusal: { kind: 'unavailable' } },
   ]);
+});
+
+test('it refuses to stage a JSON export when the model cannot read the original turn', async () => {
+  const ctx = await setupTest({ agent: true });
+
+  ctx.script({ text: 'Clouds will lift.' });
+
+  await ctx.say('Check the weather above the quarry.');
+  await ctx.settle();
+
+  const [request] = await ctx.readRequests();
+
+  invariant(request !== undefined);
+
+  ctx.access.turn = false;
+
+  ctx.script(
+    { toolUses: [{ name: 'models_read_copy', input: { requestID: request.requestID } }] },
+    { text: 'I cannot open that request.' },
+  );
+
+  await ctx.say('Export the previous model request.');
+  await ctx.settle();
+
+  const result = ctx.requests[2]?.messages.find((message) => message.role === 'result');
+
+  expect(result).toMatchObject({ name: 'models_read_copy', isError: true });
+
+  const kept = await ctx.readCopy(request.requestID);
+
+  expect(kept).toMatchObject({ kind: 'read' });
 });
 
 test('it refuses reconstruction when the caller cannot read the original sources', async () => {

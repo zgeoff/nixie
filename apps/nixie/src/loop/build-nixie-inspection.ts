@@ -19,13 +19,18 @@ interface InspectionOptions {
   readonly readRecord: ThreadsService['readRecord'];
   readonly readCause: ThreadsService['readCause'];
   readonly policy: Policy;
+  readonly requestCopyPolicy: Policy;
   readonly nowMs: () => number;
 }
 
 interface InspectionRead {
   readonly uses: readonly SubjectRef[];
   readonly input: Record<string, string>;
+  readonly authorizeAs?: readonly string[];
+  readonly policy?: Policy;
 }
+
+const INSPECT_REFERENCES = ['models.inspect-reply-reference', 'models.inspect-request-reference'];
 
 export function buildNixieInspection(options: InspectionOptions): ModelInspection {
   const isOwner = (caller: ActionOrigin) => caller.actor.id === options.actors.owner.id;
@@ -38,12 +43,13 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
   ) => {
     const uses = read.uses;
     const input = read.input;
+    const authorizeAs = read.authorizeAs ?? [operation];
 
-    if (!caller.mayUse(operation, uses)) {
+    if (!authorizeAs.some((name) => caller.mayUse(name, uses))) {
       return 'deny';
     }
 
-    const ruling = await options.policy(wired, {
+    const ruling = await (read.policy ?? options.policy)(wired, {
       actor: caller.actor,
       cause: caller.cause,
       check: { kind: 'new' },
@@ -285,7 +291,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
 
       return { threadID, messageIDs: visible.flat() };
     },
-    mayReadRequest: async (wired, caller, origin) => {
+    mayReadRequest: async (wired, caller, origin, kind) => {
       if (!isOwner(caller) && readAgentsInstalled(wired)) {
         const worker = await options.registry.readByActor(wired, caller.actor.id);
 
@@ -294,12 +300,22 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
         }
       }
 
-      // The inspection action already settles any ask. A current denial still takes effect
-      // if the tool result is reopened while building the next provider request.
+      const read = {
+        uses: [{ type: 'models.copy', id: origin.requestID }],
+        input: { requestID: origin.requestID },
+      };
+
+      if (caller.mayUse('models.read-copy', read.uses)) {
+        return (await judgeRead(wired, caller, 'models.read-copy', read)) !== 'deny';
+      }
+
+      // A protected reference can use the copy's rule without granting the separate export tool.
       return (
+        kind === 'inspection' &&
         (await judgeRead(wired, caller, 'models.read-copy', {
-          uses: [{ type: 'models.copy', id: origin.requestID }],
-          input: { requestID: origin.requestID },
+          ...read,
+          authorizeAs: INSPECT_REFERENCES,
+          policy: options.requestCopyPolicy,
         })) !== 'deny'
       );
     },

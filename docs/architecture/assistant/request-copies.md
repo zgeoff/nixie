@@ -38,6 +38,10 @@ started to reconstruct the input and mark any gaps. The user also needs permissi
 sources used in the reconstruction. If nixie cannot identify the request or lacks the original
 opening needed for reconstruction, it shows **Unavailable**.
 
+An agent with access to export a kept request can save its scrubbed body as an unlisted JSON file.
+Nixie applies the rules for saved files when someone opens that file and removes the export when it
+deletes the request copy.
+
 ## What happens when the user forgets a message
 
 A message can reach the model directly or through a tool result. In either case, the request copy

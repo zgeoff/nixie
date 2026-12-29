@@ -4,6 +4,7 @@ import { runReport } from '../report/run-report.ts';
 import { readCall } from '../state/read-call.ts';
 import { toCallID } from '../state/to-call-id.ts';
 import type { CallParts } from '../types.ts';
+import { bindCallToolInputs } from './bind-call-tool-inputs.ts';
 import { runCarriedCall } from './run-carried-call.ts';
 import type { CallStep } from './types.ts';
 
@@ -33,7 +34,16 @@ export async function runCallStep(parts: CallParts, step: CallStep): Promise<Ste
     return undefined;
   }
 
-  await runCarriedCall(parts, step, call);
+  const inputs = parts.options.liveToolResults?.binding.inputs;
+  const callStep = inputs === undefined ? step : bindCallToolInputs(step, inputs);
+
+  try {
+    await runCarriedCall(parts, callStep, call);
+  } finally {
+    for (const input of inputs?.values() ?? []) {
+      input.clear(step.thread.id);
+    }
+  }
 
   return parts.stopping.aborted ? { nextAtMs: parts.options.clock.now() } : undefined;
 }

@@ -419,6 +419,7 @@ export function buildNixieFeatures(
     wordLateResult: assistant.agent.wordForUser,
     renderInstructions: assistant.readCallPrompt,
     readOpening: assistant.readCallOpening,
+    liveToolResults: { binding: assistant.liveToolResults, scrubText: secretsService.scrubText },
     isSessionOpen: devices.isSessionOpen,
     countRingable: (wired) => notifications.countRingable(wired),
     ring: (wired, ring) => notifications.ring(wired, ring),

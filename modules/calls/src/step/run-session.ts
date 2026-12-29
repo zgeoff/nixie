@@ -1,5 +1,6 @@
 import type { ToolSurface } from '@heynixie/agent';
 import { toErrorFields } from '@heynixie/logger';
+import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { JoinedBrowser } from '../browser/create-browsers.ts';
 import {
@@ -15,6 +16,7 @@ import type { CallParts, SpeechEvent, SpeechSession, ToolRequest } from '../type
 import { createMailbox } from './create-mailbox.ts';
 import { createSoundGate } from './create-sound-gate.ts';
 import { isRuledOut } from './is-ruled-out.ts';
+import { readCallToolResult } from './read-call-tool-result.ts';
 import { readLineWords } from './read-line-words.ts';
 import type { Line } from './read-line-words.ts';
 import { runToolRequests } from './run-tool-requests.ts';
@@ -132,6 +134,29 @@ export async function runSession(
       keep: (used) => step.commit((tx) => writeToolUse(tx, callID, used)),
       signal: session.over,
       sessionOver: over,
+      open: async (request, outcome) => {
+        const opened = await toSettledResult(
+          readCallToolResult(
+            step,
+            { tools: session.tools, live: parts.options.liveToolResults },
+            request,
+            outcome,
+          ),
+        );
+
+        if (opened.status === 'fulfilled') {
+          return opened.value;
+        }
+
+        if (!over.aborted) {
+          parts.log('calls.live_tool_result_failed', {
+            callID,
+            actionID: outcome.actionID ?? null,
+          });
+        }
+
+        return 'You cannot open this tool result.';
+      },
     });
 
     if (results === null || over.aborted) {

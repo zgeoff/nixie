@@ -36,6 +36,7 @@ export interface ModelInspection {
     wired: WiredRead,
     asker: ActionOrigin,
     origin: RequestOrigin,
+    kind: TurnAgentSelection['kind'],
   ) => Promise<boolean>;
   readonly mayInspectSources: MayInspectSources;
   readonly mayDeliverReference?: (

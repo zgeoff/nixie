@@ -1,4 +1,10 @@
-import type { Asks, ToolListOptions, ToolStep, ToolSurface } from '@heynixie/agent';
+import type {
+  Asks,
+  LiveToolResults,
+  ToolListOptions,
+  ToolStep,
+  ToolSurface,
+} from '@heynixie/agent';
 import type {
   ActionOrigin,
   Actor,
@@ -149,6 +155,11 @@ export interface CallsOptions {
 
   // The assistant's own tools, with a fixed list for a model whose list can't change.
   readonly openTools: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
+
+  readonly liveToolResults?: {
+    readonly binding: LiveToolResults;
+    readonly scrubText: (text: string) => string;
+  };
 
   // A message in the words that any thread gets, or null when nothing is left to read.
   readonly wordLateResult: (

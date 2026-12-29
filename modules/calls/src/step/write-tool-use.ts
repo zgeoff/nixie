@@ -6,7 +6,7 @@ import type { CallsScope } from '../types.ts';
 export interface ToolUsed {
   readonly toolUseID: string;
 
-  // What the speech model is to read.
+  // The result to keep with the call, with references in place of protected bodies.
   readonly text: string;
 
   // null when nothing ran, or nobody knows what ran.

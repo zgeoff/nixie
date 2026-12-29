@@ -7,6 +7,8 @@ import { READS_MODELS } from '../constants.ts';
 import { COPY_SUBJECT_TYPE } from '../copies/constants.ts';
 import type { CopyPorts } from '../copies/create-copy-ports.ts';
 import { readCopyKey } from '../copies/read-copy-key.ts';
+import { readInspectionPermission } from '../copies/read-inspection-permission.ts';
+import type { ModelInspection } from '../copies/types.ts';
 import type { ModelsScope } from '../types.ts';
 
 const readCopyInput = z.strictObject({
@@ -26,6 +28,7 @@ export function buildReadCopy(
   copies: Pick<CopyPorts, 'readCopyBody'> | null,
   files: Pick<Files, 'stage' | 'save'>,
   ownerActorID: string | undefined,
+  inspection?: ModelInspection,
 ): Operation<
   ModelsScope,
   z.infer<typeof readCopyInput>,
@@ -55,6 +58,20 @@ export function buildReadCopy(
         return { kind: 'direct' };
       }
 
+      if (
+        inspection !== undefined &&
+        (await context.read((tx) =>
+          readInspectionPermission(
+            { ...tx, action: context.action },
+            inspection,
+            input,
+            'download',
+          ),
+        )) === null
+      ) {
+        return { kind: 'no-copy' };
+      }
+
       const copy = await copies?.readCopyBody(input.requestID, {
         read: (work) => context.read((tx) => work(tx.wired)),
       });
@@ -70,6 +87,13 @@ export function buildReadCopy(
     apply: async (tx, input, prepared) => {
       if (prepared.kind === 'no-copy' || prepared.kind === 'damaged') {
         return refuse({ kind: prepared.kind });
+      }
+
+      if (
+        inspection !== undefined &&
+        (await readInspectionPermission(tx, inspection, input, 'download')) === null
+      ) {
+        return refuse({ kind: 'no-copy' as const });
       }
 
       const read = await readCopyKey(tx, input.requestID);

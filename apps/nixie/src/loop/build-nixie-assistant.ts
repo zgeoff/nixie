@@ -80,7 +80,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const owner = { name: ownerName };
   const wakeAfterMs = parts.wakeAfterMs ?? null;
   const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
-  const listContextOperations = () => [...reach.forKind(CONTEXT_CALLER), 'models.read-copy'];
+  const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
 
   const ordinary = buildOrdinaryOptions({
     actors,
@@ -299,7 +299,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     listHiddenOperations: () => [
       ...listContextOperations(),
       'agent.read-results',
-      'models.read-copy',
       'models.inspect-reply-reference',
       'models.inspect-request-reference',
       'instructions.render-reference',
@@ -464,6 +463,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readRecord: threading.readRecord,
     readCause: threading.readCause,
     policy,
+    requestCopyPolicy: needs.ruling.policy,
     nowMs: () => parts.clock.now(),
   });
 
@@ -510,6 +510,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       newID: () => parts.ids.uuid(),
       scrubText: needs.secretsService.scrubText,
     }),
+    liveToolResults,
 
     // What each start logs about the prompts.
     instructions: {
