@@ -44,7 +44,7 @@ export function PermissionsPage(props: PermissionsPageProps): ReactNode {
           <PermissionRow
             name="Microphone"
             description="Talk on calls and use voice typing."
-            isUnknown={microphone.access === 'unknown'}
+            isUnknown={microphone.access === 'unknown' || microphone.access === 'refused'}
             isOn={microphone.access === 'on'}
             isDisabled={['checking', 'asking', 'unavailable'].includes(microphone.access)}
             onChange={() => {
@@ -59,7 +59,7 @@ export function PermissionsPage(props: PermissionsPageProps): ReactNode {
           >
             {match(microphone.access)
               .with('checking', 'not-asked', () => null)
-              .with('unknown', () => (
+              .with('unknown', 'refused', () => (
                 <p>
                   This browser doesn’t report microphone access. Check or block it in site settings
                   for nixie.

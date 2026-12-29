@@ -34,9 +34,11 @@ export function VoiceTypingControl(): ReactNode {
         Voice typing on
       </p>
     ))
-    .with('blocked', () => (
+    .with('blocked', 'refused', (access) => (
       <details className={control}>
-        <summary>Voice typing blocked</summary>
+        <summary>
+          {access === 'blocked' ? 'Voice typing blocked' : 'Voice typing needs microphone access'}
+        </summary>
         <ol className={steps}>
           <li>
             In Chrome, tap the icon to the left of the address bar, then Permissions. In the

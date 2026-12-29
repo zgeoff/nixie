@@ -3,6 +3,7 @@ import type { MicrophoneAccess, MicrophoneEvent } from './types.ts';
 
 const requestable: ReadonlySet<MicrophoneAccess> = new Set([
   'unknown',
+  'refused',
   'not-asked',
   'blocked',
   'failed',
@@ -25,7 +26,7 @@ export function pickMicrophoneAccess(
       )
       .with({ kind: 'requested' }, () => (requestable.has(access) ? 'asking' : access))
       .with({ kind: 'granted' }, () => (access === 'asking' ? 'on' : access))
-
+      .with({ kind: 'refused', state: null }, () => (access === 'asking' ? 'refused' : access))
       .with({ kind: 'refused' }, (refused) =>
         access === 'asking' ? toAccess(refused.state) : access,
       )

@@ -27,6 +27,7 @@ export interface Microphone {
 export type MicrophoneAccess =
   | 'checking'
   | 'unknown'
+  | 'refused'
   | 'not-asked'
   | 'asking'
   | 'on'
