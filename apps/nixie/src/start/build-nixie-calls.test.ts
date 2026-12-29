@@ -196,14 +196,20 @@ test('it finds and lists scheduled threads through deferred call tools', async (
 
   ctx.speech.hear('Which threads are scheduled?');
 
+  await waitFor(() => {
+    expect(session.results).toHaveLength(2);
+  });
+
+  expect(session.results).toStrictEqual([
+    expect.stringContaining('threads_list_schedules:'),
+    '{"items":[],"next":null}',
+  ]);
+
   await waitFor(async () => {
     const lines = await ctx.readLines(call.threadID);
 
     expect(lines).toContainEqual(['assistant', 'I checked the schedules.']);
   });
-
-  expect(session.results[0]).toContain('threads_list_schedules');
-  expect(session.results[1]).toContain('"items":[]');
 });
 
 test('it finds and runs the agent list through deferred call tools', async () => {
@@ -229,6 +235,180 @@ test('it finds and runs the agent list through deferred call tools', async () =>
     expect(session.results[0]).toContain('agents_list');
     expect(session.results[1]).toContain('agentID');
     expect(lines).toContainEqual(['assistant', 'I found the agent list.']);
+  });
+});
+
+test('it discovers and changes ordinary thread membership and its own model during a call', async () => {
+  const ctx = await setupTest();
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const guest = await ctx.desk.act('agents.create', { name: 'Violet', tools: [] });
+
+  const models = await ctx.desk.act('models.choose', {
+    agentModels: {
+      quick: { choice: { provider: 'shed', model: 'orchard-small' }, about: 'For small jobs' },
+    },
+  });
+
+  const rules = await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Allow this rehearsal to change a thread',
+      ruling: 'allow',
+      effects: [
+        'conversation.add-agent-to-thread',
+        'conversation.remove-agent-from-thread',
+        'conversation.change-own-model',
+      ],
+    },
+  });
+
+  const before = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(guest.kind === 'done' && models.kind === 'done' && rules.kind === 'done');
+  invariant(before.kind === 'done');
+
+  const [original] = before.value.thread.participants;
+
+  invariant(original !== undefined);
+
+  ctx.speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'threads_add_agent' } }] },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: { name: 'threads_add_agent', input: { threadID, agentID: guest.value.agentID } },
+        },
+      ],
+    },
+    { use: [{ name: 'tool_search', input: { query: 'threads_change_model' } }] },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: { name: 'threads_change_model', input: { threadID, model: 'quick' } },
+        },
+      ],
+    },
+    { use: [{ name: 'tool_search', input: { query: 'threads_remove_agent' } }] },
+    { use: [{ name: 'tool_call', input: { name: 'models_list' } }] },
+  );
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+  const opening = [...session.tools];
+
+  ctx.speech.hear('Invite Violet and choose the quick model for your next turn.');
+
+  await waitFor(
+    () => {
+      expect(session.results).toHaveLength(6);
+    },
+    { timeoutMs: 2000 },
+  );
+
+  const joined = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(joined.kind === 'done');
+
+  const participant = joined.value.thread.participants.find(
+    (one) => one.agentID === guest.value.agentID,
+  );
+
+  invariant(participant !== undefined);
+
+  ctx.speech.script({
+    use: [
+      {
+        name: 'tool_call',
+        input: {
+          name: 'threads_remove_agent',
+          input: { threadID, membershipID: participant.membershipID },
+        },
+      },
+    ],
+  });
+
+  ctx.speech.hear('Remove Violet again.');
+
+  await waitFor(() => {
+    expect(session.results).toHaveLength(7);
+  });
+
+  const after = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(after.kind === 'done');
+
+  expect({
+    fixed: session.tools,
+    deferred: opening.filter((name) =>
+      ['threads_add_agent', 'threads_change_model', 'threads_remove_agent'].includes(name),
+    ),
+    results: session.results,
+    joined: Object.fromEntries(
+      joined.value.thread.participants.map((member) => [member.agentID, member.model]),
+    ),
+    remaining: after.value.thread.participants.map((member) => [member.agentID, member.model]),
+  }).toStrictEqual({
+    fixed: opening,
+    deferred: [],
+    results: [
+      expect.stringContaining('threads_add_agent'),
+      expect.stringContaining(participant.membershipID),
+      expect.stringContaining('threads_change_model'),
+      expect.stringContaining(original.membershipID),
+      expect.stringContaining('threads_remove_agent'),
+      expect.stringContaining('"quick"'),
+      expect.stringContaining('"joined":false'),
+    ],
+    joined: { [original.agentID]: 'quick', [guest.value.agentID]: null },
+    remaining: [[original.agentID, 'quick']],
+  });
+});
+
+test('it keeps a restricted caller from discovering or invoking a tool outside its grant', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.desk.act('agents.create', { name: 'Hazel', tools: ['notebook_read'] });
+
+  invariant(agent.kind === 'done');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: agent.value.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  ctx.speech.script({
+    use: [
+      { name: 'tool_search', input: { query: 'threads_add_agent', limit: 1 } },
+      { name: 'tool_search', input: { query: 'models_list', limit: 1 } },
+      { name: 'tool_call', input: { name: 'models_list' } },
+      {
+        name: 'tool_call',
+        input: { name: 'threads_add_agent', input: { agentID: agent.value.agentID } },
+      },
+    ],
+  });
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  ctx.speech.hear('Check what actions are available on this call.');
+
+  await waitFor(() => {
+    expect(session.results).toHaveLength(4);
+  });
+
+  expect({
+    foundMembershipTool: session.results[0]?.includes('threads_add_agent:'),
+    foundModelsTool: session.results[1]?.includes('models_list:'),
+    dispatch: session.results.slice(2),
+  }).toStrictEqual({
+    foundMembershipTool: false,
+    foundModelsTool: false,
+    dispatch: ['You have no tool named models_list.', 'You have no tool named threads_add_agent.'],
   });
 });
 
