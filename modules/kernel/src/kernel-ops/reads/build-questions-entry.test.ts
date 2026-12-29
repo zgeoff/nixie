@@ -31,7 +31,7 @@ async function setupTest() {
     judged,
     capability: host.capability(),
     inSession: (id: string) =>
-      host.host.capability(assistant, ['garden.plant', 'kernel.list-proposals'], {
+      host.host.capability(assistant, ['garden.plant', 'kernel.questions'], {
         cause: [{ type: 'bench.session', id }],
       }),
   };
@@ -123,57 +123,53 @@ test('#proposals_list shows waiting cards from every asker with their tool and t
     seenDescriptionVersion: null,
   });
 
-  const found = await ctx.inSession('garden').act('kernel.list-proposals', {});
+  const found = await ctx.inSession('garden').act('kernel.questions', {});
   const client = await ctx.capability.act('kernel.questions', {});
 
   invariant(found.kind === 'done' && client.kind === 'done', 'the two views return cards');
 
   expect({
-    tool: found.value.proposals.map((card) => ({
+    tool: found.value.map((card) => ({
       shortID: card.shortID,
       tool: card.tool,
       actorID: card.actorID,
-      seen: card.seen,
+      seenAtMs: card.seenAtMs,
     })),
     client: client.value.map((card) => ({
       shortID: card.shortID,
       state: card.state.kind,
+      tool: card.tool,
     })),
   }).toStrictEqual({
     tool: [
-      { shortID: ownerCard.shortID, tool: 'garden_plant', actorID: 'owner', seen: 'not seen yet' },
-      {
-        shortID: otherCard.shortID,
-        tool: 'garden_plant',
-        actorID: 'helper',
-        seen: 'seen 1970-01-01T00:16:40.000Z',
-      },
+      { shortID: ownerCard.shortID, tool: 'garden_plant', actorID: 'owner', seenAtMs: null },
+      { shortID: otherCard.shortID, tool: 'garden_plant', actorID: 'helper', seenAtMs: 1_000_000 },
     ],
     client: [
-      { shortID: ownerCard.shortID, state: 'open' },
-      { shortID: otherCard.shortID, state: 'open' },
-      { shortID: closed.shortID, state: 'answered' },
+      { shortID: ownerCard.shortID, state: 'open', tool: undefined },
+      { shortID: otherCard.shortID, state: 'open', tool: undefined },
+      { shortID: closed.shortID, state: 'answered', tool: undefined },
     ],
   });
 });
 
-test('#proposals_list filters by actor across sessions and by tool', async () => {
+test('#proposals_list filters by actor across threads and by tool', async () => {
   const ctx = await setupTest();
 
   const caller = ctx.inSession('pots');
 
   const own = await caller.act('garden.plant', { name: 'thyme' });
-  const across = await ctx.inSession('seeds').act('garden.plant', { name: 'basil' });
-  const owner = await ctx.capability.act('garden.plant', { name: 'mint' });
+  const otherThread = await ctx.inSession('seeds').act('garden.plant', { name: 'basil' });
+  const otherActor = await ctx.capability.act('garden.plant', { name: 'mint' });
 
   invariant(
-    own.kind === 'asked' && across.kind === 'asked' && owner.kind === 'asked',
-    'all three actions require a question',
+    own.kind === 'asked' && otherThread.kind === 'asked' && otherActor.kind === 'asked',
+    'each planting has a waiting card',
   );
 
-  const listed = await caller.act('kernel.list-proposals', { by: 'me', tool: 'garden_plant' });
-  const others = await caller.act('kernel.list-proposals', { by: 'others' });
-  const missing = await caller.act('kernel.list-proposals', { tool: 'garden_water' });
+  const listed = await caller.act('kernel.questions', { by: 'me', tool: 'garden_plant' });
+  const others = await caller.act('kernel.questions', { by: 'others', tool: 'garden_plant' });
+  const missing = await caller.act('kernel.questions', { tool: 'garden_water' });
 
   invariant(
     listed.kind === 'done' && others.kind === 'done' && missing.kind === 'done',
@@ -181,8 +177,12 @@ test('#proposals_list filters by actor across sessions and by tool', async () =>
   );
 
   expect({
-    mine: listed.value.proposals.map((proposal) => proposal.shortID),
-    others: others.value.proposals.map((proposal) => proposal.shortID),
-    missing: missing.value.proposals,
-  }).toStrictEqual({ mine: [own.shortID, across.shortID], others: [owner.shortID], missing: [] });
+    mine: listed.value.map((proposal) => proposal.shortID),
+    others: others.value.map((proposal) => proposal.shortID),
+    missing: missing.value,
+  }).toStrictEqual({
+    mine: [own.shortID, otherThread.shortID],
+    others: [otherActor.shortID],
+    missing: [],
+  });
 });

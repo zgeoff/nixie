@@ -47,7 +47,6 @@ test('#capabilityAllExcept types act by every operation but the excluded ones', 
     | 'kernel.answer'
     | 'kernel.withdraw'
     | 'kernel.mark-seen'
-    | 'kernel.list-proposals'
     | 'kernel.questions'
     | 'kernel.activity'
     | 'kernel.result'

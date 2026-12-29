@@ -15,7 +15,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'conversation.history-referenced': THREAD_UPGRADE,
   'conversation.schedule-held':
     'only a schedule whose agent is unavailable when it comes due writes it, and retiring an agent cancels its schedules',
-  'files.opened': 'nixie reads this event from older stores and no longer writes it',
   'instructions.prompt-flagged': 'no operation or worker flags a prompt',
   'instructions.prompt-restored': 'no operation or worker restores a prompt',
   'instructions.prompt-retired': 'no operation or worker retires a prompt',

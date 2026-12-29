@@ -4042,27 +4042,6 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the proposals waiting for {{ owner.name }}'s review, including those of other agents. Use it to see what already waits or find an ID for proposals_withdraw. Only {{ owner.name }} approves or declines a proposal.
-    // effects: kernel.list-proposals
-    readonly 'kernel.list-proposals': {
-      readonly input: {
-        readonly by?: 'me' | 'others';
-        readonly tool?: string;
-      };
-      readonly output: {
-        readonly proposals: readonly {
-          readonly shortID: string;
-          readonly tool: string;
-          readonly actorID: string;
-          readonly state: 'pending' | 'deferred';
-          readonly lapsesAt: string | null;
-          readonly seen: string;
-          readonly sentence: string;
-        }[];
-      };
-      readonly refusal: never;
-    };
-
     // Records that a question's card was on screen, so whoever asked can tell it was seen. Only the first time counts.
     // effects: kernel.mark-seen
     readonly 'kernel.mark-seen': {
@@ -4093,7 +4072,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the questions nixie asked about actions, each with its description drawn now and its version, the choices it offers, the reason it was asked, the cause the action ran under, its expiry and its state. Filter by state, such as open, or by a cause, or name one question by its ID. To answer one, use kernel.answer with the description version you saw.
+    // Lists every proposal waiting for {{ owner.name }}, with its card text, tool, asker, whether it was seen and when it expires. Use it before proposing something that may already be waiting. To take back one you made, pass its shortID to proposals_withdraw. Only {{ owner.name }} can answer a proposal.
     // effects: kernel.questions
     readonly 'kernel.questions': {
       readonly input: {
@@ -4106,6 +4085,8 @@ declare module '@heynixie/contract' {
           readonly id: string;
         };
         readonly state?: 'open' | 'answered' | 'withdrawn' | 'expired';
+        readonly by?: 'me' | 'others';
+        readonly tool?: string;
       };
       readonly output: readonly {
         readonly id: string;

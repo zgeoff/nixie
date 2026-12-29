@@ -93,7 +93,6 @@ export const CALLERS = {
   'kernel.forget': ['you'],
   'kernel.mark-seen': ['you'],
   'kernel.pause': ['you'],
-  'kernel.list-proposals': [],
   'kernel.questions': ['you'],
   'kernel.result': ['you'],
   'kernel.resume': ['you'],

@@ -7,7 +7,6 @@ import { buildPauseEntry } from './holds/build-pause-entry.ts';
 import { buildResumeEntry } from './holds/build-resume-entry.ts';
 import { buildActivityEntry } from './reads/build-activity-entry.ts';
 import { buildActorsEntry } from './reads/build-actors-entry.ts';
-import { buildListProposalsEntry } from './reads/build-list-proposals-entry.ts';
 import { buildQuestionsEntry } from './reads/build-questions-entry.ts';
 import { buildResultEntry } from './reads/build-result-entry.ts';
 import { buildStatusEntry } from './reads/build-status-entry.ts';
@@ -21,7 +20,6 @@ export function buildKernelOperations(
     ['kernel.withdraw', buildWithdrawEntry(kit)],
     ['kernel.mark-seen', buildMarkSeenEntry(kit)],
     ['kernel.questions', buildQuestionsEntry(kit)],
-    ['kernel.list-proposals', buildListProposalsEntry(kit)],
     ['kernel.activity', buildActivityEntry(kit)],
     ['kernel.result', buildResultEntry(kit)],
     ['kernel.forget', buildForgetEntry(kit)],

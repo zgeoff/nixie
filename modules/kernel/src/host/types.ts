@@ -1,7 +1,6 @@
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { BroughtReach } from '../authoring/to-brought-reach.ts';
 import type { EventEnvelope, KeyRing, Store, SubjectRef } from '../core-tier/types.ts';
-import type { ListProposals, ListProposalsResult } from '../kernel-ops/types.ts';
 import type { PassNetwork } from '../network/types.ts';
 import type { KernelSubjectType, KernelTables } from '../schema/kernel-tables.ts';
 import type {
@@ -190,8 +189,11 @@ export type KernelOperations = {
     { readonly code: 'not-yours' | 'not-withdrawable'; readonly message: string }
   >;
   readonly 'kernel.mark-seen': Operation<KernelScope, { readonly questionID: QuestionID }, null>;
-  readonly 'kernel.list-proposals': Operation<KernelScope, ListProposals, ListProposalsResult>;
-  readonly 'kernel.questions': Operation<KernelScope, QuestionsFilter, readonly Question[]>;
+  readonly 'kernel.questions': Operation<
+    KernelScope,
+    QuestionsFilter,
+    readonly (Question & { readonly tool?: string; readonly seenAtMs?: number | null })[]
+  >;
   readonly 'kernel.activity': Operation<KernelScope, ActivityRequest, ActivityPage>;
   readonly 'kernel.result': Operation<
     KernelScope,
@@ -244,6 +246,8 @@ export interface QuestionsFilter {
   readonly questionID?: QuestionID;
   readonly cause?: SubjectRef;
   readonly state?: QuestionState<string>['kind'];
+  readonly by?: 'me' | 'others';
+  readonly tool?: string;
 }
 
 // ---------------------------------------------------------------------------------------------

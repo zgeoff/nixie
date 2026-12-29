@@ -65,11 +65,11 @@ test('it gives chat and calls the same tool reach, with goodbye reserved for cal
   const chat = capabilities.forKind('conversation');
   const call = capabilities.forKind('calls');
 
-  expect(call.filter((name) => name !== 'calls.goodbye')).toStrictEqual(chat);
+  expect(call.filter((name) => name !== 'calls.goodbye')).toStrictEqual([...chat]);
 
   expect(call).toIncludeAllMembers([
     'kernel.activity',
-    'kernel.list-proposals',
+    'kernel.questions',
     'kernel.withdraw',
     'models.read-copy',
     'models.inspect-request-reference',
@@ -82,7 +82,6 @@ test('it gives chat and calls the same tool reach, with goodbye reserved for cal
     'agents.choose-default',
     'agent.interrupt',
     'kernel.answer',
-    'kernel.questions',
     'notifications.turn-on',
     'notifications.turn-off',
     'secrets.reveal',
@@ -323,7 +322,7 @@ test('it gives the conversation scripts only when scripts have a place to run', 
 
   expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
     on: [reached, yours],
-    off: [always, yours],
+    off: [[], yours],
   });
 });
 
@@ -380,6 +379,6 @@ test('it gives the computer to the conversation only when there is one, and leav
 
   expect({ on: listComputer(true), off: listComputer(false) }).toStrictEqual({
     on: [shared, yours],
-    off: [[], yours],
+    off: [always, yours],
   });
 });

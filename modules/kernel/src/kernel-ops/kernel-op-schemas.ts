@@ -375,7 +375,19 @@ export const KERNEL_OP_SCHEMAS = {
     cause: namedSubject.describe('Only proposals about this work or record.').exactOptional(),
     state: z
       .enum(['open', 'answered', 'withdrawn', 'expired'])
-      .describe('Which state to list. Leave it out for all states.')
+      .describe('Which state to list. Leave it out for waiting proposals.')
+      .exactOptional(),
+    by: z
+      .enum(['me', 'others'])
+      .describe(
+        'Use me for your proposals or others for everyone else’s. Leave it out for every asker.',
+      )
+      .exactOptional(),
+    tool: z
+      .string()
+      .describe(
+        'Only proposals to run this tool, such as rules_change. Leave it out for every tool.',
+      )
       .exactOptional(),
   }) satisfies z.ZodType<QuestionsFilter>,
   questions: z.array(question),

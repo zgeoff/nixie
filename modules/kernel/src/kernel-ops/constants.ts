@@ -5,7 +5,6 @@ const KERNEL_OPERATION_NAMES: readonly `kernel.${string}`[] = [
   'kernel.withdraw',
   'kernel.mark-seen',
   'kernel.questions',
-  'kernel.list-proposals',
   'kernel.activity',
   'kernel.result',
   'kernel.forget',
@@ -30,9 +29,9 @@ export const KERNEL_TOOL_NAMES = {
   'kernel.actors': 'log_list_actors',
   'kernel.forget': 'log_forget',
   'kernel.pause': 'nixie_pause',
+  'kernel.questions': 'proposals_list',
   'kernel.result': 'log_read_result',
   'kernel.resume': 'nixie_resume',
   'kernel.status': 'nixie_status',
-  'kernel.list-proposals': 'proposals_list',
   'kernel.withdraw': 'proposals_withdraw',
 } as const;

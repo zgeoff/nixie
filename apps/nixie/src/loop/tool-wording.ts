@@ -14,9 +14,10 @@ const MAIL_LINKS = {
 // How the assistant reads a tool whose own package can't name what its text needs, such
 // as a tool of another feature.
 export const TOOL_WORDING = {
+  'kernel.questions': { clientFields: ['cause', 'questionID', 'state'] },
   'kernel.withdraw': {
     alongside: {
-      'kernel.list-proposals': 'To find the ID of a proposal, use proposals_list.',
+      'kernel.questions': 'To find the ID of a proposal, use proposals_list.',
     },
     fields: {
       proposalID: "The proposal's ID, such as qst_7k2m, as the call that waits gave it.",

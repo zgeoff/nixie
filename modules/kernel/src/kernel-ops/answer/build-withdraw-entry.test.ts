@@ -6,7 +6,7 @@ import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { buildSubjectsService } from '../../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
-import type { KernelOperations, QuestionID, Ruling } from '../../types.ts';
+import type { QuestionID, Ruling } from '../../types.ts';
 
 async function setupTest() {
   const kit = defineFeature<Record<string, never>>()({
@@ -56,12 +56,6 @@ async function setupTest() {
 
       return asked;
     },
-    askAsGardener: () =>
-      testHost.host
-        .capability({ id: 'gardener', label: 'Gardener' }, ['garden.plant'])
-        .act('garden.plant', { seeds: 'turnips' }),
-    listProposals: (filter: Parameters<KernelOperations['kernel.list-proposals']['apply']>[1]) =>
-      inThread('greenhouse').act('kernel.list-proposals', filter),
     withdraw: (threadID: string, proposalID: string) =>
       inThread(threadID).act('kernel.withdraw', { proposalID }),
     withdrawAsGardener: (threadID: string, proposalID: string) =>
@@ -140,41 +134,6 @@ test('it refuses a question another actor asked, even from the same thread', asy
     refusal: { code: 'not-yours', message: 'You have no proposal with that ID.' },
     sentence: 'You have no proposal with that ID.',
   });
-});
-
-test('it lists other actors’ proposals and filters by actor and tool', async () => {
-  const ctx = await setupTest();
-  const own = await ctx.askToPlant([{ type: 'agent.thread', id: 'conversation' }]);
-  const other = await ctx.askAsGardener();
-
-  invariant(other.kind === 'asked', 'the gardener has a pending proposal');
-
-  const result = await ctx.listProposals({});
-  const mine = await ctx.listProposals({ by: 'me' });
-  const others = await ctx.listProposals({ by: 'others', tool: 'garden_plant' });
-  const missing = await ctx.listProposals({ tool: 'garden_water' });
-
-  expect(result).toMatchObject({
-    kind: 'done',
-    value: {
-      proposals: [
-        { actorID: 'owner', shortID: own.shortID, sentence: 'Plant carrots.' },
-        { actorID: 'gardener', shortID: other.shortID, sentence: 'Plant turnips.' },
-      ],
-    },
-  });
-
-  expect(mine).toMatchObject({
-    kind: 'done',
-    value: { proposals: [{ shortID: own.shortID }] },
-  });
-
-  expect(others).toMatchObject({
-    kind: 'done',
-    value: { proposals: [{ shortID: other.shortID, tool: 'garden_plant' }] },
-  });
-
-  expect(missing).toMatchObject({ kind: 'done', value: { proposals: [] } });
 });
 
 test('it refuses an ID no question has', async () => {

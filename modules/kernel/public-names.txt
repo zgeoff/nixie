@@ -334,8 +334,8 @@
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.activity']
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.actors']
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.forget']
-@heynixie/kernel KERNEL_TOOL_NAMES['kernel.list-proposals']
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.pause']
+@heynixie/kernel KERNEL_TOOL_NAMES['kernel.questions']
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.result']
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.resume']
 @heynixie/kernel KERNEL_TOOL_NAMES['kernel.status']
@@ -646,17 +646,6 @@
 @heynixie/kernel OperationsOf['kernel.forget'].code
 @heynixie/kernel OperationsOf['kernel.forget'].endedBy
 @heynixie/kernel OperationsOf['kernel.forget'].subject
-@heynixie/kernel OperationsOf['kernel.list-proposals']
-@heynixie/kernel OperationsOf['kernel.list-proposals'].by
-@heynixie/kernel OperationsOf['kernel.list-proposals'].proposals
-@heynixie/kernel OperationsOf['kernel.list-proposals'].proposals.actorID
-@heynixie/kernel OperationsOf['kernel.list-proposals'].proposals.lapsesAt
-@heynixie/kernel OperationsOf['kernel.list-proposals'].proposals.seen
-@heynixie/kernel OperationsOf['kernel.list-proposals'].proposals.sentence
-@heynixie/kernel OperationsOf['kernel.list-proposals'].proposals.shortID
-@heynixie/kernel OperationsOf['kernel.list-proposals'].proposals.state
-@heynixie/kernel OperationsOf['kernel.list-proposals'].proposals.tool
-@heynixie/kernel OperationsOf['kernel.list-proposals'].tool
 @heynixie/kernel OperationsOf['kernel.mark-seen']
 @heynixie/kernel OperationsOf['kernel.mark-seen'].questionID
 @heynixie/kernel OperationsOf['kernel.pause']
@@ -667,6 +656,7 @@
 @heynixie/kernel OperationsOf['kernel.questions'].actionID
 @heynixie/kernel OperationsOf['kernel.questions'].actorID
 @heynixie/kernel OperationsOf['kernel.questions'].askedAtMs
+@heynixie/kernel OperationsOf['kernel.questions'].by
 @heynixie/kernel OperationsOf['kernel.questions'].cause
 @heynixie/kernel OperationsOf['kernel.questions'].choices
 @heynixie/kernel OperationsOf['kernel.questions'].choices.choice
@@ -693,6 +683,7 @@
 @heynixie/kernel OperationsOf['kernel.questions'].reason.reason
 @heynixie/kernel OperationsOf['kernel.questions'].reason.sendID
 @heynixie/kernel OperationsOf['kernel.questions'].reason.why
+@heynixie/kernel OperationsOf['kernel.questions'].seenAtMs
 @heynixie/kernel OperationsOf['kernel.questions'].shortID
 @heynixie/kernel OperationsOf['kernel.questions'].state
 @heynixie/kernel OperationsOf['kernel.questions'].state.answeredFrom
@@ -706,6 +697,7 @@
 @heynixie/kernel OperationsOf['kernel.questions'].state.kind
 @heynixie/kernel OperationsOf['kernel.questions'].state.presence
 @heynixie/kernel OperationsOf['kernel.questions'].state.source
+@heynixie/kernel OperationsOf['kernel.questions'].tool
 @heynixie/kernel OperationsOf['kernel.result']
 @heynixie/kernel OperationsOf['kernel.result'].actionID
 @heynixie/kernel OperationsOf['kernel.result'].code

@@ -31,8 +31,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - put-off: a card that the user put off pops up when its time comes. Can't be driven: the browser
   keeps real time, and `advance-clock` moves only nixie's clock.
 - rule-card: a card for a rule or a mandate, as the [rules map](feature-rules.md) says.
-- list: the assistant can list every waiting card, including questions from tasks. Each result
-  includes the card ID, tool and seen state, and who asked when that information is available.
+- list: an agent can list every waiting card. Each result includes the short ID, tool, seen state
+  and who asked.
 - key: a request to connect with a pasted key waits on a card without showing the key there.
 - sign-in: approving a Google or tool server sign-in opens that service's page in the browser.
 - device code: approving a request to enrol a device shows its code on the answered card.
@@ -79,29 +79,9 @@ device code, queue `devices_issue_code` and approve its card. Read the code on t
 the approving browser. Compare each answer with activity and `model input`. The activity record
 leaves out the address and code, and the model sees marks in place of those values.
 
-A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, take
-`tasks.create` out of the actions of the rule `allow-tasks`, as the [rules map](feature-rules.md)
-says. Queue a task as the [tasks map](feature-tasks.md) says, and send a message. Open the card's
-line, edit the brief, and approve the task:
-
-```wringer
-bun verify browser goto /approvals
-bun verify browser click --role button --name 'Create a task'
-bun verify browser click --role button --name Edit
-bun verify browser type --role textbox --name Brief --value 'Write down the harbour tides.'
-bun verify browser click --role button --name Approve
-bun verify browser snapshot --until-text 'nixie ran it'
-```
-
-Hold a second task to save a permission from its card, and take it back:
-
-```wringer
-bun verify browser goto /approvals
-bun verify browser click --role button --name 'Create a task'
-bun verify browser click --text 'Remember a permission'
-bun verify browser click --role button --name 'Always allow'
-bun verify browser click --role button --name Undo
-```
+To check "Edit" on an approval card, queue a proposal from the
+[instructions map](feature-instructions.md#how-to-drive-it). Open the card in Approvals and change
+the proposed text before you approve. Open Instructions to read the saved version.
 
 Check the web fetch only on `local` with the scripted model. If you approve a fetch on `preview`,
 nixie can send a real request. To track the fetch, write a rule that asks before each fetch of

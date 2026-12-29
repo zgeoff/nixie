@@ -1082,36 +1082,30 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
     waiting: remaining.value.map((card) => card.shortID),
   }).toStrictEqual({
     search: expect.stringContaining('proposals_list:'),
-    ownList: {
-      proposals: [
-        expect.objectContaining({
-          shortID: peerProposal.shortID,
-          tool: 'notebook_write',
-          state: 'pending',
-          seen: expect.any(String),
-        }),
-      ],
-    },
-    otherList: {
-      proposals: [
-        expect.objectContaining({
-          shortID: proposal.shortID,
-          tool: 'notebook_write',
-          state: 'pending',
-          seen: expect.any(String),
-        }),
-      ],
-    },
-    mismatchedTool: { proposals: [] },
-    all: {
-      proposals: [
-        expect.objectContaining({
-          shortID: proposal.shortID,
-          actorID: ctx.nixie.actors.assistant.id,
-        }),
-        expect.objectContaining({ shortID: peerProposal.shortID, actorID: peerProposal.actorID }),
-      ],
-    },
+    ownList: [
+      expect.objectContaining({
+        shortID: peerProposal.shortID,
+        tool: 'notebook_write',
+        state: { kind: 'open' },
+        seenAt: null,
+      }),
+    ],
+    otherList: [
+      expect.objectContaining({
+        shortID: proposal.shortID,
+        tool: 'notebook_write',
+        state: { kind: 'open' },
+        seenAt: null,
+      }),
+    ],
+    mismatchedTool: [],
+    all: [
+      expect.objectContaining({
+        shortID: proposal.shortID,
+        actorID: ctx.nixie.actors.assistant.id,
+      }),
+      expect.objectContaining({ shortID: peerProposal.shortID, actorID: peerProposal.actorID }),
+    ],
     foreign: expect.stringContaining('You have no proposal with that ID.'),
     own: '{"status":"withdrawn"}',
     waiting: [peerProposal.shortID],
