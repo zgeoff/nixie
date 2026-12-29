@@ -2029,7 +2029,7 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   await page.signIn();
   await page.view.navigate(`${served.url}/recordings`);
   await page.waitForText('nixie can’t listen to recordings yet.');
-  await page.view.click('nav a[href="/"]');
+  await page.view.navigate(served.url);
   await page.waitForText('Turn on voice typing');
 
   const picker: unknown = await page.view.evaluate(
