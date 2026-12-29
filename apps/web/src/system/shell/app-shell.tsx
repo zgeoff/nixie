@@ -226,7 +226,12 @@ export function AppShell(props: AppShellProps): ReactNode {
               closeDrawer();
             }
           }}
-          onClose={handleClose}
+          onClose={(event) => {
+            // React also passes up the close of a dialog inside this one.
+            if (event.target === event.currentTarget) {
+              handleClose();
+            }
+          }}
           ref={dialogRef}
         >
           <div className={panel}>

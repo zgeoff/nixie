@@ -31,10 +31,8 @@ const row = css({
   '& > p': {
     alignItems: 'center',
     display: 'flex',
-    flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     gap: '3',
-    justifyContent: 'flex-end',
     marginInline: 'auto',
     maxWidth: '3xl',
     paddingInline: '4',
@@ -73,6 +71,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   return (
     <div className={row}>
       <p>
+        {props.children}
         <button
           className={button}
           disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
@@ -85,7 +84,6 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
         >
           Start fresh
         </button>
-        {props.children}
         {start.isError ? (
           <span role="status">
             {describePressError('The fresh start did not go through.', start.error)}

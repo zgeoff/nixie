@@ -346,7 +346,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           <ConversationControls hasTurn={hasTurn} isOrdinary={props.isOrdinary} />
         ) : null}
       </ThreadTopBar>
-      {threadID === CONVERSATION_THREAD_ID ? <HeldLine /> : null}
+      {threadID === CONVERSATION_THREAD_ID ? <HeldLine hasTurn={hasTurn} /> : null}
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…

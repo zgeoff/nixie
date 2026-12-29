@@ -13,13 +13,22 @@ const line = css({
   width: 'full',
 });
 
+export interface HeldLineProps {
+  // a turn runs or waits for its model
+  readonly hasTurn: boolean;
+}
+
 // The button that lets a held conversation go on stands in the options, so this says where to look.
-export function HeldLine(): ReactNode {
+export function HeldLine(props: HeldLineProps): ReactNode {
   const state = useHoldState();
 
   const text = match(state)
     .with(null, 'none', 'paused-by-nixie', () => null)
-    .with('paused', () => 'This conversation is paused. Open Options to resume it.')
+    .with('paused', () =>
+      props.hasTurn
+        ? 'Pause requested. Open Options to resume the conversation.'
+        : 'This conversation is paused. Open Options to resume it.',
+    )
     .with('stopped', () => 'This conversation is stopped. Open Options to restart it.')
     .exhaustive();
 

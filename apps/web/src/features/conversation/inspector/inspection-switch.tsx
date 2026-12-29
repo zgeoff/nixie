@@ -10,7 +10,10 @@ export function InspectionSwitch(): ReactNode {
     <button
       aria-pressed={inspection.isOn}
       className={pageStyles.button}
-      onClick={inspection.toggle}
+      onClick={(event) => {
+        inspection.toggle();
+        event.currentTarget.closest('details')?.removeAttribute('open');
+      }}
       type="button"
     >
       Show what the model was sent
