@@ -43,7 +43,19 @@ test('it picks each limit, the address of a search and its price in dollars', ()
 test.each([
   ['a trailing slash', 'https://search.example/v2/', 'https://search.example/v2/search'],
   ['several trailing slashes', 'https://search.example/v2//', 'https://search.example/v2/search'],
+  ['a trailing space', 'https://search.example/v2 ', 'https://search.example/v2%20/search'],
+  [
+    'a slash followed by a trailing space',
+    'https://search.example/v2/ ',
+    'https://search.example/v2/%20/search',
+  ],
+  [
+    'an encoded slash followed by a trailing slash',
+    'https://search.example/v2%2F/',
+    'https://search.example/v2%2F/search',
+  ],
   ['no path', 'https://search.example', 'https://search.example/search'],
+  ['a space after the host', 'https://search.example ', 'https://search.example/search'],
   ['a query', 'https://search.example/v2?area=eu/', 'https://search.example/v2/search?area=eu/'],
   ['a hash', 'https://search.example/v2#notes/', 'https://search.example/v2/search#notes/'],
   [
