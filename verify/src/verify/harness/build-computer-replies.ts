@@ -26,6 +26,7 @@ const VIEW_USES = new Set([
   'browser_click',
   'browser_download',
   'browser_fill',
+  'browser_upload',
   'screen_click',
   'screen_scroll',
   'screen_type',

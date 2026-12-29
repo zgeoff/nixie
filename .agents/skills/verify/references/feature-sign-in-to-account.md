@@ -13,7 +13,9 @@ use the [locked-secrets map](feature-locked-secrets.md).
   starter rule allows it.
 - change-password: the assistant changes a password, and nixie makes the new one. A card shows for
   an account that the user added.
-- add-site: the assistant asks to use an entry on one more site. A card always shows.
+- add-site: the assistant asks to use an entry on one more site, including where a sign-in form
+  sends the password. The user's rules decide whether nixie asks for approval. The fixture form has
+  one destination. Use the focused vault tests to check a form with buttons for different sites.
 
 ## How a user reaches it
 
@@ -22,9 +24,9 @@ use the [locked-secrets map](feature-locked-secrets.md).
 
 ## How to drive it
 
-Start the test build with the computer's image, as the [computer map](feature-computer.md) says. The
-shop that the test build serves has an account "marlow", with the password `low-tide-at-dawn`. It
-answers over https too, and the vault takes only https sites. Add the account:
+Follow the [computer map](feature-computer.md) to start the test build with the computer image. Add
+the shop's "marlow" account with password `low-tide-at-dawn`. Use the shop's HTTPS address because
+the vault accepts only HTTPS sites.
 
 ```wringer
 bun verify browser goto /vault
@@ -54,6 +56,19 @@ card is under "Approvals".
 
 To check that nixie cuts a password out of a page that repeats it, have the assistant open
 `https://tide-shop.example/reminder?name=marlow` and read it.
+
+On a fresh test build, save a fixture entry for `https://tide-shop.example` with username `reed` and
+password `lantern-fern-47`. Open `https://tide-shop.example/partner-sign-in` and use `vault_sign_in`
+with "Sign in". Check that nixie stops before typing the password and reports
+`https://tide-signin.example` as the site to add.
+
+Use `vault_add_site` from the same page and check the exact destination on the card. After approval,
+repeat the sign-in and look for the receipt at `tide-signin.example`. Check that the password is
+absent from the model's input.
+
+When the entry names the page's site and its buttons submit to different sites, `vault_add_site`
+lists the buttons if the assistant leaves out `submit`. The assistant can then name a button. The
+card asks to add only the site that button submits to.
 
 ## Gotchas
 

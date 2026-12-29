@@ -14,7 +14,8 @@ the locks, the passwords stay locked for good. Reset them on their sites.
 3. Under "Add an entry", give the account a label, such as "Library".
 4. In the site field, type the HTTPS address of the sign-in page without the path, such as
    `https://library.example`. Include the port if it differs from 443. The host and port must match
-   where nixie types the password.
+   where nixie types the password. If the form sends the password to another site, the assistant can
+   ask to add that site to the entry.
 5. Fill in "Username" if the account has one. Type the password in "Password". Choose a group or
    leave "The default group" selected.
 6. Tick "The assistant made this account" only if it did. This affects which rules apply to password

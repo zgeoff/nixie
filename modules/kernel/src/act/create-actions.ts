@@ -104,6 +104,7 @@ export function createActions(deps: ActDeps): KernelActions {
 
       const drawn = await drawDescription(deps, ktx.tx, {
         installed,
+        asker: view,
         value: parsed.value,
         cardContacts: read.cardContacts,
       });

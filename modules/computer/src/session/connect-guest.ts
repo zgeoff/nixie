@@ -259,6 +259,7 @@ async function openFill(
   try {
     const values = await open.openFill({
       origin: question.origin,
+      ...(question.submitPostsTo === undefined ? {} : { submitPostsTo: question.submitPostsTo }),
       controls: question.controls,
       left: open.left.promise,
       secretGone: open.secretGone.promise,

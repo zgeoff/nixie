@@ -4,9 +4,18 @@ The assistant has one computer: a desktop with a browser and a terminal, which k
 its sign-ins. The user watches it live, takes it over for what only a person can do, and hands it
 back.
 
+Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - pages: the assistant opens a web page, reads it, and fills in and presses what is on it.
+- links: the assistant opens or navigates a tab with a short link ID from the conversation.
+- forms: the assistant can fill a password supplied in chat and submit a form that posts to another
+  site. For a saved password, use the [account sign-in map](feature-sign-in-to-account.md).
+- upload: the assistant puts a file from the conversation into a page's file picker. The page
+  receives the file when the picker or form sends it.
+- live connection: a page can send and receive messages over a WebSocket.
 - card: when a rule asks before a press or a typed text, the user finds the site, the text and the
   control on the card. Only the card for a click on the screen has a picture.
 - live-view: the "Computer" page shows the desktop live. The user's keys and pointer do nothing
@@ -26,16 +35,16 @@ back.
 
 ## How to drive it
 
-Build the image from the repo root with
+On `local`, build the computer image from the same worktree as the app with
 `docker build -f guests/computer/Dockerfile -t computer:local .`. Run
-`NIXIE_VERIFY_COMPUTER=computer:local bun verify up --restart`, and set the variable again on each
-later restart. Open only `tide-shop.example`, a shop that the test build serves over http and https.
-Any other address goes out to the internet.
+`NIXIE_VERIFY_COMPUTER=computer:local bun verify up --restart` and set the variable again on each
+later restart. Use only `tide-shop.example` and `tide-signin.example` because the test build can
+send requests to other hosts on the public web. Use invented accounts and files.
 
-Queue 5 replies first, because each of these starts a turn, in this order: your message, your answer
-to the card, the live view opening, the hand-back, and the live view closing. In each step of
-`--computer`, name the tool in `use` and put its fields in `input`. To pick a control, put its name
-in `control`, from the page as the assistant last read it:
+Queue a reply for each turn. They start in order when you send a message, answer the card, open the
+live view, hand back the desktop and close the live view. For each `--computer` step, name the tool
+in `use` and put its fields in `input`. For `control`, use the name from the assistant's latest read
+of the page.
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"http://tide-shop.example/"}},{"use":"browser_read"},{"use":"browser_fill","control":"Name","input":{"value":"Marlow"}}]' --text 'I typed the name.'
@@ -110,6 +119,40 @@ bun verify action script-reply --computer '[{"use":"read_file","input":{"path":"
 
 To let the assistant press a button such as "Continue" without a card, write a rule for
 `computer.send` and `computer.fetch`, as the [rules map](feature-rules.md) says.
+
+### HTTPS and links
+
+Queue a terminal command and check the model's input for the shop's response. Use `-k` for the
+shop's self-signed certificate.
+
+```wringer
+bun verify action script-reply --computer '[{"use":"run","input":{"command":"curl -ksS https://tide-shop.example/"}}]' --text 'I reached the shop.'
+```
+
+Invent a 12-character value with mixed-case letters and digits. Add it as the `token` query
+parameter to the shop's address, then open the address in the browser and read the page.
+
+To open a link from mail, use the [mail map](feature-mail.md) to deliver and read fixture mail with
+a link to the shop. Pass its `linkID` to `browser_open` or `browser_navigate` and check the
+resulting page. Deny that host and try the link again. Check the refusal. Start fresh and check that
+the old ID no longer resolves.
+
+### Uploads, forms and WebSockets
+
+Open `https://tide-shop.example/upload`. Attach a small invented file to a conversation message and
+read its ID as the [files map](feature-files.md) shows. In a `--computer` step, use `browser_upload`
+with `control` set to "File to upload" and `input.fileIDs` set to an array with the ID. With the
+shop unknown, check the card before allowing the upload. Press "Upload file" and check the filename
+and byte count in the shop's receipt. With a rule that allows the same action, check that the file
+reaches the shop without a card.
+
+On a fresh test build, open `https://tide-shop.example/password-check`. Use `browser_fill` to fill
+"Username" with `reed` and "Password" with `lantern-fern-47`. Read the form and check that the
+password field comes back empty. Press "Sign in" with `browser_click` and check the receipt. Repeat
+at `https://tide-shop.example/partner-sign-in` and check for the receipt at `tide-signin.example`.
+
+Open `https://tide-shop.example/live` and read the page until you see that it received a WebSocket
+message.
 
 ## Gotchas
 

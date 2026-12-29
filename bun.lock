@@ -1161,7 +1161,6 @@
         "@heynixie/kernel": "workspace:*",
         "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
-        "re2js": "catalog:",
         "tiny-invariant": "catalog:",
         "tldts": "catalog:",
         "ts-pattern": "catalog:",
@@ -1531,7 +1530,6 @@
     "oxc-parser": "0.163.0",
     "playwright-core": "1.66.1",
     "quickjs-wasi": "3.10.0",
-    "re2js": "2.11.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
@@ -3206,8 +3204,6 @@
     "qified": ["qified@0.13.4", "", { "dependencies": { "hookified": "^3.3.0" } }, "sha512-LaDq8WI96p84Ep/TLtUevOKqrf5SNG1F/tGWIqNvWXpJVUoxED4BFYEs0aPxqDGTkHhp8flRhVzIEiO7F9GOPA=="],
 
     "quickjs-wasi": ["quickjs-wasi@3.10.0", "", {}, "sha512-+qCDxjbYcxIuIeIv0M/LTL7tePYFwvEhmuhZzhAzjLUtWQLkNE+UVOC+rBQXUXiK0hl4E8gAYk9UjWYSWk8Vqw=="],
-
-    "re2js": ["re2js@2.11.0", "", {}, "sha512-AUEYOZh80ndDTsO4lge/I158J/3DPdBMyl1Al7v01bRbLfbrmTAYY+QzJaNNhNosEyyl0JsPw6aXL/TOCrru0Q=="],
 
     "react": ["react@19.3.1", "", {}, "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="],
 

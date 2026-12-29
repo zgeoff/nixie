@@ -257,8 +257,6 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     specifier: '@heynixie/rules/private-file',
     names: ['unresolved'],
   },
-  { from: 'modules/secrets/src/scan/a.ts', specifier: 're2js', names: [] },
-  { from: 'modules/secrets/src/fetch/a.ts', specifier: 're2js', names: ['key-shapes'] },
   { from: 'modules/vault/src/lock/cipher/a.ts', specifier: 'node:crypto', names: [] },
   { from: 'modules/vault/src/lock/a.ts', specifier: 'node:crypto', names: ['cipher'] },
   { from: 'modules/secrets/src/key-holder/seal-value.ts', specifier: 'node:crypto', names: [] },

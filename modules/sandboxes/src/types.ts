@@ -69,9 +69,8 @@ export interface PersistentKind extends SandboxKind {
   // it was. Left out, it sleeps at once.
   readonly idleMs?: number;
 
-  // The one guest account that may open encrypted connections, of a kind with public network. Its
-  // driver has nixie scan each request before it is encrypted. Left out, no account may.
-  readonly tunnelAccount?: string;
+  // The guest account that gets a separate proxy for browser traffic and its driver's scan requests.
+  readonly pageAccount?: string;
 }
 
 // What a sandbox is opened for, which ends its use when it ends. A kind with public network opens
@@ -212,7 +211,7 @@ export interface GuestRequest {
   readonly headers: string;
   readonly body: string;
 
-  // Whether it comes from the account in tunnelAccount.
+  // Whether it comes from the account in pageAccount.
   readonly isPage: boolean;
 }
 
@@ -221,7 +220,9 @@ export type GuestScan = (request: GuestRequest) => { readonly rule: string } | n
 
 export interface GuestProxyRequest {
   readonly scan: GuestScan;
-  readonly canTunnel: boolean;
+
+  // Whether this proxy serves the browser account.
+  readonly carriesPages: boolean;
 
   // Cuts every connection and lets no more through, while the port stays taken.
   readonly signal: AbortSignal;

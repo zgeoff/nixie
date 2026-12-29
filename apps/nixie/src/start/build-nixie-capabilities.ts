@@ -150,6 +150,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'computer.browser-click': computing,
     'computer.browser-fill': computing,
     'computer.browser-download': computing,
+    'computer.browser-upload': computing,
     'computer.browser-close': computing,
     'computer.screenshot': computing,
     'computer.screen-click': computing,

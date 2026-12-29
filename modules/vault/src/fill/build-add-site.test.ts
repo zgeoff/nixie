@@ -35,6 +35,130 @@ test('it adds the site of the page, where a sign-in then works', async () => {
   });
 });
 
+test('it adds the destination of the password form when the page is already bound', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E2', role: 'password' })],
+    submits: [
+      { control: 'E9', depth: 0, form: 0, point: null, postsTo: 'https://login.reef.example' },
+    ],
+  });
+
+  const added = await ctx.you.act('vault.add-site', { viewID: 'vue_1', entryID });
+
+  expect(added).toMatchObject({
+    kind: 'done',
+    value: { sites: ['https://tide.example', 'https://login.reef.example'] },
+  });
+});
+
+test.each([
+  { step: 'the username step', role: 'username', depth: 0 },
+  { step: 'a password form in a same-origin frame', role: 'password', depth: 1 },
+])('it approves the destination of $step', async (row) => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E2', role: row.role, depth: row.depth })],
+    submits: [
+      {
+        control: 'E9',
+        depth: row.depth,
+        form: 0,
+        point: null,
+        postsTo: 'https://login.reef.example',
+      },
+    ],
+  });
+
+  ctx.asks.add('vault.add-site');
+
+  await ctx.you.act('vault.add-site', { viewID: 'vue_1', entryID, submit: 'E9' });
+
+  const card = await ctx.readApproval();
+  const result = await ctx.you.act('kernel.answer', card);
+  const entry = await ctx.readEntry(entryID);
+
+  expect({ result, sites: entry?.sites }).toMatchObject({
+    result: { kind: 'done' },
+    sites: ['https://tide.example', 'https://login.reef.example'],
+  });
+});
+
+test('it lists the submit controls when their password destinations differ', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E2', role: 'password' })],
+    submits: [
+      { control: 'E9', depth: 0, form: 0, point: null, postsTo: 'https://login.reef.example' },
+      { control: 'E10', depth: 0, form: 0, point: null, postsTo: 'https://login.quay.example' },
+    ],
+  });
+
+  const added = await ctx.you.act('vault.add-site', { viewID: 'vue_1', entryID });
+
+  expect(added).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'wrong-site',
+      message: expect.stringContaining(
+        'E9 → https://login.reef.example, E10 → https://login.quay.example',
+      ),
+    },
+  });
+});
+
+test('it adds only the destination approved on the selected submit control’s card', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E2', role: 'password' })],
+    submits: [
+      { control: 'E9', depth: 0, form: 0, point: null, postsTo: 'https://login.reef.example' },
+      { control: 'E10', depth: 0, form: 0, point: null, postsTo: 'https://login.quay.example' },
+    ],
+  });
+
+  ctx.asks.add('vault.add-site');
+
+  await ctx.you.act('vault.add-site', { viewID: 'vue_1', entryID, submit: 'E10' });
+
+  const card = await ctx.readApproval();
+  const listed = await ctx.you.act('kernel.questions', { state: 'open' });
+  const approved = await ctx.you.act('kernel.answer', card);
+  const entry = await ctx.readEntry(entryID);
+
+  expect({ approved, listed, sites: entry?.sites }).toMatchObject({
+    approved: { kind: 'done' },
+    listed: {
+      kind: 'done',
+      value: [
+        {
+          description: {
+            kind: 'drawn',
+            value: {
+              fields: expect.arrayContaining([
+                { label: 'New site', value: 'https://login.quay.example' },
+              ]),
+            },
+          },
+        },
+      ],
+    },
+    sites: ['https://tide.example', 'https://login.quay.example'],
+  });
+});
+
 test('it adds a site to a locked account, which stays locked', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();

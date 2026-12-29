@@ -6,7 +6,7 @@ import { awaitSettledPage } from './await-settled-page.ts';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
 import { readTabReply } from './go-tab.ts';
-import type { ControlFacts, FoundControl } from './read-control.ts';
+import type { FoundControl } from './read-control.ts';
 import { readControl } from './read-control.ts';
 import { runInput } from './run-input.ts';
 import type { RunAct } from './settle-by-abort.ts';
@@ -18,8 +18,6 @@ export type ControlAsk = Pick<
 >;
 
 export interface ControlAct {
-  // Why the control takes no such act, or null.
-  readonly refuse?: (facts: ControlFacts) => 'posts-elsewhere' | null;
   readonly run: (element: ElementHandle) => Promise<void>;
   readonly runAct: RunAct;
 }
@@ -33,12 +31,6 @@ export async function actOnControl(tab: Tab, ask: ControlAsk, act: ControlAct): 
 
   if (found === null) {
     return stopChanged(tab);
-  }
-
-  const refusal = act.refuse?.(found.facts) ?? null;
-
-  if (refusal !== null) {
-    return buildStop(refusal);
   }
 
   tab.gate.takeRefusal(tab.frameID);

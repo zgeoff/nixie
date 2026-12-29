@@ -566,26 +566,18 @@ test("it names the entry in the mark of a sign-in's token", async () => {
 });
 
 test.each([
-  { name: 'a kept value', text: 'q=token-turnip-1', shapes: false, found: { rule: 'kept' } },
+  { name: 'a kept value', text: 'q=token-turnip-1', found: { rule: 'kept' } },
   {
     name: 'a kept value that is percent-encoded',
     text: 'q=token%2Dturnip%2D1',
-    shapes: true,
     found: { rule: 'kept' },
   },
   {
-    name: 'the shape of a public key',
+    name: 'a value shaped like a key that nixie does not keep',
     text: `https://api.test/items?id=ghp_${buildKey('alphanumeric', 36)}`,
-    shapes: true,
-    found: { rule: 'github-pat' },
-  },
-  {
-    name: 'the shape of a public key when only kept values count',
-    text: `https://api.test/items?id=ghp_${buildKey('alphanumeric', 36)}`,
-    shapes: false,
     found: null,
   },
-  { name: 'plain words', text: 'rows of beans', shapes: true, found: null },
+  { name: 'plain words', text: 'rows of beans', found: null },
 ])('it scans a text with $name', async (row) => {
   const ctx = await setupTest();
 
@@ -593,7 +585,7 @@ test.each([
     ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' }),
   );
 
-  expect(ctx.service.scanText(row.text, { shapes: row.shapes })).toStrictEqual(row.found);
+  expect(ctx.service.scanText(row.text, {})).toStrictEqual(row.found);
 });
 
 test('it scrubs a saved part from a result with no page fill open', async () => {

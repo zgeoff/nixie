@@ -220,8 +220,7 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `@heynixie/store-sqlite` outside apps and the adapter itself;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, atc's client outside `adapters/coding-atc`, the provider package outside
-  `adapters/model-provider/src/guest/`, the CEL library outside `modules/rules`, and `re2js` outside
-  the scan in `modules/secrets`;
+  `adapters/model-provider/src/guest/`, and the CEL library outside `modules/rules`;
 - an import of a `test-utils` file, or of another package's `./test-utils` subpath, from any file
   but a test or another test helper;
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in

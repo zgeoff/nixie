@@ -32,7 +32,8 @@ export const ELEMENT_SCRIPT = `
       const kind = kindOf(el);
       if (['submit', 'button', 'reset', 'image'].includes(kind)) return 'button';
       if (kind === 'checkbox' || kind === 'radio') return kind;
-      return kind === 'hidden' || kind === 'file' ? null : 'textbox';
+      if (kind === 'file') return 'file';
+      return kind === 'hidden' ? null : 'textbox';
     }
     const role = el.getAttribute('role');
     if (ownRoles.includes(role)) return role;
@@ -63,7 +64,15 @@ export const ELEMENT_SCRIPT = `
       takesPassword: isPassword(el),
     };
   };
-  const originOf = (address) => {
-    try { return new URL(address, document.baseURI).origin; } catch { return 'null'; }
+  const submitsForm = (el) => (el.tagName === 'BUTTON' && el.type === 'submit') ||
+    ['submit', 'image'].includes(kindOf(el));
+  const postsToOf = (el) => {
+    const form = formOf(el);
+    if (!form) return null;
+    const own = submitsForm(el) ? el.getAttribute('formaction') : null;
+    // A named field can hide the form's action property.
+    const action = own ?? form.getAttribute('action') ?? '';
+    try { return new URL(action || location.href, document.baseURI).origin; } catch { return 'null'; }
   };
+  const submitOriginOf = (el) => submitsForm(el) ? postsToOf(el) : null;
 `;

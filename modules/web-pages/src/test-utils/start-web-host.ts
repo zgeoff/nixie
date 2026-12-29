@@ -136,13 +136,7 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
 
       return Promise.resolve(transcript);
     },
-    scanText: (text, scan) => {
-      if (text.includes('hush')) {
-        return { rule: 'a kept secret' };
-      }
-
-      return scan.shapes && /:\/\/[^/@:]*:[^/@]+@/u.test(text) ? { rule: 'a password' } : null;
-    },
+    scanText: (text) => (text.includes('hush') ? { rule: 'a kept secret' } : null),
     scrubText: (text) => text.replaceAll('hush', '[cut]'),
     ...changed,
   });

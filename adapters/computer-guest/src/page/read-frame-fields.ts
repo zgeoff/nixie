@@ -38,7 +38,7 @@ const FIELDS_SCRIPT = `(() => {
       id: text(el.getAttribute('id')),
       autocomplete: text(el.getAttribute('autocomplete')),
       label: labelOf(el),
-      postsTo: form ? originOf(form.getAttribute('action') || '') : null,
+      postsTo: form ? originOf(form.getAttribute('action') || location.href) : null,
       form: form ? forms.indexOf(form) : -1,
       isVisible: isVisible(el),
       isDisabled: el.disabled === true || el.readOnly === true,

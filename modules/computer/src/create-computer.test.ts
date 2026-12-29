@@ -60,6 +60,75 @@ test('it opens a page and answers with a view that marks each control', async ()
   });
 });
 
+test('it navigates to the address behind a link tag', async () => {
+  const lamp = 'https://tide.example/lamp';
+
+  const readLinkAddress: NonNullable<ComputerHostOptions['computer']>['readLinkAddress'] = (
+    _wired,
+    _action,
+    linkID,
+  ) => {
+    const address = linkID === 'L12' ? lamp : null;
+
+    return Promise.resolve(address);
+  };
+
+  const ctx = await setupTest({
+    computer: { readLinkAddress },
+  });
+
+  const view = await ctx.open();
+
+  const opened = await ctx.assistant.act('computer.browser-navigate', {
+    tabID: view.tabID,
+    linkID: 'L12',
+  });
+
+  expect(opened).toMatchObject({
+    kind: 'done',
+    value: { tabID: view.tabID, address: ctx.lamp, title: 'Lamp' },
+  });
+});
+
+test('it draws the real address on a card for opening a link tag', async () => {
+  const ctx = await setupTest({
+    policy: askAbout('computer.fetch'),
+    computer: { readLinkAddress: () => Promise.resolve('https://tide.example/lamp') },
+  });
+
+  await ctx.assistant.act('computer.browser-open', { linkID: 'L24' });
+
+  const user = ctx.host.capability(USER, ['kernel.questions']);
+
+  const listed = await user.act('kernel.questions', { state: 'open' });
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [
+      {
+        description: {
+          kind: 'drawn',
+          value: { fields: expect.arrayContaining([{ label: 'Address', value: ctx.lamp }]) },
+        },
+      },
+    ],
+  });
+});
+
+test('it applies a denied-site rule to the address behind a link tag', async () => {
+  const ctx = await setupTest({
+    policy: denyHost('reef.example'),
+    computer: { readLinkAddress: () => Promise.resolve('https://reef.example/lantern') },
+  });
+
+  const opened = await ctx.assistant.act('computer.browser-open', { linkID: 'L24' });
+
+  expect({ opened, asked: ctx.desktop.asked }).toMatchObject({
+    opened: { kind: 'denied' },
+    asked: [],
+  });
+});
+
 test('it finds the page of one act still open for the next', async () => {
   const ctx = await setupTest();
   const view = await ctx.open();
@@ -140,6 +209,49 @@ test('it downloads from a button and from a link without asking', async () => {
   };
 
   expect([pressed, followed]).toMatchObject([downloaded, downloaded]);
+});
+
+test('it hands a file to the guest from the same conversation', async () => {
+  const uploads: object[] = [];
+
+  const ctx = await setupTest({
+    policy: (_wired, asked) => {
+      if (asked.operation === 'computer.browser-upload') {
+        uploads.push(asked.impact);
+      }
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'The shop is known', credits: [] } });
+    },
+  });
+
+  ctx.desktop.files.set('manifest.txt', new TextEncoder().encode('Three lanterns'));
+
+  const copied = await ctx.assistant.act('computer.export-file', { path: 'manifest.txt' });
+
+  invariant(copied.kind === 'done', 'the conversation has the file');
+
+  const view = await ctx.open();
+
+  const uploaded = await ctx.assistant.act('computer.browser-upload', {
+    viewID: view.viewID,
+    control: 'E9',
+    fileIDs: [copied.value.fileID],
+  });
+
+  expect({ uploaded, ask: ctx.desktop.asked.at(-1), uploads }).toMatchObject({
+    uploaded: { kind: 'done' },
+    ask: {
+      kind: 'upload',
+      control: 'E9',
+      files: [{ name: 'manifest.txt', mediaType: 'text/plain', base64: 'VGhyZWUgbGFudGVybnM=' }],
+    },
+    uploads: expect.arrayContaining([
+      expect.objectContaining({
+        contacts: [],
+        destinations: [{ kind: 'host', id: 'tide.example' }],
+      }),
+    ]),
+  });
 });
 
 test('it says on the card of a click which site may get information', async () => {
@@ -304,30 +416,20 @@ test.each([
   expect(ctx.desktop.asked).toBeEmpty();
 });
 
-test('it leaves out the shapes of keys for an address that the user typed', async () => {
-  const scanned: boolean[] = [];
+test('it opens a URL with an invented key-shaped query value', async () => {
+  const ctx = await setupTest();
 
-  const ctx = await setupTest({
-    computer: {
-      wasTyped: (_wired, _action, text) => Promise.resolve(text.endsWith('/shop')),
-      scanText: (_text, options) => {
-        scanned.push(options.shapes);
+  const fixture = ['w9Ls3q', 'B4fN7z'].join('');
+  const url = `https://tide.example/shop?token=${fixture}`;
 
-        return null;
-      },
-    },
-  });
+  ctx.desktop.web.set(url, { title: 'Shop' });
 
-  ctx.desktop.web.set(ctx.lamp, { title: 'Lamp' });
+  const opened = await ctx.assistant.act('computer.browser-open', { url });
 
-  await ctx.open(ctx.shop);
-  await ctx.open(ctx.lamp);
-
-  expect(new Set(scanned.slice(0, 1))).toStrictEqual(new Set([false]));
-  expect(scanned.at(-1)).toBeTrue();
+  expect(opened).toMatchObject({ kind: 'done', value: { address: url, title: 'Shop' } });
 });
 
-test('it refuses to type a secret, and to type into a password', async () => {
+test('it fills a password box and refuses to type a stored secret', async () => {
   const ctx = await setupTest({
     computer: { scanText: (text) => (text === 'marlow-secret' ? { rule: 'kept' } : null) },
   });
@@ -349,13 +451,7 @@ test('it refuses to type a secret, and to type into a password', async () => {
 
   expect([secret, password]).toMatchObject([
     { kind: 'refused', refusal: { kind: 'holds-secret' } },
-    {
-      kind: 'refused',
-      refusal: {
-        kind: 'password-field',
-        message: 'This control takes a password, so ask a person for it.',
-      },
-    },
+    { kind: 'done', value: { address: ctx.shop } },
   ]);
 });
 
@@ -582,27 +678,6 @@ test('it acts on a control only as the view showed it, with its frame and its pa
       pageAddress: ctx.shop,
     },
   });
-});
-
-test('it checks an address for keys when it came with more of a typed message', async () => {
-  const scanned: boolean[] = [];
-
-  const ctx = await setupTest({
-    computer: {
-      wasTyped: () => Promise.resolve(true),
-      scanText: (_text, options) => {
-        scanned.push(options.shapes);
-
-        return null;
-      },
-    },
-  });
-
-  await ctx.assistant.act('computer.browser-open', {
-    url: 'https://tide.example/shop then a made-up key',
-  });
-
-  expect(scanned[0]).toBeTrue();
 });
 
 test('it says that a control is gone from the newest view, and pictures no other part', async () => {

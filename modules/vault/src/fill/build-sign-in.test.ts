@@ -59,6 +59,33 @@ test('it types only the username on a page that asks for it first, and answers n
   });
 });
 
+test('it sends nothing when a saved password form submits to a site a rule denies', async () => {
+  const ctx = await setupTest();
+
+  const entryID = await ctx.addPassword({
+    sites: ['https://tide.example', 'https://login.reef.example'],
+  });
+
+  ctx.deniedHosts.add('login.reef.example');
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E2', role: 'password' })],
+    submits: [
+      { control: 'E9', depth: 0, form: 0, point: null, postsTo: 'https://login.reef.example' },
+    ],
+  });
+
+  const result = await ctx.you.act('vault.sign-in', { viewID: 'vue_1', entryID, submit: 'E9' });
+
+  expect({
+    result,
+    typed: ctx.browser.typed,
+    pressed: ctx.browser.pressed,
+    sent: ctx.browser.sent,
+  }).toMatchObject({ result: { kind: 'denied' }, typed: [], pressed: [], sent: [] });
+});
+
 test.each(['https://reef.example/welcome', 'blob:https://reef.example/order'])(
   'it names no address and no words of a denied site at %s',
   async (address) => {

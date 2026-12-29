@@ -19,7 +19,7 @@ test('it leads every name to a site on this machine', async () => {
 
   const proxy = await openTestGuestProxies().start({
     scan: () => null,
-    canTunnel: false,
+    carriesPages: false,
     signal: end.signal,
   });
 

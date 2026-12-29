@@ -9897,7 +9897,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -9930,7 +9929,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -9956,7 +9954,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Adds the site of a page to one of the accounts in the vault, so that its password may be typed there too. Use it when a site signs in on a second address, such as login.tide.example beside tide.example. It adds that exact site and no other, and it always asks {{ owner.name }} first.
+    // Adds one site to a saved account and returns the account’s sites. Use it when the account signs in on a new page or when a page already on the account sends its password form to a sign-in site. If the page has forms that send to different sites, pass the control that submits the form you want.
     // effects: vault.add-site
     readonly 'vault.add-site': {
       readonly input: {
@@ -9965,6 +9963,7 @@ declare module '@heynixie/contract' {
 
         // field: id of vault.entry
         readonly entryID: string;
+        readonly submit?: string;
       };
       readonly output: {
         readonly sites: readonly string[];
@@ -9982,7 +9981,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10038,7 +10036,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10075,7 +10072,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10106,7 +10102,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10149,7 +10144,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10201,7 +10195,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10232,7 +10225,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10316,7 +10308,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10363,7 +10354,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10433,7 +10423,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10495,7 +10484,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'
@@ -10526,7 +10514,6 @@ declare module '@heynixie/contract' {
           | 'no-lock'
           | 'not-locked'
           | 'page-changed'
-          | 'posts-elsewhere'
           | 'site-known'
           | 'unknown-entry'
           | 'unknown-group'

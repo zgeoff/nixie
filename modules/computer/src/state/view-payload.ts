@@ -8,9 +8,11 @@ const control = z.object({
   address: z.string().nullable(),
   isPlainLink: z.boolean(),
   frame: z.string(),
+  frameIndex: z.int().positive().exactOptional(),
   takesPassword: z.boolean(),
   depth: z.int().default(0),
   form: z.int().default(-1),
+  postsTo: z.string().nullable().exactOptional(),
   point: z.object({ x: z.number(), y: z.number() }).nullable(),
 });
 

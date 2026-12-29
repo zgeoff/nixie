@@ -7,7 +7,7 @@ const controlSchema = z.strictObject({
   // E4, which holds until the page is read again
   control: z.string(),
 
-  // link, button, textbox, combobox, checkbox, radio, tab or menuitem
+  // link, button, file, textbox, combobox, checkbox, radio, tab or menuitem
   role: z.string(),
   name: z.string(),
 
@@ -22,6 +22,7 @@ const controlSchema = z.strictObject({
 
   // the address of the page or the frame that holds it
   frame: z.string(),
+  frameIndex: z.int().positive().exactOptional(),
   takesPassword: z.boolean(),
 
   // 0 in the page itself, and 1 in a frame directly in it
@@ -29,6 +30,7 @@ const controlSchema = z.strictObject({
 
   // the place of its form among the forms of that page or frame, or -1 in none
   form: z.number().int(),
+  postsTo: z.string().nullable().exactOptional(),
 
   // Its middle in the window, from 0 to 1 across and down, or null when it is out of view.
   point: z.strictObject({ x: z.number(), y: z.number() }).nullable(),
@@ -113,7 +115,6 @@ const STOP_REASONS = [
   'changed',
 
   // the form posts to another origin
-  'posts-elsewhere',
 
   // nixie's scan kept the page's request in
   'scan',

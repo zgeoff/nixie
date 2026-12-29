@@ -49,8 +49,8 @@ function setupTest() {
       : null;
   };
 
-  const startOn = async (proxies: GuestProxies, canTunnel: boolean) => {
-    const proxy = await proxies.start({ scan, canTunnel, signal: end.signal });
+  const startOn = async (proxies: GuestProxies, carriesPages: boolean) => {
+    const proxy = await proxies.start({ scan, carriesPages, signal: end.signal });
 
     onTestFinished(proxy.close);
 
@@ -63,13 +63,13 @@ function setupTest() {
     scan,
     end,
     site: `pages.test:${String(site.port)}`,
-    startProxy: (canTunnel: boolean) => startOn(openTestGuestProxies(), canTunnel),
+    startProxy: (carriesPages: boolean) => startOn(openTestGuestProxies(), carriesPages),
     startFailing: async () => {
       const proxy = await openTestGuestProxies().start({
         scan: () => {
           throw new Error('the scanner is not running');
         },
-        canTunnel: true,
+        carriesPages: true,
         signal: end.signal,
       });
 
@@ -130,10 +130,13 @@ test('it scans a body that is no UTF-8 as latin1 too, apart from the first readi
   expect(ctx.scanned.map((request) => request.body)).toStrictEqual(['plum\u{FFFD}pear\0plumÿpear']);
 });
 
-test('it tunnels a CONNECT and scans its host', async () => {
+test.each([
+  { account: 'command', isPage: false },
+  { account: 'browser', isPage: true },
+])('it scans the destination of a $account tunnel', async (row) => {
   const ctx = setupTest();
 
-  const port = await ctx.startProxy(true);
+  const port = await ctx.startProxy(row.isPage);
 
   const reply = await askProxy(
     port,
@@ -143,7 +146,7 @@ test('it tunnels a CONNECT and scans its host', async () => {
   expect({ reply, scanned: ctx.scanned }).toStrictEqual({
     reply: expect.stringMatching(/^HTTP\/1\.1 200 Connection Established\r\n\r\n.*"path":"\/x"/su),
     scanned: [
-      { url: `https://${ctx.site}/`, headers: `Host: ${ctx.site}`, body: '', isPage: true },
+      { url: `https://${ctx.site}/`, headers: `Host: ${ctx.site}`, body: '', isPage: row.isPage },
     ],
   });
 });
@@ -229,7 +232,7 @@ test('it scans the host of a tunnel as it is looked up, and as the guest wrote i
     },
     hostAddresses: [],
     deniedRanges: [],
-  }).start({ scan: ctx.scan, canTunnel: true, signal: ctx.end.signal });
+  }).start({ scan: ctx.scan, carriesPages: true, signal: ctx.end.signal });
 
   onTestFinished(proxy.close);
 
@@ -374,15 +377,22 @@ test('it never forwards a second request on one connection', async () => {
   expect(ctx.arrived).toStrictEqual(['/first']);
 });
 
-test('it refuses a CONNECT tunnel when the client may not tunnel', async () => {
+test('it refuses a command tunnel whose destination holds a stored value', async () => {
   const ctx = setupTest();
 
   const port = await ctx.startProxy(false);
-  const reply = await askProxy(port, `CONNECT ${ctx.site} HTTP/1.1\r\n\r\n`);
+  const reply = await askProxy(port, 'CONNECT marrowfat.pages.test:443 HTTP/1.1\r\n\r\n');
 
   expect({ reply, scanned: ctx.scanned }).toStrictEqual({
-    reply: expect.stringContaining('403 Forbidden'),
-    scanned: [],
+    reply: expect.stringMatching(/^HTTP\/1\.1 403 Forbidden.*the request holds a secret$/su),
+    scanned: [
+      {
+        url: 'https://marrowfat.pages.test/',
+        headers: 'Host: marrowfat.pages.test:443',
+        body: '',
+        isPage: false,
+      },
+    ],
   });
 });
 
@@ -464,17 +474,20 @@ test('it answers a driver whose scan fails, or that asks for none, with an error
   expect([failed.status, malformed.status]).toStrictEqual([500, 400]);
 });
 
-test('it scans for no account that may not tunnel', async () => {
+test('it refuses scan requests on the command proxy', async () => {
   const ctx = setupTest();
 
   const port = await ctx.startProxy(false);
 
   const reply = await fetch(`http://127.0.0.1:${String(port)}/scan`, {
     method: 'POST',
-    body: '{}',
+    body: JSON.stringify({ url: 'https://pages.test/', headers: '', body: '' }),
   });
 
-  expect(reply.status).toBe(400);
+  expect({ status: reply.status, scanned: ctx.scanned }).toStrictEqual({
+    status: 400,
+    scanned: [],
+  });
 });
 
 test('it cuts every connection once it ends, and keeps its port until it is closed', async () => {
@@ -482,7 +495,7 @@ test('it cuts every connection once it ends, and keeps its port until it is clos
 
   const proxy = await openTestGuestProxies().start({
     scan: () => null,
-    canTunnel: false,
+    carriesPages: false,
     signal: ctx.end.signal,
   });
 

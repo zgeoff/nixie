@@ -29,8 +29,10 @@ export interface ComputerOptions {
   readonly scanText: SecretsService['scanText'];
   readonly pageChecks: PageChecks;
 
-  // Whether the user typed the text themselves, in the thread that asks.
-  readonly wasTyped: WiredReadPort<[action: Pick<ActionOrigin, 'cause'>, text: string], boolean>;
+  readonly readLinkAddress: WiredReadPort<
+    [action: Pick<ActionOrigin, 'cause'>, linkID: string],
+    string | null
+  >;
 
   // Whether a rule keeps the assistant, in that thread, from reading a site. It answers for a page that
   // somebody else opened.
@@ -38,9 +40,6 @@ export interface ComputerOptions {
 
   // Null hands every challenge over to the user.
   readonly solver: ChallengeSolver | null;
-
-  // What the assistant hears when it types into a control that takes a password.
-  readonly passwordFieldText: string;
 
   // The language that sites see. Left out, the browser's own.
   readonly locale?: string;

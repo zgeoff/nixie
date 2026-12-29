@@ -93,8 +93,7 @@ export interface ModelReader {
 }
 
 interface SecretScan {
-  // Whether to look for text shaped like a secret too, beside each one nixie knows.
-  readonly shapes: boolean;
+  readonly isAddress?: boolean;
 }
 
 // What the agent needs of whoever knows the models, in one value.

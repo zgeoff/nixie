@@ -6,7 +6,7 @@ test('it gives each proxy a port of its own, open until its signal and taken unt
 
   const end = new AbortController();
 
-  const kept = { scan: () => null, canTunnel: true, signal: new AbortController().signal };
+  const kept = { scan: () => null, carriesPages: true, signal: new AbortController().signal };
 
   const first = await fake.guestProxies.start({ ...kept, signal: end.signal });
   const second = await fake.guestProxies.start(kept);

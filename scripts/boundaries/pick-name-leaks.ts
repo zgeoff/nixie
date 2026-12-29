@@ -142,23 +142,6 @@ const exceptions = [
     reason: 'a time is one field mark, which the form of a tool words for a model',
   },
   {
-    where: 'modules/secrets/src/scan/public-rules.generated.ts',
-    names: [
-      'agent',
-      'code',
-      'coding',
-      'computer',
-      'google',
-      'mail',
-      'memory',
-      'notebook',
-      'search',
-      'time',
-      'vault',
-    ],
-    reason: "they are keywords and values in another project's patterns of public keys",
-  },
-  {
     where: 'modules/threads/src/record',
     names: ['search'],
     reason:

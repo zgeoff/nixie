@@ -15,7 +15,17 @@ export const browserInput = {
   url: z
     .string()
     .min(1)
-    .describe('The whole http or https address, such as https://tide.example/orders.'),
+    .describe(
+      'The whole http or https address, such as https://tide.example/orders. Leave it out when you pass linkID.',
+    )
+    .exactOptional(),
+  linkID: z
+    .string()
+    .min(1)
+    .describe(
+      'The ID of a link shown in this conversation, such as L12. Leave it out when you pass url.',
+    )
+    .exactOptional(),
 };
 
 export const BLOCKED_NOTE =

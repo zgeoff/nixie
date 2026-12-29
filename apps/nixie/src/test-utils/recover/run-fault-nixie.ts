@@ -53,7 +53,7 @@ const {
 } = process.env;
 
 // a shop, and the bank that checks a payment there
-const SITE_HOSTS = ['tide-shop.example', 'tide-bank.example'];
+const SITE_HOSTS = ['tide-shop.example', 'tide-bank.example', 'tide-signin.example'];
 
 if (faultPoint !== undefined) {
   const point = parseFaultPoint(faultPoint);

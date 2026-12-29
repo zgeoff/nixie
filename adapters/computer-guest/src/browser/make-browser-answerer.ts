@@ -20,6 +20,7 @@ import { scrollTab } from './scroll-tab.ts';
 import type { RunAct } from './settle-by-abort.ts';
 import { settleByAbort } from './settle-by-abort.ts';
 import type { BrowserState, Tab } from './types.ts';
+import { uploadToControl } from './upload-to-control.ts';
 
 export type BrowserAsk = Extract<
   GuestAsk,
@@ -35,6 +36,7 @@ export type BrowserAsk = Extract<
       | 'click'
       | 'fill'
       | 'download'
+      | 'upload'
       | 'solve';
   }
 >;
@@ -53,6 +55,7 @@ const ACTS: ReadonlySet<BrowserAsk['kind']> = new Set([
   'click',
   'fill',
   'download',
+  'upload',
   'solve',
 ]);
 
@@ -90,6 +93,7 @@ const CARD_STOPS: ReadonlySet<BrowserAsk['kind']> = new Set([
   'click',
   'fill',
   'download',
+  'upload',
   'solve',
 ]);
 
@@ -145,18 +149,17 @@ function runTabAsk(
     .with({ kind: 'click' }, (click) =>
       actOnControl(tab, click, {
         runAct: context.runAct,
-        refuse: (facts) => (facts.isSubmit && facts.postsElsewhere ? 'posts-elsewhere' : null),
         run: (element) => element.click({ timeout: ACTION_LIMIT_MS }),
       }),
     )
     .with({ kind: 'fill' }, (fill) =>
       actOnControl(tab, fill, {
         runAct: context.runAct,
-        refuse: (facts) => (fill.isSubmitted && facts.postsElsewhere ? 'posts-elsewhere' : null),
         run: (element) => fillControl(element, fill),
       }),
     )
     .with({ kind: 'download' }, (download) => downloadFromControl(tab, download, context))
+    .with({ kind: 'upload' }, (upload) => uploadToControl(tab, upload, context.runAct))
     .with({ kind: 'solve' }, (solve) => answerSolve(tab, solve, context.runAct))
     .exhaustive();
 }

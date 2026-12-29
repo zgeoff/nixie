@@ -442,6 +442,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
             fields,
             expect: request.expect ?? [],
             submit: request.submit,
+            ...(request.submitOrigin === undefined ? {} : { submitOrigin: request.submitOrigin }),
           },
           fillPage,
         );

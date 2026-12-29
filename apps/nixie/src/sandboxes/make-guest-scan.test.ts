@@ -33,7 +33,7 @@ function setupTest() {
 
       const proxy = await proxies.start({
         scan: makeGuestScan(secretsService.scanText, () => 'no value was typed'),
-        canTunnel: true,
+        carriesPages: true,
         signal: end.signal,
       });
 
@@ -168,25 +168,19 @@ test('it passes a page whose path holds the letters of a kept value in another c
   expect(makeGuestScan(secretsService.scanText, () => 'no value was typed')(request)).toBeNull();
 });
 
-test('it looks for the public shapes of keys in all but the traffic of a page', () => {
-  const asked: boolean[] = [];
+test('it passes a command request with a token that nixie does not keep', () => {
+  const service = secrets.create({ alsoKnown: new Set(['marrowfat-kept-7']) });
+  const scan = makeGuestScan(service.scanText, () => 'no value was typed');
+  const fixture = ['z8X3m2Q', '7v5N4w9'].join('');
 
-  const scan = makeGuestScan(
-    (_text, options) => {
-      asked.push(options.shapes);
-
-      return null;
-    },
-    () => 'no value was typed',
-  );
-
-  const request = { url: 'http://pages.test/', headers: '', body: '' };
-  const found = [scan({ ...request, isPage: true }), scan({ ...request, isPage: false })];
-
-  expect({ found, asked }).toStrictEqual({
-    found: [null, null],
-    asked: [false, false, false, true, true, true],
+  const found = scan({
+    url: `http://pages.test/?token=${fixture}`,
+    headers: '',
+    body: '',
+    isPage: false,
   });
+
+  expect(found).toBeNull();
 });
 
 test.each([

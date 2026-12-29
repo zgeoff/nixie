@@ -142,6 +142,14 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
     return { kind: 'stopped', at: { kind: 'site' } };
   }
 
+  if (
+    fill.submitOrigin !== undefined &&
+    page.submitPostsTo !== undefined &&
+    fill.submitOrigin !== page.submitPostsTo
+  ) {
+    return { kind: 'stopped', at: { kind: 'changed', control: fill.submit } };
+  }
+
   for (const field of fill.fields) {
     const use = await field.held.readUse();
 
@@ -155,7 +163,7 @@ async function readFields(run: FillRun, page: FoundPage): Promise<FillOpening> {
 
     const place = pickFillPlace(
       { control: field.control, sites: use.sites },
-      { top, controls: page.controls },
+      { top, controls: page.controls, submitPostsTo: page.submitPostsTo ?? null },
       fill.attempt.destinations,
     );
 

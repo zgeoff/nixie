@@ -15,6 +15,7 @@ export interface FillRequest extends Partial<Pick<OpenedFill, 'expect' | 'values
   readonly tab: string;
   readonly fields: readonly { readonly control: string; readonly secret: SealedSecret }[];
   readonly submit: string;
+  readonly submitOrigin?: string | null;
 }
 
 // What the network and the browser pass a sealed secret to. It checks the site, places the value,

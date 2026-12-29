@@ -295,7 +295,7 @@ export function buildNixieFeatures(
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     scanText: secretsService.scanText,
     pageChecks: secretsService.unsealing.pageChecks,
-    wasTyped: assistant.threads.wasTyped,
+    readLinkAddress: (wired, action, linkID) => web.readLinkAddress(wired, action, linkID),
     isSiteDenied: makeSiteDeniedRead(ruling.policy, actors.assistant),
     timeZone: () => parts.homeZone,
   });

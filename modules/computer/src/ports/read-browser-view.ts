@@ -49,6 +49,8 @@ export async function readBrowserView(
       control: one.control,
       depth: one.depth,
       form: one.form,
+      ...(one.frameIndex === undefined ? {} : { frameIndex: one.frameIndex }),
+      ...(one.postsTo === undefined ? {} : { postsTo: one.postsTo }),
       point: one.point,
     })),
     fields: view.fields,

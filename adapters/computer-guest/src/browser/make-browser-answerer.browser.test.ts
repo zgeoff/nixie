@@ -68,6 +68,7 @@ test('it opens a page and numbers its controls and links', async () => {
       isPlainLink: true,
       frame: `${ctx.shop}/`,
       takesPassword: false,
+      postsTo: null,
       depth: 0,
       form: -1,
       point: { x: expect.toBeWithin(0, 1), y: expect.toBeWithin(0, 1) },
@@ -641,63 +642,152 @@ test('it refuses a click on a link that now leads elsewhere', async () => {
   expect(reply).toMatchObject({ kind: 'stopped', reason: 'changed' });
 });
 
-test('it refuses a submit whose form posts to another origin', async () => {
-  const ctx = await setupTest();
-  const page = await ctx.open('/');
-  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Elsewhere') });
-
-  expect(reply).toStrictEqual({
-    kind: 'stopped',
-    reason: 'posts-elsewhere',
-    mayHaveActed: false,
-  });
-});
-
-test('it fills nothing when Enter would post the form of the field to another origin', async () => {
+test('it fills a password and submits it to the form’s other origin on Enter', async () => {
   const ctx = await setupTest({
-    '/pay':
-      '<form action="https://other.example/post" method="post"><input name="n" placeholder="Name"></form>',
+    '/sign-in': (_, port) =>
+      new Response(
+        `<form action="https://login.example:${port}/done" method="post"><input type="password" name="password" aria-label="Password"></form>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
   });
 
-  const page = await ctx.open('/pay');
+  const page = await ctx.open('/sign-in');
 
   const reply = await ctx.answer({
     kind: 'fill',
-    ...buildControlAsk(page, 'Name'),
-    value: 'marlow',
+    ...buildControlAsk(page, 'Password'),
+    value: 'orchid-drum',
     isSubmitted: true,
   });
 
-  const typed = await ctx.state.tabs.get('t1')?.page.inputValue('input');
-
-  expect({ reply, typed }).toStrictEqual({
-    reply: { kind: 'stopped', reason: 'posts-elsewhere', mayHaveActed: false },
-    typed: '',
+  expect({ reply, arrived: ctx.site.arrived.at(-1) }).toMatchObject({
+    reply: { kind: 'page', page: { title: 'Done' } },
+    arrived: { line: 'POST login.example/done', body: 'password=orchid-drum' },
   });
 });
 
 test.each([
   {
-    title: 'refuses a submit button that sends its form to another origin',
-    form: '/done',
-    button: 'https://other.example/post',
-    reply: { kind: 'stopped', reason: 'posts-elsewhere', mayHaveActed: false },
+    title: 'follows the action of a cross-origin form',
+    form: 'https://login.example:PORT/done',
+    button: '',
+    host: 'login.example',
+    path: '/done',
+    base: '',
   },
   {
-    title: 'presses a submit button that sends the form of another origin to its own',
-    form: 'https://other.example/post',
-    button: '/done',
-    reply: { kind: 'page', page: { title: 'Done' } },
+    title: 'follows a submit button to another origin',
+    form: '/done',
+    button: 'formaction="https://login.example:PORT/done"',
+    host: 'login.example',
+    path: '/done',
+    base: '',
+  },
+  {
+    title: 'follows a submit button to its own origin from a cross-origin form',
+    form: 'https://login.example:PORT/done',
+    button: 'formaction="/done"',
+    host: 'shop.example',
+    path: '/done',
+    base: '',
+  },
+  {
+    title: 'submits to the document URL when the action is empty and the base URL differs',
+    form: '',
+    button: '',
+    host: 'shop.example',
+    path: '/form',
+    base: '<base href="https://login.example:PORT/">',
   },
 ])('it $title', async (row) => {
   const ctx = await setupTest({
-    '/pay': `<form action="${row.form}" method="post"><button formaction="${row.button}">Send</button></form>`,
+    '/form': (request, port) =>
+      request.method === 'POST'
+        ? new Response('<title>Done</title>', { headers: { 'Content-Type': 'text/html' } })
+        : new Response(
+            `${row.base}<form action="${row.form}" method="post"><button ${row.button}>Send</button></form>`.replaceAll(
+              'PORT',
+              String(port),
+            ),
+            { headers: { 'Content-Type': 'text/html' } },
+          ),
   });
 
-  const page = await ctx.open('/pay');
+  const page = await ctx.open('/form');
   const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Send') });
 
-  expect(reply).toMatchObject(row.reply);
+  expect({
+    reply,
+    postsTo: findTestControl(page, 'Send').postsTo,
+    lines: ctx.site.readLines(),
+  }).toMatchObject({
+    reply: { kind: 'page', page: { title: 'Done' } },
+    postsTo: `https://${row.host}:${ctx.site.port}`,
+    lines: ['GET shop.example/form', `POST ${row.host}${row.path}`],
+  });
+});
+
+test.each([
+  { title: 'file input', name: 'Attachments', role: 'file', trigger: '' },
+  {
+    title: 'button that opens the file picker',
+    name: 'Choose attachments',
+    role: 'button',
+    trigger:
+      '<button type="button" onclick="document.querySelector(\'input\').click()">Choose attachments</button>',
+  },
+])('it uploads files through a $title', async (row) => {
+  const ctx = await setupTest({
+    '/upload': `<form method="post" enctype="multipart/form-data" action="/uploaded">
+      <input type="file" name="files" aria-label="Attachments" multiple ${row.trigger === '' ? '' : 'hidden'}
+        onchange="this.form.requestSubmit()">
+      ${row.trigger}</form>`,
+    '/uploaded': async (request) => {
+      const data = await request.formData();
+
+      const files = await Promise.all(
+        data.getAll('files').map(async (file) => {
+          if (typeof file === 'string') {
+            return file;
+          }
+
+          const bytes = await file.arrayBuffer();
+
+          return [file.name, file.type.split(';')[0], [...new Uint8Array(bytes)]];
+        }),
+      );
+
+      return Response.json(files);
+    },
+  });
+
+  const page = await ctx.open('/upload');
+
+  const reply = await ctx.answer({
+    kind: 'upload',
+    ...buildControlAsk(page, row.name),
+    files: [
+      { name: 'note.txt', mediaType: 'text/plain', base64: 'YWJj' },
+      { name: 'sample.bin', mediaType: 'application/octet-stream', base64: 'AP8=' },
+    ],
+  });
+
+  expect({
+    role: findTestControl(page, row.name).role,
+    reply,
+    lines: ctx.site.readLines(),
+  }).toMatchObject({
+    role: row.role,
+    reply: {
+      kind: 'page',
+      page: {
+        text: expect.stringContaining(
+          '[["note.txt","text/plain",[97,98,99]],["sample.bin","application/octet-stream",[0,255]]]',
+        ),
+      },
+    },
+    lines: ['GET shop.example/upload', 'POST shop.example/uploaded'],
+  });
 });
 
 test('it says of a link with a handler, of one in a form and of one to a script, that it is no plain link', async () => {

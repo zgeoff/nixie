@@ -57,7 +57,12 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
         ? ['vault.sign-in', 'vault.open-locked']
         : ['vault.sign-in'];
 
-      return buildFillImpact(target.view, buildEntryUses(target.entry), effects);
+      return buildFillImpact(
+        target.view,
+        buildEntryUses(target.entry),
+        effects,
+        target.submitOrigin,
+      );
     },
     describe: async (input, tx) => {
       const found = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
@@ -71,6 +76,7 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
           words: target.words,
           groupName: await readGroupName(tx, target.entry.groupID),
           submit: input.submit,
+          submitOrigin: target.submitOrigin,
         }),
         approveLabel: 'Sign in',
         basis: `${String(target.entry.version)} ${input.viewID}`,

@@ -58,7 +58,7 @@ async function setupTest() {
     image: TEST_IMAGE,
     limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
     network: 'public',
-    tunnelAccount: 'browser',
+    pageAccount: 'browser',
     idleMs: 60_000,
     carryOver: null,
   });
@@ -135,7 +135,7 @@ test('it keeps a kept secret in the address, a header or the body of a request f
   });
 });
 
-test("it refuses the encrypted request of a terminal, and the browser's goes through", async () => {
+test('it sends encrypted requests from the terminal and browser through their proxies', async () => {
   const ctx = await setupTest();
 
   await using box = await ctx.open();
@@ -144,9 +144,9 @@ test("it refuses the encrypted request of a terminal, and the browser's goes thr
   const browser = await ctx.ask(box, GUEST_TUNNEL_PORT, `${ctx.encryptedSite}/browser`);
 
   expect({ terminal, browser, arrived: ctx.arrived }).toStrictEqual({
-    terminal: expect.stringMatching(/^(?:403|failed)$/u),
+    terminal: '200',
     browser: '200',
-    arrived: ['/browser'],
+    arrived: ['/terminal', '/browser'],
   });
 });
 

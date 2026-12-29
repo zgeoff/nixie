@@ -71,7 +71,15 @@ export function buildFillInputs(viewType: string) {
       submit,
       passwordRules: passwordRules.exactOptional(),
     }),
-    addSite: z.strictObject({ viewID, entryID }),
+    addSite: z.strictObject({
+      viewID,
+      entryID,
+      submit: submit
+        .describe(
+          'The control that submits the password form, such as E7. Leave it out when adding the page itself or when its password forms all post to one site.',
+        )
+        .exactOptional(),
+    }),
   };
 }
 

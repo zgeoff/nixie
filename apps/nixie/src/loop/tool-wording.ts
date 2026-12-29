@@ -3,6 +3,14 @@ import type { ToolWording } from '@heynixie/agent';
 const CHANGE_OF_MIND =
   'When you change your mind about an item, keep the argument in your notebook, linked to the item with supersedes or disputes. To link a note, use notebook_link.';
 
+const MAIL_LINKS = {
+  'web.fetch':
+    'Each link in the text shows as an ID, such as [L12 · example.org/…]. To open it, pass that ID as linkID to web_fetch.',
+  'computer.browser-open': 'Pass a link tag as linkID to computer_browser_open to open a new tab.',
+  'computer.browser-navigate':
+    'Pass a link tag as linkID to computer_browser_navigate to reuse an open tab.',
+};
+
 // How the assistant and its tasks read a tool whose own package can't name what its text needs, such
 // as a tool of another feature.
 export const TOOL_WORDING = {
@@ -150,11 +158,9 @@ export const TOOL_WORDING = {
   'memory.edit': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
   'memory.retire': { alongside: { 'notebook.link': CHANGE_OF_MIND } },
   'mail.read': {
-    alongside: {
-      'web.fetch':
-        'Each link in the text shows as an ID, such as [L12 · example.org/…]. To open it, pass that ID as linkID to web_fetch.',
-    },
+    alongside: MAIL_LINKS,
   },
+  'google.mail-read': { alongside: MAIL_LINKS },
 
   // The Gmail tools show only while an account may use them, and google_list_accounts always shows.
   'mail.list': {

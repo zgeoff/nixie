@@ -3,9 +3,10 @@ import type { InstalledOperation } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
 import type { Description, Question } from '../types.ts';
+import { buildActionOrigin } from './build-action-origin.ts';
 import { buildJSONDigest } from './build-json-digest.ts';
 import { parsePlainData } from './parse-plain-data.ts';
-import type { ActDeps, CardContacts } from './types.ts';
+import type { ActDeps, ActionAsker, CardContacts } from './types.ts';
 
 export interface DrawnQuestion {
   readonly description: Question['description'];
@@ -14,6 +15,7 @@ export interface DrawnQuestion {
 
 export interface DrawRequest {
   readonly installed: InstalledOperation;
+  readonly asker: ActionAsker;
   readonly value: unknown;
 
   // The lines that name where the requests go, which the kernel adds to the operation's own.
@@ -48,7 +50,9 @@ export async function drawDescription(
   const expiresAtMs = await readExpiry(installed, value, ftx);
 
   try {
-    const drawn = await installed.operation.describe(value, ftx);
+    const action = buildActionOrigin(deps.context.operations, request.asker);
+
+    const drawn = await installed.operation.describe(value, ftx, action);
 
     const own = buildWithoutFileFacts(drawn);
 

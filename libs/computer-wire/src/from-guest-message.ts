@@ -24,6 +24,7 @@ const questionSchema = z.discriminatedUnion('kind', [
     // the ID of the ask that it belongs to
     ask: id,
     origin: z.string(),
+    submitPostsTo: z.string().nullable().exactOptional(),
     controls: z.array(foundControl),
   }),
 ]);
