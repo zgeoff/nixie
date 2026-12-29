@@ -31,17 +31,13 @@ export function buildView(kit: ScreensKit, parts: ScreensParts) {
           ? tx.newSubject(SCREEN_TYPE)
           : ({ type: SCREEN_TYPE, id: row.screen_id } as const);
 
-      // The row still says online for a page that closed, until a worker writes that it went. A show
-      // that waits for the screen starts from this event.
-      if (row === null || row.is_online === 0 || parts.live.listTabs(row.screen_id).length === 0) {
+      if (row === null) {
         await tx.append({
           kind: SCREEN_KINDS.connected,
           subject: screen,
           clear: { sessionID, isWall: tx.action.actor.id === parts.options.screenActorID },
         });
-      }
 
-      if (row === null || row.is_online === 0) {
         await writeOnline(tx, parts, { screenID: screen.id, sessionID, isOnline: true });
       }
 

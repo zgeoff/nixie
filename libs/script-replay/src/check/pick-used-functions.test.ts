@@ -104,6 +104,22 @@ test.each([
 });
 
 test.each([
+  [
+    'the expression before the cases',
+    'const beds = nixie.beds; switch (await beds.read()) { default: const beds = []; }',
+  ],
+  [
+    'a parameter default',
+    'const beds = nixie.beds; function pick(seed = beds.read()) { var beds = []; return seed; } await pick();',
+  ],
+])('it finds an alias used in %s', (_name, code) => {
+  expect(pickUsedFunctions(code)).toStrictEqual({
+    kind: 'found',
+    functions: [{ area: 'beds', name: 'read', line: 1 }],
+  });
+});
+
+test.each([
   ['a name worked out as it runs', 'await nixie.beds[act]()'],
   ['an area worked out as it runs', 'await nixie[area].read()'],
   ['a name worked out through an alias', 'const { beds } = nixie; await beds[act]()'],

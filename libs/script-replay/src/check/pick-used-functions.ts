@@ -144,7 +144,12 @@ function collectUses(references: ReadonlyMap<string, readonly Reference[]>): Use
     const bindings = new Set(named.flatMap((reference) => scopes.get(reference.node) ?? []));
 
     for (const reference of named) {
-      const scope = reference.above.findLast((node) => bindings.has(node));
+      const scope = reference.above.findLast(
+        (node, index) =>
+          bindings.has(node) &&
+          (node['type'] !== 'SwitchStatement' ||
+            reference.above[index + 1]?.['type'] === 'SwitchCase'),
+      );
 
       if (!scopes.has(reference.node) && (alias.scope === null || scope === alias.scope)) {
         collectPath(reference, alias.area, Number(reference.node['start']), uses);
@@ -227,7 +232,7 @@ function pickBindingScope(reference: Reference, owner: Node): Node | undefined {
   const above = reference.above.slice(0, reference.above.indexOf(owner));
   const isVar = kind === 'VariableDeclarator' && above.at(-1)?.['kind'] === 'var';
 
-  return above.findLast((node) => {
+  const scope = above.findLast((node) => {
     const type = String(node['type']);
 
     return (
@@ -237,6 +242,10 @@ function pickBindingScope(reference: Reference, owner: Node): Node | undefined {
       (!isVar && isOneOf(type, BLOCK_SCOPES))
     );
   });
+
+  const body = scope?.['body'];
+
+  return isVar && isFunctionScope(String(scope?.['type'])) && isRecord(body) ? body : scope;
 }
 
 function isFunctionScope(type: string): boolean {

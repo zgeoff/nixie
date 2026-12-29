@@ -152,6 +152,30 @@ test('it refuses an instance that was retired', async () => {
   });
 });
 
+test('it starts a timed placement made just before the tab attaches', async () => {
+  const ctx = await setupTest();
+  const tide = await ctx.addWidget();
+
+  ctx.tab.close();
+
+  const back = await ctx.openTab('ses-desk', () =>
+    ctx.place({ instanceID: tide.instanceID, minutes: 2 }),
+  );
+
+  const first = await back.waitForScene(
+    (scene) => (scene.layout?.regions[0]?.page ?? null) !== null,
+  );
+
+  ctx.advance(120_001);
+
+  const last = await back.waitForScene((scene) => scene.layout?.regions[0]?.page === null);
+
+  expect([listPageNames(first), listPageNames(last)]).toStrictEqual([
+    ['Tides one', null],
+    [null, null],
+  ]);
+});
+
 test('it keeps what a region shows when a new layout has a region of that name', async () => {
   const ctx = await setupTest();
   const tides = await ctx.addWidget({ name: 'Tides' });

@@ -29,6 +29,7 @@ import { createTickets } from './serve/create-tickets.ts';
 import { followScreen } from './serve/follow-screen.ts';
 import { makeReadScreens } from './serve/make-read-screens.ts';
 import type { ScreensHost, ServedScreens } from './serve/types.ts';
+import { writeScreenConnected } from './serve/write-screen-connected.ts';
 import { buildChangeSignal } from './state/build-change-signal.ts';
 import { packagesProjection } from './state/packages-projection.ts';
 import { readScreenRow } from './state/read-screen-row.ts';
@@ -76,6 +77,8 @@ export function createScreens(options: ScreensOptions) {
       await work(tx);
     },
   );
+
+  const connect = kit.port((tx, screenID: string) => writeScreenConnected(tx, parts, screenID));
 
   return {
     feature: kit.feature({
@@ -131,6 +134,7 @@ export function createScreens(options: ScreensOptions) {
         screens: parts,
         tickets,
         read: makeReadScreens(host, readWith),
+        connect: (screenID: string) => host.write((wired) => connect(wired, screenID)),
         clock: host.clock,
       };
 

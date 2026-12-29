@@ -260,18 +260,24 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
   const serve = () =>
     running.parts.screens.serve({
       read: (work) => running.host.host.readPorts(work),
+      write: (work) => running.host.host.writePorts(work),
       clock: running.host.clock,
     });
 
   const serving = { served: serve() };
 
-  const openTab = async (sessionID: 'ses-hall' | 'ses-desk'): Promise<TestTab> => {
+  const openTab = async (
+    sessionID: 'ses-hall' | 'ses-desk',
+    beforeAttach?: () => Promise<unknown>,
+  ): Promise<TestTab> => {
     const caller = sessionID === 'ses-hall' ? hall : desk;
     const received: ScreenMessage[] = [];
 
     const opened = await caller.run('screens.view');
 
     const value = viewOutput.parse(opened);
+
+    await beforeAttach?.();
 
     const handlers = serving.served.view.open(value, {
       sessionID,
