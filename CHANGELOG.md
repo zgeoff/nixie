@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.204.0](https://github.com/zgeoff/nixie/compare/v0.203.0...v0.204.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* extend calls, tool servers, scripts and screens
+
+### Features
+
+* extend calls, tool servers, scripts and screens ([543b787](https://github.com/zgeoff/nixie/commit/543b787eb885be5021ee8f34095606ab593f35a5))
+
+
+### Bug Fixes
+
+* address backup and audit findings ([#2956](https://github.com/zgeoff/nixie/issues/2956)) ([cc87831](https://github.com/zgeoff/nixie/commit/cc87831be312ef603571d11dc93bceec9353ae0b))
+
 ## [0.203.0](https://github.com/zgeoff/nixie/compare/v0.202.1...v0.203.0) (2026-12-29)
 
 
