@@ -9,6 +9,9 @@ function setupTest() {
   const path = createTempDir('nixie-missing-files').path;
   const from = join(path, 'saved');
   const to = join(path, 'files');
+  const storeStage = join(path, 'store-stage');
+
+  mkdirSync(storeStage);
 
   // Each folder that the restore flushed, with what it held then.
   const flushed: { readonly folder: string; readonly names: readonly string[] }[] = [];
@@ -19,12 +22,14 @@ function setupTest() {
     to,
     flushed,
     writeMissing: () =>
-      writeMissingFiles(from, to, [], async (flushedPath) => {
-        const names = readdirSync(flushedPath).toSorted();
+      writeMissingFiles({ from, to }, [], storeStage, {
+        flushFolder: async (flushedPath) => {
+          const names = readdirSync(flushedPath).toSorted();
 
-        await writeFolderFlushed(flushedPath);
+          await writeFolderFlushed(flushedPath);
 
-        flushed.push({ folder: flushedPath, names });
+          flushed.push({ folder: flushedPath, names });
+        },
       }),
   };
 }
@@ -39,7 +44,7 @@ test('it flushes the folder above, then the folder once the restored files have 
   await ctx.writeMissing();
 
   expect(ctx.flushed).toStrictEqual([
-    { folder: ctx.path, names: ['files', 'saved'] },
+    { folder: ctx.path, names: ['files', 'saved', 'store-stage'] },
     { folder: ctx.to, names: ['fle-1'] },
   ]);
 });

@@ -32,20 +32,13 @@ storage.
 
 ## Data and keys that belong together
 
-Both databases carry the same mark, which names the copy, its position in the store's history and
-the number of keys. A restore refuses two files whose marks differ, and refuses keys whose number
-differs from the number in the mark. The count checks the backup's structure: it shows that rows
-were lost, and doesn't prove which keys the rest are. The server doesn't work out why a key is
-missing. A store restored from an old backup can lack keys that nobody forgot, and a backup of that
-store records the keys it has.
+Both databases carry the same mark, which names the copy and its position in the store's history.
+New backups also record how many keys the store had when nixie copied it. A restore requires
+matching marks and checks the number of keys when the mark records it. That count detects a change
+in the number of rows. It can't identify which keys are missing.
 
-Backups from earlier releases carry no such count. Their keys could come from a later copy, so a
-restore checks that both copies share a history and that the keys aren't older than the data. It
-can't recover words whose keys those releases removed.
-
-Older releases also removed the keys from local upgrade copies after a successful start. For one of
-those copies beside its store, nixie can use the store's remaining keys. It locks the store and
-checks that its history includes the copy's position. This recovery always starts held.
+A local upgrade copy also needs its own `keys.db`. Only a verified, marked upgrade copy beside its
+store can use the existing files folder in place of attachments from the backup.
 
 ## Held work after a restore
 

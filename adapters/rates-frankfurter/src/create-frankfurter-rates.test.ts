@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createFrankfurterRates } from './create-frankfurter-rates.ts';
 
-function setupTest(answer: () => Response) {
+function setupTest(answer: () => Response, baseURL = 'https://rates.example.test/v1/') {
   const requests: string[] = [];
-  const rates = createFrankfurterRates({ url: 'https://rates.example.test/v1/' });
+  const rates = createFrankfurterRates({ url: baseURL });
 
   return {
     requests,
@@ -39,6 +39,20 @@ test('it reads what each currency costs in dollars on the newest day, and asks f
     read: { date: '2026-11-25', dollars: { EUR: '1.25', JPY: '0.00625' } },
     requests: ['https://rates.example.test/v1/latest?base=USD'],
     origin: 'https://rates.example.test',
+  });
+});
+
+test('it keeps the configured query parameters and requests USD from the latest path', async () => {
+  const ctx = setupTest(
+    () => Response.json({ date: '2026-11-25', rates: { EUR: 0.8 } }),
+    'https://rates.example.test/v1/?variant=garden&base=GBP#rates',
+  );
+
+  const read = await ctx.read();
+
+  expect({ read, requests: ctx.requests }).toStrictEqual({
+    read: { date: '2026-11-25', dollars: { EUR: '1.25' } },
+    requests: ['https://rates.example.test/v1/latest?variant=garden&base=USD'],
   });
 });
 

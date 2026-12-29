@@ -150,7 +150,7 @@ async function writeJoinedStore(
       };
     }
 
-    const counted = await steps.writeMissingFiles(files.filesCopy.from, destination, kept);
+    const counted = await steps.writeMissingFiles(files.filesCopy, kept, staging);
 
     if (counted.missing > 0) {
       return buildFilesRefusal(work, counted);
