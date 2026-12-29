@@ -7,9 +7,11 @@
 
 ## Decision
 
-Build nixie without tasks. An agent works in ordinary threads by answering messages, using its tools
-and setting reminders. A thread works the same way whoever or whatever opened it. Until that design
-is built, nixie still runs [tasks](../architecture/assistant/tasks.md).
+Build nixie without tasks. An agent works in ordinary threads by answering messages, using its
+tools, setting reminders and scheduling new threads. A reminder brings a note to an existing thread.
+A scheduled thread opens fresh each time, with its opening message. A thread works the same way
+whoever or whatever opened it. Until that design is built, nixie still runs
+[tasks](../architecture/assistant/tasks.md).
 
 An agent keeps one continuing context in each thread where it takes part. It has its own identity,
 tools and rules, which stay the same in every thread. An upgrade never widens older work. An action
@@ -38,6 +40,7 @@ are proposals.
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | Give each piece of work its own assignment, limits and inbox | Nixie has to route each message, detect completion and start a successor before the user can keep talking. |
 | Return each result to the agent that asked                   | Needs destinations, wakes and waits. An agent can send a message or read the other thread.                 |
-| Run scheduled work through a separate scheduler              | Reminders already handle recurrence, time zones and missed times.                                          |
+| Run scheduled work through a separate scheduler              | The timers behind reminders already handle recurrence, time zones and missed times.                        |
+| Let a reminder without a thread open a fresh one             | A missing thread ID would decide where work happens. Two separate calls state it.                          |
 | Let only participants read a thread                          | The same agent couldn't look up what it did elsewhere.                                                     |
 | Give independent reviews a separate blind mode               | A fresh thread and a plain brief already start a review without the earlier discussion.                    |

@@ -2,14 +2,17 @@
 
 An agent works by taking turns in ordinary threads. A turn starts when a message, a reminder or the
 result of an earlier action arrives. The agent can reply, use its tools, write to another thread,
-set a reminder or end silently. Nixie keeps one continuing context for each agent in each thread, so
-the agent that asked for approval on Friday is still there to answer you on Monday.
+set a reminder, schedule a new thread or end silently. Nixie keeps one continuing context for each
+agent in each thread, so the agent that asked for approval on Friday is still there to answer you on
+Monday.
 
 ## Decisions
 
 - [Agents work in ordinary threads, without tasks](../decisions/0081-conversation-and-work.md).
 - [Several agents can participate together](../decisions/0082-agents-join-a-thread.md).
 - Agents tell other threads things by sending ordinary messages.
+- A reminder brings a note to an existing thread. To start in a fresh thread each time, schedule the
+  thread with its opening message.
 - One agent can work in many threads and use a different model in each.
 - Agents share nixie's memory when you turn it on for them.
 
@@ -24,6 +27,7 @@ flowchart LR
   rowan --> turn[Rowan's turn]
   turn -->|reply| history
   turn -->|threads_send| other[Another thread]
+  schedule[Due scheduled thread] -->|opens| other
   turn --> action[Action]
   action -->|result, even after a late approval| rowan
 ```
@@ -71,9 +75,17 @@ await nixie.reminders.set({
   name: 'Ferry fares',
   note: 'Compare the ferry fares with a bike. Send thread trip the best one.',
   when: { schedule: everyFridayAtNine },
-  threadID: fares.threadID, // Reuses this thread. Proposed: without it, each note opens a fresh one.
+  threadID: fares.threadID, // Required: the existing thread where each note arrives.
 });
 // → { reminderID: 'weekly', timing: 'every Friday at 09:00', next: [/* 3 times */] }
+
+// Rowan, in Trip, outside the walkthrough. Each Monday opens a fresh thread with this message.
+await nixie.threads.schedule({
+  message: 'Ferry timetable\nCheck next week for cancelled boats. Send thread trip any you find.',
+  when: { schedule: everyMondayAtEight },
+  agentID: 'usual', // Rowan's ID. Who works in each new thread. Optional, as in threads.create.
+});
+// → { scheduleID: 'timetable', timing: 'every Monday at 08:00', next: [/* 3 times */] }
 
 // Rowan, in Ferry fares. The call returns once the message is stored, and waits for no reply.
 await nixie.threads.send({ threadID: 'trip', message: 'Morning boat. $42 with the bike.' });
@@ -110,14 +122,26 @@ interface Message {
     | { readonly kind: 'reminder'; readonly reminderID: string };
   readonly text: string; // For a reminder, today's wording: name, note, set time and any lateness.
   readonly originThreadID: string | null; // The thread the author wrote from, if another one.
+  readonly scheduleID: string | null; // On the opening message of a scheduled thread.
   readonly replyTo: string | null;
   readonly recipientMembershipIDs: readonly string[]; // Who gets it as input. Others can read it.
 }
 
-// The reminders feature adds two fields to what it stores today.
+// The reminders feature adds two fields to the name, note and when it stores today.
 interface ReminderDestination {
   readonly agentID: string; // The one named, else the agent that set it, or your default agent if you did.
-  readonly threadID: string | null; // null opens a fresh thread at each delivery.
+  readonly threadID: string; // An existing thread where that agent takes part.
+}
+
+// The conversation feature owns this record.
+interface ScheduledThread {
+  readonly scheduleID: string;
+  readonly author: { readonly kind: 'user' } | { readonly kind: 'agent'; readonly agentID: string }; // Who last wrote the message.
+  readonly setBy: ScheduledThread['author']; // Who made the schedule. Never changes.
+  readonly originThreadID: string | null; // Where the author wrote the message, if in a thread.
+  readonly agentID: string; // The one named, else chosen as threads.create does, when scheduled.
+  readonly message: string;
+  readonly when: { readonly at: number } | { readonly schedule: Schedule }; // As a reminder's.
 }
 ```
 
@@ -142,7 +166,7 @@ interface ReminderDestination {
   writing there doesn't add it.
 - Deliver to everyone taking part when the message commits, including the same agent's context
   there. Treat it as another agent's post, and count it toward the wake limit. Count the first
-  message of a thread that an agent opens too.
+  message of a thread that an agent opens with `threads_create` too.
 - Return a receipt that the message is stored. At the wake limit, wake nobody and show the notice to
   you only.
 - Show the author and a link to the origin thread, so a recipient knows where to answer.
@@ -155,12 +179,11 @@ interface ReminderDestination {
   model request, as nixie does today. Otherwise start a turn. Give waiting input in the order it
   arrived, so later chat can't push the note back.
 - Deliver each due note once, to one agent. Store it with the timer's progress in one transaction,
-  under a key made from the reminder and its due time. For a fresh thread, create the thread in that
-  transaction too.
+  under a key made from the reminder and its due time.
 - Show the note in the thread as a reminder. Never show it as your words, to you or to a model.
-- Refuse to set a reminder for a thread where the agent doesn't take part. If the agent has left or
-  the thread is gone by the time the note is due, hold the reminder and tell you why. Never add the
-  agent to the thread or choose another one.
+- Refuse to set a reminder without a `threadID`, or for a thread where the agent doesn't take part.
+  If the agent has left or the thread is gone by the time the note is due, hold the reminder and
+  tell you why. Never add the agent to the thread or choose another one.
 - Retry a delivery that fails. Never retry because the agent's work looks unfinished: nixie knows
   only that it delivered the note.
 - Deliver the next note on time, even if an action from the last one still waits.
@@ -168,6 +191,34 @@ interface ReminderDestination {
   and their pending actions alone.
 - Keep today's recurrence, time zones, lateness, edit, skip and snooze behaviour. Editing the name,
   note or time keeps the destination.
+
+### When a scheduled thread comes due
+
+- Open a thread as `threads.create` does, with the stored message as its first message and the
+  stored agent taking part. Start that agent's turn there.
+- Apply a reminder's recurrence, time zone and
+  [lateness rules](../architecture/assistant/times.md#late-times) first, to find which due times
+  come and which pass. When several times were missed, the newest one comes or passes for them all.
+- Open one thread for each due time that comes. Store the thread, its message and the timer's
+  progress in one transaction, under a key made from the schedule and its due time. A retry or a
+  restart then opens nothing twice.
+- Show the opening message as written by whoever last wrote its text. An agent's message stays the
+  agent's, even when you asked for the schedule. Link the schedule, which shows who set it, and the
+  thread where the author wrote the message.
+- If the stored agent is unavailable when the thread is due, open nothing, hold the schedule and
+  tell you why. Never choose another agent. When you retire an agent, cancel its schedules
+  [as proposed below](#designers-calls-and-assumptions).
+- Start the wake count again, as a due reminder does.
+- Open the next thread on time, even if work in the last one still waits.
+- Let you list, edit and cancel schedules, and let an agent do so only where its tools and your
+  existing rules allow. List each one's agent, message, author, next time and who set it.
+- When someone edits the message, make them its author. An edit to the time keeps the author.
+  Neither edit changes who set the schedule or gives anyone another's authority.
+- Let an edit or a cancellation change only future threads. Leave threads already opened, their
+  turns and their pending actions alone. To change the agent, cancel the schedule and make another.
+- Store no tools, limits or approvals with a schedule. The agent works under its own at each turn.
+- Build this in the conversation feature on the existing timers. Neither it nor the reminders
+  feature depends on the other.
 
 ### Context and lookup
 
@@ -189,17 +240,18 @@ interface ReminderDestination {
   [its original key](../decisions/0068-an-action-runs-once-under-its-callers-key.md). Follow
   [send recovery](../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) when nixie can't
   tell whether a send happened.
-- Keep separate controls for interrupting a turn, cancelling a pending action and cancelling a
-  reminder.
+- Keep separate controls for interrupting a turn, cancelling a pending action, cancelling a reminder
+  and cancelling a scheduled thread.
 - Check every action against the agent's tools and your rules, however the turn started. Keep the
   [restrictions recorded on an existing action](work-in-a-thread/ownership.md#delegated-actions).
 
 ## Existing installations
 
-- Keep every existing reminder's destination. The fresh-thread default applies only to new
-  reminders.
-- Never turn an existing recurring task with narrower tools, accounts or spending into an ordinary
-  reminder with the agent's full tools. Hold it, and
+- Keep every existing reminder's destination, and store that thread's ID with it.
+- Turn a task's future start into a reminder when it reuses a thread, and into a scheduled thread
+  when it starts fresh each time.
+- Never turn an existing recurring task with narrower tools, accounts or spending into a reminder or
+  a scheduled thread with the agent's full tools. Hold it, and
   [list it for you to review](work-in-a-thread/ownership.md#compatibility) before you resume nixie.
   Send no notice.
 - Keep thread IDs, action keys, approvals and pending questions. Replaying a store posts, sends and
@@ -210,9 +262,10 @@ interface ReminderDestination {
 
 ## Designer's calls and assumptions
 
-- **A new reminder opens a fresh thread unless it names one.** A weekly check then starts without
-  last week's discussion. To keep using one thread, such as for "remind me here at six", the agent
-  passes that thread's ID.
+- **A reminder must name its thread.** Refusing a call with no `threadID` shows the agent its
+  mistake at once. For "remind me here at six", the agent passes the current thread's ID.
+- **A scheduled thread starts the wake count again.** A weekly check could otherwise open at the
+  wake limit and wake nobody.
 - **A reminder waits for the draft, and a person's message interrupts the draft.** You are present
   when you write. A note can wait for one reply.
 - **Each agent has its own actor.** In the
@@ -229,13 +282,13 @@ interface ReminderDestination {
 These defaults are also proposed. Find the open choices in the
 [design brief](https://linear.app/zgeoff/issue/GEO-3088).
 
-| When you…                                    | Proposed behaviour                                                                                                                                      |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Start a new installation                     | Start with one ordinary agent. Use the first thread for news that has no other destination.                                                             |
-| Choose another destination for news          | Send new notices there. Change nothing else.                                                                                                            |
-| Create or clone an agent                     | Show its model, persona, memory setting and requested access together. Grant only the access you approve. Never copy personal rules or pending actions. |
-| Approve an agent's request to create another | Approve the displayed configuration and access together. Neither agent gains more than the card shows.                                                  |
-| Retire an agent                              | Choose another default first if necessary. Show its pending actions and reminders, then cancel them. Never give them to another agent.                  |
+| When you…                                    | Proposed behaviour                                                                                                                                        |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start a new installation                     | Start with one ordinary agent. Use the first thread for news that has no other destination.                                                               |
+| Choose another destination for news          | Send new notices there. Change nothing else.                                                                                                              |
+| Create or clone an agent                     | Show its model, persona, memory setting and requested access together. Grant only the access you approve. Never copy personal rules or pending actions.   |
+| Approve an agent's request to create another | Approve the displayed configuration and access together. Neither agent gains more than the card shows.                                                    |
+| Retire an agent                              | Choose another default first if necessary. Show its pending actions, reminders and scheduled threads, then cancel them. Never give them to another agent. |
 
 ## Checks for the integrated build
 
@@ -244,12 +297,21 @@ These defaults are also proposed. Find the open choices in the
    fares. Expect one message in Trip for Wednesday and one for Friday. Expect no other thread, and
    no wake in Trip except from your request and those messages. Check the saved model inputs as well
    as the visible history.
-2. Crash before and after a fresh-thread reminder commits. Expect one thread and one note.
+2. Crash before and after a reminder's delivery commits. Expect one note in the thread it names, and
+   no new thread. Repeat with a scheduled thread. Expect one new thread and one opening message for
+   each due time that comes, linked to its schedule. Miss several due times and expect one thread at
+   most for them all. Have an agent change the time of a schedule you wrote, and expect you as the
+   author of the next message. Have it change the message, and expect the agent as the author and
+   you as who set it. Cancel the schedule. Expect the threads already opened to stay as they were,
+   and no more to open. Set a reminder without a `threadID` and expect a refusal.
 3. Remove one of two agents from a thread before its reminder is due. Expect a held reminder, a
-   notice to you and no note in the thread.
-4. Upgrade a store with an existing reminder and a recurring task limited to one tool. Expect the
-   same destination for the reminder. Expect the task held and listed before you resume nixie, and
-   no turn that gives its instructions wider tools.
+   notice to you and no note in the thread. Make a scheduled thread's agent unavailable before it is
+   due. Expect a held schedule, a notice to you and no new thread. Retire an agent and expect its
+   schedules cancelled.
+4. Upgrade a store with an existing reminder, a recurring task that starts fresh each time and a
+   recurring task limited to one tool. Expect the same destination for the reminder and a scheduled
+   thread for the first task, with its recorded author. Expect the limited task held and listed
+   before you resume nixie, and no turn that gives its instructions wider tools.
 5. With live models, ask an agent to check something in another thread and tell you. Record how
    often it forgets, before adding any guarantee.
 
@@ -257,8 +319,8 @@ These defaults are also proposed. Find the open choices in the
 
 - **An agent can forget to send its answer.** You notice when you hear nothing in the thread where
   you asked. Open the other thread to read the answer, or ask the agent to look it up.
-- **An agent can ask twice for the same thing.** This can happen when a reminder comes while last
-  week's request still waits. You see both cards, and can decline one.
+- **An agent can ask twice for the same thing.** This can happen when a reminder or a scheduled
+  thread comes due while last week's request still waits. You see both cards, and can decline one.
 
 Two agents can also book the same thing twice, because each booking has its own key. That can't
 always be undone, so keep the [proposed approval for each booking](work-in-a-thread/multiplayer.md)

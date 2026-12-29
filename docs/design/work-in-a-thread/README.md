@@ -1,6 +1,7 @@
 # Threads you can enter
 
-You, an agent or a reminder can open a thread. You can write in any of them at any time.
+You or an agent can open a thread, at once or on a schedule. You can write in any of them at any
+time.
 
 - [See the user experience](../agents-and-threads.md).
 - [Follow a reminder, an approval and a restart](../work-in-a-thread.md), with the contracts.

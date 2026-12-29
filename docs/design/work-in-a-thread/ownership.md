@@ -22,20 +22,22 @@ flowchart LR
 
 ### Where each change belongs
 
-| Owner                | What it records                                                                   |
-| -------------------- | --------------------------------------------------------------------------------- |
-| Agent profiles       | Agent and actor IDs, instructions, model preference, tools, memory, retirement    |
-| Conversation         | Threads, participants, each participant's inbox, messages, authors, deliveries    |
-| Reminders and timers | Notes, due times, the addressed agent and thread, and each delivery               |
-| Thread runner        | Reading position, wake count, interruption and the unfinished step                |
-| Agent loop           | Turns, transcript, summary, the model used and saved requests                     |
-| Kernel               | The acting actor, its cause and limits, questions, answers, action keys and sends |
+| Owner          | What it records                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| Agent profiles | Agent and actor IDs, instructions, model preference, tools, memory, retirement                    |
+| Conversation   | Threads, participants, each participant's inbox, messages, authors, deliveries, scheduled threads |
+| Reminders      | Notes, the addressed agent and existing thread, and each delivery                                 |
+| Timers         | Due times and handled marks for reminders and scheduled threads                                   |
+| Thread runner  | Reading position, wake count, interruption and the unfinished step                                |
+| Agent loop     | Turns, transcript, summary, the model used and saved requests                                     |
+| Kernel         | The acting actor, its cause and limits, questions, answers, action keys and sends                 |
 
 ### Keep the runner small
 
-Give each participant one inbox for as long as it belongs to the thread. Use that inbox whether you,
-an agent or a reminder opened the thread. The runner takes the next inbox with waking messages and
-asks the host who works there. It enforces limits and never chooses an agent or a destination.
+Give each participant one inbox for as long as it belongs to the thread. Use that inbox whether you
+or an agent opened the thread, at once or on a schedule. The runner takes the next inbox with waking
+messages and asks the host who works there. It enforces limits and never chooses an agent or a
+destination.
 
 Pass only the inbox ID where the runner expects a thread subject. The public thread ID covers
 several agents, so using it there could give one agent another's files or control of its scripts.
@@ -110,8 +112,9 @@ its meaning, keep the new agent inactive until you settle it. Record your choice
 
 ### Changes during work
 
-Resolve the agent's tools when each turn opens. Use the same tools whether you, another agent or a
-reminder woke it. A tool you approve during a turn is available from the next one.
+Resolve the agent's tools when each turn opens. Use the same tools whether you, another agent, a
+reminder or a scheduled thread woke it. A tool you approve during a turn is available from the next
+one.
 
 - Pin the model, instructions and tool definitions for the turn. After a restart, resume with them
   only while access still permits it.
@@ -122,8 +125,8 @@ reminder woke it. A tool you approve during a turn is available from the next on
 - When you narrow a grant, stop the old grant through the kernel. Withdraw its questions, cancel
   sends that can still be cancelled and interrupt the affected turns. Resume under the new grant.
   Keep recording the outcome of sends already underway.
-- Keep separate controls for interrupting a turn, cancelling a pending action and cancelling a
-  reminder. Each leaves the other two alone.
+- Keep separate controls for interrupting a turn, cancelling a pending action, cancelling a reminder
+  and cancelling a scheduled thread. Each leaves the others alone.
 
 ### Delegated actions
 
@@ -142,16 +145,17 @@ withdraw a proposal only with the same actor and in the thread that made it. Onl
 
 ### Commit and replay
 
-| When                     | What commits together                                | What a repeat does                                     |
-| ------------------------ | ---------------------------------------------------- | ------------------------------------------------------ |
-| You or an agent post     | Message, author, position and deliveries             | Return the same message and recipients                 |
-| A reminder comes due     | Its handled mark, the message and any fresh thread   | Deliver nothing again                                  |
-| An agent takes messages  | Reading position and the turn's input                | Resume the unfinished step                             |
-| You answer a card        | The answer and the original action's change of state | Return what became of it without acting twice          |
-| You or a peer interrupts | The target turn and its interruption                 | Leave pending actions, other turns and reminders alone |
+| When                         | What commits together                                              | What a repeat does                                                        |
+| ---------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| You or an agent post         | Message, author, position and deliveries                           | Return the same message and recipients                                    |
+| A reminder comes due         | Its handled mark and the message in its thread                     | Deliver nothing again                                                     |
+| A scheduled thread comes due | Its handled mark, the new thread, its opening message and delivery | Open nothing again                                                        |
+| An agent takes messages      | Reading position and the turn's input                              | Resume the unfinished step                                                |
+| You answer a card            | The answer and the original action's change of state               | Return what became of it without acting twice                             |
+| You or a peer interrupts     | The target turn and its interruption                               | Leave pending actions, other turns, reminders and scheduled threads alone |
 
-Use the client's action key for your post, the requesting step's key for an agent's, and the
-reminder's ID and due time for a delivery. Follow
+Use the client's action key for your post, the requesting step's key for an agent's, the reminder's
+ID and due time for a note, and the schedule's ID and due time for a scheduled thread. Follow
 [the timer rules](../../architecture/assistant/times.md) when a delivery is late or fails. An
 uncertain outside effect follows
 [the existing send decision](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md).
@@ -178,18 +182,20 @@ Existing installations have [tasks](../../architecture/assistant/tasks.md) with 
 limits and approvals. Keep old IDs, task subjects, event payloads and released migrations. Rebuild
 the visible history from events, without creating deliveries or new IDs on a rebuild.
 
-| Before the upgrade                | Afterwards                                                                                                                                         |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Main conversation                 | An ordinary thread with the original assistant and its inbox.                                                                                      |
-| Task with a thread                | An ordinary thread with its recorded agent. You can keep writing there.                                                                            |
-| Task with a future start          | A reminder with the same times, brief and choice of the same or a fresh thread. Hold it if a reminder can't carry its trigger or a narrower limit. |
-| Narrower tools or limits          | Keep them on existing actions and scripts, which already record them. Hold the thread and its future starts.                                       |
-| Pending approval or send          | Keep its key, version, actor and limits. Deliver the answer to that agent in the same thread.                                                      |
-| Running script                    | Keep its caller, key and limits until it ends.                                                                                                     |
-| Missing identity, limit or budget | Hold the affected work. Never substitute today's agent or wider access.                                                                            |
+| Before the upgrade                     | Afterwards                                                                                                                                                              |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main conversation                      | An ordinary thread with the original assistant and its inbox.                                                                                                           |
+| Task with a thread                     | An ordinary thread with its recorded agent. You can keep writing there.                                                                                                 |
+| Future start that reuses a thread      | A reminder for that thread and its recorded agent, with the same times and brief. Hold it if a reminder can't carry its trigger or a narrower limit.                    |
+| Future start that opens a fresh thread | A scheduled thread for its recorded agent, with the same times and the brief as the opening message. Hold it if a schedule can't carry its trigger or a narrower limit. |
+| Narrower tools or limits               | Keep them on existing actions and scripts, which already record them. Hold the thread and its future starts.                                                            |
+| Pending approval or send               | Keep its key, version, actor and limits. Deliver the answer to that agent in the same thread.                                                                           |
+| Running script                         | Keep its caller, key and limits until it ends.                                                                                                                          |
+| Missing identity, limit or budget      | Hold the affected work. Never substitute today's agent or wider access.                                                                                                 |
 
 - Count a limit as narrower when the agent's own tools and rules would allow more, including when a
-  rule that asks or refuses names the old task. Add no new kind of limit for a thread or a reminder.
+  rule that asks or refuses names the old task. Add no new kind of limit for a thread, a reminder or
+  a schedule.
 - Keep the old task subject in the cause of its existing actions and their retries, so existing
   rules still match.
 - Start no turn in a held thread. You can still read it. You can answer its open cards, and each
@@ -199,6 +205,9 @@ the visible history from events, without creating deliveries or new IDs on a reb
   own tools for it. Leave it held otherwise.
 - Start each agent's context from messages it sent or received in that thread. Keep unknown authors
   unknown.
+- Keep the recorded author of a scheduled thread's opening message, and who set the schedule. Hold
+  the schedule for you to inspect when either is unknown. Never show its message as yours by
+  default.
 - Keep the wake limit you set.
 - Keep the mark on messages that only you could see, and leave them out of every agent's lookup.
 - Post no reports, completion messages or upgrade notices, and wake nobody because of the upgrade.
@@ -212,16 +221,16 @@ the visible history from events, without creating deliveries or new IDs on a reb
 
 1. Register an agent, crash, and restart. Expect the same actor. Retire it with a card open and a
    cached capability. Expect both to stop, and its name to remain in history.
-2. Wake the same agent by your message, a peer's message and a reminder. Expect the same tools and
-   the same list of pending proposals each time.
+2. Wake the same agent by your message, a peer's message, a reminder and a scheduled thread. Expect
+   the same tools and the same list of pending proposals each time.
 3. Retry a booking that must ask through an agent with a standing approval. Expect the original
    action's card, before and after a restart. Repeat with a denial and expect a refusal. Then send
    that agent an ordinary message and expect its tools and rules to stay the same.
 4. Narrow a grant during a turn with a question open. Expect the question withdrawn and the next
    turn to use the new grant.
-5. Upgrade a store with a waiting approval, a narrowed task, a future start and a running script.
-   Expect each to match the table above, before and after two rebuilds. Approve once and expect one
-   action under its old limits.
+5. Upgrade a store with a waiting approval, a narrowed task, a running script, a future start that
+   reuses a thread and one that opens a fresh thread. Expect each to match the table above, before
+   and after two rebuilds. Approve once and expect one action under its old limits.
 6. Upgrade a task with a narrower tool list, and another whose recorded limits you removed. Expect
    both in the upgrade inspection with their reasons before you resume nixie. After you resume,
    expect no model request from either and no notice. Write in the first one's thread and expect no

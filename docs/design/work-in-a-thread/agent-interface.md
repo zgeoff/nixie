@@ -2,7 +2,7 @@
 
 Review the default prompt and tools below as a set. They cover ordinary text work in a distribution
 with no extra features, persona or personal instructions. An agent gets the same text and tools
-whether you, another agent or a reminder started the turn.
+whether you, another agent, a reminder or a scheduled thread started the turn.
 
 ## Shape
 
@@ -14,7 +14,8 @@ flowchart LR
   inbox --> turn[Turn]
   turn -->|reply| here[This thread]
   turn -->|threads_send| other[Another thread]
-  turn -->|reminders_set| later[Later]
+  turn -->|reminders_set| later[Note in an existing thread later]
+  turn -->|threads_schedule| fresh[Fresh thread later]
   turn -->|turn_end_silently| done[No more text]
 ```
 
@@ -78,7 +79,7 @@ thread trip”.
 ## Tool descriptions for review
 
 ```ts
-// The code form of threads_create, threads_send and reminders_set.
+// The code form of threads_create, threads_send, reminders_set and threads_schedule.
 const trial = await nixie.threads.create({
   message: 'Describe a lighthouse in six words.',
   model: 'pebble',
@@ -91,9 +92,16 @@ await nixie.reminders.set({
   name: 'Ferry fares',
   note: 'Compare the ferry fares with a bike. Send thread trip the best one.',
   when: { schedule: everyFridayAtNine },
-  threadID: 'fares', // Reuses this thread. Proposed: without it, each note opens a fresh one.
+  threadID: 'fares', // Required: the existing thread where each note arrives.
 });
 // → { reminderID: 'weekly', timing: 'every Friday at 09:00', next: [/* 3 times */] }
+
+await nixie.threads.schedule({
+  message: 'Ferry timetable\nCheck next week for cancelled boats. Send thread trip any you find.',
+  when: { schedule: everyMondayAtEight }, // Opens a fresh thread each time.
+  agentID: 'usual',
+});
+// → { scheduleID: 'timetable', timing: 'every Monday at 08:00', next: [/* 3 times */] }
 ```
 
 These names and signatures are proposed. A question mark means optional. Use the configured person's
@@ -107,6 +115,13 @@ threads_create(message, agentID?, model?)
   Include the facts needed, because the new thread doesn't show this one. Its
   agent sees this thread's ID beside your message, so it can write back here.
   Omit agentID to continue as yourself. Set model to try a model there.
+
+threads_schedule(message, when, agentID?)
+  Opens a fresh thread with this message, once or on a schedule. Returns its
+  scheduleID, its time in words and its next 3 times. The message comes from you
+  and shows this thread's ID, as with threads_create. Include the facts needed,
+  because a new thread shows no earlier one. Omit agentID to work there yourself.
+  To come back to an existing thread, use reminders_set.
 
 threads_send(threadID, message, replyTo?)
   Writes in a thread and returns the threadID and messageID. Everyone taking part
@@ -143,12 +158,12 @@ threads_change_model(model)
   Changes your model here from the next turn and returns its name.
   Other participants keep their models.
 
-reminders_set(name, note, when, agentID?, threadID?)
+reminders_set(name, note, when, threadID, agentID?)
   Sets a reminder that comes once or repeats. Returns its reminderID, its time in
   words and its next 3 times. The note goes to one agent, you unless you set
-  agentID. Set threadID to have it come in that thread, this one included. The
-  agent must already take part there. Omit threadID to open a fresh thread each
-  time, and put the facts it needs in the note. Kit can see the note when it comes.
+  agentID. It comes in the existing thread you name in threadID, which can be
+  this one. The agent must already take part there. Kit can see the note when it
+  comes. To open a fresh thread each time, use threads_schedule.
 
 models_list(agentID?)
   Lists available models by name and purpose. Set agentID for the models you can
@@ -176,6 +191,11 @@ Keep the existing `reminders_list`, `reminders_edit`, `reminders_cancel`, `remin
 `reminders_snooze`. Show each reminder's agent and destination in the list. To change either, cancel
 the reminder and set another.
 
+Let an agent list, edit and cancel scheduled threads too, where its tools and your rules allow. An
+agent that edits the message becomes its author, under the
+[rules for a scheduled thread](../work-in-a-thread.md#when-a-scheduled-thread-comes-due). The names
+of those tools are open in the [design brief](https://linear.app/zgeoff/issue/GEO-3088).
+
 ## Contracts for review
 
 ```ts
@@ -191,7 +211,7 @@ type Summary = {
 };
 type Page = { items: Summary[]; next: string | null };
 // An exact read returns one. Message holds the stored fields of a thread's message.
-type ReadMessage = Pick<Message, 'messageID' | 'author' | 'originThreadID' | 'text'>;
+type ReadMessage = Pick<Message, 'messageID' | 'author' | 'originThreadID' | 'scheduleID' | 'text'>;
 ```
 
 - Take the author and origin on a read from the
@@ -201,12 +221,14 @@ type ReadMessage = Pick<Message, 'messageID' | 'author' | 'originThreadID' | 'te
   that agent.
 - Use the first line of the first message as a suggested subject. Only the ID identifies a thread.
 - Give each agent its own tools and rules in every thread, and accept no list of tools with a
-  message or a reminder. Existing [limits](ownership.md#delegated-actions) still apply to each
-  action. Use exact tool names and a boolean for memory in `agents_create`. Keep account, skill,
-  place and private note settings in the client.
+  message, a reminder or a scheduled thread. Existing [limits](ownership.md#delegated-actions) still
+  apply to each action. Use exact tool names and a boolean for memory in `agents_create`. Keep
+  account, skill, place and private note settings in the client.
 - When no model is specified, use the agent's preference or the distribution default. Check that
   both the caller and the agent have access to the model. An agent may change only its own model, in
   the current thread. You can name any thread and participant.
+- Accept no model in `threads_schedule`. Use the agent's preference or the default when each thread
+  opens.
 - Reject an unknown model before opening the thread. Refuse a message to a thread that no longer
   exists. Give the same refusal for a missing message and one that only you can see.
 - Follow the [delivery and reminder rules](../work-in-a-thread.md) for who receives a message, when

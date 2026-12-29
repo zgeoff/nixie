@@ -77,15 +77,15 @@ await threads.removeAgent({ threadID: 'picnic', membershipID: slate.membershipID
 
 ## When two agents speak at once
 
-Let a peer's post interrupt as yours does. When either arrives, stop each recipient's unfinished
-draft without publishing it. Start that agent's next turn with its unread posts in order. If a tool
-is running, let the turn continue and present the result with the new posts on the next model
-request. Never replay a tool solely because another participant spoke. If an agent has just finished
-with unread posts, wake it once for the batch.
+Let a peer's post interrupt as yours does, up to the wake limit. When a post interrupts, stop each
+recipient's unfinished draft without publishing it. Start that agent's next turn with its unread
+posts in order. If a tool is running, let the turn continue and present the result with the new
+posts on the next model request. Never replay a tool solely because another participant spoke. If an
+agent has just finished with unread posts, wake it once for the batch.
 
 The wake limit is the existing setting for how many times in a row agents can wake each other. It
 applies to posts from agents, including messages from another thread and the first message of a
-thread that an agent opens. Your post always interrupts and wakes.
+thread that an agent opens with `threads_create`. Your post always interrupts and wakes.
 
 - Interrupt a draft for a peer's post only when the post would wake that agent. At the wake limit,
   let the draft finish. An approval answer or a due reminder never interrupts a draft.
@@ -99,9 +99,10 @@ thread that an agent opens. Your post always interrupts and wakes.
   thread the same way, even from the same agent or in a thread with one agent.
 - When several agents' posts arrive together, continue from the highest count. The runner uses the
   lowest today. Change that only for agents' posts.
-- Start the count again at a new human post or a due reminder, even when an agent's post arrives
-  with it. Keep the count through an approval answer, a tool result, a retry, an internal timer and
-  a restart.
+- Start the count again at a new human post, a due reminder or the opening message of a
+  [scheduled thread](../work-in-a-thread.md#when-a-scheduled-thread-comes-due), even when an agent's
+  post arrives with it. Keep the count through an approval answer, a tool result, a retry, an
+  internal timer and a restart.
 - At the limit, keep the message readable without waking a peer. Show the limit notice to the person
   only. A pending tool can still finish.
 

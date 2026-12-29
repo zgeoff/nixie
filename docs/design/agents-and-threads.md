@@ -2,13 +2,13 @@
 
 You ask your assistant to compare ferry fares while you plan a trip. The assistant opens a thread
 called **Ferry fares** and works there. You can write in that thread at any time, and keep talking
-in **Trip** at the same time. Every thread works the same way, whether you, an agent or a reminder
-opened it. Each thread has its own history, and an agent keeps its identity, tools and rules in all
-of them.
+in **Trip** at the same time. Every thread works the same way, whether you or an agent opened it, at
+once or on a schedule. Each thread has its own history, and an agent keeps its identity, tools and
+rules in all of them.
 
 Today nixie runs scheduled and delegated work as [tasks](../architecture/assistant/tasks.md), each
 with its own brief, limits and ending. This design has no tasks. An agent gets things done by
-answering messages, using its tools and setting reminders.
+answering messages, using its tools, setting reminders and scheduling new threads.
 
 ## Open Ferry fares
 
@@ -119,10 +119,16 @@ approval first. An agent gains no permission by asking another agent to act, or 
 Ask Rowan to check the fares now and each Friday. Rowan starts today's comparison and sets a
 reminder for the Fridays. When it comes due, Rowan gets the note in Ferry fares and starts work,
 even if you're chatting there. You can see the note in the thread, marked as a reminder. Rowan chose
-that thread when setting the reminder. The proposed default opens a fresh thread each time.
+that thread when setting the reminder.
+
+When each check should start without last week's discussion, ask for a fresh thread each time. Rowan
+schedules the thread with its opening message. Each new thread shows that message as Rowan's, with
+links to the schedule and to the thread where Rowan wrote it. If you rewrite the message, later
+threads show it as yours.
 
 Tell Rowan in Ferry fares when you want something different. You can interrupt a reply, cancel an
-action that waits for approval, or cancel the reminder. Each leaves the other two alone.
+action that waits for approval, cancel the reminder or cancel a scheduled thread. Each leaves the
+others alone, and threads already opened stay open.
 
 [Pick up an overnight comparison](work-in-a-thread/continuity.md) by asking which boat to take.
 Rowan can look up what was said in Ferry fares from any thread.
