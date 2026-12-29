@@ -60,9 +60,7 @@ export function createGrantOffers(
     let grant: Grant = current;
 
     if (restored !== undefined) {
-      grant = readRestoredGrant(current, restored, deps.consent, (operation) =>
-        deps.readEffects(tx.wired, operation),
-      );
+      grant = readRestoredGrant(current, restored, deps.consent, deps.readEffects(tx.wired));
     } else if (restriction !== undefined) {
       grant = {
         ...current,

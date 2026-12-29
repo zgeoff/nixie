@@ -22,9 +22,18 @@ async function setupTest() {
     apply: () => Promise.resolve(done(null)),
   });
 
+  let listings = 0;
+
   const garden = kit.feature({
+    usableBy: ['you'],
+    features: () => {
+      listings += 1;
+
+      return [];
+    },
     operations: {
       'garden.sow': work,
+      'garden.watch': { ...work, effects: [] },
       'garden.dig': work,
       'garden.weed': work,
       'garden.plant': { ...work, effects: ['garden.plant', 'garden.dig'] },
@@ -101,6 +110,7 @@ async function setupTest() {
 
   return {
     task,
+    countListings: () => listings,
     release,
     openCards,
     offer: async (grant: Grant) => {
@@ -289,4 +299,68 @@ test('it never offers the tool you said no to when it trims an older yes', async
     effects: [['garden.sow']],
     cards: [],
   });
+});
+
+test('it lists installed operations at most once when offering several tools', async () => {
+  const ctx = await setupTest();
+
+  const before = ctx.countListings();
+
+  await ctx.offer({ ...ctx.task, operations: ['garden.sow', 'garden.plant', 'garden.weed'] });
+
+  expect(ctx.countListings() - before).toBeLessThanOrEqual(1);
+});
+
+test('it shares one list of installed operations across the grant and its history when trimming', async () => {
+  const ctx = await setupTest();
+
+  const before = ctx.countListings();
+
+  await ctx.trim(ctx.task, [[1, { ...ctx.task, operations: ['garden.plant', 'garden.weed'] }]]);
+
+  expect(ctx.countListings() - before).toBeLessThanOrEqual(1);
+});
+
+test('it grants every effect of the tools you approve', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer({ ...ctx.task, operations: ['garden.sow', 'garden.plant'] });
+  await ctx.answer('approve');
+
+  expect({
+    effects: await ctx.readEffects(),
+    plant: await ctx.workInTask('garden.plant'),
+  }).toStrictEqual({
+    effects: [['garden.sow', 'garden.plant', 'garden.dig']],
+    plant: 'done',
+  });
+});
+
+test('it keeps only the approved effects of the tools a task still has', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer({ ...ctx.task, operations: ['garden.sow', 'garden.plant'] });
+  await ctx.answer('approve');
+  await ctx.trim(ctx.task);
+
+  expect({
+    kept: await ctx.readEffects(),
+    sow: await ctx.workInTask('garden.sow'),
+    removed: await ctx.workInTask('garden.plant'),
+  }).toStrictEqual({
+    kept: [['garden.sow']],
+    sow: 'done',
+    removed: 'asked',
+  });
+});
+
+test('it uses the operation name when the tool is gone or declares no effects', async () => {
+  const ctx = await setupTest();
+
+  await ctx.offer({ ...ctx.task, operations: ['garden.watch', 'garden.retired'] });
+  await ctx.answer('approve');
+
+  const effects = await ctx.readEffects();
+
+  expect(effects).toStrictEqual([['garden.watch', 'garden.retired']]);
 });

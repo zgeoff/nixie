@@ -35,7 +35,7 @@ export interface GrantsDeps {
   // the lists that a rule can name, such as @blocked, by name
   readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
-  readonly readEffects: (wired: WiredRead, operation: string) => readonly string[];
+  readonly readEffects: (wired: WiredRead) => (operation: string) => readonly string[];
   readonly readZone: WiredReadPort<[], string>;
   readonly readUseNames: WiredReadPort<[], UseNames>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
@@ -103,9 +103,11 @@ export function createGrants(deps: GrantsDeps): Grants {
     const rules = await deps.readActiveRules(tx);
     const places = await readListedPlaces(tx.wired, grant.places, deps.placeLists);
 
+    const effectsFor = deps.readEffects(tx.wired);
+
     const operations = grant.operations.map((operation) => ({
       operation,
-      effects: deps.readEffects(tx.wired, operation),
+      effects: effectsFor(operation),
     }));
 
     const probed = {
@@ -313,20 +315,13 @@ export function createGrants(deps: GrantsDeps): Grants {
     writeTrimmed: async (tx, subject, grant, history = []) => {
       const rows = await readWrittenRules(tx, { subject });
 
-      const readEffects = (operations: readonly string[]) =>
-        new Set(
-          operations.flatMap((operation) => {
-            const named = deps.readEffects(tx.wired, operation);
+      const effectsFor = deps.readEffects(tx.wired);
 
-            return named.length === 0 ? [operation] : [...named];
-          }),
-        );
-
-      const current = readEffects(grant.operations);
+      const current = new Set(grant.operations.flatMap(effectsFor));
 
       const earlier = history.map(([seq, kept]) => ({
         seq,
-        effects: readEffects(kept.operations),
+        effects: new Set(kept.operations.flatMap(effectsFor)),
         places: kept.places,
       }));
 
