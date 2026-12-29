@@ -1,10 +1,11 @@
 import { done, invalid, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx, SubjectRef } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { parseRegistration } from '../browsers/parse-registration.ts';
 import { writeBrowserOn } from '../browsers/write-browser-on.ts';
 import { CHANGES_OWN_DATA } from '../constants.ts';
 import type { NotificationsOptions, NotificationsScope } from '../types.ts';
+import { readLiveSession } from './read-live-session.ts';
 
 const turnOnInput = z.strictObject({
   endpoint: z.string().max(4096).describe("The address of the browser's push service."),
@@ -52,20 +53,4 @@ export function buildTurnOn(
       return done(null);
     },
   };
-}
-
-async function readLiveSession(
-  tx: ReadTx<NotificationsScope>,
-  options: NotificationsOptions,
-  cause: readonly SubjectRef[],
-): Promise<string | null> {
-  const sessionID = options.pickSessionID(cause);
-
-  if (sessionID === null) {
-    return null;
-  }
-
-  const isLive = await options.isSessionLive(tx.wired, sessionID);
-
-  return isLive ? sessionID : null;
 }

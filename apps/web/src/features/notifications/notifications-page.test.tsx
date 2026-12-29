@@ -1,13 +1,19 @@
 import { expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { MicrophoneContext } from '../../system/microphone/microphone-context.ts';
+import { buildStubMicrophone } from '../../system/test-utils/build-stub-microphone.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { NotificationsPage } from './notifications-page.tsx';
+import { PermissionsPage } from './permissions-page.tsx';
 import { createStubPush } from './test-utils/create-stub-push.ts';
 import type { NotificationsRead } from './types.ts';
 
-function setupTest(read: Partial<NotificationsRead> = {}) {
+function setupTest(
+  read: Partial<NotificationsRead> = {},
+  permission: PermissionState | 'unsupported' = 'prompt',
+) {
   const notifications: NotificationsRead = {
     publicKey: 'orchard-key',
     isOn: false,
@@ -18,16 +24,34 @@ function setupTest(read: Partial<NotificationsRead> = {}) {
   const stub = buildStubNixie({
     'notifications.read': notifications,
     'notifications.turn-on': null,
+    'notifications.turn-off': null,
     'notifications.change-settings': null,
   });
 
+  const microphone = buildStubMicrophone({ permission, answer: 'allow' });
   const stubPush = createStubPush();
 
   return {
     ...stubPush,
+    microphone,
     stub,
     user: userEvent.setup(),
-    open: () => renderWithRouter(<NotificationsPage push={stubPush.push} />, { nixie: stub.nixie }),
+    findToggle: (page: ReturnType<typeof renderWithRouter>) =>
+      waitFor(() => {
+        const toggle = page.getByRole('switch', { name: 'Notifications' });
+
+        expect(toggle).toBeEnabled();
+
+        return toggle;
+      }),
+    openNotices: () => renderWithRouter(<NotificationsPage />, { nixie: stub.nixie }),
+    open: () =>
+      renderWithRouter(
+        <MicrophoneContext value={microphone.microphone}>
+          <PermissionsPage push={stubPush.push} />
+        </MicrophoneContext>,
+        { nixie: stub.nixie },
+      ),
     readPresses: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -39,7 +63,7 @@ test('it registers the browser with nixie when you turn notices on', async () =>
   const ctx = setupTest();
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
+  const turnOn = await ctx.findToggle(page);
 
   await ctx.user.click(turnOn);
   await page.findByText('Notices are on for this browser.');
@@ -69,7 +93,7 @@ test('it sends the registration that the browser holds to nixie on a visit, befo
   ]);
 });
 
-test('it offers to turn on again when nixie did not take the registration that the browser holds', async () => {
+test('it lets you unsubscribe even when nixie refuses the registration refresh', async () => {
   const ctx = setupTest();
 
   await ctx.push.register('orchard-key');
@@ -83,12 +107,22 @@ test('it offers to turn on again when nixie did not take the registration that t
 
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
+  const turnOn = await ctx.findToggle(page);
 
-  expect([turnOn, page.queryByText('Notices are on for this browser.')]).toStrictEqual([
-    turnOn,
-    null,
-  ]);
+  expect(turnOn).toHaveAttribute('aria-checked', 'true');
+
+  await expect(page.findByRole('alert')).resolves.toHaveTextContent('This browser is subscribed');
+
+  await ctx.user.click(turnOn);
+
+  await waitFor(() => {
+    expect(ctx.browser.held).toStrictEqual({ kind: 'off' });
+
+    expect(ctx.readPresses().at(-1)).toStrictEqual({
+      operation: 'notifications.turn-off',
+      input: {},
+    });
+  });
 });
 
 test('it drops a registration made with another key, and offers to turn on', async () => {
@@ -98,23 +132,33 @@ test('it drops a registration made with another key, and offers to turn on', asy
 
   const page = ctx.open();
 
-  await page.findByRole('button', { name: 'Turn on notices' });
+  await ctx.findToggle(page);
 
   expect([ctx.browser.held, ctx.readPresses()]).toStrictEqual([{ kind: 'off' }, []]);
 });
 
 test.each([
   {
+    name: 'an iPhone outside the Home Screen',
+    held: { kind: 'install' } as const,
+    text: 'In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then open nixie from its icon.',
+  },
+  {
+    name: 'a blocked Home Screen app',
+    held: { kind: 'blocked-app' } as const,
+    text: 'Open Settings, then Notifications. Select nixie and turn on Allow Notifications.',
+  },
+  {
     name: 'a browser with no web push',
     held: { kind: 'unsupported' } as const,
-    text: 'This browser cannot receive notices. Install nixie as an app, or use another one.',
+    text: 'This browser cannot receive notices. Try another browser.',
   },
   {
     name: 'a browser that blocks nixie',
     held: { kind: 'blocked' } as const,
     text: 'This browser blocks notices from nixie. Allow them in its site settings.',
   },
-])('it says what to do in $name, and offers no button', async (row) => {
+])('it says what to do in $name, and disables the switch', async (row) => {
   const ctx = setupTest();
 
   ctx.browser.held = row.held;
@@ -123,7 +167,7 @@ test.each([
 
   await page.findByText(row.text);
 
-  expect(page.queryByRole('button', { name: /^Turn/u })).toBeNull();
+  expect(page.getByRole('switch', { name: 'Notifications' })).toBeDisabled();
 });
 
 test('it says so when the browser fails to say whether notices are on', async () => {
@@ -135,9 +179,7 @@ test('it says so when the browser fails to say whether notices are on', async ()
 
   const alert = await page.findByRole('alert');
 
-  expect(alert.textContent).toBe(
-    'This browser did not say whether notices are on. Load the page again.',
-  );
+  expect(alert.textContent).toBe('Couldn’t check notifications. Reload the page to try again.');
 });
 
 test('it says that the browser blocks notices once you refuse its prompt', async () => {
@@ -147,7 +189,7 @@ test('it says that the browser blocks notices once you refuse its prompt', async
 
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
+  const turnOn = await ctx.findToggle(page);
 
   await ctx.user.click(turnOn);
 
@@ -165,16 +207,16 @@ test("it says that notices did not turn on when the browser's push service fails
 
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
+  const turnOn = await ctx.findToggle(page);
 
   await ctx.user.click(turnOn);
 
   const alert = await page.findByRole('alert');
 
-  expect([
-    alert.textContent,
-    page.queryByRole('button', { name: 'Turn on notices' }),
-  ]).toStrictEqual(['Notices did not turn on. Try again.', turnOn]);
+  expect([alert.textContent, page.queryByRole('switch', { name: 'Notifications' })]).toStrictEqual([
+    'Notices did not turn on. Try again.',
+    turnOn,
+  ]);
 });
 
 test('it turns notices on at the second press when nixie refused the first', async () => {
@@ -184,7 +226,7 @@ test('it turns notices on at the second press when nixie refused the first', asy
 
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
+  const turnOn = await ctx.findToggle(page);
 
   await ctx.user.click(turnOn);
 
@@ -194,13 +236,13 @@ test('it turns notices on at the second press when nixie refused the first', asy
 
   ctx.stub.updateValue('notifications.turn-on', null);
 
-  const again = await page.findByRole('button', { name: 'Turn on notices' });
+  const again = await page.findByRole('button', { name: 'Try again' });
 
   await ctx.user.click(again);
   await page.findByText('Notices are on for this browser.');
 
   expect({ text, after: page.queryByRole('alert') }).toStrictEqual({
-    text: 'Notices did not turn on. Try again.',
+    text: expect.stringContaining('couldn’t confirm delivery'),
     after: null,
   });
 });
@@ -212,12 +254,12 @@ test('it keeps the button, and says nothing went wrong, when you close the promp
 
   const page = ctx.open();
 
-  const turnOn = await page.findByRole('button', { name: 'Turn on notices' });
+  const turnOn = await ctx.findToggle(page);
 
   await ctx.user.click(turnOn);
 
   await waitFor(() => {
-    expect(page.getByRole('button', { name: 'Turn on notices' })).toBeEnabled();
+    expect(page.getByRole('switch', { name: 'Notifications' })).toBeEnabled();
   });
 
   expect([page.queryByRole('alert'), ctx.readPresses()]).toStrictEqual([null, []]);
@@ -241,7 +283,9 @@ test.each([
 
     await act(() => Promise.resolve(comeBack()));
 
-    await expect(page.findByRole('button', { name: 'Turn on notices' })).resolves.toBeEnabled();
+    await waitFor(() => {
+      expect(page.getByRole('switch', { name: 'Notifications' })).toBeEnabled();
+    });
   },
 );
 
@@ -250,7 +294,7 @@ test('it shows your notices once you load a failed read again', async () => {
 
   ctx.stub.updateResult('notifications.read', { kind: 'stopped', hasBegun: false });
 
-  const page = ctx.open();
+  const page = ctx.openNotices();
 
   const alert = await page.findByRole('alert');
 
@@ -276,7 +320,7 @@ test('it keeps the hours you typed, and says so, when nixie does not take them',
 
   ctx.stub.updateResult('notifications.change-settings', { kind: 'stopped', hasBegun: false });
 
-  const page = ctx.open();
+  const page = ctx.openNotices();
 
   const from = await page.findByLabelText('From');
 
@@ -295,7 +339,7 @@ test('it keeps the hours you typed, and says so, when nixie does not take them',
 
 test('it saves your quiet hours, and clears them', async () => {
   const ctx = setupTest({ quietHours: { from: '22:00', until: '07:00' } });
-  const page = ctx.open();
+  const page = ctx.openNotices();
 
   const element = await page.findByRole('form', { name: 'Quiet hours' });
 
@@ -318,14 +362,166 @@ test('it saves your quiet hours, and clears them', async () => {
   ]);
 });
 
-test('it offers only your quiet hours once notices are on', async () => {
+test('it links to permissions from Notices and keeps only quiet hours there', async () => {
+  const ctx = setupTest();
+  const page = ctx.openNotices();
+
+  await page.findByRole('form', { name: 'Quiet hours' });
+
+  expect(page.getByRole('link', { name: 'Change device permissions' })).toHaveAttribute(
+    'href',
+    '/permissions',
+  );
+
+  expect(page.queryByRole('switch')).toBeNull();
+});
+
+test('it drops the subscription when you switch notifications off', async () => {
   const ctx = setupTest();
 
   await ctx.push.register('orchard-key');
 
   const page = ctx.open();
 
-  await page.findByText('Notices are on for this browser.');
+  const toggle = await page.findByRole('switch', { name: 'Notifications', checked: true });
 
-  expect(page.getAllByRole('button').map((button) => button.textContent)).toStrictEqual(['Save']);
+  await ctx.user.click(toggle);
+
+  await waitFor(() => {
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+  });
+
+  expect(ctx.browser.held).toStrictEqual({ kind: 'off' });
+});
+
+test('it releases the microphone at once and shows it as on until you block it in settings', async () => {
+  const ctx = setupTest();
+  const page = ctx.open();
+
+  const toggle = await page.findByRole('switch', { name: 'Microphone' });
+
+  await ctx.user.click(toggle);
+  await ctx.user.click(toggle);
+  await page.findByText(/^To turn it off/u);
+
+  expect(ctx.microphone.readTracks().map((track) => track.readyState)).toStrictEqual(['ended']);
+  expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+  act(() => {
+    ctx.microphone.setPermission('denied');
+  });
+
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(page.getByText(/^Microphone blocked/u)).toBeVisible();
+});
+
+test('it says when the browser hides microphone access without opening it to check', async () => {
+  const ctx = setupTest({}, 'unsupported');
+  const page = ctx.open();
+
+  await page.findByText(/^This browser doesn’t report microphone access/u);
+
+  expect(page.queryByRole('switch', { name: 'Microphone' })).toBeNull();
+  expect(ctx.microphone.readRequests()).toStrictEqual([]);
+
+  await ctx.user.click(page.getByRole('button', { name: 'Ask' }));
+
+  await expect(
+    page.findByRole('switch', { name: 'Microphone', checked: true }),
+  ).resolves.toBeVisible();
+});
+
+test('it offers to unsubscribe while the notification settings cannot load', async () => {
+  const ctx = setupTest();
+
+  await ctx.push.register('orchard-key');
+
+  ctx.stub.updateResult('notifications.read', { kind: 'stopped', hasBegun: false });
+
+  const page = ctx.open();
+
+  const toggle = await page.findByRole('switch', { name: 'Notifications', checked: true });
+
+  await ctx.user.click(toggle);
+
+  await waitFor(() => {
+    expect(ctx.browser.held).toStrictEqual({ kind: 'off' });
+  });
+});
+
+test('it lets you retry removing the address after the browser stops receiving notifications', async () => {
+  const ctx = setupTest();
+
+  await ctx.push.register('orchard-key');
+
+  ctx.stub.updateResult('notifications.turn-off', { kind: 'stopped', hasBegun: true });
+
+  const page = ctx.open();
+
+  const toggle = await page.findByRole('switch', { name: 'Notifications', checked: true });
+
+  await ctx.user.click(toggle);
+  await page.findByText(/^This browser stopped notifications/u);
+
+  expect(ctx.browser.held).toStrictEqual({ kind: 'off' });
+
+  ctx.stub.updateValue('notifications.turn-off', null);
+
+  await ctx.user.click(page.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => {
+    expect(page.queryByRole('alert')).toBeNull();
+  });
+
+  expect(ctx.readPresses().map((press) => press.operation)).toStrictEqual([
+    'notifications.turn-on',
+    'notifications.turn-off',
+    'notifications.turn-off',
+  ]);
+});
+
+test('it can stop delivery before the registration refresh answers', async () => {
+  const ctx = setupTest();
+
+  await ctx.push.register('orchard-key');
+
+  const refresh = ctx.stub.hold('notifications.turn-on');
+  const page = ctx.open();
+
+  const toggle = await page.findByRole('switch', { name: 'Notifications', checked: true });
+
+  await ctx.user.click(toggle);
+
+  await waitFor(() => {
+    expect(ctx.browser.held).toStrictEqual({ kind: 'off' });
+  });
+
+  refresh.resolve();
+
+  await waitFor(() => {
+    expect(ctx.readPresses().at(-1)?.operation).toBe('notifications.turn-off');
+  });
+
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+});
+
+test('it offers removal on a later visit when only nixie still holds the address', async () => {
+  const ctx = setupTest({ isOn: true });
+  const page = ctx.open();
+
+  await page.findByText(/^This browser stopped notifications/u);
+
+  ctx.stub.updateValue('notifications.read', {
+    isOn: false,
+    publicKey: 'orchard-key',
+    quietHours: null,
+  });
+
+  await ctx.user.click(page.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => {
+    expect(ctx.readPresses()).toStrictEqual([{ operation: 'notifications.turn-off', input: {} }]);
+  });
+
+  expect(page.queryByRole('alert')).toBeNull();
 });

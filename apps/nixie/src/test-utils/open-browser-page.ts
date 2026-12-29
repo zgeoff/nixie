@@ -150,6 +150,16 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     }
   };
 
+  const continueToPage = async (): Promise<void> => {
+    const hasPermissions: unknown = await view.evaluate(
+      'document.querySelector(\'main[aria-label="Device permissions"]\') !== null',
+    );
+
+    if (hasPermissions === true) {
+      await clickButton('Continue');
+    }
+  };
+
   return {
     view,
     waitForText,
@@ -171,6 +181,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await enrol(code);
       await clickButton('Add a passkey');
       await waitForSelector('body:not(:has([role=dialog]))');
+      await continueToPage();
     },
 
     // Lets the page's own clock read later than it is, as after a sleep, and starts no timer early.
@@ -236,7 +247,9 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
     signIn: async () => {
       await view.navigate(`${url}/`);
 
-      await waitForSelector('textarea, input[autocomplete=one-time-code]');
+      await waitForSelector(
+        'textarea, input[autocomplete=one-time-code], main[aria-label="Device permissions"]',
+      );
 
       const isEnrolling: unknown = await view.evaluate(
         "document.querySelector('input[autocomplete=one-time-code]') !== null",
@@ -251,6 +264,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         await view.click('[role=dialog] button[type=button]');
       }
 
+      await continueToPage();
       await waitForSelector('textarea');
     },
     send: async (text: string) => {

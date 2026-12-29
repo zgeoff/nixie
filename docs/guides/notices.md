@@ -11,7 +11,7 @@ no account.
 ## On a computer or an Android phone
 
 1. Open nixie at its [HTTPS address](connect-services.md#before-you-connect-anything), and sign in.
-2. On the "Notices" page, press "Turn on notices".
+2. On the first visit, turn on "Notifications". Later, open "Permissions" from the menu.
 3. When the browser asks, allow them.
 
 ## On an iPhone or iPad
@@ -21,7 +21,7 @@ Safari sends notices only to a web app on the Home Screen, from iOS and iPadOS 1
 1. Open nixie in Safari. In the share menu, choose "Add to Home Screen".
 2. Open nixie from its new icon. When it asks for a code, get one with `nixie enrol-code` on the
    host.
-3. On the "Notices" page, press "Turn on notices".
+3. On the first visit, turn on "Notifications". Later, open "Permissions" from the menu.
 4. When the iPhone or iPad asks, allow them.
 
 ## Set quiet hours
@@ -38,4 +38,4 @@ when quiet hours end.
 - Check that nixie's host can reach the internet. Each notice goes through the push service of the
   browser's maker.
 
-To turn notices off, block them for nixie in the browser's settings, or sign the browser out.
+To turn notices off, open "Permissions" from the menu and turn off "Notifications".

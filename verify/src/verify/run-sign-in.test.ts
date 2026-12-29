@@ -28,7 +28,10 @@ function setupTest() {
     snapshot: () => {
       calls.push('snapshot');
 
-      const shown = page.state === 'signed-in' ? conversationSnapshot : formSnapshot;
+      const initial = page.state === 'signed-in' ? conversationSnapshot : formSnapshot;
+
+      const shown =
+        page.state === 'permissions' ? '- heading "Device permissions" [level=1]' : initial;
 
       return Promise.resolve({ ...pageState, snapshot: shown });
     },
@@ -62,6 +65,10 @@ function setupTest() {
       const name = 'name' in element ? element.name : '';
 
       calls.push(`click ${name}`);
+
+      if (name === 'Continue') {
+        page.state = 'signed-in';
+      }
 
       if (name === 'Enrol' && page.code === 'K7Q2M-X9P4R' && page.device !== '') {
         page.state = 'enrolling';
@@ -119,6 +126,8 @@ test('#runSignIn enrols a browser with no session through the enrol form', async
       'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
       'hover Not now',
+      'hover Continue',
+      'click Continue',
       'hover Message',
       'snapshot',
       'POST /control/devices',
@@ -157,6 +166,8 @@ test('#runSignIn clears a signed-in browser first when asked to reset, then enro
       'type Enrolment code=K7Q2M-X9P4R',
       'click Enrol',
       'hover Not now',
+      'hover Continue',
+      'click Continue',
       'hover Message',
       'snapshot',
       'POST /control/devices',
@@ -176,4 +187,14 @@ test('#runSignIn enrols nothing on a preview, which signs the browser in by itse
     signedIn: { enrolled: false, device: null },
     calls: ['goto /', 'snapshot'],
   });
+});
+
+test('it continues past device permissions on a newly signed-in preview', async () => {
+  const ctx = setupTest();
+
+  ctx.page.state = 'permissions';
+
+  await runSignIn({ ...ctx.run, target: 'preview' }, { device: 'Greenhouse', reset: false });
+
+  expect(ctx.calls).toStrictEqual(['goto /', 'snapshot', 'click Continue', 'snapshot']);
 });

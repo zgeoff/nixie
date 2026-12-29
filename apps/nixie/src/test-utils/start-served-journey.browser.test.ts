@@ -2395,6 +2395,7 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.enrol(code);
   await laptop.clickButton('Add a passkey');
   await laptop.waitForSelector('body:not(:has([role=dialog]))');
+  await laptop.clickButton('Continue');
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
   await laptop.waitForSelector('main textarea');
   await laptop.countSheets();
@@ -2637,6 +2638,12 @@ test('it goes on to the page that finishes an outside sign-in once a signed-out 
   const shown = await page.waitForText('No sign-in waits for this page.');
 
   expect(shown).toInclude('Finish signing in');
+
+  await page.clickButton('Not now');
+  await page.view.click('main a[href="/"]');
+  await page.waitForText('Device permissions');
+  await page.clickButton('Continue');
+  await page.waitForSelector('textarea');
 });
 
 test('it answers the message that waited once you connect the first model on the page and choose it', async () => {

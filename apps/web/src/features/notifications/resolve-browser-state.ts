@@ -5,13 +5,17 @@ import type { BrowserPush, BrowserState, PushRegistration } from './types.ts';
 // another key gets no push from this nixie, so the browser drops it.
 export async function resolveBrowserState(
   push: BrowserPush,
-  publicKey: string,
+  publicKey: string | null,
   writeRegistration: (registration: PushRegistration) => Promise<unknown>,
 ): Promise<BrowserState> {
   const held = await push.readHeld();
 
   if (held.kind !== 'held') {
     return held.kind;
+  }
+
+  if (publicKey === null) {
+    return 'unconfirmed';
   }
 
   if (held.publicKey !== null && held.publicKey !== publicKey) {
@@ -23,7 +27,7 @@ export async function resolveBrowserState(
   try {
     await writeRegistration(held.registration);
   } catch {
-    return 'off';
+    return 'unconfirmed';
   }
 
   return 'on';

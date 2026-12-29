@@ -48,8 +48,8 @@ test("it stays silent while the page is on screen, then shows the card's questio
 
   await ctx.stubPushService(ctx.registration, null);
   await ctx.page.signIn();
-  await ctx.page.view.navigate(`${ctx.url}/notices`);
-  await ctx.page.clickButton('Turn on notices');
+  await ctx.page.view.navigate(`${ctx.url}/permissions`);
+  await ctx.page.view.click('[role=switch][aria-label=Notifications]:enabled');
   await ctx.page.waitForText('Notices are on for this browser.');
   await ctx.raiseCard();
 
@@ -107,19 +107,19 @@ test('it drops a registration that the browser made with another key, and turns 
 
   await ctx.stubPushService(ctx.registration, otherKey);
   await ctx.page.signIn();
-  await ctx.page.view.navigate(`${ctx.url}/notices`);
+  await ctx.page.view.navigate(`${ctx.url}/permissions`);
 
   // a worker that an earlier version of nixie installed holds the registration
   await ctx.page.view.evaluate(
     "navigator.serviceWorker.register('/service-worker.js').then(() => true)",
   );
 
-  await ctx.page.view.navigate(`${ctx.url}/notices`);
-  await ctx.page.waitForButton('Turn on notices');
+  await ctx.page.view.navigate(`${ctx.url}/permissions`);
+  await ctx.page.waitForSelector('[role=switch][aria-label=Notifications]:enabled');
 
   const held: unknown = await ctx.page.view.evaluate("localStorage.getItem('stub-push-key')");
 
-  await ctx.page.clickButton('Turn on notices');
+  await ctx.page.view.click('[role=switch][aria-label=Notifications]:enabled');
   await ctx.page.waitForText('Notices are on for this browser.');
 
   expect(held).toBe('null');
@@ -130,8 +130,8 @@ test('it shows a ring beside the notice of what waits, and its tap opens the cal
 
   await ctx.stubPushService(ctx.registration, null);
   await ctx.page.signIn();
-  await ctx.page.view.navigate(`${ctx.url}/notices`);
-  await ctx.page.clickButton('Turn on notices');
+  await ctx.page.view.navigate(`${ctx.url}/permissions`);
+  await ctx.page.view.click('[role=switch][aria-label=Notifications]:enabled');
   await ctx.page.waitForText('Notices are on for this browser.');
 
   await ctx.deliverPush({
@@ -180,8 +180,8 @@ test('it keeps a message on screen when the notice of what waits replaces itself
 
   await ctx.stubPushService(ctx.registration, null);
   await ctx.page.signIn();
-  await ctx.page.view.navigate(`${ctx.url}/notices`);
-  await ctx.page.clickButton('Turn on notices');
+  await ctx.page.view.navigate(`${ctx.url}/permissions`);
+  await ctx.page.view.click('[role=switch][aria-label=Notifications]:enabled');
   await ctx.page.waitForText('Notices are on for this browser.');
 
   await ctx.deliverPush({
@@ -211,4 +211,51 @@ test('it keeps a message on screen when the notice of what waits replaces itself
       ['Nothing waits for you now.', true, `${ctx.url}/approvals`],
     ]),
   );
+});
+
+test('it remembers Continue on a phone and lets you stop pushes from the menu', async () => {
+  const ctx = await setupTest();
+
+  const page = ctx.page;
+
+  await ctx.stubPushService(ctx.registration, null);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+
+  await page.view.navigate(ctx.url);
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+
+  const code = await ctx.issueCode();
+
+  await page.enrol(code);
+  await page.clickButton('Not now');
+  await page.waitForText('Device permissions');
+  await page.waitForSelector('[role=switch][aria-label=Notifications]:enabled');
+  await page.view.click('[role=switch][aria-label=Notifications]');
+  await page.waitForText('Notices are on for this browser.');
+  await page.clickButton('Continue');
+  await page.waitForSelector('textarea');
+  await page.view.navigate(ctx.url);
+  await page.waitForSelector('textarea');
+  await page.clickButton('Menu');
+  await page.waitForSelector('dialog[open] a[href="/permissions"]');
+
+  await page.view.evaluate(
+    `document.querySelector('dialog a[href="/permissions"]').scrollIntoView({block:'center'})`,
+  );
+
+  await page.waitForPaint();
+  await page.view.click('dialog a[href="/permissions"]');
+  await page.waitForText('Notices are on for this browser.');
+  await page.view.click('[role=switch][aria-label=Notifications]');
+  await page.waitForSelector('[role=switch][aria-label=Notifications][aria-checked=false]:enabled');
+
+  const held: unknown = await page.view.evaluate("localStorage.getItem('stub-push-key')");
+
+  expect(held).toBe('null');
 });

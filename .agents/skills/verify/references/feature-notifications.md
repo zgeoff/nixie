@@ -2,11 +2,11 @@
 
 nixie sends each browser with notices on a single notice with one question per waiting card. Alerts
 wait while the user has nixie on screen. The model can send a separate message, and nixie sends the
-name of each reminder when it comes due. The page is `/notices`.
+name of each reminder when it comes due.
 
 ## Sub-features
 
-- turn on: one button for this browser. Signing out ends its notices.
+- The user can switch notifications on or off for this browser. Signing out ends its notices.
 - alert: a push with each card's question, sent once no page has been on screen for 2 minutes. A tap
   opens `/approvals`. Can't be driven: the test build's browser shows no notification, so nobody can
   tap one.
@@ -21,13 +21,15 @@ name of each reminder when it comes due. The page is `/notices`.
 
 ## How a user reaches it
 
-- Open "Notices" in the main navigation, and press "Turn on notices".
+- On the first visit after sign-in, turn on "Notifications" and press "Continue".
+- Later, open "Permissions" from the menu or follow "Change device permissions" on "Notices".
+- Open "Notices" to set quiet hours.
 
 ## How to drive it
 
 ```wringer
-bun verify browser goto /notices
-bun verify browser click --role button --name 'Turn on notices'
+bun verify browser goto /permissions
+bun verify browser click --role switch --name Notifications
 bun verify browser snapshot --until-text 'Notices are on for this browser.'
 ```
 
@@ -45,8 +47,8 @@ decrypts it and prints what the browser would read.
 To check the silence while the user looks, move the clock by 1 minute first, and check that the log
 has no push.
 
-To check quiet hours, fill in "From" and "Until" with hours that include now, press "Save", and
-raise another card. Its push comes once you press "Clear" and move the clock again.
+To check quiet hours, open `/notices`, fill in "From" and "Until" with hours that include now, press
+"Save", and raise another card. Its push comes once you press "Clear" and move the clock again.
 
 To check a silent change, open `/approvals` and press the button with the card's question. Press
 "Reject" once to show the note field and again to reject the card. Then move the clock.

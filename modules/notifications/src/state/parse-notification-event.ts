@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 const storedKeys = z.object({ keyRef: z.string(), publicKey: z.string() });
 const storedOn = z.object({ sessionID: z.string() });
-const storedOff = z.object({ why: z.enum(['replaced', 'session-ended', 'gone']) });
+const storedOff = z.object({ why: z.enum(['replaced', 'session-ended', 'gone', 'requested']) });
 
 const storedCover = z.object({
   type: z.string(),

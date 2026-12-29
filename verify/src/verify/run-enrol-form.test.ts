@@ -69,10 +69,14 @@ function setupTest() {
       const name = 'name' in element ? element.name : '';
 
       if (name === 'Enrol' && page.accepts && page.code === issuedCode) {
-        page.state = page.offersPasskey ? 'offer' : 'next';
+        page.state = page.offersPasskey ? 'offer' : 'permissions';
       }
 
       if (name === 'Not now' && page.state === 'offer') {
+        page.state = 'permissions';
+      }
+
+      if (name === 'Continue' && page.state === 'permissions') {
         page.state = 'next';
       }
 
@@ -80,7 +84,11 @@ function setupTest() {
     },
     hover: (element: ElementTarget) => {
       const name = 'name' in element ? element.name : '';
-      const isShown = page.state === 'offer' ? name === 'Not now' : name === 'Message';
+
+      const isShown =
+        (page.state === 'offer' && name === 'Not now') ||
+        (page.state === 'permissions' && name === 'Continue') ||
+        (page.state === 'next' && name === 'Message');
 
       if (page.state !== 'form' && isShown) {
         return Promise.resolve(pageState);

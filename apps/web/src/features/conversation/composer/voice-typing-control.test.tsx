@@ -160,12 +160,12 @@ test('it shows how to unblock the microphone after a refusal when the browser ca
 
   await user.click(button);
 
-  const summary = await rendered.findByText('Voice typing blocked');
+  const summary = await rendered.findByText('Voice typing needs microphone access');
 
   expect(summary).toBeInTheDocument();
 });
 
-test('it asks again from the blocked state once the user taps Try again', async () => {
+test('it asks again after a refusal once the user taps Try again', async () => {
   const user = userEvent.setup();
   const stub = buildStubMicrophone({ permission: 'unsupported', answer: 'block' });
 
@@ -180,12 +180,12 @@ test('it asks again from the blocked state once the user taps Try again', async 
 
   await user.click(button);
 
-  const summary = await rendered.findByText('Voice typing blocked');
+  const summary = await rendered.findByText('Voice typing needs microphone access');
 
   await user.click(summary);
   await user.click(rendered.getByRole('button', { name: 'Try again' }));
 
-  const blockedAgain = await rendered.findByText('Voice typing blocked');
+  const blockedAgain = await rendered.findByText('Voice typing needs microphone access');
 
   expect(blockedAgain).toBeInTheDocument();
   expect(stub.readRequests()).toHaveLength(2);

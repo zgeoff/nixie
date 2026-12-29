@@ -373,6 +373,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'images.disconnect': ['you'],
     'notifications.read': ['you'],
     'notifications.turn-on': ['you'],
+    'notifications.turn-off': ['you'],
     'notifications.change-settings': ['you'],
 
     // Only the feature's own worker sends one.

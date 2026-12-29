@@ -6,12 +6,24 @@ const workerPath = '/service-worker.js';
 // Web push as the browser itself gives it.
 export const browserPush: BrowserPush = {
   readHeld: async (): Promise<HeldPush> => {
+    const isIOS =
+      /iPhone|iPad|iPod/u.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (
+      isIOS &&
+      !globalThis.matchMedia('(display-mode: standalone)').matches &&
+      !('standalone' in navigator && navigator.standalone === true)
+    ) {
+      return { kind: 'install' };
+    }
+
     if (!isPushSupported()) {
       return { kind: 'unsupported' };
     }
 
     if (Notification.permission === 'denied') {
-      return { kind: 'blocked' };
+      return isIOS ? { kind: 'blocked-app' } : { kind: 'blocked' };
     }
 
     const subscription = await readSubscription();
@@ -52,7 +64,13 @@ export const browserPush: BrowserPush = {
   unregister: async () => {
     const subscription = await readSubscription();
 
-    await subscription?.unsubscribe();
+    if (
+      subscription !== null &&
+      !(await subscription.unsubscribe()) &&
+      (await readSubscription()) !== null
+    ) {
+      throw new Error('The browser kept its push subscription.');
+    }
   },
 };
 
