@@ -112,12 +112,6 @@ So an agent can add or remove participants, change its own model in any thread, 
 waiting request from anywhere, and set or cancel a reminder during a call. Nixie still asks you
 about an operation that needs your approval today.
 
-Only you and the host can call `kernel.resume` today, and the starter rules would let an agent call
-it unasked. The proposal is for the distribution to add an ordinary rule that asks you before an
-agent resumes nixie after your pause or a
-[restore](../../decisions/0079-a-restored-store-starts-held.md). You can change that rule like any
-other.
-
 ### Existing rules
 
 Keep personal approvals for the original assistant on its actor. Preserve rules without an actor
@@ -158,10 +152,9 @@ An agent can act on another agent's message, and can carry an instruction from o
 another. Record who wrote each message. Check each new action under the acting agent's own actor,
 tools, limits and rules, whoever spoke last and however many agents are in the thread.
 
-- When an agent retries or carries on an existing action, under its own action key, keep the
-  denials, approval requirements, budgets and revocations recorded with its
-  [cause](../../decisions/0065-a-cause-is-a-list-of-subject-references.md). When the action goes to
-  an agent with more tools, never lift those limits or widen an old grant.
+- Keep an action with the agent that asked for it, under its original key. On a retry or a restart,
+  keep the denials, approval requirements, budgets and revocations recorded with its
+  [cause](../../decisions/0065-a-cause-is-a-list-of-subject-references.md).
 - Hold an action when nixie can't tell whose authority it uses.
 
 An agent with the tool to list proposals can read every pending one, however its turn began. It can
@@ -252,16 +245,21 @@ the visible history from events, without creating deliveries or new IDs on a reb
 
 ### Rules that name a task
 
-Keep every rule that refers to a task in force on the work that replaces it, whether you wrote the
-rule or [approved it with the task](../../decisions/0061-a-jobs-yes-is-a-rule-change.md).
+Keep what each rule that refers to a task means, whether you wrote the rule or
+[approved it with the task](../../decisions/0061-a-jobs-yes-is-a-rule-change.md). Before the
+upgrade, check the filters and every `except` block of each one.
 
-- For a rule that names one task, keep the task's subject in the cause of every action in its
-  converted thread, old or new. Do the same in each thread its schedule opens. The rule then matches
-  without an edit.
+- Keep the task's subject in the cause of every action in its converted thread, old or new. Do the
+  same in each thread its schedule opens. A rule that names one task then gives the same answer
+  without an edit, unless the rule or an `except` block also mentions task runs (`tasks.run`).
+- Treat a rule or an `except` block that needs both a task and `tasks.run` as one that stops
+  matching. Every filter must match, and new work has no task run. An ask or deny rule would then
+  miss the work, and an allow rule could allow what its `except` block left out. A permission you
+  gave on a task's card needs both, so nixie would ask again.
 - Never put an ended task run in the cause of new work. An ended run is a stopped cause, so the
   kernel would refuse the action.
-- When a rule can't keep its meaning, such as one for any task (`tasks.run`), show it to you before
-  the upgrade converts anything. You decide what replaces it. Never drop or loosen it silently.
+- Show you each rule that mentions `tasks.run`, alone or with a task, before the upgrade converts
+  anything. You decide what replaces it. Never drop or loosen one silently.
 
 Use these rules to decide actions, as nixie does now. Never use one to hold a thread or take a tool
 away.
@@ -272,17 +270,18 @@ away.
    cached capability. Expect both to stop, and its name to remain in history.
 2. Wake the same agent by your message, a peer's message, a reminder, a trigger and a scheduled
    thread. Expect the same tools and the same list of pending proposals each time.
-3. Retry a booking that must ask through an agent with a standing approval. Expect the original
-   action's card, before and after a restart. Repeat with a denial and expect a refusal. Then send
-   that agent an ordinary message and expect its tools and rules to stay the same.
+3. Retry a booking that must ask, before and after a restart. Expect the original action's card, for
+   the agent that asked. Repeat with a denial and expect a refusal. Then send that agent a message
+   from another agent and expect its tools and rules to stay the same.
 4. Narrow a grant during a turn with a question open. Expect the question withdrawn and the next
    turn to use the new grant.
 5. Upgrade a store with a task whose tools were narrower, a timed start that reuses a thread and one
    that opens a fresh thread. Expect each to match the table above, before and after two rebuilds,
    and expect the agent's normal tools on the first turn in each thread. Expect no message or wake
    from the upgrade itself. Add an ask rule and a deny rule that each name one task, and expect both
-   to decide new actions in the converted threads. Add an ask rule for any task, and expect to see
-   it before the upgrade converts anything.
+   to decide new actions in the converted threads. Add an ask rule for any task, a deny rule that
+   names both a task and `tasks.run`, and an allow rule whose `except` block names both. Expect to
+   see all three before the upgrade converts anything.
 6. Ask for approval in one thread, then have the agent withdraw the request from another thread.
    Repeat from a call. Have a second agent try, and expect a refusal.
 7. Send a photo in one thread and have the agent name its ID in a new one. Expect the agent there to
@@ -329,9 +328,9 @@ away.
 
 - **A turn can keep making model requests.** You can see what it costs and interrupt it when you
   look. Caps at your providers limit the money.
-- **An old task's agent can use tools the task didn't have.** Your rules still ask or refuse,
-  including [those that name the task](#rules-that-name-a-task). You can read what the agent did in
-  its thread.
+- **An old task's agent can use tools the task didn't have.** Your rules still ask or refuse, and
+  you settle [those that mention task runs](#rules-that-name-a-task) before the upgrade. You can
+  read what the agent did in its thread.
 
 ## Builder decides
 

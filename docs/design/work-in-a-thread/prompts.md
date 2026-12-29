@@ -101,7 +101,9 @@ changes:
   explains.
 - Drop the words "Background information only" from messages that arrive during a call and from the
   call's history after a reconnect. Keep each message's author and any outside label.
-- Name `threads_create` in place of `tasks_create` for longer work and for looking at a picture.
+- Drop the directions to use `tasks_create` for longer work and for pictures. The agent chooses from
+  the tools it has in any thread. Keep the sentence that it can't see pictures on a call for as long
+  as that is true of the speech model.
 
 ## Inspect the input
 

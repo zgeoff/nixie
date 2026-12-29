@@ -130,6 +130,7 @@ interface Message {
     | { readonly kind: 'agent'; readonly agentID: string }
     | { readonly kind: 'reminder'; readonly reminderID: string };
   readonly text: string; // For a reminder, today's wording: name, note, set time and any lateness.
+  readonly pasted?: readonly PastedSpan[]; // What you pasted or dropped in, as a message keeps it today.
   readonly fileIDs?: readonly string[]; // The files sent with it, as a message keeps them today.
   readonly originThreadID: string | null; // The thread the author wrote from, if another one.
   readonly scheduleID: string | null; // On the opening message of a scheduled thread.
@@ -275,8 +276,8 @@ interface ScheduledThread {
 - Keep every existing reminder's destination, and store that thread's ID with it. Do the same for a
   reminder that still waits for approval when you upgrade.
 - Turn each task into an ordinary thread with the same history and agent. The agent works there with
-  its normal tools and accounts, even if the task had fewer. A rule you wrote for the task
-  [still covers that work](work-in-a-thread/ownership.md#rules-that-name-a-task).
+  its normal tools and accounts, even if the task had fewer. A rule that refers to the task
+  [keeps its meaning, or you choose what replaces it](work-in-a-thread/ownership.md#rules-that-name-a-task).
 - Turn a task's timed start into a reminder when it reuses a thread, and into a scheduled thread
   when it starts fresh each time. A start that waits for an event is an open choice in the
   [design brief](https://linear.app/zgeoff/issue/GEO-3088).
@@ -360,7 +361,8 @@ These defaults are also proposed. Find the open choices in the
 - **Two agents can book the same thing twice.** Each booking
   [has its own key](work-in-a-thread/multiplayer.md#one-request-to-book-two-agents-ready), in one
   thread or in two. You see both bookings, and some can't be undone.
-- **A turn can keep making model requests.** You see it working, and can interrupt it.
+- **A turn can keep making model requests.** You can see what it costs and interrupt it when you
+  look.
 
 ## Builder decides
 

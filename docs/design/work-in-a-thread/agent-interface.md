@@ -87,8 +87,9 @@ or an email, in one kind of labelled block, and
 [text that a model wrote](../../../modules/agent/src/words/render/render-model-text.ts) in another.
 News from a trigger goes through the same path. Use the block for a model's text around another
 agent's words. Today `log_read` marks every message from another sender as outside text. Use the
-model's block for another agent's words there too, and keep the outside block for outside text. Keep
-the `pasted` spans that `log_read` returns with your messages.
+model's block for another agent's words there too, and keep the outside block for outside text. Name
+the agent that wrote them, as well as the thread they came from. Keep the `pasted` spans that
+`log_read` returns with your messages, and return them from `threads_read` too.
 
 ## Tool descriptions for review
 
@@ -163,7 +164,8 @@ threads_find(query?, cursor?)
 
 threads_read(threadID, messageID?, cursor?)
   Reads a thread's past messages in order. Use messageID for one exact message. Each
-  shows its author, any other thread it was written from and the IDs of its files.
+  shows its author, any other thread it was written from, the IDs of its files and
+  which of Kit's words were pasted.
   A turn that failed shows in its place, with its agent and the reason.
 
 log_read(query?, about?, threadID?, agentID?, from?, to?, include?, newestFirst?,
@@ -266,7 +268,7 @@ type Page = { items: Summary[]; next: string | null };
 // An exact read returns one. Message holds the stored fields, with file IDs as log_read returns them.
 type ReadMessage = Pick<
   Message,
-  'messageID' | 'author' | 'originThreadID' | 'scheduleID' | 'text' | 'fileIDs'
+  'messageID' | 'author' | 'originThreadID' | 'scheduleID' | 'text' | 'pasted' | 'fileIDs'
 >;
 // threads_read shows this among the messages, from the turn's existing record.
 type FailedTurn = { turnID: string; agentID: string; failure: string };
