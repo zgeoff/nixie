@@ -2,16 +2,15 @@ import { expect, test } from 'bun:test';
 import { buildCountPayload } from './build-count-payload.ts';
 
 test.each([
-  { count: 0, hidesCount: false, text: 'Nothing waits for you now.' },
-  { count: 1, hidesCount: false, text: 'nixie has 1 thing for you.' },
-  { count: 3, hidesCount: false, text: 'nixie has 3 things for you.' },
-  { count: 0, hidesCount: true, text: 'Nothing waits for you now.' },
-  { count: 1, hidesCount: true, text: 'Open nixie for an update.' },
-  { count: 3, hidesCount: true, text: 'Open nixie for an update.' },
-])('it says "$text" for $count with the count hidden: $hidesCount', (row) => {
+  { texts: [], text: 'Nothing waits for you now.' },
+  { texts: ['Send the seed order'], text: 'Send the seed order' },
+  {
+    texts: ['Send the seed order', "Your sign-up at seeds.example isn't finished."],
+    text: "Send the seed order\nYour sign-up at seeds.example isn't finished.",
+  },
+])('it says "$text" for what waits', (row) => {
   const payload = buildCountPayload({
-    count: row.count,
-    hidesCount: row.hidesCount,
+    texts: row.texts,
     isLoud: false,
     origin: 'https://nixie.example.org',
   });
@@ -20,14 +19,8 @@ test.each([
 });
 
 test('it links the approvals, also when nothing waits', () => {
-  const links = [0, 2].map(
-    (count) =>
-      buildCountPayload({
-        count,
-        hidesCount: false,
-        isLoud: true,
-        origin: 'https://nixie.example.org',
-      }).link,
+  const links = [[], ['Send the seed order']].map(
+    (texts) => buildCountPayload({ texts, isLoud: true, origin: 'https://nixie.example.org' }).link,
   );
 
   expect(links).toStrictEqual([

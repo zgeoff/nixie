@@ -25,7 +25,7 @@ export interface Given {
   readonly threads: Pick<ThreadsService, 'readRecord' | 'wasTyped'>;
   readonly devices: Pick<
     DevicesService,
-    'isSessionOpen' | 'isSessionLive' | 'isPresent' | 'readDeviceName' | 'hasLock'
+    'isSessionOpen' | 'isSessionLive' | 'isPresent' | 'readDeviceName'
   > & {
     readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
     readonly hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>;

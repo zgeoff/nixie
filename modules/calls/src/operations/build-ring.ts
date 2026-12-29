@@ -118,7 +118,7 @@ export function buildRing(
 }
 
 const DESCRIPTION =
-  "Rings {{ owner.name }}'s browsers for a voice call with you, and gives the call's ID while it rings. Use it only when something needs {{ owner.name }} now and a message could reach them too late, such as a change to a plan they are about to act on. For anything that can wait, send a message instead, and send one when the ring is refused. When {{ owner.name }} answers, the call opens by saying your reason, and it runs on a thread of its own. How the ring ended reaches you as a message: answered, declined, or missed when nobody answered.";
+  "Rings {{ owner.name }}'s browsers for a voice call with you, and gives the call's ID while it rings. Use it only when something needs {{ owner.name }} now and a message could reach them too late, such as a change to a plan they are about to act on. For anything that can wait, send a notice with notifications_send instead, and send one when the ring is refused. When {{ owner.name }} answers, the call opens by saying your reason, and it runs on a thread of its own. How the ring ended reaches you as a message: answered, declined, or missed when nobody answered.";
 
 // Leaves the limit out until the settings were read.
 function renderRingDescription(ringsPerHour: number | null): string {

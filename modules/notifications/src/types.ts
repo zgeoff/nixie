@@ -13,6 +13,9 @@ export interface WaitingItem {
 
   // urgent passes quiet hours.
   readonly level: 'silent' | 'alert' | 'urgent';
+
+  // What a notice says of it.
+  readonly text: string;
 }
 
 export interface WaitingRead {
@@ -70,9 +73,6 @@ export interface NotificationsOptions {
   readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;
   readonly isSessionLive: WiredReadPort<[sessionID: string], boolean>;
 
-  // Whether the session is locked or locks by itself, so its screen shows no count.
-  readonly hasLock: WiredReadPort<[sessionID: string], boolean>;
-
   // When a page of nixie last said that it is on screen.
   readonly readLastShownAtMs: () => number | null;
 
@@ -80,11 +80,25 @@ export interface NotificationsOptions {
   readonly calls?: CallPorts;
 }
 
+// Words that nixie sends to your phone, apart from the notice of what waits.
+export interface Message {
+  readonly text: string;
+
+  // true sends it within quiet hours too.
+  readonly isUrgent: boolean;
+
+  // The path of nixie that a tap opens.
+  readonly link: string;
+}
+
 // All that a push holds.
 export interface PushPayload {
   readonly text: string;
   readonly link: string;
   readonly isLoud: boolean;
+
+  // Keeps a message from being replaced by another notice. Left out, the service worker picks one.
+  readonly tag?: string;
 }
 
 // What a browser gives nixie, once nixie has checked it.
@@ -121,7 +135,7 @@ export type NoticeLevel = 'silent' | 'alert';
 export interface NoticeRow {
   notice_id: string;
   seq: number;
-  kind: 'count' | 'ring';
+  kind: 'count' | 'ring' | 'message';
   level: NoticeLevel;
 
   // 1 for one that passes quiet hours.
@@ -140,6 +154,9 @@ export interface NoticeRow {
   ends_at_ms: number | null;
   cause_type: string | null;
   cause_id: string | null;
+
+  // The event that seals a message's words, or null for any other notice.
+  event_id: string | null;
 }
 
 // asked: no outcome yet. held: a call, a page on screen or quiet hours stopped it. nothing: it had

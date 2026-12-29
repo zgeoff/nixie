@@ -308,6 +308,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'images.draw': { prompt: 'A heron in a pond' },
     'images.forget': { imageID: 'image-1' },
     'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
+    'notifications.send': { text: 'The beans have water now.' },
   };
 
   const impacts = await ctx.readImpacts(inputs);

@@ -1,5 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
+import { z } from 'zod';
 import { hasUrgentBrought } from '../decide/has-urgent-brought.ts';
 import { pickHoldUntilMs } from '../decide/pick-hold-until-ms.ts';
 import { readHoldFacts } from '../decide/read-hold-facts.ts';
@@ -19,6 +21,7 @@ import type {
   WaitingItem,
 } from '../types.ts';
 import { buildCountPayload } from './build-count-payload.ts';
+import { buildMessagePayload } from './build-message-payload.ts';
 import { buildRingPayload } from './build-ring-payload.ts';
 import type { WebPush } from './post-web-push.ts';
 
@@ -28,7 +31,7 @@ export type NextPush =
       readonly push: WebPush;
       readonly keyRef: string;
 
-      // The count that it tells, or null for a ring.
+      // The count that it tells, or null for a message or a ring.
       readonly toldCount: number | null;
 
       // How often the browser had registered, to tell a late answer.
@@ -40,6 +43,15 @@ interface AskedPush {
   readonly noticeID: string;
   readonly browserID: string;
 }
+
+type Said =
+  | {
+      readonly kind: 'said';
+      readonly payload: PushPayload;
+      readonly toldCount: number | null;
+      readonly timeToLiveSeconds: number;
+    }
+  | { readonly kind: 'nothing' | 'held' };
 
 // What to push now. It counts again and asks again whether to hold it, because a push can wait a long
 // time for a busy push service or for nixie to start.
@@ -63,10 +75,14 @@ export async function readNextPush(
     return { kind: 'off' };
   }
 
-  const said =
-    notice.kind === 'ring'
-      ? await readRing(tx, options, notice, options.origin)
-      : await readCount(tx, { options, notice, browser, origin: options.origin });
+  const origin = options.origin;
+
+  const said = await match(notice.kind)
+    .returnType<Promise<Said>>()
+    .with('ring', () => readRing(tx, options, notice, origin))
+    .with('count', () => readCount(tx, { options, notice, browser, origin }))
+    .with('message', () => readMessage(tx, notice, origin))
+    .exhaustive();
 
   return said.kind === 'said'
     ? {
@@ -85,15 +101,6 @@ export async function readNextPush(
       }
     : said;
 }
-
-type Said =
-  | {
-      readonly kind: 'said';
-      readonly payload: PushPayload;
-      readonly toldCount: number | null;
-      readonly timeToLiveSeconds: number;
-    }
-  | { readonly kind: 'nothing' | 'held' };
 
 async function readRing(
   tx: ReadTx<NotificationsScope>,
@@ -187,9 +194,8 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
   return {
     kind: 'said',
     payload: buildCountPayload({
-      count,
+      texts: items.map((item) => item.text),
       isLoud,
-      hidesCount: await parts.options.hasLock(tx.wired, parts.browser.session_id),
       origin: parts.origin,
     }),
     toldCount: count,
@@ -208,4 +214,33 @@ async function readItems(
   } catch {
     return null;
   }
+}
+
+// A phone that is off for the night still gets it.
+const MESSAGE_KEPT_FOR_SECONDS = 24 * 3600;
+const storedWords = z.object({ text: z.string() });
+
+// The worker holds a message through quiet hours, so it goes once it is asked here.
+async function readMessage(
+  tx: ReadTx<NotificationsScope>,
+  notice: NoticeRow,
+  origin: string,
+): Promise<Said> {
+  invariant(notice.link !== null && notice.event_id !== null, 'a message has a link and words');
+
+  const read = await tx.readPayload(notice.event_id);
+
+  return read.kind === 'present'
+    ? {
+        kind: 'said',
+        payload: buildMessagePayload({
+          noticeID: notice.notice_id,
+          text: storedWords.parse(read.payload).text,
+          link: notice.link,
+          origin,
+        }),
+        toldCount: null,
+        timeToLiveSeconds: MESSAGE_KEPT_FOR_SECONDS,
+      }
+    : { kind: 'nothing' };
 }

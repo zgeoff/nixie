@@ -8,6 +8,9 @@ export interface WaitingItem {
   readonly subject: SubjectRef;
   readonly sinceMs: number;
   readonly level: 'silent' | 'alert' | 'urgent';
+
+  // What a notice says of it.
+  readonly text: string;
 }
 
 export interface WaitingRead {
@@ -44,6 +47,7 @@ export function pickWaiting(facts: WaitingFacts): WaitingRead {
         subject: { type: 'kernel.question', id: one.questionID },
         sinceMs: one.laterUntilMs ?? one.raisedAtMs,
         level: pickLevel(one),
+        text: one.sentence ?? 'A card needs your answer.',
       })),
     nextAtMs: returnsAtMs.length === 0 ? null : Math.min(...returnsAtMs),
   };

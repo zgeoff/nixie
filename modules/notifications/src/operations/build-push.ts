@@ -22,9 +22,9 @@ const pushRefusal = z.object({ code: z.literal('off') });
 const pushIntent = z.object({
   noticeID: z.string(),
   browserID: z.string(),
-  kind: z.enum(['count', 'ring']),
+  kind: z.enum(['count', 'ring', 'message']),
 
-  // When a ring ends, or null for a count.
+  // When a ring ends, or null for a count or a message.
   endsAtMs: z.int().nullable(),
 });
 

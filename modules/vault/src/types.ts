@@ -271,6 +271,9 @@ export interface WaitingEntries {
     readonly subject: SubjectRef;
     readonly sinceMs: number;
     readonly level: 'silent';
+
+    // What a notice says of it.
+    readonly text: string;
   }[];
   readonly nextAtMs: number | null;
 }

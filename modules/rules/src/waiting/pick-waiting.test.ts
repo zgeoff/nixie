@@ -48,6 +48,7 @@ test.each<[string, Partial<Question>, Expected]>([
     actorID: 'assistant',
     cause: [],
     why: 'ruling',
+    sentence: 'Sow the beans',
     detail: { answerTakes: 'recent' },
     raisedAtMs: 100,
     seenAtMs: null,
@@ -61,9 +62,34 @@ test.each<[string, Partial<Question>, Expected]>([
   expect(
     pickWaiting({ nowMs: 500, questions: [question], leavesOut: ['bell.ring'] }),
   ).toStrictEqual({
-    items: item === null ? [] : [{ subject: { type: 'kernel.question', id: 'q-1' }, ...item }],
+    items:
+      item === null
+        ? []
+        : [{ subject: { type: 'kernel.question', id: 'q-1' }, text: 'Sow the beans', ...item }],
     nextAtMs,
   });
+});
+
+test('it says that a card needs an answer when its sentence cannot be read', () => {
+  const unread: Question = {
+    questionID: toTagged('q-1'),
+    shortID: 'qst_1',
+    actionID: toTagged('a-1'),
+    operation: 'garden.sow',
+    actorID: 'assistant',
+    cause: [],
+    why: 'ruling',
+    sentence: null,
+    detail: null,
+    raisedAtMs: 100,
+    seenAtMs: null,
+    laterUntilMs: null,
+    expiresAtMs: null,
+  };
+
+  const waiting = pickWaiting({ nowMs: 500, questions: [unread], leavesOut: [] });
+
+  expect(waiting.items.map((item) => item.text)).toStrictEqual(['A card needs your answer.']);
 });
 
 test('it gives the return that comes first', () => {
@@ -75,6 +101,7 @@ test('it gives the return that comes first', () => {
     actorID: 'assistant',
     cause: [],
     why: 'ruling',
+    sentence: 'Sow the beans',
     detail: null,
     raisedAtMs: 100,
     seenAtMs: null,

@@ -379,6 +379,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // Only the feature's own worker sends one.
     'notifications.push': [],
+    'notifications.send': callers,
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'calls.start': ['you'],

@@ -92,6 +92,7 @@ test('it gives a held action with the detail of its ruling, and when it was seen
     actorID: 'owner',
     cause: [{ type: 'courier.note', id: 'run-1' }],
     why: 'ruling' as const,
+    sentence: 'Mail fern@example.test',
     detail: { answerTakes: 'recent' },
     raisedAtMs: 0,
     seenAtMs: null,
@@ -106,11 +107,15 @@ test('it gives a held action with the detail of its ruling, and when it was seen
 });
 
 test.each([
-  ['send', new NeedsUserError('mail.test asks for a code', { changed: 'nothing' })],
-  ['unknown-send', new Error('socket hang up')],
+  [
+    'send',
+    new NeedsUserError('mail.test asks for a code', { changed: 'nothing' }),
+    'mail.test asks for a code',
+  ],
+  ['unknown-send', new Error('socket hang up'), expect.any(String)],
 ] as const)(
   'it gives a question that an attempt raised as %s, with no detail',
-  async (why, error) => {
+  async (why, error, sentence) => {
     const ctx = await setupTest();
 
     ctx.mailbox.deliver = () => Promise.reject(error);
@@ -128,6 +133,7 @@ test.each([
       actorID: 'owner',
       cause: [{ type: 'courier.note', id: 'run-1' }],
       why,
+      sentence,
       detail: null,
       raisedAtMs: expect.any(Number),
       seenAtMs: null,

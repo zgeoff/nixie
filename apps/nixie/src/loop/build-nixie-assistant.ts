@@ -131,6 +131,9 @@ export interface NixieAssistantNeeds {
   // Each card that waits for the user.
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
 
+  // Sends a due reminder's name to the user's phone, in the commit that delivers it.
+  readonly notifyDue: (wired: WiredTx, name: string) => Promise<unknown>;
+
   // How the host of the model's sandbox is. While it isn't ready, each turn waits for it.
   readonly readSandboxHost: () => SandboxHost;
   readonly log: Log;
@@ -338,6 +341,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threadID: CONVERSATION_THREAD_ID,
     readZone,
     minGapMinutes: parts.remindersMinGapMinutes ?? DEFAULT_MIN_GAP_MINUTES,
+    notify: needs.notifyDue,
   });
 
   const coding = buildCodeFeature({

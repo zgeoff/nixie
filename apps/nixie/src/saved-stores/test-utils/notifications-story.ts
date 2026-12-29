@@ -51,6 +51,7 @@ export const NOTIFICATIONS_STORY: StoryPart = {
     await writeNotice(nixie, 2);
     await writeStoryAnswer(nixie, question, { choice: 'reject' });
     await writeNotice(nixie, 1);
+    await writeMessage(nixie);
   },
   reads: [{ operation: 'notifications.read', input: {} }],
 };
@@ -91,4 +92,14 @@ async function writeNotice(nixie: StoryNixie, pushes: number): Promise<void> {
   await nixie.runWorker(NOTIFY);
 
   await waitForPushes(pushes);
+}
+
+// A message of the assistant, to the one browser left.
+async function writeMessage(nixie: StoryNixie): Promise<void> {
+  const waitForPushes = await createStoryPushWaiter(nixie);
+
+  await nixie.actAs('assistant', 'notifications.send', { text: 'The cherries are netted.' });
+  await nixie.runWorker(NOTIFY);
+
+  await waitForPushes(1);
 }

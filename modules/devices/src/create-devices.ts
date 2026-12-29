@@ -390,13 +390,6 @@ export function createDevices(options: DevicesOptions): DevicesService & Passkey
 
       return standing.kind === 'open';
     }),
-    hasLock: kit.readPort(async (tx, sessionID: string) => {
-      const session = await readSession(tx, 'session_id', sessionID);
-
-      const lock = session === undefined ? null : inputs.getLock(session, tx.nowMs);
-
-      return lock !== null && (lock.by !== 'open' || lock.afterMinutes !== null);
-    }),
     readDeviceName: readName,
   };
 }

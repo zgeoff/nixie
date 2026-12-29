@@ -12,7 +12,7 @@ import { formatLateness } from './format-lateness.ts';
 import type { reminderDue } from './reminder-due.ts';
 
 export interface DueReminderPorts
-  extends Pick<ReminderOptions, 'threadID' | 'readZone'>, Pick<FeatureTimers, 'cancel'> {
+  extends Pick<ReminderOptions, 'threadID' | 'readZone' | 'notify'>, Pick<FeatureTimers, 'cancel'> {
   readonly deliver: Threads<{ readonly due: typeof reminderDue }>['deliver'];
 }
 
@@ -64,6 +64,7 @@ export async function writeDueReminder(
     () => `the thread ${ports.threadID} took no reminder: ${delivered.kind}`,
   );
 
+  await ports.notify?.(tx.wired, content?.name ?? 'A reminder is due.');
   await tx.append({ kind: 'reminders.delivered', subject: reminder });
 
   if (row.repeats === 0) {

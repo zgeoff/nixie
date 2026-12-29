@@ -5,9 +5,9 @@ import { encryptPush } from './encrypt-push.ts';
 test('it gives a body that only the browser with the keys reads', () => {
   const browser = createTestBrowser('https://push.example.test');
   const other = createTestBrowser('https://push.example.test');
-  const body = encryptPush('{"text":"nixie has 2 things for you."}', browser.registration.keys);
+  const body = encryptPush('{"text":"Water the tomatoes"}', browser.registration.keys);
 
-  expect(browser.readPush(body)).toStrictEqual({ text: 'nixie has 2 things for you.' });
+  expect(browser.readPush(body)).toStrictEqual({ text: 'Water the tomatoes' });
   expect(() => other.readPush(body)).toThrow();
 });
 

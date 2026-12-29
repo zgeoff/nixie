@@ -18,6 +18,7 @@ export async function readWaitingAsks(tx: ReadTx<ComputerScope>): Promise<Waitin
             subject: { type: DESKTOP_SUBJECT_TYPE, id: control.desktop_id },
             sinceMs: ask.askedAtMs,
             level: 'alert',
+            text: ask.reason,
           },
         ],
         nextAtMs: ask.lapsesAtMs,

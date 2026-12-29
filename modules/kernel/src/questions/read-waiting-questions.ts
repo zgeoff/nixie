@@ -3,9 +3,10 @@ import { z } from 'zod';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
 import type { WaitingQuestion } from '../types.ts';
 import { buildQuestionReason } from './decisions/build-question-reason.ts';
+import { buildStoredDescription } from './decisions/build-question.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import { readRaisedText } from './read-raised-text.ts';
-import type { QuestionRow } from './types.ts';
+import type { QuestionRow, RaisedText } from './types.ts';
 
 const CAUSE = z.array(z.object({ type: z.string(), id: z.string() }));
 
@@ -28,7 +29,10 @@ export async function readWaitingQuestions(
 
   for (const row of rows) {
     const why = pickWhy(row);
-    const detail = why === 'ruling' ? await readDetail(ktx, context, row) : null;
+
+    const raised = await readRaisedText(ktx, context, row);
+
+    const description = buildStoredDescription(row, raised);
 
     waiting.push({
       questionID: QUESTION_SCHEMAS.questionID.parse(row.question_id),
@@ -38,7 +42,8 @@ export async function readWaitingQuestions(
       actorID: row.actor_id,
       cause: CAUSE.parse(JSON.parse(row.cause)),
       why,
-      detail,
+      sentence: description.kind === 'drawn' ? description.value.sentence : null,
+      detail: why === 'ruling' ? pickDetail(row, raised) : null,
       raisedAtMs: row.raised_at_ms,
       seenAtMs: row.seen_at_ms,
       laterUntilMs: row.later_until_ms,
@@ -57,13 +62,7 @@ function pickWhy(row: QuestionRow): WaitingQuestion['why'] {
   return row.send_id === null ? 'ruling' : 'send';
 }
 
-async function readDetail(
-  ktx: KernelReadTx,
-  context: KernelContext,
-  row: QuestionRow,
-): Promise<WaitingQuestion['detail']> {
-  const raised = await readRaisedText(ktx, context, row);
-
+function pickDetail(row: QuestionRow, raised: RaisedText): WaitingQuestion['detail'] {
   const reason = buildQuestionReason(row, raised);
 
   return reason.kind === 'ruling' ? (reason.reason.detail ?? null) : null;
