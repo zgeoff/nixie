@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.203.0](https://github.com/zgeoff/nixie/compare/v0.202.1...v0.203.0) (2026-12-29)
+
+
+### Features
+
+* **wallet:** settle payments and select checkout fields ([6db3cbc](https://github.com/zgeoff/nixie/commit/6db3cbcbc8a1191e95992f54e33bb122cd557e82))
+
 ## [0.202.1](https://github.com/zgeoff/nixie/compare/v0.202.0...v0.202.1) (2026-12-29)
 
 
