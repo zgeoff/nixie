@@ -273,8 +273,19 @@ test('it gives a new speech session pinned instructions and the recent chat as b
   });
 });
 
-test('it gives a new call the default agent’s tools and keeps the right to end the call', async () => {
+test('it gives a call the selected agent’s tools and omits pins when shared memory is off', async () => {
   const ctx = await setupTest();
+
+  const pinned = await ctx.desk.act('memory.remember', {
+    text: 'Keep the blue bowl on the lower shelf.',
+    gist: 'The blue bowl goes on the lower shelf',
+    topic: 'Kitchen',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    isPinned: true,
+  });
+
+  invariant(pinned.kind === 'done', 'the memory was pinned');
 
   const added = await ctx.desk.act('agents.create', {
     name: 'Fern',
@@ -294,6 +305,7 @@ test('it gives a new call the default agent’s tools and keeps the right to end
 
   expect(session.tools).toIncludeAllMembers(['calls_goodbye', 'notebook_read']);
   expect(session.tools).not.toContain('spending_read');
+  expect(session.instructions).not.toContain('Keep the blue bowl on the lower shelf.');
 });
 
 test('it starts a call with no price set, and asks nobody because of it', async () => {

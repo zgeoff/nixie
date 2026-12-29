@@ -15,7 +15,6 @@ import type {
   ThreadToolUses,
 } from '@heynixie/agent';
 import { CALL_PROMPT } from '@heynixie/calls';
-import type { CallsOptions } from '@heynixie/calls';
 import type { CodingOptions } from '@heynixie/coding';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
@@ -82,6 +81,7 @@ import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
 import { logUnusedPrompts } from './log-unused-prompts.ts';
 import { makeContextReader } from './make-context-reader.ts';
+import { makeReadCallOpening } from './make-read-call-opening.ts';
 import { makeThreadNames } from './make-thread-names.ts';
 import { pickNixieTaskTools } from './pick-nixie-task-tools.ts';
 import { SESSION_PARTS } from './session-parts.ts';
@@ -501,27 +501,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     outage: parts.outage ?? null,
   });
 
-  const readCallOpening: CallsOptions['readOpening'] = async (wired, query) => {
-    const zone = await readZone(wired);
-
-    const pinned = await remembering.readPinnedContext(wired, {
-      threadID: query.threadID,
-      conversationThreadID: CONVERSATION_THREAD_ID,
-      zone,
-      newID: () => parts.ids.uuid(),
-    });
-
-    const chat = await chatting.readRecentChat(wired, query.limit);
-
-    return {
-      pinned,
-      chat: chat.map((line) => ({
-        who: line.who,
-        text: needs.secretsService.scrubText(line.text),
-      })),
-    };
-  };
-
   return {
     isOwner,
     isCodeFile: coding.isCodeFile,
@@ -533,7 +512,14 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     resolveShortID: hostReads.resolveShortID,
 
     renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
-    readCallOpening,
+    readCallOpening: makeReadCallOpening({
+      readAgent: registry.readByActor,
+      readChat: chatting.readRecentChat,
+      readPinned: remembering.readPinnedContext,
+      readZone,
+      newID: () => parts.ids.uuid(),
+      scrubText: needs.secretsService.scrubText,
+    }),
 
     // What each start logs about the prompts.
     instructions: {

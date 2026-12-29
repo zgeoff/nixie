@@ -158,7 +158,7 @@ export interface CallsOptions {
   ) => Promise<string | null>;
   readonly renderInstructions: (wired: WiredRead) => Promise<string>;
   readonly readOpening: WiredReadPort<
-    [query: { readonly threadID: string; readonly limit: number }],
+    [query: { readonly threadID: string; readonly actorID: string; readonly limit: number }],
     CallOpening
   >;
 
