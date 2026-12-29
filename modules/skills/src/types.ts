@@ -145,8 +145,6 @@ export type NamedSkills =
 
 // Every file of one skill, SKILL.md too, for a program that reads them.
 export interface SkillFolderRead {
-  // null for a skill that a feature brings
-  readonly subject: SubjectRef | null;
   readonly files: ReadonlyMap<string, string>;
 }
 

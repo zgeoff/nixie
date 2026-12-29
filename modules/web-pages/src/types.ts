@@ -3,7 +3,6 @@ import type {
   Clock,
   FeatureNetwork,
   SealedSecret,
-  SubjectRef,
   WiredPort,
   WiredReadPort,
 } from '@heynixie/kernel';
@@ -157,7 +156,6 @@ export interface LinkedSource {
 }
 
 export interface PageForProgram {
-  readonly subject: SubjectRef;
   readonly text: string;
 }
 

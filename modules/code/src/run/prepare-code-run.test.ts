@@ -147,9 +147,7 @@ async function setupTest() {
     ports: {
       readSkill: (_wired, _action, name) => {
         const text = skills.get(name);
-
-        const skill =
-          text === undefined ? null : { subject: null, files: new Map([['SKILL.md', text]]) };
+        const skill = text === undefined ? null : { files: new Map([['SKILL.md', text]]) };
 
         return Promise.resolve(skill);
       },

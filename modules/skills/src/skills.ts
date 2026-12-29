@@ -155,7 +155,7 @@ export function skills(options: SkillsOptions) {
 
         const whole = await readWholeSkill(tx, versions, listed);
 
-        return { subject: listed.item, files: whole.files };
+        return { files: whole.files };
       },
     ),
   };

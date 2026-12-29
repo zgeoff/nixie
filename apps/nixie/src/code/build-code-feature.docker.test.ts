@@ -251,7 +251,6 @@ test('it puts each skill under /skills, where the program reads it and can neith
   ctx.skills.set('screens:widgets', {
     threadID: 'conversation',
     skill: {
-      subject: null,
       files: new Map([
         ['SKILL.md', 'Draw beds.\n'],
         ['colours/green.txt', 'moss\n'],

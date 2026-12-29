@@ -13,15 +13,15 @@ interface Kept {
   readonly threadID: string | null;
 }
 
-// Keeps notes, pages and skills in sealed events, and lends their words to a program, as the
-// notebook, web fetches and skills would. A forget of one leaves what a program already read of it.
+// Keeps notes and pages in sealed events and skills in memory, and lends their words to a program, as
+// the notebook, web fetches and skills would. A forget of a note or a page leaves what a program
+// already read of it.
 export function createDesk() {
   const kit = defineFeature<object>()({
     name: 'desk',
     subjects: {
       note: { shortIDPrefix: 'dsn', forget: 'plain' },
       page: { shortIDPrefix: 'dsp', forget: 'plain' },
-      skill: { shortIDPrefix: 'dss', forget: 'plain' },
     },
     migrations: [],
   });
@@ -31,7 +31,7 @@ export function createDesk() {
   const write = kit.port(
     async (
       tx,
-      type: 'desk.note' | 'desk.page' | 'desk.skill',
+      type: 'desk.note' | 'desk.page',
       text: string,
       marks: Partial<Omit<Kept, 'eventID'>>,
     ) => {
@@ -74,7 +74,7 @@ export function createDesk() {
 
       return note === undefined || opened?.kind !== 'present'
         ? null
-        : { subject, text: wordsPayload.parse(opened.payload).text };
+        : { text: wordsPayload.parse(opened.payload).text };
     },
   );
 
@@ -88,17 +88,11 @@ export function createDesk() {
 
       const opened = await tx.readPayload(page.eventID);
 
-      return opened.kind === 'present'
-        ? {
-            subject: { type: 'desk.page', id },
-            text: wordsPayload.parse(opened.payload).text,
-          }
-        : null;
+      return opened.kind === 'present' ? { text: wordsPayload.parse(opened.payload).text } : null;
     },
   );
 
-  // Each skill's files by name, for the one thread that has it on its list. A skill with no record
-  // is one that a feature brings.
+  // Each skill's files by name, for the one thread that has it on its list.
   const skills = new Map<string, { threadID: string; skill: CodeSkill }>();
 
   const readSkill = kit.readPort(
