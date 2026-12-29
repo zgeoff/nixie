@@ -156,7 +156,11 @@ export interface CallsOptions {
     message: Message,
     threadID: string,
   ) => Promise<string | null>;
-  readonly renderInstructions: (wired: WiredRead) => Promise<string>;
+  readonly renderInstructions: (
+    wired: WiredRead,
+    actorID: string,
+    tools: readonly SpeechTool[],
+  ) => Promise<string>;
   readonly readOpening: WiredReadPort<
     [query: { readonly threadID: string; readonly actorID: string; readonly limit: number }],
     CallOpening

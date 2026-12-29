@@ -44,10 +44,11 @@ export function buildReadCopy(
         .with('no-copy', () => 'nixie has no copy of that request.')
         .with('damaged', () => "nixie can't open its record of that copy.")
         .exhaustive(),
-    impact: (_input, tx) =>
-      tx.action.actor.id === ownerActorID
-        ? READS_MODELS
-        : { ...READS_MODELS, changesData: true, undoable: true },
+    impact: (input, tx) => ({
+      ...READS_MODELS,
+      uses: [{ type: COPY_SUBJECT_TYPE, id: input.requestID }],
+      ...(tx.action.actor.id === ownerActorID ? {} : { changesData: true, undoable: true }),
+    }),
     describe: () => ({ sentence: 'Open the copy of a model request', fields: [] }),
     prepare: async (input, context): Promise<Prepared> => {
       if (context.action.actor.id === ownerActorID) {

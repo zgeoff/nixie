@@ -4,6 +4,12 @@ import { closeQuestion } from './close-question.ts';
 import { isReplacedBy } from './decisions/is-replaced-by.ts';
 import type { Asker } from './decisions/is-replaced-by.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
+import type { QuestionRow, WithdrawalSelection } from './types.ts';
+
+interface Withdrawal {
+  readonly asker: Asker | null;
+  readonly selection: WithdrawalSelection | undefined;
+}
 
 // Withdraws each open question whose action used the subject when it asked, as changed. Under an
 // asker, only that asker's questions go.
@@ -11,7 +17,7 @@ export async function withdrawUsing(
   ktx: KernelWriteTx,
   parts: KernelParts,
   subject: SubjectRef,
-  asker: Asker | null,
+  withdrawal: Withdrawal,
 ): Promise<number> {
   const rows = await ktx.db
     .selectFrom('kernel_questions')
@@ -23,6 +29,8 @@ export async function withdrawUsing(
     .execute();
 
   let withdrawn = 0;
+  const asker = withdrawal.asker;
+  const selection = withdrawal.selection;
 
   for (const row of rows) {
     const uses = row.uses === null ? [] : QUESTION_SCHEMAS.uses.parse(JSON.parse(row.uses));
@@ -43,15 +51,41 @@ export async function withdrawUsing(
       cause: action?.cause ?? [],
     };
 
-    if (isReplacedBy(candidate, subject, asker)) {
-      await closeQuestion(ktx, parts, row, {
-        kind: 'withdrawn',
-        by: { kind: 'changed', subject: { type: subject.type, id: subject.id } },
-      });
-
-      withdrawn += 1;
+    if (!isReplacedBy(candidate, subject, asker)) {
+      continue;
     }
+
+    if (selection !== undefined && !(await readMatches(ktx, parts, row, selection))) {
+      continue;
+    }
+
+    await closeQuestion(ktx, parts, row, {
+      kind: 'withdrawn',
+      by: { kind: 'changed', subject: { type: subject.type, id: subject.id } },
+    });
+
+    withdrawn += 1;
   }
 
   return withdrawn;
+}
+
+async function readMatches(
+  ktx: KernelWriteTx,
+  parts: KernelParts,
+  row: QuestionRow,
+  selection: WithdrawalSelection,
+): Promise<boolean> {
+  const actions = parts().actions;
+  const actionID = QUESTION_SCHEMAS.actionID.parse(row.action_id);
+
+  const action = await actions.readActionFacts(ktx, actionID);
+
+  if (action === null || !action.operation.startsWith(`${selection.feature}.`)) {
+    return false;
+  }
+
+  const stored = await actions.readInput(ktx, actionID);
+
+  return stored.kind === 'present' && selection.matches(action.operation, stored.input);
 }

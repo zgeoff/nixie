@@ -11,11 +11,14 @@ import { buildModelOperations } from './build-model-operations.ts';
 import { buildThreadOperations } from './build-thread-operations.ts';
 import { collectChatLine } from './collect-chat-line.ts';
 import { pickPostWords } from './pick-post-words.ts';
+import { readAgentThreads } from './read-agent-threads.ts';
 import { readAuthor } from './read-author.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readForgetTarget } from './read-forget-target.ts';
 import { readHistory } from './read-history.ts';
 import { readInboxMessageSeq } from './read-inbox-message-seq.ts';
+import { readInspectionMessage } from './read-inspection-message.ts';
+import { readLaterPeerMessages } from './read-later-peer-messages.ts';
 import { readParticipants } from './read-participants.ts';
 import { readParticipation } from './read-participation.ts';
 import { readReceipt } from './read-receipt.ts';
@@ -68,6 +71,11 @@ interface InboxMessageQuery {
 interface ThreadMessageQuery {
   readonly threadID: string;
   readonly messageID: string;
+}
+
+interface AgentDestination {
+  readonly threadID: string;
+  readonly agentID: string;
 }
 
 interface ScheduledOpening {
@@ -371,6 +379,22 @@ export function createOrdinaryThreads(deps: Dependencies) {
       (tx: ReadTx<ChatScope>, inboxID: string, mode?: 'current' | 'historical') =>
         readParticipation(tx, inboxID, mode),
     ),
+    readParticipants: kit.readPort(readParticipants),
+    resolveParticipant: kit.readPort(async (tx: ReadTx<ChatScope>, input: AgentDestination) => {
+      const participants = await readParticipants(tx, input.threadID);
+
+      const participant = participants.find((one) => one.agentID === input.agentID);
+
+      return participant !== undefined &&
+        (await options.resolveAgent(tx.wired, { agentID: input.agentID })) !== null
+        ? participant
+        : null;
+    }),
+    readLaterPeerMessages: kit.readPort(readLaterPeerMessages),
+    readAgentThreads: kit.readPort((tx, agentID: string) =>
+      readAgentThreads(tx, agentID, options.scrubText),
+    ),
+    readInspectionMessage: kit.readPort(readInspectionMessage),
     readMessage: kit.readPort(async (tx: ReadTx<ChatScope>, input: InboxMessageQuery) => {
       const participant = await readParticipation(tx, input.inboxID);
 

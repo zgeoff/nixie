@@ -10,6 +10,7 @@ import {
 } from '../schema/constants.ts';
 import type { AgentRefusal, CloneInput, RegisteredOutput } from '../schema/constants.ts';
 import { readAgent } from '../state/read-agent.ts';
+import type { StoredAgent } from '../state/read-agents.ts';
 import type { AgentsReadTx, AgentsScope } from '../state/types.ts';
 import { REGISTER_IMPACT } from './constants.ts';
 import { describeAgentFields } from './describe-agent-fields.ts';
@@ -42,6 +43,7 @@ export function buildClone(
     },
     describe: async (input, tx) => {
       const source = await readAgent(tx, parts, { kind: 'agent', agentID: input.agentID });
+      const body = await readCloneBody(tx, parts, source);
 
       const accounts = source?.body?.accounts;
 
@@ -60,13 +62,13 @@ export function buildClone(
 
         fields: describeAgentFields(
           {
-            ...toDraft(input, source?.body ?? null, parts),
+            ...toDraft(input, body, parts),
             accounts: accounts?.map((account) => pickAccountName(account, known)),
           },
           parts.options,
           inherited ?? [],
         ),
-        basis: JSON.stringify(source?.body ?? null),
+        basis: JSON.stringify(body),
         approveLabel: 'Clone',
       };
     },
@@ -107,11 +109,13 @@ async function readClone(
     return { kind: 'refused', refusal: { kind: 'retired' } };
   }
 
-  if (source.body === null) {
+  const body = await readCloneBody(tx, parts, source);
+
+  if (body === null) {
     return { kind: 'refused', refusal: { kind: 'unreadable' } };
   }
 
-  const draft = toDraft(request.input, source.body, parts);
+  const draft = toDraft(request.input, body, parts);
   const isOwner = parts.options.isOwner(request.action.actor);
 
   const plan = await readNewAgent(tx, parts, {
@@ -125,9 +129,9 @@ async function readClone(
     return plan;
   }
 
-  const accounts = source.body.accounts;
-  const skills = source.body.skills;
-  const places = source.body.places;
+  const accounts = body.accounts;
+  const skills = body.skills;
+  const places = body.places;
 
   return {
     kind: 'planned',
@@ -138,6 +142,20 @@ async function readClone(
       ...(places === undefined ? {} : { places }),
     },
   };
+}
+
+async function readCloneBody(
+  tx: AgentsReadTx,
+  parts: AgentsParts,
+  source: StoredAgent | null,
+): Promise<AgentBody | null> {
+  if (source?.read.kind !== 'active' || source.body === null) {
+    return null;
+  }
+
+  const texts = await parts.options.readCloneTexts?.(tx.wired, source.read);
+
+  return { ...source.body, ...texts };
 }
 
 function toDraft(input: CloneInput, source: AgentBody | null, parts: AgentsParts): AgentDraft {

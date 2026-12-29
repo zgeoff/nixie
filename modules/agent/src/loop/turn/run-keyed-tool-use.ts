@@ -29,6 +29,13 @@ export async function runKeyedToolUse(run: StepRun, keyed: KeyedUseInput): Promi
     return 'continue';
   }
 
+  if (ended.used?.outcome.kind === 'asked' && run.runtime.liveToolResults?.has(ref.name) === true) {
+    // Commit the awaited action so its answer wakes this step after a restart.
+    await run.ctx.write(() => Promise.resolve());
+
+    return 'recheck';
+  }
+
   return ended.used === null
     ? runSkippedToolUse(run, turnID, ref, 'interrupt')
     : writeKeyedEnd(run, { turnID, ref, used: ended.used });

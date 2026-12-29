@@ -1,7 +1,15 @@
 import type { OrdinaryMessage } from './types.ts';
 
 export function showHistoryMessage(message: OrdinaryMessage, scrubText: (text: string) => string) {
-  const { words, seq: _seq, recipientMembershipIDs, ...header } = message;
+  const {
+    words,
+    seq: _seq,
+    recipientMembershipIDs,
+    sourceInboxID: _sourceInboxID,
+    sourceActionID: _sourceActionID,
+    ...header
+  } = message;
+
   const text = words === null ? null : scrubText(words.text);
   const pasted = words?.pasted;
   let shownPasted = pasted;

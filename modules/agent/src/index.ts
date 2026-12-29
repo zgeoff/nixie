@@ -59,6 +59,15 @@ export type {
 } from './words/types.ts';
 
 export type { AgentReads } from './loop/service/create-agent-reads.ts';
+
+export type {
+  InspectedRequest,
+  MayInspectSources,
+  ReplyReference,
+  RequestInspector,
+  RequestOrigin,
+} from './loop/inspect/types.ts';
+
 export type { Answered, Ask, Asks, NoAnswer } from './loop/asks/types.ts';
 
 export type {
@@ -76,6 +85,7 @@ export { formatMessageTime } from './loop/time/format-message-time.ts';
 export type {
   InterruptInput,
   Interrupted,
+  LiveToolResults,
   LoopOperations,
   LoopOptions,
   LoopScope,

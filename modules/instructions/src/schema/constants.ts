@@ -6,8 +6,16 @@ const promptSchema = z
   .string()
   .describe('persona for who you are, or a prompt that instructions_list names, such as session.');
 
+export const agentIDSchema = z
+  .string()
+  .min(1)
+  .describe(
+    'The agent ID that agents_list returns, such as agt_7f2. Leave it out for your own persona or instructions.',
+  );
+
 export const readInputSchema = z.strictObject({
   prompt: promptSchema,
+  agentID: agentIDSchema.exactOptional(),
   version: z
     .int()
     .positive()
@@ -29,6 +37,7 @@ const changeSchema = z.strictObject({
 
 export const editInputSchema = z.strictObject({
   prompt: promptSchema,
+  agentID: agentIDSchema.exactOptional(),
   part: z
     .string()
     .exactOptional()
@@ -63,7 +72,7 @@ export const editInputSchema = z.strictObject({
     .literal(true)
     .exactOptional()
     .describe(
-      'true puts the built-in text back: that of the part, or of the whole prompt when you leave part out. Give it with no other text. The persona has none.',
+      'true restores the built-in words for a shared part, or the whole shared prompt when you leave part out. For agent text, true removes the text. Give reset with no body, changes or append.',
     ),
   reason: z
     .string()
@@ -120,12 +129,28 @@ const listedPromptSchema = z.strictObject({
   safety: safetySchema,
 });
 
-export const listOutputSchema = z.strictObject({ prompts: z.array(listedPromptSchema) });
+const selectableThreadSchema = z.strictObject({ threadID: z.string(), name: z.string() });
+
+const selectableAgentSchema = z.strictObject({
+  agentID: z.string(),
+  name: z.string(),
+  threads: z.array(selectableThreadSchema).readonly(),
+});
+
+const selectionSchema = z.strictObject({
+  defaultAgentID: z.string().nullable(),
+  agents: z.array(selectableAgentSchema).readonly(),
+});
+
+export const listOutputSchema = z.strictObject({
+  prompts: z.array(listedPromptSchema),
+  selection: selectionSchema.exactOptional(),
+});
 
 export type ListOutput = z.infer<typeof listOutputSchema>;
 
 const personaOutputSchema = z.strictObject({
-  prompt: z.literal('persona'),
+  prompt: z.enum(['persona', 'instructions']),
   version: versionNowSchema,
   text: field.ownerText(),
 });
@@ -158,13 +183,17 @@ export type ReadOutput = z.infer<typeof readOutputSchema>;
 const promptNamesSchema = z.array(z.string()).readonly();
 
 export const readRefusalSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('no-agent') }),
   z.strictObject({ kind: z.literal('no-prompt'), prompts: promptNamesSchema }),
   z.strictObject({ kind: z.literal('no-version'), current: versionNowSchema }),
 ]);
 
 export type ReadRefusal = z.infer<typeof readRefusalSchema>;
 
-export const versionsInputSchema = z.strictObject({ prompt: promptSchema });
+export const versionsInputSchema = z.strictObject({
+  prompt: promptSchema,
+  agentID: agentIDSchema.exactOptional(),
+});
 
 const versionSchema = z.strictObject({
   version: z.int(),

@@ -1,8 +1,8 @@
 # Request copies
 
-The user can inspect what nixie sent to a model for a particular answer. The conversation alone
-can't show which instructions, summaries and tool results the model received. A saved request can
-still contain a message the user has forgotten.
+The user can inspect a model request behind a reply or a turn that ended without one. The
+conversation alone can't show which instructions, summaries and tool results the request included. A
+saved request can still contain a message the user has forgotten.
 
 ```mermaid
 flowchart LR
@@ -28,6 +28,15 @@ A [turn](agent.md) can include several requests. Each copy describes one of them
 [question outside a turn](asks-and-reads.md) leaves no copy. A failure to save a copy, such as a
 full disk, leaves a gap in the record without stopping the request. The user can't tell from that
 gap whether the model saw the request.
+
+## Inspect a model request
+
+To inspect a request, the user needs permission to read the original turn and request body. If nixie
+can identify the request and read its saved copy, it shows the scrubbed body it prepared to send.
+Without a readable copy, nixie uses the original opening and the records available when the request
+started to reconstruct the input and mark any gaps. The user also needs permission to read the
+sources used in the reconstruction. If nixie cannot identify the request or lacks the original
+opening needed for reconstruction, it shows **Unavailable**.
 
 ## What happens when the user forgets a message
 

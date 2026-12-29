@@ -1,8 +1,15 @@
-import type { OutputOf } from '@heynixie/contract';
+import type { InputOf, OutputOf } from '@heynixie/contract';
 
 type ReadInstructions = OutputOf<'instructions.read'>;
 
 export type PromptRead = Extract<ReadInstructions, { readonly parts: unknown }>;
+
+export type PreviewDraft = Extract<
+  NonNullable<InputOf<'instructions.render'>['draft']>,
+  { readonly prompt: string }
+>;
+
+export type OnPromptPreview = (draft: PreviewDraft, action: 'show' | 'clear') => void;
 
 // One text of a prompt as the page shows it: a part, the layout, or the persona.
 export interface ShownText {

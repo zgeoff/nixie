@@ -1,0 +1,100 @@
+import type { InputOf, OutputOf } from '@heynixie/contract';
+import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { formatPartName } from './format-part-name.ts';
+import { textBox } from './text-box.ts';
+
+type Part = OutputOf<'instructions.render'>['parts'][number];
+
+const sourceNames: Readonly<Record<Part['source'], string>> = {
+  'built-in': 'Built in',
+  saved: 'Saved edit',
+  draft: 'Unsaved edit',
+  profile: 'Agent profile',
+  generated: 'Current settings',
+  distribution: 'Feature guidance',
+};
+
+const scopeNames: Readonly<Record<Part['affects'], string>> = {
+  'every-agent': 'Every agent',
+  'this-agent': 'This agent',
+  'this-thread': 'This thread',
+};
+
+interface PromptPreviewProps {
+  readonly input: InputOf<'instructions.render'>;
+  readonly onClearDraft: () => void;
+}
+
+export function PromptPreview(props: PromptPreviewProps): ReactNode {
+  const nixie = useNixieClient();
+  const input = props.input;
+
+  const rendered = useQuery({
+    ...buildOperationQuery(nixie, 'instructions.render', input),
+    gcTime: 0,
+    retry: false,
+  });
+
+  const preview = rendered.isFetching ? undefined : rendered.data;
+
+  return (
+    <section aria-label="Prompt preview" className={pageStyles.stack}>
+      <h2 className={pageStyles.heading}>Prompt preview</h2>
+      {input.draft === undefined ? null : (
+        <div className={pageStyles.actions}>
+          <span>Previewing unsaved text</span>
+          <button className={pageStyles.button} onClick={props.onClearDraft} type="button">
+            Show saved prompt
+          </button>
+        </div>
+      )}
+      {rendered.isFetching ? <p role="status">Rendering the prompt…</p> : null}
+      {rendered.isError ? <p role="alert">{describeRequestError(rendered.error)}</p> : null}
+      {preview === undefined || rendered.isError ? null : (
+        <>
+          {preview.warnings.map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
+          <pre aria-label="Full system prompt" className={textBox}>
+            {preview.system}
+          </pre>
+          <details>
+            <summary>Prompt sources</summary>
+            <ol className={pageStyles.list}>
+              {preview.parts.map((part, position) => (
+                <li className={pageStyles.row} key={`${part.id}:${position}`}>
+                  <span>{formatPartName(part.id.slice(part.id.indexOf('.') + 1))}</span>
+                  <span className={pageStyles.muted}>
+                    {sourceNames[part.source]} · {scopeNames[part.affects]}
+                    {part.editable ? '' : ' · Read only'}
+                  </span>
+                  {part.leftOut === null ? (
+                    <pre className={textBox}>{part.text}</pre>
+                  ) : (
+                    <span>{part.leftOut}</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </details>
+          <details>
+            <summary>Available tools ({preview.tools.length})</summary>
+            <ul className={pageStyles.list}>
+              {preview.tools.map((tool) => (
+                <li className={pageStyles.row} key={tool.name}>
+                  <code>{tool.name}</code>
+                  <span>{tool.description}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}

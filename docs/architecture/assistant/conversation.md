@@ -19,7 +19,7 @@ flowchart LR
 A [thread](threads.md) holds the work between visits. A turn lasts from the input the assistant
 takes up to the point where it finishes or stops. The [agent](agent.md) can ask the model several
 times in one turn. The user can inspect individual requests through
-[request copies](request-copies.md).
+[model request inspection](request-copies.md#inspect-a-model-request).
 
 ## Who said what
 
@@ -56,9 +56,10 @@ nixie [forgets only the selected item](../../decisions/0072-forget-is-narrow.md)
 
 ## When the history grows
 
-The transcript starts with the instructions, tools and context that apply when it opens. Those can
-change while a turn is under way. The agent keeps the prompt and tool definitions it began the turn
-with, so an edit between a call and its answer cannot give the call a different meaning.
+The transcript starts with the instructions, tools and context that apply when it opens. For
+ordinary threads, nixie assembles shared guidance, the agent's instructions and facts about the
+thread the same way for prompt previews and turns. Saved edits take effect on the next turn. An open
+turn keeps its prompt and tool definitions as long as access still permits their use.
 
 As the transcript fills, the agent can ask the model for a summary. It leaves out the messages that
 woke the current turn so the assistant still has the original request to answer. A blank or

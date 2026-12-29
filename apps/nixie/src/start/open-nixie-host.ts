@@ -321,7 +321,22 @@ async function startNixie(
     }
 
     // A feature can send to the conversation from here on, before you first write in it.
-    await nixie.built.assistant.openConversation(host);
+    const installed = host.effects();
+
+    const conversationOperations = capabilities
+      .for('conversation')
+      .filter(
+        (name): name is Extract<typeof name, keyof NixieOperations | `what ${string} brings`> =>
+          name.startsWith('what ') || installed.has(name),
+      );
+
+    await nixie.built.assistant.openConversation(host, (actor, ceiling, cause) =>
+      host.capability(
+        actor,
+        conversationOperations.filter((operation) => ceiling?.includes(operation) ?? true),
+        { cause },
+      ),
+    );
 
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,

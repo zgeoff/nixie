@@ -11,6 +11,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
+import { InspectReplyButton } from './inspector/inspect-reply-button.tsx';
 import { isModelMessage } from './is-model-message.ts';
 import { MessageForgetControl } from './message-forget-control.tsx';
 import { MessageSource } from './message-source.tsx';
@@ -113,6 +114,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
           return (
             <>
               {isCaption ? null : words}
+              {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
               <MessageForgetControl
                 isOrdinary={props.isOrdinary}
                 messageID={present.messageID}

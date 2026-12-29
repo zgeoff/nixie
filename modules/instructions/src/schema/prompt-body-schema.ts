@@ -6,6 +6,8 @@ const reasonSchema = z.string().nullable();
 const personaBodySchema = z.object({
   kind: z.literal('persona'),
   text: z.string(),
+  agentID: z.string().exactOptional(),
+  field: z.literal('instructions').exactOptional(),
   reason: reasonSchema,
 });
 

@@ -239,6 +239,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
         enterWrite(tx, request.actorID, request.atMs),
         request.subject,
         null,
+        request.selection,
       ),
     writeHold: async (tx, request) => {
       tx.queueCommitHook(parts().sends.wake);

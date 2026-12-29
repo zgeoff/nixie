@@ -58,7 +58,19 @@ export async function runRenewal(run: StepRun, asked: RenewalReason): Promise<Mo
     await run.runtime.guests.giveUp(tx.wired, oldKey);
 
     await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.renewed, {
-      clear: { reason, afterMessageID: anchor, zone: run.runtime.timeZone },
+      clear: {
+        reason,
+        afterMessageID: anchor,
+        zone: run.runtime.timeZone,
+        sourceRefs: sources,
+        fileIDs: kept.flatMap((message) => {
+          const selection = files.get(message.messageID);
+
+          return [...(selection?.files ?? []), ...(selection?.pictures ?? [])].map(
+            (file) => file.fileID,
+          );
+        }),
+      },
       payload: {
         messages: items,
         ...(news.length === 0 ? {} : { news }),

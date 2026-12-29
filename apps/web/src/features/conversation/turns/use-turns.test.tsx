@@ -698,7 +698,7 @@ test('it keeps the words of a cut reply on the page, marked as unfinished', asyn
   expect(page.rendered.getByText('You interrupted this turn.')).toBeVisible();
 });
 
-test('it shows what the model was sent only with the switch on, and keeps the switch on this device', async () => {
+test('it shows transcript records only with the switch on, and keeps the switch on this device', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('agent.transcript', [
@@ -711,7 +711,7 @@ test('it shows what the model was sent only with the switch on, and keeps the sw
 
   const page = renderConversation(ctx.stub);
 
-  const choice = await page.rendered.findByLabelText('Show what the model was sent');
+  const choice = await page.rendered.findByLabelText('Show transcript records');
 
   expect(page.rendered.queryByText('Model record: tool use input')).toBeNull();
 
@@ -727,7 +727,7 @@ test('it shows the records that a turn wrote while the switch was off once you t
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);
 
-  const choice = await page.rendered.findByLabelText('Show what the model was sent');
+  const choice = await page.rendered.findByLabelText('Show transcript records');
 
   await waitFor(() => {
     expect(ctx.stub.calls.filter((call) => call.operation === 'agent.transcript')).toHaveLength(1);

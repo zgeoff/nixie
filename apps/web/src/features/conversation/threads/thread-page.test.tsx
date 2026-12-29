@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { agentsModule, modelsModule } from '../../../modules/index.ts';
@@ -10,6 +10,7 @@ import { buildMockQuestion } from '../../../system/test-utils/build-mock-questio
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
+import type { ReadInspectedInput } from '../../../system/timeline/inspection/types.ts';
 import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
 import { ThreadDraftsProvider } from './thread-drafts-provider.tsx';
@@ -55,6 +56,7 @@ function setupTest() {
   });
 
   const streams = buildLiveStreams();
+  const readInspection = mock<ReadInspectedInput>(() => Promise.resolve(null));
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
@@ -68,13 +70,201 @@ function setupTest() {
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [threadsModule, agentsModule, modelsModule],
+      modules: [
+        threadsModule,
+        agentsModule,
+        {
+          ...modelsModule,
+          readModelInspection: (_nixie, selection, signal) => readInspection(selection, signal),
+        },
+      ],
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
     },
   );
 
-  return { stub, streams, rendered, user: userEvent.setup() };
+  return { stub, streams, rendered, readInspection, user: userEvent.setup() };
 }
+
+test('it opens the latest reply by its public ID and lets you see an earlier request', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+      ],
+    },
+    messages: [
+      {
+        author: { kind: 'agent', agentID: 'agent-cedar' },
+        messageID: 'peer-post',
+        sourceMessageID: null,
+        turnID: null,
+        atMs: 1,
+        originThreadID: null,
+        scheduleID: null,
+        replyTo: null,
+        recipientMembershipIDs: [],
+        text: 'The barrel is already here.',
+      },
+      {
+        author: { kind: 'agent', agentID: 'agent-larch' },
+        messageID: 'public-reply',
+        sourceMessageID: 'private-runner-reply',
+        turnID: 'orchard-turn',
+        atMs: 2,
+        originThreadID: 'weather',
+        scheduleID: null,
+        replyTo: null,
+        recipientMembershipIDs: [],
+        text: 'Leave room for the rain barrel.',
+      },
+    ],
+    next: null,
+  });
+
+  const requests = [
+    {
+      turnID: 'orchard-turn',
+      requestID: 'summary-request',
+      startedAtMs: 0,
+      purpose: 'compaction',
+      outcome: 'answered',
+      provider: 'Local',
+      model: 'Garden model',
+      replyID: null,
+    },
+    {
+      turnID: 'orchard-turn',
+      requestID: 'answer-request',
+      startedAtMs: 1,
+      purpose: 'turn',
+      outcome: 'answered',
+      provider: 'Local',
+      model: 'Garden model',
+      replyID: 'private-runner-reply',
+    },
+  ] as const;
+
+  ctx.readInspection.mockResolvedValueOnce({
+    turnID: 'orchard-turn',
+    requestID: 'answer-request',
+    source: 'reconstructed',
+    agent: 'Larch',
+    requests,
+    body: '{"system":"Use metric units.","messages":["How wide is the planter?"]}',
+    gaps: ['Provider formatting unavailable'],
+    laterPeerMessages: { threadID: 'weather', messageIDs: ['peer-post'] },
+  });
+
+  ctx.readInspection.mockResolvedValueOnce({
+    turnID: 'orchard-turn',
+    requestID: 'summary-request',
+    source: 'reconstructed',
+    agent: 'Larch',
+    requests,
+    body: '{"system":"Summarize the earlier messages."}',
+    gaps: [],
+    laterPeerMessages: { threadID: 'orchard', messageIDs: ['peer-post', 'missing-post'] },
+  });
+
+  await ctx.rendered.findByText('Leave room for the rain barrel.');
+
+  expect(ctx.rendered.getAllByText('Show what the model was sent')).toHaveLength(1);
+  expect(ctx.rendered.getByRole('checkbox', { name: 'Show transcript records' })).toBeVisible();
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Show what the model was sent' }));
+
+  const pane = within(ctx.rendered.getByRole('complementary', { name: 'What the model was sent' }));
+
+  const replyBody = await pane.findByLabelText('Full model request');
+
+  const latestBody = replyBody.textContent;
+  const originLinks = pane.queryAllByRole('link', { name: 'The barrel is already here.' });
+
+  await ctx.user.selectOptions(pane.getByRole('combobox', { name: 'Request' }), 'summary-request');
+
+  const earlierBody = await pane.findByLabelText('Full model request');
+
+  expect({
+    chat: ctx.rendered.getByText('Leave room for the rain barrel.').textContent,
+    agent: pane.getByRole('heading', { name: 'Larch · Local Garden model' }).textContent,
+    latestBody,
+    originLinks,
+    earlierBody: earlierBody.textContent,
+    peerLink: pane.getByRole('link', { name: 'The barrel is already here.' }).getAttribute('href'),
+    reads: ctx.readInspection.mock.calls.map(([selection]) => selection),
+  }).toStrictEqual({
+    chat: 'Leave room for the rain barrel.',
+    agent: 'Larch · Local Garden model',
+    latestBody: '{"system":"Use metric units.","messages":["How wide is the planter?"]}',
+    originLinks: [],
+    earlierBody: '{"system":"Summarize the earlier messages."}',
+    peerLink: '#message-peer-post',
+    reads: [
+      { kind: 'reply', messageID: 'public-reply' },
+      { kind: 'request', turnID: 'orchard-turn', requestID: 'summary-request' },
+    ],
+  });
+});
+
+test('it lets you inspect a silent turn while keeping it out of chat', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({ turnID: 'silent-turn', replyID: null, lastRequestID: 'silent-request' }),
+  ]);
+
+  ctx.readInspection.mockResolvedValueOnce({
+    turnID: 'silent-turn',
+    requestID: 'silent-request',
+    source: 'reconstructed',
+    agent: 'Larch',
+    requests: [
+      {
+        turnID: 'silent-turn',
+        requestID: 'silent-request',
+        purpose: 'turn',
+        outcome: 'answered',
+        provider: 'Local',
+        model: 'Garden model',
+        replyID: null,
+      },
+    ],
+    body: '{"system":"You can end silently."}',
+    gaps: [],
+  });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Show what the model was sent' }));
+
+  const pane = within(ctx.rendered.getByRole('complementary', { name: 'What the model was sent' }));
+
+  const turns = await pane.findByRole('combobox', { name: 'Turn without a final reply' });
+
+  await ctx.user.selectOptions(turns, 'silent-turn');
+
+  const body = await pane.findByLabelText('Full model request');
+
+  expect({
+    body: body.textContent,
+    outcome: pane.getByText('This turn ended silently.').textContent,
+    chat: ctx.rendered.queryByText('This turn ended with no reply.'),
+  }).toStrictEqual({
+    body: '{"system":"You can end silently."}',
+    outcome: 'This turn ended silently.',
+    chat: null,
+  });
+});
 
 test('it interrupts the shown inbox and lets you keep talking while its approval waits', async () => {
   const ctx = setupTest();

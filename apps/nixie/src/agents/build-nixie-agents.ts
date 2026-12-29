@@ -42,6 +42,7 @@ interface NixieAgentsNeeds extends Pick<
   readonly readLimitsNaming: WiredReadPort<[actor: Pick<Actor, 'id' | 'label'>], readonly string[]>;
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
   readonly onRetire: WiredPort<[agentID: string], void>;
+  readonly readCloneTexts: NonNullable<AgentsOptions['readCloneTexts']>;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -87,6 +88,7 @@ export function buildNixieAgents(
     ...(needs.readRetirementWork === undefined
       ? {}
       : { readRetirementWork: needs.readRetirementWork }),
+    readCloneTexts: needs.readCloneTexts,
 
     // In nixie a new agent always needs your yes, a rule of yours included.
     creationApproval: { questionLimitMs: needs.lapseDays * DAY_MS },

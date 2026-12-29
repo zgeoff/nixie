@@ -24,6 +24,77 @@ import { buildMockMessage } from './test-utils/build-mock-message.ts';
 import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-record.ts';
 import { renderConversation } from './test-utils/render-conversation.tsx';
 
+test('it opens the latest model reply beside the conversation', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read': [
+      {
+        messageID: 'reply-one',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text: 'Start with the orange pots.',
+      },
+    ],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      modules: [
+        {
+          ...conversationModule,
+          readModelInspection: (_nixie, selection) => {
+            const input =
+              selection.kind === 'reply' && selection.messageID === 'reply-one'
+                ? {
+                    source: 'reconstructed' as const,
+                    requestID: 'request-one',
+                    turnID: 'turn-one',
+                    agent: 'Gardener',
+                    requests: [
+                      {
+                        requestID: 'request-one',
+                        turnID: 'turn-one',
+                        replyID: 'reply-one',
+                        provider: 'Local',
+                        model: 'Garden model',
+                        purpose: 'turn' as const,
+                        outcome: 'answered' as const,
+                      },
+                    ],
+                    body: 'An invented request body.',
+                    gaps: [],
+                  }
+                : null;
+
+            return Promise.resolve(input);
+          },
+        },
+      ],
+      nixie: stub.nixie,
+    },
+  );
+
+  await rendered.findByText('Start with the orange pots.');
+  await user.click(rendered.getByRole('button', { name: 'Show what the model was sent' }));
+
+  const pane = rendered.getByRole('complementary', { name: 'What the model was sent' });
+
+  const body = await within(pane).findByText('An invented request body.');
+
+  expect(body).toBeVisible();
+});
+
 test('it shows a message that nixie gave up on, but may have sent, as maybe sent with no retry', async () => {
   const user = userEvent.setup();
 

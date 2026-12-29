@@ -35,6 +35,8 @@ const messageMetadata = z.object({
   recipientMembershipIDs: z.array(z.string()),
   turnID: z.string().nullable(),
   sourceMessageID: z.string().nullable(),
+  sourceInboxID: z.string().nullable().default(null),
+  sourceActionID: z.string().nullable().default(null),
 });
 
 const receiptSchema = z.object({
@@ -82,7 +84,7 @@ const threadSchema = z.object({
 
 const summarySchema = threadSchema.extend({ subject: z.string() });
 
-const historyMessage = messageMetadata.extend({
+const historyMessage = messageMetadata.omit({ sourceInboxID: true, sourceActionID: true }).extend({
   messageID: z.string(),
   atMs: z.number(),
   state: z.literal('fresh-start').exactOptional(),

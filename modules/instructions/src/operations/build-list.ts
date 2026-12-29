@@ -1,7 +1,7 @@
 import type { Operation } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
-import { PERSONA_NAME } from '../constants.ts';
+import { isAgentPrompt } from '../prompt/is-agent-prompt.ts';
 import { listPromptNames } from '../prompt/list-prompt-names.ts';
 import { listOutputSchema } from '../schema/constants.ts';
 import type { ListOutput } from '../schema/constants.ts';
@@ -28,14 +28,22 @@ export function buildList(
     output: listOutputSchema,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the prompts', fields: [] }),
-    apply: () => {
+    apply: async (tx) => {
       const here = listPromptNames(parts.registry);
 
       const held = new Map(parts.listHeld().map((entry) => [pickPromptName(entry.body), entry]));
 
+      const selection = await parts.threads?.listSelections(tx.wired, tx.action);
+
       return done({
+        ...(selection === undefined ? {} : { selection }),
         prompts: listReadableNames(parts)
-          .filter((prompt) => prompt !== PERSONA_NAME)
+          .filter((prompt) => !isAgentPrompt(prompt))
+          .filter((prompt) =>
+            parts.threads === undefined
+              ? prompt !== 'shared' || held.has(prompt)
+              : (prompt !== 'session' && prompt !== 'task') || held.has(prompt),
+          )
           .flatMap((prompt) => {
             const found = held.get(prompt);
 

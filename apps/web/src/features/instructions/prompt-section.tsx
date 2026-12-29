@@ -13,10 +13,11 @@ import { PromptHistory } from './prompt-history.tsx';
 import { ResetControl } from './reset-control.tsx';
 import { SavedNote } from './saved-note.tsx';
 import { TextSection } from './text-section.tsx';
-import type { PromptRead, TextDraft } from './types.ts';
+import type { OnPromptPreview, PromptRead, TextDraft } from './types.ts';
 
 export interface PromptSectionProps {
   readonly prompt: string;
+  readonly onPreview?: OnPromptPreview | undefined;
 
   // false for a prompt you changed that this nixie no longer has
   readonly isHere: boolean;
@@ -81,6 +82,7 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
                   updateDraft(text.part ?? '', draft);
                 }}
                 onSaved={setSaved}
+                onPreview={props.onPreview}
                 prompt={props.prompt}
                 text={text}
                 version={shown.version}

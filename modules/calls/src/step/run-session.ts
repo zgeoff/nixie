@@ -16,6 +16,7 @@ import { createMailbox } from './create-mailbox.ts';
 import { createSoundGate } from './create-sound-gate.ts';
 import { isRuledOut } from './is-ruled-out.ts';
 import { readLineWords } from './read-line-words.ts';
+import type { Line } from './read-line-words.ts';
 import { runToolRequests } from './run-tool-requests.ts';
 import type { CallStep, Given } from './types.ts';
 import { writeToolUse } from './write-tool-use.ts';
@@ -254,13 +255,13 @@ export async function runSession(
     }
 
     const lines = await step.commit(async (tx) => {
-      const words: string[] = [];
+      const words: Line[] = [];
 
       for (const message of messages) {
         const line = await readLineWords(parts, tx.wired, message, threadID);
 
         if (line !== null) {
-          words.push(line.text);
+          words.push(line);
         }
       }
 
@@ -269,8 +270,8 @@ export async function runSession(
       return words;
     });
 
-    for (const words of lines) {
-      session.speech.say(`Background information only: ${JSON.stringify(words)}`, 'background');
+    for (const line of lines) {
+      session.speech.say(`Message during this call: ${JSON.stringify(line)}`, 'background');
     }
 
     return null;

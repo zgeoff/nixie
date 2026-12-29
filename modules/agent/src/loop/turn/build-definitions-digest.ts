@@ -15,7 +15,9 @@ export function buildDefinitionsDigest(
     sortKeys(tool.inputSchema),
   ]);
 
-  return tx.fingerprint(JSON.stringify([definitions.system, tools]));
+  const sources = definitions.versions === undefined ? [] : [definitions.versions];
+
+  return tx.fingerprint(JSON.stringify([definitions.system, tools, ...sources]));
 }
 
 function sortKeys(value: JsonValue): JsonValue {

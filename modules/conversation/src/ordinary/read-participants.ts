@@ -2,8 +2,12 @@ import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
 import type { Participant } from './types.ts';
 
-export function readParticipants(tx: ReadTx<ChatScope>, threadID: string): Promise<Participant[]> {
-  return tx.db
+export function readParticipants(
+  tx: ReadTx<ChatScope>,
+  threadID: string,
+  mode: 'current' | 'historical' = 'current',
+): Promise<Participant[]> {
+  const members = tx.db
     .selectFrom('conversation_participants')
     .select([
       'membership_id as membershipID',
@@ -13,7 +17,7 @@ export function readParticipants(tx: ReadTx<ChatScope>, threadID: string): Promi
       'model',
     ])
     .where('thread_id', '=', threadID)
-    .where('left_seq', 'is', null)
-    .orderBy('membership_id')
-    .execute();
+    .orderBy('membership_id');
+
+  return (mode === 'current' ? members.where('left_seq', 'is', null) : members).execute();
 }

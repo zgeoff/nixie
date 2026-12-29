@@ -72,7 +72,8 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
       answerQuestion({ context, parts }, answerer, answer, { kind: 'now', checkAgain }),
     runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
     withdraw: (ktx, by) => withdrawQuestions(ktx, parts, by),
-    withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
+    withdrawUsing: (ktx, subject, asker, selection) =>
+      withdrawUsing(ktx, parts, subject, { asker, selection }),
     withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
     markSeen: (ktx, questionID) => writeSeen(ktx, questionID),
     readLater: (ktx, actionID) => readLater(ktx, context, actionID),

@@ -63,16 +63,24 @@ async function tryOpenSpeech(
   call: CallRow,
   options: OpenOptions,
 ): Promise<SpeechOpened | null> {
-  const read = await step.commit(async (tx) => ({
-    key: await readKey(tx),
-    instructions: await parts.options.renderInstructions(tx.wired),
-    opening: await parts.options.readOpening(tx.wired, {
-      threadID: call.thread_id,
-      actorID: step.capability.actor.id,
-      limit: CONTEXT_LINES,
-    }),
-    tools: await options.tools.readTools({ wired: tx.wired, canLoad: true, carried: [] }),
-  }));
+  const read = await step.commit(async (tx) => {
+    const tools = await options.tools.readTools({ wired: tx.wired, canLoad: true, carried: [] });
+
+    return {
+      key: await readKey(tx),
+      instructions: await parts.options.renderInstructions(
+        tx.wired,
+        step.capability.actor.id,
+        tools.loaded,
+      ),
+      opening: await parts.options.readOpening(tx.wired, {
+        threadID: call.thread_id,
+        actorID: step.capability.actor.id,
+        limit: CONTEXT_LINES,
+      }),
+      tools: tools.loaded,
+    };
+  });
 
   if (read.key === null) {
     return { kind: 'no-key' };
@@ -93,7 +101,7 @@ async function tryOpenSpeech(
         model: call.model,
         instructions,
         voice: call.voice,
-        tools: read.tools.loaded,
+        tools: read.tools,
         signal: options.signal,
       },
       {

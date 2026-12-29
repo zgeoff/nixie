@@ -30,7 +30,7 @@ export function pickContext(
   ];
 
   return {
-    text: sections.length === 0 ? null : `Background information only. ${sections.join('\n\n')}`,
+    text: sections.length === 0 ? null : sections.join('\n\n'),
     lines: picked.map((one) => one.line),
   };
 }

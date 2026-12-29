@@ -1,0 +1,48 @@
+import { COPY_SUBJECT_TYPE, READ_COPY_OPERATION } from './constants.ts';
+import type {
+  AuthorizedRequest,
+  InspectionTx,
+  ModelInspection,
+  RequestSelection,
+} from './types.ts';
+
+export async function readInspectionPermission(
+  tx: InspectionTx,
+  inspection: ModelInspection,
+  selected: RequestSelection,
+  kind: 'inspection' | 'download' = 'inspection',
+): Promise<AuthorizedRequest | null> {
+  if (
+    !tx.action.mayUse(READ_COPY_OPERATION, [{ type: COPY_SUBJECT_TYPE, id: selected.requestID }])
+  ) {
+    return null;
+  }
+
+  const report = await inspection.requests.readReport(
+    tx.wired,
+    selected.requestID,
+    selected.turnID,
+  );
+
+  if (
+    report === null ||
+    (selected.inboxID !== undefined && report.origin.inboxID !== selected.inboxID)
+  ) {
+    return null;
+  }
+
+  if (!(await inspection.mayReadRequest(tx.wired, tx.action, report.origin))) {
+    return null;
+  }
+
+  const replyID =
+    report.requests.find((request) => request.requestID === report.origin.requestID)?.replyID ??
+    null;
+
+  const agent = await inspection.readTurnAgent(tx.wired, tx.action, report.origin, {
+    kind,
+    replyID,
+  });
+
+  return agent === null ? null : { ...report, agent: agent.name };
+}

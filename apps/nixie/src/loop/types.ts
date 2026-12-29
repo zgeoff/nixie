@@ -1,7 +1,18 @@
 import type { AgentOptions, AgentSurface, ContextSource, PricedRequest } from '@heynixie/agent';
 import type { CodingOptions } from '@heynixie/coding';
+import type { createConversation } from '@heynixie/conversation';
 import type { FilesService } from '@heynixie/files';
-import type { Feature, KernelPorts, Log, ShortIDs, WiredRead, WiredTx } from '@heynixie/kernel';
+import type {
+  Actor,
+  Feature,
+  KernelPorts,
+  Log,
+  ShortIDs,
+  SubjectRef,
+  UntypedCapability,
+  WiredRead,
+  WiredTx,
+} from '@heynixie/kernel';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
 import type { createRules } from '@heynixie/rules';
@@ -11,6 +22,19 @@ import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
+
+type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
+
+export type OrdinaryPromptPorts = Pick<
+  Ordinary,
+  'readParticipants' | 'readParticipation' | 'resolveParticipant' | 'readAgentThreads'
+>;
+
+export type MakePreviewCapability = (
+  actor: Actor,
+  ceiling: readonly string[] | undefined,
+  cause: readonly SubjectRef[],
+) => UntypedCapability;
 
 // What the capabilities table gives each caller, read at each use, because the table is made over the
 // features.
@@ -32,6 +56,7 @@ export interface NixieAssistantNeeds {
   readonly ruling: Pick<
     ReturnType<typeof createRules>,
     | 'readLimitsNaming'
+    | 'policy'
     | 'collectWiderPlaces'
     | 'offerGrant'
     | 'parseGrantPlaces'

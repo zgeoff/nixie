@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { FailureKind, Stop, TurnOutcome } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { ToolUseOutcome } from '../types.ts';
+import { FILE_SELECTION_SCHEMA } from './file-selection-schema.ts';
 import { KEPT_FILES_SCHEMA } from './kept-files-schema.ts';
 import type {
   ClearReason,
@@ -96,6 +97,7 @@ const queuedWake = z.object({ key: z.string() });
 const cursor = z.object({ messageID: z.string() });
 
 const context = z.object({
+  sourceRefs: z.array(subjectRef).exactOptional(),
   turnID: z.string(),
   shownItems,
   zone,
@@ -103,6 +105,7 @@ const context = z.object({
 });
 
 const opened = z.object({
+  sourceRefs: z.array(subjectRef).exactOptional(),
   reason: z.enum(OPENING_REASONS),
   digest: z.string(),
   model: z.string(),
@@ -119,6 +122,16 @@ const choice = z.object({
   upstream: z.string().exactOptional(),
 });
 
+const selection = z.object({
+  openingID: z.string(),
+  seenSeq: z.number(),
+  recentFromSeq: z.number().nullable(),
+  pictures: z.array(z.string()),
+  liveResults: z.array(z.string()).exactOptional(),
+  files: FILE_SELECTION_SCHEMA.nullable().exactOptional(),
+  version: z.string(),
+});
+
 const requestStarted = z.object({
   turnID: z.string(),
   requestID: z.string(),
@@ -127,6 +140,7 @@ const requestStarted = z.object({
   isFull: z.literal(true).exactOptional(),
   contextWindow: z.number(),
   choice,
+  selection: selection.exactOptional(),
 });
 
 const toolUseRef = z.object({ id: z.string(), name: z.string() });
@@ -189,6 +203,8 @@ const compacted = z
 const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
 
 const renewed = z.object({
+  sourceRefs: z.array(subjectRef).exactOptional(),
+  fileIDs: z.array(z.string()).exactOptional(),
   reason: z.enum(RENEWAL_REASONS),
   afterMessageID: z.string().nullable(),
   zone,

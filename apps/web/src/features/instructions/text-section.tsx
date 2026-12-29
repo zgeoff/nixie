@@ -5,10 +5,12 @@ import { ResetControl } from './reset-control.tsx';
 import { textBox } from './text-box.ts';
 import { TextDifference } from './text-difference.tsx';
 import { TextEditor } from './text-editor.tsx';
-import type { ShownText, TextDraft } from './types.ts';
+import type { OnPromptPreview, ShownText, TextDraft } from './types.ts';
 
 export interface TextSectionProps {
   readonly prompt: string;
+  readonly agentID?: string | undefined;
+  readonly onPreview?: OnPromptPreview | undefined;
 
   // What names the text among every other one of the page, such as safety in Tasks.
   readonly name: string;
@@ -75,11 +77,12 @@ export function TextSection(props: TextSectionProps): ReactNode {
               Edit
             </button>
           )}
-          {!props.canReset || text.part === null || text.yours === null ? null : (
+          {!props.canReset || text.yours === null ? null : (
             <ResetControl
+              agentID={props.agentID}
               label={props.name}
               onDone={props.onSaved}
-              part={text.part}
+              part={text.part ?? undefined}
               prompt={props.prompt}
               version={props.version}
             />
@@ -87,6 +90,8 @@ export function TextSection(props: TextSectionProps): ReactNode {
         </div>
       ) : (
         <TextEditor
+          agentID={props.agentID}
+          onPreview={props.onPreview}
           draft={props.draft}
           label={props.name}
           onChange={props.onDraft}

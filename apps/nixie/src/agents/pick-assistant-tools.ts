@@ -36,13 +36,25 @@ export function pickAssistantTools(facts: AssistantToolFacts): readonly Permitte
 
   const covered = new Set([...kept.values()].flat());
 
+  const copyRead = 'models.read-copy';
+
   // A name with no dot stands for all that one feature brings, whose tools are listed one by one.
   const own = facts.column
-    .filter((name) => name.includes('.') && !facts.triggers.includes(name) && !covered.has(name))
+    .filter(
+      (name) =>
+        name.includes('.') &&
+        !facts.triggers.includes(name) &&
+        !covered.has(name) &&
+        name !== copyRead,
+    )
     .map((operation) => ({
       operation,
       toolName: pickToolName(operation, facts.operations),
-      covers: kept.get(operation) ?? [],
+      covers:
+        operation === 'models.inspect-reply-reference' ||
+        operation === 'models.inspect-request-reference'
+          ? [copyRead]
+          : (kept.get(operation) ?? []),
     }));
 
   const brought = facts.features

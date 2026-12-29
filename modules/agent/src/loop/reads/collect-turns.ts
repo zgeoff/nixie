@@ -21,6 +21,7 @@ export function collectTurns(
     const ofTurn = records.filter((record) => 'turnID' in record && record.turnID === turnID);
     const started = ofTurn.find((record) => record.kind === 'input');
     const lastSeq = ofTurn.at(-1)?.seq ?? 0;
+    const lastRequest = ofTurn.findLast((record) => record.kind === 'request-started');
 
     if (started === undefined) {
       return [];
@@ -31,6 +32,7 @@ export function collectTurns(
         turnID,
         startedAtMs: started.atMs,
         ...pickEnd(ofTurn),
+        ...(lastRequest === undefined ? {} : { lastRequestID: lastRequest.requestID }),
         tools: calls
           .filter((call) => call.input.turnID === turnID)
           .map((call) => ({

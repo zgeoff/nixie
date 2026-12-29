@@ -83,6 +83,19 @@ test('it wakes only the original Conversation and explains the clock only there'
       /^<system-message type="heartbeat" [^>]+>\n1 minute has passed\.\n<\/system-message [^>]+>$/u,
     ),
   });
+
+  const preview = await ctx.nixie.you.act('instructions.render', {
+    agentID: field.id('agents.agent').parse(inbox.agentID),
+    threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+  });
+
+  invariant(preview.kind === 'done', 'the original conversation prompt is available');
+
+  const [, originalRequest] = ctx.scripted.requests;
+
+  invariant(originalRequest !== undefined, 'the conversation asked the model');
+
+  expect(preview.value.system).toBe(originalRequest.system);
 });
 
 test('it starts ordinary chat with thread list, find and send and returns the signed pages to the model', async () => {

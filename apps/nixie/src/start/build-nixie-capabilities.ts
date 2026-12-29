@@ -363,6 +363,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.keep-copies': ['you', ...callers],
     'models.read-copies': ['you', ...callers],
     'models.read-copy': ['you', ...callers],
+    'models.inspect-reply': ['you'],
+    'models.inspect-request': ['you'],
+    'models.inspect-reply-reference': callers,
+    'models.inspect-request-reference': callers,
     'recordings.ask': callers,
     'recordings.read': ['you', ...callers],
     'recordings.connect': ['you', ...callers],
@@ -455,9 +459,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'moments.find-items': ['you', ...callers],
     'moments.forget': ['you', ...callers],
     'instructions.list': ['you', ...callers],
-    'instructions.preview': ['you', ...callers],
+    'instructions.preview': ['you'],
     'instructions.read': ['you', ...callers],
     'instructions.versions': ['you', ...callers],
+
+    'instructions.render': ['you'],
+    'instructions.render-reference': callers,
 
     // No starter rule allows it, so an edit that the assistant proposes asks you.
     'instructions.edit': ['you', ...callers],

@@ -28,9 +28,14 @@ export function useInstructionsEdit(
     },
     onSettled: () =>
       Promise.all(
-        (['instructions.list', 'instructions.read', 'instructions.versions'] as const).map((name) =>
-          queryClient.invalidateQueries({ queryKey: buildOperationKey(name) }),
-        ),
+        (
+          [
+            'instructions.list',
+            'instructions.read',
+            'instructions.versions',
+            'instructions.render',
+          ] as const
+        ).map((name) => queryClient.invalidateQueries({ queryKey: buildOperationKey(name) })),
       ),
   });
 

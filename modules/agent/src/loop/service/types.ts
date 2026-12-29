@@ -39,9 +39,10 @@ import type {
   TurnFailure,
 } from '../../types.ts';
 import type { ModelWords } from '../../words/types.ts';
-import type { Outage } from '../turn/types.ts';
+import type { Definitions, Outage } from '../turn/types.ts';
 import type {
   HookTransactions,
+  LiveToolResults,
   LoopFeature,
   LoopModel,
   LoopOptions,
@@ -166,6 +167,8 @@ export interface LoopServiceOptions<Profile> {
   // Where the files that a message or a result names are read. Left out, the model sees markers alone.
   readonly files?: ThreadFiles;
 
+  readonly pickLiveToolResults?: () => LiveToolResults | undefined;
+
   // The pictures that one request of a feature's threads carries, by the feature's name, where that is
   // fewer than the model takes.
   readonly pictureLimits?: Readonly<Record<string, PictureLimit>>;
@@ -288,6 +291,12 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
   // one opens the next transcript.
   readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<string>;
+  readonly readPrompt?: (
+    tx: ReadTx<S>,
+    inboxID: string,
+    tools: Definitions['loaded'],
+    capability: ToolStep['capability'],
+  ) => Promise<Pick<Definitions, 'system' | 'versions'> & Partial<Pick<Definitions, 'persona'>>>;
 
   // The part of the system prompt that says who the model is, so a restart can tell the thread that this
   // part changed. Left out, the thread hears of no such change.

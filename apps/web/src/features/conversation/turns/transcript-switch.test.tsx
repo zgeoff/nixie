@@ -19,7 +19,7 @@ test.each([
     />,
   );
 
-  await user.click(rendered.getByRole('checkbox', { name: 'Show what the model was sent' }));
+  await user.click(rendered.getByRole('checkbox', { name: 'Show transcript records' }));
 
   expect(changes).toStrictEqual([asked]);
 });

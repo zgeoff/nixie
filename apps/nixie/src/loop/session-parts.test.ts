@@ -8,8 +8,49 @@ async function setupTest() {
 
   const testHost = await startTestHost({ features: [instructing.feature] });
 
-  return { instructing, owner: testHost.capability() };
+  return {
+    instructing,
+    owner: testHost.capability(),
+    render: (facts: Parameters<typeof instructing.renderThread>[1]) =>
+      testHost.read(instructing.feature, (tx) => instructing.renderThread(tx.wired, facts)),
+  };
 }
+
+test('it omits write guidance when the agent has only read tools for a feature', async () => {
+  const ctx = await setupTest();
+
+  const rendered = await ctx.render({
+    owner: { name: 'Robin' },
+    profile: {
+      agentID: 'ant',
+      name: 'Ant',
+      version: 3,
+      persona: null,
+      instructions: null,
+      usesLegacyPersona: false,
+    },
+    thread: { id: 'pots', otherAgents: [] },
+    memory: 'read',
+    hasReminders: false,
+    canSend: false,
+    canEndSilently: false,
+    features: ['memory', 'notebook'],
+    tools: [
+      { name: 'memory_read', description: 'Read one memory.' },
+      { name: 'notebook_write', description: 'Write a note.' },
+    ],
+  });
+
+  expect({
+    memory: rendered.parts.find((part) => part.id === 'thread.placementMemory')?.leftOut,
+    note: rendered.parts.find((part) => part.id === 'thread.placementNote')?.text,
+    text: rendered.system,
+  }).toStrictEqual({
+    memory: 'This agent lacks the tool for this guidance.',
+    note: '\n\n- Write a note for research, a long thought, or a page you work from.',
+    text: expect.stringContaining('You are Ant. You can read shared memory.'),
+  });
+});
 
 test('it renders the whole session prompt for memory alone', async () => {
   const ctx = await setupTest();

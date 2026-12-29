@@ -52,6 +52,7 @@ export async function runOpening(
     const opened = await appendLoopEvent(tx, threadID, LOOP_KINDS.opened, {
       clear: {
         reason,
+        sourceRefs: status.length === 0 ? [] : context.quotes.map((source) => ({ ...source })),
         digest: buildDefinitionsDigest(tx, starting),
         model: model.model,
         provider: model.provider,
@@ -60,6 +61,12 @@ export async function runOpening(
       },
       payload: {
         system: definitions.system,
+        ...(definitions.versions === undefined
+          ? {}
+          : {
+              versions: definitions.versions.map((source) => ({ ...source })),
+              persona: definitions.persona,
+            }),
         tools: [...starting.tools.slice(0, -1), ...carried, ...silentEnd].map((tool) =>
           toStoredTool(tool),
         ),
@@ -101,8 +108,12 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
   const now = await run.readDefinitions();
 
   const turn = collectOpenTurn(run.records)?.records ?? [];
-  const isSent = turn.some((record) => record.kind === 'request-started');
-  const last = isSent ? run.records.findLast((record) => record.kind === 'opened') : undefined;
+
+  const hasBegun = turn.some(
+    (record) => record.kind === 'request-started' || record.kind === 'opened',
+  );
+
+  const last = hasBegun ? run.records.findLast((record) => record.kind === 'opened') : undefined;
 
   if (last?.kind !== 'opened') {
     return now;
@@ -114,7 +125,9 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
 
   if (
     kept === null ||
-    (!canLoadTools && kept.tools.some((tool) => tool.name === TOOL_SEARCH_NAME))
+    (kept.versions === undefined &&
+      !canLoadTools &&
+      kept.tools.some((tool) => tool.name === TOOL_SEARCH_NAME))
   ) {
     return now;
   }
@@ -123,13 +136,18 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
   // transcript that would bring it.
   const loaded = kept.tools
     .filter((tool) => !last.carried.includes(tool.name))
+    .filter(
+      (tool) =>
+        kept.versions === undefined || now.loaded.some((offered) => offered.name === tool.name),
+    )
     .map((tool) => pickCurrentCatalog(tool, now.loaded));
 
   const held = new Set([...loaded, ...now.carried].map((tool) => tool.name));
 
   return {
     system: kept.system,
-    persona: now.persona,
+    persona: kept.persona === undefined ? now.persona : kept.persona,
+    ...(kept.versions === undefined ? {} : { versions: kept.versions }),
     loaded,
     carried: now.carried,
     groups: now.groups.map((group) => ({

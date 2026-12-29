@@ -4,6 +4,7 @@ export const PROMPT_SUBJECT_TYPE = 'instructions.prompt';
 
 // How an edit and a read name the persona beside the prompts.
 export const PERSONA_NAME = 'persona';
+export const INSTRUCTIONS_NAME = 'instructions';
 
 // The part of an edit that names the layout, which puts the parts in order.
 export const TEMPLATE_PART = '_template';

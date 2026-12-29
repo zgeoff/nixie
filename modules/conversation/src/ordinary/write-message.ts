@@ -45,6 +45,8 @@ export async function writeMessage(
     replyTo: input.replyTo ?? null,
     turnID: input.turnID ?? null,
     sourceMessageID: input.sourceMessageID ?? null,
+    sourceInboxID: input.sourceInboxID ?? null,
+    sourceActionID: input.action?.id ?? null,
     recipientMembershipIDs: input.recipients.map((recipient) => recipient.membershipID),
   };
 
