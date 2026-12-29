@@ -148,6 +148,30 @@ async function setupTest() {
   return { ...first, createParts, host, state, agent, owner: host.capability() };
 }
 
+test('it creates and edits a schedule with times less than fifteen minutes apart', async () => {
+  const ctx = await setupTest();
+
+  const schedule = {
+    repeat: { frequency: 'minutely', interval: 2, starts: '2032-04-20' },
+    zone: 'UTC',
+    catchUp: 'once',
+  } as const;
+
+  const created = await ctx.owner.act('conversation.schedule', {
+    message: 'Check the instrument.',
+    when: { schedule },
+  });
+
+  invariant(created.kind === 'done', () => JSON.stringify(created));
+
+  const edited = await ctx.owner.act('conversation.edit-schedule', {
+    scheduleID: created.value.scheduleID,
+    when: { schedule: { ...schedule, repeat: { ...schedule.repeat, interval: 3 } } },
+  });
+
+  expect(edited.kind).toBe('done');
+});
+
 test('it rolls back a failed opening and opens once after two restarts', async () => {
   const ctx = await setupTest();
 
