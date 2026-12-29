@@ -42,7 +42,21 @@ export function pickWebSettings(
     }),
     search: toExactOptional({
       dollars: priceMicros === undefined ? undefined : priceMicros / MICROS_PER_DOLLAR,
-      address: apiURL === undefined ? undefined : `${apiURL}/search`,
+      address: apiURL === undefined ? undefined : toSearchAddress(apiURL),
     }),
   };
+}
+
+function toSearchAddress(apiURL: string): string {
+  // The URL parser keeps spaces before a query or fragment and strips spaces at the end.
+  const addressWithSpaces = /[?#]/u.test(apiURL)
+    ? apiURL
+    : apiURL.replace(/ +$/u, (spaces) => '%20'.repeat(spaces.length));
+
+  // Encoded spaces after the host fail to parse.
+  const address = URL.parse(addressWithSpaces) ?? new URL(apiURL);
+
+  address.pathname = `${address.pathname.replace(/\/+$/u, '')}/search`;
+
+  return address.href;
 }

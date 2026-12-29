@@ -40,6 +40,42 @@ test('it picks each limit, the address of a search and its price in dollars', ()
   });
 });
 
+test.each([
+  ['a trailing slash', 'https://search.example/v2/', 'https://search.example/v2/search'],
+  ['several trailing slashes', 'https://search.example/v2//', 'https://search.example/v2/search'],
+  ['a trailing backslash', 'https://search.example/v2\\', 'https://search.example/v2/search'],
+  [
+    'two slashes and a final dot',
+    'https://search.example/v2//.',
+    'https://search.example/v2/search',
+  ],
+  ['a trailing space', 'https://search.example/v2 ', 'https://search.example/v2%20/search'],
+  [
+    'a slash followed by a trailing space',
+    'https://search.example/v2/ ',
+    'https://search.example/v2/%20/search',
+  ],
+  [
+    'an encoded slash followed by a trailing slash',
+    'https://search.example/v2%2F/',
+    'https://search.example/v2%2F/search',
+  ],
+  ['no path', 'https://search.example', 'https://search.example/search'],
+  ['a space after the host', 'https://search.example ', 'https://search.example/search'],
+  ['a query', 'https://search.example/v2?area=eu/', 'https://search.example/v2/search?area=eu/'],
+  ['a hash', 'https://search.example/v2#notes/', 'https://search.example/v2/search#notes/'],
+  [
+    'a port, a slash, a query and a hash',
+    'https://search.example:8443/v2/?area=eu&area=uk#notes',
+    'https://search.example:8443/v2/search?area=eu&area=uk#notes',
+  ],
+])('it adds the search to the path alone of an address with %s', (_, apiURL, address) => {
+  expect(pickWebSettings({ NIXIE_SEARCH_API_URL: apiURL })).toStrictEqual({
+    limits: {},
+    search: { address },
+  });
+});
+
 test('it picks nothing for a deployment that sets none', () => {
   expect(pickWebSettings({})).toStrictEqual({ limits: {}, search: {} });
 });
