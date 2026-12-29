@@ -28,7 +28,7 @@ export function buildRetirement<
   const pickStep = (input: Input, asker: SkillAsker): RetirementStep => {
     const step = pickRetirementStep(parts.held.listAll(), asker, { name: input.name, retired });
 
-    if (step.kind === 'refused' && step.refusal.kind === 'not-listed') {
+    if (!asker.isYou && step.kind === 'refused' && step.refusal.kind === 'not-listed') {
       return step;
     }
 

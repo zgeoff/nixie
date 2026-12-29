@@ -141,6 +141,37 @@ test('it leaves a later edit in force when Undo of a new skill reaches retiremen
   });
 });
 
+test('it tells you the skill changed when you press Undo on a forgotten skill', async () => {
+  const ctx = await setupTest();
+
+  await writeSkill(ctx, 'conversation', 'garden', 'Water at dawn.');
+
+  const [notice] = await ctx.owner.act('skills.notices', {});
+
+  invariant(notice !== undefined, 'the write yielded an Undo notice');
+
+  await ctx.kernel.capability().act('kernel.forget', {
+    subject: { type: 'skills.skill', id: notice.skillID },
+  });
+
+  const undo = await ctx.owner.attempt('skills.retire', {
+    name: notice.name,
+    changeID: notice.changeID,
+  });
+
+  const skills = await listSkills(ctx);
+
+  expect({
+    result: undo.kind,
+    sentence: undo.kind === 'refused' ? undo.sentence : null,
+    skills,
+  }).toStrictEqual({
+    result: 'refused',
+    sentence: 'The skill has changed since then. Nothing was undone.',
+    skills: [],
+  });
+});
+
 test('it says that a version is no longer in force once you retire the skill, across a restart too', async () => {
   const ctx = await setupTest();
 
