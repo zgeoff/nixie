@@ -178,7 +178,7 @@ test('it removes forgotten bytes after a restart even when the stage was erased'
 
   const rows = await host.readRows();
 
-  expect(rows).toStrictEqual({ files: [], opens: [] });
+  expect(rows).toStrictEqual([]);
 });
 
 test('it removes the bytes of a forgotten file as soon as the forget commits', async () => {
@@ -317,30 +317,14 @@ test('it cuts a secret from a page that a feature stages as a picture', async ()
   expect(read).toMatchObject({ kind: 'read', bytes: Uint8Array.from(Buffer.from('<p>[cut]</p>')) });
 });
 
-test('it refuses an upload of a type whose rule is off, and names the types it takes now', async () => {
-  const listening = { isOn: false };
-
-  const host = await startFilesHost({
-    uploads: [
-      { types: ['image/png'], maxBytes: 100 },
-      {
-        types: ['audio/mpeg'],
-        maxBytes: 100,
-        isOn: () => Promise.resolve(listening.isOn),
-      },
-    ],
-  });
-
+test('it refuses an upload of a type that no rule takes, and names the types it takes', async () => {
+  const host = await startFilesHost({ uploads: [{ types: ['image/png'], maxBytes: 100 }] });
   const refused = await host.act('files.upload', { mediaType: 'audio/mpeg', bytes: 10 });
 
-  listening.isOn = true;
-
-  const taken = await host.act('files.upload', { mediaType: 'audio/mpeg', bytes: 10 });
-
-  expect([refused, taken]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'wrong-type', types: ['image/png'] } },
-    { kind: 'done' },
-  ]);
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'wrong-type', types: ['image/png'] },
+  });
 });
 
 test("it gives a saved file's facts inside checks from different threads and reports damage", async () => {

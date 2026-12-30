@@ -8,10 +8,9 @@ export interface SkillShownText {
 }
 
 const BATCH_CHARACTERS = 30_000;
-const MAX_SHOWN_CHARACTERS = 64_000;
 
 // The text for a call that waits on skills. It holds as many covering skills as fit in one batch,
-// and always the first unless that one alone is past the limit.
+// and always the first.
 export function renderSkillShownText(tool: string, skills: readonly AnySkill[]): SkillShownText {
   const shown: AnySkill[] = [];
   const blocks: string[] = [];
@@ -19,18 +18,6 @@ export function renderSkillShownText(tool: string, skills: readonly AnySkill[]):
   for (const skill of skills) {
     const block = renderBlock(skill);
     const length = [renderSentence(tool, [...shown, skill]), ...blocks, block].join('\n\n').length;
-
-    if (shown.length === 0 && length > MAX_SHOWN_CHARACTERS) {
-      const instruction =
-        tool === 'skills_read'
-          ? 'Ask for a shorter version of the skill before you call it again.'
-          : 'Read the whole skill with skills_read before you call it again.';
-
-      return {
-        text: `${tool} did not run. The instructions for ${skill.name} are too long to show here. ${instruction}`,
-        shown: [],
-      };
-    }
 
     if (shown.length > 0 && length > BATCH_CHARACTERS) {
       break;
