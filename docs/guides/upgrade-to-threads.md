@@ -27,14 +27,15 @@ backup.
    destinations. Once you settle the pending work, select **Pause nixie**. Keep the settings of the
    release you have.
 6. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) with
-   the release you have. Expect: `backed up <data_path> into <backup_folder>`. Don't switch releases
-   until you have that backup.
+   the release you have. Expect: `backed up <data_path> into <backup_folder>`. Write down the
+   snapshot ID that restic prints, because a rollback needs it. Don't switch releases until you have
+   that backup.
 
 ## Switch releases and check the result
 
 1. Upgrade the existing installation using the [Compose upgrade steps](compose.md#upgrade) or the
-   [Kubernetes upgrade steps](kubernetes.md#upgrade). Nixie prepares history and future starts
-   before it dispatches work.
+   [Kubernetes upgrade steps](kubernetes.md#upgrade). Skip their backup step, because you have just
+   made that backup. Nixie prepares history and future starts before it dispatches work.
 2. If startup asks you to settle work or repair records on the previous release, follow
    [the rollback steps](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Settle the
    remaining work there. Pause nixie and take a fresh backup before retrying.
