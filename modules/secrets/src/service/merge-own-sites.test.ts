@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Binding } from '../types.ts';
-import type { SignIn } from './attach-use.ts';
+import type { KeptSignIn } from './attach-use.ts';
 import { mergeOwnSites } from './merge-own-sites.ts';
 
 function setupTest() {
@@ -10,7 +10,7 @@ function setupTest() {
     placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
   };
 
-  const signIn: SignIn = {
+  const signIn: KeptSignIn = {
     tokenURL: 'https://accounts.test/token',
     origins: ['https://accounts.test'],
     clientID: 'nixie-garden',

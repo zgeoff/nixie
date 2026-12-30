@@ -13,6 +13,7 @@ import { buildKeyring, buildPasswordSites } from './build-keyring.ts';
 import { buildPlainNetwork } from './build-plain-network.ts';
 import { createStandInBrowser } from './create-stand-in-browser.ts';
 import { openWorkWeb } from './open-work-web.ts';
+import { seedSignIn } from './seed-sign-in.ts';
 
 async function setupTest() {
   const browser = createStandInBrowser();
@@ -103,13 +104,13 @@ async function setupTest() {
       : result;
   };
 
-  const readFirstEvent = (kind: string) =>
+  const readLastEvent = (kind: string) =>
     running.host.store.withReadTransaction((tx) =>
       EVENTS_OWNER.toTables(tx)
         .selectFrom('events_log')
         .select(['subject_id', 'event_id'])
         .where('kind', '=', kind)
-        .orderBy('seq')
+        .orderBy('seq', 'desc')
         .executeTakeFirstOrThrow(),
     );
 
@@ -118,7 +119,7 @@ async function setupTest() {
     sent,
     replies,
     fill,
-    readFirstEvent,
+    readLastEvent,
     get keyring() {
       return current.parts.keyring;
     },
@@ -146,16 +147,17 @@ async function setupTest() {
               methods: ['POST'],
               placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
             },
-            signIn: {
-              tokenURL: `https://${name}.test/token`,
-              revokeURL: `https://${name}.test/revoke`,
-              origins: [`https://${name}.test`],
-              clientID: `nixie-at-${name}`,
-              clientSecret: `client-secret-${name}`,
-            },
           },
         ),
       );
+
+      await seedSignIn(running.host, added.ref, {
+        tokenURL: `https://${name}.test/token`,
+        revokeURL: `https://${name}.test/revoke`,
+        origins: [`https://${name}.test`],
+        clientID: `nixie-at-${name}`,
+        clientSecret: `client-secret-${name}`,
+      });
 
       return added.ref;
     },
@@ -245,16 +247,17 @@ test('it signs in to a server that gave nixie no client secret, also after a res
           methods: ['POST'],
           placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
         },
-        signIn: {
-          tokenURL: 'https://pond.test/token',
-          origins: ['https://pond.test'],
-          clientID: 'nixie-at-pond',
-        },
       },
     ),
   );
 
   const ref = added.ref;
+
+  await seedSignIn(ctx.host, ref, {
+    tokenURL: 'https://pond.test/token',
+    origins: ['https://pond.test'],
+    clientID: 'nixie-at-pond',
+  });
 
   await ctx.restart();
   await ctx.callServer('pond', ref);
@@ -419,7 +422,7 @@ test('it asks before a password may go to one more site, and refuses an action t
 test('it sends a secret nowhere once its own sites were forgotten', async () => {
   const ctx = await setupTest();
   const ref = await ctx.addPassword('https://shed.test');
-  const bound = await ctx.readFirstEvent('secrets.sites-changed');
+  const bound = await ctx.readLastEvent('secrets.sites-changed');
 
   await ctx.act('kernel.forget', { subject: { type: 'secrets.secret', id: bound.subject_id } });
 
@@ -472,7 +475,7 @@ test.each([
 test("it removes a secret whose own sites it can't read, and the ones after it", async () => {
   const ctx = await setupTest();
   const shed = await ctx.addServer('shed');
-  const bound = await ctx.readFirstEvent('secrets.sites-changed');
+  const bound = await ctx.readLastEvent('secrets.sites-changed');
   const barn = await ctx.addServer('barn');
 
   await ctx.act('kernel.forget', { subject: { type: 'secrets.secret', id: bound.subject_id } });

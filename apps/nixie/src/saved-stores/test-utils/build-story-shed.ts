@@ -2,18 +2,25 @@ import { files } from '@heynixie/files';
 import { defineFeature, done, field } from '@heynixie/kernel';
 import type { Impact } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
+import type { SecretHandle, Sites } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { AddToNixie } from '../../start/test-utils/types.ts';
 import { STORY_MARK } from './constants.ts';
 import { STORY_FILES } from './story-files.ts';
-import { STORY_ACCOUNTS, STORY_SECRETS } from './story-secrets.ts';
+import { STORY_ACCOUNTS, STORY_SECRETS, STORY_SIGN_INS } from './story-secrets.ts';
 
 const NAMED = z.object({ name: z.string() });
 const REF = z.object({ ref: z.string() });
 const LOCKED = z.object({ lockID: z.string() });
 const SAVED = z.object({ file: field.file() });
 const NOTHING = z.object({});
+
+const KEY_SITES: Sites = {
+  origins: ['https://shed.orchard.test'],
+  methods: ['GET'],
+  placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+};
 
 const CHANGES: Impact = {
   changesData: true,
@@ -23,7 +30,7 @@ const CHANGES: Impact = {
 };
 
 // Keeps the story's secrets, and saves files with options that you can't give. A saved store names its
-// operations and its type of secret, so both stay for good. An action takes the name of a secret and
+// operations and its types of secret, so they stay for good. An action takes the name of a secret and
 // never its value, as the value would otherwise be stored in the action too.
 export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<AddToNixie> {
   const kit = defineFeature<object>()({
@@ -32,18 +39,29 @@ export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<Add
     migrations: [],
     uses: {
       files: files.use(),
-      keys: secrets.use({
-        type: 'key',
-        sites: {
-          origins: ['https://shed.orchard.test'],
-          methods: ['GET'],
-          placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-        },
-      }),
+      keys: secrets.use({ type: 'key', sites: KEY_SITES }),
+      orchard: useAccount('orchard'),
+      meadow: useAccount('meadow'),
+      marsh: useAccount('marsh'),
+      hill: useAccount('hill'),
+      pond: useAccount('pond'),
+      wood: useAccount('wood'),
+      moor: useAccount('moor'),
     },
   });
 
-  const keys = kit.uses.keys;
+  const { files: _files, keys, ...accounts } = kit.uses;
+  const handles = [keys, ...Object.values(accounts)];
+
+  // Each account has a type of its own, which its secret's name and ref both hold.
+  const pickHandle = (name: string): SecretHandle => {
+    const found = Object.entries(accounts).find(
+      ([type]) => name === `${type}-account` || name.startsWith(`shed/${type}/`),
+    );
+
+    return found?.[1] ?? keys;
+  };
+
   const shedFiles = kit.uses.files;
 
   const feature = kit.feature({
@@ -57,7 +75,7 @@ export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<Add
         impact: () => ({ ...CHANGES, contacts: [STORY_ACCOUNTS] }),
         describe: (input) => ({ sentence: `Keep the key of the ${input.name}.`, fields: [] }),
         apply: async (tx, input) => {
-          const added = await keys.put(tx, pickStorySecret(input.name));
+          const added = await pickHandle(input.name).put(tx, pickStorySecret(input.name));
 
           return done({ ref: added.ref });
         },
@@ -81,7 +99,7 @@ export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<Add
         impact: () => CHANGES,
         describe: () => ({ sentence: 'Replace a key.', fields: [] }),
         apply: async (tx, input) => {
-          const added = await keys.put(tx, {
+          const added = await pickHandle(input.ref).put(tx, {
             ref: input.ref,
             value: `${STORY_MARK}-replaced-key-larkspur`,
           });
@@ -96,7 +114,7 @@ export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<Add
         impact: () => CHANGES,
         describe: () => ({ sentence: 'Remove a key.', fields: [] }),
         apply: async (tx, input) => {
-          const isRemoved = await keys.remove(tx, input.ref);
+          const isRemoved = await pickHandle(input.ref).remove(tx, input.ref);
 
           return done(isRemoved);
         },
@@ -141,12 +159,16 @@ export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<Add
         impact: () => ({ ...CHANGES, changesData: false }),
         describe: () => ({ sentence: 'List the keys.', fields: [] }),
         apply: async (tx) => {
-          const own = await keys.list(tx);
-          const entries = await vault.entries.list(tx);
+          const lists = await Promise.all(
+            [...handles, vault.entries].map((handle) => handle.list(tx)),
+          );
 
-          const kept = [...own.kept, ...entries.kept];
-
-          return done(z.json().parse({ kept, removed: [...own.removed, ...entries.removed] }));
+          return done(
+            z.json().parse({
+              kept: lists.flatMap((list) => list.kept),
+              removed: lists.flatMap((list) => list.removed),
+            }),
+          );
         },
       }),
     },
@@ -164,6 +186,10 @@ export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<Add
       'shed.save-file': ['you'],
     },
   };
+}
+
+function useAccount(type: keyof typeof STORY_SIGN_INS) {
+  return secrets.use({ type, sites: KEY_SITES, signIn: STORY_SIGN_INS[type] });
 }
 
 function pickStorySecret(name: string) {

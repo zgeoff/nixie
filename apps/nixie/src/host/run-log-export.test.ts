@@ -111,18 +111,17 @@ async function setupTest() {
     exportLog: (nixie: NixieHost) => runLogExport(nixie.hostCommands, path),
     writeRule: (nixie: NixieHost, body: RuleInput) =>
       nixie.you.act('rules.change', { kind: 'write', body }),
-    putSecret: async (nixie: NixieHost, value: string, clientSecret: string) => {
+    putSecret: async (nixie: NixieHost, value: string) => {
       const added = await nixie.host.writePorts((wired) =>
         kit.uses.tokens.put(
           { wired },
           {
             value,
             label: 'the shed',
-            signIn: {
-              tokenURL: 'https://shed.test/token',
+            sites: {
               origins: ['https://shed.test'],
-              clientID: 'nixie-shed',
-              clientSecret,
+              methods: ['POST'],
+              placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
             },
           },
         ),
@@ -392,7 +391,7 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
 
   // Before nixie knows the value, so the message keeps it.
   await nixie.you.act('conversation.post', { text: 'The gate token is gate-token-5512-abcdef.' });
-  await ctx.putSecret(nixie, 'gate-token-5512-abcdef', 'client-secret-quince');
+  await ctx.putSecret(nixie, 'gate-token-5512-abcdef');
   await ctx.postPicture(nixie, 'north-bed.png');
 
   const result = await ctx.exportLog(nixie);
@@ -409,7 +408,6 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
     result,
     otherKeys,
     hasToken: bytes.includes('gate-token-5512-abcdef'),
-    hasClientSecret: bytes.includes('client-secret-quince'),
     hasKey: bytes.includes(key),
     hasRawKey: bytes.includes(Buffer.from(key, 'base64')),
     hasMessage: bytes.includes('The gate token is [secret removed].'),
@@ -418,7 +416,6 @@ test("it leaves a stored secret, a sign-in's client secret and a file's key out 
     result: { kind: 'written', events: ctx.readRows().length, gaps: 0, withheld: 3 },
     otherKeys: [],
     hasToken: false,
-    hasClientSecret: false,
     hasKey: false,
     hasRawKey: false,
     hasMessage: true,

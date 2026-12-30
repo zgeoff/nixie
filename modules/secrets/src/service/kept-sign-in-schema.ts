@@ -11,23 +11,17 @@ const httpsOrigin = httpsURL.refine(
 
 export const privateRange = z.cidrv4().or(z.cidrv6());
 
-// What a feature gives with a value of its own. Strict, so it can't name another secret as the
-// client's.
-export const signInSchema = z.strictObject({
+// Strict: a field that nixie doesn't know may have narrowed where the refresh token goes.
+export const keptSignInSchema = z.strictObject({
   tokenURL: httpsURL,
   authorizeURL: httpsURL.exactOptional(),
   revokeURL: httpsURL.exactOptional(),
   origins: z.array(httpsOrigin).min(1),
   clientID: z.string().min(1),
+  clientRef: z.string().min(1).exactOptional(),
   clientSecret: z.string().min(1).exactOptional(),
   format: z.enum(['form', 'json']).exactOptional(),
   resource: z.string().min(1).exactOptional(),
   within: privateRange.exactOptional(),
   account: z.strictObject({ issuer: z.string(), subject: z.string() }).exactOptional(),
-});
-
-// Strict for a stored sign-in too: a field that nixie doesn't know may have narrowed where the refresh
-// token goes.
-export const keptSignInSchema = signInSchema.extend({
-  clientRef: z.string().min(1).exactOptional(),
 });

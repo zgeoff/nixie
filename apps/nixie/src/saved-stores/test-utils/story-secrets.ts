@@ -1,4 +1,4 @@
-import type { PutSecret, SignIn } from '@heynixie/secrets';
+import type { DefaultSignIn, PutSecret } from '@heynixie/secrets';
 import { STORY_MARK } from './constants.ts';
 
 const SITE = 'https://tools.orchard.test';
@@ -126,12 +126,6 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
         methods: ['GET'],
         placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
       },
-      signIn: {
-        ...buildSignIn('/replaces', '/agrees'),
-        authorizeURL: `${STORY_ACCOUNTS}/asks`,
-        clientSecret: `${STORY_MARK}-orchard-client-secret`,
-        format: 'json',
-      },
     },
   ],
   [
@@ -142,15 +136,7 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
       sites: { origins: [STORY_ACCOUNTS], methods: ['POST'], placement: { kind: 'client' } },
     },
   ],
-  [
-    'meadow-account',
-    buildAccount('Meadow account', {
-      ...buildSignIn('/keeps'),
-      resource: 'https://meadow.orchard.test/feed',
-      within: '192.168.7.0/24',
-      account: { issuer: STORY_ACCOUNTS, subject: `${STORY_MARK}-meadow-keeper` },
-    }),
-  ],
+  ['meadow-account', buildAccount('Meadow account')],
   [
     'greenhouse-key',
     { make: 'key-pair', label: `${STORY_MARK} Greenhouse key`, shortID: 'key_5t8w' },
@@ -182,15 +168,37 @@ export const STORY_SECRETS: ReadonlyMap<string, PutSecret> = new Map<string, Put
       },
     },
   ],
-  ['marsh-account', buildAccount('Marsh account', buildSignIn('/ends'))],
-  ['hill-account', buildAccount('Hill account', buildSignIn('/keeps', '/agrees'))],
-  ['pond-account', buildAccount('Pond account', buildSignIn('/keeps', '/refuses'))],
-  ['wood-account', buildAccount('Wood account', buildSignIn('/keeps', '/silent'))],
-  ['moor-account', buildAccount('Moor account', buildSignIn('/silent'))],
+  ['marsh-account', buildAccount('Marsh account')],
+  ['hill-account', buildAccount('Hill account')],
+  ['pond-account', buildAccount('Pond account')],
+  ['wood-account', buildAccount('Wood account')],
+  ['moor-account', buildAccount('Moor account')],
 ]);
 
+// The sign-in of each account, which the shed gives a type of its own.
+export const STORY_SIGN_INS = {
+  orchard: {
+    ...buildSignIn('/replaces', '/agrees'),
+    authorizeURL: `${STORY_ACCOUNTS}/asks`,
+    clientSecret: {
+      read: () =>
+        Promise.resolve({
+          kind: 'present' as const,
+          value: `${STORY_MARK}-orchard-client-secret`,
+        }),
+    },
+    format: 'json' as const,
+  },
+  meadow: { ...buildSignIn('/keeps'), resource: 'https://meadow.orchard.test/feed' },
+  marsh: buildSignIn('/ends'),
+  hill: buildSignIn('/keeps', '/agrees'),
+  pond: buildSignIn('/keeps', '/refuses'),
+  wood: buildSignIn('/keeps', '/silent'),
+  moor: buildSignIn('/silent'),
+};
+
 // A sign-in whose service answers as the paths say.
-function buildSignIn(tokenPath: string, revokePath?: string): SignIn {
+function buildSignIn(tokenPath: string, revokePath?: string): DefaultSignIn {
   return {
     tokenURL: `${STORY_ACCOUNTS}${tokenPath}`,
     ...(revokePath === undefined ? {} : { revokeURL: `${STORY_ACCOUNTS}${revokePath}` }),
@@ -199,10 +207,9 @@ function buildSignIn(tokenPath: string, revokePath?: string): SignIn {
   };
 }
 
-function buildAccount(label: string, signIn: SignIn): PutSecret {
+function buildAccount(label: string): PutSecret {
   return {
     value: `${STORY_MARK}-${label.toLowerCase().replace(' ', '-')}-refresh`,
     label: `${STORY_MARK} ${label}`,
-    signIn,
   };
 }

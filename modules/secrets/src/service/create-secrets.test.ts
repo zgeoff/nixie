@@ -13,6 +13,7 @@ import { buildReadResponse } from '../test-utils/build-read-response.ts';
 import { createStandInBrowser } from '../test-utils/create-stand-in-browser.ts';
 import { openWorkWeb } from '../test-utils/open-work-web.ts';
 import { readStoreRows } from '../test-utils/read-store-rows.ts';
+import { seedSignIn } from '../test-utils/seed-sign-in.ts';
 import type { Binding } from '../types.ts';
 import { secrets } from './secrets.ts';
 import type { SecretsService } from './types.ts';
@@ -361,8 +362,10 @@ test.each([
   };
 
   const added = await ctx.host.host.writePorts((wired) =>
-    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail', signIn }),
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' }),
   );
+
+  await seedSignIn(ctx.host, added.ref, signIn);
 
   const sites = {
     origins: ['https://mail.test'],
@@ -383,15 +386,14 @@ test.each([
 test('it erases damaged sites when new ones replace them, because they may hold a client secret', async () => {
   const ctx = await setupTest();
 
-  const signIn = {
-    tokenURL: 'https://accounts.test/token',
-    revokeURL: 'https://accounts.test/revoke',
-    origins: ['https://accounts.test'],
-    clientID: 'nixie-orchard',
-  };
+  const sites = {
+    origins: ['https://mail.test'],
+    methods: ['GET'],
+    placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+  } satisfies Binding;
 
   const added = await ctx.host.host.writePorts((wired) =>
-    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail', signIn }),
+    ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail', sites }),
   );
 
   const opened = await ctx.host.readOpenedLog();
@@ -406,18 +408,18 @@ test('it erases damaged sites when new ones replace them, because they may hold 
 
   invariant(noted.kind === 'done', `the note ended ${noted.kind}`);
 
-  // Only an action that widens access may change a sign-in.
+  // Only an action that widens access may replace sites that nixie can't read.
   const action = { id: noted.actionID, widensAccess: true };
 
   await ctx.host.host.writePorts((wired) =>
-    ctx.signIn.put({ wired, action }, { ref: added.ref, signIn }),
+    ctx.signIn.put({ wired, action }, { ref: added.ref, sites }),
   );
 
   const kept = await ctx.host.readKindPayloads('secrets.sites-changed');
 
   expect(kept).toStrictEqual([
     { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
-    { kind: 'present', payload: { signIn } },
+    { kind: 'present', payload: { sites } },
   ]);
 });
 
@@ -469,25 +471,19 @@ test('it keeps no digest of a card in the log or the store, before and after a f
 test('it scrubs every kept value and client secret as soon as a restart is ready', async () => {
   const ctx = await setupTest();
 
-  await ctx.host.host.writePorts(async (wired) => {
+  const signedIn = await ctx.host.host.writePorts(async (wired) => {
     await ctx.account.put({ wired }, { value: 'token-turnip-1', label: 'post' });
+    await ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'the card' });
 
-    await ctx.signIn.put(
-      { wired },
-      {
-        value: 'refresh-parsnip-1',
-        label: 'mail',
-        signIn: {
-          tokenURL: 'https://accounts.test/token',
-          revokeURL: 'https://accounts.test/revoke',
-          origins: ['https://accounts.test'],
-          clientID: 'nixie-orchard',
-          clientSecret: 'client-secret-quince',
-        },
-      },
-    );
+    return ctx.signIn.put({ wired }, { value: 'refresh-parsnip-1', label: 'mail' });
+  });
 
-    return ctx.purse.cards.put({ wired }, { value: '4000001234567899', label: 'the card' });
+  await seedSignIn(ctx.host, signedIn.ref, {
+    tokenURL: 'https://accounts.test/token',
+    revokeURL: 'https://accounts.test/revoke',
+    origins: ['https://accounts.test'],
+    clientID: 'nixie-orchard',
+    clientSecret: 'client-secret-quince',
   });
 
   const next = ctx.create();

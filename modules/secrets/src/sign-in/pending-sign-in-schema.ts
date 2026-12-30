@@ -1,7 +1,7 @@
 import type { ActionID } from '@heynixie/kernel';
 import { z } from 'zod';
 import { bindingSchema } from '../binding/binding-schema.ts';
-import { httpsURL, privateRange } from '../service/sign-in-schema.ts';
+import { httpsURL, privateRange } from '../service/kept-sign-in-schema.ts';
 
 const providerSchema = z.strictObject({
   authorizeURL: httpsURL,

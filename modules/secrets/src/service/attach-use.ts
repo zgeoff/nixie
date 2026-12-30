@@ -27,8 +27,12 @@ export const attachUse: unique symbol = Symbol('nixie.secrets.attach');
 // What the provider of a renewing sign-in needs. The stored value is the refresh token.
 export type DefaultSignIn = Omit<GrantSite, 'openNetwork'>;
 
-// A sign-in of one secret's own, such as one MCP server's. A client secret is sealed with it.
-export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & {
+// A sign-in as nixie keeps it for one secret, such as one MCP server's.
+export type KeptSignIn = Omit<DefaultSignIn, 'clientSecret'> & {
+  // The client's secret, read each time.
+  readonly clientRef?: string;
+
+  // One that is sealed with the sign-in.
   readonly clientSecret?: string;
 
   // The private range that the server's own host may be in, such as 192.168.1.0/24. It counts only
@@ -39,15 +43,14 @@ export type SignIn = Omit<DefaultSignIn, 'clientSecret'> & {
   readonly account?: SignInAccount;
 };
 
-// A sign-in as nixie keeps it. One made in the browser names its client's secret, read each time.
-export type KeptSignIn = SignIn & { readonly clientRef?: string };
-
 export interface SecretOptions {
   // What this secret is to the feature, such as token. Each type of one feature is its own.
   readonly type: string;
 
   // For each secret that put gives none of its own.
   readonly sites?: Sites;
+
+  // For each secret that you didn't sign in to in the browser.
   readonly signIn?: DefaultSignIn;
 
   // Whether you may see a value on a page, with secrets.reveal. Left out, nobody sees one.
@@ -59,7 +62,6 @@ export interface SecretOptions {
 
 export interface PutSites {
   readonly sites?: Sites;
-  readonly signIn?: SignIn;
 
   // The action that asked for this sign-in, when a worker keeps it later. Left out, it is the action
   // that the put is part of.
@@ -168,9 +170,9 @@ export interface RemoveOptions {
 
 // A feature's secrets of one type. It never sees a value.
 export interface SecretHandle {
-  // Adds one, or changes the one ref names. A change of sites or signIn throws
-  // unless the action's impact says that it widens access, so the rules always see it. Sites that
-  // only take some of the present ones away need no such action.
+  // Adds one, or changes the one ref names. A change of sites throws unless
+  // the action's impact says that it widens access, so the rules always see it. Sites that only take
+  // some of the present ones away need no such action.
   readonly put: (tx: PutTx, secret: PutSecret) => Promise<PutResult>;
 
   // From this commit nobody can use it. The service then tells its provider and erases it, and a

@@ -17,7 +17,6 @@ export type {
   SecretHandle,
   SecretOptions,
   SecretsList,
-  SignIn,
 } from './service/attach-use.ts';
 
 export type { FillRequest } from './sealed/types.ts';
