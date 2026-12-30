@@ -622,7 +622,7 @@ test('it names each argument that a suggested rule leaves open, also one no appr
 
   const [suggested] = await ctx.readSuggested();
 
-  expect(suggested).toContain('With any: from, provider, body, line');
+  expect(suggested).toContain('With any: from, provider, body');
 });
 
 test('it keeps a suggestion open when a rule covers only one exact command of those it counts', async () => {

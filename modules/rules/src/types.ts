@@ -91,7 +91,7 @@ export interface ConditionError {
   readonly rule: string;
   readonly ruling: RulingKind;
 
-  // the condition library's code, or nixie's own, such as condition_too_costly
+  // the condition library's code, or nixie's own, such as input_too_large
   readonly code: string;
 
   // the argument the condition reads and the call left out, when that is what failed

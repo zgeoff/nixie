@@ -10,7 +10,7 @@ import { formatCalls } from './format-calls.ts';
 import { pickLineStep } from './pick-line-step.ts';
 import type { LineStep } from './pick-line-step.ts';
 import { pickLine } from './pick-line.ts';
-import type { OpenTurn, TurnStart, WorkingLineOptions } from './types.ts';
+import type { OpenTurn, WorkingLineOptions } from './types.ts';
 
 // How many of the turn's newest calls the model reads.
 const CALLS_READ = 4;
@@ -39,21 +39,21 @@ export function createWorkingLine(options: WorkingLineOptions) {
 
   const readStep = async (context: LineContext, turn: OpenTurn): Promise<LineStep> => {
     const seen = await context.read(async (tx) => {
-      const start = await (turn.start ?? readStart(tx, options, turn));
+      const startedAtMs = await (turn.startedAtMs ?? readStartedAtMs(tx, options, turn));
       const questions = await options.readWaitingQuestions(tx.wired);
 
-      return { start, hasCard: questions.some((card) => isAbout(card.cause, turn)) };
+      return { startedAtMs, hasCard: questions.some((card) => isAbout(card.cause, turn)) };
     });
 
-    if (seen.start === null) {
+    if (seen.startedAtMs === null) {
       return { kind: 'wait', untilMs: null };
     }
 
-    turn.start = seen.start;
+    turn.startedAtMs = seen.startedAtMs;
 
     return pickLineStep({
       nowMs: options.clock.now(),
-      start: seen.start,
+      startedAtMs: seen.startedAtMs,
       hasCard: seen.hasCard,
       turn: { ...turn, isAsking: turn.asking !== null },
       askedAtMs: turns.readAskedAtMs(turn.threadID),
@@ -211,20 +211,18 @@ export function createWorkingLine(options: WorkingLineOptions) {
 }
 
 // Reads every record of the thread, so a turn asks for it once.
-async function readStart(
+async function readStartedAtMs(
   tx: Pick<ReadTx<LineScope>, 'wired'>,
   options: WorkingLineOptions,
   turn: OpenTurn,
-): Promise<TurnStart | null> {
+): Promise<number | null> {
   const read = await options.readToolUses(tx.wired, {
     threadID: turn.threadID,
     turn: 'open',
     limit: 0,
   });
 
-  return read.turn?.turnID === turn.turnID
-    ? { atMs: read.turn.startedAtMs, seq: read.turn.startedSeq }
-    : null;
+  return read.turn?.turnID === turn.turnID ? read.turn.startedAtMs : null;
 }
 
 function isAbout(cause: readonly SubjectRef[], turn: OpenTurn): boolean {

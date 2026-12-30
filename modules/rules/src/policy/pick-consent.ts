@@ -59,11 +59,9 @@ export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Rulin
             text: `${answerer} approved it`,
           });
     })
-    .with({ kind: 'attempt', answeredSeq: P.number }, (attempt) => {
-      const deniedAfterSeq = consent.latestWordWins ? attempt.answeredSeq : null;
-
-      return pickAfterAnswer(facts, deniedAfterSeq);
-    })
+    .with({ kind: 'attempt', answeredSeq: P.number }, (attempt) =>
+      pickAfterAnswer(facts, attempt.answeredSeq),
+    )
     .with({ kind: 'new' }, { kind: 'attempt', answeredSeq: null }, () =>
       pickByRules(consent, facts),
     )
@@ -147,11 +145,10 @@ function pickReachRuling(facts: ConsentFacts): Ruling {
   };
 }
 
-// An answer stands against every rule but a deny that changed after the given place in the log, or any
-// deny for null. Such a deny that can't be checked stops the action too, because it may never be taken
-// back, and you can ask for it again.
-function pickAfterAnswer(facts: ConsentFacts, deniedAfterSeq: number | null): Ruling {
-  const ruled = facts.ruleRuling(deniedAfterSeq);
+// An answer stands against every rule but a deny that changed after it. Such a deny that can't be
+// checked stops the action too, because it may never be taken back, and you can ask for it again.
+function pickAfterAnswer(facts: ConsentFacts, answeredSeq: number): Ruling {
+  const ruled = facts.ruleRuling(answeredSeq);
 
   if (ruled.kind === 'deny' || isDenyUnchecked(ruled)) {
     return buildRuledDeny(ruled);

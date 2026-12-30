@@ -57,7 +57,7 @@ export function createOpenTurns(
     const turn: OpenTurn = {
       threadID,
       turnID,
-      start: null,
+      startedAtMs: null,
       changes: 0,
       askedChanges: 0,
       line: null,

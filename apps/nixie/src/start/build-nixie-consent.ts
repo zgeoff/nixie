@@ -35,14 +35,12 @@ export function buildNixieConsent(
         operations: [...HOST_CODE_OPERATIONS, 'places.mark', 'kernel.answer'],
       },
     ],
-    leftOutOfOfferedRules: [],
     alwaysAsk: ALWAYS_ASK,
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: ONE_PRESS_EFFECTS,
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     recentWithoutTap: [actors.host.id],
     isPresent: taps.isPresent,
-    latestWordWins: true,
     questionLimitMs: lapseDays.action * DAY_MS,
     questionLimitByOperationMs: Object.fromEntries(
       (['skill', 'ruleChange', 'prompt'] as const).flatMap((kind) =>

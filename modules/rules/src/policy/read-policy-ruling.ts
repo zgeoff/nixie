@@ -3,7 +3,6 @@ import { readCallers } from '../callers/read-callers.ts';
 import type { RulesOptions } from '../create-rules.ts';
 import { matchRule } from '../match/match-rule.ts';
 import { pickRuling } from '../match/pick-ruling.ts';
-import { collectNamedUses } from '../propose/collect-named-uses.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readOperationArguments } from '../tables/read-operation-arguments.ts';
 import type { ListedRule, RuleBody } from '../types.ts';
@@ -82,7 +81,7 @@ export async function readPolicyRuling(
       !outsidePlaces ||
       (isPlaceAllow(body, action.effects, starterRules) &&
         matchRule(body, action, { condition }) === 'match'),
-    uses: collectNamedUses(uses, consent.leftOutOfOfferedRules),
+    uses,
     resolveArguments: () => readOperationArguments(tx.wired, input.operation),
   });
 

@@ -140,7 +140,6 @@ test('it installs the feature of each name in the lists of what asks, so a missp
     ...consent.alwaysAsk,
     ...consent.neverStanding,
     ...consent.neverAsk,
-    ...consent.leftOutOfOfferedRules,
     ...Object.keys(consent.tapLevels),
     ...Object.keys(consent.questionLimitByOperationMs ?? {}),
     ...consent.widenByRule.flatMap((entry) => entry.operations),

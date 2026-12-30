@@ -43,7 +43,6 @@ import { readPolicyRuling } from './policy/read-policy-ruling.ts';
 import { readUses } from './policy/read-uses.ts';
 import { readWordsZone } from './policy/read-words-zone.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
-import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
 import { buildDropTaskGrantsMigration } from './schema/build-drop-task-grants-migration.ts';
 import { buildGrantOffersMigration } from './schema/build-grant-offers-migration.ts';
@@ -302,11 +301,9 @@ export function createRules(options: RulesOptions) {
     readZone,
     readUseNames,
     readCallers: readRuleCallers,
-    readShownUses: kit.policyPort(async (tx, shown: readonly SubjectRef[]) => {
-      const uses = await readUses(shown, tx.readShortID);
-
-      return collectNamedUses(uses, consent.leftOutOfOfferedRules);
-    }),
+    readShownUses: kit.policyPort((tx, shown: readonly SubjectRef[]) =>
+      readUses(shown, tx.readShortID),
+    ),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
   };
