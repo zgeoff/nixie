@@ -177,8 +177,8 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const placed = placeSentFiles({
     messages: conversation.messages,
 
-    // With several agents, a file can come from one while another one's turn runs.
-    turns: isGroup ? [] : turns.turns,
+    // With several agents, one that left included, a file can come from one while another's turn runs.
+    turns: labels.size > 1 ? [] : turns.turns,
   });
 
   const notes = useThreadNotes(

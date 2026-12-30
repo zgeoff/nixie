@@ -547,7 +547,34 @@ test('it shows a file that a turn sent under the reply, though it came first', a
   ]);
 });
 
-test('it leaves a sent file where it came in a thread with two agents', async () => {
+test.each([
+  {
+    title: 'with two agents',
+    joined: [
+      {
+        threadID: 'conversation',
+        inboxID: 'inbox-rowan',
+        agentID: 'agent-rowan',
+        membershipID: 'member-rowan',
+        model: null,
+      },
+    ],
+    departed: [],
+  },
+  {
+    title: 'that one of two agents left',
+    joined: [],
+    departed: [
+      {
+        threadID: 'conversation',
+        inboxID: 'inbox-rowan',
+        agentID: 'agent-rowan',
+        membershipID: 'member-rowan',
+        model: null,
+      },
+    ],
+  },
+])('it leaves a sent file where it came in a thread $title', async (row) => {
   const ctx = setupTest();
   const read = buildMockThreadRead();
 
@@ -556,17 +583,9 @@ test('it leaves a sent file where it came in a thread with two agents', async ()
     buildMockThreadRead({
       thread: {
         ...read.thread,
-        participants: [
-          ...read.thread.participants,
-          {
-            threadID: 'conversation',
-            inboxID: 'inbox-rowan',
-            agentID: 'agent-rowan',
-            membershipID: 'member-rowan',
-            model: null,
-          },
-        ],
+        participants: [...read.thread.participants, ...row.joined],
       },
+      departedParticipants: [...row.departed],
       messages: [
         buildMockThreadMessage({
           messageID: 'msg-1',
