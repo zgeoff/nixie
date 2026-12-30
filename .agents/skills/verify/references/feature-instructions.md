@@ -42,7 +42,8 @@ bun verify browser snapshot --until-text 'Saved as version'
 
 Queue a proposal and the reply for the turn that your answer starts, and send a message. Propose the
 change to `shared`, the prompt that every agent reads, because a fresh store has no prompt named
-`session`. The card on `/approvals` holds the words in the box "Text to add":
+`session`. After you send the message, read the words in the box "Text to add" on the card at
+`/approvals`:
 
 ```wringer
 bun verify action script-reply --prompt-append '{"prompt":"shared","part":"explanation","text":"Name each bird in Latin.","reason":"Two birds share a name."}' --text 'The change waits for you.'
