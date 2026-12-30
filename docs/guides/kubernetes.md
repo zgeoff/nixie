@@ -74,12 +74,35 @@ cause. Before deleting the Job, read its pod template with
 the Secret name from the `root-key` volume. Delete the Job with `--cascade=foreground` and wait for
 its pods to stop.
 
-Keep an activated store in place. If the first install stopped before activation and left a database
-file, move it and its SQLite sidecars aside with nixie stopped. Use the pod and the move commands in
-step 3 of [Restore the store](#restore-the-store), with the claim and Secret from the Job. Skip the
-backup copy and delete the temporary pod when you finish.
+Keep nixie stopped. Create the temporary pod from step 3 of [Restore the store](#restore-the-store).
+Use the claim and Secret from the Job. Set the data path to `/data/nixie.db`. Skip copying the
+backup. If the database file exists, run the following command to read its installation state.
 
-Once `/data/nixie.db` is free, run `pulumi up --refresh` to recreate the Job.
+```bash
+kubectl --namespace nixie exec nixie-restore -c restore -- bun -e '
+  import { Database } from "bun:sqlite";
+  const db = new Database(process.env.NIXIE_DATA_PATH, { readonly: true });
+  const table = db.query("SELECT name FROM sqlite_schema WHERE name = ?")
+    .get("kernel_installation");
+  const row = table
+    ? db.query("SELECT state FROM kernel_installation WHERE singleton = 1").get()
+    : null;
+  console.log(row?.state ?? "unactivated");
+'
+```
+
+- If the command prints `active`, leave the store in place. Set `claimName` in your Pulumi program
+  to the saved claim name. Keep the original root key. The component uses that claim and skips the
+  install Job.
+- If the command prints `staged` or `unactivated`, use the move command in restore step 3. Set
+  `aside` to a new directory name each time, such as `aside-1`, so you keep every copy. Before you
+  retry, check that the database and its sidecars are absent from their original paths.
+- If the database and its sidecars are absent, retry the install on the same claim.
+- If the check fails or the state is unclear, leave the files in place and investigate before
+  running Pulumi again.
+
+Delete the temporary pod, then run `pulumi up --refresh`. Once nixie starts, run the command in step
+6 to print the sign-in code.
 
 ## Back up
 
@@ -298,13 +321,14 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
      cd "$(dirname "$NIXIE_DATA_PATH")"
      store=$(basename "$NIXIE_DATA_PATH")
      test -f "$store"
-     mkdir -m 700 aside
+     aside=aside
+     mkdir -m 700 "$aside"
      for path in "$store" "${store}-wal" "${store}-shm" "${store}-journal"; do
        if test -e "$path" || test -L "$path"; then
-         mv -- "$path" aside/
+         mv -- "$path" "$aside/"
        fi
      done
-     test -f "aside/$store"
+     test -f "$aside/$store"
    '
    ```
 
