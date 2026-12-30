@@ -4,19 +4,11 @@ import { readRowString } from '../rows/read-row-string.ts';
 import type { DeclaredOwner, LedgerRow, MigrationPlan } from '../types.ts';
 import { pickMigrationSteps } from './pick-migration-steps.ts';
 
-// Only an owner with no ledger rows needs the check for objects left behind. The planner
-// rejects the reserved owners before looking for objects under their prefixes.
 export async function readMigrationPlan(
   transaction: Transaction<unknown>,
   ledger: readonly LedgerRow[],
   declared: readonly DeclaredOwner[],
 ): Promise<MigrationPlan> {
-  const plan = pickMigrationSteps(ledger, declared);
-
-  if (plan.kind !== 'needs-names') {
-    return plan;
-  }
-
   const names = await sql`select name from sqlite_schema`.execute(transaction);
 
   return pickMigrationSteps(

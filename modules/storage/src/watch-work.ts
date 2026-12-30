@@ -101,25 +101,3 @@ export async function runCounted<T>(watch: Watch, run: () => Promise<T>): Promis
     }
   }
 }
-
-// Counts each row request as one statement, so a wait between rows is seen, and refuses the next
-// row once the transaction has ended. The worker dialect reads a whole result in one request, so
-// leaving a stream early holds nothing open on the connection.
-export async function* countStream<R>(
-  watch: Watch,
-  rows: AsyncIterableIterator<R>,
-): AsyncIterableIterator<R> {
-  try {
-    for (;;) {
-      const step = await runCounted(watch, () => rows.next());
-
-      if (step.done === true) {
-        return;
-      }
-
-      yield step.value;
-    }
-  } finally {
-    await rows.return?.();
-  }
-}

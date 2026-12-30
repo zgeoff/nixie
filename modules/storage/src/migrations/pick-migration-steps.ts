@@ -9,19 +9,7 @@ export function pickMigrationSteps(
   ledger: readonly LedgerRow[],
   declared: readonly DeclaredOwner[],
   objectNames: readonly string[],
-): MigrationPlan;
-
-export function pickMigrationSteps(
-  ledger: readonly LedgerRow[],
-  declared: readonly DeclaredOwner[],
-  objectNames?: readonly string[],
-): MigrationPlan | { kind: 'needs-names' };
-
-export function pickMigrationSteps(
-  ledger: readonly LedgerRow[],
-  declared: readonly DeclaredOwner[],
-  objectNames?: readonly string[],
-): MigrationPlan | { kind: 'needs-names' } {
+): MigrationPlan {
   const owners = new Set<string>();
 
   const steps: MigrationStep[] = [];
@@ -39,11 +27,7 @@ export function pickMigrationSteps(
       .filter((row) => row.owner === owner.owner)
       .toSorted((left, right) => left.position - right.position);
 
-    if (recorded.length === 0 && objectNames === undefined) {
-      return { kind: 'needs-names' };
-    }
-
-    const pending = pickPendingSteps(owner, recorded, objectNames ?? []);
+    const pending = pickPendingSteps(owner, recorded, objectNames);
 
     if (pending.kind === 'refused') {
       return pending;

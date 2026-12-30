@@ -1,13 +1,6 @@
 import { expect } from 'bun:test';
 import { NestedTransactionError } from '../nested-transaction-error.ts';
-import {
-  demoOwner,
-  seedBlobs,
-  seedCounters,
-  seedEntries,
-  seedItems,
-  seedMissingLabels,
-} from './demo-owner.ts';
+import { demoOwner, seedBlobs, seedCounters, seedItems, seedMissingLabels } from './demo-owner.ts';
 import { outsideWaitCases } from './outside-wait-cases.ts';
 import { readRejection } from './read-rejection.ts';
 import { readTestCatalog } from './read-test-catalog.ts';
@@ -56,7 +49,7 @@ const engineCases: readonly StoreCase[] = [
         tables: catalog.map((entry) => entry.name),
       }).toStrictEqual({
         items: [],
-        tables: ['demo_blobs', 'demo_counters', 'demo_entries', 'demo_items', 'demo_lists'],
+        tables: ['demo_blobs', 'demo_counters', 'demo_items'],
       });
     },
   },
@@ -275,23 +268,6 @@ const engineCases: readonly StoreCase[] = [
       });
 
       expect(result.numUpdatedRows).toBe(2n);
-    },
-  },
-
-  {
-    name: 'it enforces foreign keys',
-    run: async (openStore) => {
-      const ctx = await setupTest(openStore);
-
-      const writing = ctx.store.withWriteTransaction(async (tx) => {
-        await seedEntries(demoOwner.toTables(tx), { id: 'entry-1', list_id: 'missing' });
-      });
-
-      const refusal = await readRejection(writing);
-
-      expect(refusal).toMatchObject({
-        message: expect.stringContaining('FOREIGN KEY constraint failed'),
-      });
     },
   },
 

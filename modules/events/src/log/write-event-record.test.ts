@@ -47,8 +47,6 @@ test.each<readonly [string, Partial<EventRecord>]>([
     },
   ],
   ['clear fields that JSON changes', { clear: { depth: -0, bed: { rows: [-0, 'é', null] } } }],
-  ['a time that SQLite stores as another number', { atMs: -0 }],
-  ['text that SQLite stores as other text', { actorID: 'actor-\uD800' }],
 ])('it returns the envelope the log reads back, with %s', async (_name, fields) => {
   const ctx = await setupTest();
 

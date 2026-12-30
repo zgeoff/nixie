@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { createTestStore } from '../test-utils/create-test-store.ts';
-import { demoOwner } from '../test-utils/demo-owner.ts';
 import { migrationRunnerCases } from '../test-utils/migration-runner-cases.ts';
 
 test.each(migrationRunnerCases)('#runMigrations $name', (runnerCase) =>
@@ -82,59 +81,5 @@ test('it compares each migration with the last schema', async () => {
       ],
     },
     checks: 3,
-  });
-});
-
-test.each([
-  { method: 'readMigrations', expected: { ran: 2, pending: 0, refusal: null } },
-  { method: 'runMigrations', expected: { kind: 'migrated', applied: [] } },
-] as const)('it skips schema scans in $method for two recorded owners', async (row) => {
-  const ctx = setupTest();
-
-  const store = await createTestStore(ctx.owners);
-
-  const queries = store.recordStatements();
-
-  const result = await store[row.method](ctx.owners, 2000);
-
-  expect({
-    result,
-    scans: queries.filter(
-      (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
-    ),
-  }).toStrictEqual({
-    result: row.expected,
-    scans: [],
-  });
-});
-
-test.each([
-  {
-    method: 'readMigrations',
-    expected: {
-      ran: 1,
-      pending: 0,
-      refusal: expect.objectContaining({ kind: 'refused', reason: 'reserved-owner' }),
-    },
-  },
-  {
-    method: 'runMigrations',
-    expected: expect.objectContaining({ kind: 'refused', reason: 'reserved-owner' }),
-  },
-] as const)('it refuses a reserved owner in $method without scanning schema names', async (row) => {
-  const store = await createTestStore([demoOwner]);
-
-  const queries = store.recordStatements();
-
-  const result = await store[row.method]([{ name: 'sqlite', migrations: [] }], 2000);
-
-  expect({
-    result,
-    scans: queries.filter(
-      (query) => query.sql.includes('from sqlite_schema') && !query.sql.includes('where name ='),
-    ),
-  }).toStrictEqual({
-    result: row.expected,
-    scans: [],
   });
 });
