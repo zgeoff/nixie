@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.209.3](https://github.com/zgeoff/nixie/compare/v0.209.2...v0.209.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* say why any thread waits for its model if you open it late ([#3005](https://github.com/zgeoff/nixie/issues/3005)) ([08eed54](https://github.com/zgeoff/nixie/commit/08eed54560ec8bdf5c7cb024f7974eb114680a93))
+* **web:** show memory, moment and place lines on their threads ([#2992](https://github.com/zgeoff/nixie/issues/2992)) ([063712c](https://github.com/zgeoff/nixie/commit/063712c072ba0d30692fcc41e63a4dd5a9af1a9e))
+
 ## [0.209.2](https://github.com/zgeoff/nixie/compare/v0.209.1...v0.209.2) (2026-12-30)
 
 
