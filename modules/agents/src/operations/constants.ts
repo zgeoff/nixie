@@ -16,8 +16,5 @@ export const REGISTER_IMPACT: Impact = {
   widensAccess: true,
 };
 
-// What a card says of an agent whose tools nobody chose.
-export const EVERY_TOOL = 'Every tool, with each one nixie gains later';
-
 // The words of an agent, which no rule reads.
 export const AGENT_CONTENT = ['name', 'persona', 'instructions'] as const;

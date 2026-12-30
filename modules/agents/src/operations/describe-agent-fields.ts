@@ -1,6 +1,6 @@
 import type { DescriptionField } from '@heynixie/kernel';
 import type { AgentsOptions } from '../types.ts';
-import { EVERY_TOOL } from './constants.ts';
+import { describeEveryTool } from './describe-every-tool.ts';
 import type { AgentDraft } from './types.ts';
 
 type CardOptions = Pick<AgentsOptions, 'keptAccess' | 'keptOperations' | 'memoryOperations'>;
@@ -52,9 +52,7 @@ function describeTools(
   hasMemory: boolean,
 ): DescriptionField[] {
   if (tools === undefined) {
-    const value = hasMemory ? EVERY_TOOL : `${EVERY_TOOL}. Those that need shared memory stay off`;
-
-    return [{ label: 'Tools', value }];
+    return [{ label: 'Tools', value: describeEveryTool(hasMemory) }];
   }
 
   return tools.length === 0

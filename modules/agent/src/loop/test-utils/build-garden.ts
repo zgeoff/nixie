@@ -45,6 +45,7 @@ export function buildGarden(parts: GardenParts) {
   const onRequestEnded = options.onRequestEnded;
   const renderCompaction = options.renderCompaction;
   const readAudience = options.readAudience;
+  const readOtherAgents = options.readOtherAgents;
 
   const renderSystem = () =>
     [hooks.persona ?? facts.persona, facts.systemRest].filter((part) => part !== '').join('\n');
@@ -57,7 +58,10 @@ export function buildGarden(parts: GardenParts) {
       ? {}
       : {
           readAudience: (_wired, inboxID) =>
-            Promise.resolve({ membershipIDs: readAudience(inboxID) }),
+            Promise.resolve({
+              membershipIDs: readAudience(inboxID),
+              ...(readOtherAgents === undefined ? {} : { otherAgents: readOtherAgents() }),
+            }),
         }),
     renderSystem: () => Promise.resolve(renderSystem()),
     ...(promptVersion === undefined

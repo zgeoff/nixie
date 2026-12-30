@@ -21,6 +21,9 @@ interface AgentAccessFieldProps {
   readonly usual: string;
   readonly label: string;
   readonly value: string | undefined;
+
+  // The saved list, which comes back when you tick the box again.
+  readonly saved?: string | undefined;
   readonly onChange: (value: string | undefined) => void;
 }
 
@@ -35,7 +38,7 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
             aria-describedby={props.value === undefined ? hintID : undefined}
             checked={props.value !== undefined}
             onChange={(event) => {
-              const value = event.target.checked ? '' : undefined;
+              const value = event.target.checked ? (props.saved ?? '') : undefined;
 
               props.onChange(value);
             }}

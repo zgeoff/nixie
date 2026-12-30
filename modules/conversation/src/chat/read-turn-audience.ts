@@ -11,7 +11,8 @@ interface AudienceNeeds {
   readonly readAgentName: OrdinaryOptions['readAgentName'];
 }
 
-// Who takes part in the thread of the inbox, with the name of each agent other than the inbox's own.
+// Who takes part in the thread of the inbox, with the name of each other agent that can still take a
+// turn. One that you retired keeps its place in the thread, and reads and says nothing there.
 export async function readTurnAudience(
   wired: WiredRead,
   needs: AudienceNeeds,
@@ -23,13 +24,13 @@ export async function readTurnAudience(
     others.map(async (member) => {
       const name = await needs.readAgentName(wired, member.agentID);
 
-      return { id: member.agentID, name: name ?? member.agentID };
+      return name === null ? [] : [{ id: member.agentID, name }];
     }),
   );
 
   return {
     membershipVersion: audience.membershipVersion,
     membershipIDs: audience.participants.map((member) => member.membershipID),
-    otherAgents,
+    otherAgents: otherAgents.flat(),
   };
 }

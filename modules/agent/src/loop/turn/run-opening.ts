@@ -12,13 +12,15 @@ import { collectSummaryFailures } from './collect-summary-failures.ts';
 import { pickDefinitions } from './pick-definitions.ts';
 import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn } from './pick-step.ts';
+import { readToldLists } from './read-told-lists.ts';
 import { readTurnContext } from './read-turn-context.ts';
 import { toStoredTool } from './to-stored-tool.ts';
 import type { Definitions, Moved, StepRun } from './types.ts';
 import { writeContext } from './write-context.ts';
 
 // Opens the transcript: keeps the prompt, the tools and the status lines that each of its requests
-// sends, one of which names the other agents, with the turn's context, in one commit, so a crash leaves both or neither.
+// sends, one of which names the other agents, with the turn's context, in one commit, so a crash
+// leaves both or neither.
 export async function runOpening(
   run: StepRun,
   turnID: string,
@@ -50,8 +52,11 @@ export async function runOpening(
 
     const ended = await readNewestOpening(tx, threadID);
     const audience = await run.thread.readAudience?.(tx.wired);
+    const told = await readToldLists(tx, run.allRecords);
 
-    const otherAgents = audience?.otherAgents;
+    // The agents that the turn's reply goes to. One that joined during the turn is news to the next.
+    const otherAgents =
+      audience?.otherAgents === undefined ? undefined : (told?.otherAgents ?? audience.otherAgents);
 
     const opened = await appendLoopEvent(tx, threadID, LOOP_KINDS.opened, {
       clear: {

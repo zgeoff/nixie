@@ -1282,3 +1282,59 @@ test('it keeps an agent’s transcript as other agents join, are renamed and lea
     },
   });
 });
+
+test('it tells the others that an agent left once you retire it', async () => {
+  const ctx = await setupTest([]);
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+
+  await ctx.send('Kestrel is here to help.', joined.membershipVersion);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(2);
+  });
+
+  const retired = await ctx.readNixie().you.act('agents.retire', { agentID: ctx.guestID });
+
+  invariant(retired.kind === 'done', () => JSON.stringify(retired));
+
+  ctx.scripted.push(ctx.silent);
+
+  await ctx.send('Carry on alone.', joined.membershipVersion);
+
+  const last = await waitFor(() => {
+    const request = ctx.scripted.requests.at(2);
+
+    invariant(request !== undefined, 'the assistant hears of the message');
+
+    return request;
+  });
+
+  const text = last.messages.flatMap((message) => (message.role === 'user' ? [message.text] : []));
+
+  expect(text.join('\n')).toContain(
+    'Kestrel left this thread. No other agents are in this thread.',
+  );
+});
+
+test('it tells an agent with shared memory and no memory tool that it can read shared memory', async () => {
+  const ctx = await setupTest([]);
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+
+  await ctx.send('Kestrel is here to help.', joined.membershipVersion);
+
+  const request = await waitFor(() => {
+    const found = ctx.scripted.requests.find(ctx.isGuest);
+
+    invariant(found !== undefined, 'the guest hears the message');
+
+    return found;
+  });
+
+  expect(request.system).toContain(
+    'You are Kestrel. You can read shared memory. Every agent with access to it sees the same memories.',
+  );
+});

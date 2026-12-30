@@ -260,6 +260,37 @@ test('it gives an agent what you chose alone, and everything again once you ask 
   });
 });
 
+test('it says on the card that every tool leaves out those that need shared memory while it is off', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const agent = await ctx.createAgent({ tools: [] });
+
+  const agentID = inputField.id('agents.agent').parse(agent.agentID);
+
+  await nixie.host
+    .capability(nixie.actors.assistant, ['agents.edit'])
+    .act('agents.edit', { agentID, tools: null });
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done');
+
+  expect(questions.value[0]?.description).toMatchObject({
+    kind: 'drawn',
+    value: {
+      fields: [
+        {
+          label: 'Tools',
+          value:
+            'Every tool, with each one nixie gains later. Those that need shared memory stay off',
+        },
+      ],
+    },
+  });
+});
+
 test('it keeps the waiting question of an agent that you give every tool', async () => {
   const ctx = await setupTest();
 

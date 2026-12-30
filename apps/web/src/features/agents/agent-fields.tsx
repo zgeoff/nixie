@@ -104,6 +104,7 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
         onChange={(tools) => {
           props.onChange({ tools });
         }}
+        saved={props.base.tools}
         usual="This agent gets every tool, with each one nixie gains later."
         value={values.tools}
       />

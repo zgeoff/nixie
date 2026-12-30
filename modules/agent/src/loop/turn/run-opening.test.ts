@@ -561,3 +561,54 @@ test.each([
     }).toStrictEqual({ before: 1, after: 1, sent: [true, true] });
   },
 );
+
+test('it opens a transcript during a turn with the agents its reply goes to, and tells the next turn who joined', async () => {
+  const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+  const others = { now: [{ id: 'fern', name: 'Fern' }] };
+
+  const ctx = await setupTest({
+    contextWindow: 1000,
+    readAudience: () => ['membership-fern'],
+    readOtherAgents: () => others.now,
+  });
+
+  ctx.script({ text: 'The kale is in.', usage });
+
+  await ctx.say('Is the kale in?');
+  await ctx.settle();
+
+  const summary = ctx.scriptHeld({ text: 'We planted the kale.' });
+
+  ctx.script({ text: 'Water it at noon.' }, { text: 'Rowan can help.' });
+
+  await ctx.say('When do I water it?');
+
+  await summary.entered;
+
+  others.now = [
+    { id: 'fern', name: 'Fern' },
+    { id: 'rowan', name: 'Rowan' },
+  ];
+
+  summary.release();
+
+  await ctx.settle();
+  await ctx.say('Who can help?');
+  await ctx.settle();
+
+  const reads = ctx.requests.slice(2).map((request) => {
+    const text = request.messages
+      .map((message) => ('text' in message ? message.text : ''))
+      .join('\n');
+
+    return {
+      opensWithFern: text.includes('The other agent in this thread is Fern.'),
+      hearsOfRowan: text.includes('Rowan joined this thread.'),
+    };
+  });
+
+  expect(reads).toStrictEqual([
+    { opensWithFern: true, hearsOfRowan: false },
+    { opensWithFern: true, hearsOfRowan: true },
+  ]);
+});

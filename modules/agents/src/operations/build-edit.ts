@@ -16,8 +16,8 @@ import type { AgentRefusal, EditInput } from '../schema/constants.ts';
 import { readAgent } from '../state/read-agent.ts';
 import type { AgentsReadTx, AgentsScope } from '../state/types.ts';
 import type { AgentsOptions } from '../types.ts';
-import { EVERY_TOOL } from './constants.ts';
 import { describeAgentRefusal } from './describe-agent-refusal.ts';
+import { describeEveryTool } from './describe-every-tool.ts';
 import type { AgentsParts } from './types.ts';
 
 export function buildEdit(
@@ -80,7 +80,10 @@ export function buildEdit(
 
       return {
         sentence: `Change the agent ${stored?.body?.name ?? ''}`.trim(),
-        fields: describeChanges({ ...input, ...(tools === null ? {} : { tools }) }),
+        fields: describeChanges(
+          { ...input, ...(tools === null ? {} : { tools }) },
+          input.memory ?? stored?.body?.sharedMemory ?? true,
+        ),
         basis: JSON.stringify([stored?.version, accounts]),
       };
     },
@@ -264,7 +267,7 @@ function pickOperations(
   return grant === null ? current.operations : grant.operations;
 }
 
-function describeChanges(input: EditInput): DescriptionField[] {
+function describeChanges(input: EditInput, hasMemory: boolean): DescriptionField[] {
   const words = [
     ['Name', input.name],
     ['Model', input.model],
@@ -280,7 +283,9 @@ function describeChanges(input: EditInput): DescriptionField[] {
       : [{ label: 'Shared memory', value: input.memory ? 'On' : 'Off' }];
 
   const tools =
-    input.tools === undefined ? [] : [{ label: 'Tools', value: describeTools(input.tools) }];
+    input.tools === undefined
+      ? []
+      : [{ label: 'Tools', value: describeTools(input.tools, hasMemory) }];
 
   const selections = (
     [
@@ -304,9 +309,9 @@ function describeChanges(input: EditInput): DescriptionField[] {
   return [...settings, ...memory, ...tools, ...selections];
 }
 
-function describeTools(tools: readonly string[] | null): string {
+function describeTools(tools: readonly string[] | null, hasMemory: boolean): string {
   if (tools === null) {
-    return EVERY_TOOL;
+    return describeEveryTool(hasMemory);
   }
 
   return tools.length === 0 ? 'None' : tools.join(', ');

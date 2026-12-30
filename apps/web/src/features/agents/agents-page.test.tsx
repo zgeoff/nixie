@@ -180,6 +180,32 @@ test.each([
   });
 });
 
+test('it brings back the saved tools when you tick the box again', async () => {
+  const ctx = setupTest();
+
+  const agent = {
+    agentID: 'agent-two',
+    name: 'Plover',
+    state: 'active',
+    isOriginal: false,
+    model: null,
+    memory: true,
+    tools: ['notebook_read', 'time_now'],
+  } as const;
+
+  ctx.stub.updateValue('agents.list', { defaultAgentID: null, agents: [agent] });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Plover' });
+
+  await ctx.user.click(edit);
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Choose tools' }));
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Choose tools' }));
+
+  expect(rendered.getByRole('textbox', { name: 'Tools' })).toHaveValue('notebook_read\ntime_now');
+});
+
 test('it asks for the accounts, skills and places you enter when adding an agent', async () => {
   const ctx = setupTest();
 
