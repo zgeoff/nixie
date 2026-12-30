@@ -1,4 +1,4 @@
-import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import { KEY_TABLES } from '@heynixie/events';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { CopyMark, Store } from '@heynixie/storage';
 import { writeStoreCopy } from '../write-store-copy.ts';
@@ -18,7 +18,5 @@ export function copyStore(store: Store, plan: StoreCopyPlan): Promise<CopyMark> 
     copyID: plan.ids.uuid(),
     takenAtMs: plan.clock.now(),
     apart: KEY_TABLES,
-    seqFrom: LOG_SEQ,
-    lineID: plan.ids.uuid(),
   });
 }

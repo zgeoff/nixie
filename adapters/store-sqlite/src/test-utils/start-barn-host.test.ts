@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import { KEY_TABLES } from '@heynixie/events';
 import { SendRefusedError, defineFeature } from '@heynixie/kernel';
 import type { Service } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
@@ -60,8 +60,6 @@ function setupTest() {
       copyID: name,
       takenAtMs,
       apart: KEY_TABLES,
-      seqFrom: LOG_SEQ,
-      lineID: crypto.randomUUID(),
     });
 
   const readShedTables = () =>
@@ -99,7 +97,6 @@ function setupTest() {
         apartPath: join(folder, keys, COPY_FILES.apart),
         apart: KEY_TABLES,
         storePath: join(folder, 'restored.db'),
-        lineID: crypto.randomUUID(),
       }),
 
     // A letter waits under a pause when the copy is taken, and the original posts it after.

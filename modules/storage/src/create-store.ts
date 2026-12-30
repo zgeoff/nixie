@@ -5,8 +5,6 @@ import { transactionBrand } from './constants.ts';
 import { readCopyMark } from './copy/read-copy-mark.ts';
 import { removeCopyMark } from './copy/remove-copy-mark.ts';
 import { writeCopy } from './copy/write-copy.ts';
-import { writeFirstLine } from './copy/write-first-line.ts';
-import { readLineID } from './lines/read-line-id.ts';
 import { readMigrations } from './migrations/read-migrations.ts';
 import { runMigrations } from './migrations/run-migrations.ts';
 import { NestedTransactionError } from './nested-transaction-error.ts';
@@ -245,7 +243,11 @@ export function createStore(engine: StoreEngine): Store {
 
     scrub: () => runInTurn((db) => runScrub(db)),
     writeCopy: async (request) => {
-      await runInTurn((db) => writeFirstLine(db, request.lineID));
+      if (isInTransaction()) {
+        throw new NestedTransactionError();
+      }
+
+      ensureOpen(life);
 
       const copying = writeCopy(engine, request);
 
@@ -259,7 +261,6 @@ export function createStore(engine: StoreEngine): Store {
     },
     readCopyMark: () => runInTurn((db) => readCopyMark(db)),
     removeCopyMark: () => runInTurn((db) => removeCopyMark(db)),
-    readLineID: () => runInTurn((db) => readLineID(db)),
 
     close: () => {
       if (isInTransaction()) {

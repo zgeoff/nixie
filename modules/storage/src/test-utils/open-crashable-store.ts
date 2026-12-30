@@ -87,7 +87,6 @@ export function openCrashableStore(
       writeCopy: (request) => answer(() => store.writeCopy(request)),
       readCopyMark: () => answer(() => store.readCopyMark()),
       removeCopyMark: () => answer(() => store.removeCopyMark()),
-      readLineID: () => answer(() => store.readLineID()),
       close: () => answer(() => store.close()),
     },
     crash: () => {
