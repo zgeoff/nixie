@@ -92,7 +92,6 @@ async function setupTest() {
           purpose: 'turn',
           threadID: 'thread-1',
           turnID: 'turn-1',
-          run: null,
           requestID: 'request-1',
           startedAtMs: 0,
           startedSeq: 1,

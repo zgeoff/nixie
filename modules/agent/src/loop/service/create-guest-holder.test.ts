@@ -77,10 +77,10 @@ test('it closes the sandbox when the user interrupts the turn', async () => {
   expect(ctx.guests.log).toStrictEqual(['open bed 1', 'close bed 1']);
 });
 
-test('it closes the sandbox of a stopped run and gives it up', async () => {
+test('it closes the sandbox of a stopped thread and gives it up', async () => {
   const ctx = await setupTest();
 
-  await ctx.plant('peas');
+  await ctx.openPlot('peas');
 
   const held = ctx.scriptHeld({ text: 'Let me think.' });
 
@@ -88,7 +88,7 @@ test('it closes the sandbox of a stopped run and gives it up', async () => {
 
   await held.entered;
 
-  await ctx.stopRun('peas');
+  await ctx.stopPlot('peas');
   await ctx.settle();
 
   expect(ctx.guests.log).toStrictEqual(['open peas 1', 'remove peas', 'close peas 1']);
@@ -131,7 +131,7 @@ test('it closes the sandbox when the host stops', async () => {
 test('it opens a sandbox of its own for each thread, though both ask at once', async () => {
   const ctx = await setupTest({ slots: 2 });
 
-  await ctx.plant('peas');
+  await ctx.openPlot('peas');
 
   const bed = ctx.scriptHeld({ text: 'One.' });
   const peas = ctx.scriptHeld({ text: 'Two.' });
@@ -263,34 +263,6 @@ test('it ends an interrupted turn whose sandbox never opens as interrupted, and 
     ends: ['interrupted'],
     log: [],
   });
-});
-
-test('it gives up the sandboxes of a thread that ended', async () => {
-  const ctx = await setupTest();
-
-  await ctx.plant('peas');
-
-  ctx.script({ text: 'One.' });
-
-  await ctx.sayTo('peas', 'Hi.');
-  await ctx.settle();
-  await ctx.finish('peas', 'ended');
-
-  expect(ctx.guests.log).toStrictEqual(['open peas 1', 'close peas 1', 'remove peas']);
-});
-
-test('it keeps the sandbox of a thread that stays open', async () => {
-  const ctx = await setupTest();
-
-  await ctx.plant('peas');
-
-  ctx.script({ text: 'One.' });
-
-  await ctx.sayTo('peas', 'Hi.');
-  await ctx.settle();
-  await ctx.finish('peas', 'open');
-
-  expect(ctx.guests.log).toStrictEqual(['open peas 1', 'close peas 1']);
 });
 
 test('it refuses a generic forget that would bypass transcript cleanup', async () => {

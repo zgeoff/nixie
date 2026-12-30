@@ -89,6 +89,19 @@ test('it asks the model for small requests, and none while that is off, waits, o
   expect(asked).toStrictEqual([ctx.ready, null, null, null]);
 });
 
+test('it runs a thread on a model that has no price', async () => {
+  const ctx = await setupTest();
+
+  const chosen = { ...ctx.ready, model: 'windfall-1' };
+  const models = ctx.build(chosen);
+
+  const read = await ctx.read((wired) =>
+    models.readModel(wired, { feature: 'conversation', threadID: 'thread-1' }),
+  );
+
+  expect(read).toStrictEqual(chosen);
+});
+
 test('it has a thread wait for the sandbox host, or for what its model waits for', async () => {
   const ctx = await setupTest();
 

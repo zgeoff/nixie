@@ -580,20 +580,3 @@ test('it opens the next turn for a message that wakes nobody and came before the
     { first: 65, last: 65, count: 1 },
   ]);
 });
-
-test('it ends a run that goes on in a pause once the only message that it was to read is forgotten', async () => {
-  const ctx = await setupTest({ runsWhileHeld: true });
-
-  await ctx.plant('tide');
-  await ctx.pause();
-
-  const said = await ctx.sayTo('tide', 'Check the tide.', { atMs: 60_000 });
-
-  await ctx.forget(said, 'tide');
-
-  ctx.clock.advance(60_000);
-
-  await ctx.settle();
-
-  expect(ctx.turnEnds.map((end) => end.outcome)).toStrictEqual(['finished']);
-});

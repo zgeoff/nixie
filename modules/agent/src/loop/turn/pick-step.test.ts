@@ -25,7 +25,6 @@ function setupTest(hasContext = false) {
     pictureLimit: { count: 2, bytes: 1000 },
     hasContext,
     newMessageID: null,
-    scopeID: null,
     nowMs: 1_000_000,
     model: null,
     provider: null,
@@ -37,7 +36,6 @@ function setupTest(hasContext = false) {
 
   return {
     facts,
-    runFacts: { ...facts, scopeID: 'run-1' },
     source,
 
     // A thread's records in seq order, from short specs.
@@ -50,7 +48,7 @@ function setupTest(hasContext = false) {
           erased: false,
         }),
       ),
-    input: (turnID = 't-1', scopeID: string | null = null): RecordSpec => ({
+    input: (turnID = 't-1'): RecordSpec => ({
       kind: 'input',
       zone: 'UTC',
       turnID,
@@ -58,7 +56,6 @@ function setupTest(hasContext = false) {
       messageID: 'm-1',
       source,
       sentAtMs: 1,
-      ...(scopeID === null ? {} : { scopeID }),
     }),
     wake: (turnID = 't-1'): RecordSpec => ({ kind: 'input', turnID, wake: true, key: 'clock-1' }),
     started: (requestID = 'r-1', turnID = 't-1'): RecordSpec => ({
@@ -341,24 +338,16 @@ test('it ignores an interrupt of an earlier turn', () => {
   });
 });
 
-test.each([{ scopeID: null }, { scopeID: 'run-1' }])(
-  'it asks for the model again at once after a refused key, under the run $scopeID',
-  (row) => {
-    const ctx = setupTest();
+test('it asks for the model again at once after a refused key', () => {
+  const ctx = setupTest();
+  const records = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'auth'));
 
-    const records = ctx.build(
-      ctx.input('t-1', row.scopeID),
-      ctx.started(),
-      ctx.failed('r-1', 'auth'),
-    );
-
-    expect(pickStep(records, { ...ctx.facts, scopeID: row.scopeID, nowMs: 3 })).toStrictEqual({
-      kind: 'request',
-      turnID: 't-1',
-      cutBy: null,
-    });
-  },
-);
+  expect(pickStep(records, { ...ctx.facts, nowMs: 3 })).toStrictEqual({
+    kind: 'request',
+    turnID: 't-1',
+    cutBy: null,
+  });
+});
 
 test('it counts no refused key as a try, and waits a little longer after each one in a row', () => {
   const ctx = setupTest();
@@ -560,38 +549,15 @@ test.each([
   expect(step.kind).toBe(row.kind);
 });
 
-test('it counts the failed requests of a thread with a run from the last answer', () => {
-  const ctx = setupTest();
-
-  const records = ctx.build(
-    ctx.input('t-1', 'run-1'),
-    ctx.started(),
-    ctx.failed('r-1', 'rate_limit'),
-    ctx.started('r-2'),
-    ctx.toolUses('r-2', ['c-1']),
-    ctx.ended('c-1'),
-    ctx.started('r-3'),
-    ctx.failed('r-3', 'rate_limit'),
-  );
-
-  expect(pickStep(records, ctx.runFacts)).toStrictEqual({
-    kind: 'request',
-    turnID: 't-1',
-    cutBy: null,
-  });
-});
-
 test.each([
   {
-    title: 'goes on after failures at requests 5, 30 and 60 with every other one answered',
-    requests: Array.from({ length: 60 }, (_, index) =>
-      [5, 30, 60].includes(index + 1) ? 'failed' : 'answered',
-    ),
+    title: 'goes on when an answer came between the cuts',
+    requests: ['cut', 'cut', 'answered', 'cut', 'cut'],
     step: { kind: 'request', turnID: 't-1', cutBy: null },
   },
   {
-    title: 'ends at the third failure in a row',
-    requests: ['answered', 'failed', 'failed', 'failed'],
+    title: 'ends at the third cut after an answer',
+    requests: ['cut', 'answered', 'cut', 'cut', 'cut'],
     step: {
       kind: 'end-turn',
       turnID: 't-1',
@@ -599,47 +565,15 @@ test.each([
     },
   },
   {
-    title: 'ends at the third failure in a row when a message joined between them',
-    requests: ['failed', 'failed', 'joined', 'failed'],
+    title: 'ends when restarts cut its summary three times',
+    requests: ['cut-summary', 'cut-summary', 'cut-summary'],
     step: {
       kind: 'end-turn',
       turnID: 't-1',
       end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
     },
   },
-  {
-    title: 'lets the first cut after an answer go free again',
-    requests: ['cut', 'cut', 'cut', 'answered', 'cut', 'cut', 'cut'],
-    step: { kind: 'request', turnID: 't-1', cutBy: null },
-  },
-  {
-    title: 'ends at the fourth cut after an answer',
-    requests: ['cut', 'answered', 'cut', 'cut', 'cut', 'cut'],
-    step: {
-      kind: 'end-turn',
-      turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
-    },
-  },
-  {
-    title: 'ends at the third failure when a summary came between them',
-    requests: ['failed', 'failed', 'summarised', 'failed'],
-    step: {
-      kind: 'end-turn',
-      turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
-    },
-  },
-  {
-    title: 'ends when restarts cut its summary four times',
-    requests: ['cut-summary', 'cut-summary', 'cut-summary', 'cut-summary'],
-    step: {
-      kind: 'end-turn',
-      turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 3 } },
-    },
-  },
-] as const)('it $title, on a thread with a run and a limit of 3', (row) => {
+] as const)('it $title, with a limit of 3', (row) => {
   const ctx = setupTest();
 
   const parts = {
@@ -648,53 +582,19 @@ test.each([
       ctx.toolUses(id, [`c-${id}`]),
       ctx.ended(`c-${id}`),
     ],
-    failed: (id: string) => [ctx.started(id), ctx.failed(id, 'rate_limit')],
     cut: (id: string) => [ctx.started(id), ctx.cut(id)],
-    joined: () => [ctx.input()],
-    summarised: (id: string) => [
-      ctx.compacting(id),
-      { kind: 'compacted', zone: 'UTC', turnID: 't-1', requestID: id } satisfies RecordSpec,
-    ],
     'cut-summary': (id: string) => [ctx.compacting(id), ctx.cut(id, 'compaction')],
   };
 
   const records = ctx.build(
-    ctx.input('t-1', 'run-1'),
+    ctx.input(),
     ...row.requests.flatMap((request, index) => parts[request](`r-${index + 1}`)),
   );
 
-  const facts = {
-    ...ctx.runFacts,
-    settings: { ...ctx.runFacts.settings, unansweredLimit: 3 },
-  };
+  const facts = { ...ctx.facts, settings: { ...ctx.facts.settings, unansweredLimit: 3 } };
 
   expect(pickStep(records, facts)).toStrictEqual(row.step);
 });
-
-test.each([
-  { cuts: 2, step: { kind: 'request', turnID: 't-1', cutBy: null } },
-  {
-    cuts: 3,
-    step: {
-      kind: 'end-turn',
-      turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 2 } },
-    },
-  },
-])(
-  'it lets the first restart cut go free on a thread with a run, and counts each later one, at $cuts cuts',
-  (row) => {
-    const ctx = setupTest();
-    const requestIDs = Array.from({ length: row.cuts }, (_, index) => `r-${index + 1}`);
-
-    const records = ctx.build(
-      ctx.input('t-1', 'run-1'),
-      ...requestIDs.flatMap((requestID) => [ctx.started(requestID), ctx.cut(requestID)]),
-    );
-
-    expect(pickStep(records, ctx.runFacts)).toStrictEqual(row.step);
-  },
-);
 
 test('it skips the retry wait for a waiting message', () => {
   const ctx = setupTest();
@@ -890,28 +790,6 @@ test('it waits the first retry delay after a passing failure that follows a rebu
     untilMs: atMs + 1000,
     reason: 'rate_limit',
   });
-});
-
-test('it retries a passing failure under a run until the unanswered limit, then fails the turn', () => {
-  const ctx = setupTest();
-  const once = ctx.build(ctx.input('t-1', 'run-1'), ctx.started(), ctx.failed('r-1', 'rate_limit'));
-
-  const twice = ctx.build(
-    ctx.input('t-1', 'run-1'),
-    ctx.started(),
-    ctx.failed('r-1', 'rate_limit'),
-    ctx.started('r-2'),
-    ctx.failed('r-2', 'rate_limit'),
-  );
-
-  expect([pickStep(once, ctx.runFacts), pickStep(twice, ctx.runFacts)]).toStrictEqual([
-    { kind: 'request', turnID: 't-1', cutBy: null },
-    {
-      kind: 'end-turn',
-      turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'unanswered', count: 2 } },
-    },
-  ]);
 });
 
 test('it compacts at a turn start from the newest answer that reported usage', () => {
@@ -1216,22 +1094,11 @@ test('it waits out the retry delay before it sends again', () => {
   ]);
 });
 
-test.each([
-  {
-    title: 'the same delay on a thread with a run',
-    scopeID: 'run-1',
-    waitMs: 1000,
-  },
-  {
-    title: 'a doubled delay, up to the longest wait, on a thread with no run',
-    scopeID: null,
-    waitMs: 1500,
-  },
-])('it waits $title after a second failure in a row', (row) => {
+test('it waits a doubled delay, up to the longest wait, after a second failure in a row', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
-    ctx.input('t-1', row.scopeID),
+    ctx.input(),
     ctx.started(),
     ctx.failed('r-1', 'rate_limit'),
     ctx.started('r-2'),
@@ -1240,17 +1107,11 @@ test.each([
 
   const atMs = records.at(-1)?.atMs ?? 0;
 
-  const facts = {
-    ...ctx.facts,
-    scopeID: row.scopeID,
-    settings: { ...ctx.facts.settings, unansweredLimit: 3 },
-  };
-
   expect([
-    pickStep(records, { ...facts, nowMs: atMs + row.waitMs - 1 }),
-    pickStep(records, { ...facts, nowMs: atMs + row.waitMs }),
+    pickStep(records, { ...ctx.facts, nowMs: atMs + 1499 }),
+    pickStep(records, { ...ctx.facts, nowMs: atMs + 1500 }),
   ]).toStrictEqual([
-    { kind: 'wait', untilMs: atMs + row.waitMs, reason: 'rate_limit' },
+    { kind: 'wait', untilMs: atMs + 1500, reason: 'rate_limit' },
     { kind: 'request', turnID: 't-1', cutBy: null },
   ]);
 });
@@ -1623,14 +1484,7 @@ test('it ends the turn for the second refusal for size, unless an older store re
   ]);
 });
 
-test.each([
-  {
-    title: 'ends a turn opened under another scope as interrupted',
-    scopeID: 'run-2',
-    kind: 'end-turn',
-  },
-  { title: 'goes on with a turn opened under the same scope', scopeID: 'run-1', kind: 'request' },
-])('it $title', (row) => {
+test('it ends a stored turn that an earlier release opened for a run as interrupted', () => {
   const ctx = setupTest();
 
   const records = ctx.build({
@@ -1644,7 +1498,11 @@ test.each([
     scopeID: 'run-1',
   });
 
-  expect(pickStep(records, { ...ctx.facts, scopeID: row.scopeID }).kind).toBe(row.kind);
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
+    kind: 'end-turn',
+    turnID: 't-1',
+    end: { outcome: 'interrupted' },
+  });
 });
 
 test.each([
@@ -1679,11 +1537,4 @@ test.each([
   };
 
   expect(pickStep(records, facts)).toStrictEqual(row.step);
-});
-
-test('it ends a turn opened under no scope once the thread works for a run', () => {
-  const ctx = setupTest();
-  const records = ctx.build(ctx.input());
-
-  expect(pickStep(records, { ...ctx.facts, scopeID: 'run-1' }).kind).toBe('end-turn');
 });

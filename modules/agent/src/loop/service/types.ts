@@ -241,7 +241,6 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
 export interface ModelReply {
   readonly threadID: string;
   readonly messageID: string;
-  readonly run: SubjectRef | null;
   readonly audienceMembershipIDs?: readonly string[];
 
   readonly model: string;
@@ -253,7 +252,6 @@ export interface ModelReply {
 
 export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome' | 'interruptedBy'> {
   readonly threadID: string;
-  readonly run: SubjectRef | null;
 
   // Why the turn failed, or null for any other end. The thread itself says nothing of it, so the
   // feature tells whoever reads the thread.
@@ -306,7 +304,7 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
 }
 
 // What a feature does with the threads a model runs for it.
-export interface ModelThreads extends OwnThreads {
+export interface ModelThreads extends Omit<OwnThreads, 'begin' | 'finish' | 'stop'> {
   // Ends an open draft after a waking post while leaving any tool in progress.
   readonly interruptDraft: (wired: WiredTx, inboxID: string, post: SubjectRef) => Promise<void>;
 

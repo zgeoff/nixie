@@ -13,20 +13,15 @@ export function pickRetry(
   known: Pick<KnownTurn, 'turnID' | 'retry'> | null,
 ): ModelRetry | null {
   const open = collectOpenTurn(records);
-  const turn = open?.records ?? [];
 
   if (known !== null && known.turnID === open?.turnID && known.retry?.nextAtMs !== 0) {
     return known.retry !== null && known.retry.nextAtMs > nowMs ? known.retry : null;
   }
 
-  const opening = turn.find((record) => record.kind === 'input');
-  const scopeID = opening?.kind === 'input' ? (opening.scopeID ?? null) : null;
-
   const step = pickStep(records, {
     settings,
     hasContext: false,
     newMessageID: null,
-    scopeID,
     nowMs,
 
     // Whatever opens the transcript comes after the wait.

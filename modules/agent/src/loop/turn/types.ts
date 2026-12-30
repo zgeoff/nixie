@@ -276,10 +276,6 @@ export interface LoopThread {
   // Wakes the thread once it has sat idle. The turn that a wake opens may end with nothing said.
   readonly idleWake?: IdleWake;
 
-  // The run that the thread's turns work for, as a token. A turn opened under one ends as interrupted
-  // once the thread works for another, so it never acts for the next one.
-  readonly scopeID?: string;
-
   readonly readAudience?: (wired: WiredRead) => Promise<TurnAudience | null>;
 
   readonly reserveReply: (wired: WiredTx) => Promise<ReservedReply>;

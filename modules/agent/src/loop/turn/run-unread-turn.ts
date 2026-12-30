@@ -1,6 +1,5 @@
 import { EVENTS_TYPE } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
-import { isRunOver } from './is-run-over.ts';
 import { pickTurnGaps } from './pick-turn-gaps.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickUnread } from './pick-unread.ts';
@@ -14,7 +13,6 @@ import { writeWakeTurn } from './write-wake-turn.ts';
 // Open the turn with the messages the step read or the queued wakes.
 export async function runUnreadTurn(run: StepRun): Promise<Moved> {
   const step = run.thread.step;
-  const scopeID = run.thread.scopeID;
 
   const unread = await step.readUnread();
 
@@ -43,11 +41,6 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
 
     if (plan.kind === 'take') {
       await step.take(tx.wired, plan.messages);
-    }
-
-    // No turn will end this run now, so its feature hears here that it is over.
-    if (plan.kind === 'take' && scopeID !== undefined && isRunOver(run.allRecords, scopeID)) {
-      await run.thread.turnEnded?.(tx.wired, { turnID: tx.newID(), outcome: 'finished', scopeID });
     }
 
     if (plan.kind !== 'open') {

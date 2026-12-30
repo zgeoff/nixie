@@ -59,7 +59,6 @@ export async function writeAskEnd(
     purpose: 'ask',
     threadID: null,
     turnID: null,
-    run: null,
     requestID: ask.request_id,
     startedAtMs: ask.started_at_ms,
     startedSeq: ask.started_seq,

@@ -108,11 +108,6 @@ export interface StepFacts extends OpeningFacts {
   // never a second.
   readonly newMessageID: string | null;
 
-  // The run the thread works for now, or null. A turn opened under another one stops, so a run's work
-  // never joins a turn that isn't its own. Under a run, each failed request counts toward the limit.
-  // Without one, a passing failure is retried with no limit.
-  readonly scopeID: string | null;
-
   // The log's place of the last connect of the model's provider, or null when there is none.
   readonly connectedSeq: number | null;
 
@@ -141,7 +136,7 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
 
   // A stop closes every tool use the round left unanswered first: a provider refuses a transcript
   // with a tool use that has no result, and that would fail every later turn.
-  if (isTurnStopped(turnRecords, turnID, facts)) {
+  if (isTurnStopped(turnRecords, turnID)) {
     if (round?.kind === 'tool-use') {
       return { kind: 'skip-tool-use', turnID, ref: round.ref };
     }
@@ -217,14 +212,13 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
   return endsTurn ? { kind: 'end-turn', turnID, end: { outcome: 'finished', silent: true } } : null;
 }
 
-// A turn whose thread now lists another scope, such as an earlier run's, stops too. So does one that an
-// earlier release stopped at a limit of its run.
-function isTurnStopped(records: readonly LoopRecord[], turnID: string, facts: StepFacts): boolean {
+// A turn that an earlier release opened for a run, or stopped at a limit of one, stops too, because
+// nothing begins a run on a model's thread now.
+function isTurnStopped(records: readonly LoopRecord[], turnID: string): boolean {
   const opening = records.find((record) => record.kind === 'input');
-  const openedScopeID = opening?.kind === 'input' ? (opening.scopeID ?? null) : null;
 
   return (
-    openedScopeID !== facts.scopeID ||
+    (opening?.kind === 'input' && opening.scopeID !== undefined) ||
     records.some(
       (record) =>
         (record.kind === 'interrupt' || record.kind === 'limited') && record.turnID === turnID,
@@ -235,8 +229,7 @@ function isTurnStopped(records: readonly LoopRecord[], turnID: string, facts: St
 // A retry sends the same input, so this ends the turn at once; the rest try again after a wait.
 const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set(['invalid_request', 'not_allowed']);
 
-// Only the owner can fix these, so a thread that keeps retrying ends its turn at once and waits for
-// the next message. Any other thread retries them.
+// Only the owner can fix these, so the turn ends at once and the thread waits for the next message.
 const OWNER_FAILURES: ReadonlySet<FailureKind> = new Set([
   'billing',
   'quota',
@@ -291,18 +284,12 @@ function pickRequestStep(
     lastEnd !== undefined &&
     lastEnd.kind === 'request-ended' &&
     lastEnd.error !== null &&
-    (FINAL_FAILURES.has(lastEnd.error) ||
-      (facts.scopeID === null && OWNER_FAILURES.has(lastEnd.error)))
+    (FINAL_FAILURES.has(lastEnd.error) || OWNER_FAILURES.has(lastEnd.error))
   ) {
     return failTurn(turnID, { kind: 'model', error: lastEnd.error });
   }
 
-  const unanswered =
-    facts.scopeID === null
-      ? countTrailingCuts(ends)
-      : countTurnFailures(
-          turn.filter((record) => record.seq > Math.max(lastMessage?.seq ?? 0, capSeq)),
-        );
+  const unanswered = countTrailingCuts(ends);
 
   if (unanswered >= settings.unansweredLimit) {
     return failTurn(turnID, { kind: 'unanswered', count: unanswered });
@@ -413,30 +400,6 @@ function countTrailingCuts(ends: readonly LoopRecord[]): number {
   return ends.length - lastOther - 1;
 }
 
-// A failed request counts from the model's last answer, and so does each cut after the first, which
-// is free. A summary that failed counts for nothing.
-function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
-  let errors = 0;
-  let cuts = 0;
-
-  for (const record of sinceAnswer.filter((candidate) => !isUncountedEnd(candidate))) {
-    if (
-      record.kind === 'request-ended' &&
-      record.error !== null &&
-      record.error !== 'overflow' &&
-      !isFailedCompaction(record)
-    ) {
-      errors += 1;
-    }
-
-    if (record.kind === 'request-ended' && record.error === null) {
-      cuts += 1;
-    }
-  }
-
-  return errors + Math.max(cuts - 1, 0);
-}
-
 // A provider can name any time, so nixie holds a turn for no longer than this on its word.
 const LONGEST_PROVIDER_WAIT_MS = 24 * 60 * 60_000;
 
@@ -459,14 +422,9 @@ function pickRetryWait(
   return { kind: 'wait', untilMs, reason: last.error };
 }
 
-// A thread that keeps retrying backs off, doubling up to the longest wait; any other waits the same
-// each time.
+// Doubles after each failure in a row, up to the longest wait.
 function pickRetryDelayMs(ends: readonly LoopRecord[], facts: StepFacts): number {
   const settings = facts.settings;
-
-  if (facts.scopeID !== null) {
-    return settings.retryDelayMs;
-  }
 
   const failures = ends.filter(
     (record) =>

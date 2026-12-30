@@ -188,7 +188,6 @@ async function setupTest(startAt: string) {
       return lines.filter((line) => line.state === 'pending').length;
     },
     runTimers: () => current.parts.bench.run(),
-    runChores: () => running.host.runWorker('threads.chores-1'),
 
     // Moves the clock to a moment, then the timers look, then the chores step until they rest.
     passTo: async (at: string) => {

@@ -101,8 +101,7 @@ export interface TurnEnded {
   readonly outcome: TurnOutcome;
   readonly interruptedBy?: SubjectRef;
 
-  // The scope the turn opened under, which can differ from the listed thread's once the turn
-  // ends because the thread moved on, such as to a task's next run.
+  // The run that an earlier release opened the turn for, left out for any other turn.
   readonly scopeID?: string;
 
   // Why the turn failed, for a thread that tells its own reader.
@@ -150,11 +149,10 @@ export interface PricedRequest
   // asker when the work that asked a question ended before the answer.
   readonly cutBy?: NonNullable<RequestEnded['cutBy']> | 'asker';
 
-  // ask for a feature's question with no thread, which has no turn and no run either.
+  // ask for a feature's question with no thread, which has no turn either.
   readonly purpose: RequestEnded['purpose'] | 'ask';
   readonly threadID: string | null;
   readonly turnID: string | null;
-  readonly run: SubjectRef | null;
 }
 
 export interface IdleWake {

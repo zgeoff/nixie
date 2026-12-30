@@ -144,10 +144,6 @@ async function setupTest() {
 
   await write(async (wired) => {
     await work.open(wired, { id: 'bed', cause: [] });
-
-    await work.begin(wired, 'bed', {
-      run: { type: 'garden.season', id: 'spring' },
-    });
   });
 
   // Each block closes on a fresh ID of the test host's.

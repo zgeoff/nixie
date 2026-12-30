@@ -182,43 +182,35 @@ test('it carries every message of the open turn whole into a rebuilt transcript,
   ]);
 });
 
-test.each([
-  { title: 'that is there for good', threadID: 'bed' },
-  { title: 'with a run', threadID: 'prices' },
-])(
-  'it fails the turn of a thread $title when the rebuilt transcript is refused for its size too, and answers the next message',
-  async (row) => {
-    const ctx = await setupTest();
+test('it fails the turn when the rebuilt transcript is refused for its size too, and answers the next message', async () => {
+  const ctx = await setupTest();
 
-    await ctx.plant('prices');
+  ctx.script(
+    { fail: { error: 'overflow', detail: 'prompt is too long' } },
+    { fail: { error: 'overflow', detail: 'prompt is too long' } },
+  );
 
-    ctx.script(
-      { fail: { error: 'overflow', detail: 'prompt is too long' } },
-      { fail: { error: 'overflow', detail: 'prompt is too long' } },
-    );
+  await ctx.say('Hi.');
+  await ctx.settle();
 
-    await ctx.sayTo(row.threadID, 'Hi.');
-    await ctx.settle();
+  const refused = await ctx.readPurposes('bed');
 
-    const refused = await ctx.readPurposes(row.threadID);
+  ctx.script({ text: 'Hello again.' });
 
-    ctx.script({ text: 'Hello again.' });
+  await ctx.say('Still there?');
+  await ctx.settle();
 
-    await ctx.sayTo(row.threadID, 'Still there?');
-    await ctx.settle();
+  const log = await ctx.readLog();
 
-    const log = await ctx.readLog();
-
-    expect({ refused, log }).toStrictEqual({
-      refused: ['turn', 'turn'],
-      log: [
-        "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window.",
-        'said: Hello again.',
-        'turn finished',
-      ],
-    });
-  },
-);
+  expect({ refused, log }).toStrictEqual({
+    refused: ['turn', 'turn'],
+    log: [
+      "turn failed: The newest message or tool result is larger than the model's context window, which is 200000 tokens. Choose a model with a larger window.",
+      'said: Hello again.',
+      'turn finished',
+    ],
+  });
+});
 
 test.each([
   { title: 'gave the thread a model with a larger window', isSet: true, contextWindow: 1_000_000 },
@@ -368,13 +360,11 @@ test('it stops a thread that rebuilds again and again at an interrupt between tw
 
 test.each<{
   title: string;
-  threadID: string;
   replies: readonly ScriptedReply[];
   failure: TurnFailure;
 }>([
   {
     title: 'the refused request with its error',
-    threadID: 'bed',
     replies: [{ fail: { error: 'invalid_request', detail: 'max_tokens is too large' } }],
     failure: {
       text: 'nixie could not answer: the model provider refused the request (invalid_request). Write again to retry.',
@@ -383,7 +373,6 @@ test.each<{
   },
   {
     title: 'the request that nixie may not send and how to get past it',
-    threadID: 'bed',
     replies: [{ fail: { error: 'not_allowed', detail: 'the address is in a denied range' } }],
     failure: {
       text: "nixie could not answer: it may not contact the model. Check the model's address and what nixie's network settings allow, then write again.",
@@ -392,7 +381,6 @@ test.each<{
   },
   {
     title: 'the refused account and how to get past it',
-    threadID: 'bed',
     replies: [{ fail: { error: 'billing', detail: 'the card is out of credit' } }],
     failure: {
       text: 'nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account, then write again.',
@@ -401,7 +389,6 @@ test.each<{
   },
   {
     title: 'the missing model and how to get past it',
-    threadID: 'bed',
     replies: [{ fail: { error: 'model_not_found', detail: 'no model is named fern' } }],
     failure: {
       text: 'nixie could not answer: the model provider has no such model. Check the configured model, then write again.',
@@ -410,11 +397,10 @@ test.each<{
   },
   {
     title: 'the newest of several errors',
-    threadID: 'prices',
     replies: [
-      { fail: { error: 'rate_limit', detail: 'the stall is full' } },
-      { fail: { error: 'overloaded', detail: 'the queue is long' } },
-      { fail: { error: 'server_error', detail: 'the oven is cold' } },
+      { fail: { error: 'sandbox', detail: 'the shed is locked' } },
+      { fail: { error: 'sandbox', detail: 'the path is flooded' } },
+      { fail: { error: 'sandbox', detail: 'the oven is cold' } },
     ],
     failure: {
       text: 'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
@@ -423,7 +409,6 @@ test.each<{
   },
   {
     title: 'the memory limit once, when the sandbox was killed for memory',
-    threadID: 'bed',
     replies: Array.from({ length: 3 }, (): ScriptedReply => ({
       fail: {
         error: 'out_of_memory',
@@ -437,7 +422,6 @@ test.each<{
   },
   {
     title: "how many requests went unanswered, when a sandbox's own error quotes the memory limit",
-    threadID: 'bed',
     replies: Array.from({ length: 3 }, (): ScriptedReply => ({
       fail: {
         error: 'sandbox',
@@ -452,11 +436,9 @@ test.each<{
 ])('it tells the feature why a turn failed: $title', async (row) => {
   const ctx = await setupTest();
 
-  await ctx.plant('prices');
-
   ctx.script(...row.replies);
 
-  await ctx.sayTo(row.threadID, 'Read the price list.');
+  await ctx.say('Read the price list.');
   await ctx.settle();
 
   ctx.clock.advance(30_000);
@@ -475,8 +457,6 @@ test.each<{
 test('it tells the feature of no error before the last answer when restarts cut each request after it', async () => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 
-  await ctx.plant('prices');
-
   const cut: ScriptedReply = { text: 'Never sent.', gate: new Promise(() => {}) };
 
   ctx.script(
@@ -485,16 +465,14 @@ test('it tells the feature of no error before the last answer when restarts cut 
     cut,
     cut,
     cut,
-    cut,
   );
 
-  await ctx.sayTo('prices', 'Read the price list.');
+  await ctx.say('Read the price list.');
   await ctx.settle();
 
   ctx.clock.advance(30_000);
 
   await ctx.settle();
-  await ctx.restart();
   await ctx.restart();
   await ctx.restart();
   await ctx.restart();
@@ -674,7 +652,6 @@ test('it tells whoever prices requests what an interrupted one used, which model
       {
         feature: 'garden',
         threadID: 'bed',
-        run: null,
         turnID: expect.any(String),
         requestID: expect.any(String),
         startedAtMs,
@@ -1040,7 +1017,7 @@ test('it carries the previous summary into the next compaction', async () => {
 test('it answers one thread while another holds its own request open', async () => {
   const ctx = await setupTest({ slots: 2 });
 
-  await ctx.plant('prices');
+  await ctx.openPlot('prices');
 
   const held = ctx.scriptHeld({ text: 'Eggs are up.' });
 
@@ -1072,7 +1049,7 @@ test('it offers each thread the tools its surface gives it, and the silent end',
     tools: [{ ...buildNoteTool(), offers: (step) => step.thread.id === 'plants' }],
   });
 
-  await ctx.plant('plants');
+  await ctx.openPlot('plants');
 
   ctx.script({ text: 'Done.' }, { text: 'Hello.' });
 
@@ -1858,58 +1835,48 @@ test('it lets a request go on when something that it does not hold is forgotten'
   });
 });
 
-test.each([
-  { title: 'a thread that is there for good', threadID: 'bed' },
-  { title: 'a thread with a run', threadID: 'tide' },
-])(
-  'it makes the turn of $title wait once on a refused key, counts no try, and goes on when the key is replaced',
-  async (row) => {
-    const ctx = await setupTest();
+test('it makes the turn wait once on a refused key, counts no try, and goes on when the key is replaced', async () => {
+  const ctx = await setupTest();
 
-    await ctx.plant('tide');
+  ctx.script(
+    { fail: { error: 'auth', detail: 'the reply was a 401' } },
+    { text: 'High tide is at noon.' },
+  );
 
-    ctx.script(
-      { fail: { error: 'auth', detail: 'the reply was a 401' } },
-      { text: 'High tide is at noon.' },
-    );
+  await ctx.say('When is high tide?');
+  await ctx.settle();
 
-    await ctx.sayTo(row.threadID, 'When is high tide?');
+  for (const waitMs of [500, 60_000, 60_000]) {
+    ctx.clock.advance(waitMs);
+
     await ctx.settle();
+  }
 
-    for (const waitMs of [500, 60_000, 60_000]) {
-      ctx.clock.advance(waitMs);
+  const whileRefused = ctx.requests.length;
 
-      await ctx.settle();
-    }
+  await ctx.connect('greenhouse');
+  await ctx.settle();
 
-    const whileRefused = ctx.requests.length;
+  const wait = {
+    kind: 'model',
+    provider: 'greenhouse',
+    text: 'The greenhouse refused its key.',
+  } as const;
 
-    await ctx.connect('greenhouse');
-    await ctx.settle();
-
-    const wait = {
-      kind: 'model',
-      provider: 'greenhouse',
-      text: 'The greenhouse refused its key.',
-    } as const;
-
-    expect({
-      whileRefused,
-      requests: ctx.requests.length,
-      ends: ctx.turnEnds.map((end) => end.outcome),
-      waits: ctx.updates.flatMap((update) =>
-        update.kind === 'model-wait' ? [update.waitsFor] : [],
-      ),
-      isOver: ctx.updates.some((update) => update.kind === 'retry-wait-ended'),
-    }).toStrictEqual({
-      whileRefused: 1,
-      requests: 2,
-      ends: ['finished'],
-      waits: [wait],
-      isOver: true,
-    });
-  },
-);
+  expect({
+    whileRefused,
+    requests: ctx.requests.length,
+    ends: ctx.turnEnds.map((end) => end.outcome),
+    waits: ctx.updates.flatMap((update) => (update.kind === 'model-wait' ? [update.waitsFor] : [])),
+    isOver: ctx.updates.some((update) => update.kind === 'retry-wait-ended'),
+  }).toStrictEqual({
+    whileRefused: 1,
+    requests: 2,
+    ends: ['finished'],
+    waits: [wait],
+    isOver: true,
+  });
+});
 
 test.each([
   { title: 'connects the provider again', provider: 'greenhouse' },
@@ -1956,34 +1923,27 @@ test.each([
   },
 );
 
-test.each([{ threadID: 'bed' }, { threadID: 'ridge' }])(
-  'it sends at once with a new key while $threadID pauses after refusals that nothing marked',
-  async (row) => {
-    const ctx = await setupTest({
-      onRequestPriced: () => {
-        ctx.model.refused.clear();
-      },
-    });
+test('it sends at once with a new key while the turn pauses after refusals that nothing marked', async () => {
+  const ctx = await setupTest({
+    onRequestPriced: () => {
+      ctx.model.refused.clear();
+    },
+  });
 
-    const refused = { fail: { error: 'auth', detail: 'the reply was a 401' } } as const;
+  const refused = { fail: { error: 'auth', detail: 'the reply was a 401' } } as const;
 
-    ctx.script(refused, refused, { text: 'Hello.' });
+  ctx.script(refused, refused, { text: 'Hello.' });
 
-    if (row.threadID === 'ridge') {
-      await ctx.plant('ridge');
-    }
+  await ctx.say('Hi.');
+  await ctx.settle();
 
-    await ctx.sayTo(row.threadID, 'Hi.');
-    await ctx.settle();
+  const paused = ctx.requests.length;
 
-    const paused = ctx.requests.length;
+  await ctx.connect('greenhouse');
+  await ctx.settle();
 
-    await ctx.connect('greenhouse');
-    await ctx.settle();
-
-    expect([paused, ctx.requests.length]).toStrictEqual([2, 3]);
-  },
-);
+  expect([paused, ctx.requests.length]).toStrictEqual([2, 3]);
+});
 
 test('it goes on at once with another provider that the user chooses, while the turn waits after refused keys that nothing marked', async () => {
   const forgets = { refusal: () => {} };
@@ -2183,12 +2143,12 @@ test('it stays off the refused provider once the user chose another, until that 
   });
 });
 
-test("it goes on within a second once the user connects the provider again, in a run's turn and after nixie restarted in the night", async () => {
+test('it goes on within a second once the user connects the provider again, after nixie restarted in the night', async () => {
   const ctx = await setupTest();
 
   const hourlyTries = 9;
 
-  await ctx.plant('tide');
+  await ctx.openPlot('tide');
 
   ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } });
 
@@ -2323,10 +2283,10 @@ test.each([
 test.each([
   { model: 'greenhouse-2', renewals: ['model'] },
   { model: 'greenhouse-1', renewals: [] },
-])('it keeps the task on $model after restarting during a model wait', async (row) => {
+])('it keeps the turn on $model after restarting during a model wait', async (row) => {
   const ctx = await setupTest({ tools: [buildNoteTool()] });
 
-  await ctx.plant('peas');
+  await ctx.openPlot('peas');
 
   const first = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Prune.' } }] });
   const second = ctx.scriptHeld({ toolUses: [{ name: 'notes_write', input: { text: 'Feed.' } }] });
@@ -2678,7 +2638,7 @@ test('it keeps the end of a request when the hook that prices it throws', async 
 test("it erases every record of a thread's transcript", async () => {
   const ctx = await setupTest();
 
-  await ctx.plant('photos');
+  await ctx.openPlot('photos');
 
   ctx.script({ text: 'Sorted the beach photos.' });
 
@@ -2718,31 +2678,6 @@ test('it warns a thread before compaction', async () => {
   expect(JSON.stringify(ctx.requests[1]?.messages)).toContain(
     'nixie will replace this conversation',
   );
-});
-
-test("it ends a run's open turn once the thread works for its next run, and tells the feature nothing of the old one", async () => {
-  const ctx = await setupTest();
-
-  await ctx.plant('tide');
-
-  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } }, { text: 'High tide is at 6.' });
-
-  await ctx.sayTo('tide', 'Check the tide for run one.');
-  await ctx.settle();
-  await ctx.finish('tide', 'open');
-  await ctx.plantAgain('tide', 'run-tide-2');
-  await ctx.sayTo('tide', 'Check the tide for run two.');
-  await ctx.settle();
-
-  const records = await ctx.readRecords('tide');
-
-  expect({
-    ended: records.flatMap((record) => (record.kind === 'turn-ended' ? [record.outcome] : [])),
-    turns: ctx.turnEnds.map((end) => [end.outcome, end.run?.id]),
-  }).toStrictEqual({
-    ended: ['interrupted', 'finished'],
-    turns: [['finished', 'run-tide-2']],
-  });
 });
 
 test('it sends nothing when the send check refuses the place the model is at, and sends once your rules allow it', async () => {
@@ -2824,12 +2759,12 @@ test('it lets a turn whose place your rules refuse go on with a model that you c
   });
 });
 
-test('it keeps a task waiting, and fails no turn of it, while your rules refuse the place the model is at', async () => {
+test('it keeps a thread waiting, and fails no turn of it, while your rules refuse the place the model is at', async () => {
   const ctx = await setupTest();
 
   ctx.model.isAllowed = false;
 
-  await ctx.plant('tide');
+  await ctx.openPlot('tide');
   await ctx.sayTo('tide', 'Check the tide.');
   await ctx.settle();
 

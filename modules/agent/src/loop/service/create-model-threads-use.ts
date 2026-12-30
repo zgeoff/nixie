@@ -1,7 +1,7 @@
 import { serviceUseMark } from '@heynixie/kernel';
-import type { Scope, ServiceUse, SubjectRef, UseBinding, WiredTx } from '@heynixie/kernel';
+import type { Scope, ServiceUse, UseBinding } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
-import type { Leave, OwnThreads } from '@heynixie/threads';
+import type { OwnThreads } from '@heynixie/threads';
 import { AGENT_SERVICE } from '../../constants.ts';
 import { attachKey } from './attach-key.ts';
 import type { Attachable } from './attach-key.ts';
@@ -28,36 +28,8 @@ export function createModelThreadsUse<S extends Scope>(
       }),
   });
 
-  const closeEnded = async (
-    wired: WiredTx,
-    threadID: string,
-    run: SubjectRef | null,
-    after: Leave,
-  ) => {
-    if (after.leave === 'ended') {
-      const feature = attachment.getBinding().feature;
-
-      await attachment.getPorts().closeEnded(wired, { feature, threadID, run });
-    }
-  };
-
   return {
     open: running.open,
-    begin: running.begin,
-    finish: async (wired, threadID, after) => {
-      const run = await running.finish(wired, threadID, after);
-
-      await closeEnded(wired, threadID, run, after);
-
-      return run;
-    },
-    stop: async (wired, threadID, after) => {
-      const run = await running.stop(wired, threadID, after);
-
-      await closeEnded(wired, threadID, run, after);
-
-      return run;
-    },
     interrupt: running.interrupt,
     interruptDraft: async (wired, inboxID, post) => {
       await running.interrupt(wired, inboxID, {
@@ -69,11 +41,9 @@ export function createModelThreadsUse<S extends Scope>(
       await running.interrupt(wired, inboxID, {
         stopsCause: true,
         writeInterrupt: async (inside) => {
-          await attachment.getPorts().closeEnded(inside, {
+          await attachment.getPorts().closeStopped(inside, {
             feature: attachment.getBinding().feature,
             threadID: inboxID,
-            run: null,
-            endsTurn: true,
           });
 
           return false;

@@ -408,31 +408,12 @@ export async function startGarden(options: GardenOptions = {}) {
         }),
       ),
 
-    // Starts a thread that works for a run. It may do no more of an action than maxActions gives.
-    plant: (threadID: string, maxActions: Readonly<Record<string, number>> = {}) =>
-      write(async (wired) => {
-        await parts.work.open(wired, { id: threadID, cause: [] });
-
-        await parts.work.begin(wired, threadID, {
-          run: { type: 'garden.season', id: `run-${threadID}` },
-          maxActions,
-        });
-      }),
-
-    // Opens another thread that is there for good.
+    // Opens another thread.
     openPlot: (threadID: string) =>
       write((wired) =>
         parts.work.open(wired, { id: threadID, cause: [{ type: 'garden.season', id: threadID }] }),
       ),
     stopPlot: (threadID: string) => write((wired) => parts.stopPlot(wired, threadID)),
-    plantAgain: (threadID: string, runID: string) =>
-      write((wired) =>
-        parts.work.begin(wired, threadID, { run: { type: 'garden.season', id: runID } }),
-      ),
-    stopRun: (threadID: string) =>
-      write((wired) => parts.work.stop(wired, threadID, { leave: 'ended' })),
-    finish: (threadID: string, leave: 'ended' | 'open') =>
-      write((wired) => parts.work.finish(wired, threadID, { leave })),
     interrupt: () => write((wired) => parts.work.interrupt(wired, 'bed')),
     interruptByName: () => testHost.capability().actByName('agent.interrupt', { threadID: 'bed' }),
     startFresh: () => write((wired) => parts.work.startFresh(wired, 'bed')),

@@ -45,7 +45,6 @@ export function buildStepThread<S extends Scope>(
   parts: StepThreadParts,
 ): { readonly thread: LoopThread; readonly tools: ToolSurface } {
   const threadID = step.thread.id;
-  const run = step.thread.run;
   const readAudience = options.readAudience;
   const onTurnEnded = options.onTurnEnded;
 
@@ -221,7 +220,6 @@ export function buildStepThread<S extends Scope>(
   const thread: LoopThread = {
     threadID,
     cause: step.capability.cause,
-    ...(run === null ? {} : { scopeID: run.id }),
     ...(parts.idleWake === undefined ? {} : { idleWake: parts.idleWake }),
     ...(readAudience === undefined
       ? {}
@@ -232,7 +230,6 @@ export function buildStepThread<S extends Scope>(
         await options.onReplied?.(tx, {
           threadID,
           messageID: reply.reservation.messageID,
-          run,
           model: reply.model,
           key: reply.key,
           ...(reply.audienceMembershipIDs === undefined
@@ -246,13 +243,12 @@ export function buildStepThread<S extends Scope>(
     ...(onTurnEnded === undefined
       ? {}
       : {
-          // A turn of an earlier run ends here too, and whoever ended that run has had its say.
+          // A stored turn can still belong to a run of an earlier release, which has had its say.
           turnEnded: async (wired, end) => {
-            if (end.scopeID === run?.id) {
+            if (end.scopeID === undefined) {
               await step.within(wired, (tx) =>
                 onTurnEnded(tx, {
                   threadID,
-                  run,
                   turnID: end.turnID,
                   outcome: end.outcome,
                   ...(end.interruptedBy === undefined ? {} : { interruptedBy: end.interruptedBy }),

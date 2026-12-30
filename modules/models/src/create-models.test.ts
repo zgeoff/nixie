@@ -92,7 +92,6 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
           threadID: 'thread-1',
           turnID: 'turn-1',
           requestID: 'request-1',
-          run: null,
           startedAtMs: tx.nowMs,
           provider,
           model: 'pear-1',

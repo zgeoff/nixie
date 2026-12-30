@@ -329,17 +329,17 @@ test('#startFresh leaves out why a turn failed when the new transcript is rebuil
   });
 });
 
-test('#stop tells whoever prices requests of the one that was out, once, and records its end', async () => {
+test('#stopTurn tells whoever prices requests of the one that was out, once, and records its end', async () => {
   const ctx = await setupTest();
 
   const reply = ctx.scriptHeld({ text: 'Dug.' });
 
-  await ctx.plant('shed');
+  await ctx.openPlot('shed');
   await ctx.sayTo('shed', 'Dig.');
 
   await reply.entered;
 
-  await ctx.stopRun('shed');
+  await ctx.stopPlot('shed');
 
   reply.release();
 
@@ -348,7 +348,7 @@ test('#stop tells whoever prices requests of the one that was out, once, and rec
   const records = await ctx.readRecords('shed');
 
   expect({
-    priced: ctx.priced.map((end) => [end.threadID, end.run?.id, end.purpose, end.cutBy, end.usage]),
+    priced: ctx.priced.map((end) => [end.threadID, end.purpose, end.cutBy, end.usage]),
     ends: records.filter((record) => record.kind === 'request-ended').length,
-  }).toStrictEqual({ priced: [['shed', 'run-shed', 'turn', 'user', null]], ends: 1 });
+  }).toStrictEqual({ priced: [['shed', 'turn', 'user', null]], ends: 1 });
 });

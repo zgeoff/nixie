@@ -69,7 +69,7 @@ const JOINED_STEPS: ReadonlySet<Step['kind']> = new Set([
   'wait',
 ]);
 
-// What clears up a turn that ends as it is, such as one of an earlier run.
+// What clears up a turn that ends as it is, such as an interrupted one.
 const CLEARING_STEPS: ReadonlySet<Step['kind']> = new Set([
   'close-request',
   'end-tool-use',
@@ -161,7 +161,6 @@ export async function runThreadWork(
       pictureLimit: model === null ? null : stepRuntime.pictureLimit,
       hasContext: runtime.context.length > 0,
       newMessageID: findJoinedMessageID(turn?.records ?? []),
-      scopeID: thread.scopeID ?? null,
       nowMs: read.nowMs,
     };
 
@@ -276,7 +275,7 @@ export async function runThreadWork(
       return endForRecheck(ctx, recheckMs, isTurnFull);
     }
 
-    // A turn that only ends here, such as one of an earlier run, leaves the step to what woke it.
+    // A turn that only ends here, such as an interrupted one, leaves the step to what woke it.
     const isOnlyEnding =
       CLEARING_STEPS.has(step.kind) ||
       (step.kind === 'end-turn' && step.end.outcome === 'interrupted');

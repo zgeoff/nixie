@@ -15,11 +15,9 @@ export interface RunningThreads<S extends Scope> {
   readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
 }
 
-interface EndedThread {
+interface StoppedThread {
   readonly feature: string;
   readonly threadID: string;
-  readonly run: SubjectRef | null;
-  readonly endsTurn?: true;
 }
 
 export interface AgentPorts {
@@ -29,9 +27,9 @@ export interface AgentPorts {
   ) => Promise<StepEnd | void>;
   readonly runAsk: (feature: string, ask: Ask) => Promise<Answered>;
 
-  // For a thread that ended: closes the request that was out, whose end no step will write, and gives
-  // up its sandboxes. run is the run that ended with it.
-  readonly closeEnded: (wired: WiredTx, ended: EndedThread) => Promise<void>;
+  // For a thread whose cause was stopped: closes the request that was out, whose end no step will
+  // write, ends the open turn, and gives up the thread's sandboxes.
+  readonly closeStopped: (wired: WiredTx, stopped: StoppedThread) => Promise<void>;
   readonly writeDraftInterrupt: (
     wired: WiredTx,
     inboxID: string,

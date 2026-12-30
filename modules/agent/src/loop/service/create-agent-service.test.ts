@@ -98,9 +98,9 @@ test('it opens a transcript after a summary with no more of the recent talk than
 test('it records why a turn failed without exposing the provider response', async () => {
   const ctx = await setupTest({ loop: { unansweredLimit: 1 } });
 
-  await ctx.plant('prices');
+  await ctx.openPlot('prices');
 
-  ctx.script({ fail: { error: 'overloaded', detail: 'the queue was full' } });
+  ctx.script({ fail: { error: 'sandbox', detail: 'the queue was full' } });
 
   await ctx.sayTo('prices', 'Read the price list.');
   await ctx.settle();
@@ -965,45 +965,38 @@ test('it orders once for an answer whose action an ordinary crash cut before it 
   expect(ctx.ordered).toStrictEqual(['north']);
 });
 
-test.each([
-  { title: 'the conversation', threadID: 'bed' },
-  { title: 'a thread that works for a run', threadID: 'plot' },
-])(
-  'it tells $title once of a restore that cut a request, before the turn asks again',
-  async (row) => {
-    const ctx = await setupTest();
+test('it tells a thread once of a restore that cut a request, before the turn asks again', async () => {
+  const ctx = await setupTest();
 
-    const cut = ctx.scriptHeld({ text: 'Lost.' });
+  const cut = ctx.scriptHeld({ text: 'Lost.' });
 
-    ctx.script(
-      { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
-      { text: 'Dug.' },
-      { text: 'Yes.' },
-    );
+  ctx.script(
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
+    { text: 'Dug.' },
+    { text: 'Yes.' },
+  );
 
-    await ctx.plant('plot');
-    await ctx.sayTo(row.threadID, 'Dig the north bed.');
+  await ctx.say('Dig the north bed.');
 
-    await cut.entered;
+  await cut.entered;
 
-    await ctx.writeRestored();
-    await ctx.crashNow();
+  await ctx.writeRestored();
+  await ctx.crashNow();
 
-    // One that waits through the hold joins the turn before its next request.
-    await ctx.sayTo(row.threadID, 'Use the small spade.');
-    await ctx.resume();
-    await ctx.settle();
-    await ctx.sayTo(row.threadID, 'Is it done?');
-    await ctx.settle();
+  // One that waits through the hold joins the turn before its next request.
+  await ctx.say('Use the small spade.');
+  await ctx.resume();
+  await ctx.settle();
+  await ctx.say('Is it done?');
+  await ctx.settle();
 
-    const counts = ctx.requests.map(
-      (request) =>
-        JSON.stringify(request.messages).split('nixie was restored from a backup').length - 1,
-    );
+  const counts = ctx.requests.map(
+    (request) =>
+      JSON.stringify(request.messages).split('nixie was restored from a backup').length - 1,
+  );
 
-    expect(counts).toStrictEqual([0, 1, 1, 1]);
-  },
-);
+  expect(counts).toStrictEqual([0, 1, 1, 1]);
+});
 
 test('it tells a turn once of the restore that cut it, while nixie is still held', async () => {
   const ctx = await setupTest({ runsWhileHeld: true });
@@ -1206,34 +1199,6 @@ test('it stops the action that runs, and the tool that uses it, once the user in
   expect({ before, after: heard.map((signal) => signal.aborted) }).toStrictEqual({
     before: [true, false],
     after: [true, true],
-  });
-});
-
-test('it goes on with the turn once the run may do no more of an action', async () => {
-  const ctx = await setupTest();
-
-  ctx.script(
-    { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
-    { toolUses: [{ name: 'garden_dig', input: { bed: 'south' } }] },
-    { text: 'One bed is dug.' },
-  );
-
-  await ctx.plant('peas', { 'garden.dig': 1 });
-  await ctx.sayTo('peas', 'Dig both beds.');
-  await ctx.settle();
-
-  const records = await ctx.readRecords('peas');
-
-  expect({
-    dug: ctx.dug,
-    outcomes: records.flatMap((record) =>
-      record.kind === 'tool-use-ended' ? [record.outcome] : [],
-    ),
-    log: await ctx.readLog(),
-  }).toStrictEqual({
-    dug: ['north'],
-    outcomes: ['done', 'over-limit'],
-    log: ['said: One bed is dug.', 'turn finished'],
   });
 });
 
@@ -1547,7 +1512,7 @@ test('it wakes a thread that sat idle since the user interrupted its turn', asyn
   });
 });
 
-test('it aborts the model request of a stopped run, and two stopped ones never hold up a third', async () => {
+test('it aborts the model request of a stopped thread, and two stopped ones never hold up a third', async () => {
   const ctx = await setupTest({ slots: 2 });
 
   ctx.script(
@@ -1556,9 +1521,9 @@ test('it aborts the model request of a stopped run, and two stopped ones never h
     { text: 'Sown.', when: ctx.isFor('Sow the kale') },
   );
 
-  await ctx.plant('peas');
-  await ctx.plant('leeks');
-  await ctx.plant('kale');
+  await ctx.openPlot('peas');
+  await ctx.openPlot('leeks');
+  await ctx.openPlot('kale');
   await ctx.sayTo('peas', 'Sow the peas.');
   await ctx.sayTo('leeks', 'Sow the leeks.');
   await ctx.settle();
@@ -1567,8 +1532,8 @@ test('it aborts the model request of a stopped run, and two stopped ones never h
 
   const before = await ctx.readLog();
 
-  await ctx.stopRun('peas');
-  await ctx.stopRun('leeks');
+  await ctx.stopPlot('peas');
+  await ctx.stopPlot('leeks');
   await ctx.settle();
 
   expect({ before, log: await ctx.readLog() }).toStrictEqual({
@@ -2144,13 +2109,13 @@ test('it keeps what you say and waits for a model, on a nixie that runs none', a
   });
 });
 
-test('it keeps no model wait when the thread ends during model selection', async () => {
+test('it keeps no model wait when the thread is stopped during model selection', async () => {
   const ctx = await setupTest();
 
   const entered = Promise.withResolvers<void>();
   const held = Promise.withResolvers<void>();
 
-  await ctx.plant('orchard');
+  await ctx.openPlot('orchard');
 
   ctx.model.waitsFor = { kind: 'sandbox-host' };
 
@@ -2164,7 +2129,7 @@ test('it keeps no model wait when the thread ends during model selection', async
 
   await entered.promise;
 
-  const stopping = ctx.stopRun('orchard');
+  const stopping = ctx.stopPlot('orchard');
 
   held.resolve();
 
@@ -2175,10 +2140,10 @@ test('it keeps no model wait when the thread ends during model selection', async
   expect(ctx.readModelWait('orchard')).toBeNull();
 });
 
-test('it releases a model wait when the one-off thread ends', async () => {
+test('it releases a model wait when the thread is stopped', async () => {
   const ctx = await setupTest();
 
-  await ctx.plant('orchard');
+  await ctx.openPlot('orchard');
 
   ctx.model.waitsFor = { kind: 'sandbox-host' };
 
@@ -2187,7 +2152,7 @@ test('it releases a model wait when the one-off thread ends', async () => {
 
   expect(ctx.readModelWait('orchard')).toStrictEqual({ kind: 'sandbox-host' });
 
-  await ctx.stopRun('orchard');
+  await ctx.stopPlot('orchard');
 
   expect(ctx.readModelWait('orchard')).toBeNull();
 });
@@ -2319,16 +2284,16 @@ test('#healthCheck is not ready from the third failure in a row of a turn that s
   });
 });
 
-test('#healthCheck stays ready when a task gives up after its failures', async () => {
+test('#healthCheck stays ready when a turn of another thread gives up after its failures', async () => {
   const ctx = await setupTest();
 
   ctx.script(
-    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
-    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
-    { fail: { error: 'overloaded', detail: 'the reply was a 529' } },
+    { fail: { error: 'sandbox', detail: 'no guest started' } },
+    { fail: { error: 'sandbox', detail: 'no guest started' } },
+    { fail: { error: 'sandbox', detail: 'no guest started' } },
   );
 
-  await ctx.plant('prices');
+  await ctx.openPlot('prices');
   await ctx.sayTo('prices', 'Read the price list.');
   await ctx.settle();
 

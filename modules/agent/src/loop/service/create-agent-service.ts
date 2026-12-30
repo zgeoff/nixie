@@ -391,7 +391,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
               ...sentTo,
               feature,
               threadID,
-              run: step.thread.run,
             });
           },
           hearOpened: (wired, opened) => hooks.tellOpened(wired, { ...opened, feature, threadID }),
@@ -517,26 +516,24 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       const ports: AgentPorts = {
         runTurns,
         runAsk: asker.ask,
-        closeEnded: async (wired, ended) => {
+        closeStopped: async (wired, thread) => {
           const request = await loop.runPort(wired, async (tx) => {
             tx.afterCommit(() => {
               for (const input of options.pickLiveToolResults?.()?.inputs?.values() ?? []) {
-                input.clear(ended.threadID);
+                input.clear(thread.threadID);
               }
 
-              knownTurns.delete(ended.threadID);
-              knownRecords.delete(ended.threadID);
-              waiting.remove(ended.threadID);
+              knownTurns.delete(thread.threadID);
+              knownRecords.delete(thread.threadID);
+              waiting.remove(thread.threadID);
             });
 
-            await removeGuests(tx, guest, ended.threadID);
+            await removeGuests(tx, guest, thread.threadID);
 
-            const stopped = await writeStoppedRequest(tx, ended.threadID);
+            const stopped = await writeStoppedRequest(tx, thread.threadID);
 
-            if (ended.endsTurn === true) {
-              await writeInterrupt(tx, active, ended.threadID);
-              await writeStoppedTurn(tx, ended.threadID, options.onUpdate);
-            }
+            await writeInterrupt(tx, active, thread.threadID);
+            await writeStoppedTurn(tx, thread.threadID, options.onUpdate);
 
             return stopped;
           });
@@ -544,9 +541,8 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           if (request !== null) {
             await hooks.tellPriced(wired, {
               ...request,
-              feature: ended.feature,
-              threadID: ended.threadID,
-              run: ended.run,
+              feature: thread.feature,
+              threadID: thread.threadID,
             });
           }
         },
