@@ -673,9 +673,13 @@ test('it keeps the message you read in place on a phone while older ones load ab
 
   await you.act('conversation.post', { text: 'The first bed' });
 
+  // A message of one line takes the same height in whatever order they arrive, and a paused nixie
+  // starts no turn whose line would move the messages, so one scroll comes near enough to the start.
+  await you.act('kernel.pause', {});
+
   await Promise.all(
     Array.from({ length: 60 }, (_, index) =>
-      you.act('conversation.post', { text: `Bed ${index} ${'x'.repeat(index)}` }),
+      you.act('conversation.post', { text: `Bed ${index}` }),
     ),
   );
 
@@ -690,6 +694,7 @@ test('it keeps the message you read in place on a phone while older ones load ab
 
   await page.holdReplies('beforeMessageID');
   await page.signIn();
+  await page.waitForText('Resume nixie');
   await page.waitForSelector('ol[aria-label="Conversation"] li[id^=message-]:nth-of-type(3)');
 
   const before: unknown = await page.view.evaluate(`(() => {
