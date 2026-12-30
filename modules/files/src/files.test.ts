@@ -552,15 +552,6 @@ test('it lets a thread hand on a saved file by ID', async () => {
   });
 });
 
-test('it opens a file to the thread it was given to', async () => {
-  const ctx = await setupTest();
-  const fileID = await ctx.paint('home');
-  const refused = await ctx.give('home', 'task', [fileID]);
-  const looked = await ctx.inThread('task', 'shed.look', { file: fileID });
-
-  expect({ refused, kind: looked.kind }).toStrictEqual({ refused: null, kind: 'done' });
-});
-
 test('it leaves an upload unattached when a message also names a missing file', async () => {
   const ctx = await setupTest();
 

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { UnreadableEventError } from '@heynixie/kernel';
 import { parseSavedClear } from './parse-saved-clear.ts';
 
-test('it reads a file that is shared and not listed', () => {
+test('it reads a file that is not listed, and drops the shared mark', () => {
   const clear = {
     feature: 'shed',
     mediaType: 'audio/wav',
@@ -19,12 +19,11 @@ test('it reads a file that is shared and not listed', () => {
     ruleType: 'audio/wav',
     bytes: 44,
     threadIDs: ['potting'],
-    isShared: true,
     isListed: false,
   });
 });
 
-test('it reads a file that says neither as not shared and listed, and drops a field it does not know', () => {
+test('it reads a file that does not say as listed, and drops a field it does not know', () => {
   const clear = {
     feature: 'files',
     mediaType: 'image/webp',
@@ -35,7 +34,6 @@ test('it reads a file that says neither as not shared and listed, and drops a fi
 
   expect(parseSavedClear({ ...clear, stale: true })).toStrictEqual({
     ...clear,
-    isShared: false,
     isListed: true,
   });
 });
@@ -51,17 +49,6 @@ test.each([
   [
     { feature: 'shed', mediaType: 'text/csv', ruleType: 'text/csv', bytes: 1, threadIDs: [7] },
     'threadIDs.0',
-  ],
-  [
-    {
-      feature: 'shed',
-      mediaType: 'text/csv',
-      ruleType: 'text/csv',
-      bytes: 1,
-      threadIDs: [],
-      isShared: 1,
-    },
-    'isShared',
   ],
   [
     {

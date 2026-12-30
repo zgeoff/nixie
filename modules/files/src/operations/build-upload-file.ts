@@ -1,5 +1,5 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { Impact, Operation, WiredRead } from '@heynixie/kernel';
+import type { Impact, Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { BYTES_SUBJECT_TYPE, FILE_KINDS } from '../constants.ts';
 import type { HeldFile } from '../life/create-held-files.ts';
@@ -53,15 +53,13 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
     refusal: uploadRefusal,
     describeRefusal: (refusal) =>
       refusal.kind === 'too-big' ? 'The file is too big.' : 'nixie takes no file of this type.',
-    check: async (input, tx) => {
-      const uploads = await readTakenUploads(tx.wired, deps.uploads);
-
-      const rule = pickUploadRule(uploads, pickMediaType(input.mediaType));
+    check: (input) => {
+      const rule = pickUploadRule(deps.uploads, pickMediaType(input.mediaType));
 
       if (rule === undefined) {
         return refuse({
           kind: 'wrong-type' as const,
-          types: uploads.flatMap((entry) => (entry.types === '*' ? [] : entry.types)),
+          types: deps.uploads.flatMap((entry) => (entry.types === '*' ? [] : entry.types)),
         });
       }
 
@@ -94,22 +92,4 @@ export function buildUploadFile(deps: UploadDeps): UploadOperation {
       return done({ file: fileID });
     },
   };
-}
-
-// The rules that are on now.
-async function readTakenUploads(
-  wired: WiredRead,
-  uploads: readonly UploadRule[],
-): Promise<readonly UploadRule[]> {
-  const taken: UploadRule[] = [];
-
-  for (const rule of uploads) {
-    const isOn = rule.isOn === undefined ? true : await rule.isOn(wired);
-
-    if (isOn) {
-      taken.push(rule);
-    }
-  }
-
-  return taken;
 }

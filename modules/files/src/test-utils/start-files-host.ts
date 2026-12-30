@@ -216,20 +216,12 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
       return holding.toSorted();
     },
 
-    // Every row the projection holds of a file, and of a thread that opens one.
+    // Every row the projection holds of a file.
     readRows: () =>
-      running.host.store.withReadTransaction(async (tx) => {
+      running.host.store.withReadTransaction((tx) => {
         const tables = buildOwner<FilesTables>(FILES_SERVICE, FILES_MIGRATIONS).toTables(tx);
 
-        const rows = await tables
-          .selectFrom('files_files')
-          .selectAll()
-          .orderBy('file_id')
-          .execute();
-
-        const opens = await tables.selectFrom('files_opens').selectAll().execute();
-
-        return { files: rows, opens };
+        return tables.selectFrom('files_files').selectAll().orderBy('file_id').execute();
       }),
     seedDamagedFile: async (fileID: string) => {
       const eventID = await readEventID(fileID, FILE_KINDS.saved);

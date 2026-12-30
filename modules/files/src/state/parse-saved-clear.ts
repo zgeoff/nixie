@@ -9,7 +9,6 @@ export interface SavedClear {
   readonly ruleType: string;
   readonly bytes: number;
   readonly threadIDs: readonly string[];
-  readonly isShared: boolean;
   readonly isListed: boolean;
 }
 
@@ -20,8 +19,7 @@ const storedClear = z.object({
   bytes: z.int(),
   threadIDs: z.array(z.string()),
 
-  // Each is absent unless the save set it.
-  isShared: z.boolean().optional(),
+  // Absent unless the save set it.
   isListed: z.boolean().optional(),
 });
 
@@ -29,5 +27,5 @@ const storedClear = z.object({
 export function parseSavedClear(clear: JsonObject): SavedClear {
   const stored = parseStored(FILE_KINDS.saved, storedClear, clear);
 
-  return { ...stored, isShared: stored.isShared ?? false, isListed: stored.isListed ?? true };
+  return { ...stored, isListed: stored.isListed ?? true };
 }

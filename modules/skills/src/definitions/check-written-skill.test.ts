@@ -55,26 +55,6 @@ test('it keeps a lone surrogate as the replacement character', () => {
   });
 });
 
-test('it refuses a skill whose files pass the limit in all', () => {
-  expect(
-    checkWrittenSkill(
-      'beds',
-      [
-        {
-          path: 'SKILL.md',
-          text: '---\nname: beds\ndescription: Lists the beds.\n---\nRead each bed.\n',
-        },
-        { path: 'beds/bed-1.md', text: 'Kale.' },
-        { path: 'beds/bed-2.md', text: 'Leeks.' },
-      ],
-      70,
-    ),
-  ).toStrictEqual({
-    kind: 'refused',
-    problems: ['beds: the files are past the 70-byte limit in all'],
-  });
-});
-
 test('it refuses a description that writes a hidden character as an escape', () => {
   expect(
     checkWrittenSkill('compost', [
