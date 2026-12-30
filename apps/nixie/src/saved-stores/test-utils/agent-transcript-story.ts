@@ -24,7 +24,6 @@ async function writeIdle(nixie: StoryNixie): Promise<void> {
     gist: 'where the beans go',
     topic: 'Garden/Beans',
     sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
-    isPinned: true,
   });
 
   await nixie.act('conversation.post', { text: 'The seeds are in.' });

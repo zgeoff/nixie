@@ -179,10 +179,6 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'The https address of the phone provider. https://api.twilio.com by default.',
   },
-  NIXIE_MEMORY_PINNED_CORE_TOKENS: {
-    shape: 'integer',
-    about: 'The most tokens that the pinned facts take. 2000 by default.',
-  },
   NIXIE_MEMORY_INDEX_TOKENS: {
     shape: 'integer',
     about:

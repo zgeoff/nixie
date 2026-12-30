@@ -8,7 +8,7 @@ const messagesSchema = z.strictObject({
 });
 
 const memorySchema = z.strictObject({
-  pinned: z.string(),
+  tomatoes: z.string(),
   active: z.string(),
   retired: z.string(),
 });

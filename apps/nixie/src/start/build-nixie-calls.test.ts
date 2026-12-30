@@ -436,19 +436,8 @@ test('it finds and runs a deferred spending tool on a call', async () => {
   });
 });
 
-test('it gives a new speech session pinned instructions and the recent chat as background', async () => {
+test('it gives a new speech session the recent chat as background', async () => {
   const ctx = await setupTest();
-
-  const pinned = await ctx.desk.act('memory.remember', {
-    text: 'Use Celsius for oven temperatures.',
-    gist: 'Oven temperatures use Celsius',
-    topic: 'Baking',
-    subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-    isPinned: true,
-  });
-
-  invariant(pinned.kind === 'done', `the pin ended ${pinned.kind}`);
 
   const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
 
@@ -489,13 +478,11 @@ test('it gives a new speech session pinned instructions and the recent chat as b
     return background;
   });
 
-  expect({ instructions: session.instructions, told }).toStrictEqual({
-    instructions: expect.stringContaining('Use Celsius for oven temperatures.'),
-    told:
-      'The latest of your chat with Marlow, oldest first:\n' +
+  expect(told).toBe(
+    'The latest of your chat with Marlow, oldest first:\n' +
       '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
       '{"who":"assistant","text":"Noted."}',
-  });
+  );
 });
 
 test('it keeps failed turns out of speech and attributes another agent’s cross-thread post', async () => {
@@ -633,19 +620,8 @@ test('it keeps failed turns out of speech and attributes another agent’s cross
   }).toStrictEqual({ includesFailure: false, includesPeerReply: true, includesPeer: true });
 });
 
-test('it gives a call the selected agent’s tools and omits pins when shared memory is off', async () => {
+test('it gives a call the selected agent’s tools and prompt', async () => {
   const ctx = await setupTest();
-
-  const pinned = await ctx.desk.act('memory.remember', {
-    text: 'Keep the blue bowl on the lower shelf.',
-    gist: 'The blue bowl goes on the lower shelf',
-    topic: 'Kitchen',
-    subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-    isPinned: true,
-  });
-
-  invariant(pinned.kind === 'done', 'the memory was pinned');
 
   const original = await ctx.desk.act('instructions.edit', {
     prompt: 'persona',
@@ -690,7 +666,6 @@ test('it gives a call the selected agent’s tools and omits pins when shared me
   expect(session.instructions).not.toContain('Give each estimate a range.');
   expect(session.tools).toIncludeAllMembers(['calls_goodbye', 'notebook_read']);
   expect(session.tools).not.toContain('spending_read');
-  expect(session.instructions).not.toContain('Keep the blue bowl on the lower shelf.');
 });
 
 test('it lists the configured named models from a call', async () => {

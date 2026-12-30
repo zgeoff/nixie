@@ -63,7 +63,7 @@ function setupTest() {
       related: [],
     },
     view: {
-      opens: true,
+      needsNewsStart: true,
       includesNews: false,
       threadID: 'thread-1',
       conversationThreadID: 'thread-1',
@@ -195,7 +195,12 @@ test('it gives no block as a transcript opens with no index, for a thread that t
 
 test('it gives no block when nothing changed and nothing matches', () => {
   const ctx = setupTest();
-  const blocks = collectContextBlocks(ctx.none, { ...ctx.view, opens: false, includesNews: true });
+
+  const blocks = collectContextBlocks(ctx.none, {
+    ...ctx.view,
+    includesNews: true,
+    needsNewsStart: false,
+  });
 
   expect(blocks).toStrictEqual([]);
 });

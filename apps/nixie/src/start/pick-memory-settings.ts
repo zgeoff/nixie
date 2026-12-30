@@ -4,8 +4,6 @@ import type { NixieMemorySettings } from './types.ts';
 // The memory settings that the deployment made, or null when it made none. memory gives each other
 // one its default.
 export function pickMemorySettings(settings: NixieEnvSettings): NixieMemorySettings | null {
-  const pinnedCoreTokens = settings.NIXIE_MEMORY_PINNED_CORE_TOKENS;
-
   const index = pickSet({
     tokens: settings.NIXIE_MEMORY_INDEX_TOKENS,
     openTopicItems: settings.NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS,
@@ -19,7 +17,6 @@ export function pickMemorySettings(settings: NixieEnvSettings): NixieMemorySetti
   });
 
   const picked = {
-    ...(pinnedCoreTokens === undefined ? {} : { pinnedCoreTokens }),
     ...(index === null ? {} : { index }),
     ...(triggers === null ? {} : { triggers }),
   };

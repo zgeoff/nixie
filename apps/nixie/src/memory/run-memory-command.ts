@@ -52,7 +52,6 @@ export async function runMemoryCommand(command: MemoryCommand): Promise<number> 
       }),
     )
     .with({ kind: 'forget' }, (forget) => resolveForget(command, forget.itemID, forget.version))
-    .with({ kind: 'pin' }, (pin) => resolvePin(command, pin.itemID, pin.isPinned))
     .with({ kind: 'forget-all' }, () => resolveForgetAll(command))
     .exhaustive();
 
@@ -150,22 +149,6 @@ async function resolveHeldItem(command: MemoryCommand, itemID: string): Promise<
       ...read,
       line: `${read.line.replace(/\.$/u, '')}. Nothing changed, because this command reads the fact first.`,
     }));
-}
-
-async function resolvePin(
-  command: MemoryCommand,
-  itemID: string,
-  isPinned: boolean,
-): Promise<HostOutcome> {
-  const read = await resolveHeldItem(command, itemID);
-
-  return read.kind === 'refused'
-    ? read
-    : actThroughHost(command, 'memory.pin', {
-        itemID: read.value.itemID,
-        version: read.value.version,
-        isPinned,
-      });
 }
 
 const forgottenOldestSchema = forgottenSchema.extend({

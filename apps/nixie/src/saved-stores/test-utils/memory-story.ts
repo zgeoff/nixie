@@ -18,7 +18,6 @@ export const MEMORY_STORY: StoryPart = {
       gist: 'the pump in winter',
       topic: 'Farm/Pump',
       triggers: ['first frost'],
-      isPinned: true,
     });
 
     await nixie.act('memory.edit', {
@@ -44,10 +43,8 @@ export const MEMORY_STORY: StoryPart = {
 
     await nixie.act('memory.retire', { itemID: shed, version: 2 });
     await nixie.act('memory.restore', { itemID: shed, version: 2 });
-    await nixie.act('memory.pin', { itemID: shed, version: 2, isPinned: true });
-    await nixie.act('memory.pin', { itemID: shed, version: 2, isPinned: false });
 
-    await writeItem(nixie, { text: 'The kettle whistles', subject: 'shared', isPinned: true });
+    await writeItem(nixie, { text: 'The kettle whistles', subject: 'shared' });
 
     const forgotten = await writeItem(nixie, {
       text: 'The party is in the orchard',

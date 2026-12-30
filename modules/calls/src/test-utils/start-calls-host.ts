@@ -37,7 +37,6 @@ interface World {
   ringable: number;
   callAgent: SubjectRef | null;
   quietEndMs: number | null;
-  pinned: string | null;
   chat: readonly ChatLine[];
   readonly lockedSessions: Set<string>;
 }
@@ -62,7 +61,6 @@ export async function startCallsHost() {
     ringable: 1,
     callAgent: null,
     quietEndMs: null,
-    pinned: null,
     chat: [],
     lockedSessions: new Set<string>(),
   };
@@ -94,7 +92,7 @@ export async function startCallsHost() {
         return Promise.resolve(words);
       },
       renderInstructions: () => Promise.resolve('Talk like a gardener.'),
-      readOpening: () => Promise.resolve({ pinned: world.pinned, chat: world.chat }),
+      readOpening: () => Promise.resolve({ chat: world.chat }),
       pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
       isSessionOpen: (_wired, sessionID) => Promise.resolve(!world.lockedSessions.has(sessionID)),
       countRingable: () => Promise.resolve(world.ringable),

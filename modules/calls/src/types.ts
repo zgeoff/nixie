@@ -197,7 +197,6 @@ export interface CallsOptions {
 }
 
 interface CallOpening {
-  readonly pinned: string | null;
   readonly chat: readonly ChatLine[];
 }
 

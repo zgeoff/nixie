@@ -90,16 +90,11 @@ async function tryOpenSpeech(
 
   const context = pickContext(lines, read.opening.chat, parts.options.ownerName);
 
-  const instructions =
-    read.opening.pinned === null
-      ? read.instructions
-      : `${read.instructions}\n\n${read.opening.pinned}`;
-
   try {
     const opened = await parts.options.speech.open(
       {
         model: call.model,
-        instructions,
+        instructions: read.instructions,
         voice: call.voice,
         tools: read.tools,
         signal: options.signal,

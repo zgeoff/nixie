@@ -12,8 +12,6 @@ test.each<[MemoryCommandName, readonly string[], MemoryArgs]>([
   ['memory-retire', ['mem_beans@12'], { kind: 'retire', itemID: 'mem_beans', version: 12 }],
   ['memory-restore', ['mem_beans@3'], { kind: 'restore', itemID: 'mem_beans', version: 3 }],
   ['memory-forget', ['a@b@4'], { kind: 'forget', itemID: 'a@b', version: 4 }],
-  ['memory-pin', ['mem_beans'], { kind: 'pin', itemID: 'mem_beans', isPinned: true }],
-  ['memory-unpin', ['mem_beans'], { kind: 'pin', itemID: 'mem_beans', isPinned: false }],
   ['reset', ['--only', 'memories'], { kind: 'forget-all', isConfirmed: false }],
   ['reset', ['--only', 'memories', '--yes'], { kind: 'forget-all', isConfirmed: true }],
 ])('it reads %s %j', (command, args, expected) => {

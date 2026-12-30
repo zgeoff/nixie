@@ -105,13 +105,29 @@ test.each([
   },
 );
 
+test('it says again how far a thread was told once the next request no longer carries that', async () => {
+  const ctx = await setupTest();
+  const restarted = await ctx.readContext([]);
+
+  await ctx.remember('Waters the herbs on Sundays');
+
+  const changed = await ctx.readContext(restarted);
+
+  expect({
+    restarted: restarted.map((block) => [block.text, block.shownItems?.length]),
+    changed: changed.map((block) => block.title),
+  }).toStrictEqual({ restarted: [['', 1]], changed: ['Memory news'] });
+});
+
 test('it sends a matched item once while the loop says the next request still carries it', async () => {
   const ctx = await setupTest();
 
   await ctx.remember('Takes the early train to Leeds', ['early train']);
 
-  const first = await ctx.readContext([], { text: 'the early train' });
-  const second = await ctx.readContext(first, { text: 'the early train' });
+  const query = { threadID: 'thread-2', text: 'the early train' };
+
+  const first = await ctx.readContext([], query);
+  const second = await ctx.readContext(first, query);
 
   expect([first.length, second]).toStrictEqual([1, []]);
 });
@@ -179,7 +195,7 @@ test("it keeps reading memory for a thread that carries more shown items than th
 
   await ctx.remember('Takes the early train to Leeds', ['early train']);
 
-  const first = await ctx.readContext([], { text: 'the early train' });
+  const first = await ctx.readContext([], { threadID: 'thread-2', text: 'the early train' });
 
   const carried = Array.from({ length: 1500 }, (_unused, index) => [
     `notebook:n${index}@1`,
@@ -187,6 +203,7 @@ test("it keeps reading memory for a thread that carries more shown items than th
   ]);
 
   const blocks = await ctx.readContext([], {
+    threadID: 'thread-2',
     text: 'the early train',
     givenItems: [...carried.flat(), ...first.flatMap((block) => block.shownItems ?? [])],
   });

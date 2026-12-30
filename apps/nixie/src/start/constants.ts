@@ -99,7 +99,6 @@ export const HOST_MEMORY_ACTIONS = [
   'memory.edit',
   'memory.retire',
   'memory.restore',
-  'memory.pin',
   'memory.forget',
 ] as const satisfies readonly (keyof NixieOperations)[];
 

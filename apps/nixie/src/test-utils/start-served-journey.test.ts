@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { readSocketPath } from '@heynixie/local-server';
 import { parseLogLines } from '@heynixie/logger';
 import { readRecalled } from '@heynixie/memory/test-utils';
@@ -587,52 +588,27 @@ test('it lets a signed-in device approve a held action after nixie restarts on t
   });
 });
 
-test('it brings a pinned memory into the model request after a restart, and leaves it out once you forget it', async () => {
+test('it brings a memory into the index of the model request after a restart, and recalls nothing once you forget it', async () => {
   const ctx = await setupTest();
 
   const model = createJourneyResponder([
-    (body) => ({
-      blocks: [
-        {
-          type: 'tool_use',
-          id: 'toolu_remember',
-          name: 'memory_remember',
-          input: {
-            text: 'You keep bees at HIVE-MARK-91.',
-            subject: 'owner',
-            gist: 'where the bees are',
-            topic: 'Garden/Bees',
-            sourceIDs: [/owner-message id=\\"(?<message>\w+)\\"/u.exec(body)?.groups?.['message']],
-            isPinned: true,
-          },
-        },
-      ],
-      stopReason: 'tool_use',
-    }),
-    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
     () => ({
       blocks: [{ type: 'text', text: 'Your bees are at the mark.' }],
-      stopReason: 'end_turn',
-    }),
-    () => ({
-      blocks: [{ type: 'text', text: 'I hold nothing about your bees.' }],
       stopReason: 'end_turn',
     }),
   ]);
 
   const first = await ctx.startInMemory(model);
 
-  await first.you.act('conversation.post', { text: 'Remember where my bees are.' });
-
-  await waitFor(() => {
-    expect(model.requests).toHaveLength(2);
+  const remembered = await first.you.act('memory.remember', {
+    text: 'You keep bees at HIVE-MARK-91.',
+    subject: 'owner',
+    gist: 'bees at HIVE-MARK-91',
+    topic: 'Garden/Bees',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
   });
 
-  await waitFor(async () => {
-    const last = await ctx.readLast(first);
-
-    expect(last).toBe('Noted.');
-  });
+  invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
 
   const second = await first.restart();
 
@@ -640,53 +616,25 @@ test('it brings a pinned memory into the model request after a restart, and leav
 
   await you.act('conversation.post', { text: 'Where are my bees?' });
 
-  await waitFor(() => {
-    expect(model.requests).toHaveLength(3);
-  });
-
   await waitFor(async () => {
     const last = await ctx.readLast(second);
 
     expect(last).toBe('Your bees are at the mark.');
   });
 
-  const recalled = await you.act('memory.recall', {});
-
-  const [item] = readRecalled(recalled).items;
-
-  invariant(item !== undefined, 'the pinned memory did not survive the restart');
-
   await you.act('memory.forget', {
-    items: [{ itemID: item.itemID, version: item.version, state: 'active' }],
+    items: [{ itemID: remembered.value.itemID, version: 1, state: 'active' }],
   });
-
-  await you.act('conversation.post', { text: 'And now, where are my bees?' });
-
-  await waitFor(() => {
-    expect(model.requests).toHaveLength(4);
-  });
-
-  await waitFor(async () => {
-    const last = await ctx.readLast(second);
-
-    expect(last).toBe('I hold nothing about your bees.');
-  });
-
-  const pinnedLine = /<memory-text [^>]+>\\nYou keep bees at HIVE-MARK-91\./u;
 
   const after = await you.act('memory.recall', {});
 
   expect({
-    pinnedAfterRestart: pinnedLine.test(model.requests[2] ?? ''),
-    pinnedAfterForget: pinnedLine.test(model.requests[3] ?? ''),
+    indexAfterRestart: (model.requests[0] ?? '').includes(
+      `[${remembered.value.shortID}] bees at HIVE-MARK-91`,
+    ),
     recalled: readRecalled(after).items,
     requests: model.requests.length,
-  }).toStrictEqual({
-    pinnedAfterRestart: true,
-    pinnedAfterForget: true,
-    recalled: [],
-    requests: 4,
-  });
+  }).toStrictEqual({ indexAfterRestart: true, recalled: [], requests: 1 });
 });
 
 test("it streams the model's reply word by word to a client following the served live stream", async () => {

@@ -45,7 +45,6 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 
   const remember = makeMemoryContext({
     ...memory,
-    includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
     includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
     relatedAfter: [
       'reminders.set',
@@ -58,7 +57,6 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 
   const rememberInThread = makeMemoryContext({
     ...memory,
-    includesStatus: () => true,
     includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
     relatedAfter: [
       'reminders.set',

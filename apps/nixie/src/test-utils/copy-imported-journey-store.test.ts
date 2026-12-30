@@ -131,7 +131,7 @@ test('it shows imported memory, both groups of notes and conversation before the
   expect({
     activatedImport,
     memory: readRecalled(recalled)
-      .items.map((item) => [item.text, item.state, item.isPinned])
+      .items.map((item) => [item.text, item.state])
       .toSorted((left, right) => (String(left) < String(right) ? -1 : 1)),
     notes:
       notes.kind === 'done'
@@ -144,9 +144,9 @@ test('it shows imported memory, both groups of notes and conversation before the
   }).toStrictEqual({
     activatedImport: true,
     memory: [
-      [reachable.memory.retired, 'retired', false],
-      [reachable.memory.active, 'active', false],
-      [reachable.memory.pinned, 'active', true],
+      [reachable.memory.retired, 'retired'],
+      [reachable.memory.active, 'active'],
+      [reachable.memory.tomatoes, 'active'],
     ].toSorted((left, right) => (String(left) < String(right) ? -1 : 1)),
     notes: [
       [reachable.notes.active, false],
@@ -158,8 +158,53 @@ test('it shows imported memory, both groups of notes and conversation before the
   });
 });
 
+test('it opens a memory with a flag in its history as an ordinary active memory, listed in the memory index, with no notice to undo', async () => {
+  const ctx = await setupTest();
+  const reachable = await ctx.readReachable();
+  const imported = await ctx.copyImport('journey');
+
+  const model = createJourneyResponder(
+    Array.from({ length: 12 }, (): JourneyTurn => () => ({
+      blocks: [{ type: 'text', text: 'Noted.' }],
+      stopReason: 'end_turn',
+    })),
+  );
+
+  const first = await ctx.startDirect(imported, model);
+  const active = await first.you.act('memory.list', { state: 'active' });
+  const notices = await first.you.act('memory.notices', {});
+
+  invariant(active.kind === 'done' && notices.kind === 'done', 'memory read');
+
+  const listed = active.value.items.flatMap((entry) =>
+    entry.kind === 'item' && entry.item.text === reachable.memory.tomatoes ? [entry.item] : [],
+  );
+
+  const [item] = listed;
+
+  invariant(item !== undefined, 'the imported item is active');
+
+  await first.you.act('conversation.post', { text: 'Good morning.' });
+
+  const index = await waitFor(() => {
+    const found = model.requests
+      .map((body) => /type=\\"memory-index\\".*?<\/system-message/su.exec(body)?.[0])
+      .find((block) => block !== undefined);
+
+    invariant(found !== undefined, 'no request carries the memory index yet');
+
+    return found;
+  });
+
+  expect({
+    index: index.includes(`[${item.shortID}] ${item.gist}`),
+    changes: notices.value.notices.map((notice) => notice.change),
+  }).toStrictEqual({ index: true, changes: [] });
+});
+
 test('it restores imported memory sources on undo without copying old clear citations', async () => {
   const ctx = await setupTest();
+  const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
   const model = createJourneyResponder(
@@ -172,13 +217,15 @@ test('it restores imported memory sources on undo without copying old clear cita
   const first = await ctx.startDirect(imported, model);
   const recalled = await first.you.act('memory.recall', { includeRetired: true });
 
-  const pinned = readRecalled(recalled).items.find((item) => item.isPinned);
+  const cited = readRecalled(recalled).items.find(
+    (item) => item.text === reachable.memory.tomatoes,
+  );
 
-  invariant(pinned !== undefined && pinned.sources.length > 0, 'the imported item cites a message');
+  invariant(cited !== undefined && cited.sources.length > 0, 'the imported item cites a message');
 
   const edited = await first.assistant.act('memory.edit', {
-    itemID: pinned.itemID,
-    version: pinned.version,
+    itemID: cited.itemID,
+    version: cited.version,
     text: 'Water the tomatoes at noon.',
   });
 
@@ -189,7 +236,7 @@ test('it restores imported memory sources on undo without copying old clear cita
   invariant(listed.kind === 'done', 'the notices loaded');
 
   const notice = listed.value.notices.find(
-    (entry) => entry.change === 'edited' && entry.itemID === pinned.itemID,
+    (entry) => entry.change === 'edited' && entry.itemID === cited.itemID,
   );
 
   invariant(notice !== undefined, 'the assistant edit gave a notice');
@@ -206,7 +253,7 @@ test('it restores imported memory sources on undo without copying old clear cita
         .selectFrom('events_log')
         .leftJoin('events_references', 'events_references.event_id', 'events_log.event_id')
         .select('role')
-        .where('subject_id', '=', pinned.itemID)
+        .where('subject_id', '=', cited.itemID)
         .where('kind', 'in', ['memory.item-written', 'memory.item-edited'])
         .orderBy('seq')
         .execute(),
@@ -220,12 +267,12 @@ test('it restores imported memory sources on undo without copying old clear cita
   }
 
   const second = await ctx.startDirect(imported, model);
-  const restored = await second.you.act('memory.recall', { itemIDs: [pinned.itemID] });
+  const restored = await second.you.act('memory.recall', { itemIDs: [cited.itemID] });
 
   expect(undone.kind).toBe('done');
 
   expect(readRecalled(restored).items).toMatchObject([
-    { text: pinned.text, sources: pinned.sources, version: pinned.version + 2 },
+    { text: cited.text, sources: cited.sources, version: cited.version + 2 },
   ]);
 });
 
@@ -823,15 +870,17 @@ test('it rebuilds imported history and lets the model recall and retire memory w
     return [readBlock(item.text), item.state, versions];
   });
 
+  const tomatoes = readRecalled(recalled).items.find(
+    (item) => item.text === reachable.memory.tomatoes,
+  );
+
   const firstConversation = model.requests.find((body) => body.includes(reminder));
 
   invariant(typeof firstConversation === 'string');
 
   expect({
     repeatsKeptMessage: firstConversation.includes(reachable.messages.kept),
-    pinnedInFirstRequest: firstConversation.includes(
-      String.raw`>\n${reachable.memory.pinned}\n</memory-text`,
-    ),
+    indexInFirstRequest: firstConversation.includes(`] ${tomatoes?.gist}`),
     isOnPinnedClock: /Wed 16 Dec, 12:\d\d, UTC/u.test(firstConversation),
     summaryInFirstRequest: firstConversation.includes(
       'Summary two (latest): tomatoes at seven; the owner asked nixie not to keep one detail.',
@@ -846,23 +895,23 @@ test('it rebuilds imported history and lets the model recall and retire memory w
     requestsAfterRestart: model.requests.length - requestsBeforeRestart,
   }).toStrictEqual({
     repeatsKeptMessage: false,
-    pinnedInFirstRequest: true,
+    indexInFirstRequest: true,
     isOnPinnedClock: true,
     summaryInFirstRequest: true,
     every: [
       [reachable.memory.active, 'active', [reachable.memory.active]],
       [reachable.memory.retired, 'retired', [reachable.memory.retired, reachable.memory.retired]],
       [
-        reachable.memory.pinned,
+        reachable.memory.tomatoes,
         'active',
-        ['The tomatoes get water at seven', reachable.memory.pinned],
+        ['The tomatoes get water at seven', reachable.memory.tomatoes],
       ],
     ],
     sentinels: [],
     memory: [
       [reachable.memory.retired, 'retired'],
       [reachable.memory.active, 'retired'],
-      [reachable.memory.pinned, 'active'],
+      [reachable.memory.tomatoes, 'active'],
     ].toSorted((left, right) => (String(left) < String(right) ? -1 : 1)),
     beforeRestart: [
       reachable.messages.kept,

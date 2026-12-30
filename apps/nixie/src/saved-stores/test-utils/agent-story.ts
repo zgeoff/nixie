@@ -33,7 +33,6 @@ async function writeToolUses(nixie: StoryNixie): Promise<void> {
     gist: 'where the beans go',
     topic: 'Garden/Beans',
     sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
-    isPinned: true,
   });
 
   await nixie.act('skills.write', {
@@ -59,7 +58,7 @@ async function writeToolUses(nixie: StoryNixie): Promise<void> {
         { name: 'time_now', input: {} },
         { name: 'memory_recall', input: { query: 'beans' } },
         { name: 'skills_read', input: { name: 'pruning' } },
-        { name: 'memory_pin', input: { itemID: 'mem_zzzz', version: 1, isPinned: true } },
+        { name: 'memory_retire', input: { itemID: 'mem_zzzz', version: 1 } },
         {
           name: 'rules_propose_mandate',
           input: {

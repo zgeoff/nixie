@@ -51,6 +51,8 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     const toldSeq =
       includesNews && !opens && !isForChangeAlone ? pickToldSeq(query.givenItems) : null;
 
+    const needsNewsStart = opens || (!isForChangeAlone && toldSeq === null);
+
     const result = await query.act('memory.context', {
       threadID: query.threadID,
       opens,
@@ -67,8 +69,8 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     const output = contextOutput.parse(result.value);
 
     const view = {
-      opens,
       includesNews,
+      needsNewsStart,
       threadID: query.threadID,
       conversationThreadID: options.conversationThreadID,
       formatDay: makeDayFormatter(query.zone, nowMs),

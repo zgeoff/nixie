@@ -288,7 +288,7 @@ export interface NixiePlanOptions {
   readonly projectsTotalBytes?: number;
 }
 
-export type NixieMemorySettings = Pick<MemoryOptions, 'pinnedCoreTokens' | 'index' | 'triggers'>;
+export type NixieMemorySettings = Pick<MemoryOptions, 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   readonly threadUpgrade?: 'convert' | 'mark' | 'none';

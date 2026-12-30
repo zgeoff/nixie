@@ -18,11 +18,11 @@ export interface MemoryContextBlock {
 }
 
 export interface ContextView extends MemoryView {
-  // Whether a transcript opens.
-  readonly opens: boolean;
-
   // Whether the thread hears of changes made elsewhere, so its blocks say how far it was told.
   readonly includesNews: boolean;
+
+  // Whether nothing that the next request carries says how far that was, as when a transcript opens.
+  readonly needsNewsStart: boolean;
 }
 
 const MATCH_OPENING_LINE =
@@ -57,12 +57,12 @@ export function collectRelatedBlocks(
   ]);
 }
 
-// A thread that takes news needs to know how far it was told from the moment its transcript opens, so
-// an opening without an index gives a block of no text, which the model never reads.
+// A thread that takes news must carry how far it was told, or it never hears news, so without an index
+// the block that says so has no text, which the model never reads.
 function buildIndexBlock(output: ContextItems, view: ContextView): readonly MemoryContextBlock[] {
   const index = { topics: output.index, leftOut: output.indexLeftOut };
   const isIndexed = output.index.length > 0 || output.indexLeftOut.topics > 0;
-  const saysHowFar = view.opens && view.includesNews;
+  const saysHowFar = view.includesNews && view.needsNewsStart;
 
   return isIndexed || saysHowFar
     ? [
