@@ -48,7 +48,7 @@ const output = z.strictObject({
 
 const refusal = z.strictObject({ kind: z.literal('wait-refused'), sentence: z.string() });
 
-type WaitInput = z.infer<typeof input>;
+type WaitInput = Omit<z.infer<typeof input>, 'threadID'> & { readonly threadID?: string };
 
 export type WaitOperation = Operation<
   ThreadsScope,
@@ -70,7 +70,15 @@ export function buildWait(deps: TriggerDeps): WaitOperation {
   return {
     description: DESCRIPTION,
     toolName: 'triggers_set',
-    input,
+    input:
+      deps.targets === undefined
+        ? input
+        : input.extend({
+            threadID: field
+              .id(deps.targets.threadSubjectType)
+              .exactOptional()
+              .describe('The existing thread to wake when you set a trigger from the client.'),
+          }),
     output,
     refusal,
     content: ['when'],

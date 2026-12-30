@@ -59,6 +59,7 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
     buildMessageSend('conversation.create-thread', buildCreateInput),
     buildMessageSend('conversation.send', buildSendInput),
   ],
+  linkThread: buildThreadPath,
   describeThread: async (source, read) => {
     const threadID = source.threadID;
 

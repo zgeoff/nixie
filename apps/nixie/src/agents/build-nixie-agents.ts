@@ -13,7 +13,10 @@ import {
 import type { Actors } from '../start/types.ts';
 import { pickAssistantTools } from './pick-assistant-tools.ts';
 
-interface NixieAgentsNeeds extends Pick<AgentsOptions, 'accounts'> {
+interface NixieAgentsNeeds extends Pick<
+  AgentsOptions,
+  'accounts' | 'onRetire' | 'readRetirementWork'
+> {
   readonly pickSkills: ReturnType<typeof skills>['pickNamed'];
   readonly places: {
     readonly parseGrantPlaces: AgentsOptions['parsePlaces'];
@@ -81,6 +84,9 @@ export function buildNixieAgents(
     readInheritedRules: needs.readLimitsNaming,
     readWaitingQuestions: needs.readWaitingQuestions,
     onRetire: needs.onRetire,
+    ...(needs.readRetirementWork === undefined
+      ? {}
+      : { readRetirementWork: needs.readRetirementWork }),
 
     // In nixie a new agent always needs your yes, a rule of yours included.
     creationApproval: { questionLimitMs: needs.lapseDays * DAY_MS },

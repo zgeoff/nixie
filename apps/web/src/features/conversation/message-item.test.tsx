@@ -6,6 +6,9 @@ import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx
 import { render } from '../../system/test-utils/render.tsx';
 import { conversationModule } from './conversation-module.tsx';
 import { MessageItem } from './message-item.tsx';
+import { scheduledThreadsModule } from './schedule/scheduled-threads-module.ts';
+import { threadsModule } from './threads/threads-module.tsx';
+import { toThreadMessage } from './threads/to-thread-message.ts';
 
 test('it shows a message from a thread that has a page as one line, without its words', async () => {
   const stub = buildStubNixie({});
@@ -113,6 +116,48 @@ test('it shows a reminder as plain text, with its name and its time on lines of 
   );
 
   expect(rendered.getByText(/^Reminder:/u).textContent).toBe(text);
+});
+
+test('it keeps an opening message with its author and links to its schedule and source thread', async () => {
+  const message = toThreadMessage(
+    {
+      atMs: 1_800_000_000_000,
+      messageID: 'opening-1',
+      author: { kind: 'agent', agentID: 'agent-1' },
+      originThreadID: 'conversation',
+      scheduleID: 'sch_reef',
+      replyTo: null,
+      recipientMembershipIDs: ['membership-1'],
+      turnID: null,
+      sourceMessageID: null,
+      text: 'Check the reef survey.',
+    },
+    'actor-you',
+    new Map([['agent-1', 'Finch']]),
+  );
+
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={message}
+      onForgotten={() => {}}
+    />,
+    { nixie: buildStubNixie({}).nixie, modules: [threadsModule, scheduledThreadsModule] },
+  );
+
+  const source = await rendered.findByRole('link', { name: 'Conversation' });
+
+  const schedule = rendered.getByRole('link', { name: 'Schedule' });
+
+  expect({
+    source: source.getAttribute('href'),
+    schedule: schedule.getAttribute('href'),
+    words: rendered.getByRole('listitem').textContent,
+  }).toStrictEqual({
+    source: '/',
+    schedule: '/threads/scheduled?schedule=sch_reef',
+    words: expect.stringMatching(/^Finch.*Check the reef survey\./u),
+  });
 });
 
 test.each(['mail', 'google', 'texts', 'coding', 'mcp', 'beehive'])(

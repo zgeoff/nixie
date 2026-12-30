@@ -12,9 +12,11 @@ export const TIMERS_STORY: StoryPart = {
     await writeSingleTimes(nixie);
     await writeSchedules(nixie);
     await writeMoves(nixie);
+    await writeScheduledThreads(nixie);
   },
   reads: [
     { operation: 'reminders.list', input: {} },
+    { operation: 'conversation.list-schedules', input: {} },
 
     // A task shows the next time of its schedule.
     { operation: 'tasks.list', input: {} },
@@ -47,6 +49,7 @@ const setReminder = z.object({ reminderID: z.string() });
 
 async function writeReminder(nixie: StoryNixie, note: string, hours: number): Promise<string> {
   const set = await nixie.act('reminders.set', {
+    threadID: 'conversation',
     name: 'Garden',
     note,
     when: { at: STORY_START_MS + hours * HOUR_MS },
@@ -111,4 +114,33 @@ async function writeMoves(nixie: StoryNixie): Promise<void> {
 
   await nixie.runWorker(DUE_TIMERS);
   await nixie.act('tasks.stop', { taskID });
+}
+
+const scheduledThread = z.object({ scheduleID: z.string() });
+
+async function writeScheduledThreads(nixie: StoryNixie): Promise<void> {
+  const openingAtMs = STORY_START_MS + 50 * HOUR_MS;
+
+  const opening = await nixie.act('conversation.schedule', {
+    message: 'Count the unlabelled seed packets.',
+    when: { at: openingAtMs },
+  });
+
+  const cancelled = await nixie.act('conversation.schedule', {
+    message: 'List spare pots.',
+    when: { at: openingAtMs },
+  });
+
+  await nixie.act('conversation.edit-schedule', {
+    scheduleID: scheduledThread.parse(opening).scheduleID,
+    message: 'Count the unlabelled seed packets and trays.',
+  });
+
+  await nixie.act('conversation.cancel-schedule', {
+    scheduleID: scheduledThread.parse(cancelled).scheduleID,
+  });
+
+  nixie.advance(HOUR_MS);
+
+  await nixie.runWorker(DUE_TIMERS);
 }

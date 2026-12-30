@@ -4,6 +4,7 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { ListedAgent } from './types.ts';
 import { useAgentChange } from './use-agent-change.ts';
+import { useAgentTimedWork } from './use-agent-timed-work.ts';
 
 interface AgentActionProps {
   readonly agent: ListedAgent;
@@ -16,6 +17,7 @@ export function AgentAction(props: AgentActionProps): ReactNode {
   const isRetiring = props.action === 'retire';
   const operation = isRetiring ? 'agents.retire' : 'agents.choose-default';
   const change = useAgentChange(operation, props.agent, props.onClose);
+  const timed = useAgentTimedWork(props.agent.agentID, isRetiring);
   const name = props.name;
   const approvals = props.agent.pendingApprovals ?? [];
   const label = isRetiring ? `Retire ${name}` : `Make ${name} the default agent`;
@@ -40,6 +42,25 @@ export function AgentAction(props: AgentActionProps): ReactNode {
               </ul>
             </>
           )}
+          {timed.isLoading ? <p role="status">Checking scheduled threads…</p> : null}
+          {timed.failed ? (
+            <p role="alert">
+              Couldn’t check scheduled threads.{' '}
+              <button className={pageStyles.button} onClick={timed.retry} type="button">
+                Try again
+              </button>
+            </p>
+          ) : null}
+          {timed.groups.map((group) => (
+            <div key={group.label}>
+              <p>{group.label}</p>
+              <ul aria-label={group.label}>
+                {group.items.map((item) => (
+                  <li key={item.id}>{item.text}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </>
       ) : (
         <p>Use {name} for new threads when you don’t choose another agent?</p>
@@ -47,7 +68,7 @@ export function AgentAction(props: AgentActionProps): ReactNode {
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}
-          disabled={change.isPending || change.waitsForApproval}
+          disabled={change.isPending || change.waitsForApproval || timed.isLoading || timed.failed}
           onClick={() => {
             change.mutate({ agentID: props.agent.agentID });
           }}

@@ -5,9 +5,11 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { runRead } from '../../../system/act/run-read.ts';
 import { describeRequestError } from '../../../system/errors/describe-request-error.ts';
+import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
+import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from '../schedule/constants.ts';
 import { ThreadSettings } from '../settings/thread-settings.tsx';
 import { buildThreadPath } from './build-thread-path.ts';
 import { ThreadParticipants } from './thread-participants.tsx';
@@ -21,6 +23,7 @@ export function ThreadsPage(): ReactNode {
   const [query, setQuery] = useState('');
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const agents = useThreadAgents();
+  const hasSchedules = useWebModules().some((module) => module.name === SCHEDULED_THREADS_MODULE);
   const operation = query === '' ? 'conversation.list' : 'conversation.find';
 
   const threads = useInfiniteQuery({
@@ -61,6 +64,11 @@ export function ThreadsPage(): ReactNode {
       <Link className={pageStyles.link} to="/threads/new">
         New thread
       </Link>
+      {hasSchedules ? (
+        <Link className={pageStyles.link} to={SCHEDULED_THREADS_PATH}>
+          Scheduled threads
+        </Link>
+      ) : null}
       <form
         className={pageStyles.form}
         role="search"

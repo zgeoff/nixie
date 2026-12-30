@@ -55,12 +55,15 @@ export const TOOL_WORDING = {
   },
   'reminders.set': {
     alongside: {
-      'tasks.create': 'For work at a time, use tasks_create.',
+      'conversation.schedule': 'To open a fresh thread each time, use threads_schedule.',
       'threads.wait': 'To hear of something that happens, use triggers_set.',
     },
   },
   'reminders.list': {
     alongside: { 'threads.list-waits': 'What you wait for with triggers_set is in triggers_list.' },
+  },
+  'conversation.schedule': {
+    alongside: { 'reminders.set': 'To bring a note to an existing thread, use reminders_set.' },
   },
   'tasks.create': {
     alongside: {
@@ -80,30 +83,31 @@ export const TOOL_WORDING = {
     },
   },
   'threads.wait': {
+    clientFields: ['threadID'],
     alongside: {
       'reminders.set':
-        'For a note that comes into the conversation at a time, to {{ owner.name }} or to yourself, once or on a repeat, use reminders_set.',
-      'tasks.create': 'To start separate work each time instead, use tasks_create.',
+        'For a note that comes into a thread at a time, once or on a repeat, use reminders_set.',
+      'conversation.schedule': 'To open a fresh thread at a time, use threads_schedule.',
     },
   },
   'threads.list-waits': {
     alongside: {
-      'tasks.list': "The times that start a task aren't here; tasks_list shows them.",
+      'conversation.list-schedules': "Scheduled threads aren't here. Use threads_list_schedules.",
     },
   },
   'threads.stop-wait': {
-    alongside: { 'tasks.stop': 'To stop what starts a task, use tasks_stop.' },
+    alongside: {
+      'conversation.cancel-schedule': 'To cancel a scheduled thread, use threads_cancel_schedule.',
+    },
   },
   'time.skip': {
     alongside: {
       'threads.list-waits': 'triggers_list gives the triggerID.',
-      'tasks.list': 'For a task that repeats, tasks_list gives its triggerID.',
     },
   },
   'time.postpone': {
     alongside: {
       'threads.list-waits': 'triggers_list gives the triggerID.',
-      'tasks.list': 'For a task that repeats, tasks_list gives its triggerID.',
       'reminders.snooze': 'To move the next time of a reminder, use reminders_snooze.',
     },
   },

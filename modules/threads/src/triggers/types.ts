@@ -448,6 +448,7 @@ export interface BrokenNotice {
 
 export interface TriggerDeps {
   readonly operationsFor: OperationsFor;
+  readonly targets?: TriggerTargets;
 
   // Every trigger offered and every waiter, known once the service starts.
   readonly getKnown: () => KnownTriggers;
@@ -465,4 +466,21 @@ export interface TriggerDeps {
 
   // Left out, a recent match has the words of its message's type.
   readonly wordRecent?: WordRecent;
+}
+
+interface ClientTriggerTarget {
+  readonly threadID: string;
+  readonly action: ActionOrigin;
+}
+
+export interface TriggerTargets {
+  readonly threadSubjectType: `${string}.${string}`;
+  readonly readClientInbox: (
+    wired: WiredRead,
+    request: ClientTriggerTarget,
+  ) => Promise<
+    | { readonly kind: 'found'; readonly inboxID: string }
+    | { readonly kind: 'refused'; readonly reason: string }
+  >;
+  readonly readPublicThreadID: (wired: WiredRead, inboxID: string) => Promise<string | null>;
 }

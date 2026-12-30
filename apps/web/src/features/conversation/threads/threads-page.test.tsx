@@ -3,6 +3,7 @@ import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
+import { scheduledThreadsModule } from '../schedule/scheduled-threads-module.ts';
 import { ThreadsPage } from './threads-page.tsx';
 
 test('it finds a subject and opens the public thread address', async () => {
@@ -79,4 +80,26 @@ test('it saves the wake limit from thread settings', async () => {
   }).toStrictEqual({ writes: [{ times: 12 }] });
 
   expect(limit).toHaveValue('13');
+});
+
+test('it opens scheduled threads from the thread list', async () => {
+  const stub = buildStubNixie({
+    'agents.list': { agents: [], defaultAgentID: null },
+    'conversation.list': { items: [], next: null },
+  });
+
+  const rendered = renderWithRouter(<ThreadsPage />, {
+    nixie: stub.nixie,
+    modules: [scheduledThreadsModule],
+  });
+
+  const user = userEvent.setup();
+
+  const scheduled = await rendered.findByRole('link', { name: 'Scheduled threads' });
+
+  await user.click(scheduled);
+
+  await waitFor(() => {
+    expect(rendered.router.state.location.pathname).toBe('/threads/scheduled');
+  });
 });

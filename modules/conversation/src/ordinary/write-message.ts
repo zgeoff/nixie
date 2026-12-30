@@ -28,6 +28,7 @@ interface MessageInput {
   readonly replyAuthor?: ReplyAuthor;
   readonly dueAtMs?: number;
   readonly isOpening?: true;
+  readonly isUserOnly?: true;
 }
 
 export async function writeMessage(
@@ -56,6 +57,7 @@ export async function writeMessage(
       threadID: input.threadID,
       receiptKey: tx.fingerprint(input.key),
       isOpening: input.isOpening === true,
+      ...(input.isUserOnly === true ? { isUserOnly: true } : {}),
       ...metadata,
     },
     payload: { ...input.words, ...replyAuthor },

@@ -4,6 +4,7 @@ import type { SettingsTables } from '@heynixie/settings';
 import type { Message } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
 import type { OrdinaryOptions, OrdinaryTables } from '../ordinary/types.ts';
+import type { ScheduleTables } from '../schedule/types.ts';
 
 export interface CreateConversationOptions {
   readonly ordinary?: OrdinaryOptions;
@@ -51,7 +52,8 @@ export interface CreateConversationOptions {
 }
 
 export type ChatTables = SettingsTables<'conversation', 'wake-limit'> &
-  OrdinaryTables & {
+  OrdinaryTables &
+  ScheduleTables & {
     // The timer of each wait for a quiet conversation, which comes when its window may be quiet, and at
     // least each hour. Nothing up to after_ms counts, such as a window that had its firing.
     conversation_quiet: { wait_id: string; timer_key: string; after_ms: number };
@@ -69,6 +71,7 @@ export interface ChatScope extends Scope {
     | 'conversation.thread'
     | 'conversation.message'
     | 'conversation.membership'
+    | 'conversation.schedule'
     | 'conversation.wake-limit';
 }
 

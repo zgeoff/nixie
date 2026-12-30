@@ -43,6 +43,7 @@ const reminder = z.object({ reminderID: z.string() });
 // It starts with the story's hour, so its first time comes with the first one-time reminder.
 async function writeRepeat(nixie: StoryNixie): Promise<JsonValue> {
   const set = await nixie.act('reminders.set', {
+    threadID: 'conversation',
     name: 'Vents',
     note: 'Open the vents',
     when: { schedule: { repeat: { frequency: 'hourly' } } },
@@ -53,6 +54,7 @@ async function writeRepeat(nixie: StoryNixie): Promise<JsonValue> {
 
 async function writeReminder(nixie: StoryNixie, note: string, hours: number): Promise<JsonValue> {
   const set = await nixie.act('reminders.set', {
+    threadID: 'conversation',
     name: 'Garden',
     note,
     when: { at: STORY_START_MS + hours * HOUR_MS },

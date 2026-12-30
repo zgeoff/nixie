@@ -8,7 +8,7 @@ import { readParticipants } from './read-participants.ts';
 import { schemas } from './schemas.ts';
 import type { OrdinaryOptions } from './types.ts';
 
-const modelInput = z.string().min(1).describe('A model named by models_list for this agent.');
+const modelInput = z.string().min(1).describe('A model available to this agent.');
 const refusal = z.object({ kind: z.enum(['no-participant', 'unknown-model']) });
 
 export function buildModelOperations(kit: ChatKit, options: OrdinaryOptions) {

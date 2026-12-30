@@ -643,6 +643,7 @@ test('it refuses a link to a reminder, and to a message that never existed', asy
   const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
 
   await ctx.you.act('reminders.set', {
+    threadID: 'conversation',
     name: 'Bowls',
     note: 'Glaze the bowls.',
     when: { at: ctx.readNowMs() + 3_600_000 },
@@ -676,6 +677,7 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
   });
 
   await ctx.you.act('reminders.set', {
+    threadID: 'conversation',
     name: 'Bowls',
     note: 'Glaze the bowls.',
     when: { at: ctx.readNowMs() + 3_600_000 },

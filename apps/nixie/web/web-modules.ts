@@ -24,6 +24,7 @@ import {
   recordingsModule,
   remindersModule,
   rulesModule,
+  scheduledThreadsModule,
   screensModule,
   skillsModule,
   spendingModule,
@@ -92,6 +93,7 @@ const walletCards: WebModule<string> = {
 export const webModules: readonly WebModule<string>[] = [
   { ...conversationModule, nav: [] },
   threadsModule,
+  scheduledThreadsModule,
   callsModule,
   devicesModule,
   filesModule,

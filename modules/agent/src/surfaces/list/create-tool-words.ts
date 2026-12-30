@@ -116,7 +116,7 @@ function collectWordingIssues(installed: readonly WordedOperation[]): readonly s
 
     const fields = pickProperties(one.listing);
 
-    const unknown = Object.keys(wording.fields ?? {}).filter(
+    const unknown = [...Object.keys(wording.fields ?? {}), ...(wording.clientFields ?? [])].filter(
       (field) => !Object.hasOwn(fields, field),
     );
 
@@ -146,6 +146,10 @@ function buildWorded(
     properties[field] = { ...(isRecord(node) ? node : {}), description };
   }
 
+  for (const field of wording.clientFields ?? []) {
+    delete properties[field];
+  }
+
   const added = Object.entries(wording.alongside ?? {}).flatMap(([operation, sentence]) =>
     capability.findListing(operation) === null ? [] : [sentence],
   );
@@ -154,6 +158,9 @@ function buildWorded(
     ...listing,
     toolName: wording.name ?? listing.toolName,
     description: [wording.description ?? listing.description, ...added].join(' '),
-    input: fields.length === 0 ? listing.input : { ...listing.input, properties },
+    input:
+      fields.length === 0 && wording.clientFields === undefined
+        ? listing.input
+        : { ...listing.input, properties },
   };
 }

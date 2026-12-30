@@ -50,6 +50,7 @@ async function setupTest() {
       },
       reminder: async () => {
         const set = await assistant.act('reminders.set', {
+          threadID: 'conversation',
           name: 'Gate',
           note: 'Oil the marigold gate',
           when: { at: testHost.clock.now() + 3_600_000 },

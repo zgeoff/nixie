@@ -21,3 +21,10 @@ pick a model and press **Use this model**. Read how nixie handles a
 On **Threads**, open **Thread settings**. Under **Messages between agents**, enter how many times
 agents can wake each other in a row and press **Save**. At the limit, nixie saves the message
 without waking an agent.
+
+## Schedule a thread
+
+Ask an agent to schedule a new thread with an opening message and a time. Open **Scheduled threads**
+from **Threads**. To change the message or time, press **Edit schedule**, make the change and press
+**Save changes**. To stop future openings, press **Cancel schedule**. To change the agent, cancel
+the schedule and ask for another.

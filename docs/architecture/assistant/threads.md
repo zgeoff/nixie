@@ -42,14 +42,22 @@ reports in the receipt that nobody woke.
 
 ## When a timer comes due
 
-A timer gives a feature a chance to act. A reminder can deliver its note to the
-[conversation](conversation.md), including when it was due and how late it is. A wait for a quiet
-conversation has to check again. The user might have written since the timer was set, or moved to
-another [time zone](times.md).
+A timer gives a feature a chance to act. The user or an agent sets a reminder for an existing
+[conversation thread](conversation.md). When the reminder comes due, nixie posts one note there with
+its due time and how late it is. nixie delivers the note to each current participant and lets their
+drafts continue. If the thread is unavailable, nixie holds the reminder.
 
-nixie records the timer's delivery and its effects together. A restart can't leave a reminder in the
-conversation and the timer still waiting to deliver it. If delivery fails, nixie waits before trying
-again. Other timers due at the same time can still go ahead.
+nixie records the timer's delivery and its effects together. A retry or restart cannot post the same
+reminder occurrence twice. If delivery fails, nixie waits before trying again. Other timers due at
+the same time can still go ahead.
+
+When a scheduled thread comes due, nixie uses the stored message and the chosen agent to open a
+fresh thread. If nixie cannot read the message or use the agent, it holds the schedule and posts a
+notice. The message keeps its author. If someone edits the message, the editor becomes its author. A
+retry cannot create a second thread for the same due time.
+
+A wait for a quiet conversation has to check again. The user might have written since the timer was
+set, or moved to another [time zone](times.md).
 
 While a pause keeps the work waiting, the timer remains due. When the pause ends, the
 [schedule](times.md) determines whether the work can still start.

@@ -85,8 +85,16 @@ export interface AgentsOptions {
 
   readonly readWaitingQuestions?: KernelPorts['readWaitingQuestions'];
 
+  readonly readRetirementWork?: WiredReadPort<[agentID: string], readonly RetirementItem[]>;
+
   // Runs with the retirement so other features can cancel the agent's scheduled work atomically.
   readonly onRetire?: WiredPort<[agentID: string], void>;
+}
+
+interface RetirementItem {
+  readonly id: string;
+  readonly label: string;
+  readonly text: string;
 }
 
 export interface AgentIdentity {

@@ -147,12 +147,27 @@ test('it gives chat, background work and calls the same reach outside the task-s
   const ctx = setupTest();
   const capabilities = ctx.build(true, true, true, true);
 
+  const ordinarySchedules = [
+    'conversation.schedule',
+    'conversation.list-schedules',
+    'conversation.edit-schedule',
+    'conversation.cancel-schedule',
+  ];
+
   const [chat, task, call] = ['conversation', 'tasks', 'calls'].map((kind) =>
     capabilities
       .forKind(kind)
-      .filter((name) => !name.startsWith('tasks.') && name !== 'calls.goodbye'),
+      .filter(
+        (name) =>
+          !name.startsWith('tasks.') &&
+          name !== 'calls.goodbye' &&
+          !ordinarySchedules.includes(name),
+      ),
   );
 
+  expect(capabilities.forKind('conversation')).toIncludeAllMembers(ordinarySchedules);
+  expect(capabilities.forKind('calls')).toIncludeAllMembers(ordinarySchedules);
+  expect(capabilities.forKind('tasks')).not.toIncludeAnyMembers(ordinarySchedules);
   expect(task).toStrictEqual(chat);
   expect(call).toStrictEqual(chat);
   expect(capabilities.forKind('calls')).toIncludeAllMembers(['calls.goodbye', 'tasks.message']);

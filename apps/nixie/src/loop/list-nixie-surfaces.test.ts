@@ -426,7 +426,12 @@ test('it shows a time that the user changed on a card as a date', async () => {
       toolUses: [
         {
           name: 'reminders_set',
-          input: { name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } },
+          input: {
+            threadID: 'conversation',
+            name: 'Beans',
+            note: 'Pick the beans',
+            when: { at: '2027-01-08T09:00' },
+          },
         },
       ],
     },
@@ -448,7 +453,7 @@ test('it tells a script of a time that the user changed on a card as a date', as
   const ctx = setupTest();
 
   const code =
-    "return nixie.reminders.set({ name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } })";
+    "return nixie.reminders.set({ threadID: 'conversation', name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } })";
 
   const journey = await ctx.start([
     { toolUses: [{ name: 'execute', input: { code } }] },

@@ -469,9 +469,9 @@ test('it reads a time in the zone that the script started in, after nixie moves 
         {
           name: 'execute',
           input: {
-            code: `await nixie.reminders.set({ name: 'Peas', note: 'Sow', when: { at: '2027-01-06T09:00' } });
+            code: `await nixie.reminders.set({ threadID: 'conversation', name: 'Peas', note: 'Sow', when: { at: '2027-01-06T09:00' } });
               await nixie.notebook.write({ title: 'Peas', body: 'Sow peas in March.' });
-              await nixie.reminders.set({ name: 'Peas', note: 'Water', when: { at: '2027-01-06T09:00' } });`,
+              await nixie.reminders.set({ threadID: 'conversation', name: 'Peas', note: 'Water', when: { at: '2027-01-06T09:00' } });`,
           },
         },
       ],

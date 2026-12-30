@@ -29,6 +29,7 @@ export async function writeAskedReminders(
         ...reminders.map((reminder) => ({
           name: 'reminders_set',
           input: {
+            threadID: 'conversation',
             name: 'Garden',
             note: reminder.note,
             when: { at: new Date(STORY_START_MS + reminder.hours * HOUR_MS).toISOString() },

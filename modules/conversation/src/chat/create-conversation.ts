@@ -7,6 +7,7 @@ import { text, threads } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
+import invariant from 'tiny-invariant';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { createInboxMessageTypes } from '../ordinary/create-inbox-message-types.ts';
 import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
@@ -15,6 +16,20 @@ import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
 import type { OrdinaryMessage } from '../ordinary/types.ts';
 import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
+import { buildSchedulePorts } from '../schedule/build-schedule-ports.ts';
+import {
+  SCHEDULE_MIGRATION,
+  SCHEDULE_PROJECTION,
+  SCHEDULE_TIMER_PREFIX,
+  buildCancelSchedule,
+  buildEditSchedule,
+  buildListSchedules,
+  buildScheduleThread,
+  writeDueSchedule,
+  writeRetiredAgentSchedules,
+} from '../schedule/index.ts';
+import { readAgentSchedules } from '../schedule/read-agent-schedules.ts';
+import { readScheduleContent } from '../schedule/read-schedule-content.ts';
 import { buildWakeLimitOperations } from '../settings/build-wake-limit-operations.ts';
 import { readWakeLimit } from '../settings/read-wake-limit.ts';
 import type { WakeLimitSnapshot } from '../settings/types.ts';
@@ -112,8 +127,14 @@ export function createConversation(options: CreateConversationOptions) {
       thread: { shortIDPrefix: 'cth', forget: 'never' },
       membership: { shortIDPrefix: 'cmb', forget: 'never' },
       message: { shortIDPrefix: 'cvm', forget: 'plain' },
+      schedule: { shortIDPrefix: 'sch', forget: 'never' },
     },
-    migrations: [...CHAT_MIGRATIONS, ...wakeLimitSettings.migrations, ORDINARY_MIGRATION],
+    migrations: [
+      ...CHAT_MIGRATIONS,
+      ...wakeLimitSettings.migrations,
+      ORDINARY_MIGRATION,
+      SCHEDULE_MIGRATION,
+    ],
     uses: {
       chat,
       messages: threads.messages.use({ ...CHAT_MESSAGE_TYPES, ...inboxTypes }),
@@ -134,7 +155,12 @@ export function createConversation(options: CreateConversationOptions) {
         readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
         onWaitStopped: (tx, wait) => writeQuietCleared(tx, wait),
       }),
-      due: timers.use<ChatScope>({ onDue: (tx, due) => writeQuietDue(tx, due) }),
+      due: timers.use<ChatScope>({
+        onDue: (tx, due) =>
+          due.key.startsWith(SCHEDULE_TIMER_PREFIX)
+            ? writeScheduledDue(tx, due)
+            : writeQuietDue(tx, due),
+      }),
       ...(options.ordinary === undefined ? {} : { ordinarySearch: search.use(ORDINARY_SEARCH) }),
     },
   });
@@ -184,6 +210,20 @@ export function createConversation(options: CreateConversationOptions) {
                 ordinaryOptions.giveWithoutRecipients,
               )),
         });
+
+  const schedules =
+    ordinary === undefined || ordinaryOptions === undefined
+      ? undefined
+      : buildSchedulePorts(ordinary, ordinaryOptions, {
+          timers: kit.uses.due,
+          readZone: options.readZone,
+        });
+
+  const writeScheduledDue = (tx: WriteTx<ChatScope>, due: DueTime): Promise<void> => {
+    invariant(schedules !== undefined, 'scheduled delivery requires ordinary conversation');
+
+    return writeDueSchedule(tx, due, schedules);
+  };
 
   // The conversation's thread is opened once, by whatever needs it first.
   const open = async (wired: WiredTx): Promise<void> => {
@@ -387,6 +427,7 @@ export function createConversation(options: CreateConversationOptions) {
       kit.projection(STOPPED_PROJECTION),
       kit.projection(wakeLimitSettings.projection),
       kit.projection(ORDINARY_PROJECTION),
+      kit.projection(SCHEDULE_PROJECTION),
     ],
   });
 
@@ -397,6 +438,14 @@ export function createConversation(options: CreateConversationOptions) {
         ...legacyFeature.operations,
         ...ordinary?.operations,
         ...(ordinary === undefined ? {} : wakeLimitOperations),
+        ...(schedules === undefined
+          ? {}
+          : {
+              'conversation.schedule': kit.operation(buildScheduleThread(schedules)),
+              'conversation.list-schedules': kit.operation(buildListSchedules(schedules)),
+              'conversation.edit-schedule': kit.operation(buildEditSchedule(schedules)),
+              'conversation.cancel-schedule': kit.operation(buildCancelSchedule(schedules)),
+            }),
       },
     },
     readRecentChat,
@@ -418,5 +467,19 @@ export function createConversation(options: CreateConversationOptions) {
     // feature can send to the conversation before the user writes.
     open: kit.port((tx) => open(tx.wired)),
     ordinary,
+    cancelSchedulesForAgent: kit.port((tx, agentID: string) =>
+      writeRetiredAgentSchedules(tx, kit.uses.due, agentID),
+    ),
+    readSchedulesForAgent: kit.readPort(async (tx, agentID: string) => {
+      const rows = await readAgentSchedules(tx, agentID);
+
+      return Promise.all(
+        rows.map(async (row) => {
+          const content = await readScheduleContent(tx, row);
+
+          return { scheduleID: row.schedule_id, message: content?.message ?? row.schedule_id };
+        }),
+      );
+    }),
   };
 }

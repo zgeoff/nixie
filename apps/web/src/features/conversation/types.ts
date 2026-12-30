@@ -4,6 +4,7 @@ import type { PastedSpan } from '../../system/unsent/types.ts';
 export type Message = OutputOf<'conversation.read'>[number] & {
   readonly agentLabel?: string;
   readonly originThreadID?: string;
+  readonly scheduleID?: string;
   readonly replyTo?: string;
   readonly sourceMessageID?: string;
   readonly pasted?: readonly PastedSpan[];

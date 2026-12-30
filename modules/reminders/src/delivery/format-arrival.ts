@@ -1,9 +1,4 @@
-export interface ReminderArrival {
-  readonly name: string | null;
-  readonly note: string | null;
-  readonly setFor: string;
-  readonly late: string | null;
-}
+import type { ReminderArrival } from '../types.ts';
 
 export function formatArrival(arrival: ReminderArrival): string {
   const words =

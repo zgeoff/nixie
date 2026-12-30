@@ -1,9 +1,17 @@
 import { expect, test } from 'bun:test';
+import type { OutputOf } from '@heynixie/contract';
+import {
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+} from '@tanstack/react-router';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
+import { AgentsPage } from '../features/agents/agents-page.tsx';
 import { ForgottenRuns } from '../features/code/forgotten-runs.tsx';
 import { Conversation } from '../features/conversation/conversation.tsx';
 import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
@@ -37,7 +45,9 @@ import { buildStubTimer } from '../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
 import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
+import { pickField } from '../system/utils/pick-field.ts';
 import {
+  agentsModule,
   buildMomentsModule,
   buildNotebookModule,
   buildWalletModule,
@@ -52,9 +62,11 @@ import {
   recordingsModule,
   remindersModule,
   rulesModule,
+  scheduledThreadsModule,
   screensModule,
   tasksModule,
   textsModule,
+  threadsModule,
 } from './index.ts';
 
 test.each([
@@ -1032,5 +1044,206 @@ test('it reads only the newest turns and the notices once after a burst during a
       { threadID: 'conversation', sinceMs: startMs },
       { limit: 100 },
     ]),
+  });
+});
+
+test('it previews pending approvals and scheduled threads when you retire an agent', async () => {
+  const stub = buildStubNixie({});
+  const user = userEvent.setup();
+
+  const collectPresses = () =>
+    stub.calls
+      .filter((call) => call.clientActionID !== undefined)
+      .map((call) => ({ operation: call.operation, input: call.input }));
+
+  const agent = {
+    agentID: 'agent-two',
+    name: 'Plover',
+    state: 'active',
+    isOriginal: false,
+    model: null,
+    memory: false,
+    tools: [],
+    pendingApprovals: [{ operation: 'notebook.forget', shortID: 'ask_4h7c' }],
+  } as const;
+
+  stub.updateValue('agents.list', { agents: [agent], defaultAgentID: null });
+
+  stub.updateValue('conversation.list-schedules', {
+    items: [
+      {
+        scheduleID: 'schedule-trays',
+        agentID: 'agent-two',
+        message: 'Check the drying trays.',
+        when: { at: 1_800_000_000_000 },
+        timing: 'Tomorrow',
+        author: { kind: 'user' },
+        setBy: { kind: 'user' },
+        originThreadID: null,
+        nextAtMs: 1_800_000_000_000,
+        state: 'scheduled',
+        reason: null,
+      },
+    ],
+    next: null,
+  });
+
+  stub.updateValueByInput('agents.retire', () => {
+    stub.updateValue('agents.list', {
+      agents: [{ ...agent, state: 'retired' }],
+      defaultAgentID: null,
+    });
+
+    return { agentID: 'agent-two' };
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, {
+    nixie: stub.nixie,
+    modules: [remindersModule, scheduledThreadsModule],
+  });
+
+  const retire = await rendered.findByRole('button', { name: 'Retire Plover' });
+
+  await user.click(retire);
+
+  const confirmation = within(rendered.getByRole('group', { name: 'Retire Plover' }));
+
+  expect(confirmation.getByRole('list', { name: 'Approvals to withdraw' })).toHaveTextContent(
+    'notebook.forget (ask_4h7c)',
+  );
+
+  expect(collectPresses()).toStrictEqual([]);
+
+  await confirmation.findByText('Check the drying trays.');
+
+  expect(confirmation.queryByRole('list', { name: 'Reminders to cancel' })).toBeNull();
+
+  await user.click(confirmation.getByRole('button', { name: 'Retire agent' }));
+
+  const retired = await rendered.findByText('Retired', { exact: true });
+
+  expect(retired).toBeInTheDocument();
+
+  expect(collectPresses()).toStrictEqual([
+    { operation: 'agents.retire', input: { agentID: 'agent-two' } },
+  ]);
+});
+
+test('it finds a linked held schedule across pages and cancels that schedule', async () => {
+  const stub = buildStubNixie({
+    'agents.list': {
+      agents: [{ agentID: 'agent-1', name: 'Finch', state: 'active', isOriginal: true }],
+      defaultAgentID: 'agent-1',
+    },
+    'conversation.cancel-schedule': { scheduleID: 'sch_reef' },
+  });
+
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/threads/scheduled?schedule=sch_reef'] }),
+    routeTree: root.addChildren(scheduledThreadsModule.routes?.(root) ?? []),
+  });
+
+  const user = userEvent.setup();
+
+  const schedule: OutputOf<'conversation.list-schedules'>['items'][number] = {
+    scheduleID: 'sch_reef',
+    message: 'Check the reef survey.',
+    agentID: 'agent-1',
+    author: { kind: 'agent', agentID: 'agent-1' },
+    setBy: { kind: 'user' },
+    originThreadID: 'conversation',
+    when: { at: Date.parse('2032-04-20T09:00:00Z') },
+    timing: 'Once on Tuesday at 09:00 (UTC)',
+    nextAtMs: null,
+    state: 'held',
+    reason: 'Finch is unavailable.',
+  };
+
+  stub.updateValueByInput('conversation.list-schedules', (input) =>
+    pickField(input, 'cursor') === '35'
+      ? { items: [schedule], next: null }
+      : { items: [], next: '35' },
+  );
+
+  const page = render(<RouterProvider router={router} />, {
+    nixie: stub.nixie,
+    modules: [agentsModule, scheduledThreadsModule],
+  });
+
+  const button = await page.findByRole('button', { name: 'Cancel schedule' });
+
+  const row = page.getByRole('listitem');
+
+  await waitFor(() => {
+    expect(row).toHaveFocus();
+  });
+
+  const source = within(row).getByRole('link', { name: 'Opening message source' });
+
+  const details = await within(row).findByText('Opens for Finch · Written by Finch · Set by You');
+
+  stub.updateValueByInput('conversation.list-schedules', (input) =>
+    pickField(input, 'cursor') === '35'
+      ? { items: [{ ...schedule, state: 'cancelled', reason: null }], next: null }
+      : { items: [], next: '35' },
+  );
+
+  await user.click(button);
+  await page.findByText(/^Cancelled ·/u);
+
+  expect({
+    source: source.getAttribute('href'),
+    details: details.textContent,
+    changes: stub.calls.filter((call) => call.clientActionID !== undefined),
+  }).toStrictEqual({
+    source: '/',
+    details: 'Opens for Finch · Written by Finch · Set by You',
+    changes: [
+      {
+        operation: 'conversation.cancel-schedule',
+        clientActionID: expect.any(String),
+        input: { scheduleID: 'sch_reef' },
+      },
+    ],
+  });
+});
+
+test('it tells you why a reminder is held and lets you cancel it', async () => {
+  const stub = buildStubNixie({
+    'reminders.list': {
+      reminders: [
+        {
+          reminderID: 'reminder-1',
+          name: 'Glaze',
+          note: 'Check the glaze samples.',
+          timing: 'every Friday at 08:00 (Europe/Lisbon)',
+          state: 'held',
+          heldReason: 'The thread is unavailable.',
+          threadID: 'thread-1',
+          nextAtMs: null,
+          cameAtMs: [],
+        },
+      ],
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<RemindersPage />, {
+    nixie: stub.nixie,
+    modules: [remindersModule, threadsModule],
+  });
+
+  const row = await rendered.findByRole('listitem', { name: 'Glaze' });
+
+  expect({
+    thread: within(row).getByRole('link', { name: 'Open thread' }).getAttribute('href'),
+    text: row.textContent,
+    canCancel: !within(row).getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled,
+  }).toStrictEqual({
+    thread: '/threads/thread-1',
+    text: expect.stringContaining('Held · The thread is unavailable.'),
+    canCancel: true,
   });
 });

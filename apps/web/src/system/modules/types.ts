@@ -267,6 +267,8 @@ export interface WebModule<Feature extends string> {
   // any other thread, and for one whose subject was forgotten.
   readonly describeThread?: (thread: SourceThread, read: ReadAct) => Promise<Origin | null>;
 
+  readonly linkThread?: (threadID: string) => string;
+
   // Whether the cards of a thread that this module's feature runs pop up above every page. Left out,
   // they pop up only over the page that shows the thread.
   readonly popsUpAnywhere?: (threadID: string) => boolean;
@@ -341,6 +343,15 @@ export interface WebModule<Feature extends string> {
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
   readonly describeLock?: (read: ReadAct) => Promise<string | null>;
+
+  readonly agentRetirement?: {
+    readonly operation: OperationOf<Feature>;
+    readonly label: string;
+    readonly read: (
+      read: ReadAct,
+      agentID: string,
+    ) => Promise<readonly { readonly id: string; readonly text: string }[]>;
+  };
 
   // What the cover still offers while the browser is locked, such as a call's "Hang up". It shows
   // outside the module's Provider, because a lock drops everything that shows what nixie holds.

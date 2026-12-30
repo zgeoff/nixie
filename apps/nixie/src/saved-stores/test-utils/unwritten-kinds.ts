@@ -10,6 +10,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agents.agent-flagged': 'no operation or worker flags an agent profile',
   'agents.agent-restored': 'no operation or worker restores an agent profile',
   'code.run-imported': 'nixie reads this event from older stores and no longer writes it',
+  'conversation.schedule-held':
+    'only a schedule whose agent is unavailable when it comes due writes it, and retiring an agent cancels its schedules',
   'files.opened': 'nixie reads this event from older stores and no longer writes it',
   'instructions.prompt-flagged': 'no operation or worker flags a prompt',
   'instructions.prompt-restored': 'no operation or worker restores a prompt',
@@ -42,6 +44,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'the push service in the story accepts each message at once, so no retry falls in quiet hours',
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
+  'reminders.held':
+    'only a reminder whose thread is unavailable when it comes due writes it, and no operation removes a thread',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation or worker flags a widget',

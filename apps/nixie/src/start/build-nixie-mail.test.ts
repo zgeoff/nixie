@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import { buildRawMail } from '@heynixie/mail-text/test-utils';
 import type { RawMail } from '@heynixie/mail-text/test-utils';
 import { startStandInFastmail } from '@heynixie/mailhost-fastmail/test-utils';
@@ -422,6 +423,82 @@ test("it wakes the conversation with a mail as outside text, though the mail cop
       '(outside text)',
     ],
   });
+});
+
+test('it sends outside mail news to the agent bound to the thread when the client set the trigger', async () => {
+  const ctx = await setupTest();
+  const added = await ctx.you.act('agents.create', { name: 'Kestrel', tools: [] });
+
+  invariant(added.kind === 'done', JSON.stringify(added));
+
+  const agentID = field.id('agents.agent').parse(added.value.agentID);
+
+  const opened = await ctx.you.act('conversation.create-thread', {
+    agentID,
+    message: 'Keep this thread for the pottery shipment.',
+  });
+
+  invariant(opened.kind === 'done', JSON.stringify(opened));
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  await waitFor(
+    () => {
+      expect(ctx.modelRequests).toHaveLength(1);
+    },
+    {
+      label: 'the opening turn in the pottery thread',
+    },
+  );
+
+  ctx.script({ text: 'The pottery shipped.' });
+
+  const set = await ctx.you.act('threads.wait', {
+    threadID,
+    when: { on: 'mail.arrived', match: { subject: 'Kiln dispatch' } },
+  });
+
+  invariant(set.kind === 'done', JSON.stringify(set));
+
+  await ctx.deliver({ from: 'orders@example.org', subject: 'Kiln dispatch', text: 'Shipped.' });
+
+  await waitFor(
+    () => {
+      expect(ctx.modelRequests).toHaveLength(2);
+    },
+    {
+      label: 'the turn after the mail arrives',
+    },
+  );
+
+  const triggerInput = ctx.modelRequests[1]?.messages
+    .flatMap((message) => ('text' in message ? [message.text] : []))
+    .join('\n');
+
+  await waitFor(
+    async () => {
+      const history = await ctx.you.act('conversation.read-thread', { threadID });
+
+      invariant(history.kind === 'done');
+
+      expect({
+        start: triggerInput,
+        news: triggerInput,
+        messages: history.value.messages
+          .filter((message) => message.author.kind === 'user' || message.author.kind === 'agent')
+          .map((message) => [message.author, message.text]),
+      }).toStrictEqual({
+        start: expect.stringContaining('Keep this thread for the pottery shipment.'),
+        news: expect.stringMatching(/<tool-result source="untrusted"[^>]*>\s*Kiln dispatch/u),
+        messages: [
+          [{ kind: 'user' }, 'Keep this thread for the pottery shipment.'],
+          [{ kind: 'agent', agentID }, 'Sam wrote.'],
+          [{ kind: 'agent', agentID }, 'The pottery shipped.'],
+        ],
+      });
+    },
+    { label: 'the completed turn and fenced mail in the pottery thread' },
+  );
 });
 
 test('it tells the conversation how to open a link of a mail, and where your own mail is, by tools that it has', async () => {

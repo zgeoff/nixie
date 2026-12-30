@@ -10,7 +10,7 @@ import { parseReminderEvent } from './parse-reminder-event.ts';
 // An event for a reminder whose reminders.set was erased finds no row and changes nothing.
 export const reminderProjection: Projection<RemindersTables> = {
   name: 'items',
-  version: 5,
+  version: 7,
   kinds: REMINDER_EVENT_KINDS,
   reset: async (db) => {
     await db.deleteFrom('reminders_items').execute();
@@ -35,6 +35,8 @@ async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promis
         .values({
           reminder_id: reminderID,
           content_event_id: event.eventID,
+          thread_id: set.payload.destination?.threadID ?? null,
+          held_reason: null,
           repeats: toRepeats(set.payload),
           state: 'scheduled',
           created_at_ms: event.atMs,
@@ -52,6 +54,13 @@ async function applyReminderEvent(db: ReminderDb, event: ProjectedEvent): Promis
         .execute();
     })
     .with({ kind: 'reminders.delivered' }, () => applyDelivered(db, event))
+    .with({ kind: 'reminders.held' }, async (held) => {
+      await db
+        .updateTable('reminders_items')
+        .set({ held_reason: held.payload.reason })
+        .where('reminder_id', '=', reminderID)
+        .execute();
+    })
     .with({ kind: 'reminders.cancelled' }, async () => {
       await db
         .updateTable('reminders_items')

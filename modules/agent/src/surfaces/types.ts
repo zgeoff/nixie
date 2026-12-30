@@ -57,6 +57,9 @@ export interface ToolWording {
   // The description of each field of the input, by the field's name.
   readonly fields?: Readonly<Record<string, string>>;
 
+  // Optional input fields used by the client only.
+  readonly clientFields?: readonly string[];
+
   // What the description adds for a thread that also has the tool of another operation, by that
   // operation's name, such as a sentence that names the other tool.
   readonly alongside?: Readonly<Record<string, string>>;
