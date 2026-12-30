@@ -1,23 +1,25 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ReadRecord } from '@heynixie/threads';
 import type { ChatScope } from '../chat/types.ts';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { readCanonical } from './read-canonical.ts';
+import { readKeptMessage } from './read-kept-message.ts';
+import type { ReadImportedWords } from './types.ts';
+
+interface ForgetTargetReads {
+  readonly readRecord: ReadRecord;
+  readonly scrubText: (text: string) => string;
+  readonly readImportedWords?: ReadImportedWords | undefined;
+}
 
 export async function readForgetTarget(
   tx: ReadTx<ChatScope>,
   messageID: string,
-  readRecord: ReadRecord,
-  scrubText: (text: string) => string,
+  reads: ForgetTargetReads,
 ) {
   let row = await readTarget(tx, messageID);
 
   if (row === undefined) {
-    const [delivery] = await readRecord(tx.wired, CONVERSATION_THREAD_ID, {
-      messageID,
-      limit: 1,
-      includesReference: true,
-    });
+    const delivery = await readKeptMessage(tx, messageID, reads.readRecord);
 
     if (delivery?.reference?.type !== 'conversation.message') {
       return null;
@@ -31,7 +33,7 @@ export async function readForgetTarget(
   }
 
   const payload = await tx.readPayload(row.event_id);
-  const [message] = await readCanonical(tx, [row]);
+  const [message] = await readCanonical(tx, [row], reads.readImportedWords);
 
   const words = message?.words;
 
@@ -39,7 +41,7 @@ export async function readForgetTarget(
     threadID: row.thread_id,
     messageID: row.message_id,
     erased: payload.kind === 'erased',
-    text: words === null || words === undefined ? null : scrubText(words.text),
+    text: words === null || words === undefined ? null : reads.scrubText(words.text),
   };
 }
 

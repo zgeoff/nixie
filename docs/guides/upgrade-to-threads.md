@@ -133,10 +133,8 @@ Replace `tasks.list`, `tasks.read` and `tasks.runs` with the list and history ca
 of `tasks.notices`.
 
 Replace `tasks.forget` with `conversation.forget` for a message, and pass the `messageID` that
-`conversation.read-thread` returns. If you get `not-found` for a message from before the upgrade in
-a former task's thread, call `kernel.forget` with the subject
-`{ type: 'threads.message', id: messageID }`. To forget the record and result of a tool call in any
-thread, call `kernel.forget` with the subject `{ type: 'kernel.action', id: actionID }`.
+`conversation.read-thread` returns. To forget the record and result of a tool call in any thread,
+call `kernel.forget` with the subject `{ type: 'kernel.action', id: actionID }`.
 
 Replace `models.list-for-tasks` with `models.list`, `models_list_for_tasks` with `models_list`, and
 `nixie.models.listForTasks` with `nixie.models.list`. Set `agentModels` in `models.choose` for named
