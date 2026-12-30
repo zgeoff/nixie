@@ -148,9 +148,10 @@ async function setupTest() {
 test('it tells each hook of an action what its caller may do, and on which things', async () => {
   const ctx = await setupTest();
 
-  const caller = ctx.testHost
-    .capability(['garden.tend', 'shed.open'])
-    .narrowByName(['garden.tend', 'shed.open'], [], [{ type: 'garden.bed', in: ['north'] }]);
+  const caller = ctx.testHost.limitedCapability(
+    ['garden.tend', 'shed.open'],
+    [{ type: 'garden.bed', in: ['north'] }],
+  );
 
   await caller.actByName('garden.tend', {});
 
@@ -179,8 +180,7 @@ test('it gives the same reply before a card and after its answer, across a resta
   ctx.rule.asks = true;
 
   const asked = await ctx.testHost
-    .capability(['garden.tend', 'shed.open'])
-    .narrowByName(['garden.tend', 'shed.open'], [], [{ type: 'garden.bed', in: ['north'] }])
+    .limitedCapability(['garden.tend', 'shed.open'], [{ type: 'garden.bed', in: ['north'] }])
     .actByName('garden.tend', {});
 
   invariant(asked.kind === 'asked', `the rules ask first, got ${asked.kind}`);
@@ -250,7 +250,10 @@ test('it answers for what a feature brings from the entry of the reach that stan
     .actByName('market.open', { name: 'bakery', words: ['greet', 'wave'] });
 
   const all = ctx.testHost.capability();
-  const some = all.narrowByName(all.reach, [], [{ type: 'market', in: ['bakery.greet'] }]);
+
+  const some = ctx.testHost.limitedCapability(all.reach, [
+    { type: 'market', in: ['bakery.greet'] },
+  ]);
 
   expect([
     some.origin.mayUse('bakery.greet'),

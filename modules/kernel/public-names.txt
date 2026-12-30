@@ -114,7 +114,6 @@
 @heynixie/kernel Capability.act.presence
 @heynixie/kernel Capability.act.signal
 @heynixie/kernel Capability.act.waitForOutcomeMs
-@heynixie/kernel Capability.narrow
 @heynixie/kernel Capability.reach
 @heynixie/kernel CheckedAttempt
 @heynixie/kernel CheckedAttempt.actionID
@@ -863,7 +862,6 @@
 @heynixie/kernel ReadTx.readHolds
 @heynixie/kernel ReadTx.readIsErased
 @heynixie/kernel ReadTx.readIsWhole
-@heynixie/kernel ReadTx.readLastCredited
 @heynixie/kernel ReadTx.readOpenActionCounts
 @heynixie/kernel ReadTx.readOpenQuestions
 @heynixie/kernel ReadTx.readOpenQuestions.actionID
@@ -1025,7 +1023,6 @@
 @heynixie/kernel UntypedCapability.isResultKept
 @heynixie/kernel UntypedCapability.listOffered
 @heynixie/kernel UntypedCapability.mayReachOutside
-@heynixie/kernel UntypedCapability.narrowByName
 @heynixie/kernel UntypedCapability.onlyUses
 @heynixie/kernel UntypedCapability.origin
 @heynixie/kernel UntypedCapability.reach
@@ -1118,11 +1115,8 @@
 @heynixie/kernel WriteTx.release.id
 @heynixie/kernel WriteTx.release.type
 @heynixie/kernel WriteTx.stopCause
-@heynixie/kernel WriteTx.stopCause.abandonedSends
 @heynixie/kernel WriteTx.stopCause.id
-@heynixie/kernel WriteTx.stopCause.revokedCapabilities
 @heynixie/kernel WriteTx.stopCause.type
-@heynixie/kernel WriteTx.stopCause.withdrawnQuestions
 @heynixie/kernel WriteTx.wired
 @heynixie/kernel WriteTx.withdrawQuestions
 @heynixie/kernel WriteTx.withdrawQuestions.id
@@ -1259,6 +1253,9 @@
 @heynixie/kernel/test-utils TestHost.clock.setBack
 @heynixie/kernel/test-utils TestHost.crash
 @heynixie/kernel/test-utils TestHost.host
+@heynixie/kernel/test-utils TestHost.limitedCapability
+@heynixie/kernel/test-utils TestHost.limitedCapability.actor
+@heynixie/kernel/test-utils TestHost.limitedCapability.cause
 @heynixie/kernel/test-utils TestHost.listLeftOut
 @heynixie/kernel/test-utils TestHost.listLeftOut.name
 @heynixie/kernel/test-utils TestHost.listLeftOut.reason

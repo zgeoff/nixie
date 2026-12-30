@@ -57,7 +57,6 @@ import type {
   AnyOperation,
   AnyScope,
   Applied,
-  CauseStopped,
   Clock,
   Description,
   Destination,
@@ -159,7 +158,7 @@ export interface FeatureTxScope {
     cause: SubjectRef,
     note: string,
   ) => Promise<void>;
-  readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
+  readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<void>;
   readonly withdrawQuestions: (
     tx: WriteTransaction,
     subject: SubjectRef,
@@ -539,7 +538,7 @@ export interface Questions {
   readonly withdraw: (
     ktx: KernelWriteTx,
     by: Extract<WithdrawnBy, { kind: 'forget' | 'stop' }>,
-  ) => Promise<number>;
+  ) => Promise<void>;
 
   // Withdraws open questions whose actions use the subject, filtered by asker when supplied.
   readonly withdrawUsing: (

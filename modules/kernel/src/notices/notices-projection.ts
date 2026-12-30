@@ -40,8 +40,6 @@ async function writeNoticeEvent(
           state: 'pending',
           attempts: 0,
           next_attempt_at_ms: clear.dueAtMs ?? event.atMs,
-          last_reason: null,
-          queued_event_id: event.eventID,
         })
         .onConflict((conflict) => conflict.column('notice_id').doNothing())
         .execute();
@@ -51,11 +49,7 @@ async function writeNoticeEvent(
 
       await db
         .updateTable('kernel_notices')
-        .set({
-          attempts: clear.attempts,
-          next_attempt_at_ms: clear.nextAttemptAtMs,
-          last_reason: null,
-        })
+        .set({ attempts: clear.attempts, next_attempt_at_ms: clear.nextAttemptAtMs })
         .where('notice_id', '=', noticeID)
         .where('attempts', '<', clear.attempts)
         .execute();
@@ -69,12 +63,10 @@ async function writeNoticeEvent(
         .where('notice_id', '=', noticeID)
         .execute();
     })
-    .with('kernel.notice-dropped', async (kind) => {
-      const clear = parseNoticeClear(kind, event.clear);
-
+    .with('kernel.notice-dropped', async () => {
       await db
         .updateTable('kernel_notices')
-        .set({ state: 'dropped', last_reason: clear.reason })
+        .set({ state: 'dropped' })
         .where('notice_id', '=', noticeID)
         .execute();
     })

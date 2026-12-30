@@ -8,9 +8,6 @@ export interface CauseRun {
 }
 
 export interface CauseGrants {
-  readonly add: (cause: readonly SubjectRef[]) => void;
-  readonly readCount: (subject: SubjectRef) => number;
-
   // Aborts once any subject of the cause is stopped.
   readonly signalFor: (cause: readonly SubjectRef[]) => AbortSignal;
 
@@ -21,23 +18,13 @@ export interface CauseGrants {
   readonly abortAction: (id: ActionID) => void;
 }
 
-// How many capabilities this host granted in each cause, so stopping a cause can say how many it
-// revoked, and the signal that reaches the work running for each. It is held in memory: one process
-// holds the store, and a restart grants every capability again.
+// The signal that reaches the work running for each cause. It is held in memory: one process holds
+// the store, and a restart grants every capability again.
 export function createCauseGrants(): CauseGrants {
-  const counts = new Map<string, number>();
   const stops = new Map<string, AbortController>();
   const runs = new Map<ActionID, Set<AbortController>>();
 
   return {
-    add: (cause) => {
-      for (const subject of cause) {
-        const key = toKey(subject);
-
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-      }
-    },
-    readCount: (subject) => counts.get(toKey(subject)) ?? 0,
     signalFor: (cause) =>
       AbortSignal.any(
         cause.map((subject) => {

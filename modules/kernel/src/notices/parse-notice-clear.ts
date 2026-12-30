@@ -1,6 +1,5 @@
 import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
-import { NOTICE_GONE } from './constants.ts';
 
 const clears = {
   'kernel.notice-queued': z.object({
@@ -11,7 +10,6 @@ const clears = {
   }),
   'kernel.notice-waiting': z.object({ attempts: z.number(), nextAttemptAtMs: z.number() }),
   'kernel.notice-delivered': z.object({ attempts: z.number() }),
-  'kernel.notice-dropped': z.object({ reason: z.literal(NOTICE_GONE) }),
 };
 
 export type NoticeClears = {

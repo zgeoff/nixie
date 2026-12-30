@@ -49,12 +49,10 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
     ktx: KernelWriteTx,
     rows: readonly SendRow[],
     by: AbandonedBy,
-  ): Promise<number> => {
+  ): Promise<void> => {
     for (const row of rows) {
       await writeSendOutcome(ktx, deps, row, { kind: 'abandoned', by });
     }
-
-    return rows.length;
   };
 
   const waitForOutcome = async (
@@ -276,7 +274,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         }
       }
 
-      return writeAbandoned(ktx, stopped, 'stop');
+      await writeAbandoned(ktx, stopped, 'stop');
     },
 
     abandonForForget: async (ktx, actionID) => {
@@ -295,7 +293,7 @@ export function createSends(context: KernelContext, parts: KernelParts): Sends {
         }
       });
 
-      return writeAbandoned(ktx, ended, 'forget');
+      await writeAbandoned(ktx, ended, 'forget');
     },
 
     onUnknownAnswered: async (ktx, sendID, answer) => {

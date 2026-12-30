@@ -128,12 +128,6 @@ export interface Hold {
   readonly sinceMs: number;
 }
 
-export interface CauseStopped {
-  readonly withdrawnQuestions: number;
-  readonly abandonedSends: number;
-  readonly revokedCapabilities: number;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Every transaction a feature sees is typed by its scope, so another feature's table, event kind
 // or subject type is a compile error.
@@ -218,12 +212,6 @@ export interface ReadTx<S extends Scope> {
     afterMs: number,
   ) => Promise<readonly PastHold[]>;
 
-  // When each of this feature's own subjects last decided a ruling, by ID, with no entry for one that
-  // never did. Another owner's subject throws.
-  readonly readLastCredited: (
-    subjects: readonly SubjectRef[],
-  ) => Promise<ReadonlyMap<string, number>>;
-
   // How many actions that haven't ended each subject of one of this feature's own types caused, by
   // its ID, with no entry for one with none. Another owner's type throws.
   readonly readOpenActionCounts: (subjectType: string) => Promise<ReadonlyMap<string, number>>;
@@ -279,7 +267,7 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
 
   // Stops the cause: withdraws its open questions, abandons its sends that haven't started, and
   // revokes every capability in it.
-  readonly stopCause: (cause: OwnSubject<S>) => Promise<CauseStopped>;
+  readonly stopCause: (cause: OwnSubject<S>) => Promise<void>;
 
   // Holds the subject's work until every hold on it is released: no first attempt of a send, and an
   // approval waits. What has begun ends on its own. The reason names this hold, so two reasons are

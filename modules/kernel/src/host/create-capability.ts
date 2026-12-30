@@ -41,7 +41,7 @@ export interface CapabilityGrant {
 }
 
 // What one actor may do: the operations in its reach, for the causes it acts in. A name outside
-// the reach is unreachable even when a caller gets past the type check, and narrowing never widens.
+// the reach is unreachable even when a caller gets past the type check.
 // An entry that stands for what a feature brings reaches the operations it brings at each call.
 export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): UntypedCapability {
   const isAllowed = (name: string) => grant.onlyOperations?.includes(name) ?? true;
@@ -80,8 +80,6 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
   ) {
     throw new Error(`the run ${run.type} is not in the capability's cause`);
   }
-
-  deps.context.grants.add(grant.cause);
 
   // Worked out at the first lookup, because most capabilities never look a tool up.
   let fixedByToolName: ReadonlyMap<string, InstalledOperation> | null = null;
@@ -265,20 +263,6 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         operation?.prepare !== undefined ||
         operation?.startsWork === true
       );
-    },
-    narrowByName: (narrower, cause, onlyUses = []) => {
-      const wider = narrower.filter((name) => !reach.has(name));
-
-      if (wider.length > 0) {
-        throw new Error(`a narrowed capability cannot reach ${wider.join(', ')}`);
-      }
-
-      return createCapability(deps, {
-        ...grant,
-        reach: narrower,
-        cause: [...grant.cause, ...cause],
-        onlyUses: [...grant.onlyUses, ...onlyUses],
-      });
     },
     findAction: readFoundAction,
     stopped,

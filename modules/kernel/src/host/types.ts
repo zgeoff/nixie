@@ -345,11 +345,6 @@ export interface UntypedCapability {
 
   // Aborts once a subject of the capability's cause is stopped, so work done in its name can end.
   readonly stopped: AbortSignal;
-  readonly narrowByName: (
-    reach: readonly string[],
-    cause: readonly SubjectRef[],
-    onlyUses?: readonly UseLimit[],
-  ) => UntypedCapability;
   readonly follow: (afterSeq: number, signal: AbortSignal) => AsyncIterable<EventEnvelope>;
 }
 
@@ -360,11 +355,6 @@ export interface Capability<Ops extends OperationMap> extends UntypedCapability 
     input: InputOf<Ops[Name]>,
     options?: ActOptions,
   ) => Promise<ResultOf<Ops[Name]>>;
-  readonly narrow: <Name extends keyof Ops & string>(
-    reach: readonly Name[],
-    cause: readonly SubjectRef[],
-    onlyUses?: readonly UseLimit[],
-  ) => Capability<Pick<Ops, Name>>;
 }
 
 // ---------------------------------------------------------------------------------------------

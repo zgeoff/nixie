@@ -22,8 +22,8 @@ export interface RuledEntry {
 }
 
 // Keeps every ruling an action got, in order, with the reason, and any place it covered, in the
-// payload, so a forget of the action erases them. The credits stay in clear too, as IDs alone, so each
-// item keeps when it last decided.
+// payload, so a forget of the action erases them. The credits stay in clear too, as IDs alone, so an
+// export of the log still names the rules that decided a forgotten action.
 export async function writeRuled(ktx: KernelWriteTx, entry: RuledEntry): Promise<void> {
   const credits = toStoredCredits(entry.ruling.reason.credits);
 

@@ -25,6 +25,7 @@ import type {
   EventEnvelope,
   EventLog,
   EventsTables,
+  MarkedProjection,
   OwnedProjections,
   ProjectedEvent,
   Projection,
@@ -53,8 +54,16 @@ async function setupTest() {
     notes,
     write: <T>(work: (tx: WriteTransaction) => Promise<T>) => store.withWriteTransaction(work),
     read: <T>(work: (tx: ReadTransaction) => Promise<T>) => store.withReadTransaction(work),
-    openLog: (projections: readonly OwnedProjections[]) =>
-      openEventLog({ keyRing: openLocalKeyRing(rootKey), ids, projections, inMemory: [] }),
+    openLog: (projections: readonly OwnedProjections[], marked: MarkedProjection[] = []) =>
+      openEventLog({
+        keyRing: openLocalKeyRing(rootKey),
+        ids,
+        projections,
+        inMemory: [],
+        onProjectionMarked: (projection) => {
+          marked.push(projection);
+        },
+      }),
     openOtherLog: (projections: readonly OwnedProjections[]) =>
       openEventLog({
         keyRing: openLocalKeyRing(otherRootKey),
@@ -2602,6 +2611,34 @@ test('it reads the ledger once for two owners with the same projection name', as
     reads: 1,
     sync: { kind: 'synced', rebuilt: [{ owner: 'keyed', name: 'items', throughSeq: 0 }] },
   });
+});
+
+test('it forgets a projection that its owner no longer has, so an erasure reports none that will come back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'feed the bees' },
+    }),
+  );
+
+  const marked: MarkedProjection[] = [];
+
+  const log = ctx.openLog(
+    [buildOwnedProjections(NOTES_OWNER, [{ ...ctx.notes, name: 'other-notes' }])],
+    marked,
+  );
+
+  await ctx.write((tx) => log.erase(tx, { eventID: 'e-1' }, { actorID: 'owner-1', atMs: 5 }));
+
+  expect(marked).toStrictEqual([]);
 });
 
 test('it checks an empty log once and still resets each new projection', async () => {

@@ -104,7 +104,6 @@ async function setupTest() {
     rule,
     outside,
     clock: first.clock,
-    grant,
     sow: (runID: string | null, bed: string, options: { readonly once?: string } = {}) =>
       grant(runID).actByName('pump.sow', { bed }, options),
     water: (runID: string, bed: string) => grant(runID).actByName('pump.water', { bed }),
@@ -268,19 +267,6 @@ test('it gives a repeat of the same key the question the first repeat named', as
 
   expect(refused).toMatchObject({ kind: 'rejected', earlierShortID: shortID });
   expect(replayed).toStrictEqual(refused);
-});
-
-test('it keeps the rejection for a capability narrowed from the run', async () => {
-  const ctx = await setupTest();
-
-  await ctx.sow('run-1', 'peas');
-  await ctx.reject();
-
-  const narrowed = ctx.grant('run-1').narrowByName(['pump.sow'], []);
-
-  const result = await narrowed.actByName('pump.sow', { bed: 'peas' });
-
-  expect(result.kind).toBe('rejected');
 });
 
 type LaterSeed = (ctx: Awaited<ReturnType<typeof setupTest>>) => Promise<unknown>;

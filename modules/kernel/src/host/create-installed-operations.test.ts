@@ -266,9 +266,8 @@ test('it offers only the brought features a use limit lists', async () => {
   await ctx.open({ name: 'stall', words: ['wave'] });
   await ctx.open({ name: 'cart', words: ['honk', 'roll'] });
 
-  const limited = ctx.owner.narrowByName(
+  const limited = ctx.testHost.limitedCapability(
     ['what market brings'],
-    [],
     [{ type: 'market', in: ['stall', 'cart.honk'] }],
   );
 

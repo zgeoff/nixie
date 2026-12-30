@@ -1,6 +1,5 @@
 import type { SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
-import type { CauseStopped } from '../types.ts';
 import { CAUSE_STOPPED } from './constants.ts';
 import type { ActDeps } from './types.ts';
 
@@ -10,7 +9,7 @@ export async function writeStopCause(
   deps: ActDeps,
   ktx: KernelWriteTx,
   cause: SubjectRef,
-): Promise<CauseStopped> {
+): Promise<void> {
   await ktx.append({
     kind: CAUSE_STOPPED,
     subject: { type: 'kernel.stop', id: ktx.newID() },
@@ -20,16 +19,10 @@ export async function writeStopCause(
 
   const parts = deps.parts();
 
-  const withdrawnQuestions = await parts.questions.withdraw(ktx, { kind: 'stop', cause });
-  const abandonedSends = await parts.sends.abandonForCause(ktx, cause);
+  await parts.questions.withdraw(ktx, { kind: 'stop', cause });
+  await parts.sends.abandonForCause(ktx, cause);
 
   ktx.afterCommit(() => {
     deps.context.grants.abort(cause);
   });
-
-  return {
-    withdrawnQuestions,
-    abandonedSends,
-    revokedCapabilities: deps.context.grants.readCount(cause),
-  };
 }
