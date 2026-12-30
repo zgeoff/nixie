@@ -8,7 +8,6 @@ async function setupTest() {
 
   const linked = buildLinkedMemory({
     isUser: (actor) => actor.id === 'you',
-    readHasMemory: () => Promise.resolve(true),
     words: {
       resolveInput: (_schema, input) => {
         const isKnown = JSON.stringify(input) === '{"item":"mem_4k2p"}';

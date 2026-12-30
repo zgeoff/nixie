@@ -23,14 +23,9 @@ export function describeAgentRefusal(refusal: AgentRefusal, ownerName: string): 
         : `You can't give ${unknown.tools.join(', ')}. Ask only for: ${unknown.available.join(', ')}.`,
     )
     .with(
-      { kind: 'needs-memory' },
-      (needs) => `These need memory: ${needs.tools.join(', ')}. Ask for memory, or leave them out.`,
-    )
-    .with(
       { kind: 'beyond-your-access' },
       (beyond) => `You can't give a tool that you may not use: ${beyond.tools.join(', ')}.`,
     )
-    .with({ kind: 'no-memory' }, () => "You can't give memory, because you don't have it.")
     .with({ kind: 'missing' }, () => 'No agent has that ID.')
     .with({ kind: 'retired' }, () => 'The agent is retired.')
     .with({ kind: 'unreadable' }, () => "The agent's settings can't be read.")

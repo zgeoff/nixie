@@ -44,9 +44,7 @@ export function buildCreate(
 
       const grant = pickGrant({
         tools: draft.tools,
-        memory: draft.memory,
         permitted: parts.options.listPermitted(),
-        memoryOperations: parts.options.memoryOperations,
         requester: { kind: 'owner' },
       });
 

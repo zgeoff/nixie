@@ -32,7 +32,7 @@ const modelSchema = z
 const memorySchema = z
   .boolean()
   .describe(
-    'Whether the agent can read and write memory. Pass false to keep it out. Leave it out to turn memory on.',
+    'Whether the agent is shown what is in memory: the memory index and recalled memories, with no tool call. Its memory tools stay either way. Pass false to turn this off. Leave it out to turn memory on.',
   );
 
 const toolsSchema = z
@@ -98,7 +98,9 @@ export const editInputSchema = z.strictObject({
   memory: z
     .boolean()
     .exactOptional()
-    .describe('Whether the agent can read or write memory. Leave it out to keep the setting.'),
+    .describe(
+      'Whether the agent is shown what is in memory: the memory index and recalled memories, with no tool call. Its memory tools stay either way. Leave it out to keep the setting.',
+    ),
   accounts: accountNamesSchema
     .nullable()
     .exactOptional()
@@ -189,8 +191,6 @@ export const agentRefusalSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('name-taken') }),
   z.strictObject({ kind: z.literal('unknown-tools'), tools: namesSchema, available: namesSchema }),
   z.strictObject({ kind: z.literal('beyond-your-access'), tools: namesSchema }),
-  z.strictObject({ kind: z.literal('no-memory') }),
-  z.strictObject({ kind: z.literal('needs-memory'), tools: namesSchema }),
   z.strictObject({ kind: z.literal('missing') }),
   z.strictObject({ kind: z.literal('retired') }),
   z.strictObject({ kind: z.literal('unreadable') }),

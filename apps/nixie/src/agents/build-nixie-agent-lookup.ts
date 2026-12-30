@@ -1,15 +1,10 @@
-import type { AgentDirectory, AgentProfile, DirectoryAgent } from '@heynixie/agents';
+import type { AgentDirectory, DirectoryAgent } from '@heynixie/agents';
 import type { Actor, WiredReadPort } from '@heynixie/kernel';
 import type { AgentLookup, Reach } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 
-type MemorySetting =
-  | { readonly kind: 'active'; readonly profile: Pick<AgentProfile, 'hasMemory'> }
-  | { readonly kind: 'retired' | 'forgotten' | 'held' | 'missing' };
-
 interface Registry {
   readonly directory: Pick<AgentDirectory, 'listAgents'>;
-  readonly readByActor: WiredReadPort<[actorID: string], MemorySetting>;
 }
 
 interface AgentLookupNeeds {
@@ -22,9 +17,6 @@ interface AgentLookupNeeds {
 }
 
 export interface NixieAgentLookup extends AgentLookup {
-  // whether an actor may read memory at all
-  readonly readHasMemory: WiredReadPort<[actor: Pick<Actor, 'id'>], boolean>;
-
   // an agent's name, or null for an ID that names no agent
   readonly readAgentName: WiredReadPort<[agentID: string], string | null>;
 }
@@ -57,15 +49,6 @@ export function buildNixieAgentLookup(needs: AgentLookupNeeds): NixieAgentLookup
       const named = listAgents().find((agent) => agent.agentID === agentID);
 
       return Promise.resolve(named?.name ?? null);
-    },
-    readHasMemory: async (wired, actor) => {
-      if (needs.isUser(actor)) {
-        return true;
-      }
-
-      const agent = await needs.readRegistry().readByActor(wired, actor.id);
-
-      return agent.kind === 'active' && agent.profile.hasMemory;
     },
   };
 }

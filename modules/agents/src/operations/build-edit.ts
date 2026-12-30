@@ -4,7 +4,6 @@ import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { AGENT_SUBJECT_TYPE } from '../constants.ts';
-import { isMemoryTool } from '../grant/is-memory-tool.ts';
 import { isNarrowerGrant } from '../grant/is-narrower-grant.ts';
 import { pickGrant } from '../grant/pick-grant.ts';
 import { readAccountSelection } from '../grant/read-account-selection.ts';
@@ -15,9 +14,8 @@ import { agentRefusalSchema, editInputSchema, editOutputSchema } from '../schema
 import type { AgentRefusal, EditInput } from '../schema/constants.ts';
 import { readAgent } from '../state/read-agent.ts';
 import type { AgentsReadTx, AgentsScope } from '../state/types.ts';
-import type { AgentsOptions } from '../types.ts';
+import { EVERY_TOOL } from './constants.ts';
 import { describeAgentRefusal } from './describe-agent-refusal.ts';
-import { describeEveryTool } from './describe-every-tool.ts';
 import { describeLimit } from './describe-limit.ts';
 import type { AgentsParts } from './types.ts';
 
@@ -29,7 +27,7 @@ export function buildEdit(
     description: [
       "Changes an agent's settings and returns the new settings version.",
       'Use it to adjust the settings of an existing agent. For persona or instructions, use instructions_edit.',
-      'Leaving a field out keeps its setting. Turning memory off removes tools that require it.',
+      'Leaving a field out keeps its setting. Turning memory off keeps the memory tools.',
     ].join(' '),
     input: editInputSchema,
     output: editOutputSchema,
@@ -56,11 +54,7 @@ export function buildEdit(
         changesData: true,
         undoable: false,
         destinations: [],
-        widensAccess:
-          input.memory === true ||
-          input.tools === null ||
-          (input.tools?.length ?? 0) > 0 ||
-          widensSettings,
+        widensAccess: input.tools === null || (input.tools?.length ?? 0) > 0 || widensSettings,
         uses: [{ type: AGENT_SUBJECT_TYPE, id: input.agentID }],
       };
     },
@@ -72,8 +66,6 @@ export function buildEdit(
     describe: async (input, tx) => {
       const stored = await readAgent(tx, parts, { kind: 'agent', agentID: input.agentID });
 
-      const tools = pickEditedTools(input, stored?.body ?? null, parts.options);
-
       const accounts =
         input.accounts === undefined || input.accounts === null
           ? null
@@ -81,10 +73,7 @@ export function buildEdit(
 
       return {
         sentence: `Change the agent ${stored?.body?.name ?? ''}`.trim(),
-        fields: describeChanges(
-          { ...input, ...(tools === null ? {} : { tools }) },
-          input.memory ?? stored?.body?.sharedMemory ?? true,
-        ),
+        fields: describeChanges(input),
         basis: JSON.stringify([stored?.version, accounts]),
       };
     },
@@ -182,16 +171,14 @@ async function readEditPlan(
   }
 
   const current = stored.body;
-  const tools = pickEditedTools(input, current, parts.options);
+  const tools = input.tools ?? null;
 
   const grant =
     tools === null
       ? null
       : pickGrant({
           tools,
-          memory: input.memory ?? current.sharedMemory,
           permitted: parts.options.listPermitted(),
-          memoryOperations: parts.options.memoryOperations,
           requester: { kind: 'owner' },
         });
 
@@ -244,36 +231,6 @@ async function readEditPlan(
   };
 }
 
-// The tools that the edit names, or null when it names none and leaves them as they are. Turning memory
-// off keeps those that work without it, so the user never has to name the ones that go. A tool that
-// isn't permitted now goes too, because nothing can tell whether it needs the memory.
-function pickEditedTools(
-  input: EditInput,
-  current: AgentBody | null,
-  options: Pick<AgentsOptions, 'listPermitted' | 'memoryOperations'>,
-): string[] | null {
-  if (input.tools !== undefined) {
-    return input.tools;
-  }
-
-  if (
-    input.memory !== false ||
-    current?.sharedMemory !== true ||
-    current.usesDefaultTools === true
-  ) {
-    return null;
-  }
-
-  return options
-    .listPermitted()
-    .filter(
-      (tool) =>
-        current.operations.includes(tool.operation) &&
-        !isMemoryTool(tool, options.memoryOperations),
-    )
-    .map((tool) => tool.toolName);
-}
-
 // The operations that the edited agent holds by name, which is none for one with every tool.
 function pickOperations(
   input: EditInput,
@@ -287,7 +244,7 @@ function pickOperations(
   return grant === null ? current.operations : grant.operations;
 }
 
-function describeChanges(input: EditInput, hasMemory: boolean): DescriptionField[] {
+function describeChanges(input: EditInput): DescriptionField[] {
   const words = [
     ['Name', input.name],
     ['Model', input.model],
@@ -301,9 +258,7 @@ function describeChanges(input: EditInput, hasMemory: boolean): DescriptionField
     input.memory === undefined ? [] : [{ label: 'Memory', value: input.memory ? 'On' : 'Off' }];
 
   const tools =
-    input.tools === undefined
-      ? []
-      : [{ label: 'Tools', value: describeTools(input.tools, hasMemory) }];
+    input.tools === undefined ? [] : [{ label: 'Tools', value: describeTools(input.tools) }];
 
   const limits = (['accounts', 'skills', 'places'] as const).flatMap((limit) => {
     const names = input[limit];
@@ -314,9 +269,9 @@ function describeChanges(input: EditInput, hasMemory: boolean): DescriptionField
   return [...settings, ...memory, ...tools, ...limits];
 }
 
-function describeTools(tools: readonly string[] | null, hasMemory: boolean): string {
+function describeTools(tools: readonly string[] | null): string {
   if (tools === null) {
-    return describeEveryTool(hasMemory);
+    return EVERY_TOOL;
   }
 
   return tools.length === 0 ? 'None' : tools.join(', ');

@@ -45,6 +45,9 @@ async function setupTest(
       return JSON.stringify(request?.messages);
     },
 
+    // The system prompt of the newest request.
+    readSystem: () => testHost.scripted.requests.at(-1)?.system,
+
     // Posts from a device in a zone, and returns once the model has answered.
     post: async (text: string, zone: string) => {
       const before = await readTexts();
@@ -217,4 +220,55 @@ test('it gives each agent of one thread its own memories and the system ones, an
     juniper: { tea: false, name: true, kale: true },
     assistant: { tea: true, name: true, kale: false },
   });
+});
+
+test('it puts no memory index or news in front of an agent with memory off', async () => {
+  const ctx = await setupTest('2027-05-08T00:00:00Z');
+  const listed = await ctx.you.act('agents.list', {});
+
+  invariant(listed.kind === 'done', 'the agents were listed');
+
+  const original = listed.value.agents.find((agent) => agent.isOriginal);
+
+  invariant(original !== undefined, 'the original agent is registered');
+
+  await ctx.you.act('agents.edit', { agentID: original.agentID, memory: false });
+
+  const remember = {
+    topic: 'people',
+    subject: 'owner' as const,
+    sourceIDs: [{ type: 'threads.thread' as const, id: 'conversation' }],
+    isSystem: true,
+  };
+
+  const assistant = buildAssistantMemory(ctx);
+
+  await assistant.act('memory.remember', { ...remember, text: 'Likes tea', gist: 'their tea' });
+  await ctx.post('Good morning.', 'Australia/Sydney');
+  await assistant.act('memory.remember', { ...remember, text: 'Grows kale', gist: 'their kale' });
+  await ctx.post('Good evening.', 'Australia/Sydney');
+
+  const requests = ctx.readRequests().join('\n');
+
+  expect({
+    index: requests.includes('memory-index'),
+    tea: requests.includes('their tea'),
+    kale: requests.includes('their kale'),
+  }).toStrictEqual({ index: false, tea: false, kale: false });
+});
+
+test('it tells an agent with memory off what its memory tools let it do', async () => {
+  const ctx = await setupTest('2027-05-08T00:00:00Z');
+  const listed = await ctx.you.act('agents.list', {});
+
+  invariant(listed.kind === 'done', 'the agents were listed');
+
+  const original = listed.value.agents.find((agent) => agent.isOriginal);
+
+  invariant(original !== undefined, 'the original agent is registered');
+
+  await ctx.you.act('agents.edit', { agentID: original.agentID, memory: false });
+  await ctx.post('Good morning.', 'Australia/Sydney');
+
+  expect(ctx.readSystem()).toContain('You can read and write memory.');
 });

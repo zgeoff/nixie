@@ -142,13 +142,6 @@ declare module '@heynixie/contract' {
             readonly tools: readonly string[];
           }
         | {
-            readonly kind: 'no-memory';
-          }
-        | {
-            readonly kind: 'needs-memory';
-            readonly tools: readonly string[];
-          }
-        | {
             readonly kind: 'missing';
           }
         | {
@@ -216,13 +209,6 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'beyond-your-access';
-            readonly tools: readonly string[];
-          }
-        | {
-            readonly kind: 'no-memory';
-          }
-        | {
-            readonly kind: 'needs-memory';
             readonly tools: readonly string[];
           }
         | {
@@ -302,13 +288,6 @@ declare module '@heynixie/contract' {
             readonly tools: readonly string[];
           }
         | {
-            readonly kind: 'no-memory';
-          }
-        | {
-            readonly kind: 'needs-memory';
-            readonly tools: readonly string[];
-          }
-        | {
             readonly kind: 'missing';
           }
         | {
@@ -332,7 +311,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Changes an agent's settings and returns the new settings version. Use it to adjust the settings of an existing agent. For persona or instructions, use instructions_edit. Leaving a field out keeps its setting. Turning memory off removes tools that require it.
+    // Changes an agent's settings and returns the new settings version. Use it to adjust the settings of an existing agent. For persona or instructions, use instructions_edit. Leaving a field out keeps its setting. Turning memory off keeps the memory tools.
     // effects: agents.edit
     readonly 'agents.edit': {
       readonly input: {
@@ -380,13 +359,6 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'beyond-your-access';
-            readonly tools: readonly string[];
-          }
-        | {
-            readonly kind: 'no-memory';
-          }
-        | {
-            readonly kind: 'needs-memory';
             readonly tools: readonly string[];
           }
         | {
@@ -484,13 +456,6 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'beyond-your-access';
-            readonly tools: readonly string[];
-          }
-        | {
-            readonly kind: 'no-memory';
-          }
-        | {
-            readonly kind: 'needs-memory';
             readonly tools: readonly string[];
           }
         | {

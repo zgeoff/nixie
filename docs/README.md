@@ -131,7 +131,7 @@ to the architecture at the time of the decision. For current behaviour, use the
 - [nixie shows what things cost, and stops nothing because of a price](decisions/0012-spending-stop.md)
 - [nixie compacts conversation sessions](decisions/0015-own-compaction.md)
 - [A memory topic has no ID](decisions/0023-a-topic-has-no-id.md)
-- [Tasks need memory to open kept moments](decisions/0025-memory-read-gates-moment-read.md)
+- [Opening a moment doesn't need memory](decisions/0025-memory-read-gates-moment-read.md)
 - [One model harness on the event log](decisions/0060-one-harness-a-thin-loop-on-the-event-log.md)
 - [A distribution chooses the tool sets its model uses](decisions/0070-a-distribution-chooses-the-model-tools.md)
 - [A narrow agent layer in the core tier](decisions/0071-a-narrow-agent-layer.md)

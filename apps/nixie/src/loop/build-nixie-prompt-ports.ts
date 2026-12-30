@@ -26,7 +26,7 @@ interface PromptPortsOptions {
 interface PromptBinding {
   readonly profile: PromptProfile;
 
-  // Whether the agent has memory, whose index it reads with no tool.
+  // Whether nixie puts memory in front of the agent, which it then reads with no tool.
   readonly hasMemory: boolean;
   readonly thread: Participant | null;
 }
@@ -73,18 +73,19 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
     const offered = await context.capability.listOffered(wired);
 
+    const operations = offered.map((listing) => listing.operation);
     const explainsIdle = options.hasIdleWake && thread?.threadID === CONVERSATION_THREAD_ID;
 
     return {
       owner: options.owner,
       profile,
       thread: thread === null ? null : { id: thread.threadID },
-      memory: pickMemory(binding.hasMemory, names),
+      memory: pickMemory(binding.hasMemory, new Set(operations)),
       canSend: names.has('threads_send'),
       canEndSilently: true,
       hasReminders: names.has('reminders_set'),
       ...(explainsIdle ? { idleWakeGuidance: IDLE_WAKE_SENTENCE } : {}),
-      features: collectFeatureNames(offered.map((listing) => listing.operation)),
+      features: collectFeatureNames(operations),
       tools: context.tools.map((tool) => ({ name: tool.name, description: tool.description })),
     };
   };
@@ -231,15 +232,17 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
       actorID: string,
       tools: readonly Pick<ToolSpec, 'name'>[],
     ) => {
-      const names = new Set(tools.map((tool) => tool.name));
-
       const agent = await registry().readByActor(wired, actorID);
 
       invariant(agent.kind === 'active', 'a running call has an active agent');
 
+      // A tool that the call has yet to search for is in the agent's own list alone.
+      const listed = agent.access.kind === 'listed' ? agent.access.operations : [];
+      const loaded = tools.map((tool) => tool.name.replace('_', '.'));
+
       return {
         profile: buildProfile(agent),
-        memory: pickMemory(agent.profile.hasMemory, names),
+        memory: pickMemory(agent.profile.hasMemory, new Set([...loaded, ...listed])),
       };
     },
     readTurnFacts: async (wired: WiredRead, inboxID: string, context: PromptContext) => {
@@ -292,15 +295,21 @@ function buildProfile(agent: Extract<AgentRead, { kind: 'active' }>): PromptProf
   };
 }
 
+// What the agent can do with memory: what its tools allow, and reading where nixie puts memory in
+// front of it. The read that does so is no tool.
 function pickMemory(
   hasMemory: boolean,
-  tools: ReadonlySet<string>,
+  operations: ReadonlySet<string>,
 ): Exclude<ThreadPromptFacts['memory'], 'write'> {
-  if (!hasMemory) {
-    return 'off';
+  if (operations.has('memory.remember') || operations.has('memory.edit')) {
+    return 'read-write';
   }
 
-  return tools.has('memory_remember') || tools.has('memory_edit') ? 'read-write' : 'read';
+  const hasTool = [...operations].some(
+    (operation) => operation.startsWith('memory.') && operation !== 'memory.context',
+  );
+
+  return hasMemory || hasTool ? 'read' : 'off';
 }
 
 function readTurnAgent(

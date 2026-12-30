@@ -64,9 +64,6 @@ export interface AgentsOptions {
   // What the work of every agent may use beside its tools, such as the reads a turn begins with.
   readonly keptOperations: readonly string[];
 
-  // What reaches memory, which an agent with memory off can't use.
-  readonly memoryOperations: readonly string[];
-
   // What keptOperations let an agent do, as whole sentences that the card for a new agent shows,
   // because it does that with no tool. Left out, the card says nothing of it.
   readonly keptAccess?: string;

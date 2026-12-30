@@ -124,8 +124,8 @@ async function setupTest() {
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
     },
 
-    // The words that an assistant with no memory shows for what the note links to.
-    readTitlesWithoutMemory: async () => {
+    // The words that an assistant that may not recall memory shows for what the note links to.
+    readTitlesWithoutRecall: async () => {
       const read = await nixie.host
         .capability(nixie.actors.assistant, ['notebook.read'], {
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
@@ -359,12 +359,12 @@ test('it gives a memory no words for a caller that may not recall it', async () 
 
   await ctx.linkMemory();
 
-  const titles = await ctx.readTitlesWithoutMemory();
+  const titles = await ctx.readTitlesWithoutRecall();
 
   expect(titles).not.toContain('greenhouse vent hours');
 });
 
-test('it withholds the gist of linked memory from an agent walking a note with memory off', async () => {
+test('it gives the gist of linked memory to an agent with memory off that may recall it', async () => {
   const ctx = await setupTest();
 
   await ctx.linkMemory();
@@ -379,16 +379,13 @@ test('it withholds the gist of linked memory from an agent walking a note with m
 
   const edited = await ctx.nixie.you.act('agents.edit', {
     agentID: original.agentID,
-    tools: ['notebook_walk'],
+    tools: ['notebook_walk', 'memory_recall'],
     memory: false,
   });
 
-  invariant(edited.kind === 'done', 'the agent now has notebook walk without memory');
+  invariant(edited.kind === 'done', 'the agent now has both tools without memory');
 
   const result = await ctx.readToolResult('notebook_walk');
 
-  expect({
-    hasNote: result.includes('Hives'),
-    hasMemoryGist: result.includes('greenhouse vent hours'),
-  }).toStrictEqual({ hasNote: true, hasMemoryGist: false });
+  expect(result).toContain('greenhouse vent hours');
 });

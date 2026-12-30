@@ -31,7 +31,6 @@ async function setupTest() {
       directory: {
         listAgents: () => agents,
       },
-      readByActor: () => Promise.resolve({ kind: 'retired' as const }),
     }),
   });
 
@@ -85,17 +84,4 @@ test.each([
   );
 
   expect(name).toBe(expected);
-});
-
-test.each([
-  ['the user', 'user-actor', true],
-  ['an actor of no agent', 'stranger', false],
-])('it answers whether %s may read memory', async (_name, actorID, expected) => {
-  const ctx = await setupTest();
-
-  const hasMemory = await ctx.testHost.host.writePorts((wired) =>
-    ctx.lookup.readHasMemory(wired, { id: actorID }),
-  );
-
-  expect(hasMemory).toBe(expected);
 });

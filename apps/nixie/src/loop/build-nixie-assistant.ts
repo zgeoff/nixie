@@ -141,15 +141,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
   });
 
-  const readIsHidden = makeReadIsHidden({
-    readHasMemory: agentLookup.readHasMemory,
-    features: [
-      (wired, actor, subject): Promise<boolean> => remembering.readIsHidden(wired, actor, subject),
-      (wired, actor, subject): Promise<boolean> => keeping.readIsHidden(wired, actor, subject),
-      (wired, actor, subject): Promise<boolean> =>
-        momentKeeping.readIsHidden(wired, actor, subject),
-    ],
-  });
+  const readIsHidden = makeReadIsHidden([
+    (wired, actor, subject): Promise<boolean> => remembering.readIsHidden(wired, actor, subject),
+    (wired, actor, subject): Promise<boolean> => keeping.readIsHidden(wired, actor, subject),
+    (wired, actor, subject): Promise<boolean> => momentKeeping.readIsHidden(wired, actor, subject),
+  ]);
 
   const words = createModelWords({ readZone, files: needs.files.readThreadFile, readIsHidden });
   const readPolicy: Policy = (wired, input) => policy(wired, input);
@@ -234,11 +230,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     readRecord: threading.readRecord,
     readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
-    readMemoryGist: async (wired, action, item): Promise<string | null> => {
-      const hasMemory = await agentLookup.readHasMemory(wired, action?.actor ?? actors.owner);
-
-      return hasMemory ? remembering.readGist(wired, action, item) : null;
-    },
+    readMemoryGist: (wired, action, item): Promise<string | null> =>
+      remembering.readGist(wired, action, item),
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readZone,
   });
@@ -292,12 +285,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
     wordForUser: (wired, message, threadID) => running.wordForUser(wired, message, threadID),
-    linked: buildLinkedMemory({
-      isUser,
-      words,
-      memory: remembering,
-      readHasMemory: agentLookup.readHasMemory,
-    }),
+    linked: buildLinkedMemory({ isUser, words, memory: remembering }),
   });
 
   const telling = createTime({ readZone, readZoneSource: threading.readZoneSource });
@@ -354,7 +342,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     reach,
     surfaces,
     collectOperations: (features) => collectNixieOperations([...features, threading.owner]),
-    memory: remembering.feature,
     accounts: needs.agentAccounts,
     pickSkills: skilling.pickNamed,
     places: needs.ruling,

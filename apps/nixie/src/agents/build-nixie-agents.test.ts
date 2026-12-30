@@ -325,36 +325,6 @@ test.each([
   },
 );
 
-test('it says on the card that every tool leaves out those that need memory while it is off', async () => {
-  const ctx = await setupTest();
-
-  const nixie = ctx.readRunning().nixie;
-
-  const agent = await ctx.createAgent({ tools: [] });
-
-  const agentID = inputField.id('agents.agent').parse(agent.agentID);
-
-  await nixie.host
-    .capability(nixie.actors.assistant, ['agents.edit'])
-    .act('agents.edit', { agentID, tools: null });
-
-  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
-
-  invariant(questions.kind === 'done');
-
-  expect(questions.value[0]?.description).toMatchObject({
-    kind: 'drawn',
-    value: {
-      fields: [
-        {
-          label: 'Tools',
-          value: 'Every tool, with each one nixie gains later. Those that need memory stay off',
-        },
-      ],
-    },
-  });
-});
-
 test('it keeps the waiting question of an agent that you give every tool', async () => {
   const ctx = await setupTest();
 
@@ -1008,7 +978,7 @@ test('it previews and withdraws a request to retire the same target', async () =
   });
 });
 
-test('it prevents a cached grant from reading memory after the setting is switched off', async () => {
+test('it keeps an agent the grant of its memory tools when you turn memory off', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: ['memory_recall'], memory: true });
 
@@ -1020,12 +990,12 @@ test('it prevents a cached grant from reading memory after the setting is switch
   invariant(edited.kind === 'done');
 
   const old = await capability.act('memory.recall', { query: 'Wallpaper samples' });
+  const listed = await ctx.listAgents();
 
-  const current = await nixie.host
-    .capability(agent.actor, ['memory.recall'])
-    .act('memory.recall', { query: 'Wallpaper samples' });
-
-  expect([old.kind, current.kind]).toStrictEqual(['revoked', 'denied']);
+  expect({
+    old: old.kind,
+    tools: listed.find((one) => one.agentID === agent.agentID)?.tools,
+  }).toStrictEqual({ old: 'done', tools: ['memory_recall'] });
 });
 
 test('it knows each agent and its actor again at the next start', async () => {
@@ -1042,49 +1012,118 @@ test('it knows each agent and its actor again at the next start', async () => {
   expect(set.kind).toBe('done');
 });
 
-test('it gives an agent with memory off no memory from a search of what a moment links to', async () => {
+test('it lets an agent with memory off use its memory tools on its own memories and the system ones', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+  const thread = { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] };
+  const fact = { topic: 'Home', subject: 'owner' } as const;
+
+  const sources = {
+    sourceIDs: [{ type: 'threads.thread' as const, id: CONVERSATION_THREAD_ID }],
+  };
+
+  const original = nixie.host.capability(nixie.actors.assistant, ['memory.remember'], thread);
+
+  const shared = await original.act('memory.remember', {
+    ...fact,
+    ...sources,
+    text: 'The greenhouse key hangs by the back door',
+    gist: 'greenhouse key',
+    isSystem: true,
+  });
+
+  const kept = await original.act('memory.remember', {
+    ...fact,
+    ...sources,
+    text: 'The greenhouse heater is new',
+    gist: 'greenhouse heater',
+  });
+
+  invariant(shared.kind === 'done' && kept.kind === 'done', 'the original agent saved both');
+
+  const second = await ctx.createAgent({
+    tools: ['memory_remember', 'memory_recall', 'memory_edit', 'memory_retire'],
+    memory: false,
+  });
+
+  const agent = nixie.host.capability(
+    second.actor,
+    ['memory.remember', 'memory.recall', 'memory.edit', 'memory.retire'],
+    thread,
+  );
+
+  const own = await agent.act('memory.remember', {
+    ...fact,
+    ...sources,
+    text: 'The greenhouse vent sticks',
+    gist: 'greenhouse vent',
+  });
+
+  invariant(own.kind === 'done', () => JSON.stringify(own));
+
+  const recalled = await agent.act('memory.recall', {
+    itemIDs: [shared.value.itemID, own.value.itemID, kept.value.itemID],
+  });
+
+  const edited = await agent.act('memory.edit', {
+    itemID: shared.value.itemID,
+    version: 1,
+    text: 'The greenhouse key hangs by the front door',
+  });
+
+  const retired = await agent.act('memory.retire', { itemID: own.value.itemID, version: 1 });
+
+  expect({ recalled, edited, retired }).toMatchObject({
+    recalled: {
+      value: {
+        items: [{ itemID: shared.value.itemID }, { itemID: own.value.itemID }],
+        missing: [kept.value.itemID],
+      },
+    },
+    edited: { kind: 'done' },
+    retired: { kind: 'done' },
+  });
+});
+
+test('it takes memory tools for an agent with memory off when you create, edit and clone it', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
 
-  const created = await nixie.you.act('agents.create', { name: 'Juniper', memory: false });
-
-  invariant(created.kind === 'done');
-
-  const registry = ctx.readRunning().built.built.assistant.agents;
-
-  const agent = await nixie.host.readPorts((wired) =>
-    registry.readAgent(wired, created.value.agentID),
-  );
-
-  invariant(agent.kind === 'active', 'the new agent is active');
-
-  const posted = await nixie.you.act('conversation.post', {
-    text: 'The greenhouse key hangs by the back door',
+  const created = await nixie.you.act('agents.create', {
+    name: 'Juniper',
+    memory: false,
+    tools: ['memory_recall'],
   });
 
-  invariant(posted.kind === 'done');
+  invariant(created.kind === 'done', () => JSON.stringify(created));
 
-  const remembered = await nixie.host
-    .capability(nixie.actors.assistant, ['memory.remember'], {
-      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-    })
-    .act('memory.remember', {
-      text: 'The greenhouse key hangs by the back door',
-      gist: 'greenhouse key',
-      topic: 'Home',
-      subject: 'owner',
-      sourceIDs: [{ type: 'threads.message', id: posted.value.messageID }],
-      isSystem: true,
-    });
+  const edited = await nixie.you.act('agents.edit', {
+    agentID: created.value.agentID,
+    memory: false,
+    tools: ['memory_recall', 'memory_edit'],
+  });
 
-  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+  const cloned = await nixie.you.act('agents.clone', {
+    agentID: created.value.agentID,
+    name: 'Rush',
+  });
 
-  const found = await nixie.host
-    .capability(agent.identity.actor, ['moments.find-items'])
-    .act('moments.find-items', { query: 'greenhouse' });
+  const [, ...added] = await ctx.listAgents();
 
-  expect(found).toMatchObject({ kind: 'done', value: { items: [] } });
+  expect({
+    edited: edited.kind,
+    cloned: cloned.kind,
+    added: added.map((agent) => ({ memory: agent.memory, tools: agent.tools?.toSorted() })),
+  }).toStrictEqual({
+    edited: 'done',
+    cloned: 'done',
+    added: [
+      { memory: false, tools: ['memory_edit', 'memory_recall'] },
+      { memory: false, tools: ['memory_edit', 'memory_recall'] },
+    ],
+  });
 });
 
 test('it gives the original agent the notes and moments saved without a mark, retired too', async () => {

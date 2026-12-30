@@ -1,6 +1,5 @@
 import type { ActionOrigin, Operation } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
-import { isMemoryTool } from '../grant/is-memory-tool.ts';
 import { pickAccountName } from '../grant/pick-account-name.ts';
 import type { AgentBody } from '../schema/agent-body-schema.ts';
 import {
@@ -156,10 +155,6 @@ function toDraft(input: CloneInput, source: AgentBody | null, parts: AgentsParts
   const listed = parts.options
     .listPermitted()
     .filter((tool) => source?.operations.includes(tool.operation) === true)
-    .filter(
-      (tool) =>
-        source?.sharedMemory === true || !isMemoryTool(tool, parts.options.memoryOperations),
-    )
     .map((tool) => tool.toolName);
 
   return {

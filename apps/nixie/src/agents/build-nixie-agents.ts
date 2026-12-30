@@ -31,9 +31,6 @@ interface NixieAgentsNeeds extends Pick<
   readonly surfaces: readonly Pick<AgentSurface, 'operations'>[];
   readonly collectOperations: (features: readonly Feature[]) => Feature['operations'];
 
-  // The feature whose operations reach memory.
-  readonly memory: Pick<Feature, 'operations'>;
-
   // How many days the question about an action waits.
   readonly lapseDays: number;
 
@@ -74,7 +71,6 @@ export function buildNixieAgents(
     },
     keptOperations: AGENT_KEPT_OPERATIONS,
     keptAccess: AGENT_KEPT_ACCESS,
-    memoryOperations: Object.keys(needs.memory.operations),
     readWaitingQuestions: needs.readWaitingQuestions,
     onRetire: needs.onRetire,
     ...(needs.readRetirementWork === undefined
