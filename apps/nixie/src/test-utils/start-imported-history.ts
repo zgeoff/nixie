@@ -6,7 +6,7 @@ import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { createFixtureAuthenticator } from '@heynixie/devices/test-utils';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
-import type { ThreadFiles } from '@heynixie/files';
+import type { FilesService } from '@heynixie/files';
 import { createLiveFeeds } from '@heynixie/http-surface';
 import { field } from '@heynixie/kernel';
 import type { WiredReadPort } from '@heynixie/kernel';
@@ -73,7 +73,11 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
   const clock = manualClock(Date.parse('2026-03-02T12:00:00Z'));
   const live = createLiveFeeds({ clock, ids: systemIDs, log: throwHookFailure });
   const origin = 'https://nixie.example';
-  const files: { reader?: ThreadFiles; isCodeFile?: WiredReadPort<[string], boolean> } = {};
+
+  const files: {
+    reader?: FilesService['readThreadFile'];
+    isCodeFile?: WiredReadPort<[string], boolean>;
+  } = {};
 
   const started = await startInlineNixie(
     { ...store, homeZone: 'Australia/Sydney' },

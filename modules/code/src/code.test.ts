@@ -669,7 +669,16 @@ test('it sends a picture that no thread made', async () => {
   const picture = await ctx.writeThreadlessPicture();
   const sent = await ctx.task('seeds').act('code.send-file', { fileID: picture });
 
-  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: picture } });
+  expect(sent).toMatchObject({
+    kind: 'done',
+    value: {
+      kind: 'sent',
+      fileID: picture,
+      name: 'cove.png',
+      mediaType: 'image/png',
+      bytes: PNG.byteLength,
+    },
+  });
 });
 
 test('it leaves the kept streams of a run out of the list of files', async () => {
