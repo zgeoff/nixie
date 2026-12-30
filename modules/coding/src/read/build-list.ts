@@ -40,6 +40,7 @@ export function buildList(): Operation<
         .selectFrom('coding_sessions')
         .selectAll()
         .where('how', '<>', 'found')
+        .where('is_closed', '=', 0)
         .orderBy('since_ms', 'desc')
         .orderBy('session_id')
         .execute();
