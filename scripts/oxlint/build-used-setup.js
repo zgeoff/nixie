@@ -19,6 +19,7 @@ export function buildUsedSetup() {
       const read = new Set();
       const imported = new Set();
       const passed = [];
+      let isInSetup = false;
 
       return {
         ImportDeclaration: (node) => {
@@ -28,9 +29,16 @@ export function buildUsedSetup() {
         },
         FunctionDeclaration: (node) => {
           if (node.id?.name === 'setupTest') {
+            isInSetup = true;
+
             for (const member of pickReturnedMembers(node.body?.body ?? [])) {
               members.set(pickName(member.key), member);
             }
+          }
+        },
+        'FunctionDeclaration:exit': (node) => {
+          if (node.id?.name === 'setupTest') {
+            isInSetup = false;
           }
         },
         VariableDeclarator: (node) => {
@@ -54,12 +62,14 @@ export function buildUsedSetup() {
           read.add(node.value);
         },
         CallExpression: (node) => {
-          if (imported.has(pickRootName(node.callee))) {
+          if (!isInSetup && imported.has(pickRootName(node.callee))) {
             passed.push(...node.arguments);
           }
         },
         SpreadElement: (node) => {
-          passed.push(node.argument);
+          if (!isInSetup) {
+            passed.push(node.argument);
+          }
         },
         'Program:exit': () => {
           if (passed.some((value) => results.has(value.name) || isSetupCall(value))) {
@@ -83,15 +93,22 @@ function pickReturnedMembers(statements) {
     statements
       .filter((statement) => statement.type === 'VariableDeclaration')
       .flatMap((statement) => statement.declarations)
-      .map((declarator) => [declarator.id.name, declarator.init]),
+      .map((declarator) => [declarator.id.name, pickValue(declarator.init)]),
   );
 
   return statements
     .filter((statement) => statement.type === 'ReturnStatement')
-    .map((statement) => objects.get(statement.argument?.name) ?? statement.argument)
+    .map((statement) => objects.get(statement.argument?.name) ?? pickValue(statement.argument))
     .filter((returned) => returned?.type === 'ObjectExpression')
     .flatMap((returned) => returned.properties)
     .filter((property) => property.type === 'Property' && !property.computed);
+}
+
+// The value inside a type assertion, such as `{ shed: 1 } as const`.
+function pickValue(node) {
+  return node?.type === 'TSAsExpression' || node?.type === 'TSSatisfiesExpression'
+    ? pickValue(node.expression)
+    : node;
 }
 
 function isSetupCall(node) {

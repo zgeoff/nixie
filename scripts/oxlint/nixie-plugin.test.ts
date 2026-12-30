@@ -508,6 +508,11 @@ test('it accepts a distribution whose part names one made further down inside a 
 test.each([
   { how: 'straight', body: 'return { shed: 1, rake: 2 };' },
   { how: 'through a variable', body: 'const made = { shed: 1, rake: 2 };\n\n  return made;' },
+  { how: 'as a constant', body: 'return { shed: 1, rake: 2 } as const;' },
+  {
+    how: 'beside a copy of its own ctx',
+    body: 'const ctx = openYard();\n\n  return { ...ctx, shed: 1, rake: 2 };',
+  },
 ])('it refuses a member that setupTest returns $how and the file never reads', async (row) => {
   const ctx = await setupTest();
 
