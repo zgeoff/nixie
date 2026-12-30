@@ -8,7 +8,8 @@ declare const nixiePlugin: {
       | 'open-in-entry'
       | 'assemble-once'
       | 'declared-names'
-      | 'used-setup',
+      | 'used-setup'
+      | 'keep-forms',
       LintRule
     >
   >;

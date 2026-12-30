@@ -355,3 +355,22 @@ test('it shows the older mail on a press', async () => {
     last: { box: 'received', limit: 50, before: 'mail-2' },
   });
 });
+
+test('it keeps the address you typed when it can no longer read the mailbox', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('mail.read-mailbox', null);
+
+  const rendered = ctx.renderPage();
+
+  const address = await rendered.findByLabelText('Address');
+
+  await ctx.user.type(address, 'pear@mail.example');
+
+  ctx.updateResult('mail.read-mailbox', { kind: 'unreachable', operation: 'mail.read-mailbox' });
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The mailbox did not load.', { exact: false });
+
+  expect(rendered.queryByDisplayValue('pear@mail.example')).toBeInTheDocument();
+});

@@ -39,7 +39,7 @@ export function MailboxPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {mailbox.isSuccess ? <MailboxPart mailbox={mailbox.data} /> : null}
+      {mailbox.data === undefined ? null : <MailboxPart mailbox={mailbox.data} />}
       <div aria-label="Which mail to show" className={pageStyles.actions} role="group">
         {BOXES.map((one) => (
           <button

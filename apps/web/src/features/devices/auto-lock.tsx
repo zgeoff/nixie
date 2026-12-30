@@ -37,10 +37,21 @@ export function AutoLock(): ReactNode {
         <p role="alert">The setting did not load. {describeRequestError(lock.error)}</p>
       ) : null}
       {lock.isSuccess ? (
-        <AutoLockForm afterMinutes={lock.data.afterMinutes} key={lock.data.lockNumber} />
+        <p>
+          {lock.data.afterMinutes === null
+            ? 'It never locks by itself.'
+            : `It locks once nobody has touched it for ${formatMinutes(lock.data.afterMinutes)}.`}
+        </p>
       ) : null}
+      {lock.data === undefined ? null : (
+        <AutoLockForm afterMinutes={lock.data.afterMinutes} key={lock.data.lockNumber} />
+      )}
     </>
   );
+}
+
+function formatMinutes(minutes: number): string {
+  return minutes === 1 ? '1 minute' : `${String(minutes)} minutes`;
 }
 
 interface AutoLockFormProps {
@@ -64,11 +75,6 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
 
   return (
     <>
-      <p>
-        {props.afterMinutes === null
-          ? 'It never locks by itself.'
-          : `It locks once nobody has touched it for ${formatMinutes(props.afterMinutes)}.`}
-      </p>
       <form
         aria-label="Lock by itself"
         className={pageStyles.form}
@@ -113,8 +119,4 @@ function AutoLockForm(props: AutoLockFormProps): ReactNode {
       ) : null}
     </>
   );
-}
-
-function formatMinutes(minutes: number): string {
-  return minutes === 1 ? '1 minute' : `${String(minutes)} minutes`;
 }
