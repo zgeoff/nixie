@@ -19,3 +19,24 @@ test('it closes an ended session, and keeps its history', async () => {
     history: [{ what: 'ended' }],
   });
 });
+
+test('it takes a closed session off the list of the ones that ended', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const gate = await ctx.start('home');
+
+  await ctx.readAs(null, 'coding.stop', { codingID: gate });
+
+  const before = await ctx.readAs(null, 'coding.list', { ended: true });
+
+  await ctx.readAs(null, 'coding.close', { codingID: gate });
+
+  const after = await ctx.readAs(null, 'coding.list', { ended: true });
+
+  expect({ before, after }).toMatchObject({
+    before: { sessions: [{ codingID: gate }] },
+    after: { sessions: [] },
+  });
+});
