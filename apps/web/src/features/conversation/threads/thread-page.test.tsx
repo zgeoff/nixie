@@ -1885,29 +1885,31 @@ test('it clears the thread model when you choose the agent’s default', async (
 test('it shows what each agent of the thread changed, and nothing from another thread', async () => {
   const ctx = setupTest(undefined, [memoryModule, placesModule]);
 
+  const plumNotice = {
+    noticeID: 'plum-notice',
+    seq: 1,
+    atMs: 2000,
+    actorID: 'actor-assistant',
+    threadID: 'aspen-inbox',
+    itemID: 'plum',
+    shortID: 'm4',
+    change: 'remembered' as const,
+    version: 1,
+    untilMs: null,
+    text: 'The plum tree fruits in August.',
+    sources: [],
+    state: 'active' as const,
+    undo: 'available' as const,
+  };
+
+  const notices = [
+    plumNotice,
+    { ...plumNotice, noticeID: 'foreign-notice', itemID: 'fern', threadID: 'conversation' },
+  ];
+
   ctx.stub.updateValueByInput('memory.notices', (input) => ({
     kind: 'notices',
-    notices:
-      pickField(input, 'threadID') === 'aspen-inbox'
-        ? [
-            {
-              noticeID: 'plum-notice',
-              seq: 1,
-              atMs: 2000,
-              actorID: 'actor-assistant',
-              threadID: 'aspen-inbox',
-              itemID: 'plum',
-              shortID: 'm4',
-              change: 'remembered',
-              version: 1,
-              untilMs: null,
-              text: 'The plum tree fruits in August.',
-              sources: [],
-              state: 'active',
-              undo: 'available',
-            },
-          ]
-        : [],
+    notices: notices.filter((notice) => notice.threadID === pickField(input, 'threadID')),
   }));
 
   ctx.stub.updateValue('kernel.activity', {
