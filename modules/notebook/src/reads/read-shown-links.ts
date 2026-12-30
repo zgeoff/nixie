@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import type { HeldQuery } from '@heynixie/versions';
 import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import type { LinksTable, NoteRow, NotebookScope } from '../types.ts';
 import { readLinksAt, readLinksFrom } from './read-links.ts';
@@ -14,8 +15,9 @@ export interface ShownLinks {
 export async function readShownLinks(
   tx: ReadTx<NotebookScope>,
   noteID: string,
+  asker: HeldQuery,
 ): Promise<ShownLinks> {
-  const rows = await readNoteRows(tx);
+  const rows = await readNoteRows(tx, asker);
   const from = await readLinksFrom(tx, noteID);
   const at = await readLinksAt(tx, { type: NOTE_SUBJECT_TYPE, id: noteID });
 

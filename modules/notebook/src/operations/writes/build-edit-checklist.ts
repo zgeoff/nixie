@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Actor, Operation, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import { editChecklistInput } from '../../inputs/edit-checklist-input.ts';
 import type { EditChecklistInput } from '../../inputs/edit-checklist-input.ts';
 import { countNoteCharacters } from '../../notes/count-note-characters.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
@@ -60,7 +61,7 @@ export function buildEditChecklist(
     refusal: editChecklistRefusal,
     describeRefusal: describeNoteRefusal,
     check: async (input, tx) => {
-      const changed = await readChanged(tx, parts, input);
+      const changed = await readChanged(tx, parts, { actor: tx.action.actor, input });
 
       return changed.kind === 'refused' ? changed : undefined;
     },
@@ -69,7 +70,7 @@ export function buildEditChecklist(
       uses: [{ type: NOTE_SUBJECT_TYPE, id: input.noteID }],
     }),
     describe: async (input, tx) => {
-      const note = await readCardNote(tx, input.noteID);
+      const note = await readCardNote(tx, parts, input.noteID);
 
       const isPrivate = note?.row.isPrivate === true;
       const items = note?.content?.checklist ?? [];
@@ -84,7 +85,7 @@ export function buildEditChecklist(
       };
     },
     apply: async (tx, input) => {
-      const changed = await readChanged(tx, parts, input);
+      const changed = await readChanged(tx, parts, { actor: tx.action.actor, input });
 
       if (changed.kind === 'refused') {
         return changed;
@@ -115,12 +116,21 @@ type Changed =
     }
   | { readonly kind: 'refused'; readonly refusal: EditChecklistRefusal };
 
+interface Changing {
+  readonly actor: Pick<Actor, 'id'>;
+  readonly input: EditChecklistInput;
+}
+
 async function readChanged(
   tx: ReadTx<NotebookScope>,
-  parts: Pick<NotebookParts, 'noteChars'>,
-  input: EditChecklistInput,
+  parts: Pick<NotebookParts, 'noteChars' | 'agents'>,
+  changing: Changing,
 ): Promise<Changed> {
-  const note = await readNote(tx, input.noteID);
+  const actor = changing.actor;
+  const input = changing.input;
+
+  const asker = await readAsker(tx, parts, actor);
+  const note = await readNote(tx, input.noteID, asker);
 
   if (note === null) {
     return refuse({ kind: 'not-found' });

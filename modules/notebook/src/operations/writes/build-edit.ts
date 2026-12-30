@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Actor, Operation, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNoteLines } from '../../cards/build-note-lines.ts';
@@ -14,6 +14,7 @@ import { editInput } from '../../inputs/edit-input.ts';
 import type { EditInput } from '../../inputs/edit-input.ts';
 import { findRetireIssue } from '../../inputs/find-retire-issue.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { editRefusal } from '../../refusals/note-refusals.ts';
@@ -41,7 +42,7 @@ export function buildEdit(
         return issue;
       }
 
-      const edited = await readEdited(tx, parts, input);
+      const edited = await readEdited(tx, parts, { actor: tx.action.actor, input });
 
       return edited.kind === 'refused' ? edited : undefined;
     },
@@ -50,7 +51,7 @@ export function buildEdit(
       uses: [{ type: NOTE_SUBJECT_TYPE, id: input.noteID }],
     }),
     describe: async (input, tx) => {
-      const note = await readCardNote(tx, input.noteID);
+      const note = await readCardNote(tx, parts, input.noteID);
 
       const isPrivate = note?.row.isPrivate === true || input.isPrivate === true;
 
@@ -68,7 +69,7 @@ export function buildEdit(
       };
     },
     apply: async (tx, input) => {
-      const edited = await readEdited(tx, parts, input);
+      const edited = await readEdited(tx, parts, { actor: tx.action.actor, input });
 
       if (edited.kind === 'refused') {
         return edited;
@@ -94,12 +95,21 @@ type Edited =
   | { readonly kind: 'edited'; readonly row: NoteRow; readonly content: NoteContent }
   | { readonly kind: 'refused'; readonly refusal: EditRefusal };
 
+interface Editing {
+  readonly actor: Pick<Actor, 'id'>;
+  readonly input: EditInput;
+}
+
 async function readEdited(
   tx: ReadTx<NotebookScope>,
   parts: NotebookParts,
-  input: EditInput,
+  editing: Editing,
 ): Promise<Edited> {
-  const note = await readNote(tx, input.noteID);
+  const actor = editing.actor;
+  const input = editing.input;
+
+  const asker = await readAsker(tx, parts, actor);
+  const note = await readNote(tx, input.noteID, asker);
 
   if (note === null) {
     return refuse({ kind: 'not-found' });

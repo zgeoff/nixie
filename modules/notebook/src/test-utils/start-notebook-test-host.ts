@@ -11,6 +11,7 @@ import type { SearchFailure } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
+import { buildAgentLookup } from '@heynixie/versions/test-utils';
 import invariant from 'tiny-invariant';
 import { readWalk } from '../links/read-walk.ts';
 import type { WalkRequest } from '../links/read-walk.ts';
@@ -41,6 +42,7 @@ export interface LetterRef {
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
 const OWNER_NAME = 'robin';
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+const JUNIPER: Actor = { id: 'juniper', label: 'Juniper' };
 const START_MS = Date.parse('2031-05-02T08:00:00.000Z');
 const HOME = { type: 'threads.thread', id: 'home' };
 
@@ -92,6 +94,12 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     const notes = notebook({
       isOwner: (actor) => actor.id === OWNER.id,
       threadID: HOME.id,
+      threadActor: ASSISTANT,
+      agents: buildAgentLookup({
+        userIDs: [OWNER.id],
+        originalID: ASSISTANT.id,
+        otherIDs: [JUNIPER.id],
+      }),
       ownerName: OWNER_NAME,
       scrubText: (text) =>
         [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
@@ -135,7 +143,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     await startTestHost({
       features: parts.features,
       services: parts.services,
-      actors: [OWNER, ASSISTANT],
+      actors: [OWNER, ASSISTANT, JUNIPER],
       policy,
       startMs: options.startMs ?? START_MS,
       ...(options.hasDamage === true ? { onCommitHookError: () => {} } : {}),
@@ -149,6 +157,9 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
   const assistant = () =>
     testHost.host.capability(ASSISTANT, listAllReach<Ops>(parts, []), { cause: [HOME] });
+
+  const juniper = () =>
+    testHost.host.capability(JUNIPER, listAllReach<Ops>(parts, []), { cause: [HOME] });
 
   const writePort = <T>(work: Parameters<typeof testHost.host.readPorts<T>>[0]) =>
     testHost.host.readPorts(work);
@@ -188,6 +199,11 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     failures,
     owner,
     assistant,
+    juniper,
+    asJuniper: <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) =>
+      readDone(juniper().act(name, input), name),
+    asJuniperRefused: <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) =>
+      readRefused(juniper().act(name, input), name),
 
     // Calls an operation and returns its output, or throws when the kernel did not run it.
     asOwner: <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) =>
@@ -287,6 +303,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       writePort((wired) =>
         parts.notes.countLinksTo(
           wired,
+          buildOrigin(ASSISTANT),
           ids.map((id) => ({ type, id })),
         ),
       ),

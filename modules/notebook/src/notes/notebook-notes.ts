@@ -1,4 +1,4 @@
-import { versioned } from '@heynixie/versions';
+import { SYSTEM_FLAG, versioned } from '@heynixie/versions';
 import { z } from 'zod';
 import type { NotebookTables } from '../types.ts';
 
@@ -32,4 +32,5 @@ export const NOTEBOOK_NOTES = versioned<NotebookTables>()({
   type: 'note',
   body: noteContentSchema,
   undo: false,
+  flags: [SYSTEM_FLAG],
 });

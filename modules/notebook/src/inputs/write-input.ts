@@ -1,3 +1,4 @@
+import { isSystemInput } from '@heynixie/versions';
 import { z } from 'zod';
 import { PRIVATE_FLAG_TEXT } from '../constants.ts';
 import { checklistEntry } from './checklist-change.ts';
@@ -22,6 +23,7 @@ export const writeInput = z.strictObject({
   isPrivate: z.boolean().optional().describe(`${PRIVATE_FLAG_TEXT} Leave it out for false.`),
   retireAt: noteFields.retireAt.optional(),
   retireOn: noteFields.retireOn.optional(),
+  isSystem: isSystemInput.optional(),
 });
 
 export type WriteInput = z.infer<typeof writeInput>;

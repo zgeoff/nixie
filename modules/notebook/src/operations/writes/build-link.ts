@@ -7,6 +7,7 @@ import { linkInput } from '../../inputs/link-input.ts';
 import type { LinkInput } from '../../inputs/link-input.ts';
 import { readLinkRefusal } from '../../links/read-link-refusal.ts';
 import { readSameLink } from '../../links/read-same-link.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
@@ -28,8 +29,9 @@ export function buildLink(
     refusal: linkRefusal,
     describeRefusal: describeNoteRefusal,
     check: async (input, tx) => {
-      const from = await readNote(tx, input.fromNoteID);
-      const refusal = await readLinkRefusal(tx, parts, from, input);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const from = await readNote(tx, input.fromNoteID, asker);
+      const refusal = await readLinkRefusal(tx, parts, { actor: tx.action.actor, from, input });
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -43,8 +45,9 @@ export function buildLink(
       approveLabel: 'Link',
     }),
     apply: async (tx, input) => {
-      const from = await readNote(tx, input.fromNoteID);
-      const refusal = await readLinkRefusal(tx, parts, from, input);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const from = await readNote(tx, input.fromNoteID, asker);
+      const refusal = await readLinkRefusal(tx, parts, { actor: tx.action.actor, from, input });
 
       if (from === null || refusal !== null) {
         return refuse(refusal ?? { kind: 'not-found' });

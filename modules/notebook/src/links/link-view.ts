@@ -14,10 +14,16 @@ export const linkFields = {
   isReasonDamaged: z.literal(true).optional(),
 } as const;
 
+// A target out of the reader's reach, named by its type alone.
+export const hiddenTarget = z.strictObject({ type: z.string() });
+
 // A link of a note, with what it points at.
 export const linkView = z.strictObject({
   ...linkFields,
-  to: subjectSchema,
+  to: z.union([subjectSchema, hiddenTarget]),
+
+  // the target can't be opened by this reader, so it shows no words and no ID
+  isHidden: z.literal(true).optional(),
 
   // the title or the first words of what it points at, or null when it is gone or can't be read. A
   // message can quote anyone, so its words are marked as text from outside.

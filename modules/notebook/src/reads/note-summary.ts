@@ -1,11 +1,13 @@
 import { field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
+import { heldItemFields } from '@heynixie/versions';
 import { z } from 'zod';
 import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import { noteIDSchema, toNoteID } from '../notes/to-note-id.ts';
 import type { NoteContent, NoteRow, NotebookScope } from '../types.ts';
 
 export const noteSummary = z.strictObject({
+  ...heldItemFields,
   noteID: noteIDSchema,
   shortID: z.string(),
   version: z.int(),
@@ -28,6 +30,8 @@ export function buildNoteSummary(
   counts: ReadonlyMap<string, number>,
 ): NoteSummary {
   return {
+    agentID: row.agentID,
+    isSystem: row.isSystem,
     noteID: toNoteID(row.noteID),
     shortID: row.shortID,
     version: row.version,

@@ -3,12 +3,16 @@ import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 import { readLinks } from '../reads/read-links.ts';
 import type { LinkType, LinksTable, NotebookScope } from '../types.ts';
 import { collectNeighbors } from './collect-neighbors.ts';
+import type { Neighbor } from './collect-neighbors.ts';
 
 export interface WalkRequest {
   readonly startID: string;
   readonly hops: number;
   readonly types: readonly LinkType[] | undefined;
   readonly maxRecords: number;
+
+  // Whether a record is out of the reader's reach. Left out: none is.
+  readonly probeHidden?: (subject: SubjectRef) => Promise<boolean>;
 }
 
 export interface WalkNode {
@@ -20,6 +24,9 @@ export interface Walked {
   readonly nodes: readonly WalkNode[];
   readonly links: readonly LinksTable[];
   readonly gone: readonly SubjectRef[];
+
+  // the targets of links that are out of reach, by type and ID
+  readonly hidden: ReadonlySet<string>;
   readonly isCut: boolean;
 }
 
@@ -33,6 +40,7 @@ export async function readWalk(tx: ReadTx<NotebookScope>, request: WalkRequest):
   const seen = new Set([toKey(start)]);
   const gone = new Map<string, SubjectRef>();
   const traversed = new Map<string, LinksTable>();
+  const hidden = new Set<string>();
 
   let frontier: readonly SubjectRef[] = [start];
   let isCut = false;
@@ -44,18 +52,32 @@ export async function readWalk(tx: ReadTx<NotebookScope>, request: WalkRequest):
       collectNeighbors(links, from, request.types),
     )) {
       const key = toKey(neighbor.subject);
+      const isNew = !seen.has(key) && !gone.has(key);
+      const standing = isNew ? await readStanding(tx, request, neighbor.subject) : 'seen';
 
-      if (!seen.has(key) && !gone.has(key)) {
-        if ((await tx.readSubjectState(neighbor.subject)) !== 'present') {
-          gone.set(key, neighbor.subject);
-        } else if (nodes.length >= request.maxRecords) {
+      if (standing === 'hidden') {
+        // a link from a record out of reach stays out whole, and one to it keeps its type alone
+        if (isTargetOf(neighbor, key)) {
+          hidden.add(key);
+          traversed.set(neighbor.link.event_id, neighbor.link);
+        }
+
+        continue;
+      }
+
+      if (standing === 'gone') {
+        gone.set(key, neighbor.subject);
+      }
+
+      if (standing === 'there') {
+        if (nodes.length >= request.maxRecords) {
           isCut = true;
           continue;
-        } else {
-          seen.add(key);
-          nodes.push({ subject: neighbor.subject, hops });
-          next.push(neighbor.subject);
         }
+
+        seen.add(key);
+        nodes.push({ subject: neighbor.subject, hops });
+        next.push(neighbor.subject);
       }
 
       traversed.set(neighbor.link.event_id, neighbor.link);
@@ -64,9 +86,27 @@ export async function readWalk(tx: ReadTx<NotebookScope>, request: WalkRequest):
     frontier = next;
   }
 
-  return { nodes, links: [...traversed.values()], gone: [...gone.values()], isCut };
+  return { nodes, links: [...traversed.values()], gone: [...gone.values()], hidden, isCut };
 }
 
 function toKey(subject: SubjectRef): string {
   return `${subject.type}/${subject.id}`;
+}
+
+async function readStanding(
+  tx: ReadTx<NotebookScope>,
+  request: WalkRequest,
+  subject: SubjectRef,
+): Promise<'gone' | 'hidden' | 'there'> {
+  if ((await tx.readSubjectState(subject)) !== 'present') {
+    return 'gone';
+  }
+
+  const isHidden = await request.probeHidden?.(subject);
+
+  return isHidden === true ? 'hidden' : 'there';
+}
+
+function isTargetOf(neighbor: Neighbor, key: string): boolean {
+  return key === toKey({ type: neighbor.link.to_type, id: neighbor.link.to_id });
 }

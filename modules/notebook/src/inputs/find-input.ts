@@ -1,3 +1,4 @@
+import { whoseInput } from '@heynixie/versions';
 import { z } from 'zod';
 import { MAX_QUERY_CHARS } from '../constants.ts';
 import { noteFields } from './note-fields.ts';
@@ -23,6 +24,7 @@ export const findInput = z.strictObject({
       'Tags a note must all hold, in any case, such as ["research"]. Leave it out for notes with any tags.',
     ),
   include: noteFields.include,
+  whose: whoseInput.optional(),
   after: z
     .int()
     .min(1)

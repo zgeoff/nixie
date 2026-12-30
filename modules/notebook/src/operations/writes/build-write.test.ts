@@ -20,6 +20,8 @@ test('it writes a note with every field, and gives its ID and version', async ()
   }).toStrictEqual({
     written: { noteID: expect.any(String), shortID: expect.stringMatching(/^nte_/u), version: 1 },
     read: {
+      agentID: 'assistant',
+      isSystem: false,
       kind: 'note',
       noteID: written.noteID,
       shortID: written.shortID,

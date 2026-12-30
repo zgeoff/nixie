@@ -5,6 +5,15 @@ import type { NoteRefusal } from './note-refusals.ts';
 export function describeNoteRefusal(refusal: NoteRefusal): string {
   return match(refusal)
     .with({ kind: 'not-found' }, () => 'There is no note with that ID.')
+    .with(
+      { kind: 'not-own' },
+      () =>
+        'Only the agent that made a note, or the user, can forget it or make it agent level again, so nothing changed.',
+    )
+    .with(
+      { kind: 'stale-items' },
+      () => 'Some notes changed since they were read, so nothing was marked. Read them again.',
+    )
     .with({ kind: 'unchanged' }, () => 'The note says that already, so nothing changed.')
     .with(
       { kind: 'body-and-changes' },

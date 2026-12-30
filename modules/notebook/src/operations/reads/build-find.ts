@@ -9,6 +9,7 @@ import { getNoteText } from '../../notes/get-note-text.ts';
 import { hasEveryTag } from '../../notes/has-every-tag.ts';
 import { buildNoteSummary, noteSummary, readLinkedFromCounts } from '../../reads/note-summary.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readNoteContents } from '../../reads/read-note-contents.ts';
 import { readNoteRows } from '../../reads/read-note-row.ts';
 import { pickMatchPassage } from '../../text/pick-match-passage.ts';
@@ -55,9 +56,14 @@ export function buildFind(
     prepare: (input) =>
       input.by === 'words' ? Promise.resolve(NO_VECTOR) : parts.search.encodeQuery(input.query),
     apply: async (tx, input, vector) => {
-      const rows = await readNoteRows(tx);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const rows = await readNoteRows(tx, asker);
+      const narrowed = await readNoteRows(tx, { ...asker, whose: input.whose });
 
-      const listed = [...rows.values()].filter((row) => input.include === 'all' || !row.isRetired);
+      const listed = [...narrowed.values()].filter(
+        (row) => input.include === 'all' || !row.isRetired,
+      );
+
       const tags = input.tags ?? [];
 
       const tagged =

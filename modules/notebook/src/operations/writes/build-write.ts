@@ -1,5 +1,6 @@
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { SYSTEM_FLAG } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNoteLines } from '../../cards/build-note-lines.ts';
@@ -76,6 +77,7 @@ export function buildWrite(
 
       const written = await NOTEBOOK_NOTES.write(tx, content, {
         clear: await readVersionFacts(tx.wired, parts, tx.action, content),
+        ...(input.isSystem === true ? { flags: [SYSTEM_FLAG] } : {}),
       });
 
       invariant(written.kind === 'applied', () => `a new note is written, got ${written.kind}`);

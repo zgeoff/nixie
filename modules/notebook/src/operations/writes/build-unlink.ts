@@ -6,6 +6,7 @@ import { CHANGES_NOTES, LINKS_TO_ROLE, NOTE_SUBJECT_TYPE, UNLINKED_KIND } from '
 import { unlinkInput } from '../../inputs/link-input.ts';
 import type { UnlinkInput } from '../../inputs/link-input.ts';
 import { readNamedLink } from '../../links/read-named-link.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
@@ -30,8 +31,12 @@ export function buildUnlink(
     output: unlinkOutput,
     refusal: noteRefusals.notFound,
     describeRefusal: describeNoteRefusal,
-    check: async (input, tx) =>
-      (await readNote(tx, input.fromNoteID)) === null ? refuse({ kind: 'not-found' }) : undefined,
+    check: async (input, tx) => {
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const note = await readNote(tx, input.fromNoteID, asker);
+
+      return note === null ? refuse({ kind: 'not-found' }) : undefined;
+    },
     impact: (input) => ({
       ...CHANGES_NOTES,
       uses: [{ type: NOTE_SUBJECT_TYPE, id: input.fromNoteID }],
@@ -48,7 +53,8 @@ export function buildUnlink(
       };
     },
     apply: async (tx, input) => {
-      const note = await readNote(tx, input.fromNoteID);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const note = await readNote(tx, input.fromNoteID, asker);
 
       if (note === null) {
         return refuse({ kind: 'not-found' });

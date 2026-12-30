@@ -1,3 +1,4 @@
+import { whoseInput } from '@heynixie/versions';
 import { z } from 'zod';
 import { noteFields } from './note-fields.ts';
 
@@ -12,6 +13,7 @@ export const listInput = z.strictObject({
     .optional()
     .describe('The order, by last edit. oldest finds old notes to tidy. Leave it out for newest.'),
   include: noteFields.include,
+  whose: whoseInput.optional(),
   after: z
     .string()
     .regex(/^\d{1,16}\/\S{1,64}$/u)

@@ -1,13 +1,15 @@
 import type { ActionOrigin, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { LINKS_SHOWN } from '../constants.ts';
+import { readAsker } from '../reads/read-asker.ts';
 import { readLinksAt } from '../reads/read-links.ts';
 import { readNoteContents } from '../reads/read-note-contents.ts';
 import { readNoteRows } from '../reads/read-note-row.ts';
-import type { LinksTable, LinksTo, NotebookScope } from '../types.ts';
+import type { LinksTable, LinksTo, NotebookOptions, NotebookScope } from '../types.ts';
 
 // The notes that link to each item, by the item's ID, for a caller that may read notes.
 export async function readLinksTo(
   tx: ReadTx<NotebookScope>,
+  options: Pick<NotebookOptions, 'agents'>,
   action: ActionOrigin,
   items: readonly SubjectRef[],
 ): Promise<ReadonlyMap<string, LinksTo>> {
@@ -15,7 +17,8 @@ export async function readLinksTo(
     return new Map();
   }
 
-  const rows = await readNoteRows(tx);
+  const asker = await readAsker(tx, options, action.actor);
+  const rows = await readNoteRows(tx, asker);
 
   const found = new Map<string, LinksTo>();
   const byItem = new Map<string, LinksTable[]>();
