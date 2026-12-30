@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.209.5](https://github.com/zgeoff/nixie/compare/v0.209.4...v0.209.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* **agent:** report failing turns of every thread in health ([#3023](https://github.com/zgeoff/nixie/issues/3023)) ([070523a](https://github.com/zgeoff/nixie/commit/070523a30114b9cce827933835a504cdfd99bf96))
+* **agent:** send an approved result straight after its call ([#3022](https://github.com/zgeoff/nixie/issues/3022)) ([75222d7](https://github.com/zgeoff/nixie/commit/75222d70d05d2dba5f352d618e5647a6d3faa850))
+* **backup:** back up while the writes are locked ([#3053](https://github.com/zgeoff/nixie/issues/3053)) ([232301a](https://github.com/zgeoff/nixie/commit/232301a1be7807b50e9761a9ae6ea908b119bdda))
+* **calls:** charge nothing for the time that nixie was off ([#3035](https://github.com/zgeoff/nixie/issues/3035)) ([e42a23d](https://github.com/zgeoff/nixie/commit/e42a23d8a8b5e32e2f446dc34cc5807698a72814))
+* **conversation:** forget messages kept from an old task ([#3026](https://github.com/zgeoff/nixie/issues/3026)) ([431a9e3](https://github.com/zgeoff/nixie/commit/431a9e3099cc2a7bce6fba55b5bb7685486da2b0))
+* **kernel:** stop naming a limit in the resume tool's text ([#2989](https://github.com/zgeoff/nixie/issues/2989)) ([a816bc2](https://github.com/zgeoff/nixie/commit/a816bc2dfb4fa614824bad4f54183ef5f82be8dd))
+* **memory:** stop calling your own save a change by others ([#3041](https://github.com/zgeoff/nixie/issues/3041)) ([713aabc](https://github.com/zgeoff/nixie/commit/713aabc238125d0b85c99cf663d7acebd65cfae4))
+* **notifications:** open the thread whose agent sent a notice ([#3025](https://github.com/zgeoff/nixie/issues/3025)) ([423881c](https://github.com/zgeoff/nixie/commit/423881cbfcbb4606faffced00c826dea1d90dd7e))
+* **web:** keep tool lines in place when a message comes ([#3024](https://github.com/zgeoff/nixie/issues/3024)) ([72cc86b](https://github.com/zgeoff/nixie/commit/72cc86bb5f11475db868963237502f4516c2c9f9))
+* **web:** keep what you typed when a page fails to read again ([#3030](https://github.com/zgeoff/nixie/issues/3030)) ([2e743a0](https://github.com/zgeoff/nixie/commit/2e743a0ad63807724f1073ae132723b7a98f76d1))
+* **web:** keep your edit of a suggested rule when its card folds ([#3036](https://github.com/zgeoff/nixie/issues/3036)) ([fbdf974](https://github.com/zgeoff/nixie/commit/fbdf9746781ad8c8457459340281e14d8333a5cb))
+* **web:** stop naming you as the one who paused nixie ([#3042](https://github.com/zgeoff/nixie/issues/3042)) ([2f7ade9](https://github.com/zgeoff/nixie/commit/2f7ade981a46541609ea5367ada2400ef55ea826))
+
 ## [0.209.4](https://github.com/zgeoff/nixie/compare/v0.209.3...v0.209.4) (2026-12-30)
 
 
