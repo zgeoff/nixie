@@ -8,6 +8,8 @@ test.each<[string, string | null]>([
   ['a-1', 'actor-1'],
   ['host', 'actor-host'],
   ['system/mail', 'system/mail'],
+  ['system/', null],
+  ['system/maill', null],
   ['actor-1', null],
 ])('#findAskedActor reads %s', (askedBy, actorID) => {
   expect(findAskedActor(askedBy, 'owner', buildMockCallers())).toBe(actorID);

@@ -43,6 +43,22 @@ test.each([
   expect(issues).toStrictEqual([]);
 });
 
+test('it flags a worker that no installed feature has', () => {
+  const issues = collectRuleIssues(
+    { name: 'no runs', ruling: 'deny', actors: ['system/mail', 'system/maill'] },
+    {
+      effects: new Set(),
+      placeLists: new Set(),
+      causeTypes: new Set(),
+      actorIDs: new Set(['system/mail']),
+    },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the unknown ID system/maill, which no agent or other caller has, so it matches no action',
+  ]);
+});
+
 test('it flags a host with a scheme, a port or a path, and never one that is an address', () => {
   const issues = collectRuleIssues(
     {

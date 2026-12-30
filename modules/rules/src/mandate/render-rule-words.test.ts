@@ -199,6 +199,22 @@ test.each<[string, WordedRule, string]>([
   ).toBe(expected);
 });
 
+test('#renderRuleWords names an agent and another caller as one clause beside a condition', () => {
+  const words = renderRuleWords(
+    {
+      ruling: 'allow',
+      effects: ['garden.water'],
+      impact: { undoable: true },
+      actors: ['actor-1', 'actor-host'],
+    },
+    { zone: 'UTC', wording: 'plain', names: new Map(), callers: buildMockCallers() },
+  );
+
+  expect(words).toBe(
+    'Allow garden.water when it can be undone and it comes from the agent Aster or a command typed here.',
+  );
+});
+
 test.each([
   ['an agent by its name', ['actor-1'], 'the agent is `Aster`'],
   ['a retired agent', ['actor-2'], 'the agent is `Tern` (retired)'],
