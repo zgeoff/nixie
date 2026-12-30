@@ -1,4 +1,5 @@
 import { isRecord } from '@zgeoff/std';
+import { sortValues } from '../utils/sort-values.ts';
 import { DISCARDS_KEY, KEPT_POSTS, MESSAGE_PREFIX, POSTED_KEY } from './constants.ts';
 import { parseUnsentMessage } from './parse-unsent-message.ts';
 import type { TabStorage, UnsentMessage, UnsentPost } from './types.ts';
@@ -48,9 +49,10 @@ export function createUnsentStore(storage: TabStorage): UnsentStore {
   const list = (): readonly UnsentMessage[] => {
     const discarded = new Set(readDiscards(storage));
 
-    return listAll()
-      .filter((message) => !discarded.has(message.filesID))
-      .toSorted((first, second) => first.order - second.order);
+    return sortValues(
+      listAll().filter((message) => !discarded.has(message.filesID)),
+      (first, second) => first.order - second.order,
+    );
   };
 
   const remove = (clientActionID: string): void => {

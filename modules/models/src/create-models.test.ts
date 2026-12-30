@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ModelChoice } from '@heynixie/agent';
+import type { ModelChoice, PricedRequest } from '@heynixie/agent';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -9,6 +9,7 @@ import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
 import { buildTestProvider } from './test-utils/build-test-provider.ts';
 import type { TestProfile } from './test-utils/build-test-provider.ts';
+import { EMPTY_MODEL_INSPECTION } from './test-utils/empty-model-inspection.ts';
 import type { AskedFor, ReadModel } from './types.ts';
 
 async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
@@ -35,15 +36,25 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
 
   const providers = [buildTestProvider({ id: 'orchard' }), buildTestProvider({ id: 'meadow' })];
 
-  const createParts = (next: Partial<ModelsOptions<TestProfile>>) => ({
-    secretsService: secrets.create({ alsoKnown: new Set() }),
-    models: createModels({ providers, ...next }),
-  });
+  const createParts = (next: Partial<ModelsOptions<TestProfile>>) => {
+    const models = createModels({ providers, ...next });
+
+    return {
+      secretsService: secrets.create({ alsoKnown: new Set() }),
+      models,
+      feature: models.withInspection(EMPTY_MODEL_INSPECTION),
+      agentModel: models.buildAgentModel({
+        readSandboxHost: () => ({ isReady: true }),
+        alsoWakesOn: [],
+        log: () => {},
+      }),
+    };
+  };
 
   let built = createParts(options);
 
   let testHost = await startTestHost({
-    features: [built.models.feature],
+    features: [built.feature],
     services: [built.secretsService],
     startMs: 1_000_000,
     workers: 'running',
@@ -68,17 +79,34 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
       testHost.host.writePorts((wired) => built.models.findPrice(wired, model, usage)),
 
     // Ends a request that a refused key failed, which began just now unless the test says when.
-    endRequest: (provider: string, end: { startedSeq?: number; error?: string } = {}) =>
-      testHost.write(built.models.feature, async (tx) => {
+    endRequest: (
+      provider: string,
+      end: { startedSeq?: number; error?: PricedRequest['error'] } = {},
+    ) =>
+      testHost.write(built.feature, async (tx) => {
         const headSeq = await tx.readHeadSeq();
 
-        await built.models.noteRequestEnded(tx.wired, {
+        const notePriced = built.agentModel.onRequestPriced;
+
+        invariant(notePriced !== undefined);
+
+        await notePriced(tx.wired, {
+          feature: 'conversation',
+          purpose: 'turn',
+          threadID: 'thread-1',
+          turnID: 'turn-1',
+          requestID: 'request-1',
+          run: null,
+          startedAtMs: tx.nowMs,
           provider,
+          model: 'pear-1',
           startedSeq: end.startedSeq ?? headSeq,
           error: end.error ?? 'auth',
+          usage: null,
+          isFree: true,
         });
       }),
-    readHeadSeq: () => testHost.read(built.models.feature, (tx) => tx.readHeadSeq()),
+    readHeadSeq: () => testHost.read(built.feature, (tx) => tx.readHeadSeq()),
     check: () => built.models.check.check(),
     send: (model: ReadModel<TestProfile> | null, headers: Record<string, string> = {}) => {
       if (model?.kind !== 'ready') {
@@ -107,7 +135,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
     restart: async (next: Partial<ModelsOptions<TestProfile>>) => {
       built = createParts(next);
 
-      testHost = await testHost.restart([built.models.feature], [built.secretsService]);
+      testHost = await testHost.restart([built.feature], [built.secretsService]);
 
       await waitForQuiet();
     },

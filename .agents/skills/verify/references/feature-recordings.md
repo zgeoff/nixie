@@ -9,11 +9,13 @@ composer, and needs no key.
 
 ## Sub-features
 
-- the key: with no key, the composer offers no recording. "Save" beside the key field turns
-  listening on, and "Disconnect" erases the key.
-- model and prices: a price above 0 and up to 100 dollars is saved, and a question goes whatever it
-  costs. The [spending page](feature-spending.md) shows the cost under "Listening to recordings".
-  The cost of a question that wasn't billed, such as one with a wrong key, goes back.
+- the key: attach a recording even before you connect the listening service. Press "Save" beside the
+  key field to let the assistant ask about recordings. Press "Disconnect" to erase the key.
+- model and prices: enter prices above $0 and up to $100. nixie caps each
+  [price](../../../../modules/recordings/src/settings/build-recordings-settings.ts) to catch
+  misplaced decimals. The total for a question can exceed $100. See the cost under "Listening to
+  recordings" on the [spending page](feature-spending.md). nixie gives back the cost of a question
+  the service didn't bill.
 - a question: the assistant asks about a whole recording, or about the part between 2 times. A part
   outside the recording never reaches the service.
 - a forget: forget the recording. You can still read the earlier questions and answers.
@@ -38,14 +40,13 @@ bun verify browser type --role textbox --name Key --value pear-pear-pear-pear
 bun verify browser snapshot
 ```
 
-With a key saved, "Recording" shows beside "Photos" when the user presses "+" in the conversation.
-No browser command can pick a file there, so send one with `send-upload`. To make the file, write
-the bytes of `buildMP3Bytes(12)`, a sound of 12 seconds from
-[the files feature's test utils](../../../../modules/files/src/test-utils/index.ts), to
-`/tmp/greenhouse.mp3` with `bun -e`.
+Send a file with `send-upload` because the browser commands can't pick a file. Use `bun -e` to write
+`buildMP3Bytes(12)` from
+[the files feature's test utils](../../../../modules/files/src/test-utils/index.ts) to
+`/tmp/greenhouse.mp3`.
 
-A stand-in answers each question with the text you give it. Queue its answer and the assistant's
-question, then send the file with `send-upload`:
+Set the stand-in's reply with `answer-recording`. Script the assistant's question and reply, then
+send the file.
 
 ```wringer
 bun verify action answer-recording --text 'A tap drips twice.'
@@ -56,20 +57,22 @@ bun verify browser snapshot --until-text 'It is the tap.'
 bun verify listener received
 ```
 
-`listener received` lists each question that the stand-in heard, with its part and the bytes of the
-file. Read what the assistant got back with `model input`. To ask about a recording by ID, pass
-`fileID` in `--ask-recording`. Read the short ID of each file with
-`db query "select short_id from events_short_ids where subject_type = 'files.file'"`.
+Use `listener received` to check the question, time bounds, and audio byte count. Use `model input`
+to read the listener's reply in the model's last input. To ask about a recording by ID, find the
+file's short ID with
+`db query "select short_id from events_short_ids where subject_type = 'files.file'"` and pass it as
+`fileID` in `--ask-recording`.
 
 ## Gotchas
 
-- To check a wrong key, save one that ends in `wrong`. The stand-in refuses it, as the service
-  refuses a key that it doesn't know.
-- nixie keeps a key without trying it, so a wrong key shows only at the first question.
+- To check a wrong key, save one that ends in `wrong` and ask about a recording. nixie saves the key
+  without testing it. The stand-in refuses the request before it records the question.
 - To clear what the stand-in heard, run `up --restart`, because `action reset-data` keeps it.
 - Name a recording with the ending of its format, such as `.wav` or `.m4a`, because `send-upload`
-  picks the type from the file's name. nixie refuses an MP4 that holds a video.
-- To check an upload of a file too large for one request, send `buildMP3Bytes(1190)`, a sound of
-  almost 20 minutes.
-- After a reload, press "+", then "Turn on voice typing" again, because the browser forgets that it
-  allowed the microphone.
+  picks the type from the file's name. An MP4 with video is a file the assistant can't listen to.
+- To exercise the upload path on `local`, use `buildMP3Bytes(1190)`. Base64 takes the fixture past
+  [Gemini's 20 MB inline request limit](https://ai.google.dev/gemini-api/docs/audio#inline-audio).
+  The fixture holds MP3 frame headers and zeros. Check the question with `listener received` and see
+  the upload and cleanup in the
+  [adapter test](../../../../adapters/listener-gemini/src/create-gemini-listener.test.ts).
+- After a reload, open "+". If "Turn on voice typing" appears, press it again.

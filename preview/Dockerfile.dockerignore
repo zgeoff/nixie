@@ -24,3 +24,4 @@
 **/.env
 **/.env.*
 apps/nixie/src/test-utils/fixtures/imported
+apps/nixie/src/test-utils/fixtures/threads-upgrade

@@ -2,6 +2,7 @@ import type { InputOf } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { parseURL } from '../../system/utils/parse-url.ts';
 import { GroupField } from './group-field.tsx';
 import { PasskeyWait } from './passkey-wait.tsx';
 import { readFormText } from './read-form-text.ts';
@@ -71,7 +72,7 @@ function readPasswordEntry(form: HTMLFormElement | null): InputOf<'vault.add'> {
     label: readFormText(form, 'label'),
 
     // nixie refuses a text that is no address, and says how to write one
-    sites: [URL.parse(site)?.origin ?? site],
+    sites: [parseURL(site)?.origin ?? site],
     username: username === '' ? null : username,
     password: readFormText(form, 'password'),
     isAssistantOwned: made instanceof HTMLInputElement && made.checked,

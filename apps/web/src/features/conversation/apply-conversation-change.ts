@@ -88,7 +88,9 @@ export function applyConversationChange(
       if (pending !== undefined) {
         return {
           ...state,
-          replies: state.replies.with(index, { messageID: pending.messageID, text: pending.text }),
+          replies: state.replies.map((reply, position) =>
+            position === index ? { messageID: pending.messageID, text: pending.text } : reply,
+          ),
         };
       }
 
@@ -226,5 +228,7 @@ function endCall(calls: readonly TurnCall[], ended: ToolUseEnded): readonly Turn
 
   return index === -1
     ? [...calls, { name: ended.name, outcome: ended.outcome }]
-    : calls.with(index, { name: ended.name, outcome: ended.outcome });
+    : calls.map((call, position) =>
+        position === index ? { name: ended.name, outcome: ended.outcome } : call,
+      );
 }

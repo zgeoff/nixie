@@ -10,21 +10,27 @@ import invariant from 'tiny-invariant';
 import { PROVIDER_SUBJECT_TYPE } from '../constants.ts';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
+import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 import { writeProviderEvent } from './write-provider-event.ts';
 
 async function setupTest(provider: string) {
   const options = { providers: [buildTestProvider({ id: provider })] };
 
-  const createParts = () => ({
-    models: createModels(options),
-    service: secrets.create({ alsoKnown: new Set() }),
-  });
+  const createParts = () => {
+    const models = createModels(options);
+
+    return {
+      models,
+      feature: models.withInspection(EMPTY_MODEL_INSPECTION),
+      service: secrets.create({ alsoKnown: new Set() }),
+    };
+  };
 
   let built = createParts();
   const ids = createTestIDs();
 
   let host = await startTestHost({
-    features: [built.models.feature],
+    features: [built.feature],
     services: [built.service],
     ids,
   });
@@ -43,12 +49,12 @@ async function setupTest(provider: string) {
 
   return {
     host,
-    feature: built.models.feature,
+    feature: built.feature,
     ids,
     sent,
     act: (operation: string, input: object) => host.capability().actByName(operation, input),
     readProvider: () =>
-      host.read(built.models.feature, (tx) =>
+      host.read(built.feature, (tx) =>
         tx.db
           .selectFrom('models_providers')
           .select(['action_id', 'fingerprint', 'origin'])
@@ -59,7 +65,7 @@ async function setupTest(provider: string) {
     restart: async () => {
       built = createParts();
 
-      host = await host.restart([built.models.feature], [built.service]);
+      host = await host.restart([built.feature], [built.service]);
 
       return host;
     },

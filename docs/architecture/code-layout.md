@@ -147,7 +147,7 @@ tests included.
 | `tool-surface`  | `modules/tool-surface`                                                                   | kernel, threads, agent, lib                  |
 | `adapter`       | `adapters/`                                                                              | core, lib                                    |
 | `distribution`  | `apps/{nixie,small}`                                                                     | module, lib, adapter                         |
-| `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                  |
+| `web-entry`     | `apps/nixie/web/`                                                                        | client, lib                                  |
 | `verify`        | `verify`                                                                                 | core, lib, adapter, verify, stand-in-google  |
 | `deployment`    | `deploy/`                                                                                | deployment                                   |
 
@@ -162,9 +162,9 @@ edge. Each edge in the table lets a package import its own files. Each name unde
 zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
 package under `modules/`, `distribution` holds `apps/nixie` and `apps/small`, and each other zone
 holds the package or folder it is named for. The `threads` edge leaves out tests and test helpers,
-which `threads-tests` covers. The `distribution` edge leaves out a distribution's `web/` folder,
-which `web-entry` covers. The entry in that folder starts the web client with the distribution's
-pages.
+which `threads-tests` covers. The `distribution` edge excludes only `apps/nixie/web/`, which
+`web-entry` covers. The `distribution` edge applies to `apps/small/web/`. The entry in
+`apps/nixie/web/` starts the web client with nixie's pages.
 
 Each folder gives its packages one kind: a package under `libs/` is a lib, under `adapters/` an
 adapter, under `modules/` a feature, and under `apps/` a distribution. `verify/` is one package with

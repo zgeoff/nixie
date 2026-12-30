@@ -127,44 +127,59 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
   ): Promise<void> => {
     const controller = new AbortController();
 
-    const signal = AbortSignal.any([controller.signal, state.reading.signal]);
+    const reading = state.reading.signal;
+    const signal = controller.signal;
 
-    if (isLate) {
-      pendingReaders.get(reader)?.abort();
-      lateReaders.add(reader);
-    }
+    const stop = (): void => {
+      controller.abort(reading.reason);
+    };
 
-    pendingReaders.set(reader, controller);
-
-    let isCurrent = await reader.read(event, signal);
-
-    if (pendingReaders.get(reader) !== controller) {
+    if (reading.aborted) {
       return;
     }
 
-    if (!lateReaders.has(reader)) {
-      pendingReaders.delete(reader);
+    reading.addEventListener('abort', stop, { once: true });
 
-      return;
-    }
+    try {
+      if (isLate) {
+        pendingReaders.get(reader)?.abort();
+        lateReaders.add(reader);
+      }
 
-    for (let failures = 0; !isCurrent && !signal.aborted; failures += 1) {
-      await waitForDelay(pickRetryDelay(failures), options.startTimer, signal);
+      pendingReaders.set(reader, controller);
 
-      if (!signal.aborted && !options.page.isShown()) {
-        await waitForReturn(options.page, signal);
+      let isCurrent = await reader.read(event, signal);
+
+      if (pendingReaders.get(reader) !== controller) {
+        return;
+      }
+
+      if (!lateReaders.has(reader)) {
+        pendingReaders.delete(reader);
+
+        return;
+      }
+
+      for (let failures = 0; !isCurrent && !signal.aborted; failures += 1) {
+        await waitForDelay(pickRetryDelay(failures), options.startTimer, signal);
+
+        if (!signal.aborted && !options.page.isShown()) {
+          await waitForReturn(options.page, signal);
+        }
+
+        if (!signal.aborted) {
+          isCurrent = await reader.read(event, signal);
+        }
       }
 
       if (!signal.aborted) {
-        isCurrent = await reader.read(event, signal);
+        pendingReaders.delete(reader);
+        lateReaders.delete(reader);
+
+        notifyLate();
       }
-    }
-
-    if (!signal.aborted) {
-      pendingReaders.delete(reader);
-      lateReaders.delete(reader);
-
-      notifyLate();
+    } finally {
+      reading.removeEventListener('abort', stop);
     }
   };
 

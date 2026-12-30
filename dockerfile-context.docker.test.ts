@@ -62,6 +62,9 @@ test.each([
     'apps/nixie/src/main.ts',
     'apps/nixie/src/test-utils/fixtures/imported/example.db.gz',
     'apps/nixie/src/test-utils/fixtures/imported/files/example',
+    ...(scenario.image === 'preview'
+      ? ['apps/nixie/src/test-utils/fixtures/threads-upgrade/store.db.gz']
+      : []),
     'bun.lock',
     'modules/book/package.json',
     'modules/book/.env.local',

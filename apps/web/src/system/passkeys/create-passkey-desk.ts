@@ -25,7 +25,8 @@ export function createPasskeyDesk(): PasskeyDesk {
 
   const desk: {
     waiting: {
-      readonly end: PromiseWithResolvers<PasskeyAnswer>;
+      readonly end: Promise<PasskeyAnswer>;
+      readonly settle: ((answer: PasskeyAnswer) => void) | undefined;
       readonly typed: TypedPasskey;
     } | null;
   } = { waiting: null };
@@ -38,14 +39,22 @@ export function createPasskeyDesk(): PasskeyDesk {
 
   return {
     request: (typed = NOTHING_TYPED) => {
-      desk.waiting ??= { end: Promise.withResolvers<PasskeyAnswer>(), typed };
+      if (desk.waiting === null) {
+        let settle: ((answer: PasskeyAnswer) => void) | undefined;
+
+        const end = new Promise<PasskeyAnswer>((resolve) => {
+          settle = resolve;
+        });
+
+        desk.waiting = { typed, end, settle };
+      }
 
       tellListeners();
 
-      return desk.waiting.end.promise;
+      return desk.waiting.end;
     },
     settle: (answer) => {
-      desk.waiting?.end.resolve(answer);
+      desk.waiting?.settle?.(answer);
       desk.waiting = null;
 
       tellListeners();

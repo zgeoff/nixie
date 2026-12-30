@@ -14,6 +14,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createModels } from '../create-models.ts';
 import { buildCodeProvider } from '../test-utils/build-code-provider.ts';
+import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 
 async function setupTest(policy: Policy = allowAll) {
   const lines: string[] = [];
@@ -51,14 +52,15 @@ async function setupTest(policy: Policy = allowAll) {
 
   const createParts = () => {
     const secretsService = secrets.create({ alsoKnown: new Set() });
+    const models = createModels({ providers });
 
-    return { secretsService, models: createModels({ providers }) };
+    return { secretsService, models, feature: models.withInspection(EMPTY_MODEL_INSPECTION) };
   };
 
   let built = createParts();
 
   let testHost = await startTestHost({
-    features: [built.models.feature],
+    features: [built.feature],
     services: [built.secretsService],
     policy,
     network: {
@@ -117,7 +119,7 @@ async function setupTest(policy: Policy = allowAll) {
     restart: async () => {
       built = createParts();
 
-      testHost = await testHost.restart([built.models.feature], [built.secretsService]);
+      testHost = await testHost.restart([built.feature], [built.secretsService]);
 
       await waitForQuiet();
     },
@@ -176,7 +178,7 @@ async function setupTest(policy: Policy = allowAll) {
     canHoldSecret: (event: Parameters<typeof built.secretsService.canHoldSecret>[0]) =>
       built.secretsService.canHoldSecret(event),
     readActionID: () =>
-      testHost.read(built.models.feature, async (tx) => {
+      testHost.read(built.feature, async (tx) => {
         const row = await tx.db
           .selectFrom('models_sign_ins')
           .select('action_id')

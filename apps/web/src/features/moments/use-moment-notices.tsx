@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import type { TimelineNotes } from '../../system/modules/types.ts';
+import { reverseValues } from '../../system/utils/reverse-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MomentNotice } from './moment-notice.tsx';
 import { readListedMoments } from './read-listed-moments.ts';
@@ -26,10 +27,9 @@ export function useMomentNotices(threadID: string): TimelineNotes {
     render: (notes) => {
       const keys = new Set(notes.map((note) => note.key));
 
-      return moments
-        .filter((moment) => keys.has(moment.momentID))
-        .toReversed()
-        .map((moment) => <MomentNotice key={moment.momentID} moment={moment} />);
+      return reverseValues(moments.filter((moment) => keys.has(moment.momentID))).map((moment) => (
+        <MomentNotice key={moment.momentID} moment={moment} />
+      ));
     },
   };
 }

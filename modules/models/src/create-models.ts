@@ -153,7 +153,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     'models.context': kit.operation(buildReadWarning(deps)),
     'models.keep-copies': kit.operation(buildKeepCopies(copies)),
     'models.read-copies': kit.operation(buildReadCopies()),
-    'models.read-copy': kit.operation(buildReadCopy(copyPorts, copyFiles, copies?.ownerActorID)),
   };
 
   const definition = {
@@ -170,8 +169,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       ...(copies === null ? [] : [buildCopiesWorker(kit, copies)]),
     ],
   };
-
-  const feature = kit.feature({ ...definition, operations });
 
   const readModel = kit.readPort(
     (tx, asked: AskedFor & { readonly inTurn?: ModelChoice | undefined }) =>
@@ -221,7 +218,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const readInModels = kit.readPort((tx) => Promise.resolve(tx));
 
   return {
-    feature,
     withInspection: (inspection: ModelInspection) => {
       const reply = buildInspectReply(inspection, copyPorts);
       const request = buildInspectRequest(inspection, copyPorts);
@@ -262,7 +258,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       ),
     listAgentModels,
     findPrice,
-    noteRequestEnded,
     check,
     copies: copyPorts,
   };

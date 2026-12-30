@@ -358,7 +358,7 @@ function hasRefusedKey(turn: readonly LoopRecord[]): boolean {
 }
 
 function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRuntime {
-  const pictureLimit = pickPictureLimit(model?.pictures, runtime.threadPictureLimit);
+  const pictureLimit = pickPictureLimit(model?.pictures);
 
   return model === null
     ? { ...runtime, model: null, pictureLimit }

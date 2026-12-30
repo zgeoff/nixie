@@ -41,13 +41,15 @@ export function VoiceTypingControl(): ReactNode {
         </summary>
         <ol className={steps}>
           <li>
-            In Chrome, tap the icon to the left of the address bar, then Permissions. In the
-            installed app, long-press the nixie icon and tap Site settings.
+            Allow the microphone for this site in your browser or web app settings. On iPhone or
+            iPad, open the site in Safari, then open Website Settings from the page menu and set
+            Microphone to Allow. On Android, open Chrome’s Settings, then Site settings, then
+            Microphone. Select this site under Blocked and tap Allow.
           </li>
-          <li>Set Microphone to Allow.</li>
           <li>
-            If Chrome itself has no microphone access, allow it in Android Settings, under Apps,
-            Chrome, Permissions.
+            If access is still blocked, allow the microphone for your browser or app in your device
+            settings. On Android, open the device’s Settings and tap Apps. Select your browser or
+            installed app, tap Permissions, then Microphone, and allow access.
           </li>
         </ol>
         <button onClick={microphone.request} type="button">

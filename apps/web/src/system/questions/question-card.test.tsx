@@ -1,6 +1,6 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent } from '@testing-library/react';
+import { fireEvent, waitFor as waitForBrowser } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import type { ReactNode } from 'react';
@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant';
 import { CatchUpContext } from '../live/catch-up-context.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { render } from '../test-utils/render.tsx';
 import type { CardOutcome } from './pick-question-cards.ts';
@@ -18,10 +19,14 @@ test.each([
   ['google', 'google.connect'],
   ['mcp', 'mcp.sign-in'],
 ] as const)(
-  'it opens a %s sign-in from the approval without caching its address',
+  'it opens a %s sign-in on browsers without newer URL and promise APIs and keeps the address out of the cache',
   async (name, operation) => {
     const ctx = setupTest();
     const address = 'https://accounts.example/sign-in?state=pear';
+
+    hideBrowserMethod(URL, 'canParse');
+    hideBrowserMethod(Promise, 'withResolvers');
+
     const leave = spyOn(globalThis.location, 'assign').mockImplementation(() => {});
 
     onTestFinished(() => {
@@ -53,7 +58,7 @@ test.each([
 
     await ctx.user.click(approve);
 
-    await waitFor(() => {
+    await waitForBrowser(() => {
       expect(cache.getAll()[0]?.state.status).toBe('success');
     });
 
