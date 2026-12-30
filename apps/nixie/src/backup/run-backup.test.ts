@@ -1,34 +1,28 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, linkSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { existsSync, linkSync } from 'node:fs';
 import { join } from 'node:path';
 import { hostContract } from '@heynixie/contract/host';
+import { listKeptInFolder } from '@heynixie/files';
 import { requestBackup } from '@heynixie/local-server';
 import { checkDataFile, openSqliteStore, writeBackup } from '@heynixie/store-sqlite';
 import { openLockHolder } from '@heynixie/store-sqlite/test-utils';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
-import invariant from 'tiny-invariant';
+import { registerTestCleanup } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { systemIDs } from '../start/system-ids.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { runBackup } from './run-backup.ts';
 
 async function setupTest() {
-  const folder = mkdtempSync(join(tmpdir(), 'nixie-backup-'));
-
-  onTestFinished(() => {
-    rmSync(folder, { recursive: true, force: true });
-  });
-
-  const dataPath = join(folder, 'nixie.db');
-  const socketPath = `${dataPath}.host.sock`;
-  const lines: string[] = [];
+  const folder = createTempDir('nixie-backup').path;
 
   // A stopped store at the data path, which a backup that fell back would copy.
-  const opened = await openSqliteStore(dataPath, { log: () => {} });
+  const store = await writeInstalledStore(folder);
 
-  invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
-
-  await opened.store.close();
+  const dataPath = store.dataPath;
+  const socketPath = `${dataPath}.host.sock`;
+  const lines: string[] = [];
 
   return {
     folder,
@@ -52,6 +46,7 @@ async function setupTest() {
         checkFile: checkDataFile,
         openStore: (path) => openSqliteStore(path, { log: () => {}, busyTimeoutMs: 20 }),
         writeBackup,
+        listKeptFiles: listKeptInFolder,
       }),
     readHasFile: (name: string) => existsSync(join(folder, name)),
   };
@@ -78,7 +73,7 @@ test('it refuses to back up a stopped store with a second hard link, and says to
 test('it refuses as store-locked while another program locks the store, and says what may hold it', async () => {
   const ctx = await setupTest();
 
-  onTestFinished(openLockHolder(ctx.dataPath, 'whole-store').close);
+  registerTestCleanup(openLockHolder(ctx.dataPath, 'whole-store').close);
 
   const code = await ctx.backup('saved', 50);
 
@@ -94,6 +89,19 @@ test('it refuses as store-locked while another program locks the store, and says
     ],
     hasBackup: false,
     hasPartial: false,
+  });
+});
+
+test('it backs up while another program locks only the writes', async () => {
+  const ctx = await setupTest();
+
+  registerTestCleanup(openLockHolder(ctx.dataPath, 'writes').close);
+
+  const code = await ctx.backup('saved', 50);
+
+  expect({ code, hasBackup: ctx.readHasFile('saved') }).toStrictEqual({
+    code: 0,
+    hasBackup: true,
   });
 });
 
@@ -122,7 +130,7 @@ test('it refuses a backup that a running nixie took on and did not finish within
 
   const host = Bun.serve({ unix: ctx.socketPath, fetch: answerRequest });
 
-  onTestFinished(async () => {
+  registerTestCleanup(async () => {
     await host.stop(true);
   });
 

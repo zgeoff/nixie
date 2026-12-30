@@ -95,6 +95,24 @@ test('it refuses an incomplete snapshot when the live file is forgotten after co
   });
 });
 
+test('it leaves no copy of the keys when another program takes the folder name meanwhile', async () => {
+  const ctx = await setupTest();
+
+  ctx.inventory.listKeptFiles = () => {
+    mkdirSync(join(ctx.folder, 'saved', 'seeds'), { recursive: true });
+
+    return Promise.resolve([]);
+  };
+
+  const [ended] = await Promise.allSettled([ctx.write(null, join(ctx.folder, 'root.key'))]);
+
+  expect({
+    status: ended.status,
+    isPartial: existsSync(join(ctx.folder, 'saved.partial')),
+    saved: readdirSync(join(ctx.folder, 'saved')),
+  }).toStrictEqual({ status: 'rejected', isPartial: false, saved: ['seeds'] });
+});
+
 test('it refuses a backup with files once the root key file is gone from under a running host', async () => {
   const ctx = await setupTest();
 
