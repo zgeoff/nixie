@@ -5,17 +5,16 @@ import { schemas } from './schemas.ts';
 
 export interface LastUserPost {
   readonly seq: number;
-
-  // null for a post from before nixie kept its action
   readonly actionID: string | null;
 }
 
-// The newest message the user wrote in any thread, or null for none.
+// A schedule posts its message as the user's too, with no action, so it doesn't count.
 export async function readLastUserPost(tx: ReadTx<ChatScope>): Promise<LastUserPost | null> {
   const row = await tx.db
     .selectFrom('conversation_messages')
     .select(['seq', 'metadata'])
     .where(sql`json_extract(metadata, '$.author.kind')`, '=', 'user')
+    .where(sql`json_extract(metadata, '$.sourceActionID')`, 'is not', null)
     .orderBy('seq', 'desc')
     .limit(1)
     .executeTakeFirst();

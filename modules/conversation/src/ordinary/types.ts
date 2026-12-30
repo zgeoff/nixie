@@ -13,6 +13,11 @@ export type OrdinaryReceipt = z.infer<typeof schemas.receiptSchema>;
 
 export type RecordPlaceQuery = Parameters<OrdinaryRecordLookup['readPlaces']>[1];
 
+export interface HeldLegacyStart {
+  readonly waitID: string;
+  readonly reason: string;
+}
+
 export interface Participant {
   readonly membershipID: string;
   readonly threadID: string;

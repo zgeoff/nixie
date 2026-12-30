@@ -24,9 +24,8 @@ import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
 import { ORDINARY_SHARES_MIGRATION } from '../ordinary/ordinary-shares-migration.ts';
 import { readHeldLegacyStarts } from '../ordinary/read-held-legacy-starts.ts';
-import type { HeldLegacyStart } from '../ordinary/read-held-legacy-starts.ts';
 import { readLastUserPost } from '../ordinary/read-last-user-post.ts';
-import type { OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
+import type { HeldLegacyStart, OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
 import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
 import { buildSchedulePorts } from '../schedule/build-schedule-ports.ts';
 import {

@@ -1,10 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
-
-export interface HeldLegacyStart {
-  readonly waitID: string;
-  readonly reason: string;
-}
+import type { HeldLegacyStart } from './types.ts';
 
 export function readHeldLegacyStarts(tx: ReadTx<ChatScope>): Promise<readonly HeldLegacyStart[]> {
   return tx.db

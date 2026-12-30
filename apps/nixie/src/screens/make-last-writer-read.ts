@@ -12,12 +12,13 @@ interface LastWriterPorts {
 }
 
 // Makes the read of the session that sent your newest message in any thread, which is null when you
-// wrote none or no browser sent it. What you say on a call stands in the inbox alone.
+// wrote none or no browser sent it. A message that `conversation.post` sent stands in the main
+// conversation's first inbox alone.
 export function makeLastWriterRead(
   ports: LastWriterPorts,
 ): (wired: WiredRead) => Promise<string | null> {
   return async (wired) => {
-    const [post, [said]] = await Promise.all([
+    const [post, [delivered]] = await Promise.all([
       ports.readLastUserPost(wired),
       ports.readRecord(wired, CONVERSATION_THREAD_ID, {
         isNewest: true,
@@ -26,8 +27,10 @@ export function makeLastWriterRead(
       }),
     ]);
 
-    const saidActionID = said?.from.kind === 'user' ? said.from.actionID : null;
-    const actionID = post === null || (said?.seq ?? 0) > post.seq ? saidActionID : post.actionID;
+    const deliveredActionID = delivered?.from.kind === 'user' ? delivered.from.actionID : null;
+
+    const actionID =
+      post === null || (delivered?.seq ?? 0) > post.seq ? deliveredActionID : post.actionID;
 
     if (actionID === null) {
       return null;
