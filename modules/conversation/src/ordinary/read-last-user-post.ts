@@ -8,13 +8,13 @@ export interface LastUserPost {
   readonly actionID: string | null;
 }
 
-// A schedule posts its message as the user's too, with no action, so it doesn't count.
+// A schedule posts its message as the user's too, so it doesn't count.
 export async function readLastUserPost(tx: ReadTx<ChatScope>): Promise<LastUserPost | null> {
   const row = await tx.db
     .selectFrom('conversation_messages')
     .select(['seq', 'metadata'])
     .where(sql`json_extract(metadata, '$.author.kind')`, '=', 'user')
-    .where(sql`json_extract(metadata, '$.sourceActionID')`, 'is not', null)
+    .where(sql`json_extract(metadata, '$.scheduleID')`, 'is', null)
     .orderBy('seq', 'desc')
     .limit(1)
     .executeTakeFirst();

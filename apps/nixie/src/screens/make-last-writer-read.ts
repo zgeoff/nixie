@@ -12,8 +12,8 @@ interface LastWriterPorts {
 }
 
 // Makes the read of the session that sent your newest message in any thread, which is null when you
-// wrote none or no browser sent it. A message that `conversation.post` sent stands in the main
-// conversation's first inbox alone.
+// wrote none or no browser sent it. A message can stand in the main conversation's first
+// inbox alone.
 export function makeLastWriterRead(
   ports: LastWriterPorts,
 ): (wired: WiredRead) => Promise<string | null> {
