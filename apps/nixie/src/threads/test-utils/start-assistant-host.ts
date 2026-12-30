@@ -179,14 +179,14 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         readZone,
         files: {
           subjectType: filing.readThreadFile.subjectType,
-          readInfo: (threadID, fileID, wired) => {
+          readInfo: (fileID, wired) => {
             if (fileReads.isBroken) {
               fileReads.failed += 1;
 
               return Promise.reject(new Error('the files table was busy'));
             }
 
-            return filing.readThreadFile.readInfo(threadID, fileID, wired);
+            return filing.readThreadFile.readInfo(fileID, wired);
           },
         },
       }),
@@ -346,8 +346,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
 
     rebuildOnRestart: () => seedStaleProjections(testHost.store),
-    readThreadFile: (threadID: string, fileID: string) =>
-      parts.filing.readThreadFile.readInfo(threadID, fileID),
 
     // What the log keeps of each message of every thread, a forgotten one as erased.
     readThreadEvents: () =>

@@ -153,7 +153,7 @@ test('it keeps a saved file readable and in the list a backup checks after repla
   const folder = await listKeptInFolder(host.host.store);
 
   expect({
-    read: await host.service.readThreadFile.readBytes('home', file),
+    read: await host.service.readThreadFile.readBytes(file),
     folder: folder.map((kept) => kept.name),
   }).toStrictEqual({
     read: {
@@ -226,7 +226,7 @@ test('it keeps the upload once the message that brought it is forgotten', async 
   await host.forgetMessage(sent.message);
   await host.host.runWorker('files.clean-up');
 
-  const read = await host.service.readThreadFile.readPicture('home', sent.file, {
+  const read = await host.service.readThreadFile.readPicture(sent.file, {
     longEdge: 1568,
     maxBytes: 5_000_000,
   });
@@ -290,7 +290,7 @@ test('it keeps a picture whole when its bytes hold a card code by chance', async
   const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
   const file = await host.writeFile('home', { mediaType: 'image/png', bytes: picture });
 
-  const read = await host.service.readThreadFile.readPicture('home', file, {
+  const read = await host.service.readThreadFile.readPicture(file, {
     longEdge: 1568,
     maxBytes: 5_000_000,
   });
@@ -353,7 +353,7 @@ test('#readPicture gives a cut-off JPEG that code wrote as a whole picture', asy
     bytes: jpeg.subarray(0, jpeg.length / 2),
   });
 
-  const read = await host.service.readThreadFile.readPicture('home', file, {
+  const read = await host.service.readThreadFile.readPicture(file, {
     longEdge: 1568,
     maxBytes: 5_000_000,
   });
@@ -381,7 +381,7 @@ test('#readPicture gives a PNG with no pixels as unreadable', async () => {
     bytes: buildPNGHeader({ width: 100, height: 100 }),
   });
 
-  const read = await host.service.readThreadFile.readPicture('home', file, {
+  const read = await host.service.readThreadFile.readPicture(file, {
     longEdge: 1568,
     maxBytes: 5_000_000,
   });
@@ -403,7 +403,7 @@ test('#readPicture removes metadata even when the upload already fits', async ()
 
   const sent = await host.sendUpload('home', 'fence.png', original);
 
-  const whole = await host.service.readThreadFile.readPicture('home', sent.file, {
+  const whole = await host.service.readThreadFile.readPicture(sent.file, {
     longEdge: 1568,
     maxBytes: 5_000_000,
   });
@@ -430,7 +430,7 @@ test('#readPicture gives the part of the picture that the fit names, enlarged', 
 
   const file = sent.file;
 
-  const read = await host.service.readThreadFile.readPicture('home', file, {
+  const read = await host.service.readThreadFile.readPicture(file, {
     longEdge: 800,
     maxBytes: 5_000_000,
     region: { left: 0.5, top: 0, width: 0.25, height: 0.25 },
@@ -447,7 +447,7 @@ test('#readPicture says when a picture is past the size asked for', async () => 
     bytes: buildNoisePNG({ width: 200, height: 200 }),
   });
 
-  const read = await host.service.readThreadFile.readPicture('home', file, {
+  const read = await host.service.readThreadFile.readPicture(file, {
     longEdge: 1568,
     maxBytes: 20_000,
   });
@@ -462,7 +462,7 @@ test('#readPicture gives a damaged record as damaged', async () => {
 
   await host.seedDamagedFile(file);
 
-  const read = await host.service.readThreadFile.readPicture('home', file, {
+  const read = await host.service.readThreadFile.readPicture(file, {
     longEdge: 1568,
     maxBytes: 5_000_000,
   });
@@ -488,7 +488,7 @@ test('#readPicture gives no picture of a file that is forgotten while the pictur
     return Promise.resolve();
   };
 
-  const read = await host.service.readThreadFile.readPicture('home', file, {
+  const read = await host.service.readThreadFile.readPicture(file, {
     longEdge: 1568,
     maxBytes: 5_000_000,
   });

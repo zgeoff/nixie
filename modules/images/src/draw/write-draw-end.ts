@@ -62,7 +62,6 @@ export async function writeDrawEnd(
 
   await deps.parts.files.save(tx.wired, sent, {
     madeWith: image,
-    isShared: true,
     isListed: false,
   });
 

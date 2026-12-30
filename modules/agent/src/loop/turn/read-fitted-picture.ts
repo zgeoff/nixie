@@ -10,7 +10,7 @@ export async function readFittedPicture(
   ref: FileRef,
 ): Promise<ThreadPicture> {
   try {
-    return await files.readPicture(run.thread.threadID, ref.fileID, {
+    return await files.readPicture(ref.fileID, {
       ...PICTURE_FIT,
       ...(ref.region === undefined ? {} : { region: ref.region }),
     });

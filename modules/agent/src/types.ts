@@ -479,19 +479,14 @@ export interface ThreadFiles {
   // The type of a file's subject, by which its short ID is found.
   readonly subjectType: string;
 
-  // null for a file that the thread may not open. With wired, it reads inside that transaction.
+  // null for a file that is unknown or forgotten. With wired, it reads inside that transaction.
   readonly readInfo: (
-    threadID: string,
     fileID: string,
     wired?: WiredRead,
   ) => Promise<ThreadFileInfo | DamagedFile | null>;
 
   // A copy that fits, made for each request and stored nowhere.
-  readonly readPicture: (
-    threadID: string,
-    fileID: string,
-    fit: PictureFit,
-  ) => Promise<ThreadPicture>;
+  readonly readPicture: (fileID: string, fit: PictureFit) => Promise<ThreadPicture>;
 }
 
 export interface ModelRequest {

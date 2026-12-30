@@ -14,15 +14,15 @@ export interface FakeFile {
   readonly isUnnamed?: true;
 }
 
-// The files that a thread may open, in memory. Remove one from the map to forget it.
+// Files in memory. Remove one from the map to forget it.
 export function buildFakeFiles(files: ReadonlyMap<string, FakeFile>): ThreadFiles {
   return {
     subjectType: 'files.file',
-    readInfo: (_threadID, fileID) =>
+    readInfo: (fileID) =>
       files.get(fileID)?.isUnnamed === true
         ? Promise.reject(new Error('the record would not open'))
         : readUnlocked(files, fileID, toInfo),
-    readPicture: (_threadID, fileID) => readUnlocked(files, fileID, toPicture),
+    readPicture: (fileID) => readUnlocked(files, fileID, toPicture),
   };
 }
 

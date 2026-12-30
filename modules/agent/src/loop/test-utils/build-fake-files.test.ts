@@ -7,11 +7,11 @@ test('it reads a picture until the test takes it out of the map', async () => {
 
   const files = buildFakeFiles(held);
 
-  const before = await files.readPicture('bed', 'f-1', { longEdge: 1568, maxBytes: 10 });
+  const before = await files.readPicture('f-1', { longEdge: 1568, maxBytes: 10 });
 
   held.delete('f-1');
 
-  const after = await files.readInfo('bed', 'f-1');
+  const after = await files.readInfo('f-1');
 
   expect({ before, after }).toStrictEqual({
     before: { kind: 'picture', mediaType: 'image/png', bytes },

@@ -57,7 +57,7 @@ export async function startModelWords(listing: Listing) {
     zone: 'Australia/Sydney',
     files: {
       subjectType: 'files.file',
-      readInfo: (_threadID, fileID) => Promise.resolve(FILES[fileID] ?? null),
+      readInfo: (fileID) => Promise.resolve(FILES[fileID] ?? null),
     },
     nowMs: Date.parse('2027-06-01T09:00Z'),
   });

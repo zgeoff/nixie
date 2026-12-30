@@ -3,12 +3,7 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear, seedStaleProjections } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import type { PictureRegion } from '@heynixie/files';
-import {
-  PNG,
-  createOutsideStorage,
-  createShed,
-  encodeTestPicture,
-} from '@heynixie/files/test-utils';
+import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
 import type { ActionID, Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
@@ -259,26 +254,12 @@ async function setupTest(image: string | null = 'code-test') {
 
     // Reads part of a picture as a request of the conversation does.
     readPicture: (file: string, region: PictureRegion) =>
-      first.service.readThreadFile.readPicture('conversation', file, {
+      first.service.readThreadFile.readPicture(file, {
         longEdge: 80,
         maxBytes: 1_000_000,
         region,
       }),
 
-    // Saves a picture that every thread may open, as a library of pictures does.
-    writeSharedPicture: async () => {
-      const staged = await first.shed.files.stage({
-        name: 'cove.png',
-        mediaType: 'image/png',
-        bytes: PNG,
-      });
-
-      const saved = await testHost.host.writePorts((wired) =>
-        first.shed.files.save(wired, staged, { isShared: true }),
-      );
-
-      return saved.id;
-    },
     damageFile: (fileID: string) => {
       const sealed = outside.held.get(fileID);
 
@@ -662,14 +643,6 @@ test('it sends a photo that you attached to another task', async () => {
   const sent = await ctx.task('seeds').act('code.send-file', { fileID: photo });
 
   expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: photo } });
-});
-
-test('it sends a shared picture from any thread', async () => {
-  const ctx = await setupTest();
-  const picture = await ctx.writeSharedPicture();
-  const sent = await ctx.task('seeds').act('code.send-file', { fileID: picture });
-
-  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: picture } });
 });
 
 test('it leaves the kept streams of a run out of the list of files', async () => {

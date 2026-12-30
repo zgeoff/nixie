@@ -245,13 +245,13 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
 
       return nixie.host.readPorts((wired) => isCodeFile(wired, subject.id));
     },
-    readThreadFile: async (shortID: string, threadID: string) => {
+    readThreadFile: async (shortID: string) => {
       const subject = await nixie.host.shortIDs.resolve(shortID);
 
       invariant(subject !== null, `no imported file ${shortID}`);
       invariant(files.reader, 'the distribution has no thread file reader');
 
-      return files.reader.readInfo(threadID, subject.id);
+      return files.reader.readInfo(subject.id);
     },
 
     listFile,

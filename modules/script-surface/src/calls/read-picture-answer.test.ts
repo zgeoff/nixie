@@ -17,8 +17,8 @@ async function setupTest() {
     readZone: () => Promise.resolve('UTC'),
     files: {
       subjectType: 'files.file',
-      readInfo: (threadID, fileID) => {
-        const mediaType = threadID === 'home' ? types.get(fileID) : undefined;
+      readInfo: (fileID) => {
+        const mediaType = types.get(fileID);
         const info = mediaType === undefined ? null : { name: fileID, mediaType, bytes: 5 };
 
         return Promise.resolve(info);
@@ -63,7 +63,7 @@ test('it shows a picture that the conversation may open', async () => {
 
 test.each([
   ['a file that is no picture', 'fle_sheet', {}, 'only a picture can be shown'],
-  ['a file of another conversation', 'fle_chart', { threadID: 'shed' }, 'no such file'],
+  ['a file that is gone', 'fle_map', {}, 'no such file'],
   ['a fifth picture', 'fle_chart', { count: 4 }, 'at most 4 pictures'],
 ])('it refuses %s', async (_what, file, asked, reason) => {
   const ctx = await setupTest();
