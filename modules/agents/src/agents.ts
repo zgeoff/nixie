@@ -1,5 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { Policy } from '@heynixie/kernel';
+import type { Policy, SubjectRef } from '@heynixie/kernel';
 import { AGENT_SUBJECT_TYPE } from './constants.ts';
 import { pickAccountLimits } from './grant/pick-account-limits.ts';
 import { buildChooseDefault } from './operations/build-choose-default.ts';
@@ -44,11 +44,13 @@ export function agents(options: AgentsOptions) {
     migrations: [...versions.migrations, IDENTITY_MIGRATION, LIFETIME_MIGRATION, DEFAULT_MIGRATION],
   });
 
+  const readShortID = kit.policyPort((tx, subject: SubjectRef) => tx.readShortID(subject));
+
   const feature = kit.feature({
     about: 'list the agents, and ask for a new one.',
     operations: {
       'agents.choose-default': kit.operation(buildChooseDefault(parts)),
-      'agents.list': kit.operation(buildList(parts)),
+      'agents.list': kit.operation(buildList(parts, readShortID)),
       'agents.create': kit.operation(buildCreate(parts)),
       'agents.clone': kit.operation(buildClone(parts)),
       'agents.edit': kit.operation(buildEdit(parts)),
@@ -65,6 +67,7 @@ export function agents(options: AgentsOptions) {
   const directory: AgentDirectory = {
     findActor: held.findActor,
     listActors: held.listActors,
+    listAgents: held.listAgents,
   };
 
   return {

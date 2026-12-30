@@ -147,6 +147,9 @@ const listedAgentSchema = z.strictObject({
   name: listedNameSchema,
   state: stateSchema,
   isOriginal: z.boolean(),
+
+  // The ID that a rule names the agent by, given to you alone, because a model reads agentID as it.
+  shortID: z.string().optional(),
   model: z.string().nullable().optional(),
   memory: z.boolean().optional(),
   tools: z.array(z.string()).optional(),

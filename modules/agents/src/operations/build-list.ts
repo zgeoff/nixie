@@ -1,6 +1,7 @@
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import type { z } from 'zod';
+import { AGENT_SUBJECT_TYPE } from '../constants.ts';
 import { isMemoryTool } from '../grant/is-memory-tool.ts';
 import { pickAccountName } from '../grant/pick-account-name.ts';
 import { listInputSchema, listOutputSchema } from '../schema/constants.ts';
@@ -14,6 +15,7 @@ import type { AgentsParts } from './types.ts';
 
 export function buildList(
   parts: AgentsParts,
+  readShortID: WiredReadPort<[subject: SubjectRef], string | null>,
 ): Operation<AgentsScope, z.infer<typeof listInputSchema>, ListOutput> {
   return {
     toolName: 'agents_list',
@@ -49,8 +51,13 @@ export function buildList(
             ? await readRetiringQuestions(tx, parts, agent.row.agent_id, agent.row.lifetime_id)
             : undefined;
 
+        const shortID = isOwner
+          ? await readShortID(tx.wired, { type: AGENT_SUBJECT_TYPE, id: agent.row.agent_id })
+          : null;
+
         listed.push({
           agentID: agent.row.agent_id,
+          ...(shortID === null ? {} : { shortID }),
           name: body?.name ?? null,
           state,
           isOriginal: agent.row.is_original === 1,

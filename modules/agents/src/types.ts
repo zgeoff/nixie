@@ -170,9 +170,18 @@ export type AgentDirectoryEntry =
 
 // The actors of the agents that the feature registered, filled from committed events and rebuilt by
 // replay at start, including the profile of the installed assistant.
+// One registered agent. name is a fixed label once the words that hold it are erased.
+export interface DirectoryAgent {
+  readonly agentID: string;
+  readonly actorID: string;
+  readonly name: string;
+  readonly state: 'active' | 'retired';
+}
+
 export interface AgentDirectory {
   readonly findActor: (actorID: string) => AgentDirectoryEntry;
   readonly listActors: () => readonly RegisteredActor[];
+  readonly listAgents: () => readonly DirectoryAgent[];
 }
 
 export interface HeldDirectory extends AgentDirectory {
