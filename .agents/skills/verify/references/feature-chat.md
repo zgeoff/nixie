@@ -16,23 +16,27 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   result. A text over 600 characters opens cut, with a button such as "Show all 4,812 characters".
   The line stays after a reload.
 - memories: when a turn was shown memories, its line counts them. Open the line to see the list.
-- cut-in: when you send a message while the assistant writes, that answer ends. It stays on the open
-  page marked as unfinished. "Your message cut in." stands there, and the next turn answers. While a
-  tool runs, the message waits for the tool to finish.
+- cut-in: when you send a message while the assistant writes, that answer ends, and its words leave
+  the page. "This turn was interrupted." stands there, and the next turn answers. While a tool runs,
+  the message waits for the tool to finish.
 - interrupt: while a turn runs, the button "Interrupt" stands above "Send". A page that you open
   partway through the turn shows it too. Press it, and the page shows "This turn was interrupted."
-  Your next message starts a turn.
+  Your next message starts a turn. In a thread with several agents, each agent that works has a
+  button of its own, such as "Interrupt Wren".
 - options: open "Options" at the top of a thread for its agents and their models, "Start fresh",
   "Show what the model was sent", "Show transcript records", "Pause", "Stop" and "Queued sends and
   timers". Press "Options" again to close it.
-- pause: open "Options" and press "Pause", and your messages wait until you press "Resume". When all
-  of nixie is paused, you can also press "Resume" here to let the conversation through. After a
-  restore, press "Resume nixie" on the banner.
-- stop: the button "Stop" stands beside "Pause". Press it, and read what the stop cancels and what
-  runs on. Then press "Stop the conversation", or "Keep it running" to change nothing. A stopped
-  conversation offers only "Restart", also after a reload, and your messages wait until you press
-  it. The stop ends the conversation's timers and cancels its queued sends. A send that has started
-  goes on, and a trigger that waits for something other than a time, such as a mail, stays.
+- pause: open "Options" and press "Pause", and your messages wait until you press "Resume". The
+  pause holds every agent in the conversation. When all of nixie is paused, you can also press
+  "Resume" here to let the conversation through. After a restore, press "Resume nixie" on the
+  banner.
+- stop: the button "Stop" stands beside "Pause". Press it, then press "Stop the conversation", or
+  "Keep it running" to change nothing. The stop interrupts the running turn of every agent and
+  pauses the conversation. Its timers and queued sends stay. A stopped conversation offers only
+  "Restart", also after a reload, and your messages wait until you press it.
+- cancel: open "Queued sends and timers" in "Options", and press "Cancel queued send" or "Cancel
+  timer". The list leaves out a send that has started, and a trigger that waits for something other
+  than a time, such as a mail.
 - sent-file: a file that the assistant sends shows under the reply it came with. Send one as the
   [files map](feature-files.md) says.
 - plain-words: a message that the model didn't write, such as the news of a mail, shows as it came.
@@ -95,16 +99,19 @@ bun verify conversation turn
 
 To see a tool call, have the agent open another thread from the current one. With `--say-first`, the
 scripted model writes before the call. Queue the reply for the new thread's opening message too,
-then send a message in the current thread. Read the call's result for the new thread's ID.
+then send a message in the current thread. Give both replies the same text, because both threads ask
+at about the same time and either one can take either reply. Read the call's result for the new
+thread's ID.
 
 ```wringer
-bun verify action script-reply --say-first 'I will open a thread.' --tool-calls '{"calls":[{"name":"threads_create","input":{"message":"Find the trail markers."}}]}' --text 'The thread is open.'
-bun verify action script-reply --text 'I found a marker by the gate.'
+bun verify action script-reply --say-first 'I will open a thread.' --tool-calls '{"calls":[{"name":"threads_create","input":{"message":"Find the trail markers."}}]}' --text 'I am on it.'
+bun verify action script-reply --text 'I am on it.'
 bun verify action post-message --text 'Open a thread for the trail markers.'
 ```
 
 To write from the first thread into the one you opened, use `threads_send` with its `threadID` and a
-`message`. Queue the receiving thread's reply before you send the message that drives the call.
+`message`. Before you send the message that drives the call, queue a reply for the receiving thread,
+with the same text as the calling thread's reply.
 
 To open a thread later, call `threads_schedule` with a `message` and `when`. For one time, pass
 `when: { at: "<future ISO 8601 time>" }`. Wait for the schedule to be saved, queue a reply for the
@@ -129,7 +136,7 @@ bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'The heron left at dawn.'
 bun verify browser type --role textbox --name Message --value 'And the egret?'
 bun verify browser click --role button --name Send
-bun verify browser snapshot --until-text 'Your message cut in.'
+bun verify browser snapshot --until-text 'This turn was interrupted.'
 ```
 
 To interrupt a turn while the model writes, hold a reply open in the same way and press "Interrupt".
@@ -161,9 +168,8 @@ bun verify db query "select kind, clear from events_log where kind = 'conversati
 While it is stopped, queue a reply and send a message, and read that no reply comes. Press
 "Restart", and read the reply. To check a pause, do the same with "Pause" and "Resume".
 
-To check that a stop ends a timer, queue a reply that sets one, and send a message. Read the
-conversation's triggers with the query below, stop the conversation, and run the query again. Check
-that the timer's row is gone:
+To cancel a timer, queue a reply that sets one, and send a message. Read the conversation's triggers
+before and after you cancel it, and check that the timer's row is gone:
 
 ```wringer
 bun verify action script-reply --tool-calls '{"calls":[{"name":"triggers_set","input":{"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]}' --text 'I will look every hour.'
@@ -173,19 +179,25 @@ bun verify browser snapshot --until-text 'I will look every hour.'
 bun verify db query "select trigger_name from threads_waits where thread_id = 'conversation'"
 ```
 
-To check that a stop cancels a queued send, use `local`, where a stand-in takes the mail. nixie
-sends 4 mails at once, so a fifth waits in the queue while the stand-in is silent. Connect the
-mailbox as the [mail map](feature-mail.md) says, and run
-`action answer-sends --as taken-in-silence`. Queue one reply whose `--tool-calls` makes 5
-`mail_send` calls, each to a different unknown address, and send a message. Queue 5 plain replies
-for the turns that your approvals can start. Then approve all 5 cards with one press on
-`/approvals`, go to `/`, open "Options" and press "Stop".
+```wringer
+bun verify browser click --text Options
+bun verify browser click --text 'Queued sends and timers'
+bun verify browser click --role button --name 'Cancel timer'
+bun verify browser snapshot --until-text 'Timer cancelled.'
+bun verify db query "select trigger_name from threads_waits where thread_id = 'conversation'"
+```
 
-You have about a minute before nixie gives up on the first mails and sends the fifth. Read which
-actions the page lists as queued and as started, then press "Stop the conversation". Run
-`action answer-sends --as taken`, and press "Restart". The cancelled send stays `queued` in the
-table while the conversation is stopped, and turns `abandoned` shortly after you press "Restart".
-Read the state of each send, and check that the fifth mail never reached the stand-in:
+To cancel a queued send, use `local`, where a stand-in takes the mail. nixie sends 4 mails at once,
+so a fifth waits in the queue while the stand-in is silent. Connect the mailbox as the
+[mail map](feature-mail.md) says, and run `action answer-sends --as taken-in-silence`. Queue one
+reply whose `--tool-calls` makes 5 `mail_send` calls, each to a different unknown address, and send
+a message. Queue 5 plain replies for the turns that your approvals can start. Then approve all 5
+cards with one press on `/approvals`, go to `/`, open "Options" and then "Queued sends and timers".
+
+You have about a minute before nixie gives up on the first mails and sends the fifth. Press "Cancel
+queued send" beside the one send in the list, and wait for "Send cancellation recorded." Then run
+`action answer-sends --as taken`. Read the state of each send until the fifth is `abandoned`, and
+check that the fifth mail never reached the stand-in:
 
 ```wringer
 bun verify db query "select send_id, state, attempts from kernel_sends where operation = 'mail.send'"
@@ -255,7 +267,7 @@ Press "Forget" on the card at `/approvals`, and read the conversation again.
 - `conversation turn` reads only the records since `use --feature`, so run `use` before you send.
 - When you interrupt a turn while its tool runs, the closing reply stays in the queue, and your next
   message takes it. A held reply has left the queue by the time you see its words.
-- A reload drops the words of an answer that was cut off, because nixie stores whole replies only.
+- Read the words of an answer before you cut it off, because nixie stores whole replies only.
 - To check that nixie told the model of a fresh start, count the requests that say so with
   `model received --text 'started afresh. Earlier history'`. `model input` prints only the newest
   message the model was sent, and nixie says it in an earlier one. Start the text at "started

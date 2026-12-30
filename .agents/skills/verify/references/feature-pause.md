@@ -14,11 +14,13 @@ banner.
 
 ## How a user reaches it
 
-- On any page, press "Pause nixie", then "Resume nixie" on the banner.
+- On any page, press "Pause nixie", then "Resume nixie" on the banner. On a narrow screen, such as a
+  phone, open "Menu" to find "Pause nixie".
 
 ## How to drive it
 
-Pause nixie, and read the banner and the stored pause:
+Pause nixie, and read the banner and the stored pause. On a narrow screen, press "Menu" before
+"Pause nixie":
 
 ```wringer
 bun verify browser goto /

@@ -40,16 +40,17 @@ bun verify browser click --role button --name Save
 bun verify browser snapshot --until-text 'Saved as version'
 ```
 
-Queue a proposal and the reply for the turn that your answer starts, and send a message. The card on
-`/approvals` holds the words in the box "Text to add":
+Queue a proposal and the reply for the turn that your answer starts, and send a message. Propose the
+change to `shared`, the prompt that every agent reads, because a fresh store has no prompt named
+`session`. The card on `/approvals` holds the words in the box "Text to add":
 
 ```wringer
-bun verify action script-reply --prompt-append '{"prompt":"session","part":"conversation","text":"Name each bird in Latin.","reason":"Two birds share a name."}' --text 'The change waits for you.'
+bun verify action script-reply --prompt-append '{"prompt":"shared","part":"explanation","text":"Name each bird in Latin.","reason":"Two birds share a name."}' --text 'The change waits for you.'
 bun verify action script-reply --text 'Latin it is.'
 ```
 
-Press "Edit safety in The conversation" to replace the safety part, and "Reset safety in The
-conversation" to put it back.
+Press "Edit safety in Shared guidance" to replace the safety part, and "Reset safety in Shared
+guidance" to put it back.
 
 To check an edit for one agent, select that agent and a thread where it takes part in the preview.
 Save the edit, then send a message in that thread. Use `bun verify model input --in-system` to
