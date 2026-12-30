@@ -14,27 +14,32 @@ interface Props<Repeat extends EditableRepeat> {
   readonly onClose: () => void;
 }
 
+interface TypedFields {
+  readonly message?: string;
+  readonly newTime?: string;
+  readonly repeatTimes?: string;
+  readonly repeatInterval?: string;
+  readonly repeatStarts?: string;
+}
+
 export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Repeat>): ReactNode {
   const when = props.item.when;
-  const [message, setMessage] = useState(props.item.message);
-  const [timingChange, setTimingChange] = useState('');
-  const oneTime = 'at' in when ? formatLocalTime(when.at, props.zone) : '';
-  const [newTime, setNewTime] = useState(oneTime);
-
-  const [repeatTimes, setRepeatTimes] = useState(() =>
-    'schedule' in when ? (when.schedule.repeat.at ?? []).join(', ') : '',
-  );
-
-  const [repeatInterval, setRepeatInterval] = useState(() =>
-    'schedule' in when ? String(when.schedule.repeat.interval ?? 1) : '1',
-  );
-
-  const [repeatStarts, setRepeatStarts] = useState(() =>
-    'schedule' in when ? (when.schedule.repeat.starts ?? '') : '',
-  );
-
-  const [issue, setIssue] = useState<string | null>(null);
   const repeat = 'schedule' in when ? when.schedule : null;
+  const oneTime = 'at' in when ? formatLocalTime(when.at, props.zone) : '';
+  const [timingChange, setTimingChange] = useState('');
+
+  // Holds only what you typed, so a field you left alone follows a change made in another tab.
+  const [typed, setTyped] = useState<TypedFields>({});
+  const [issue, setIssue] = useState<string | null>(null);
+  const message = typed.message ?? props.item.message;
+  const newTime = typed.newTime ?? oneTime;
+  const repeatTimes = typed.repeatTimes ?? (repeat?.repeat.at ?? []).join(', ');
+  const repeatInterval = typed.repeatInterval ?? String(repeat?.repeat.interval ?? 1);
+  const repeatStarts = typed.repeatStarts ?? repeat?.repeat.starts ?? '';
+
+  const updateTyped = (change: TypedFields) => {
+    setTyped((current) => ({ ...current, ...change }));
+  };
 
   const isElapsedRepeat =
     repeat?.repeat.frequency === 'hourly' || repeat?.repeat.frequency === 'minutely';
@@ -84,7 +89,7 @@ export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Rep
         <textarea
           disabled={props.isDisabled}
           onChange={(event) => {
-            setMessage(event.currentTarget.value);
+            updateTyped({ message: event.currentTarget.value });
           }}
           required
           value={message}
@@ -110,7 +115,7 @@ export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Rep
           <input
             disabled={props.isDisabled}
             onChange={(event) => {
-              setNewTime(event.currentTarget.value);
+              updateTyped({ newTime: event.currentTarget.value });
             }}
             required
             type="datetime-local"
@@ -128,7 +133,7 @@ export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Rep
             min="1"
             max="1000"
             onChange={(event) => {
-              setRepeatInterval(event.currentTarget.value);
+              updateTyped({ repeatInterval: event.currentTarget.value });
             }}
             required
             type="number"
@@ -145,7 +150,7 @@ export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Rep
           <input
             disabled={props.isDisabled}
             onChange={(event) => {
-              setRepeatStarts(event.currentTarget.value);
+              updateTyped({ repeatStarts: event.currentTarget.value });
             }}
             required
             type="date"
@@ -159,7 +164,7 @@ export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Rep
           <input
             disabled={props.isDisabled}
             onChange={(event) => {
-              setRepeatTimes(event.currentTarget.value);
+              updateTyped({ repeatTimes: event.currentTarget.value });
             }}
             required
             value={repeatTimes}
