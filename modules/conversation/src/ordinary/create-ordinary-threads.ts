@@ -17,6 +17,7 @@ import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readForgetTarget } from './read-forget-target.ts';
+import { readHeirs } from './read-heirs.ts';
 import { readHistory } from './read-history.ts';
 import { readInboxMessageSeq } from './read-inbox-message-seq.ts';
 import { readInboxMessage } from './read-inbox-message.ts';
@@ -244,6 +245,12 @@ export function createOrdinaryThreads(deps: Dependencies) {
     return done(written.receipt);
   };
 
+  const readActiveInboxIDs = async (tx: ReadTx<ChatScope>, threadID: string) => {
+    const participants = await readActiveParticipants(tx, threadID, options.readAgentName);
+
+    return participants.map((participant) => participant.inboxID);
+  };
+
   const readHistoryPage = (
     tx: Parameters<typeof readHistory>[0],
     input: Parameters<typeof readHistory>[1],
@@ -410,15 +417,11 @@ export function createOrdinaryThreads(deps: Dependencies) {
         return [CONVERSATION_THREAD_ID];
       }
 
-      const participants = await readActiveParticipants(
-        tx,
-        CONVERSATION_THREAD_ID,
-        options.readAgentName,
-      );
-
-      return participants.map((participant) => participant.inboxID);
+      return readActiveInboxIDs(tx, CONVERSATION_THREAD_ID);
     }),
     readParticipants: kit.readPort(readParticipants),
+    readHeirs: kit.readPort((tx, agentID: string) => readHeirs(tx, agentID, options.readAgentName)),
+    readActiveInboxIDs: kit.readPort((tx, threadID: string) => readActiveInboxIDs(tx, threadID)),
     resolveParticipant: kit.readPort(async (tx: ReadTx<ChatScope>, input: AgentDestination) => {
       const participants = await readParticipants(tx, input.threadID);
 

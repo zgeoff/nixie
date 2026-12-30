@@ -397,7 +397,7 @@ async function writeRemoval(
 
   await tx.append({ kind: ORDINARY_KINDS.membershipClosed, subject, clear: { threadID } });
   await tx.stopCause(subject);
-  await deps.options.stopMembershipTriggers(tx.wired, participant);
+  await deps.options.stopMembershipTriggers(tx.wired, participant, target.value.heir);
   await deps.chat.stopTurn(tx.wired, participant.inboxID);
 
   return done({
@@ -436,5 +436,11 @@ async function readRemoval(
     return refuse({ kind: 'last-participant' } as const);
   }
 
-  return done({ threadID, audience, participant });
+  const heir = [...active, ...audience.participants].find(
+    (one) => one.membershipID !== participant.membershipID,
+  );
+
+  invariant(heir !== undefined, 'another participant stays');
+
+  return done({ threadID, audience, participant, heir });
 }

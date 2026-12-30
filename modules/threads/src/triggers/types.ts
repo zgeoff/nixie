@@ -479,6 +479,11 @@ interface ImportedTriggerBrief {
   readonly briefID: string;
 }
 
+interface FiringWait {
+  readonly on: string;
+  readonly inboxID: string;
+}
+
 export interface TriggerTargets {
   readonly readHeldLegacyStarts?: (
     wired: WiredRead,
@@ -493,4 +498,7 @@ export interface TriggerTargets {
     | { readonly kind: 'refused'; readonly reason: string }
   >;
   readonly readPublicThreadID: (wired: WiredRead, inboxID: string) => Promise<string | null>;
+
+  // Every inbox that a firing of the wait reaches. Left out, the wait's own alone.
+  readonly readHearers?: (wired: WiredRead, wait: FiringWait) => Promise<readonly string[]>;
 }

@@ -1,4 +1,5 @@
 import { TOOL_SEARCH_NAME } from '../constants.ts';
+import type { ModelWait } from './types.ts';
 
 // Each turn reader has this long. After a change the readers run together and share the limit.
 export const CONTEXT_WAIT_MS = 3000;
@@ -84,3 +85,9 @@ export const DEFAULT_LOOP_SETTINGS = {
   maxRetryDelayMs: 300_000,
   silentAfterMs: 15 * 60_000,
 } as const;
+
+export const NO_MODEL_WAIT: ModelWait = {
+  kind: 'model',
+  provider: null,
+  text: 'This nixie runs no model.',
+};

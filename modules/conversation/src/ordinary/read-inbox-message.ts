@@ -17,7 +17,8 @@ export async function readInboxMessage(
   readImportedWords: ReadImportedWords | undefined,
   readHistoryPage: (tx: ReadTx<ChatScope>, query: HistoryQuery) => Promise<OrdinaryMessage[]>,
 ): Promise<OrdinaryMessage | null> {
-  const participant = await readParticipation(tx, input.inboxID);
+  // An agent that left keeps what it was sent, which still says the user's zone.
+  const participant = await readParticipation(tx, input.inboxID, 'historical');
 
   if (participant === null) {
     return null;

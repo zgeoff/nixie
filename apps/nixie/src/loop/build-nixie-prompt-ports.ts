@@ -73,7 +73,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
     const offered = await context.capability.listOffered(wired);
 
-    const explainsIdle = options.hasIdleWake && thread?.inboxID === CONVERSATION_THREAD_ID;
+    const explainsIdle = options.hasIdleWake && thread?.threadID === CONVERSATION_THREAD_ID;
 
     return {
       owner: options.owner,

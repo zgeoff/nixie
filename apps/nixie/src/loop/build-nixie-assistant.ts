@@ -48,7 +48,7 @@ import { buildNixieThreads } from './build-nixie-threads.ts';
 import { buildNixieTimedInput } from './build-nixie-timed-input.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { collectNixieOperations } from './collect-nixie-operations.ts';
-import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
+import { CONVERSATION_TRIGGERS, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeReadCallOpening } from './make-read-call-opening.ts';
 import { readSpecialThreadName } from './read-special-thread-name.ts';
@@ -71,8 +71,14 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     models: needs.modelChoice,
     files: needs.files,
     scrubText: needs.secretsService.scrubText,
-    stopMembershipTriggers: (wired, participant) =>
-      threading.stopTriggersForInbox(wired, participant.inboxID),
+    stopMembershipTriggers: async (wired, participant, heir) => {
+      await threading.handOnTriggers(wired, participant.inboxID, {
+        inboxID: heir.inboxID,
+        triggers: CONVERSATION_TRIGGERS,
+      });
+
+      await threading.stopTriggersForInbox(wired, participant.inboxID);
+    },
   });
 
   const legacy = createLegacyTasks(
@@ -173,13 +179,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       return { ...rendered, persona: texts.persona ?? '' };
     },
     ordinary: { ...ordinary, readImportedWords: legacy.readImportedWords },
-    renderSystem: (_wired, inboxID) => {
+    renderSystem: () => {
       const features = collectFeatureNames(reach.forKind(CONVERSATION_FEATURE));
-      const system = instructing.renderSession({ owner, features });
-      const explainsIdle = wakeAfterMs !== null && inboxID === CONVERSATION_THREAD_ID;
-      const whole = explainsIdle ? `${system}\n\n${IDLE_WAKE_SENTENCE}` : system;
 
-      return Promise.resolve(whole);
+      return Promise.resolve(instructing.renderSession({ owner, features }));
     },
     readPersona: instructing.readPersona,
     renderCompaction,
@@ -339,6 +342,15 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     onRetire: async (wired, agentID) => {
       await needs.onRetireAgent(wired, agentID);
       await chatting.cancelSchedulesForAgent(wired, agentID);
+
+      const heirs = await chatting.ordinary?.readHeirs(wired, agentID);
+
+      for (const left of heirs ?? []) {
+        await threading.handOnTriggers(wired, left.inboxID, {
+          inboxID: left.heirInboxID,
+          triggers: CONVERSATION_TRIGGERS,
+        });
+      }
     },
     readCloneTexts: (wired, source) =>
       instructing.readAgentTexts(wired, {

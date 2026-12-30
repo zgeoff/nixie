@@ -3,7 +3,14 @@ import type { Message, OverLimit, Step } from '@heynixie/threads';
 import { findMessageType } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { actOnce } from '../../act-once.ts';
-import type { RequestVerdict, ThreadMessage, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
+import type {
+  IdleWake,
+  RequestVerdict,
+  ThreadMessage,
+  ToolStep,
+  ToolSurface,
+  ToolUse,
+} from '../../types.ts';
 import { CUT_ACTION_TEXT } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
@@ -16,6 +23,8 @@ import type { ModelThreadsOptions } from './types.ts';
 type AskAction = (operation: string, input: unknown) => Promise<ActionResult | OverLimit>;
 
 export interface StepThreadParts {
+  // Left out for a thread that gets none now.
+  readonly idleWake?: IdleWake;
   readonly forStep: (step: ToolStep) => ToolSurface;
   readonly liveInputs?: ReadonlyMap<string, LiveToolInput>;
 
@@ -46,13 +55,6 @@ export function buildStepThread<S extends Scope>(
 ): { readonly thread: LoopThread; readonly tools: ToolSurface } {
   const threadID = step.thread.id;
   const run = step.thread.run;
-  const configuredWake = options.idleWake;
-
-  const idleWake =
-    configuredWake?.threadID === undefined || configuredWake.threadID === threadID
-      ? configuredWake
-      : undefined;
-
   const readAudience = options.readAudience;
   const onTurnEnded = options.onTurnEnded;
   const onRequestEnded = options.onRequestEnded;
@@ -230,7 +232,7 @@ export function buildStepThread<S extends Scope>(
     threadID,
     cause: step.capability.cause,
     ...(run === null ? {} : { scopeID: run.id }),
-    ...(idleWake === undefined ? {} : { idleWake }),
+    ...(parts.idleWake === undefined ? {} : { idleWake: parts.idleWake }),
     ...(readAudience === undefined
       ? {}
       : { readAudience: (wired) => readAudience(wired, threadID) }),

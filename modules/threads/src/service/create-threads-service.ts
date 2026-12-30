@@ -80,6 +80,7 @@ import { writeImportedWait } from '../triggers/write-imported-wait.ts';
 import { writeOwnedWaitsStopped } from '../triggers/write-owned-waits-stopped.ts';
 import { writeThreadWaitsStopped } from '../triggers/write-thread-waits-stopped.ts';
 import { writeWaiterWaitSet } from '../triggers/write-waiter-wait-set.ts';
+import { writeWaitsHandedOn } from '../triggers/write-waits-handed-on.ts';
 import type {
   AnyMessageType,
   FileRefusal,
@@ -370,6 +371,7 @@ export function createThreadsService(
 
   const parts: Omit<ThreadsService, 'owner'> = {
     stopTriggersForInbox: kit.port((tx, id) => writeThreadWaitsStopped(tx, triggerDeps, id)),
+    handOnTriggers: kit.port((tx, id, heir) => writeWaitsHandedOn(tx, triggerDeps, id, heir)),
     key: THREADS_SERVICE,
     outbox: kit.port((tx, notice) => writeLateResult(tx, facts, notice)),
     importInbox: kit.port(writeImportedInbox),

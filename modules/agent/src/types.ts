@@ -167,6 +167,9 @@ export type RequestVerdict = 'go-on' | 'limit';
 export interface IdleWake {
   readonly afterMs: number;
 
+  // Whether the thread gets the wake now, as each of its steps begins. Left out, every thread does.
+  readonly readIsFor?: (wired: WiredRead, threadID: string) => Promise<boolean>;
+
   readonly renderText: (afterMs: number) => string;
 }
 

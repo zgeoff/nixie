@@ -23,6 +23,7 @@ import type { WaitOperation } from '../triggers/operations/build-wait.ts';
 import type { readWaitsForUpgrade } from '../triggers/read-waits-for-upgrade.ts';
 import type { TriggerTargets, WaitDefaults, WordRecent } from '../triggers/types.ts';
 import type { writeImportedWait } from '../triggers/write-imported-wait.ts';
+import type { WaitHeir } from '../triggers/write-waits-handed-on.ts';
 import type { AnyMessageType, GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
 
 export interface ThreadsOptions {
@@ -101,6 +102,9 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
   // Takes the kernel's late notices.
   readonly outbox: Outbox;
   readonly stopTriggersForInbox: WiredPort<[inboxID: string], void>;
+
+  // Moves the inbox's waits for the heir's triggers to the heir, for an inbox whose agent goes.
+  readonly handOnTriggers: WiredPort<[inboxID: string, heir: WaitHeir], void>;
 
   // What the thread may wait for now: the triggers of its kind's column that its run and its
   // starter were given, and that an installed feature offers. None for a thread nixie doesn't know.
