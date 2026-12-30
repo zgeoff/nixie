@@ -162,7 +162,6 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
       return { file, message: message.id };
     },
 
-    // Gives a saved file on to a thread, as a feature.
     giveFile: (file: string, threadID: string) =>
       running.host.host.writePorts((wired) =>
         current.parts.service.give(wired, {

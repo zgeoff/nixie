@@ -10,13 +10,20 @@ export type CheckedWrittenSkill =
 // The checks of a written skill: its paths, the checks of its folder, and the limit on its files in
 // all. The files come as a list, so a path given twice is refused in place of losing one of the two.
 // Write the files of the skill it gives back, because those are the ones it checked.
-export function checkWrittenSkill(name: string, files: readonly SkillFile[]): CheckedWrittenSkill {
+export function checkWrittenSkill(
+  name: string,
+  files: readonly SkillFile[],
+  maxTotalBytes?: number,
+): CheckedWrittenSkill {
   const paths = files.map((file) => file.path);
 
   const encoder = new TextEncoder();
   const bytes = new Map(files.map((file) => [file.path, encoder.encode(file.text)] as const));
 
-  const totalProblem = pickTotalProblem([...bytes.values()].map((file) => file.byteLength));
+  const totalProblem = pickTotalProblem(
+    [...bytes.values()].map((file) => file.byteLength),
+    maxTotalBytes,
+  );
 
   const checked = checkSkillFolder(
     name,
