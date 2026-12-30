@@ -98,7 +98,6 @@ async function setupTest(
     return result.value;
   };
 
-  // The part of the health report that tells of failing turns.
   const readTurnsHealth = async () => {
     const result = await nixie.you.act('health.read', {});
 
@@ -2165,13 +2164,12 @@ test.each([
 
   const ended = await row.end(ctx, joined.guest.membershipID);
 
-  expect({ failing, ended: ended.kind }).toStrictEqual({
-    failing: {
-      part: 'turns',
-      isReady: false,
-      reason: "Another thread's last 3 model requests failed, the last with overloaded.",
-    },
-    ended: 'done',
+  invariant(ended.kind === 'done', () => JSON.stringify(ended));
+
+  expect(failing).toStrictEqual({
+    part: 'turns',
+    isReady: false,
+    reason: "Another thread's last 3 model requests failed, the last with overloaded.",
   });
 
   // Health answers from its last check until the next one.

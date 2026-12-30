@@ -2,8 +2,7 @@ import type { ModelThreads } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
 
-// Ends the agent's open turn in each thread. Call it in the transaction that stops the agent's cause,
-// because no later step can end the turn.
+// Call it in the transaction that stops the agent's cause, because no later step can end the turn.
 export async function stopTurnsForAgent(
   tx: WriteTx<ChatScope>,
   chat: Pick<ModelThreads, 'stopTurn'>,
