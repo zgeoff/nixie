@@ -12,8 +12,9 @@ moves, retires, restores, forgets and exports facts there.
 - in-view: a turn's line counts the facts the model had before it, such as "2 memories", and opens
   to them. Each shows its short ID, its score and its first line, and opens to its whole text. The
   score is "–" when no search by words brought the fact.
-- index: a transcript opens with an index of the facts, one row per topic with each fact's ID and
-  line.
+- index: a transcript opens with an index of the facts, one row per topic with its count. A row
+  shows each fact's ID and line, or only the newest ones once the topic is folded. When the index
+  runs out of room, it only counts the topics it left out.
 - memory-page: `/memory` opens with what is new this week and the topics. Links open the lists:
   nixie's self-notes, ending soon, unused, retired and forgotten.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
