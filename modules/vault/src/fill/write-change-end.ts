@@ -3,8 +3,8 @@ import type { Entry, VaultPlan, VaultWriteTx } from '../types.ts';
 
 export type ChangeEnd = 'taken' | 'unsent' | 'unsure';
 
-// Ends a change of a password. The new one alone stays when the site took it, which also shows that
-// the account is ready. The old one alone stays when nothing was typed. Otherwise all of them stay.
+// Ends a change of a password. A site may fail on a page that looks like any other, so once the new
+// password was typed, all of them stay until a sign-in shows which one works. The likely one is first.
 export async function writeChangeEnd(
   tx: VaultWriteTx,
   plan: Pick<VaultPlan, 'secrets' | 'timers'>,
@@ -30,13 +30,13 @@ export async function writeChangeEnd(
     return;
   }
 
-  await writeEntryChange(tx, entry, { refs: [entry.nextRef], nextRef: null, isPending: false });
+  await writeEntryChange(tx, entry, {
+    refs: [entry.nextRef, ...entry.refs],
+    nextRef: null,
+    isPending: false,
+  });
 
   if (entry.isPending) {
     await plan.timers.cancel(tx.wired, entry.entryID);
-  }
-
-  for (const ref of entry.refs) {
-    await plan.secrets.remove(tx, ref);
   }
 }

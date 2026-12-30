@@ -113,12 +113,13 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
             return sent.refusal;
           }
 
-          // Read before the write, which may leave the entry with another password to type.
-          const advice = await readSignInAdvice(tx, plan, entry, sent);
-
           // An entry that changed meanwhile may hold another password than the one that was typed.
-          if (entry?.version === intent.version) {
-            await writeSignInEnd(tx, plan, entry, sent);
+          const typed = entry?.version === intent.version ? entry : null;
+
+          const advice = await readSignInAdvice(tx, plan, typed, sent);
+
+          if (typed !== null) {
+            await writeSignInEnd(tx, plan, typed, sent);
           } else if (entry !== null && hasLeftForm(sent)) {
             await writeEntryReady(tx, plan, entry);
           }

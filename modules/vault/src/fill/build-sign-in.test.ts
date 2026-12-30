@@ -174,7 +174,20 @@ test('it says that it signed in when the page stayed and its password field went
 
   const result = await ctx.you.act('vault.sign-in', { viewID: 'vue_1', entryID, submit: 'E9' });
 
-  expect(result).toMatchObject({ kind: 'done', value: { status: 'signed-in' } });
+  expect({ result, kept: ctx.keptFiles }).toStrictEqual({
+    result: {
+      kind: 'done',
+      actionID: expect.any(String),
+      changed: '',
+      sources: [{ type: 'vault.entry', id: entryID }],
+      value: {
+        status: 'signed-in',
+        filled: ['password'],
+        page: { address: 'https://tide.example/home', text: '' },
+      },
+    },
+    kept: [],
+  });
 });
 
 test('it keeps a page that stayed with the password cut out of it', async () => {

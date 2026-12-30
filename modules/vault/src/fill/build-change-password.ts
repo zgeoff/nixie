@@ -31,14 +31,14 @@ const PURPOSE = { purpose: 'change-password' } as const;
 const UNSURE =
   'nixie can’t tell whether the site changed the password, so the vault keeps both the old one and the new one. Read the page. If it says that the password changed, sign in with vault_sign_in, which finds out which one works. If it says that the site refused the new one, use vault_change_password again on the right page.';
 
-// Makes the new password before anything is typed. It erases one of the two only when it knows which
-// one the site has, because an erased password is gone for good.
+// Makes the new password before anything is typed. Once it was typed, the next sign-in settles which of
+// the two stays, because an erased password is gone for good.
 export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: FillPlan<View>) {
   return kit.operation({
     description: [
       "Changes the password of one of the accounts in the vault, on the site's page for that or on the page that a reset mail opens.",
       'nixie makes the new password, types it with the current one where the page asks for that, and submits the form in one step, so you never see either.',
-      'changed means that the page moved on and asks for no password, and the vault holds the new one.',
+      'changed means that the page moved on and asks for no password, and nixie uses the new one from now on.',
       'next-step means that the page moved on and still asks for a password, and stayed means that it did not move on.',
       'After either one, nixie can’t tell whether the site took the new password, so the vault keeps both, and message says what to do.',
       'The page has to be on one of the sites of the account.',
@@ -156,13 +156,22 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
         const recordSent = async (attempt: FillAttempt) => {
           await writeFailedPage(tx, plan.files, attempt.page);
 
+          if (isUnsent(outcome) && attempt.kind !== 'pressed') {
+            return attempt.refusal;
+          }
+
+          if (entry === null) {
+            return refuseVault(
+              'unknown-entry',
+              'That account was forgotten in the vault while its password was being changed, so the vault keeps no password for it. Reset the password through the site.',
+            );
+          }
+
           if (attempt.kind !== 'pressed') {
-            return isUnsent(outcome)
-              ? attempt.refusal
-              : refuseVault(
-                  attempt.refusal.refusal.kind,
-                  `${attempt.refusal.refusal.message} ${UNSURE}`,
-                );
+            return refuseVault(
+              attempt.refusal.refusal.kind,
+              `${attempt.refusal.refusal.message} ${UNSURE}`,
+            );
           }
 
           if (isTaken && !isSame) {

@@ -10476,7 +10476,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Changes the password of one of the accounts in the vault, on the site's page for that or on the page that a reset mail opens. nixie makes the new password, types it with the current one where the page asks for that, and submits the form in one step, so you never see either. changed means that the page moved on and asks for no password, and the vault holds the new one. next-step means that the page moved on and still asks for a password, and stayed means that it did not move on. After either one, nixie can’t tell whether the site took the new password, so the vault keeps both, and message says what to do. The page has to be on one of the sites of the account.
+    // Changes the password of one of the accounts in the vault, on the site's page for that or on the page that a reset mail opens. nixie makes the new password, types it with the current one where the page asks for that, and submits the form in one step, so you never see either. changed means that the page moved on and asks for no password, and nixie uses the new one from now on. next-step means that the page moved on and still asks for a password, and stayed means that it did not move on. After either one, nixie can’t tell whether the site took the new password, so the vault keeps both, and message says what to do. The page has to be on one of the sites of the account.
     // effects: vault.change-password, vault.change-yours, vault.open-locked
     readonly 'vault.change-password': {
       readonly input: {

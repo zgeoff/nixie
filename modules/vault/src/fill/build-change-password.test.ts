@@ -20,7 +20,7 @@ async function setupTest() {
   };
 }
 
-test('it types the old password and a new one, and keeps the new one when the page moved', async () => {
+test('it types the old password and a new one, and uses the new one first when the page moved', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();
 
@@ -59,7 +59,7 @@ test('it types the old password and a new one, and keeps the new one when the pa
     ],
     isNew: true,
     revealed: { kind: 'done', value: { value: made } },
-    count: 1,
+    count: 2,
   });
 });
 
@@ -178,24 +178,27 @@ test('it finds with a sign-in that the site kept the old password, and keeps tha
   });
 });
 
-test('it keeps only the password that you type while it holds two', async () => {
+test('it says that the vault keeps no password when you forgot the entry while the fill was out', async () => {
   const ctx = await setupTest();
   const entryID = await ctx.addPassword();
 
   ctx.pages.show({
     viewID: 'vue_1',
     fields: [buildPageField({ control: 'E3', role: 'new-password' })],
-    landing: { hasMoved: false },
+    landing: async () => {
+      await ctx.you.act('vault.forget', { entryID });
+    },
   });
 
-  await ctx.you.act('vault.change-password', { viewID: 'vue_1', entryID, submit: 'E9' });
-  await ctx.you.act('vault.edit', { entryID, password: 'high-tide-at-noon' });
+  const result = await ctx.you.act('vault.change-password', {
+    viewID: 'vue_1',
+    entryID,
+    submit: 'E9',
+  });
 
-  const revealed = await ctx.reveal(entryID);
-
-  expect({ revealed, count: await ctx.countSecrets() }).toMatchObject({
-    revealed: { kind: 'done', value: { value: 'high-tide-at-noon' } },
-    count: 1,
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'unknown-entry', message: expect.stringContaining('keeps no password') },
   });
 });
 
@@ -478,7 +481,7 @@ test('it changes a locked password under the same lock, with the key that a tap 
     changed: { result: { kind: 'done', value: { status: 'changed' } } },
     entry: { isLocked: true },
     revealed: { result: { kind: 'done', value: { value: ctx.browser.typed[1]?.value } } },
-    count: 1,
+    count: 2,
   });
 });
 

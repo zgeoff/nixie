@@ -8,7 +8,7 @@ const RESET =
 
 // What to do when nixie can't tell that the site took what was typed, or null. An account of the
 // assistant whose mail reaches it has a way back in, and any other is for you to fix. A null entry is
-// gone.
+// gone, or changed since its password was typed.
 export async function readSignInAdvice<View extends PageView>(
   tx: Pick<VaultReadTx, 'db' | 'readPayloads' | 'wired'>,
   plan: Pick<FillPlan<View>, 'ownerName' | 'readGetsMail'>,
@@ -33,7 +33,7 @@ export async function readSignInAdvice<View extends PageView>(
 
   return count < 2
     ? `The page stayed after the submit and still asks for a password, so nixie can’t tell whether the site took it. Read the page. If the site refused the password, ${fix}`
-    : `The page still asks for a password. The vault keeps ${count} passwords for this account, because nixie couldn’t tell whether the site took a change. Read the page, and if the site refused this one, use vault_sign_in again, which types the next one. If the site refuses all ${count}, ${fix}`;
+    : `The page still asks for a password. The vault keeps ${count} passwords for this account until a sign-in shows which one works. Read the page, and if the site refused this one, use vault_sign_in again, which types the next one. If the site refuses all ${count}, ${fix}`;
 }
 
 async function readCanReset<View extends PageView>(
