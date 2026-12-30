@@ -1,3 +1,4 @@
+import { reverseValues } from '../../system/utils/reverse-values.ts';
 import type { MemoryItem, MemoryStateChange, MemoryVersion } from './types.ts';
 
 export type HistoryEntry =
@@ -29,7 +30,7 @@ export function collectHistoryEntries(
     return [[toVersionEntry(version, history[index - 1])], toStateEntries(made)].flat();
   });
 
-  return [...toStateEntries(orphans), ...entries].toReversed();
+  return reverseValues([...toStateEntries(orphans), ...entries]);
 }
 
 type HistoryVersion = NonNullable<MemoryItem['history']>[number];

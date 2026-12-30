@@ -1,3 +1,5 @@
+import { collectGroups } from '../utils/collect-groups.ts';
+import { sortValues } from '../utils/sort-values.ts';
 import { isPutOff } from './is-put-off.ts';
 import { pickCardPart } from './pick-card-part.ts';
 import type { Question } from './types.ts';
@@ -10,7 +12,7 @@ export function sortQuestions(
   pickGroup: (question: Question) => string,
   nowMs: number,
 ): readonly Question[] {
-  const oldest = questions.toSorted((first, second) => first.raisedAtMs - second.raisedAtMs);
+  const oldest = sortValues(questions, (first, second) => first.raisedAtMs - second.raisedAtMs);
   const pickPart = (question: Question): string => pickCardPart(question, nowMs);
   const routine = oldest.filter((question) => pickPart(question) === 'routine');
 
@@ -18,7 +20,7 @@ export function sortQuestions(
     ...oldest.filter((question) => pickPart(question) === 'tap'),
     ...oldest.filter((question) => pickPart(question) === 'unknown'),
     ...oldest.filter((question) => pickPart(question) === 'always'),
-    ...[...Map.groupBy(routine, pickGroup).values()].flat(),
+    ...[...collectGroups(routine, pickGroup).values()].flat(),
     ...oldest.filter((question) => isPutOff(question, nowMs)),
   ];
 }

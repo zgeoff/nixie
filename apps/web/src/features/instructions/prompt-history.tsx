@@ -8,6 +8,7 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { reverseValues } from '../../system/utils/reverse-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { VersionChange } from './collect-version-changes.ts';
 import type { TextDraft } from './types.ts';
@@ -49,7 +50,7 @@ export function PromptHistory(props: PromptHistoryProps): ReactNode {
         <p className={pageStyles.muted}>No change yet.</p>
       ) : null}
       <ol className={pageStyles.list}>
-        {versions.toReversed().map((version) => (
+        {reverseValues(versions).map((version) => (
           <li className={pageStyles.row} key={version.version}>
             <span className={pageStyles.muted}>
               Version {version.version} by{' '}

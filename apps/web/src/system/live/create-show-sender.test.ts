@@ -1,15 +1,18 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { waitFor as waitForBrowser } from '@testing-library/react';
 import { waitFor } from '@zgeoff/testing';
 import type { LockState } from '../lock/types.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
+import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import type { ShownPage } from './create-show-sender.ts';
 import { createShowSender } from './create-show-sender.ts';
 
 function setupTest() {
   const timer = buildStubTimer();
   const sent: (ShownPage & { readonly atMs: number })[] = [];
+  const signals: AbortSignal[] = [];
   const answers: (() => Promise<unknown>)[] = [];
   const lock = buildStubLock();
   const browser = buildStubPage();
@@ -20,6 +23,7 @@ function setupTest() {
   const sender = createShowSender({
     show: (page, signal) => {
       sent.push({ ...page, atMs: timer.now() });
+      signals.push(signal);
 
       const aborted = new Promise((_resolve, reject) => {
         signal.addEventListener('abort', () => {
@@ -51,6 +55,7 @@ function setupTest() {
     sender,
     browser,
     sent,
+    signals,
 
     // Has nixie answer the next call that has no answer yet as this says.
     answerNext: (answer: () => Promise<unknown>) => {
@@ -60,7 +65,7 @@ function setupTest() {
 
     // Resolves once that many calls went out and the last one's wait for the next has begun.
     waitForSent: async (count: number) => {
-      await waitFor(() => {
+      await waitForBrowser(() => {
         expect(sent).toHaveLength(count);
 
         // while a call is out, the last timer is its limit of 10 seconds
@@ -70,20 +75,29 @@ function setupTest() {
   };
 }
 
-test('it says that the page is on screen as its feed opens, and every 60 seconds', async () => {
+test('it reports presence at opening and each minute without the newer abort and promise APIs', async () => {
+  hideBrowserMethod(AbortSignal, 'any');
+  hideBrowserMethod(Promise, 'withResolvers');
+
   const ctx = setupTest();
 
   ctx.sender.updateFeed('feed-1');
 
-  await ctx.waitForSent(1);
+  await waitForBrowser(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
 
   ctx.timer.advance(60_000);
 
-  await ctx.waitForSent(2);
+  await waitForBrowser(() => {
+    expect(ctx.sent).toHaveLength(2);
+  });
 
   ctx.timer.advance(60_000);
 
-  await ctx.waitForSent(3);
+  await waitForBrowser(() => {
+    expect(ctx.sent).toHaveLength(3);
+  });
 
   expect(ctx.sent).toStrictEqual([
     { feedID: 'feed-1', threadID: null, atMs: 0 },
@@ -164,12 +178,15 @@ test('it tries again with growing pauses after a failure, and every 60 seconds o
 });
 
 test('it gives up a call that nixie never answers after 10 seconds, and tries again', async () => {
+  hideBrowserMethod(AbortSignal, 'any');
+  hideBrowserMethod(Promise, 'withResolvers');
+
   const ctx = setupTest();
 
   ctx.answerNext(() => new Promise(() => {}));
   ctx.sender.updateFeed('feed-1');
 
-  await waitFor(() => {
+  await waitForBrowser(() => {
     expect(ctx.sent).toHaveLength(1);
   });
 
@@ -181,7 +198,29 @@ test('it gives up a call that nixie never answers after 10 seconds, and tries ag
 
   await ctx.waitForSent(2);
 
-  expect(ctx.sent.map((page) => page.atMs)).toStrictEqual([0, 11_000]);
+  expect({
+    times: ctx.sent.map((page) => page.atMs),
+    aborted: ctx.signals.map((signal) => signal.aborted),
+  }).toStrictEqual({ times: [0, 11_000], aborted: [true, false] });
+});
+
+test.each([
+  { nextFeed: null, reports: ['feed-1'] },
+  { nextFeed: 'feed-2', reports: ['feed-1', 'feed-2'] },
+])('it aborts the in-flight presence report when the feed changes to $nextFeed', (row) => {
+  hideBrowserMethod(AbortSignal, 'any');
+  hideBrowserMethod(Promise, 'withResolvers');
+
+  const ctx = setupTest();
+
+  ctx.answerNext(() => new Promise(() => {}));
+  ctx.sender.updateFeed('feed-1');
+  ctx.sender.updateFeed(row.nextFeed);
+
+  expect({
+    firstAborted: ctx.signals[0]?.aborted,
+    reports: ctx.sent.map((page) => page.feedID),
+  }).toStrictEqual({ firstAborted: true, reports: [...row.reports] });
 });
 
 test('it says nothing without a feed, and names the new feed at once after a lost one', async () => {

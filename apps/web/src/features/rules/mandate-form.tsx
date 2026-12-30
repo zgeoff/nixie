@@ -109,7 +109,11 @@ export function MandateForm(props: MandateFormProps): ReactNode {
             isInMandate
             label={`Rule ${String(index + 1)}`}
             onDraft={(next) => {
-              setDraft({ ...draft, rules: draft.rules.with(index, next) });
+              const rules = draft.rules.map((entry, position) =>
+                position === index ? next : entry,
+              );
+
+              setDraft({ ...draft, rules });
             }}
             zone={props.zone}
           />
@@ -117,7 +121,9 @@ export function MandateForm(props: MandateFormProps): ReactNode {
             <button
               className={pageStyles.button}
               onClick={() => {
-                setDraft({ ...draft, rules: draft.rules.toSpliced(index, 1) });
+                const rules = draft.rules.filter((_rule, position) => position !== index);
+
+                setDraft({ ...draft, rules });
               }}
               type="button"
             >

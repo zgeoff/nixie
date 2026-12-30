@@ -6,6 +6,7 @@ import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
+import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import type { LiveEvent } from '../types.ts';
 import { burstQuietMs } from './create-burst-gatherer.ts';
 import { createLiveFeed, liveFallbackMs } from './create-live-feed.ts';
@@ -99,7 +100,9 @@ test('it opens one stream while a page retains it, and none after the release', 
   expect(ctx.streams.opened.map((stream) => stream.input)).toStrictEqual([{ previews: true }]);
 });
 
-test('it reads every watched read again when its first stream opens', async () => {
+test('it reads every watched read when the first stream opens without AbortSignal.any', async () => {
+  hideBrowserMethod(AbortSignal, 'any');
+
   const ctx = setupTest();
 
   ctx.holdOpen();

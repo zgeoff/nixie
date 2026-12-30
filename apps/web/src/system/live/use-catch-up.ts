@@ -34,7 +34,13 @@ export function useCatchUp(feed: LiveFeed): CatchUp {
     setWaited((current) => [...current, operation]);
 
     return () => {
-      setWaited((current) => current.toSpliced(current.indexOf(operation), 1));
+      setWaited((current) => {
+        const next = [...current];
+
+        next.splice(current.indexOf(operation), 1);
+
+        return next;
+      });
     };
   }, []);
 

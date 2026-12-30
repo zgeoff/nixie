@@ -7,6 +7,7 @@ import { buildRenamedMessage } from './build-renamed-message.ts';
 import { buildUnsentMessage } from './build-unsent-message.ts';
 import { buildWrittenMessage } from './build-written-message.ts';
 import { KEPT_POSTS, SIGNED_OUT_KEY } from './constants.ts';
+import { createFileWrite } from './create-file-write.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
 import { describeUploadRefusal } from './describe-upload-refusal.ts';
 import { formatThing } from './format-thing.ts';
@@ -57,7 +58,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
   // The files that this page holds until the browser's database does, and the writes still going on.
   const files = new Map<string, readonly File[]>();
-  const writes = new Map<string, PromiseWithResolvers<void>>();
+  const writes = new Map<string, ReturnType<typeof createFileWrite>>();
   const rounds = new Map<string, 'running' | 'again'>();
   const timers = new Map<string, () => void>();
   const listeners = new Set<() => void>();
@@ -385,10 +386,8 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         return;
       }
 
-      const writing = writes.get(step.message.filesID);
-
       // A message is stored before it first goes out, and you can discard it meanwhile.
-      await (writing?.promise ?? runStep(step));
+      await (writes.get(step.message.filesID)?.promise ?? runStep(step));
     }
   };
 
@@ -496,7 +495,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     } else {
       store.hold(message);
       files.set(message.filesID, given);
-      writes.set(message.filesID, Promise.withResolvers<void>());
+      writes.set(message.filesID, createFileWrite());
       void writeWithFiles(message, given);
     }
 

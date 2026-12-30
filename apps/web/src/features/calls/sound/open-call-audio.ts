@@ -21,21 +21,27 @@ export async function openCallAudio(
   const context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' });
 
   // A browser may leave a resume pending for good, so nothing here waits on one alone.
-  const aborted = Promise.withResolvers<never>();
+  let stopWatching: (() => void) | undefined;
 
-  const giveUp = (): void => {
-    aborted.reject(new Error('the sound did not open in time', { cause: signal.reason }));
-  };
+  const aborted = new Promise<never>((_resolve, reject) => {
+    const giveUp = (): void => {
+      reject(new Error('the sound did not open in time', { cause: signal.reason }));
+    };
 
-  signal.addEventListener('abort', giveUp, { once: true });
+    signal.addEventListener('abort', giveUp, { once: true });
+
+    stopWatching = () => {
+      signal.removeEventListener('abort', giveUp);
+    };
+  });
 
   try {
-    return await Promise.race([openWorklet(context, stream, handlers), aborted.promise]);
+    return await Promise.race([openWorklet(context, stream, handlers), aborted]);
   } catch (error) {
     closeContext(context);
     throw error;
   } finally {
-    signal.removeEventListener('abort', giveUp);
+    stopWatching?.();
   }
 }
 
@@ -57,21 +63,22 @@ async function openWorklet(
 
   const node = new AudioWorkletNode(context, 'call-audio', { outputChannelCount: [1] });
 
-  const calibrated = Promise.withResolvers<void>();
+  const calibrated = new Promise<void>((resolve, reject) => {
+    node.addEventListener('processorerror', () => {
+      reject(new Error('the audio worklet failed'));
 
-  node.addEventListener('processorerror', () => {
-    calibrated.reject(new Error('the audio worklet failed'));
-    handlers.onFailed();
-  });
+      handlers.onFailed();
+    });
 
-  node.port.addEventListener('message', (event: MessageEvent<MixerNews>) => {
-    const news = event.data;
+    node.port.addEventListener('message', (event: MessageEvent<MixerNews>) => {
+      const news = event.data;
 
-    if (news === 'calibrated') {
-      calibrated.resolve();
-    }
+      if (news === 'calibrated') {
+        resolve();
+      }
 
-    noteNews(news, handlers);
+      noteNews(news, handlers);
+    });
   });
 
   node.port.start();
@@ -89,7 +96,7 @@ async function openWorklet(
     .connect(node)
     .connect(context.destination);
 
-  await calibrated.promise;
+  await calibrated;
 
   const send = (order: MixerOrder): void => {
     const moved = order instanceof ArrayBuffer ? [order] : [];

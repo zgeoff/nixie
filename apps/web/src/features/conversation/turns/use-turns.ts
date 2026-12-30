@@ -13,6 +13,7 @@ import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { NixieClient, WireEvent } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
+import { sortValues } from '../../../system/utils/sort-values.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { pickActionRange } from './pick-action-range.ts';
 import { readThreadActions } from './read-thread-actions.ts';
@@ -208,7 +209,10 @@ export function useTurns(
 
   return {
     stops: isOriginal ? (history.data ?? []) : [],
-    turns: [...turns.values()].toSorted((first, second) => first.startedAtMs - second.startedAtMs),
+    turns: sortValues(
+      [...turns.values()],
+      (first, second) => first.startedAtMs - second.startedAtMs,
+    ),
     inboxes,
     actions: new Map(
       actionReads.flatMap((read) => read.data ?? []).map((record) => [record.id, record]),

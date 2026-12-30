@@ -1,3 +1,5 @@
+import { sortValues } from './sort-values.ts';
+
 // Whether two JSON values say the same. The order of an object's keys and a key with no value count for
 // nothing.
 export function isSameValue(first: unknown, second: unknown): boolean {
@@ -9,7 +11,7 @@ function toSortedText(value: unknown): string {
     JSON.stringify(value, (_key, held: unknown) =>
       typeof held === 'object' && held !== null && !Array.isArray(held)
         ? Object.fromEntries(
-            Object.entries(held).toSorted(([left], [right]) => (left < right ? -1 : 1)),
+            sortValues(Object.entries(held), ([left], [right]) => (left < right ? -1 : 1)),
           )
         : held,
     ) ?? ''
