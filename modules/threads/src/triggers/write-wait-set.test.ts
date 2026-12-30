@@ -85,7 +85,6 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
 
   return {
     host,
-    columns,
     act,
     actIn,
 
