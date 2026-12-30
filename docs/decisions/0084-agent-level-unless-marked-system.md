@@ -24,4 +24,4 @@ this is carried out.
 | --------------------------------------------- | ------------------------------------------------------------------------- |
 | every agent reads every item                  | An agent reads what another wrote about itself as a note about itself.    |
 | store an owner on each item, so it can move   | It keeps a second copy of who made the item, and marking covers the need. |
-| give system items to nixie itself, not agents | A retired agent's items would need a new owner to keep the same rules.    |
+| give system items to nixie itself, not agents | A system item stays system after its agent is retired, with no new owner. |
