@@ -1,4 +1,5 @@
 import type { WebModule } from '../modules/types.ts';
+import { parseURL } from '../utils/parse-url.ts';
 import { pickField } from '../utils/pick-field.ts';
 import type { AnswerResult, Question } from './types.ts';
 
@@ -21,7 +22,7 @@ export function openApprovedSignIn(
   const address = pickField(answer.result.value, 'authorizeURL');
 
   // A retry can get the stored answer with a mark in place of the address.
-  if (typeof address === 'string' && URL.canParse(address)) {
+  if (typeof address === 'string' && parseURL(address) !== null) {
     globalThis.location.assign(address);
   }
 

@@ -1,9 +1,11 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { waitFor as waitForBrowser } from '@testing-library/react';
 import { waitFor } from '@zgeoff/testing';
 import type { LockState } from '../lock/types.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
+import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import type { ShownPage } from './create-show-sender.ts';
 import { createShowSender } from './create-show-sender.ts';
 
@@ -70,20 +72,29 @@ function setupTest() {
   };
 }
 
-test('it says that the page is on screen as its feed opens, and every 60 seconds', async () => {
+test('it reports presence at opening and each minute without the newer abort and promise APIs', async () => {
+  hideBrowserMethod(AbortSignal, 'any');
+  hideBrowserMethod(Promise, 'withResolvers');
+
   const ctx = setupTest();
 
   ctx.sender.updateFeed('feed-1');
 
-  await ctx.waitForSent(1);
+  await waitForBrowser(() => {
+    expect(ctx.sent).toHaveLength(1);
+  });
 
   ctx.timer.advance(60_000);
 
-  await ctx.waitForSent(2);
+  await waitForBrowser(() => {
+    expect(ctx.sent).toHaveLength(2);
+  });
 
   ctx.timer.advance(60_000);
 
-  await ctx.waitForSent(3);
+  await waitForBrowser(() => {
+    expect(ctx.sent).toHaveLength(3);
+  });
 
   expect(ctx.sent).toStrictEqual([
     { feedID: 'feed-1', threadID: null, atMs: 0 },

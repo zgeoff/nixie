@@ -68,19 +68,22 @@ async function sendWithinIdlePeriod(
     callerSignal?.addEventListener('abort', forwardAbort, { once: true });
   }
 
-  const stalled = Promise.withResolvers<never>();
+  let stopTimer: (() => void) | undefined;
 
-  const stopTimer = watch.startTimer(() => {
-    const reason = new Error(`the event stream sent no response for ${watch.idleMs} ms`);
+  const stalled = new Promise<never>((_resolve, reject) => {
+    stopTimer = watch.startTimer(() => {
+      const reason = new Error(`the event stream sent no response for ${watch.idleMs} ms`);
 
-    link.abort(reason);
-    stalled.reject(reason);
-  }, watch.idleMs);
+      link.abort(reason);
+
+      reject(reason);
+    }, watch.idleMs);
+  });
 
   try {
-    return await Promise.race([send(url, { ...init, signal: link.signal }), stalled.promise]);
+    return await Promise.race([send(url, { ...init, signal: link.signal }), stalled]);
   } finally {
-    stopTimer();
+    stopTimer?.();
   }
 }
 
