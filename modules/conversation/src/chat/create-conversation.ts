@@ -534,7 +534,6 @@ export function createConversation(options: CreateConversationOptions) {
     },
     readRecentChat,
     legacyFeature,
-    wakeLimitOperations,
     readWakeLimit: kit.readPort(async (tx) => {
       const limit = await readWakeLimit(tx);
 
