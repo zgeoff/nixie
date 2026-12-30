@@ -15,6 +15,21 @@ test.each([
     'attachment; filename="cafe.pdf"; filename*=UTF-8\'\'caf%C3%A9.pdf',
     'café.pdf',
   ],
+  [
+    'an extended name split in the middle of a letter',
+    "attachment; filename*0*=UTF-8''caf%C3; filename*1*=%A9%20menu.pdf",
+    'café menu.pdf',
+  ],
+  [
+    'a split name whose pieces come out of order',
+    'attachment; filename*1="menu; "; filename*2="2027.pdf"; filename*0="Autumn "',
+    'Autumn menu; 2027.pdf',
+  ],
+  [
+    'a split name that is extended in part',
+    'attachment; filename*0*=UTF-8\'\'caf%C3%A9; filename*1=" 100%25.pdf"',
+    'café 100%25.pdf',
+  ],
 ])('#parseContentType reads %s', (_name, header, expected) => {
   const parsed = parseContentType(header);
 

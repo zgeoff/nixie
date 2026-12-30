@@ -35,7 +35,7 @@ test('it lists each account with the short ID that the assistant reads for it', 
   expect(listed.accounts[0]?.shortID).toStartWith('gac_');
 });
 
-test('it lists a task run only the accounts that it may use', async () => {
+test('it lists a run only the accounts that it may use', async () => {
   const ctx = await setupTest();
 
   await ctx.connect(ctx.robin);
