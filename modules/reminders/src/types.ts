@@ -34,7 +34,6 @@ export interface ReminderDelivery extends ReminderDestination {
 
 export interface ReminderAddressing {
   readonly threadSubjectType: `${string}.${string}`;
-  readonly readLegacyDestination: (wired: WiredRead) => Promise<ReminderDestination | null>;
   readonly readThreadUnavailable: (wired: WiredRead, threadID: string) => Promise<string | null>;
   readonly deliver: WiredPort<[delivery: ReminderDelivery], void>;
   readonly writeHeldNotice?: WiredPort<

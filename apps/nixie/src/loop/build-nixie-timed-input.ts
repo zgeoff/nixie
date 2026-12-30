@@ -1,4 +1,3 @@
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { OrdinaryOptions, createOrdinaryThreads } from '@heynixie/conversation';
 import { formatReminderArrival } from '@heynixie/reminders';
 import type { ReminderAddressing } from '@heynixie/reminders';
@@ -25,7 +24,6 @@ export function buildNixieTimedInput(
   return {
     reminderAddressing: {
       threadSubjectType: 'conversation.thread',
-      readLegacyDestination: () => Promise.resolve({ threadID: CONVERSATION_THREAD_ID }),
       readThreadUnavailable: async (wired, threadID) => {
         const hasThread = await readOrdinary().readHasThread(wired, threadID);
 

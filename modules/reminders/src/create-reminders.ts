@@ -69,10 +69,10 @@ export function createReminders(options: ReminderOptions) {
       writeImportedReminder(tx, kit.uses.due, input),
     ),
     bindLegacyReminders: kit.port(async (tx, destination: ReminderDestination) => {
-      for (const entry of await readRemindersForUpgrade(tx, destination)) {
+      for (const reminderID of await readRemindersForUpgrade(tx)) {
         await tx.append({
           kind: 'reminders.destination-imported',
-          subject: { type: 'reminders.reminder', id: entry.reminderID },
+          subject: { type: 'reminders.reminder', id: reminderID },
           payload: { ...destination },
         });
       }
