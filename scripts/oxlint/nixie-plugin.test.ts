@@ -578,6 +578,10 @@ test.each([
     what: 'a component drawn from held data',
     drawn: 'read.data === undefined ? null : <AlphaForm />',
   },
+  {
+    what: 'a component drawn on success or from held data',
+    drawn: 'read.isSuccess || read.data !== undefined ? <AlphaForm /> : null',
+  },
   { what: 'words drawn on success', drawn: 'read.isSuccess ? <p>Saved.</p> : null' },
 ])('it accepts $what', async (row) => {
   const ctx = await setupTest();

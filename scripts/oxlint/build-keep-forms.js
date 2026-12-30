@@ -1,8 +1,7 @@
 import { pickPropertyName } from './is-global.js';
-import { isTestCode } from './is-test-code.js';
 
 // A query keeps its data when a later read fails, but it is no longer a success. A component drawn
-// only on success goes away then, with what somebody typed in it. Test code is exempt.
+// only on success goes away then, with what somebody typed in it.
 export function buildKeepForms() {
   return {
     meta: {
@@ -14,13 +13,9 @@ export function buildKeepForms() {
       schema: [],
     },
     create(context) {
-      if (isTestCode(context)) {
-        return {};
-      }
-
       return {
         ConditionalExpression: (node) => {
-          if (readsSuccess(node.test) && holdsComponent(node.consequent)) {
+          if (isSuccessCheck(node.test) && hasComponent(node.consequent)) {
             context.report({ node, messageId: 'dropped' });
           }
         },
@@ -29,18 +24,18 @@ export function buildKeepForms() {
   };
 }
 
-function readsSuccess(node) {
-  if (node.type === 'LogicalExpression') {
-    return [node.left, node.right].some((side) => readsSuccess(side));
+function isSuccessCheck(node) {
+  if (node.type === 'LogicalExpression' && node.operator === '&&') {
+    return [node.left, node.right].some((side) => isSuccessCheck(side));
   }
 
   return node.type === 'MemberExpression' && pickPropertyName(node) === 'isSuccess';
 }
 
 // Looks through every node inside, because a list draws its rows from a callback.
-function holdsComponent(value) {
+function hasComponent(value) {
   if (Array.isArray(value)) {
-    return value.some((child) => holdsComponent(child));
+    return value.some((child) => hasComponent(child));
   }
 
   if (typeof value?.type !== 'string') {
@@ -51,7 +46,7 @@ function holdsComponent(value) {
     return true;
   }
 
-  return Object.entries(value).some(([key, child]) => key !== 'parent' && holdsComponent(child));
+  return Object.entries(value).some(([key, child]) => key !== 'parent' && hasComponent(child));
 }
 
 function isComponentName(name) {
