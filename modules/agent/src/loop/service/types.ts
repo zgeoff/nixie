@@ -142,7 +142,8 @@ export interface LoopServiceOptions<Profile> {
   readonly model: AgentModel<Profile>;
   readonly scrubber: AgentScrubber;
 
-  // The thread whose failing turns the health check tells of, which is the conversation.
+  // The thread whose failing turns the health check tells of even once they gave up, which is the
+  // conversation. It tells of any other thread's while its turn still tries again.
   readonly watchedThreadID: string;
 
   // Hears of each transcript that a thread opens, and of one that was erased, in the transaction that

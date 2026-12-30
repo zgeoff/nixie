@@ -47,7 +47,9 @@ test.each([
   const ends = row.end === null ? [] : [ctx.ended(row.end)];
   const errors = row.errors.map((error) => ctx.failed(error));
 
-  expect(pickTurnsReport([...errors, ...ends], 3)).toStrictEqual({ isReady: true });
+  expect(pickTurnsReport([...errors, ...ends], 3, 'the conversation')).toStrictEqual({
+    isReady: true,
+  });
 });
 
 test.each([
@@ -81,7 +83,7 @@ test.each([
   const ends = row.end === null ? [] : [ctx.ended(row.end)];
   const errors = row.errors.map((error) => ctx.failed(error));
 
-  expect(pickTurnsReport([...errors, ...ends], 3)).toStrictEqual({
+  expect(pickTurnsReport([...errors, ...ends], 3, 'the conversation')).toStrictEqual({
     isReady: false,
     reason: row.reason,
   });
@@ -95,6 +97,7 @@ test('it counts no failed summary and no restart towards the limit', () => {
     pickTurnsReport(
       [ctx.failed('overloaded', 'compaction'), ctx.failed('overloaded'), cut, ctx.failed('quota')],
       3,
+      'the conversation',
     ),
   ).toStrictEqual({ isReady: true });
 });
@@ -105,7 +108,11 @@ test('it names only the failures it counts, once they reach the limit', () => {
   const failed = ctx.failed('overloaded');
 
   expect(
-    pickTurnsReport([failed, cut, ctx.failed('quota', 'compaction'), failed, failed, cut], 3),
+    pickTurnsReport(
+      [failed, cut, ctx.failed('quota', 'compaction'), failed, failed, cut],
+      3,
+      'the conversation',
+    ),
   ).toStrictEqual({
     isReady: false,
     reason: "The conversation's last 3 model requests failed, the last with overloaded.",
@@ -115,7 +122,9 @@ test('it names only the failures it counts, once they reach the limit', () => {
 test('it is ready again once the model answers with a summary after a refused credential', () => {
   const ctx = setupTest();
 
-  expect(pickTurnsReport([ctx.failed('auth', 'compaction'), ctx.summarized()], 3)).toStrictEqual({
+  expect(
+    pickTurnsReport([ctx.failed('auth', 'compaction'), ctx.summarized()], 3, 'the conversation'),
+  ).toStrictEqual({
     isReady: true,
   });
 });
@@ -124,7 +133,9 @@ test('it counts from the start again after the model answered with a summary', (
   const ctx = setupTest();
   const failed = ctx.failed('overloaded');
 
-  expect(pickTurnsReport([failed, failed, ctx.summarized(), failed], 3)).toStrictEqual({
+  expect(
+    pickTurnsReport([failed, failed, ctx.summarized(), failed], 3, 'the conversation'),
+  ).toStrictEqual({
     isReady: true,
   });
 });
@@ -133,7 +144,9 @@ test('it says that restarts cut the requests of a turn that gave up', () => {
   const ctx = setupTest();
   const cut = { ...ctx.failed(null), cutBy: 'restart' } as const;
 
-  expect(pickTurnsReport([cut, cut, cut, ctx.ended('failed')], 3)).toStrictEqual({
+  expect(
+    pickTurnsReport([cut, cut, cut, ctx.ended('failed')], 3, 'the conversation'),
+  ).toStrictEqual({
     isReady: false,
     reason: "The conversation's last 3 model requests failed, the last because nixie restarted.",
   });
@@ -143,7 +156,11 @@ test('it stays not ready when the user stops the turn after one that gave up', (
   const ctx = setupTest();
 
   expect(
-    pickTurnsReport([ctx.failed('billing'), ctx.ended('failed'), ctx.ended('interrupted')], 3),
+    pickTurnsReport(
+      [ctx.failed('billing'), ctx.ended('failed'), ctx.ended('interrupted')],
+      3,
+      'the conversation',
+    ),
   ).toStrictEqual({
     isReady: false,
     reason: "The conversation's last model request failed, the last with billing.",
