@@ -34,7 +34,7 @@ interface ElementRule {
   readonly counts: 'hidden' | 'furniture' | 'article' | 'main' | 'banner' | null;
 }
 
-type Region = 'article' | 'main' | 'page';
+type Region = 'main' | 'page';
 
 // a run of the page's raw text, or the end of a link to the target
 type TextPart = string | { readonly target: string };
@@ -64,7 +64,7 @@ function buildReadingState(pageURL: URL, baseURL: URL): ReadingState {
     pageURL,
     baseURL,
     title: [],
-    regions: { article: [], main: [], page: [] },
+    regions: { main: [], page: [] },
     depth: { hidden: 0, furniture: 0, article: 0, main: 0, banner: 0 },
     links: [],
     openLinks: [],
@@ -172,10 +172,6 @@ function getOpenRegions(reading: ReadingState): Region[] {
     regions.push('main');
   }
 
-  if (reading.depth.article > 0) {
-    regions.push('article');
-  }
-
   return regions;
 }
 
@@ -271,7 +267,9 @@ function collectElement(
   });
 }
 
-const regionOrder: readonly Region[] = ['article', 'main', 'page'];
+// An article is no region of its own, because a review or a related card is often one too, and the
+// text around it would be lost.
+const regionOrder: readonly Region[] = ['main', 'page'];
 
 function pickContentRegion(regions: ReadingState['regions']): Region | null {
   const region = regionOrder.find(
