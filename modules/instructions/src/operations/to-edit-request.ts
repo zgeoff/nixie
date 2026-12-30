@@ -3,6 +3,7 @@ import type { PromptChange, PromptEditRequest } from '../edit/types.ts';
 import type { EditInput } from '../schema/constants.ts';
 
 export interface PromptEditDraft extends PromptEditRequest {
+  readonly agentID: string | null;
   readonly version: number | null;
   readonly reason: string | null;
 }
@@ -14,6 +15,7 @@ export function toEditRequest(input: EditInput): PromptEditDraft {
   return {
     prompt: input.prompt,
     part: input.part ?? null,
+    agentID: input.agentID ?? null,
     version: input.version,
     reason: reason === '' ? null : reason,
     change: input.reset === true ? 'reset' : toTextEdit(input),

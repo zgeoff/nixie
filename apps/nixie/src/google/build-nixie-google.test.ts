@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { ACCOUNT_SUBJECT_TYPE } from '@heynixie/google';
+import { field } from '@heynixie/kernel';
 import { ruleBodySchema } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -256,6 +257,481 @@ test('it reads an event on a call with its words fenced, because somebody else m
   expect(speech.sessions[0]?.results[0]).toMatch(
     /<tool-result source="untrusted" field="events\.0\.title" fence="[\w-]+">\nPrune the pears\n/u,
   );
+});
+
+test('it previews a limited agent and gives its model protected previews and inspections', async () => {
+  const ctx = await startGoogleTestNixie(true);
+
+  const you = ctx.nixie.you;
+
+  const created = await ctx.actWithTap('agents.create', {
+    name: 'Juniper',
+    instructions: 'Use the numbers on the seed packet.',
+    tools: [
+      'threads_read',
+      'models_inspect_reply',
+      'models_inspect_request',
+      'instructions_render',
+    ],
+  });
+
+  invariant(created.kind === 'done');
+
+  ctx.script({ text: 'Plant the beans in the blue tray.' });
+
+  const opened = await you.act('conversation.create-thread', {
+    message: 'The catalogue uses blue trays.',
+    agentID: created.value.agentID,
+  });
+
+  invariant(opened.kind === 'done');
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const history = await waitFor(async () => {
+    const read = await you.act('conversation.read-thread', { threadID });
+
+    invariant(read.kind === 'done');
+
+    expect(read.value.messages.at(-1)?.text).toBe('Plant the beans in the blue tray.');
+
+    return read.value;
+  });
+
+  const [member] = history.thread.participants;
+  const reply = history.messages.at(-1);
+
+  invariant(member !== undefined && reply !== undefined);
+
+  const preview = await you.act('instructions.render', {
+    agentID: created.value.agentID,
+    threadID,
+  });
+
+  const messageID = field.id('conversation.message').parse(reply.messageID);
+
+  const inspected = await you.act('models.inspect-reply', { messageID });
+
+  const [firstRequest] = ctx.requests;
+
+  invariant(preview.kind === 'done' && inspected.kind === 'done' && firstRequest !== undefined);
+
+  expect({
+    system: preview.value.system,
+    actor: inspected.value.agent,
+    copy: inspected.value.body,
+    toolNames: preview.value.tools.map((tool) => tool.name),
+  }).toStrictEqual({
+    system: firstRequest.system,
+    actor: 'Juniper',
+    copy: JSON.stringify(firstRequest),
+    toolNames: expect.arrayContaining([
+      'threads_read',
+      'models_inspect_reply',
+      'models_inspect_request',
+      'instructions_render',
+    ]),
+  });
+
+  expect(preview.value.tools.map((tool) => tool.name)).not.toContain('memory_recall');
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'models_inspect_reply', input: { messageID: reply.messageID } },
+        {
+          name: 'models_inspect_request',
+          input: {
+            turnID: inspected.value.turnID,
+            requestID: inspected.value.requestID,
+          },
+        },
+        {
+          name: 'instructions_render',
+          input: {
+            agentID: created.value.agentID,
+            threadID,
+            draft: { version: null, instructions: 'Mark the seed flats with copper labels.' },
+          },
+        },
+      ],
+    },
+    { text: 'Both inspections show the earlier input.' },
+  );
+
+  const sent = await you.act('conversation.send', {
+    threadID,
+    membershipVersion: history.thread.membershipVersion,
+    message: 'Inspect the earlier request.',
+  });
+
+  invariant(sent.kind === 'done');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const results = ctx.requests[2]?.messages.filter((message) => message.role === 'result');
+
+  expect(results).toStrictEqual([
+    expect.objectContaining({
+      text: expect.stringContaining('The catalogue uses blue trays.'),
+      isError: false,
+    }),
+    expect.objectContaining({
+      text: expect.stringContaining('The catalogue uses blue trays.'),
+      isError: false,
+    }),
+    expect.objectContaining({
+      text: expect.stringContaining('Mark the seed flats with copper labels.'),
+      isError: false,
+    }),
+  ]);
+
+  const transcript = await you.act('agent.transcript', { threadID: member.inboxID });
+
+  invariant(transcript.kind === 'done');
+
+  const recorded = transcript.value.filter((entry) => entry.kind === 'tool-use-ended');
+
+  expect({
+    count: recorded.length,
+    revealsText: recorded.some((entry) => /blue trays|copper labels/u.test(entry.text ?? '')),
+  }).toStrictEqual({ count: 3, revealsText: false });
+
+  const copies = await you.act('models.read-copies', { threadID: member.inboxID });
+
+  invariant(copies.kind === 'done');
+
+  expect(copies.value).toHaveLength(2);
+});
+
+test.each(['copy', 'reconstructed'] as const)(
+  'it delivers protected thread results from %s under the calling agent’s current rules',
+  async (source) => {
+    const ctx = await startGoogleTestNixie(source === 'copy');
+
+    const you = ctx.nixie.you;
+    const inspection = 'models_inspect_request';
+    const replyInspection = 'models_inspect_reply';
+    const render = 'instructions_render';
+
+    const created = await ctx.actWithTap('agents.create', {
+      name: 'Rowan',
+      tools: ['threads_read', 'actions_list', inspection, replyInspection, render],
+    });
+
+    invariant(created.kind === 'done');
+
+    const agentID = created.value.agentID;
+
+    const actors = await you.act('kernel.actors', {});
+
+    invariant(actors.kind === 'done');
+
+    const actor = actors.value.find((one) => one.label === 'Rowan');
+
+    invariant(actor !== undefined);
+
+    const originalText = 'The checkered vase stands beside the window.';
+    const draftText = 'Measure the vase with a linen tape.';
+
+    ctx.script({ text: 'I have the location.' });
+
+    const opened = await you.act('conversation.create-thread', { agentID, message: originalText });
+
+    invariant(opened.kind === 'done');
+
+    const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+    const messageID = await waitFor(async () => {
+      const history = await you.act('conversation.read-thread', { threadID });
+
+      invariant(history.kind === 'done');
+
+      const reply = history.value.messages.at(-1);
+
+      expect(reply?.text).toBe('I have the location.');
+
+      invariant(reply !== undefined);
+
+      return field.id('conversation.message').parse(reply.messageID);
+    });
+
+    const past = await you.act('models.inspect-reply', { messageID });
+
+    const [sent] = ctx.requests;
+
+    invariant(past.kind === 'done' && past.value.source === source && sent !== undefined);
+
+    const body = source === 'copy' ? JSON.stringify(sent) : originalText;
+
+    const chosen = await ctx.browser.act('agents.choose-default', { agentID });
+
+    invariant(chosen.kind === 'done');
+
+    const speech = ctx.startSpeech();
+
+    await ctx.startCall();
+
+    const [session] = speech.sessions;
+
+    invariant(session !== undefined);
+
+    expect(session.instructions).toContain('You are Rowan.');
+    expect(session.instructions).toContain('Find other tools with tool_search');
+    expect(session.tools).toIncludeAllMembers(['tool_search', 'tool_call', 'calls_goodbye']);
+    expect(session.tools).not.toIncludeAnyMembers([inspection, replyInspection, render]);
+
+    const requestInput = { turnID: past.value.turnID, requestID: past.value.requestID };
+
+    const protectedCalls = [
+      { name: inspection, input: requestInput },
+      { name: replyInspection, input: { messageID } },
+      {
+        name: render,
+        input: { agentID, threadID, draft: { version: null, instructions: draftText } },
+      },
+    ];
+
+    const search = [inspection, replyInspection, render].map((name) => ({
+      name: 'tool_search',
+      input: { query: name },
+    }));
+
+    const use = protectedCalls.map((tool) => ({
+      name: 'tool_call',
+      input: { name: tool.name, input: tool.input },
+    }));
+
+    speech.script({ use: search }, { use }, { say: 'I saw both inputs and the preview.' });
+    speech.hear('Open the earlier model input and preview these settings.');
+
+    await waitFor(
+      () => {
+        expect(session.results).toHaveLength(search.length + use.length);
+      },
+      { label: 'deferred search and protected results', timeoutMs: 2000 },
+    );
+
+    expect(session.results.slice(0, search.length)).toStrictEqual(
+      [inspection, replyInspection, render].map((name) => expect.stringContaining(name)),
+    );
+
+    expect(session.results.slice(search.length)).toStrictEqual([
+      expect.stringContaining(body),
+      expect.stringContaining(body),
+      expect.stringContaining(draftText),
+    ]);
+
+    expect(session.results.slice(search.length, search.length + 2).join('\n')).toContain(
+      `"source":"${source}"`,
+    );
+
+    speech.script(
+      {
+        use: [
+          {
+            name: 'tool_call',
+            input: { name: 'models_read_copy', input: { requestID: past.value.requestID } },
+          },
+        ],
+      },
+      { say: 'I have no export tool.' },
+    );
+
+    speech.hear('Can you export that input?');
+
+    await waitFor(() => {
+      expect(session.results.at(-1)).toBe('You have no tool named models_read_copy.');
+    });
+
+    const longDraft = 'Keep the measurements in order. '.repeat(1100);
+
+    speech.script(
+      {
+        use: [
+          {
+            name: 'tool_call',
+            input: {
+              name: render,
+              input: { agentID, threadID, draft: { version: null, instructions: longDraft } },
+            },
+          },
+        ],
+      },
+      { say: 'That preview is too long.' },
+    );
+
+    speech.hear('Preview this long draft.');
+
+    await waitFor(() => {
+      expect(session.results.at(-1)).toBe(
+        'The result is too long for a call. Ask for a smaller result.',
+      );
+    });
+
+    const activity = await you.act('kernel.activity', { newestFirst: true, limit: 100 });
+
+    invariant(activity.kind === 'done');
+
+    const operationNames = [
+      'models.inspect-request-reference',
+      'models.inspect-reply-reference',
+      'instructions.render-reference',
+    ];
+
+    const actions = activity.value.records.filter((action) =>
+      operationNames.includes(action.operation),
+    );
+
+    const retained = await Promise.all(
+      actions.map(async (action) => {
+        const result = await you.act('kernel.result', { actionID: action.id });
+
+        return { operation: action.operation, result: JSON.stringify(result) };
+      }),
+    );
+
+    expect(retained).toIncludeSameMembers(
+      [...operationNames, 'instructions.render-reference'].map((operation) => ({
+        operation,
+        result: expect.stringContaining(actor.id),
+      })),
+    );
+
+    expect(JSON.stringify(retained)).not.toMatch(
+      /checkered vase|linen tape|Keep the measurements in order/u,
+    );
+
+    const denied = await ctx.actWithTap('rules.change', {
+      kind: 'write',
+      body: {
+        name: 'Keep request bodies and prompt previews off this agent',
+        actors: [actor.id],
+        ruling: 'deny',
+        effects: ['models.read-copy', 'instructions.render-reference'],
+      },
+    });
+
+    invariant(denied.kind === 'done');
+
+    speech.script({ use }, { say: 'Those requests were refused.' });
+    speech.hear('Open the same inputs again.');
+
+    await waitFor(
+      () => {
+        expect(session.results).toHaveLength(search.length + use.length * 2 + 2);
+      },
+      { label: 'refused results after the rule change', timeoutMs: 1500 },
+    );
+
+    expect(session.results.slice(-use.length)).toStrictEqual([
+      expect.stringMatching(/denied|cannot open|refus/iu),
+      expect.stringMatching(/denied|cannot open|refus/iu),
+      expect.stringMatching(/denied|cannot open|refus/iu),
+    ]);
+
+    expect(session.results.slice(-use.length).join('\n')).not.toMatch(/checkered vase|linen tape/u);
+
+    const stillOpen = await you.act('models.inspect-reply', { messageID });
+
+    expect(stillOpen).toMatchObject({
+      kind: 'done',
+      value: { source, body: expect.stringContaining(body) },
+    });
+
+    speech.setDown(true);
+    speech.setDown(false);
+
+    const background = await waitFor(
+      () => {
+        const context = speech.sessions[1]?.told[0];
+
+        invariant(context !== undefined);
+
+        return context;
+      },
+      { label: 'call history after reconnect', timeoutMs: 1200 },
+    );
+
+    expect(background).toContain('snapshot');
+    expect(background).not.toMatch(/checkered vase|linen tape/u);
+  },
+);
+
+test('it opens the originating request behind a cross-thread post after restarting', async () => {
+  const ctx = await startGoogleTestNixie(true);
+
+  const you = ctx.nixie.you;
+  const destinationID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const rule = await ctx.actWithTap('rules.change', {
+    kind: 'write',
+    body: { name: 'Allow delivery notes', ruling: 'allow', effects: ['conversation.post-thread'] },
+  });
+
+  invariant(rule.kind === 'done', () => JSON.stringify(rule));
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'threads_send',
+          input: {
+            threadID: destinationID,
+            message: 'The courier left the parcel beside the steps.',
+          },
+        },
+      ],
+    },
+    { text: 'I sent the parcel note.' },
+    { text: 'I have the parcel note.' },
+  );
+
+  const source = await you.act('conversation.create-thread', {
+    message: 'Post the parcel location.',
+  });
+
+  invariant(source.kind === 'done');
+
+  await waitFor(() => {
+    expect(ctx.requests.length).toBeGreaterThanOrEqual(2);
+  });
+
+  const toolResult = ctx.requests
+    .flatMap((entry) => entry.messages)
+    .find((message) => message.role === 'result' && message.name === 'threads_send');
+
+  expect(toolResult).toMatchObject({ isError: false });
+
+  const posted = await waitFor(async () => {
+    const result = await you.act('conversation.read-thread', { threadID: destinationID });
+
+    invariant(result.kind === 'done');
+
+    const message = result.value.messages.find(
+      (entry) => entry.text === 'The courier left the parcel beside the steps.',
+    );
+
+    invariant(message !== undefined);
+
+    return message;
+  });
+
+  const [request] = ctx.requests;
+
+  invariant(request !== undefined);
+
+  await ctx.restart();
+
+  const messageID = field.id('conversation.message').parse(posted.messageID);
+
+  const inspected = await ctx.nixie.you.act('models.inspect-reply', { messageID });
+
+  invariant(inspected.kind === 'done');
+
+  expect(inspected.value.body).toBe(JSON.stringify(request));
 });
 
 test('it names Google in the health of nixie', async () => {

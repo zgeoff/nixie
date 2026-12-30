@@ -68,7 +68,14 @@ export async function writeAnswer(
 
     const reply = messageID === null ? null : { type: 'threads.message', id: messageID };
 
-    await writeModelMessage(tx, threadID, { turnID, requestID, event, reply, isRepeat });
+    await writeModelMessage(tx, threadID, {
+      turnID,
+      requestID,
+      event,
+      reply,
+      isRepeat,
+      live: run.runtime.liveToolResults,
+    });
 
     if (!isRepeat) {
       await writeRequestVerdict(tx, run, ended);

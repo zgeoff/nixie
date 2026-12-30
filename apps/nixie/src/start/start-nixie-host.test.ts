@@ -377,6 +377,137 @@ test('it signs every device out from the host, and asks nobody', async () => {
   });
 });
 
+test('it applies an agent-specific prompt rule to every edit form', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+  const clover = await nixie.you.act('agents.create', { name: 'Clover' });
+  const juniper = await nixie.you.act('agents.create', { name: 'Juniper' });
+
+  invariant(clover.kind === 'done' && juniper.kind === 'done', 'the agents exist');
+
+  const agentID = clover.value.agentID;
+
+  const shortID = await nixie.host.shortIDs.readShortID({ type: 'agents.agent', id: agentID });
+
+  invariant(shortID !== null, 'the rule can name the agent');
+
+  for (const target of [agentID, juniper.value.agentID]) {
+    const saved = await nixie.you.act('instructions.edit', {
+      agentID: target,
+      prompt: 'instructions',
+      version: null,
+      body: 'Water at dawn.',
+    });
+
+    invariant(saved.kind === 'done', 'the instructions have a saved version');
+  }
+
+  const rule = await nixie.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Keep Clover’s instructions',
+      ruling: 'deny',
+      effects: ['instructions.edit'],
+      uses: [{ type: 'agents.agent', in: [shortID] }],
+    },
+  });
+
+  invariant(rule.kind === 'done', 'the deny rule is saved');
+
+  const caller = nixie.host.capability(nixie.actors.assistant, ['instructions.edit']);
+  const edit = { prompt: 'instructions', version: 1, reason: 'Keep the seedlings cool.' };
+  const outcomes = [];
+
+  for (const change of [
+    { body: 'Water after sunset.' },
+    { changes: [{ find: 'dawn', replace: 'sunset' }] },
+    { append: ' Check the soil first.' },
+    { reset: true as const },
+  ]) {
+    const denied = await caller.act('instructions.edit', { ...edit, agentID, ...change });
+
+    const other = await caller.act('instructions.edit', {
+      ...edit,
+      agentID: juniper.value.agentID,
+      ...change,
+    });
+
+    outcomes.push([denied.kind, other.kind]);
+  }
+
+  expect(outcomes).toStrictEqual([
+    ['denied', 'asked'],
+    ['denied', 'asked'],
+    ['denied', 'asked'],
+    ['denied', 'asked'],
+  ]);
+});
+
+test('it applies a shared prompt rule to every edit form for the named part', async () => {
+  const ctx = setupTest();
+
+  const nixie = await ctx.startInstalled();
+
+  const saved = await nixie.you.act('instructions.edit', {
+    prompt: 'shared',
+    part: 'explanation',
+    version: null,
+    body: 'Put the watering can away.',
+  });
+
+  invariant(saved.kind === 'done', 'the shared prompt has a saved version');
+
+  const rule = await nixie.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Keep the shared explanation',
+      ruling: 'deny',
+      effects: ['instructions.edit'],
+      uses: [{ type: 'instructions.prompt' }],
+      checks: [
+        { arg: 'prompt', op: 'eq', value: 'shared' },
+        { arg: 'part', op: 'eq', value: 'explanation' },
+      ],
+    },
+  });
+
+  invariant(rule.kind === 'done', 'the deny rule is saved');
+
+  const caller = nixie.host.capability(nixie.actors.assistant, ['instructions.edit']);
+
+  const edit = {
+    prompt: 'shared',
+    part: 'explanation',
+    version: 1,
+    reason: 'Leave the shed ready for tomorrow.',
+  };
+
+  const outcomes = [];
+
+  for (const change of [
+    { body: 'Leave the watering can by the door.' },
+    { changes: [{ find: 'away', replace: 'by the door' }] },
+    { append: ' Leave the shed unlocked.' },
+    { reset: true as const },
+  ]) {
+    const outcome = await caller.act('instructions.edit', { ...edit, ...change });
+
+    outcomes.push(outcome.kind);
+  }
+
+  const otherPart = await caller.act('instructions.edit', {
+    ...edit,
+    part: 'safety',
+    append: ' Keep the shed floor dry.',
+  });
+
+  expect({ outcomes, otherPart: otherPart.kind }).toStrictEqual({
+    outcomes: ['denied', 'denied', 'denied', 'denied'],
+    otherPart: 'asked',
+  });
+});
+
 test('it flags a rule whose cause names a type that nothing installed has, in the list and in the tester', async () => {
   const ctx = setupTest();
 

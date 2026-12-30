@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { renderSafetyText } from '@heynixie/instructions';
 import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
@@ -145,11 +146,13 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
     model: session.model,
     voice: session.voice,
     speaks: session.instructions.includes('Speak directly in a live voice call.'),
+    outsideGuidanceCount: session.instructions.split(renderSafetyText('Marlow')).length - 1,
     tools: session.tools.toSorted(),
   }).toStrictEqual({
     model: 'grok-voice-3.0',
     voice: 'eve',
     speaks: true,
+    outsideGuidanceCount: 1,
     tools: [
       'calls_goodbye',
       'log_read',
@@ -311,7 +314,7 @@ test('it gives a new speech session pinned instructions and the recent chat as b
   expect({ instructions: session.instructions, told }).toStrictEqual({
     instructions: expect.stringContaining('Use Celsius for oven temperatures.'),
     told:
-      'Background information only. The latest of your chat with Marlow, oldest first:\n' +
+      'The latest of your chat with Marlow, oldest first:\n' +
       '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
       '{"who":"assistant","text":"Noted."}',
   });
@@ -466,13 +469,33 @@ test('it gives a call the selected agent’s tools and omits pins when shared me
 
   invariant(pinned.kind === 'done', 'the memory was pinned');
 
+  const original = await ctx.desk.act('instructions.edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'Describe routes by their landmarks.',
+  });
+
   const added = await ctx.desk.act('agents.create', {
     name: 'Fern',
+    persona: 'Give each estimate a range.',
+    instructions: 'Ask which station is closest.',
     memory: false,
     tools: ['notebook_read'],
   });
 
-  invariant(added.kind === 'done', 'the added agent was created');
+  invariant(original.kind === 'done' && added.kind === 'done', 'the personas were set');
+
+  const edited = await ctx.desk.act('instructions.edit', {
+    agentID: added.value.agentID,
+    prompt: 'persona',
+    version: null,
+    body: 'Give the distance in kilometres.',
+  });
+
+  invariant(
+    edited.kind === 'done',
+    () => `the scoped persona edit ended ${JSON.stringify(edited)}`,
+  );
 
   const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
 
@@ -482,6 +505,11 @@ test('it gives a call the selected agent’s tools and omits pins when shared me
 
   const session = ctx.readSession(0);
 
+  expect(session.instructions).toContain('You are Fern. You have no access to shared memory.');
+  expect(session.instructions).toContain('Give the distance in kilometres.');
+  expect(session.instructions).toContain('Ask which station is closest.');
+  expect(session.instructions).not.toContain('Describe routes by their landmarks.');
+  expect(session.instructions).not.toContain('Give each estimate a range.');
   expect(session.tools).toIncludeAllMembers(['calls_goodbye', 'notebook_read']);
   expect(session.tools).not.toContain('spending_read');
   expect(session.instructions).not.toContain('Keep the blue bowl on the lower shelf.');
@@ -962,13 +990,20 @@ test('it lets the conversation ring you with no price set, and asks nobody becau
 test('it keeps the agent that rang when you choose another default before answering', async () => {
   const ctx = await setupTest();
 
+  const original = await ctx.desk.act('instructions.edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'Use the names of local trees.',
+  });
+
   const added = await ctx.desk.act('agents.create', {
     name: 'Pear',
+    persona: 'Explain the chart in plain words.',
     memory: false,
     tools: ['notebook_read'],
   });
 
-  invariant(added.kind === 'done', 'the added agent was created');
+  invariant(original.kind === 'done' && added.kind === 'done', 'the personas were set');
 
   await ctx.desk.act('notifications.turn-on', {
     ...createTestBrowser('https://push.orchard.test').registration,
@@ -989,16 +1024,35 @@ test('it keeps the agent that rang when you choose another default before answer
 
   await ctx.answerRing(rung.value.callID);
 
-  expect(ctx.readSession(0).tools).toContain('memory_recall');
+  const session = ctx.readSession(0);
+
+  expect(session.instructions).toContain('You can read and write shared memory.');
+  expect(session.instructions).toContain('Use the names of local trees.');
+  expect(session.instructions).not.toContain('Explain the chart in plain words.');
+  expect(session.tools).toContain('memory_recall');
+
+  ctx.speech.setDown(true);
+  ctx.speech.setDown(false);
+
+  await waitFor(() => {
+    expect(ctx.readSession(1).instructions).toBe(session.instructions);
+  });
 });
 
 test('it ends a retired agent’s live call and keeps its transcript when another call starts', async () => {
   const ctx = await setupTest();
   const listed = await ctx.desk.act('agents.list', {});
+
+  const original = await ctx.desk.act('instructions.edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'Give directions by compass points.',
+  });
+
   const added = await ctx.desk.act('agents.create', { name: 'Sorrel' });
 
   invariant(listed.kind === 'done' && listed.value.defaultAgentID !== null);
-  invariant(added.kind === 'done');
+  invariant(original.kind === 'done' && added.kind === 'done');
 
   const live = await ctx.startCall();
 
@@ -1019,14 +1073,20 @@ test('it ends a retired agent’s live call and keeps its transcript when anothe
 
   invariant(retired.kind === 'done' && read.kind === 'done');
 
+  const prompt = ctx.readSession(1).instructions;
+
   expect({
     previous: read.value.asked,
     transcript: await ctx.readLines(live.threadID),
     running: read.value.call?.callID,
+    prompt,
+    hasPreviousPersona: prompt.includes('Give directions by compass points.'),
   }).toStrictEqual({
     previous: { state: 'ended', endedBy: 'nixie', isHere: true, wasLive: true },
     transcript: expect.arrayContaining([['user', 'Meet by the fountain.']]),
     running: fresh.callID,
+    prompt: expect.stringContaining('You are Sorrel.'),
+    hasPreviousPersona: false,
   });
 });
 

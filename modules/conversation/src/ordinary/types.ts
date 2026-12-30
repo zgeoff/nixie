@@ -39,6 +39,8 @@ export interface OrdinaryMessage {
   readonly turnID: string | null;
   readonly sourceMessageID: string | null;
   readonly replyAuthor?: ReplyAuthor | null;
+  readonly sourceInboxID?: string | null;
+  readonly sourceActionID?: string | null;
   readonly state?: 'fresh-start';
 }
 

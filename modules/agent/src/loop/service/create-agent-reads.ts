@@ -1,6 +1,8 @@
 import type { ActionOrigin, ReadTx, WiredRead } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import type { BuiltLoop } from '../build-loop-feature.ts';
+import { buildRequestInspector } from '../inspect/build-request-inspector.ts';
+import type { RequestInspector } from '../inspect/types.ts';
 import { readThreadToolUses } from '../reads/read-thread-tool-uses.ts';
 import { readTurnFailures } from '../reads/read-turn-failures.ts';
 import type {
@@ -19,6 +21,7 @@ export interface AgentReads {
     wired: WiredRead,
     query: TurnFailureQuery,
   ) => Promise<readonly TurnFailureEntry[]>;
+  readonly requestInspector: RequestInspector;
 
   // What a model did on any thread, a task's too, past its summaries and fresh starts.
   readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
@@ -47,6 +50,7 @@ export function createAgentReads(
 
   return {
     readTurnFailures: (wired, query) => read(wired, (tx) => readTurnFailures(tx, query)),
+    requestInspector: buildRequestInspector(loop, scrubText),
     readToolUses: (wired, query) => read(wired, (tx) => readThreadToolUses(tx, query, scrubText)),
     readTranscript: async (wired, action) => {
       const threadID = findAskingThread(action.cause);

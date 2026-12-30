@@ -30,6 +30,7 @@ export async function writeContext(tx: WriteTx<LoopScope>, kept: KeptContext): P
       turnID: kept.turnID,
       zone: kept.zone,
       shownItems,
+      sourceRefs: blocks.length === 0 ? [] : kept.quotes.map((source) => ({ ...source })),
       ...(kept.afterRequestID === undefined ? {} : { afterRequestID: kept.afterRequestID }),
     },
     payload: {

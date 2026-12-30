@@ -23,7 +23,7 @@ test('it gives the lines oldest first, each with who said it', () => {
   const picked = pickContext(lines, [], 'Robin');
 
   expect(picked).toStrictEqual({
-    text: 'Background information only. What was said and done on this call so far, oldest first:\n{"who":"caller","text":"When do the tulips go in?"}\n{"who":"tool","text":"\\"November\\""}\n{"who":"you","text":"In November."}',
+    text: 'What was said and done on this call so far, oldest first:\n{"who":"caller","text":"When do the tulips go in?"}\n{"who":"tool","text":"\\"November\\""}\n{"who":"you","text":"In November."}',
     lines,
   });
 });
@@ -55,7 +55,7 @@ test('it gives the latest 40 chat messages within the size limit, oldest first',
 
   expect(picked).toStrictEqual({
     text: [
-      'Background information only. The latest of your chat with Robin, oldest first:',
+      'The latest of your chat with Robin, oldest first:',
       ...Array.from({ length: 39 }, (_, index) =>
         JSON.stringify({ who: 'user', text: `Seed packet ${String(index + 1)}` }),
       ),

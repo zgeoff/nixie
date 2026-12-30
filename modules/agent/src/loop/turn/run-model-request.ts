@@ -24,6 +24,7 @@ import { runUntilInterrupted } from './run-until-interrupted.ts';
 import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
 import { sendWaitEnded } from './send-wait-ended.ts';
+import { toJsonObject } from './to-json-object.ts';
 import type { StepRun } from './types.ts';
 import { writeRequestVerdict } from './write-request-verdict.ts';
 
@@ -132,7 +133,11 @@ async function runOpenedRequest(
   const interrupted = sending.interrupted;
   const threadID = run.thread.threadID;
   const model = route.model;
-  const oversize = findOversize(sending.built.request, route.provider.maxRequestBytes);
+
+  const live = await sending.built.readLive?.();
+
+  const built = live ?? sending.built;
+  const oversize = findOversize(built.request, route.provider.maxRequestBytes);
 
   if (oversize !== null) {
     return { kind: 'too-large', ...oversize };
@@ -150,8 +155,15 @@ async function runOpenedRequest(
         choice: { ...model.choice },
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
         ...(run.isTurnFull ? { isFull: true } : {}),
+        selection: toJsonObject({
+          ...built.selection,
+          version: run.thread.step.start.version,
+        }),
       },
-      payload: {},
+      payload: {
+        ownerName: run.runtime.ownerName,
+        ...(run.runtime.agentName === undefined ? {} : { agentName: run.runtime.agentName }),
+      },
     });
 
     return {
@@ -165,20 +177,23 @@ async function runOpenedRequest(
 
   const { reservation, ...started } = recorded;
 
-  route.noteRequest({ requestID: started.requestID });
+  route.noteRequest({
+    requestID: started.requestID,
+    ...(built.skipCopy === true ? { skipCopy: true } : {}),
+  });
 
   const key = {
     ...started,
     turnID,
     purpose: start.purpose,
-    cacheKey: sending.built.request.cacheKey,
+    cacheKey: built.request.cacheKey,
   };
 
   const ended = await readStream(run, {
     provider: route.provider,
     turnID,
     messageID: reservation?.messageID,
-    request: sending.built.request,
+    request: built.request,
     signal: route.signal,
   });
 
@@ -238,7 +253,7 @@ async function runOpenedRequest(
     ...key,
     error: ended.event.error,
     ...(ended.event.retryAtMs === undefined ? {} : { retryAtMs: ended.event.retryAtMs }),
-    detail: ended.event.detail,
+    detail: built.skipCopy === true ? 'The model request failed.' : ended.event.detail,
     usage: ended.usage,
     isFree: ended.isFree,
   });

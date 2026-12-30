@@ -1,10 +1,14 @@
 import { expect, test } from 'bun:test';
+import type { Policy } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { instructions } from './instructions.ts';
-import type { PromptWithoutSafety } from './types.ts';
+import type { PromptProfile, PromptWithoutSafety, ThreadPromptFacts } from './types.ts';
 
 async function setupTest() {
+  const profiles = new Map<string, PromptProfile>();
+  const threads = new Map<string, ThreadPromptFacts>();
+
   const release = {
     placements: {
       placementSeed: {
@@ -39,6 +43,32 @@ async function setupTest() {
 
   const instructing = build(release);
 
+  const renderRules: { policy: Policy } = {
+    policy: () => Promise.resolve({ kind: 'allow', reason: { text: 'Allowed.', credits: [] } }),
+  };
+
+  const threadInstructions = instructions({
+    ...release,
+    isOwner: (actor) => actor.id === 'owner',
+    threads: {
+      renderPolicy: (wired, input) => renderRules.policy(wired, input),
+      subjects: { agent: 'instructions.prompt', thread: 'instructions.prompt' },
+      readProfile: (_wired, caller, agentID) =>
+        Promise.resolve(
+          profiles.get(agentID ?? (caller?.actor.id === 'owner' ? 'bee' : 'ant')) ?? null,
+        ),
+      readSelection: (_wired, _caller, selection) =>
+        Promise.resolve(
+          threads.get(JSON.stringify([selection.agentID, selection.threadID])) ?? null,
+        ),
+      listSelections: () => Promise.resolve({ defaultAgentID: null, agents: [] }),
+    },
+  });
+
+  const startThreadHost = (
+    options: Pick<Parameters<typeof startTestHost>[0], 'actors' | 'policy'> = {},
+  ) => startTestHost({ ...options, features: [threadInstructions.withRender] });
+
   const testHost = await startTestHost({
     features: [instructing.feature],
 
@@ -62,9 +92,10 @@ async function setupTest() {
   });
 
   const owner = testHost.capability();
+  const listCards = () => owner.act('kernel.questions', { state: 'open' });
 
-  const readCards = async (reader = owner) => {
-    const listed = await reader.act('kernel.questions', { state: 'open' });
+  const readCards = async (list: typeof listCards = listCards) => {
+    const listed = await list();
 
     invariant(listed.kind === 'done', 'the owner can list the cards');
 
@@ -88,6 +119,11 @@ async function setupTest() {
     warnings,
     unused,
     instructing,
+    threadInstructions,
+    renderRules,
+    startThreadHost,
+    profiles,
+    threads,
     testHost,
     owner,
     assistant: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, [
@@ -935,6 +971,74 @@ test('it refuses the answer to a card that was drawn before the prompt changed',
   expect(answer).toMatchObject({ kind: 'done', value: { kind: 'stale' } });
 });
 
+test('it redraws an agent’s pending append and withdraws a pending replacement after the same edit', async () => {
+  const ctx = await setupTest();
+
+  const assistant = { id: 'assistant', label: 'Assistant' };
+
+  const host = await ctx.startThreadHost({
+    actors: [{ id: 'owner', label: 'Owner' }, assistant],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.actor.id === assistant.id ? 'ask' : 'allow',
+        reason: { text: 'Prompt edits need approval.', credits: [] },
+      }),
+  });
+
+  ctx.profiles.set('ant', {
+    agentID: 'ant',
+    name: 'Ant',
+    version: 1,
+    persona: null,
+    instructions: 'Fill the tray before watering.',
+    usesLegacyPersona: false,
+  });
+
+  const owner = host.capability();
+  const caller = host.host.capability(assistant, ['instructions.edit']);
+  const edit = { prompt: 'instructions', version: null, reason: 'Keep the trays cool.' };
+
+  const append = await caller.act('instructions.edit', { ...edit, append: ' Check for leaks.' });
+  const replace = await caller.act('instructions.edit', { ...edit, body: 'Water after sunrise.' });
+
+  invariant(append.kind === 'asked' && replace.kind === 'asked', 'both edits need approval');
+
+  const listCards = () => owner.act('kernel.questions', { state: 'open' });
+
+  const beforeCards = await ctx.readCards(listCards);
+
+  const before = beforeCards.find((card) => card.questionID === append.questionID);
+
+  invariant(before !== undefined, 'the append card is drawn');
+
+  const saved = await owner.act('instructions.edit', {
+    ...edit,
+    agentID: 'ant',
+    body: 'Fill the tray halfway.',
+  });
+
+  invariant(saved.kind === 'done', 'the owner edited the same agent');
+
+  const cards = await ctx.readCards(listCards);
+
+  expect({ cards, redrawn: cards[0]?.version !== before.version }).toStrictEqual({
+    cards: [
+      {
+        questionID: append.questionID,
+        version: expect.any(String),
+        sentence: before.sentence,
+        fields: [
+          ['Agent', 'Ant (ant)'],
+          ['Why', 'Keep the trays cool.'],
+          ['Text to add', ' Check for leaks.'],
+          ['The text now', 'Fill the tray halfway.'],
+        ],
+      },
+    ],
+    redrawn: true,
+  });
+});
+
 test('it closes the card for a whole new text once its part changes, and keeps one for another part', async () => {
   const ctx = await setupTest();
 
@@ -1116,7 +1220,7 @@ test('it names on the card the part a release dropped, which keeps the change fr
   });
 
   const next = await ctx.upgrade({});
-  const [card] = await ctx.readCards(next.owner);
+  const [card] = await ctx.readCards(() => next.owner.act('kernel.questions', { state: 'open' }));
 
   expect(card?.fields).toContainEqual([
     'It can no longer be done',
@@ -1164,7 +1268,7 @@ test.each([
     reason: 'The shed is gone.',
   });
 
-  const [card] = await ctx.readCards(next.owner);
+  const [card] = await ctx.readCards(() => next.owner.act('kernel.questions', { state: 'open' }));
 
   expect(card?.fields).toContainEqual(['Safety', example.said]);
 });
@@ -1378,5 +1482,412 @@ test('it renders no persona once the persona is forgotten, and takes a new one',
     forgotten: '',
     written: { kind: 'done', value: { version: 1 } },
     now: 'You are Pip.',
+  });
+});
+
+test('it renders the unsaved instructions byte for byte as the next turn sees them after saving', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.startThreadHost();
+
+  const profile = {
+    agentID: 'bee',
+    name: 'Bee',
+    version: 1,
+    persona: null,
+    instructions: 'Use metres.',
+    usesLegacyPersona: false,
+  };
+
+  const facts: ThreadPromptFacts = {
+    owner: { name: 'Fern' },
+    profile,
+    thread: { id: 'bed', otherAgents: ['Ant'] },
+    memory: 'read',
+    canSend: false,
+    canEndSilently: true,
+    hasReminders: false,
+    features: ['seeds'],
+    tools: [{ name: 'seed_read', description: 'Reads germination notes.' }],
+  };
+
+  ctx.profiles.set('bee', profile);
+  ctx.threads.set(JSON.stringify(['bee', 'bed']), facts);
+
+  const owner = host.capability();
+  const draft = { prompt: 'instructions', version: null, body: 'Use feet.' };
+
+  const preview = await owner.act('instructions.render', {
+    agentID: 'bee',
+    threadID: 'bed',
+    draft: { version: draft.version, instructions: draft.body },
+  });
+
+  invariant(preview.kind === 'done', 'the draft previews');
+
+  const saved = await owner.act('instructions.edit', { ...draft, agentID: 'bee' });
+
+  invariant(saved.kind === 'done', 'the draft saves');
+
+  const forTurn = await host.read(ctx.threadInstructions.feature, (tx) =>
+    ctx.threadInstructions.renderThread(tx.wired, facts),
+  );
+
+  expect(forTurn.system).toBe(preview.value.system);
+});
+
+test('it keeps the draft and its rendered text out of the action log', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.startThreadHost();
+
+  const profile = {
+    agentID: 'bee',
+    name: 'Bee',
+    version: 1,
+    persona: null,
+    instructions: null,
+    usesLegacyPersona: false,
+  };
+
+  ctx.threads.set(JSON.stringify(['bee', null]), {
+    owner: { name: 'Fern' },
+    profile,
+    thread: null,
+    memory: 'off',
+    canSend: false,
+    canEndSilently: false,
+    hasReminders: false,
+    features: [],
+    tools: [],
+  });
+
+  const preview = await host.capability().act('instructions.render', {
+    agentID: 'bee',
+    draft: { prompt: 'instructions', version: null, body: 'Make every tag indigo.' },
+  });
+
+  invariant(preview.kind === 'done', 'the draft previews');
+
+  const payloads = await host.readActionPayloads(preview.actionID);
+
+  expect(JSON.stringify(payloads)).not.toContain('Make every tag indigo.');
+});
+
+test('it requires the selected agent to take part in the requested thread', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.startThreadHost();
+
+  const preview = await host.capability().act('instructions.render', {
+    agentID: 'bee',
+    threadID: 'bed',
+  });
+
+  expect(preview).toMatchObject({ kind: 'refused', refusal: { kind: 'unavailable' } });
+});
+
+test('it refuses an invalid shared draft without quoting the invalid value in its action log', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.startThreadHost();
+
+  ctx.threads.set(JSON.stringify(['bee', null]), {
+    owner: { name: 'Fern' },
+    profile: {
+      agentID: 'bee',
+      name: 'Bee',
+      version: 1,
+      persona: null,
+      instructions: null,
+      usesLegacyPersona: false,
+    },
+    thread: null,
+    memory: 'off',
+    canSend: false,
+    canEndSilently: false,
+    hasReminders: false,
+    features: [],
+    tools: [],
+  });
+
+  const preview = await host.capability().act('instructions.render', {
+    agentID: 'bee',
+    draft: { prompt: 'shared', part: 'explanation', version: null, body: '{{ indigo-tag }}' },
+  });
+
+  expect(preview).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'draft',
+      message:
+        'The draft names a part or value this prompt does not accept. Check the names from instructions_read.',
+    },
+  });
+});
+
+test('it reads one agent’s instructions and history independently of another agent', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.startThreadHost();
+
+  ctx.profiles.set('bee', {
+    agentID: 'bee',
+    name: 'Bee',
+    version: 1,
+    persona: null,
+    instructions: null,
+    usesLegacyPersona: false,
+  });
+
+  ctx.profiles.set('ant', {
+    agentID: 'ant',
+    name: 'Ant',
+    version: 1,
+    persona: null,
+    instructions: 'Check the soil.',
+    usesLegacyPersona: false,
+  });
+
+  const owner = host.capability();
+
+  const saved = await owner.act('instructions.edit', {
+    agentID: 'bee',
+    prompt: 'instructions',
+    version: null,
+    body: 'Check the leaves.',
+  });
+
+  invariant(saved.kind === 'done', 'the first agent has an edit');
+
+  const read = await owner.act('instructions.read', { agentID: 'ant', prompt: 'instructions' });
+
+  expect(read).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [],
+    value: { prompt: 'instructions', version: null, text: 'Check the soil.' },
+  });
+});
+
+test('it draws an implicit prompt edit with the asking agent’s current text', async () => {
+  const ctx = await setupTest();
+
+  const assistant = { id: 'assistant', label: 'Assistant' };
+
+  const host = await ctx.startThreadHost({
+    actors: [{ id: 'owner', label: 'Owner' }, assistant],
+    policy: (_wired, input) => {
+      const kind = input.actor.id === assistant.id ? 'ask' : 'allow';
+
+      return Promise.resolve({
+        kind,
+        reason: { text: 'Prompt edits need approval.', credits: [] },
+      });
+    },
+  });
+
+  ctx.profiles.set('ant', {
+    agentID: 'ant',
+    name: 'Ant',
+    version: 1,
+    persona: null,
+    instructions: 'Fill the tray before watering.',
+    usesLegacyPersona: false,
+  });
+
+  const offered = await host.host
+    .capability(assistant, ['instructions.edit'])
+    .act('instructions.edit', {
+      prompt: 'instructions',
+      version: null,
+      body: 'Water after sunrise.',
+      reason: 'Keep the trays cool.',
+    });
+
+  invariant(offered.kind === 'asked', 'the edit needs approval');
+
+  const listed = await host.capability().act('kernel.questions', { state: 'open' });
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: [
+      {
+        description: {
+          kind: 'drawn',
+          value: {
+            fields: [
+              { label: 'Agent', value: 'Ant (ant)' },
+              { label: 'Why', value: 'Keep the trays cool.' },
+              { label: 'New text', value: 'Water after sunrise.' },
+              { label: 'The text now', value: 'Fill the tray before watering.' },
+            ],
+          },
+        },
+      },
+    ],
+  });
+});
+
+test('it warns before a draft layout leaves out safety and keeps the generated facts in the preview', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.startThreadHost();
+
+  ctx.threads.set(JSON.stringify(['bee', null]), {
+    owner: { name: 'Fern' },
+    profile: {
+      agentID: 'bee',
+      name: 'Bee',
+      version: 1,
+      persona: null,
+      instructions: null,
+      usesLegacyPersona: false,
+    },
+    thread: null,
+    memory: 'off',
+    canSend: false,
+    canEndSilently: false,
+    hasReminders: false,
+    features: [],
+    tools: [],
+  });
+
+  const preview = await host.capability().act('instructions.render', {
+    agentID: 'bee',
+    draft: { prompt: 'shared', part: '_template', version: null, body: 'Welcome.' },
+  });
+
+  invariant(preview.kind === 'done', 'the draft previews');
+
+  expect({
+    system: preview.value.system,
+    safety: preview.value.parts.find((part) => part.id === 'shared.safety'),
+    warnings: preview.value.warnings,
+  }).toStrictEqual({
+    system: expect.stringContaining(
+      'Welcome.\n\nYou are Bee. You have no access to shared memory.',
+    ),
+    safety: {
+      id: 'shared.safety',
+      section: 'shared',
+      source: 'built-in',
+      affects: 'every-agent',
+      editable: true,
+      text: '',
+      leftOut: 'The layout leaves this part out.',
+    },
+    warnings: [
+      'Thread ID and participants are determined when a turn starts.',
+      'With this change, the prompt leaves out the safety part.',
+    ],
+  });
+});
+
+test('it withholds a settled model preview after a rule denies reading the selected thread', async () => {
+  const ctx = await setupTest();
+
+  const assistant = { id: 'assistant', label: 'Assistant' };
+
+  const host = await ctx.startThreadHost({
+    actors: [{ id: 'owner', label: 'Owner' }, assistant],
+    policy: (wired, input) => ctx.renderRules.policy(wired, input),
+  });
+
+  const input = { agentID: 'bee', threadID: 'bed' };
+
+  ctx.threads.set(JSON.stringify(['bee', 'bed']), {
+    owner: { name: 'Fern' },
+    profile: {
+      agentID: 'bee',
+      name: 'Bee',
+      version: 1,
+      persona: null,
+      instructions: 'Catalog the packets with green labels.',
+      usesLegacyPersona: false,
+    },
+    thread: { id: 'bed', otherAgents: [] },
+    memory: 'off',
+    canSend: false,
+    canEndSilently: true,
+    hasReminders: false,
+    features: [],
+    tools: [],
+  });
+
+  const caller = host.host.capability(assistant, ['instructions.render-reference']);
+
+  const settled = await caller.act('instructions.render-reference', input);
+
+  invariant(settled.kind === 'done', 'the preview settled under the original rule');
+
+  ctx.renderRules.policy = (_wired, facts) =>
+    Promise.resolve({
+      kind:
+        facts.operation === 'instructions.render-reference' &&
+        facts.impact.uses?.some((subject) => subject.id === 'bed') === true
+          ? 'deny'
+          : 'allow',
+      reason: { text: 'Keep the bed thread private.', credits: [] },
+    });
+
+  const result = await ctx.threadInstructions.renderResults.read(
+    'instructions.render-reference',
+    settled.value,
+    caller.origin,
+    { read: (work) => host.host.readPorts(work) },
+  );
+
+  expect(result).toStrictEqual({
+    text: 'This preview is unavailable. Render the prompt again.',
+    isError: true,
+    body: null,
+  });
+});
+
+test('it previews the saved system text when another part changed after the draft began', async () => {
+  const ctx = await setupTest();
+  const host = await ctx.startThreadHost();
+
+  const owner = host.capability();
+
+  ctx.threads.set(JSON.stringify(['bee', null]), {
+    owner: { name: 'Fern' },
+    profile: {
+      agentID: 'bee',
+      name: 'Bee',
+      version: 1,
+      persona: null,
+      instructions: null,
+      usesLegacyPersona: false,
+    },
+    thread: null,
+    memory: 'off',
+    canSend: false,
+    canEndSilently: true,
+    hasReminders: false,
+    features: [],
+    tools: [],
+  });
+
+  const draft = {
+    prompt: 'shared',
+    part: 'explanation',
+    version: null,
+    body: 'Keep the drawers in order.',
+  };
+
+  const other = await owner.act('instructions.edit', {
+    prompt: 'shared',
+    part: 'safety',
+    version: null,
+    body: 'Label anything brought in from the porch.',
+  });
+
+  invariant(other.kind === 'done', 'the other part changed after the draft began');
+
+  const preview = await owner.act('instructions.render', { agentID: 'bee', draft });
+  const saved = await owner.act('instructions.edit', draft);
+  const current = await owner.act('instructions.render', { agentID: 'bee' });
+
+  invariant(saved.kind === 'done' && current.kind === 'done', 'the draft saved and rendered');
+
+  expect(preview).toMatchObject({
+    kind: 'done',
+    value: { system: current.value.system },
   });
 });

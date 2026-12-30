@@ -1,4 +1,4 @@
-import type { AgentReads, IdleWake, SummaryTarget } from '@heynixie/agent';
+import type { AgentReads, IdleWake, ModelThreadsOptions, SummaryTarget } from '@heynixie/agent';
 import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
 import type { Message } from '@heynixie/threads';
@@ -11,6 +11,7 @@ export interface CreateConversationOptions {
 
   // The system prompt, read as each step begins.
   readonly renderSystem: (wired: WiredRead, inboxID: string) => Promise<string>;
+  readonly readPrompt?: ModelThreadsOptions<ChatScope>['readPrompt'];
 
   // The part of that prompt that says who the assistant is, so a restart can say that it changed. Left
   // out, the assistant hears of no such change.

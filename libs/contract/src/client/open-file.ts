@@ -17,6 +17,7 @@ export interface OpenFileOptions {
 
   // One of a feature's own downloads, by its name. The ID is then the download's, and not a file's.
   readonly download?: string;
+  readonly signal?: AbortSignal;
 }
 
 // Fetches a file's bytes from nixie's file route, which opens it as an action of yours first. Anything
@@ -37,7 +38,11 @@ export async function openFile(
     input: { file: fileID },
   });
 
-  const response = await send(request.url, { method: 'GET', headers: request.headers });
+  const response = await send(request.url, {
+    method: 'GET',
+    headers: request.headers,
+    ...(opening.signal === undefined ? {} : { signal: opening.signal }),
+  });
 
   if (response.status === 403) {
     return { kind: 'refused', result: await readFileRefusal(response) };

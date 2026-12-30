@@ -166,6 +166,51 @@ test('it reads a native conversation post after forgetting its text and attachme
   expect(items[0]).not.toHaveProperty('fileIDs');
 });
 
+test('it names peer posts delivered to the request inbox after the request began', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open('Pot up the rosemary.');
+
+  const threadID = schemas.threadIDInput.parse(opened.threadID);
+
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const [member] = pickDoneValue(read).thread.participants;
+
+  invariant(member !== undefined);
+
+  const assistant = ctx.asAssistant(CONVERSATION_THREAD_ID);
+
+  const before = await assistant.act('conversation.post-thread', {
+    threadID,
+    message: 'The pot is ready.',
+  });
+
+  pickDoneValue(before);
+
+  const startedSeq = await ctx.host.read(ctx.feature, (tx) => tx.readHeadSeq());
+
+  const after = await assistant.act('conversation.post-thread', {
+    threadID,
+    message: 'The pot has a drain hole.',
+  });
+
+  const later = pickDoneValue(after);
+
+  const user = await ctx.owner.act('conversation.send', {
+    threadID,
+    membershipVersion: pickDoneValue(read).thread.membershipVersion,
+    message: 'Add the grit.',
+  });
+
+  pickDoneValue(user);
+
+  const posts = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readLaterPeerMessages(tx.wired, member, startedSeq),
+  );
+
+  expect(posts).toStrictEqual([later.messageID]);
+});
+
 test('it rejects stale membership and returns the same receipt on a keyed repeat', async () => {
   const ctx = await setupTest();
   const opening = await ctx.open('Potting notes');

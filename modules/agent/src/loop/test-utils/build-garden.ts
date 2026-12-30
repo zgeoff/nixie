@@ -38,12 +38,25 @@ export function buildGarden(parts: GardenParts) {
   const onRequestEnded = options.onRequestEnded;
   const renderCompaction = options.renderCompaction;
 
+  const renderSystem = () =>
+    [hooks.persona ?? facts.persona, facts.systemRest].filter((part) => part !== '').join('\n');
+
+  const promptVersion = facts.promptVersion;
+
   const work = agent.modelThreads.use<GardenScope>({
     slots: options.slots ?? 1,
-    renderSystem: () =>
-      Promise.resolve(
-        [hooks.persona ?? facts.persona, facts.systemRest].filter((part) => part !== '').join('\n'),
-      ),
+    renderSystem: () => Promise.resolve(renderSystem()),
+    ...(promptVersion === undefined
+      ? {}
+      : {
+          readPrompt: () =>
+            Promise.resolve({
+              system: renderSystem(),
+              versions: [
+                { prompt: 'instructions', itemID: 'bed-guidance', version: promptVersion },
+              ],
+            }),
+        }),
     readPersona: () => Promise.resolve(hooks.persona ?? facts.persona),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),

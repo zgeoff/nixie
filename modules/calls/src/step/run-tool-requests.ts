@@ -13,6 +13,8 @@ interface RequestOptions {
   // Keeps what a request came to, before the service reads it.
   readonly keep: (used: ToolUsed) => Promise<void>;
 
+  readonly open: (request: ToolRequest, outcome: ToolOutcome) => Promise<string>;
+
   // Calls an action off, once the call is over.
   readonly signal: AbortSignal;
 
@@ -27,13 +29,20 @@ export interface ToolResults {
   readonly items: readonly string[];
 }
 
+interface Came {
+  readonly text: string;
+
+  // What the text shows the model, or null when it shows nothing of a tool.
+  readonly outcome: ToolOutcome | null;
+}
+
 // Runs the tools that one reply asks for, in order. Each acts under the service's own request ID, so a
 // request that comes again acts no second time.
 export async function runToolRequests(
   requests: readonly ToolRequest[],
   options: RequestOptions,
 ): Promise<ToolResults | null> {
-  const texts: ToolText[] = [];
+  const kept: { readonly request: ToolRequest; readonly result: Came }[] = [];
   const items: string[] = [];
 
   for (const request of requests) {
@@ -49,20 +58,35 @@ export async function runToolRequests(
       outcome: came.outcome,
     });
 
-    const shown = came.outcome;
+    kept.push({ request, result: came });
+    items.push(...(came.outcome?.shownItems ?? []));
+  }
 
-    texts.push({ id: request.id, text: came.text });
-    items.push(...(shown?.shownItems ?? []));
+  // Reopen protected results after the batch has acted and just before sending it to speech.
+  const texts: ToolText[] = [];
+
+  for (const saved of kept) {
+    if (options.sessionOver.aborted || options.signal.aborted) {
+      return null;
+    }
+
+    const result = saved.result;
+
+    const text =
+      result.outcome?.kind === 'done'
+        ? await options.open(saved.request, result.outcome)
+        : result.text;
+
+    texts.push({
+      id: saved.request.id,
+      text:
+        text.length > MOST_RESULT_CHARS
+          ? 'The result is too long for a call. Ask for a smaller result.'
+          : text,
+    });
   }
 
   return { texts, items };
-}
-
-interface Came {
-  readonly text: string;
-
-  // What the text shows the model, or null when it shows nothing of a tool.
-  readonly outcome: ToolOutcome | null;
 }
 
 async function runToolRequest(

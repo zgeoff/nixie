@@ -94,6 +94,7 @@ export function createConversation(options: CreateConversationOptions) {
     slots: options.ordinary?.slots ?? 1,
     ...(options.ordinary?.userSlots === undefined ? {} : { userSlots: options.ordinary.userSlots }),
     renderSystem: (tx, inboxID) => options.renderSystem(tx.wired, inboxID),
+    ...(options.readPrompt === undefined ? {} : { readPrompt: options.readPrompt }),
     ...(readPersona === undefined ? {} : { readPersona: (tx) => readPersona(tx.wired) }),
     ...(renderCompaction === undefined
       ? {}

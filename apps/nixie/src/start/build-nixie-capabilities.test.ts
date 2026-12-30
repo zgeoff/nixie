@@ -80,6 +80,7 @@ test.each([true, false])(
       'health_read',
       'log_read_result',
       'models_read',
+      'models_read_copy',
       'notifications_change_settings',
       'proposals_list',
       'rules_list_all',
@@ -89,7 +90,16 @@ test.each([true, false])(
 
     for (const names of [toolNames.conversation, toolNames.task]) {
       expect(names).toIncludeAllMembers(shared);
-      expect(names).not.toIncludeAnyMembers(['devices_revoke_passkey', 'secrets_reveal']);
+
+      expect(names).not.toIncludeAnyMembers([
+        'devices_revoke_passkey',
+        'instructions_preview',
+        'instructions_render_for_client',
+        'models_inspect_reply_for_client',
+        'models_inspect_request_for_client',
+        'secrets_reveal',
+      ]);
+
       expect(names?.includes('code_run')).toBe(hasCode);
     }
   },
@@ -191,7 +201,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting and steering a coding session, using the computer, starting a script, taking back a question, proposing a place, sending, reading and forgetting a text, reading back what tools returned, a fetch and a search of the web, reading and writing the mail of its own mailbox, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, a question about a recording, the work in your Google accounts and their state as a turn begins, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
+test('it keeps the internal operations outside the signed-in client capability', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -290,6 +300,8 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'google.read-status',
     'agent.read-results',
     'devices.rename',
+    'models.inspect-reply-reference',
+    'models.inspect-request-reference',
     'recordings.ask',
     'notifications.push',
     'notifications.send',
@@ -308,6 +320,7 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'conversation.post-thread',
     'conversation.history',
     'conversation.change-own-model',
+    'instructions.render-reference',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',

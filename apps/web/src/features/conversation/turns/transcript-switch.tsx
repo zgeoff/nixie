@@ -18,7 +18,7 @@ export function TranscriptSwitch(props: TranscriptSwitchProps): ReactNode {
         }}
         type="checkbox"
       />{' '}
-      Show what the model was sent
+      Show transcript records
     </label>
   );
 }

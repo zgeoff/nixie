@@ -288,8 +288,12 @@ export interface WriteTx<S extends Scope> extends ReadTx<S> {
   readonly release: (subject: OwnSubject<S>, reason: string) => Promise<void>;
 
   // Withdraws each open question whose action uses the subject, because it changed and what the
-  // card shows no longer holds. It returns how many it withdrew.
-  readonly withdrawQuestions: (subject: OwnSubject<S>) => Promise<number>;
+  // card shows no longer holds. With a selector, it considers only readable inputs of this
+  // feature's own actions. It returns how many it withdrew.
+  readonly withdrawQuestions: (
+    subject: OwnSubject<S>,
+    select?: (operation: string, input: unknown) => boolean,
+  ) => Promise<number>;
 }
 
 export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {

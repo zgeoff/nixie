@@ -1,16 +1,15 @@
-import {
-  COMPACTION_PROMPT,
-  agent,
-  createModelWords,
-  formatClockText,
-  toSentenceStart,
-} from '@heynixie/agent';
+import { agent, createModelWords, formatClockText, toSentenceStart } from '@heynixie/agent';
 import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
-import { CALL_PROMPT } from '@heynixie/calls';
+import type { CallsOptions } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
-import { DEFAULT_OWNER_NAME, collectFeatureNames, instructions } from '@heynixie/instructions';
-import type { Actor, WiredRead } from '@heynixie/kernel';
+import {
+  DEFAULT_OWNER_NAME,
+  collectFeatureNames,
+  renderAgentIdentity,
+  renderSafetyText,
+} from '@heynixie/instructions';
+import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
@@ -22,6 +21,7 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import { skills } from '@heynixie/skills';
 import { toTaskID } from '@heynixie/tasks';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
+import invariant from 'tiny-invariant';
 import { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { buildOrdinaryOptions } from '../agents/build-ordinary-options.ts';
 import { buildProfilePorts } from '../agents/build-profile-ports.ts';
@@ -47,22 +47,23 @@ import {
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { ABILITIES } from './abilities.ts';
+import { bindNixieLiveToolResults } from './bind-nixie-live-tool-results.ts';
 import { buildHostReads } from './build-host-reads.ts';
+import { buildNixieInspection } from './build-nixie-inspection.ts';
+import { buildNixieInstructions } from './build-nixie-instructions.ts';
+import { buildNixiePromptPorts } from './build-nixie-prompt-ports.ts';
 import { buildNixieThreads } from './build-nixie-threads.ts';
 import { buildNixieTimedInput } from './build-nixie-timed-input.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { collectNixieOperations } from './collect-nixie-operations.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
-import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
-import { logUnusedPrompts } from './log-unused-prompts.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeReadCallOpening } from './make-read-call-opening.ts';
 import { makeThreadNames } from './make-thread-names.ts';
 import { openNixieConversation } from './open-nixie-conversation.ts';
 import { pickNixieTaskTools } from './pick-nixie-task-tools.ts';
-import { SESSION_PARTS } from './session-parts.ts';
 import { TOOL_WORDING } from './tool-wording.ts';
-import type { NixieAssistantNeeds, StartedHost } from './types.ts';
+import type { MakePreviewCapability, NixieAssistantNeeds, StartedHost } from './types.ts';
 
 export type { NixieAssistantNeeds, NixieReach } from './types.ts';
 
@@ -107,24 +108,19 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const threading = inboxes.threading;
   const readZone = threading.readZone;
   const words = createModelWords({ readZone, files: needs.files.readThreadFile });
+  const readPolicy: Policy = (wired, input) => policy(wired, input);
 
-  const instructing = instructions({
-    ...SESSION_PARTS,
-    isOwner,
-    onSafetyMissing: (prompts) => {
-      logPromptsWithoutSafety(needs.log, prompts);
-    },
-    onUnused: (prompts) => {
-      logUnusedPrompts(needs.log, prompts);
-    },
-    prompts: {
-      compaction: {
-        ...COMPACTION_PROMPT,
-        about: 'the instruction that shortens a long conversation',
-      },
-      call: { ...CALL_PROMPT, about: 'the instruction for talking on a call' },
-    },
+  const prompts = buildNixiePromptPorts({
+    actors,
+    hasIdleWake: wakeAfterMs !== null,
+    renderPolicy: readPolicy,
+    owner,
+    openTools: (step) => running.openTools(step),
+    readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
+    readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
   });
+
+  const instructing = buildNixieInstructions(isOwner, prompts.ports, needs.log);
 
   const renderCompaction = (
     _wired: WiredRead,
@@ -150,6 +146,16 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const hostReads = buildHostReads(parts.clock);
 
   const chatting = createConversation({
+    readPrompt: async (tx, inboxID, tools, capability) => {
+      const facts = await prompts.readTurnFacts(tx.wired, inboxID, tools, capability);
+
+      invariant(facts !== null, 'an ordinary turn has an active prompt profile');
+
+      const rendered = await instructing.renderThread(tx.wired, facts);
+      const texts = await instructing.readAgentTexts(tx.wired, facts.profile);
+
+      return { ...rendered, persona: texts.persona ?? '' };
+    },
     ordinary,
     renderSystem: (_wired, inboxID) => {
       const features = collectFeatureNames(reach.forKind(CONVERSATION_FEATURE));
@@ -285,7 +291,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     clock: parts.clock,
 
     // A script's thread has no transcript, so it would read no results there.
-    listHiddenOperations: () => [...listContextOperations(), 'agent.read-results'],
+    listHiddenOperations: () => [
+      ...listContextOperations(),
+      'agent.read-results',
+      'models.inspect-reply-reference',
+      'models.inspect-request-reference',
+      'instructions.render-reference',
+    ],
     abilities: ABILITIES,
     example: SCRIPT_EXAMPLE,
     triggers: threading.readTriggers,
@@ -319,6 +331,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       await needs.onRetireAgent(wired, agentID);
       await chatting.cancelSchedulesForAgent(wired, agentID);
     },
+    readCloneTexts: (wired, source) =>
+      instructing.readAgentTexts(wired, {
+        ...source.profile,
+        agentID: source.identity.agentID,
+        usesLegacyPersona: source.identity.isOriginal,
+      }),
   });
 
   const listTriggers = () => {
@@ -405,7 +423,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readSkills: (ask, signal) =>
         hostReads.read((wired) => skilling.catalog(wired, ask, signal), signal),
       readTaskContext: tasked.readTaskContext,
-      readSharedMemory: profilePorts.readSharedMemory,
+      readAccess: profilePorts.readContextAccess,
       readWeekLine: momentKeeping.readWeekLine,
     }),
     listContextOperations,
@@ -425,12 +443,46 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       ...listShownMemory(operation, value),
     ],
     files: needs.files.readThreadFile,
+    pickLiveToolResults: () => liveToolResults,
     appVersion: NIXIE_VERSION,
     outage: parts.outage ?? null,
   });
 
+  const policy = registry.guardPolicy(chatting.guardPolicy(needs.ruling.policy));
+
+  const inspection = buildNixieInspection({
+    actors,
+    requests: running.requestInspector,
+    readOrdinary: () => chatting.ordinary,
+    registry,
+    readRecord: threading.readRecord,
+    readCause: threading.readCause,
+    policy,
+    requestCopyPolicy: needs.ruling.policy,
+    nowMs: () => parts.clock.now(),
+  });
+
+  const inspectionResults = needs.modelChoice.buildInspectionResults(inspection);
+  const liveToolResults = bindNixieLiveToolResults(inspectionResults, instructing.renderResults);
+
+  const readCallPrompt: CallsOptions['renderInstructions'] = async (wired, actorID, tools) => {
+    const bound = await prompts.readCallProfile(wired, actorID, tools);
+    const texts = await instructing.readAgentTexts(wired, bound.profile);
+
+    const call = instructing.render(
+      'call',
+      { outsideSafety: renderSafetyText(ownerName) },
+      texts.persona ?? '',
+    );
+
+    return [renderAgentIdentity(bound.profile.name, bound.memory), texts.instructions?.trim(), call]
+      .filter(Boolean)
+      .join('\n\n');
+  };
+
   return {
     isOwner,
+    inspection,
     isCodeFile: coding.isCodeFile,
     readTaskGrant: tasked.readTaskGrant,
     agents: registry,
@@ -444,7 +496,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readShortID: hostReads.readShortID,
     resolveShortID: hostReads.resolveShortID,
 
-    renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
+    readCallPrompt,
     readCallOpening: makeReadCallOpening({
       readAgent: registry.readByActor,
       readChat: chatting.readRecentChat,
@@ -453,6 +505,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       newID: () => parts.ids.uuid(),
       scrubText: needs.secretsService.scrubText,
     }),
+    liveToolResults,
 
     // What each start logs about the prompts.
     instructions: {
@@ -462,8 +515,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // Gives the assistant the reads of the host that started, and opens the conversation's thread when
     // nothing has yet. No tool that a skill covers runs before this.
-    openConversation: async (host: StartedHost) => {
+    openConversation: async (host: StartedHost, capability?: MakePreviewCapability) => {
       hostReads.bind(host);
+      prompts.bind(capability ?? null);
 
       await host.writePorts((wired) => openNixieConversation(wired, chatting, tasked));
     },
@@ -477,7 +531,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       keeping.feature,
       remembering.feature,
       momentKeeping.feature,
-      instructing.feature,
+      instructing.withRender,
       telling.feature,
       reminding.feature,
       coding.feature,

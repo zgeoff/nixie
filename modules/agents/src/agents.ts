@@ -20,6 +20,7 @@ import { IDENTITY_MIGRATION } from './state/identity-migration.ts';
 import { identityProjection } from './state/identity-projection.ts';
 import { LIFETIME_MIGRATION } from './state/lifetime-migration.ts';
 import { readAgent } from './state/read-agent.ts';
+import { readAgents } from './state/read-agents.ts';
 import { readDefault } from './state/read-default.ts';
 import type { AgentsTables } from './state/types.ts';
 import { writeOriginal } from './state/write-original.ts';
@@ -72,6 +73,11 @@ export function agents(options: AgentsOptions) {
     // The actors of the registered agents, for the host's actor listing and capabilities.
     directory,
     readDefault: kit.readPort(readDefault),
+    readActiveProfiles: kit.readPort(async (tx) => {
+      const stored = await readAgents(tx, parts, { kind: 'all' });
+
+      return stored.flatMap((entry) => (entry.read.kind === 'active' ? [entry.read] : []));
+    }),
 
     // Refuses an agent what its profile doesn't give it, in front of the distribution's policy. It
     // reads the profile as committed now, so a change or a retirement holds from the next action.

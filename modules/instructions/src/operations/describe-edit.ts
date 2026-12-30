@@ -1,8 +1,9 @@
 import type { Description, DescriptionField } from '@heynixie/kernel';
-import { PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
+import { TEMPLATE_PART } from '../constants.ts';
 import type { PromptChange } from '../edit/types.ts';
+import { isAgentPrompt } from '../prompt/is-agent-prompt.ts';
 import type { EditRefusal } from '../schema/constants.ts';
-import type { PromptSafety } from '../types.ts';
+import type { PromptProfile, PromptSafety } from '../types.ts';
 import { describeLostEdit } from './describe-lost-edit.ts';
 import { describePrompt } from './describe-prompt.ts';
 import { describeSafety } from './describe-safety.ts';
@@ -21,6 +22,7 @@ export interface ChangedText {
 
 export interface ShownEdit {
   readonly draft: PromptEditDraft;
+  readonly agent: PromptProfile | null;
 
   // The prompt's version now, which draws the card again after any change to it.
   readonly version: number | null;
@@ -43,6 +45,7 @@ export function describeEdit(shown: ShownEdit): Description {
   return {
     sentence: formatSentence(draft.change, target, shown.texts),
     fields: [
+      ...collectScopeFields(shown),
       ...(draft.reason === null ? [] : [{ label: 'Why', value: draft.reason }]),
       ...(refusal === null
         ? []
@@ -59,7 +62,7 @@ function formatTarget(draft: PromptEditDraft): string {
   const prompt = describePrompt(draft.prompt);
 
   if (draft.part === null) {
-    return draft.prompt === PERSONA_NAME ? prompt : `all of ${prompt}`;
+    return isAgentPrompt(draft.prompt) ? prompt : `all of ${prompt}`;
   }
 
   return `${formatPart(draft.part)} ${draft.part === TEMPLATE_PART ? 'of' : 'in'} ${prompt}`;
@@ -102,6 +105,14 @@ function formatSentence(
   return change.append === undefined
     ? `Replace ${passages} in ${target}`
     : `Replace ${passages} in ${target}, and add to its end`;
+}
+
+function collectScopeFields(shown: ShownEdit): readonly DescriptionField[] {
+  if (shown.agent !== null) {
+    return [{ label: 'Agent', value: `${shown.agent.name} (${shown.agent.agentID})` }];
+  }
+
+  return shown.draft.prompt === 'shared' ? [{ label: 'Affects', value: 'Every agent' }] : [];
 }
 
 function collectChangeFields(change: PromptChange): readonly DescriptionField[] {

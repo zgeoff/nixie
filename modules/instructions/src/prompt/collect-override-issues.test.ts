@@ -84,7 +84,7 @@ test('it reports a prompt that this nixie does not have, whatever its override s
     {
       kind: 'invalid',
       path: ['prompt'],
-      message: 'there is no constructor prompt here; the prompts are session, task',
+      message: 'there is no constructor prompt here; the prompts are shared, session, task',
     },
   ]);
 });

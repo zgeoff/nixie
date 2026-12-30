@@ -14,6 +14,7 @@ import type { ShownText } from './types.ts';
 
 export interface VersionWordsProps {
   readonly prompt: string;
+  readonly agentID?: string | undefined;
   readonly version: number;
 
   // the version before it that still has its words, or null for the first
@@ -27,16 +28,21 @@ export function VersionWords(props: VersionWordsProps): ReactNode {
   const nixie = useNixieClient();
   const before = props.before;
 
+  const target = {
+    prompt: props.prompt,
+    ...(props.agentID === undefined ? {} : { agentID: props.agentID }),
+  };
+
   const now = useQuery(
     buildOperationQuery(nixie, 'instructions.read', {
-      prompt: props.prompt,
+      ...target,
       version: props.version,
     }),
   );
 
   const earlier = useQuery({
     ...buildOperationQuery(nixie, 'instructions.read', {
-      prompt: props.prompt,
+      ...target,
       ...(before === null ? {} : { version: before }),
     }),
     enabled: before !== null,
@@ -99,5 +105,13 @@ export function VersionWords(props: VersionWordsProps): ReactNode {
 function listTexts(read: OutputOf<'instructions.read'>): readonly ShownText[] {
   return 'parts' in read
     ? listShownTexts(read)
-    : [{ part: null, label: 'Persona', builtIn: null, yours: read.text, values: [] }];
+    : [
+        {
+          part: null,
+          label: read.prompt === 'persona' ? 'Persona' : 'Agent instructions',
+          builtIn: null,
+          yours: read.text,
+          values: [],
+        },
+      ];
 }

@@ -28,3 +28,16 @@ Ask an agent to schedule a new thread with an opening message and a time. Open *
 from **Threads**. To change the message or time, press **Edit schedule**, make the change and press
 **Save changes**. To stop future openings, press **Cancel schedule**. To change the agent, cancel
 the schedule and ask for another.
+
+## Inspect a model request
+
+1. Open a thread and press the **Show what the model was sent** button.
+2. Press **Inspect model input** on the reply you want. To inspect a turn that ended without one,
+   pick the turn under **Turn without a final reply**.
+3. Use **Request** to select another request from the same turn.
+
+Under **Saved**, read the stored request body. Under **Reconstructed**, read what nixie recovered
+and check the listed gaps. If you see **Unavailable**, nixie cannot show that request.
+
+To save bodies for future requests, turn on copying on **Models** if your installation shows the
+[copying controls](../architecture/assistant/request-copies.md#which-requests-leave-a-copy).

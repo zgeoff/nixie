@@ -73,6 +73,7 @@ export interface TurnView {
 
   // The message that ended the turn, or null when it said nothing.
   readonly replyID: string | null;
+  readonly lastRequestID?: string;
   readonly tools: readonly {
     readonly name: string;
     readonly outcome: ToolUseOutcome | null;

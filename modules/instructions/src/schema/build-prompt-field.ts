@@ -4,7 +4,8 @@ import type { AddedPrompt } from '../types.ts';
 const OWN_PROMPTS = [
   'persona for who you are',
   "session for the conversation's own prompt",
-  'task for the prompt of your tasks',
+  'instructions for guidance specific to one agent',
+  'shared for the explanation every agent reads',
 ];
 
 // The field that names a prompt, with what each prompt of this nixie is for, so the assistant reads

@@ -180,6 +180,7 @@ export async function runStep(
     network: opened.network,
     within: enterStep,
     thread: { id: threadID, run, openedAtMs: thread.opened_at_ms },
+    origin: capability.origin,
     capability: {
       actor: capability.actor,
       cause: capability.cause,

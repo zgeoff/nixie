@@ -8,7 +8,7 @@ export interface TranscriptSwitchState {
 
 const storageKey = 'nixie.show-transcript';
 
-// Whether the page shows what the model was sent. Each device keeps its own answer, and starts off.
+// Whether the page shows transcript records. Each device keeps its own answer, and starts off.
 export function useTranscriptSwitch(): TranscriptSwitchState {
   const storage = useNixieClient().storage;
   const [isOn, setIsOn] = useState(() => storage.read(storageKey) === 'on');

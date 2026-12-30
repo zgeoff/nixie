@@ -46,9 +46,17 @@ const toolGroup = z.object({
 // Takes the place of a list that isn't one, so what stands beside it still reads.
 const unreadable = z.unknown().transform(() => []);
 
+const promptVersion = z.object({
+  prompt: z.string(),
+  itemID: z.string().nullable(),
+  version: z.int(),
+});
+
 const opened = z.object({
   system: z.string(),
   tools: z.array(toolSpec),
+  persona: z.string().nullable().exactOptional(),
+  versions: z.array(promptVersion).exactOptional(),
 
   // The prompt and the tools stand when the status lines can't be read.
   status: z.union([statusLines, unreadable]),

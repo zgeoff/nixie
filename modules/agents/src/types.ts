@@ -78,6 +78,11 @@ export interface AgentsOptions {
     readonly string[]
   >;
 
+  readonly readCloneTexts?: WiredReadPort<
+    [agent: Extract<AgentRead, { kind: 'active' }>],
+    Pick<AgentProfile, 'persona' | 'instructions'>
+  >;
+
   // Makes a request for a new agent by anyone but the user wait for their yes, though the policy
   // allows it. questionLimitMs is how long that question waits when a rule would have let the
   // request run. Left out, the distribution's policy alone decides.

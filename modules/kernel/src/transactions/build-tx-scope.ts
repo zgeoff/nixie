@@ -97,8 +97,13 @@ export function buildTxScope(deps: TxScopeDeps, request: TxScopeRequest): Featur
       }),
     stopCause: (tx, cause) =>
       deps.env.stopCause(tx, { cause, actorID: request.actorID, atMs: request.nowMs }),
-    withdrawQuestions: (tx, subject) =>
-      deps.env.withdrawQuestions(tx, { subject, actorID: request.actorID, atMs: request.nowMs }),
+    withdrawQuestions: (tx, subject, matches) =>
+      deps.env.withdrawQuestions(tx, {
+        subject,
+        actorID: request.actorID,
+        atMs: request.nowMs,
+        selection: matches === undefined ? undefined : { feature: request.feature, matches },
+      }),
     writeHold: (tx, change) =>
       deps.env.writeHold(tx, { change, actorID: request.actorID, atMs: request.nowMs }),
     readHolds: deps.env.readHolds,

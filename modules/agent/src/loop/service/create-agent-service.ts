@@ -27,6 +27,7 @@ import { writeStoppedRequest } from '../turn/write-stopped-request.ts';
 import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, RunningThreads } from './attach-key.ts';
+import { bindLiveToolResults } from './bind-live-tool-results.ts';
 import { buildStepThread } from './build-step-thread.ts';
 import { createAgentReads } from './create-agent-reads.ts';
 import { createGuestHolder } from './create-guest-holder.ts';
@@ -243,8 +244,10 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const guests = createGuestHolder(guest);
         const zone = started.zone;
         const reader: MessageReader = { threadID, findListing: context.findListing, zone };
+        const live = options.pickLiveToolResults?.();
 
         const built = buildStepThread(step, running.options, {
+          ...(live?.inputs === undefined ? {} : { liveInputs: live.inputs }),
           forStep: surface.forStep,
           hiddenOperations: listContextOperations(),
           wordMessages: (messages) =>
@@ -316,7 +319,13 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             tellSent:
               tellSent === null
                 ? null
-                : (url, init) => tellSent({ feature, threadID, ...readRequest() }, url, init),
+                : (url, init) => {
+                    const request = readRequest();
+
+                    return request.skipCopy === true
+                      ? Promise.resolve(init)
+                      : tellSent({ feature, threadID, requestID: request.requestID }, url, init);
+                  },
           });
 
           if (opened.kind === 'open') {
@@ -389,26 +398,55 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             const now = await read(async (wired) => {
               const tx = running.binding.enterRead(wired);
 
-              const system = await running.options.renderSystem(tx, threadID);
-              const persona = await running.options.readPersona?.(tx, threadID);
+              const list = await built.tools.readTools({ wired, ...asked });
 
-              return {
-                system,
-                persona: persona ?? null,
-                list: await built.tools.readTools({ wired, ...asked }),
-              };
+              const readPrompt = running.options.readPrompt;
+
+              const prompt =
+                readPrompt === undefined
+                  ? { system: await running.options.renderSystem(tx, threadID) }
+                  : await readPrompt(
+                      tx,
+                      threadID,
+                      (asked.canLoad
+                        ? await built.tools.readTools({ wired, canLoad: false, carried: [] })
+                        : list
+                      ).loaded,
+                      step.capability,
+                    );
+
+              const persona =
+                'persona' in prompt
+                  ? prompt.persona
+                  : await running.options.readPersona?.(tx, threadID);
+
+              return { ...prompt, persona: persona ?? null, ...list };
             });
 
-            return {
-              system: now.system,
-              persona: now.persona,
-              loaded: now.list.loaded,
-              carried: now.list.carried,
-              groups: now.list.groups,
-            };
+            return now;
           },
           context: started.sources,
           files: options.files ?? null,
+          ...(live === undefined
+            ? {}
+            : {
+                liveToolResults: {
+                  has: (name) => live.operations.has(name) || live.inputs?.has(name) === true,
+                  keepInput: (name, input, newID) => {
+                    const staging = live.inputs?.get(live.operations.get(name) ?? name);
+
+                    return staging === undefined
+                      ? input
+                      : staging.keep(input, {
+                          id: newID(),
+                          actorID: step.origin.actor.id,
+                          threadID,
+                        });
+                  },
+                  read: bindLiveToolResults(step, live, { read }, options.scrubber.scrubText),
+                  newFence: makeFenceSource(context.newID),
+                },
+              }),
           readShortID: context.shortIDs.readShortID,
           threadPictureLimit: options.pictureLimits?.[feature] ?? null,
 
@@ -430,6 +468,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           settings,
           timeZone: zone,
           ownerName: options.ownerName,
+          agentName: options.scrubber.scrubText(step.origin.actor.label),
           active,
         };
 
@@ -443,6 +482,10 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           if (!ended.isTurnOpen) {
             knownTurns.delete(threadID);
             waiting.remove(threadID);
+
+            for (const input of live?.inputs?.values() ?? []) {
+              input.clear(threadID);
+            }
           }
 
           return ended.nextAtMs === null
@@ -478,6 +521,10 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         closeEnded: async (wired, ended) => {
           const request = await loop.runPort(wired, async (tx) => {
             tx.afterCommit(() => {
+              for (const input of options.pickLiveToolResults?.()?.inputs?.values() ?? []) {
+                input.clear(ended.threadID);
+              }
+
               knownTurns.delete(ended.threadID);
               knownRecords.delete(ended.threadID);
               waiting.remove(ended.threadID);

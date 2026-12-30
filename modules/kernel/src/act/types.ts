@@ -3,7 +3,7 @@ import type { ReadTransaction, SubjectRef, WriteTransaction } from '../core-tier
 import type { StoreHold } from '../holds/types.ts';
 import type { HoldChange } from '../holds/write-hold.ts';
 import type { FeatureTxScope, KernelContext, KernelParts } from '../kernel-parts.ts';
-import type { OpenQuestions, QuestionsAbout } from '../questions/types.ts';
+import type { OpenQuestions, QuestionsAbout, WithdrawalSelection } from '../questions/types.ts';
 import type { KernelTables } from '../schema/kernel-tables.ts';
 import type { SendState } from '../sends/types.ts';
 import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
@@ -158,6 +158,7 @@ interface HoldRequest {
 
 interface ChangeRequest {
   readonly subject: SubjectRef;
+  readonly selection: WithdrawalSelection | undefined;
   readonly actorID: string;
   readonly atMs: number;
 }

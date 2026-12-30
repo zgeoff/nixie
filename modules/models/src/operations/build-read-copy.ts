@@ -7,6 +7,8 @@ import { READS_MODELS } from '../constants.ts';
 import { COPY_SUBJECT_TYPE } from '../copies/constants.ts';
 import type { CopyPorts } from '../copies/create-copy-ports.ts';
 import { readCopyKey } from '../copies/read-copy-key.ts';
+import { readInspectionPermission } from '../copies/read-inspection-permission.ts';
+import type { ModelInspection } from '../copies/types.ts';
 import type { ModelsScope } from '../types.ts';
 
 const readCopyInput = z.strictObject({
@@ -26,6 +28,7 @@ export function buildReadCopy(
   copies: Pick<CopyPorts, 'readCopyBody'> | null,
   files: Pick<Files, 'stage' | 'save'>,
   ownerActorID: string | undefined,
+  inspection?: ModelInspection,
 ): Operation<
   ModelsScope,
   z.infer<typeof readCopyInput>,
@@ -44,14 +47,29 @@ export function buildReadCopy(
         .with('no-copy', () => 'nixie has no copy of that request.')
         .with('damaged', () => "nixie can't open its record of that copy.")
         .exhaustive(),
-    impact: (_input, tx) =>
-      tx.action.actor.id === ownerActorID
-        ? READS_MODELS
-        : { ...READS_MODELS, changesData: true, undoable: true },
+    impact: (input, tx) => ({
+      ...READS_MODELS,
+      uses: [{ type: COPY_SUBJECT_TYPE, id: input.requestID }],
+      ...(tx.action.actor.id === ownerActorID ? {} : { changesData: true, undoable: true }),
+    }),
     describe: () => ({ sentence: 'Open the copy of a model request', fields: [] }),
     prepare: async (input, context): Promise<Prepared> => {
       if (context.action.actor.id === ownerActorID) {
         return { kind: 'direct' };
+      }
+
+      if (
+        inspection !== undefined &&
+        (await context.read((tx) =>
+          readInspectionPermission(
+            { ...tx, action: context.action },
+            inspection,
+            input,
+            'download',
+          ),
+        )) === null
+      ) {
+        return { kind: 'no-copy' };
       }
 
       const copy = await copies?.readCopyBody(input.requestID, {
@@ -69,6 +87,13 @@ export function buildReadCopy(
     apply: async (tx, input, prepared) => {
       if (prepared.kind === 'no-copy' || prepared.kind === 'damaged') {
         return refuse({ kind: prepared.kind });
+      }
+
+      if (
+        inspection !== undefined &&
+        (await readInspectionPermission(tx, inspection, input, 'download')) === null
+      ) {
+        return refuse({ kind: 'no-copy' as const });
       }
 
       const read = await readCopyKey(tx, input.requestID);

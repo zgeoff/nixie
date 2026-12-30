@@ -69,6 +69,7 @@ async function setupTest() {
     clock,
     store,
     runtime,
+    copiesFolder: join(folder, 'request-copies'),
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, running),
 
     // Writes a picture of 2 by 2 red dots as a BMP, and returns its path.
@@ -507,6 +508,45 @@ test('it shows you, in Chrome on the served web client, the reply the model give
   });
 });
 
+test('it shows the exact saved model request beside the reply in a served ordinary thread', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    () => ({
+      blocks: [{ type: 'text', text: 'The wheelbarrow is by the gate.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start({
+    ...model,
+    env: {
+      ...model.env,
+      NIXIE_REQUEST_COPIES: 'always',
+      NIXIE_REQUEST_COPIES_DIR: ctx.copiesFolder,
+    },
+  });
+
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.clickButton('Show what the model was sent');
+  await page.waitForText('Choose a reply or a turn.');
+  await page.send('Where is the wheelbarrow?');
+  await page.waitForText('The wheelbarrow is by the gate.');
+  await page.waitForSelector('pre[aria-label="Full model request"]');
+
+  const body: unknown = await page.view.evaluate(
+    'document.querySelector(\'pre[aria-label="Full model request"]\').textContent',
+  );
+
+  const [received] = model.requests;
+
+  invariant(received !== undefined, 'the scripted provider received the request');
+
+  expect(body).toBe(received);
+});
+
 test('it marks pasted text for the model and sends a BMP as a file', async () => {
   const ctx = await setupTest();
 
@@ -533,6 +573,11 @@ test('it marks pasted text for the model and sends a BMP as a file', async () =>
   await page.pressEditKeys('paste');
   await page.updateFileField('input[type=file][multiple]', bitmap);
   await page.waitForText('seed-swap.bmp');
+
+  await page.waitForSelector(
+    'form:has(textarea[aria-label="Message"]) button[type=submit]:enabled',
+  );
+
   await page.view.press('Enter');
   await page.waitForText('Saturday it is.');
 

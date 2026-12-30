@@ -29,6 +29,7 @@ import type { KeptAction } from '../render/render-task-state.ts';
 import type { GuestHolder } from '../service/create-guest-holder.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type {
+  LiveToolResult,
   LoopModel,
   LoopScope,
   LoopSettings,
@@ -50,6 +51,14 @@ export type OpenedPayloads = ReadonlyMap<string, Opened>;
 export interface SentDefinitions {
   readonly system: string;
   readonly tools: readonly ToolSpec[];
+  readonly versions?: readonly PromptSourceVersion[];
+  readonly persona?: string | null;
+}
+
+interface PromptSourceVersion {
+  readonly prompt: string;
+  readonly itemID: string | null;
+  readonly version: number;
 }
 
 // A thread's prompt and tools as they are now.
@@ -58,6 +67,7 @@ export interface Definitions extends ToolList {
 
   // The part of the prompt that says who the model is, or null for a thread whose feature names none.
   readonly persona: string | null;
+  readonly versions?: readonly PromptSourceVersion[];
 }
 
 export interface LoopRuntime {
@@ -76,6 +86,20 @@ export interface LoopRuntime {
 
   // null for a distribution that keeps no files, whose model sees markers alone.
   readonly files: ThreadFiles | null;
+  readonly liveToolResults?: {
+    readonly keepInput: (
+      toolName: string,
+      input: JsonObject,
+      newID: () => string,
+    ) => JsonObject | null;
+    readonly has: (toolName: string) => boolean;
+    readonly read: (
+      toolName: string,
+      toolUseKey: string,
+      actionID: string,
+    ) => Promise<LiveToolResult | null>;
+    readonly newFence: () => string;
+  };
   readonly readShortID: ShortIDs['readShortID'];
 
   // The limit of the thread's kind on the pictures of one request, or null for none beside the model's.
@@ -104,6 +128,7 @@ export interface LoopRuntime {
   readonly timeZone: string;
 
   readonly ownerName: string;
+  readonly agentName?: string;
 
   // The abort of what each thread waits on outside, such as a request, so an interrupt can cut it.
   readonly active: Map<string, AbortController>;

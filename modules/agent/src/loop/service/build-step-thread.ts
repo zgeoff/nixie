@@ -8,6 +8,7 @@ import { CUT_ACTION_TEXT } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
 import { waitForAbort } from '../turn/wait-for-abort.ts';
+import type { LiveToolInput } from '../types.ts';
 import { readCutActionID } from './read-cut-action-id.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
@@ -16,6 +17,7 @@ type AskAction = (operation: string, input: unknown) => Promise<ActionResult | O
 
 export interface StepThreadParts {
   readonly forStep: (step: ToolStep) => ToolSurface;
+  readonly liveInputs?: ReadonlyMap<string, LiveToolInput>;
 
   // The operations that only a context source runs, so the model is offered none of them.
   readonly hiddenOperations: readonly string[];
@@ -88,7 +90,15 @@ export function buildStepThread<S extends Scope>(
       listOffered: async (wired) => {
         const offered = await step.capability.listOffered(wired);
 
-        return offered.filter((listing) => !parts.hiddenOperations.includes(listing.operation));
+        return offered.flatMap((listing) => {
+          if (parts.hiddenOperations.includes(listing.operation)) {
+            return [];
+          }
+
+          const live = parts.liveInputs?.get(listing.operation);
+
+          return [live === undefined ? listing : { ...listing, input: live.schema }];
+        });
       },
       findListing: (name) => {
         const found = step.capability.findListing(name);

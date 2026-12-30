@@ -1,6 +1,6 @@
 import type { AgentOptions, ContextSource } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { WiredRead } from '@heynixie/kernel';
+import type { WiredRead, WiredReadPort } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
 import { makeModelsContext } from '@heynixie/models';
 import type { TaskContext } from '@heynixie/tasks';
@@ -8,6 +8,14 @@ import { NIXIE_VERSION } from '../nixie-version.ts';
 import { TASKS_FEATURE } from '../start/constants.ts';
 import { makeStatusContext } from './make-status-context.ts';
 import type { StatusContextOptions } from './make-status-context.ts';
+
+interface ContextAccess {
+  readonly memory: boolean;
+  readonly skills: boolean;
+  readonly moments: boolean;
+  readonly connectionStatus: boolean;
+  readonly modelStatus: boolean;
+}
 
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
   readonly readSkills: ContextSource;
@@ -23,7 +31,9 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
   readonly newID: () => string;
 
   // What a task's thread was given to read.
-  readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
+  readonly readTaskContext?: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
+
+  readonly readAccess?: WiredReadPort<[inboxID: string], ContextAccess | null>;
 }
 
 // Reads the context sources of a thread: its status lines, with those of the Google accounts, then the
@@ -32,25 +42,55 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
-  const remember = makeMemoryContext({
+  const memory = {
     includesThread: () => true,
-    includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
-    includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
-    relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
     conversationThreadID: CONVERSATION_THREAD_ID,
     nowMs: needs.nowMs,
     newID: needs.newID,
     ownerName: needs.ownerName,
+  };
+
+  const remember = makeMemoryContext({
+    ...memory,
+    includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
+    includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
+    relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
+  });
+
+  const rememberInThread = makeMemoryContext({
+    ...memory,
+    includesStatus: () => true,
+    includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
+    relatedAfter: ['reminders.set', 'coding.start', 'skills.write', 'skills.edit'],
   });
 
   const warnOfKey = makeModelsContext({ ownerName: needs.ownerName });
 
   return async (wired, feature, threadID) => {
+    if (feature !== TASKS_FEATURE && needs.readAccess !== undefined) {
+      const access = await needs.readAccess(wired, threadID);
+
+      if (access === null) {
+        return [];
+      }
+
+      const weekLine = access.moments ? await needs.readWeekLine(wired) : null;
+
+      return [
+        makeStatusContext({ ...status, version: NIXIE_VERSION }),
+        ...(access.modelStatus ? [warnOfKey] : []),
+        ...(access.connectionStatus ? [needs.googleStatus] : []),
+        ...(access.skills ? [needs.readSkills] : []),
+        ...(access.memory ? [rememberInThread] : []),
+        ...(weekLine === null ? [] : [makeWeekSource(weekLine)]),
+      ];
+    }
+
     if (feature !== TASKS_FEATURE) {
       const weekLine = await needs.readWeekLine(wired);
-      const memory = await needs.readSharedMemory?.(wired, threadID);
+      const sharedMemory = await needs.readSharedMemory?.(wired, threadID);
 
-      const hasMemory = memory ?? true;
+      const hasMemory = sharedMemory ?? true;
 
       return [
         makeStatusContext({ ...status, version: NIXIE_VERSION }),
@@ -62,12 +102,12 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
       ];
     }
 
-    const context = await needs.readTaskContext(wired, threadID);
+    const context = await needs.readTaskContext?.(wired, threadID);
 
     const opening = makeStatusContext({ ...status, version: null });
     const given = [opening, needs.googleStatus, needs.readSkills];
 
-    return context.memory ? [...given, remember] : given;
+    return context?.memory === true ? [...given, remember] : given;
   };
 }
 

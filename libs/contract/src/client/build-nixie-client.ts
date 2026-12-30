@@ -20,6 +20,7 @@ export interface ActRequestOptions {
   // Names this press, so a repeat acts no second time. Leave it out of a read.
   readonly clientActionID?: string;
   readonly waitForOutcomeMs?: number;
+  readonly signal?: AbortSignal;
 
   // What the passkey answered to the options that session.askTap gave for this same input.
   readonly tap?: ContractInputs['operations']['act']['tap'];
@@ -94,7 +95,10 @@ function runAct(
   input: unknown,
   options: ActRequestOptions = {},
 ): Promise<ContractOutputs['operations']['act']> {
-  return client.operations.act({ operation: name, input, ...options });
+  const { signal, ...request } = options;
+  const transport = signal === undefined ? undefined : { signal };
+
+  return client.operations.act({ operation: name, input, ...request }, transport);
 }
 
 function findAct<Name extends OperationName>(

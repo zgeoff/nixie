@@ -4,6 +4,7 @@ import { lateResult, text } from '@heynixie/threads';
 import { z } from 'zod';
 import type { OpenedSurfaces } from '../../surfaces/types.ts';
 import type { ToolOutcome, ToolStep, ToolUse } from '../../types.ts';
+import { toJsonObject } from '../turn/to-json-object.ts';
 import type { ScriptedSurface } from './build-scripted-surface.ts';
 import type { GardenHooks } from './types.ts';
 
@@ -39,7 +40,7 @@ export function buildGardenSurface(parts: GardenSurfaceParts): OpenedSurfaces {
               ...offered.map((listing) => ({
                 name: listing.toolName,
                 description: listing.description,
-                inputSchema: {},
+                inputSchema: toJsonObject(listing.input),
               })),
               ...scripted.loaded,
             ],
@@ -96,11 +97,11 @@ function makeGardenUse(
 
     await hooks.asking?.();
 
-    const input = BED.parse(use.input);
+    const input = listing.operation.startsWith('garden.')
+      ? { bed: `${BED.parse(use.input).bed}${bedSuffix}` }
+      : use.input;
 
-    const result = await step.act(use.toolUseID, listing.operation, {
-      bed: `${input.bed}${bedSuffix}`,
-    });
+    const result = await step.act(use.toolUseID, listing.operation, input);
 
     const outcome = toOutcome(result);
 
@@ -124,7 +125,9 @@ function toOutcome(result: ActionResult | OverLimit): ToolOutcome {
 
 function wordResult(result: ActionResult | OverLimit): string {
   if (result.kind === 'done') {
-    return String(result.value);
+    return typeof result.value === 'string'
+      ? result.value
+      : (JSON.stringify(result.value) ?? 'undefined');
   }
 
   return result.kind === 'failed' ? result.reason : `The action is ${result.kind}.`;

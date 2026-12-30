@@ -3,11 +3,12 @@ import type { TextEdit } from '@heynixie/text-edit';
 import { applyTextEdit } from '@heynixie/text-edit';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { MAX_PROMPT_CHARACTERS, PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
+import { MAX_PROMPT_CHARACTERS, TEMPLATE_PART } from '../constants.ts';
 import { normalizeInstructions } from '../definitions/normalize-instructions.ts';
 import { collectOverrideIssues } from '../prompt/collect-override-issues.ts';
 import { collectSafetyWords } from '../prompt/collect-safety-words.ts';
 import { findPromptShape } from '../prompt/find-prompt-shape.ts';
+import { isAgentPrompt } from '../prompt/is-agent-prompt.ts';
 import { pickPromptSafety } from '../prompt/pick-prompt-safety.ts';
 import type { PromptBody } from '../schema/prompt-body-schema.ts';
 import type { PromptOverride, PromptRegistry, PromptSafety, PromptShape } from '../types.ts';
@@ -20,16 +21,13 @@ export function buildPromptEdit(
   request: PromptEditRequest,
   base: PromptEditBase,
 ): PromptEdit {
-  return request.prompt === PERSONA_NAME
+  return isAgentPrompt(request.prompt)
     ? buildPersonaEdit(request, base)
     : buildOverrideEdit(registry, request, base);
 }
 
 function buildPersonaEdit(request: PromptEditRequest, base: PromptEditBase): PromptEdit {
-  const change = request.change;
-
-  invariant(change !== 'reset', 'the operation takes no reset of the persona');
-
+  const change = request.change === 'reset' ? { body: '' } : request.change;
   const now = pickPersonaText(base.now?.body ?? null);
 
   if (

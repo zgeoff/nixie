@@ -90,6 +90,56 @@ interface ShownTime {
   readonly zone: string;
 }
 
+// What a request was built from, in IDs and places alone, so it can be shown again later.
+export interface RequestSelection {
+  readonly openingID: string;
+
+  // The newest record it was built from.
+  readonly seenSeq: number;
+
+  // The oldest message from before a summary that it kept, or null when it kept none.
+  readonly recentFromSeq: number | null;
+
+  // The places of the pictures it carried.
+  readonly pictures: readonly string[];
+
+  readonly liveResults?: readonly string[];
+
+  // What it showed of the files that its records name, or null when it read none. Left out of a request
+  // recorded before nixie kept this.
+  readonly files?: FileSelection | null;
+
+  // The version of nixie that built it.
+  readonly version: string;
+}
+
+// What a request showed of its files, without their names, since a name is the file's own words.
+export interface FileSelection {
+  // false for a model that sees no picture at all.
+  readonly seesPictures: boolean;
+  readonly facts: readonly {
+    readonly fileID: string;
+    readonly shortID: string | null;
+
+    // Why the file could not be read then, or null for one that could.
+    readonly gone: Exclude<UnshownReason, 'too-big'> | null;
+  }[];
+
+  // The places of the pictures that it had room for and could not show.
+  readonly unshown: readonly { readonly place: string; readonly reason: UnshownReason }[];
+
+  // Where it said that nixie had left older pictures out.
+  readonly notices: readonly {
+    // The request that the notice stands before, or null for the one that records this.
+    readonly requestID: string | null;
+
+    // The record that the notice takes its ID and time from.
+    readonly anchorID: string;
+    readonly leftOut: number;
+    readonly oversized: 'message' | 'result' | null;
+  }[];
+}
+
 // One transcript record as its row tells it, with no words.
 export type LoopRecord = RecordBase &
   (
@@ -135,6 +185,7 @@ export type LoopRecord = RecordBase &
     | { readonly kind: 'cursor'; readonly messageID: string }
     | ({
         readonly kind: 'context';
+        readonly sourceRefs?: readonly SubjectRef[];
         readonly turnID: string;
         readonly shownItems: readonly string[];
 
@@ -147,6 +198,7 @@ export type LoopRecord = RecordBase &
     // turn, since a quiet wake may open a transcript and its turn's records leave the requests.
     | ({
         readonly kind: 'opened';
+        readonly sourceRefs?: readonly SubjectRef[];
         readonly reason: OpeningReason;
 
         // A keyed digest of the prompt and the tools.
@@ -179,6 +231,9 @@ export type LoopRecord = RecordBase &
 
         // What the user chose for it.
         readonly choice: ModelChoice;
+
+        // What it was built from. Left out of a request recorded before nixie kept this.
+        readonly selection?: RequestSelection;
       }
     | {
         readonly kind: 'message';
@@ -296,6 +351,8 @@ export type LoopRecord = RecordBase &
     // Opens a transcript with the thread's recent messages, read after afterMessageID.
     | ({
         readonly kind: 'renewed';
+        readonly sourceRefs?: readonly SubjectRef[];
+        readonly fileIDs?: readonly string[];
         readonly reason: RenewalReason;
         readonly afterMessageID: string | null;
       } & ShownTime)

@@ -1,5 +1,4 @@
-// The seams between the kernel's areas. Each area's builder implements its interface in its own
-// folder (act/, questions/, notices/, sends/); start wires them together. Internal to the package.
+// The kernel's startup code wires these internal interfaces together.
 import type { Transaction } from 'kysely';
 import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
@@ -40,6 +39,7 @@ import type {
   QuestionDraft,
   QuestionRow,
   QuestionsAbout,
+  WithdrawalSelection,
 } from './questions/types.ts';
 import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
 import type { RefusedPlaces } from './reach/create-refused-places.ts';
@@ -160,7 +160,11 @@ export interface FeatureTxScope {
     note: string,
   ) => Promise<void>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
-  readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
+  readonly withdrawQuestions: (
+    tx: WriteTransaction,
+    subject: SubjectRef,
+    matches?: WithdrawalSelection['matches'],
+  ) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
   readonly readHolds: (tx: ReadTransaction) => Promise<readonly StoreHold[]>;
 }
@@ -537,12 +541,12 @@ export interface Questions {
     by: Extract<WithdrawnBy, { kind: 'forget' | 'stop' }>,
   ) => Promise<number>;
 
-  // Withdraws each open question whose action uses the subject, or only the asker's when it names
-  // one.
+  // Withdraws open questions whose actions use the subject, filtered by asker when supplied.
   readonly withdrawUsing: (
     ktx: KernelWriteTx,
     subject: SubjectRef,
     asker: Asker | null,
+    selection?: WithdrawalSelection,
   ) => Promise<number>;
 
   // Withdraws the question with the short ID for whoever asked it.

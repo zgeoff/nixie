@@ -281,6 +281,29 @@ test('it keeps the prompt and tools through a rebuild in the middle of a turn', 
   ]);
 });
 
+test('it reuses the saved prompt and definitions across restart and opens the new prompt on the next turn', async () => {
+  const ctx = await setupTest({ systemRest: 'Sort the pots first.', promptVersion: 1 });
+
+  const pending = ctx.scriptHeld({ text: 'We can sort them.' });
+
+  ctx.script({ text: 'The pots are sorted.' }, { text: 'The trays are filled.' });
+
+  await ctx.say('What should I sort?');
+
+  await pending.entered;
+
+  await ctx.restart({ systemRest: 'Fill the trays first.', promptVersion: 2, hasPlanting: true });
+  await ctx.settle();
+  await ctx.say('What should I fill?');
+  await ctx.settle();
+
+  expect(ctx.readLeads().map((lead) => [lead.system, lead.plants])).toStrictEqual([
+    ['You tend a garden.\nSort the pots first.', false],
+    ['You tend a garden.\nSort the pots first.', false],
+    ['You tend a garden.\nFill the trays first.', true],
+  ]);
+});
+
 test('it offers a tool that a restart added in the next transcript', async () => {
   const ctx = await setupTest();
 

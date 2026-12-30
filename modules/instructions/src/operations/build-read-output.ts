@@ -1,7 +1,7 @@
-import { PERSONA_NAME } from '../constants.ts';
 import { collectAcceptedPaths } from '../prompt/collect-accepted-paths.ts';
 import { collectOverrideIssues } from '../prompt/collect-override-issues.ts';
 import { findPromptShape } from '../prompt/find-prompt-shape.ts';
+import { isAgentPrompt } from '../prompt/is-agent-prompt.ts';
 import { pickPromptSafety } from '../prompt/pick-prompt-safety.ts';
 import type { ReadOutput } from '../schema/constants.ts';
 import type { PromptBody } from '../schema/prompt-body-schema.ts';
@@ -23,8 +23,8 @@ export function buildReadOutput(registry: PromptRegistry, read: ReadPrompt): Rea
   const version = read.version;
   const body = read.body;
 
-  if (prompt === PERSONA_NAME) {
-    return { prompt: PERSONA_NAME, version, text: body?.kind === 'persona' ? body.text : '' };
+  if (isAgentPrompt(prompt)) {
+    return { prompt, version, text: body?.kind === 'persona' ? body.text : '' };
   }
 
   const shape = findPromptShape(registry, prompt);

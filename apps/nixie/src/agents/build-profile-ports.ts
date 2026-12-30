@@ -59,18 +59,27 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
           ? readProfileModel(reader, wired, asked)
           : model.readModel(wired, asked),
     },
-    readSharedMemory: async (wired: WiredRead, threadID: string) => {
+    readContextAccess: async (wired: WiredRead, threadID: string) => {
       const member = await needs.readParticipation(wired, threadID);
 
-      if (member !== null) {
-        const worker = await needs.registry.resolveWorker(wired, member.agentID);
+      const agent =
+        member === null
+          ? await readProfile(wired, threadID)
+          : await needs.registry.readAgent(wired, member.agentID);
 
-        return worker.kind === 'active' && worker.memory;
+      if (agent !== null && agent.kind !== 'active') {
+        return null;
       }
 
-      const profile = await readProfile(wired, threadID);
+      const allowed = agent?.access.kind === 'listed' ? agent.access.operations : undefined;
 
-      return profile === null || (profile.kind === 'active' && profile.profile.sharedMemory);
+      return {
+        memory: agent?.profile.sharedMemory ?? true,
+        skills: allowed?.includes('skills.read') ?? true,
+        moments: allowed?.includes('moments.read') ?? true,
+        connectionStatus: true,
+        modelStatus: true,
+      };
     },
   };
 }

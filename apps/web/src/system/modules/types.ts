@@ -5,7 +5,8 @@ import type { TapOpener } from '../passkeys/types.ts';
 import type { LaterSettings } from '../questions/build-later-times.ts';
 import type { SchemaDraft } from '../questions/collect-edits.ts';
 import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
-import type { NixieClient } from '../types.ts';
+import type { InspectionSelection, ReadInspectedInput } from '../timeline/inspection/types.ts';
+import type { NixieClient, WireEvent } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
 
 export interface SubjectRef {
@@ -370,6 +371,12 @@ export interface WebModule<Feature extends string> {
   // Opens what this module kept of a request to a model. It draws nothing for a request of which it
   // kept nothing.
   readonly ModelRequest?: ComponentType<ModelRequestProps>;
+  readonly readModelInspection?: (
+    nixie: NixieClient,
+    selection: InspectionSelection,
+    signal: AbortSignal,
+  ) => ReturnType<ReadInspectedInput>;
+  readonly shouldRefreshInspection?: (event: WireEvent) => boolean;
 
   // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
   // a module whose notes belong to the conversation gives none for any other. sinceMs is when the

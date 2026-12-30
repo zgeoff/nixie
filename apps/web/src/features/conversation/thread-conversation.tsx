@@ -18,6 +18,8 @@ import { ConversationControls } from './controls/conversation-controls.tsx';
 import { useInterrupt } from './controls/use-interrupt.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
+import { InspectionSwitch } from './inspector/inspection-switch.tsx';
+import { ThreadRequestInspection } from './inspector/thread-request-inspection.tsx';
 import { isWorking } from './is-working.ts';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
@@ -110,6 +112,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   );
 
   const [sends, setSends] = useState(0);
+  const [inspectionRevision, setInspectionRevision] = useState(0);
   const shownInboxID = props.isSendDisabled === true ? null : inboxID;
 
   useShownThread(shownInboxID);
@@ -194,7 +197,14 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     />
   );
 
-  return (
+  const switches = (
+    <>
+      <InspectionSwitch />
+      {transcriptSwitch}
+    </>
+  );
+
+  const content = (
     <main className={layout}>
       {props.header}
       {threadID === CONVERSATION_THREAD_ID ? (
@@ -204,10 +214,10 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           messages={conversation.messages}
           onStarted={readFreshStart}
         >
-          {transcriptSwitch}
+          {switches}
         </StartFreshControl>
       ) : (
-        <div className={notice}>{transcriptSwitch}</div>
+        <div className={notice}>{switches}</div>
       )}
       {threadID === CONVERSATION_THREAD_ID ? (
         <ConversationControls hasTurn={hasTurn} isOrdinary={props.isOrdinary} />
@@ -290,6 +300,8 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           messages={placed.messages}
           onDiscard={outbox.discard}
           onForgotten={(messageID) => {
+            setInspectionRevision((revision) => revision + 1);
+
             conversation.onForgotten(messageID);
             outbox.lookAgain(messageID);
           }}
@@ -333,6 +345,18 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         />
       </div>
     </main>
+  );
+
+  return (
+    <ThreadRequestInspection
+      agentLabel={props.agentLabel}
+      messages={conversation.messages}
+      revision={inspectionRevision}
+      threadID={threadID}
+      turns={turns.turns}
+    >
+      {content}
+    </ThreadRequestInspection>
   );
 }
 

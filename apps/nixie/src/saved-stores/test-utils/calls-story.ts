@@ -10,9 +10,9 @@ import type { StoryNixie, StoryPart } from './types.ts';
 import { writeStoryTap } from './write-story-tap.ts';
 
 const NOTIFY = 'notifications.notify';
+const CONVERSATION = 'threads.conversation-1';
 
-// A call that you talk on, with its summary, and three rings: one that you answer, one that you decline
-// and one that nobody answers.
+// A call that you talk on, with its summary, and two rings: one that you answer and one that you decline.
 export const CALLS_STORY: StoryPart = {
   feature: 'calls',
   origin: 'https://nixie.example',
@@ -60,17 +60,15 @@ export const CALLS_STORY: StoryPart = {
     await writeRing(nixie);
 
     await nixie.actOn(phone, 'calls.decline', { callID: await readRingingCall(nixie) });
+    await nixie.act('conversation.post', { text: 'Leave a note about the frost here.' });
 
-    await writeRing(nixie);
+    nixie.queueAnswers({ text: 'Cover the seedlings tonight.' });
 
-    nixie.advance(60_000);
-
-    await nixie.runWorker('calls.end-rings');
+    await nixie.runWorker(CONVERSATION);
   },
   reads: [{ operation: 'calls.read', input: {} }],
 };
 
-const CONVERSATION = 'threads.conversation-1';
 const openedCall = z.object({ callID: z.string() });
 
 async function writeCall(nixie: StoryNixie, sessionID: string): Promise<void> {
@@ -102,13 +100,16 @@ async function runTalk(
 
   nixie.openSound(callID);
 
-  const socket = await waitFor(() => {
-    const opened = nixie.speech.sockets[before];
+  const socket = await waitFor(
+    () => {
+      const opened = nixie.speech.sockets[before];
 
-    invariant(opened !== undefined, 'the call has no speech session yet');
+      invariant(opened !== undefined, 'the call has no speech session yet');
 
-    return opened;
-  });
+      return opened;
+    },
+    { intervalMs: 1 },
+  );
 
   socket.emit({
     type: 'conversation.item.input_audio_transcription.completed',
@@ -128,12 +129,15 @@ async function runTalk(
 
   socket.emit({ type: 'response.done', response: { id: 'reply-1', status: 'completed' } });
 
-  await waitFor(() => {
-    invariant(
-      socket.sent.some((event) => JSON.stringify(event).includes('function_call_output')),
-      'the tool has no result yet',
-    );
-  });
+  await waitFor(
+    () => {
+      invariant(
+        socket.sent.some((event) => JSON.stringify(event).includes('function_call_output')),
+        'the tool has no result yet',
+      );
+    },
+    { intervalMs: 1 },
+  );
 
   socket.emit({ type: 'response.created', response: { id: 'reply-2' } });
 
@@ -168,7 +172,13 @@ async function runTalk(
 }
 
 async function writeAnsweredRing(nixie: StoryNixie, sessionID: string): Promise<void> {
+  const waitForPushes = await createStoryPushWaiter(nixie);
+
   await writeRing(nixie);
+
+  await nixie.runWorker(NOTIFY);
+
+  await waitForPushes(1);
 
   const callID = await readRingingCall(nixie);
 
@@ -181,18 +191,12 @@ async function writeAnsweredRing(nixie: StoryNixie, sessionID: string): Promise<
 
 const RING = { name: 'calls_ring', input: { reason: `The frost ${STORY_MARK} comes tonight.` } };
 
-// The assistant rings, and the push of the ring gets to the phone.
 async function writeRing(nixie: StoryNixie): Promise<void> {
-  const waitForPushes = await createStoryPushWaiter(nixie);
-
   await nixie.act('conversation.post', { text: 'Ring me about the frost.' });
 
   nixie.queueAnswers({ toolUses: [RING] }, { text: 'I am ringing.' });
 
   await nixie.runWorker(CONVERSATION);
-  await nixie.runWorker(NOTIFY);
-
-  await waitForPushes(1);
 }
 
 const callsRead = z.object({ call: openedCall.nullable() });

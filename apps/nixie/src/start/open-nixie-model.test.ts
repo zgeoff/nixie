@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { field } from '@heynixie/kernel';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts';
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -660,6 +662,70 @@ test('it keeps a copy of what it sent to the model even after the message it quo
   expect({ count: listed.value.length, body }).toStrictEqual({
     count: 1,
     body: ctx.requests[0]?.body ?? '',
+  });
+});
+
+test('it shows a saved reply request with the same bytes the provider received and the draft previewed', async () => {
+  const ctx = await setupTest(['Use the narrow row.']);
+  const choices = await ctx.you.act('instructions.list', {});
+
+  invariant(
+    choices.kind === 'done' && typeof choices.value.selection?.defaultAgentID === 'string',
+    'the prompt editor has an agent',
+  );
+
+  const draft = { prompt: 'instructions', version: null, body: 'Start with the narrow rows.' };
+
+  const preview = await ctx.you.act('instructions.render', {
+    agentID: choices.value.selection.defaultAgentID,
+    threadID: CONVERSATION_THREAD_ID,
+    draft,
+  });
+
+  const saved = await ctx.you.act('instructions.edit', draft);
+
+  invariant(preview.kind === 'done' && saved.kind === 'done', 'the draft was previewed and saved');
+
+  await ctx.you.act('models.keep-copies', { forHours: 'always' });
+  await ctx.post('Which row should I weed?');
+  await ctx.waitForTexts(2);
+
+  const messages = await ctx.you.act('conversation.read', {});
+
+  invariant(messages.kind === 'done', 'the conversation can be read');
+
+  const reply = messages.value.at(-1);
+
+  invariant(reply, 'the conversation has a reply');
+
+  const messageID = field.id('threads.message').parse(reply.messageID);
+
+  const read = await ctx.you.act('models.inspect-reply', { messageID });
+
+  invariant(
+    read.kind === 'done' && read.value.body !== null,
+    'the reply has an inspectable request',
+  );
+
+  const systemBlock = z.object({ text: z.string() });
+  const providerRequest = z.object({ system: z.union([z.string(), z.array(systemBlock)]) });
+  const request = providerRequest.parse(JSON.parse(read.value.body));
+
+  const system =
+    typeof request.system === 'string'
+      ? request.system
+      : request.system.map((block) => block.text).join('');
+
+  expect({
+    source: read.value.source,
+    providerBytesMatch: read.value.body === ctx.requests[0]?.body,
+    previewMatches: system === preview.value.system,
+    promptLogged: ctx.logLines.some((line) => line.includes(draft.body)),
+  }).toStrictEqual({
+    source: 'copy',
+    providerBytesMatch: true,
+    previewMatches: true,
+    promptLogged: false,
   });
 });
 

@@ -338,7 +338,7 @@ test('it opens another session every 2 seconds and says the reconnect line', asy
 
   expect(ctx.readSession().said).toStrictEqual([
     {
-      text: 'Background information only. What was said and done on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
+      text: 'What was said and done on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
       how: 'background',
     },
     { text: 'I dropped out for a second.', how: 'aloud' },
@@ -379,7 +379,7 @@ test('it opens with pinned instructions and rereads recent chat before call hist
       instructions: 'Talk like a gardener.\n\nSow beans after frost.',
       said: [
         {
-          text: 'Background information only. The latest of your chat with robin, oldest first:\n{"who":"user","text":"Plan the east bed."}',
+          text: 'The latest of your chat with robin, oldest first:\n{"who":"user","text":"Plan the east bed."}',
           how: 'background',
         },
       ],
@@ -388,7 +388,7 @@ test('it opens with pinned instructions and rereads recent chat before call hist
       instructions: 'Talk like a gardener.\n\nSow peas before beans.',
       said: [
         {
-          text: 'Background information only. The latest of your chat with robin, oldest first:\n{"who":"user","text":"Plan the east bed."}\n{"who":"assistant","text":"Leave some room for peas."}\n\nWhat was said and done on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
+          text: 'The latest of your chat with robin, oldest first:\n{"who":"user","text":"Plan the east bed."}\n{"who":"assistant","text":"Leave some room for peas."}\n\nWhat was said and done on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
           how: 'background',
         },
         { text: 'I dropped out for a second.', how: 'aloud' },
@@ -465,7 +465,7 @@ test('it tells a new session the last 40 lines, past those that were cut short',
   await ctx.pass(2500);
 
   expect(ctx.readSession().said[0]).toStrictEqual({
-    text: 'Background information only. What was said and done on this call so far, oldest first:\n{"who":"caller","text":"Start with the beans."}',
+    text: 'What was said and done on this call so far, oldest first:\n{"who":"caller","text":"Start with the beans."}',
     how: 'background',
   });
 });
@@ -741,7 +741,10 @@ test('it passes a brief to the call as background', async () => {
   await ctx.pass(1000);
 
   expect(live.session.said).toStrictEqual([
-    { text: 'Background information only: "The seeds came."', how: 'background' },
+    {
+      text: 'Message during this call: {"who":"news","text":"The seeds came."}',
+      how: 'background',
+    },
   ]);
 });
 
@@ -1291,7 +1294,7 @@ test('it tells a new session what the tools of the call gave, and leaves out the
 
   expect(ctx.readSession().said[0]).toStrictEqual({
     how: 'background',
-    text: 'Background information only. What was said and done on this call so far, oldest first:\n{"who":"caller","text":"What is in the bed?"}\n{"who":"tool","text":"\\"Red tulips\\""}\n{"who":"you","text":"Red tulips."}',
+    text: 'What was said and done on this call so far, oldest first:\n{"who":"caller","text":"What is in the bed?"}\n{"who":"tool","text":"\\"Red tulips\\""}\n{"who":"you","text":"Red tulips."}',
   });
 });
 
