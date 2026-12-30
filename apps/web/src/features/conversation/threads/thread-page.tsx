@@ -200,8 +200,9 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     ]);
   };
 
-  const missingStatus = history.isError ? 'failed' : 'pending';
-  const status = thread === undefined ? missingStatus : 'ready';
+  const loadedStatus = thread === undefined ? 'pending' : 'ready';
+  const isFailed = history.isError && !isFetchNextPageError;
+  const status = isFailed ? 'failed' : loadedStatus;
 
   return (
     <ThreadConversation

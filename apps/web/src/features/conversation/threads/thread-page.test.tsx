@@ -706,6 +706,41 @@ test('it still loads the older messages you scrolled up for when the thread chan
   expect(older).toBeInTheDocument();
 });
 
+test('it says that a thread already on the page did not load again, and loads it on a press', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  ctx.stub.updateResult('conversation.read-thread', { kind: 'invalid', issues: [] });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  const alert = await ctx.rendered.findByText(/^The conversation did not load\./u);
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard map',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  await ctx.user.click(within(alert).getByRole('button', { name: 'Load it again' }));
+  await ctx.rendered.findByRole('heading', { name: 'Orchard map' });
+
+  expect(alert).not.toBeInTheDocument();
+});
+
 test('it gives up a read of the thread that is still going when you leave the page', async () => {
   const ctx = setupTest();
 
