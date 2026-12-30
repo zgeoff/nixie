@@ -1,16 +1,20 @@
 import { expect, test } from 'bun:test';
+import { createRoute } from '@tanstack/react-router';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { Suspense, lazy } from 'react';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { PopupThreadsProvider } from '../../system/questions/popup-threads-provider.tsx';
 import { QuestionPopup } from '../../system/questions/question-popup.tsx';
+import { useSubjectNameReads } from '../../system/subjects/use-subject-name-reads.ts';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
 import { conversationModule } from './conversation-module.tsx';
@@ -1462,4 +1466,45 @@ test('it shows the working line beside the spinner, and the spinner alone once n
     wordsBefore: '',
     spinner: true,
   });
+});
+
+test('it names a thread anew once you forget the message that its name came from', async () => {
+  const read = buildMockThreadRead();
+
+  const stub = buildStubNixie({
+    'conversation.read-thread': { ...read, thread: { ...read.thread, subject: 'Order the seeds' } },
+  });
+
+  const thread = { type: 'conversation.thread', id: 'thread-2' };
+
+  const Heading = (): ReactNode => {
+    const [name] = useSubjectNameReads([thread]);
+
+    return <h3>{name?.text}</h3>;
+  };
+
+  const rendered = renderLivePages({
+    stub,
+    module: {
+      ...conversationModule,
+      routes: (root) => [
+        createRoute({ getParentRoute: () => root, path: '/heading', component: Heading }),
+      ],
+    },
+    path: '/heading',
+    erasedSubject: { type: 'conversation.message', id: 'msg-1' },
+  });
+
+  await rendered.findByRole('heading', { name: 'the thread “Order the seeds”' });
+
+  stub.updateValue('conversation.read-thread', {
+    ...read,
+    thread: { ...read.thread, subject: 'Thread' },
+  });
+
+  await rendered.readAgainAfterErase('conversation.read-thread');
+
+  await expect(
+    rendered.findByRole('heading', { name: 'the thread “Thread”' }),
+  ).resolves.toBeInTheDocument();
 });

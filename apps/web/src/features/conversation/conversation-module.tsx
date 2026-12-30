@@ -35,6 +35,13 @@ export const conversationModule: WebModule<'conversation'> = {
     types: ['threads.thread', PUBLIC_THREAD_TYPE, MESSAGE_SUBJECT_TYPE, PUBLISHED_MESSAGE_TYPE],
     name: nameConversationSubject,
   },
+  watches: [
+    {
+      eventKindPrefix: 'events.erased',
+      subjectPrefixes: [PUBLISHED_MESSAGE_TYPE],
+      operations: ['conversation.read-thread'],
+    },
+  ],
   forgets: (subject) => ({ operation: 'conversation.forget', input: { messageID: subject.id } }),
   describeFile: describeConversationFile,
   erasingOperations: ['conversation.forget'],

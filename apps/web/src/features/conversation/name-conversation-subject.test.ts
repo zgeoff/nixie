@@ -46,7 +46,7 @@ test('it names what an agent of another thread asked after the subject of that t
     runRead(stub.nixie, operation, input),
   );
 
-  expect({ name, calls: stub.calls }).toMatchObject({
+  expect({ name, calls: stub.calls }).toStrictEqual({
     name: 'the thread “Order the seeds”',
     calls: [{ operation: 'conversation.read-thread', input: { threadID: 'thread-2' } }],
   });
