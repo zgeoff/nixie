@@ -330,3 +330,36 @@ test.each([
 
   expect(tested.value.current.kind).toBe(kind);
 });
+
+test('it binds an agent added later by a deny rule that names the first agent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({
+    name: 'no notes',
+    ruling: 'deny',
+    effects: ['notebook.write'],
+    agents: [ctx.assistant.shortID],
+  });
+
+  const tern = await ctx.writeNote('tern');
+
+  expect(tern.kind).toBe('denied');
+});
+
+test('it gives the short ID of each agent to you, and to no agent', async () => {
+  const ctx = await setupTest();
+
+  const listed = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['agents.list'])
+    .act('agents.list', {});
+
+  invariant(listed.kind === 'done', 'the assistant lists the agents');
+
+  expect({
+    mine: [ctx.assistant.shortID, ctx.tern.shortID],
+    theirs: listed.value.agents.map((agent) => agent.shortID),
+  }).toStrictEqual({
+    mine: [expect.stringMatching(/^agn_/u), expect.stringMatching(/^agn_/u)],
+    theirs: [undefined, undefined],
+  });
+});
