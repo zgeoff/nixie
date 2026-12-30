@@ -17,9 +17,7 @@ test('it counts the last 7 days, the retired moments too, and leaves out the old
 
   const line = await ctx.readWeekLine();
 
-  expect(line).toBe(
-    'Moments kept this week: 2 (1 by you, 1 by another of your tasks). 2 are waiting for a reflection.',
-  );
+  expect(line).toBe('Moments kept this week: 2. 2 are waiting for a reflection.');
 });
 
 test('it holds the same moments after a rebuild from the log', async () => {

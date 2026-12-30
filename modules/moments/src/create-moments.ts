@@ -77,14 +77,10 @@ export function createMoments(options: MomentOptions) {
       projections: [kit.projection(items.projection), kit.projection(stretchesProjection)],
     }),
 
-    // How many moments the week has, in a line for the conversation's model.
+    // How many moments the week has, in a line for the model of a thread.
     readWeekLine: kit.readPort(async (tx, actor: Pick<Actor, 'id'>) => {
       const asker = await readAsker(tx, options, actor);
-
-      const count = await readWeekCount(tx, parts, {
-        conversationThreadID: options.conversationThreadID,
-        asker,
-      });
+      const count = await readWeekCount(tx, parts, asker);
 
       return renderWeekLine(count);
     }),
