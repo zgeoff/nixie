@@ -112,6 +112,9 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   // the hosts the test keeper lists as @known
   const knownHosts = new Set<string>();
 
+  // the places the assistant is held to, or null for no limit
+  const heldPlaces: { current: readonly string[] | null } = { current: null };
+
   // the notes of the rules that the app ships in this release
   const shippedNotes = new Set<string>();
 
@@ -131,6 +134,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       );
     },
     isShippedNote: (note) => shippedNotes.has(note),
+    readPlaceScope: () => Promise.resolve(heldPlaces.current),
     consent: {
       you: 'owner',
       widensAccess: 'ask',
@@ -269,6 +273,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     shareDescription,
     cards,
     shippedNotes,
+    heldPlaces,
     knownHosts,
     addCard: async () => {
       const added = await owner.act('wallet.add-card', {});
@@ -2199,6 +2204,47 @@ test('it tells you the rules never decide your own action when you test one', as
     value: { issues: [expect.stringContaining('the rules never decide your own actions')] },
   });
 });
+
+test.each([
+  ['asks', ['host ceramics.example'], 'ask', "it reaches outside the agent's places"],
+  ['allows', ['host pottery.example'], 'allow', 'the rule the web allows web.open'],
+] as const)(
+  'it %s in a test, as in a real run, for an agent held to %j',
+  async (_title, places, kind, text) => {
+    const ctx = await setupTest();
+
+    ctx.heldPlaces.current = places;
+
+    const body: RuleInput = { name: 'the web', ruling: 'allow', effects: ['web.*'] };
+
+    await ctx.owner.act('rules.change', { kind: 'write', body });
+
+    const real = await ctx.assistant.act('web.open', { url: 'https://pottery.example/bowls' });
+
+    const tested = await ctx.owner.act('rules.test', {
+      draft: { body: { ...body, name: 'the web again' } },
+      action: {
+        operation: 'web.open',
+        askedBy: 'agent-aster',
+        input: { url: 'https://pottery.example/bowls' },
+        impact: {
+          changesData: false,
+          undoable: true,
+          widensAccess: false,
+          destinations: [{ kind: 'host', id: 'pottery.example' }],
+        },
+      },
+    });
+
+    expect({ real: real.kind, tested }).toMatchObject({
+      real: kind === 'ask' ? 'asked' : 'done',
+      tested: {
+        kind: 'done',
+        value: { current: { kind, text }, draft: { kind }, issues: [] },
+      },
+    });
+  },
+);
 
 test('it tests a draft edit in place of the rule it changes', async () => {
   const ctx = await setupTest();

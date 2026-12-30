@@ -9,14 +9,17 @@ import { toStoredRule } from '../callers/to-stored-rule.ts';
 import type { RuleItems } from '../change/create-rule-items.ts';
 import { pickNoteWriter } from '../change/pick-note-writer.ts';
 import { READ_IMPACT } from '../constants.ts';
+import type { RulesOptions } from '../create-rules.ts';
 import { toRuleWords } from '../mandate/to-rule-words.ts';
 import { collectRuleIssues } from '../match/collect-rule-issues.ts';
 import { pickRuling } from '../match/pick-ruling.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
+import { collectScopedRules } from '../policy/collect-scoped-rules.ts';
 import { pickAlwaysAsk } from '../policy/pick-always-ask.ts';
-import { pickUnaskedRuling } from '../policy/pick-unasked-ruling.ts';
+import { pickScopedRuling } from '../policy/pick-scoped-ruling.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readContacts } from '../policy/read-contacts.ts';
+import { readOutsidePlaces } from '../policy/read-outside-places.ts';
 import { readPlaces } from '../policy/read-places.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import { toConditionInput } from '../policy/to-ruled-action.ts';
@@ -26,11 +29,20 @@ import type { RulesScope } from '../schema/rules-tables.ts';
 import { readEffects } from '../tables/read-effects.ts';
 import { readListed } from '../tables/read-listed.ts';
 import { readNoteVersions } from '../tables/read-note-versions.ts';
-import type { Callers, InstalledNames, RuledAction, StoredRule, UseNames } from '../types.ts';
+import type {
+  Callers,
+  InstalledNames,
+  RuleBody,
+  RuledAction,
+  StoredRule,
+  UseNames,
+} from '../types.ts';
 import { collectDraftRules } from './collect-draft-rules.ts';
 
 export interface TestRulesDeps {
   readonly consent: ConsentOptions;
+  readonly readPlaceScope: RulesOptions['readPlaceScope'];
+  readonly starterRules: readonly RuleBody[];
   readonly items: Pick<RuleItems, 'isShippedNote' | 'read'>;
   readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readZone: WiredReadPort<[], string>;
@@ -141,14 +153,20 @@ export function buildTestRules(
 
       const condition = toConditionInput(action);
 
+      const outsidePlaces = await readOutsidePlaces(deps, tx.wired, action);
       const zone = await readWordsZone(deps.readZone, tx.wired);
       const useNames = await deps.readUseNames(tx.wired);
 
       const decide = (inForce: readonly StoredRule[]): RulesRuling => {
-        const ruled = pickUnaskedRuling(
+        const applicable = outsidePlaces
+          ? collectScopedRules(inForce, action.effects, deps.starterRules)
+          : inForce;
+
+        const ruled = pickScopedRuling(
           consent,
           action,
-          pickRuling(inForce, action, () => ({ condition })),
+          pickRuling(applicable, action, () => ({ condition })),
+          outsidePlaces,
         );
 
         const always =

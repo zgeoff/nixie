@@ -11,8 +11,9 @@ import type { Callers, OperationArguments, RuleBody, RuledUse, UseNames } from '
 import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import { isNamed } from './is-named.ts';
 import { pickAlwaysAsk } from './pick-always-ask.ts';
+import { pickRuleText } from './pick-rule-text.ts';
+import { pickScopedRuling } from './pick-scoped-ruling.ts';
 import { pickTap } from './pick-tap.ts';
-import { pickUnaskedRuling } from './pick-unasked-ruling.ts';
 import type { ConsentOptions, Tap } from './types.ts';
 
 export interface ConsentFacts {
@@ -140,15 +141,10 @@ function pickReachRuling(facts: ConsentFacts): Ruling {
   const ruled = facts.ruleRuling(null);
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
-  return { kind: ruled.kind, reason: { text: pickRuleText(facts, ruled), credits } };
-}
-
-const OUTSIDE_PLACES = "it reaches outside the agent's places";
-
-function pickRuleText(facts: ConsentFacts, ruled: RulesRuling): string {
-  return facts.outsidePlaces === true && ruled.kind === 'ask' && ruled.credits.length === 0
-    ? OUTSIDE_PLACES
-    : ruled.text;
+  return {
+    kind: ruled.kind,
+    reason: { text: pickRuleText(ruled, facts.outsidePlaces === true), credits },
+  };
 }
 
 // An answer stands against every rule but a deny that changed after the given place in the log, or any
@@ -192,8 +188,7 @@ function pickErrors(ruled: RulesRuling) {
 function pickByRules(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
   const standing = facts.ruleRuling(null);
-  const unasked = pickUnaskedRuling(consent, input, standing);
-  const ruled = facts.outsidePlaces === true && unasked.kind === 'allow' ? standing : unasked;
+  const ruled = pickScopedRuling(consent, input, standing, facts.outsidePlaces === true);
 
   if (ruled.kind === 'deny') {
     return buildRuledDeny(ruled);
@@ -252,7 +247,7 @@ function buildRuledAsk(
   credits: Ruling['reason']['credits'],
 ): Ruling {
   const input = facts.input;
-  const ask = buildAsk(consent, input, pickRuleText(facts, ruled), credits);
+  const ask = buildAsk(consent, input, ruled.text, credits);
   const held = ruled.held === undefined ? {} : { held: { ...ruled.held, effects: input.effects } };
 
   const always =
