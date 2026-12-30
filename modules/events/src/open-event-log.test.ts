@@ -2636,7 +2636,6 @@ test('it forgets a projection that its owner no longer has, so an erasure report
     marked,
   );
 
-  await ctx.write((tx) => log.syncProjections(tx));
   await ctx.write((tx) => log.erase(tx, { eventID: 'e-1' }, { actorID: 'owner-1', atMs: 5 }));
 
   expect(marked).toStrictEqual([]);
