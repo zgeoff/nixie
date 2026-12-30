@@ -211,6 +211,73 @@ test('it leaves a site alone for as long as the site asks', async () => {
   ]);
 });
 
+test.each([
+  ['the site could not be reached', 'unresolved' as const, 5],
+  ['the site was busy', () => new Response('busy', { status: 503 }), 5],
+  [
+    'the site named a time',
+    () => new Response('busy', { status: 503, headers: { 'retry-after': '60' } }),
+    1,
+  ],
+  ['the server behind the site was down', () => new Response('down', { status: 502 }), 5],
+])('it asks again for a source that it reads once when %s', async (_why, answer, minutes) => {
+  const ctx = await setupTest();
+
+  const url = 'https://moon.example/once';
+
+  ctx.outside.answers.set('https://moon.example', answer);
+
+  const shown = await ctx.showSources({ url });
+  const next = await ctx.runFetches();
+
+  ctx.outside.answers.set('https://moon.example', () => new Response('full'));
+  ctx.advance(minutes * 60_000);
+
+  const last = await ctx.runFetches();
+  const read = await shown.readData(url);
+
+  expect({ next, last, read }).toStrictEqual({
+    next: Date.UTC(2030, 0, 1) + minutes * 60_000,
+    last: null,
+    read: {
+      body: 'full',
+      end: {
+        kind: 'whole',
+        status: 200,
+        type: expect.any(String),
+        fetchedAt: expect.any(String),
+      },
+    },
+  });
+});
+
+test('it asks a source that waits its turn before it asks again for one that keeps failing on the same site', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answers.set('https://tides.example', () =>
+    ctx.outside.requests.at(-1) === 'https://tides.example/broken'
+      ? new Response('busy', { status: 503 })
+      : new Response('high'),
+  );
+
+  await ctx.showSources(
+    { url: 'https://tides.example/broken' },
+    { url: 'https://tides.example/a', refreshMinutes: 5 },
+  );
+
+  await ctx.runFetches();
+
+  ctx.advance(5 * 60_000);
+
+  await ctx.runFetches();
+
+  expect(ctx.outside.requests).toStrictEqual([
+    'https://tides.example/broken',
+    'https://tides.example/a',
+    'https://tides.example/broken',
+  ]);
+});
+
 test('it takes your own placing of a page as your answer, and asks nobody for a rule', async () => {
   const ctx = await setupTest();
 
