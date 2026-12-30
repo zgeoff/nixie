@@ -17,16 +17,19 @@ function setupTest() {
     },
   });
 
-  const threads = { conversation: 'conversation', task: 'tasks/tsk-beans' };
+  const threads = {
+    conversation: { threadID: 'conversation', inboxIDs: ['conversation'] },
+    orchard: { threadID: 'orchard', inboxIDs: ['orchard-inbox'] },
+  };
 
   // Both read the one list that the page holds.
   const Counts = (): ReactNode => {
     const conversation = useSkillNotices(threads.conversation);
-    const task = useSkillNotices(threads.task);
+    const orchard = useSkillNotices(threads.orchard);
 
     return (
       <p>
-        {conversation.notes.length} in the conversation, {task.notes.length} on the task
+        {conversation.notes.length} in the conversation, {orchard.notes.length} in the orchard
       </p>
     );
   };
@@ -44,13 +47,13 @@ function setupTest() {
   };
 }
 
-test("it shows a saved skill in the conversation, and never on a task's thread", async () => {
+test('it shows a saved skill in the conversation, and never in another thread', async () => {
   const ctx = setupTest();
   const rendered = ctx.renderCounts();
 
   const counts = await rendered.findByText(/1 in the conversation/u);
 
-  expect(counts).toHaveTextContent('1 in the conversation, 0 on the task');
+  expect(counts).toHaveTextContent('1 in the conversation, 0 in the orchard');
 });
 
 test('it shows the skills saved in one turn in the order they were saved', async () => {

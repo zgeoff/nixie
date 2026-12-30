@@ -3,12 +3,14 @@ import { fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useEffect } from 'react';
 import invariant from 'tiny-invariant';
-import { agentsModule, modelsModule } from '../../../modules/index.ts';
+import { agentsModule, memoryModule, modelsModule, placesModule } from '../../../modules/index.ts';
 import { LiveProvider } from '../../../system/live/live-provider.tsx';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
+import type { WebModule } from '../../../system/modules/types.ts';
 import { PopupThreadsProvider } from '../../../system/questions/popup-threads-provider.tsx';
 import { QuestionPopup } from '../../../system/questions/question-popup.tsx';
 import { buildLiveStreams } from '../../../system/test-utils/build-live-streams.ts';
+import { buildMockActionRecord } from '../../../system/test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
@@ -22,7 +24,10 @@ import { ThreadDraftsProvider } from './thread-drafts-provider.tsx';
 import { ThreadPage } from './thread-page.tsx';
 import { threadsModule } from './threads-module.tsx';
 
-function setupTest(onEvent: (event: LiveEvent) => void = () => {}) {
+function setupTest(
+  onEvent: (event: LiveEvent) => void = () => {},
+  modules: readonly WebModule<string>[] = [],
+) {
   const ObserveLiveEvents = () => {
     const feed = useLiveFeed();
 
@@ -120,6 +125,7 @@ function setupTest(onEvent: (event: LiveEvent) => void = () => {}) {
           ...modelsModule,
           readModelInspection: (_nixie, selection, signal) => readInspection(selection, signal),
         },
+        ...modules,
       ],
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
     },
@@ -1874,4 +1880,103 @@ test('it clears the thread model when you choose the agent’s default', async (
       { threadID: 'orchard', agentID: 'agent-larch', model: null },
     ]);
   });
+});
+
+test('it shows what each agent of the thread changed, and nothing from another thread', async () => {
+  const ctx = setupTest(undefined, [memoryModule, placesModule]);
+
+  ctx.stub.updateValueByInput('memory.notices', (input) => ({
+    kind: 'notices',
+    notices:
+      pickField(input, 'threadID') === 'aspen-inbox'
+        ? [
+            {
+              noticeID: 'plum-notice',
+              seq: 1,
+              atMs: 2000,
+              actorID: 'actor-assistant',
+              threadID: 'aspen-inbox',
+              itemID: 'plum',
+              shortID: 'm4',
+              change: 'remembered',
+              version: 1,
+              untilMs: null,
+              text: 'The plum tree fruits in August.',
+              sources: [],
+              state: 'active',
+              undo: 'available',
+            },
+          ]
+        : [],
+  }));
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      { inboxID: 'orchard-inbox', place: 'pests.example' },
+      { inboxID: 'conversation', place: 'ads.example' },
+    ].map((block) =>
+      buildMockActionRecord({
+        id: block.place,
+        operation: 'places.block',
+        cause: [{ type: 'threads.thread', id: block.inboxID }],
+        atMs: 2000,
+        summary: { sentence: 'Block a place', fields: [{ label: 'Place', value: block.place }] },
+      }),
+    ),
+    nextAfterSeq: 0,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 4,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+      ],
+    },
+    departedParticipants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'aspen-inbox',
+        agentID: 'agent-aspen',
+        membershipID: 'aspen-member',
+        model: 'deep',
+      },
+    ],
+    messages: [
+      {
+        author: { kind: 'user' },
+        messageID: 'question',
+        sourceMessageID: null,
+        turnID: null,
+        atMs: 1000,
+        originThreadID: null,
+        scheduleID: null,
+        replyTo: null,
+        recipientMembershipIDs: [],
+        text: 'When does the plum tree fruit?',
+      },
+    ],
+    next: null,
+  });
+
+  const lines = await waitFor(() => {
+    const placed = ctx.rendered.getAllByRole('listitem', { name: 'place narrowed' });
+
+    ctx.rendered.getByRole('listitem', { name: 'Remembered 1 fact' });
+
+    return placed;
+  });
+
+  expect(lines.map((line) => line.textContent)).toStrictEqual(['Lowered pests.example to blocked']);
 });

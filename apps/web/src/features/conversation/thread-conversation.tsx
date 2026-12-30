@@ -182,7 +182,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   });
 
   const notes = useThreadNotes(
-    threadID,
+    { threadID, inboxIDs: historicalInboxes },
     placed.messages.map((message) => toTimelineMessage(message, actors.youID)),
   );
 

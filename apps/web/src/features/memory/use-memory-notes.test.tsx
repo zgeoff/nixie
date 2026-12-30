@@ -1,89 +1,49 @@
 import { expect, test } from 'bun:test';
 import type { ReactNode } from 'react';
+import type { ShownThread } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { buildMockMemoryNotice } from './test-utils/build-mock-memory-notice.ts';
 import { useMemoryNotes } from './use-memory-notes.tsx';
 
 function setupTest() {
-  const stub = buildStubNixie({ 'agent.turns': [] });
-  const threads = { conversation: 'conversation', task: 'tasks/tsk-beans', quiet: 'tasks/tsk-oak' };
+  const stub = buildStubNixie({});
 
-  const notices = [
-    buildMockMemoryNotice({ noticeID: 'notice-chat', threadID: threads.conversation }),
-    buildMockMemoryNotice({ noticeID: 'notice-beans', threadID: threads.task }),
-  ];
+  return {
+    stub,
+    renderKeys: (thread: ShownThread) => {
+      const Keys = (): ReactNode => {
+        const notes = useMemoryNotes(thread);
 
-  // nixie answers with the changes of the thread that the page asks for.
-  stub.updateValueByInput('memory.notices', (input) => ({
-    kind: 'notices',
-    notices: notices.filter(
-      (notice) =>
-        typeof input === 'object' &&
-        input !== null &&
-        'threadID' in input &&
-        notice.threadID === input.threadID,
-    ),
-  }));
+        return <p>{notes.notes.map((note) => note.key).join(', ')}</p>;
+      };
 
-  // A turn that ended 30 days ago, which nixie leaves out when the page asks from a later
-  // time.
-  const endedAtMs = 1_800_000_000_000 - 30 * 86_400_000;
-
-  const oldTurn = {
-    turnID: 'turn-old',
-    startedAtMs: endedAtMs,
-    endedAtMs,
-    outcome: null,
-    replyID: null,
-    tools: [],
-    context: null,
-    failedSummaries: 0,
-    compaction: null,
-    shownItems: ['memory:item-1@1'],
+      return render(<Keys />, { nixie: stub.nixie });
+    },
   };
-
-  stub.updateValueByInput('agent.turns', (input) =>
-    typeof input === 'object' &&
-    input !== null &&
-    'threadID' in input &&
-    'sinceMs' in input &&
-    input.threadID !== threads.quiet &&
-    Number(input.sinceMs) < endedAtMs
-      ? [oldTurn]
-      : [],
-  );
-
-  const Keys = (): ReactNode => {
-    const conversation = useMemoryNotes(threads.conversation);
-    const task = useMemoryNotes(threads.task);
-    const quiet = useMemoryNotes(threads.quiet);
-    const shown = [conversation, task, quiet];
-
-    return (
-      <p>
-        {shown
-          .map((thread) => thread.notes.map((note) => note.key).join(', ') || 'none')
-          .join(' | ')}
-      </p>
-    );
-  };
-
-  return { rendered: render(<Keys />, { nixie: stub.nixie }) };
 }
 
-test('it shows each change to memory on the thread that made it, and on no other', async () => {
+test('it shows the changes that each agent of the thread made to memory, and no others', async () => {
   const ctx = setupTest();
 
-  const shown = await ctx.rendered.findByText(/notice-chat.*notice-beans/u);
+  const notices = [
+    buildMockMemoryNotice({ noticeID: 'by-larch', seq: 1, threadID: 'larch-inbox' }),
+    buildMockMemoryNotice({ noticeID: 'by-aspen', seq: 2, threadID: 'aspen-inbox' }),
+    buildMockMemoryNotice({ noticeID: 'elsewhere', seq: 3, threadID: 'conversation' }),
+  ];
 
-  expect(shown).toHaveTextContent(/^notice-chat \| notice-beans.* \| none$/u);
-});
+  ctx.stub.updateValueByInput('memory.notices', (input) => ({
+    kind: 'notices',
+    notices: notices.filter((notice) => notice.threadID === pickField(input, 'threadID')),
+  }));
 
-test("it shows the memories of a task's turn, however long ago it ended, and leaves those of the conversation to its turns' own lines", async () => {
-  const ctx = setupTest();
+  const rendered = ctx.renderKeys({
+    threadID: 'orchard',
+    inboxIDs: ['larch-inbox', 'aspen-inbox'],
+  });
 
-  const shown = await ctx.rendered.findByText(/notice-chat.*turn-old/u);
+  const shown = await rendered.findByText(/by-aspen.*by-larch/u);
 
-  expect(shown).toHaveTextContent('notice-chat | notice-beans, turn-old | none');
+  expect(shown).toHaveTextContent(/^by-aspen, by-larch$/u);
 });

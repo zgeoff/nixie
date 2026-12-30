@@ -55,6 +55,14 @@ export interface TimelineNote {
   readonly atMs: number;
 }
 
+export interface ShownThread {
+  readonly threadID: string;
+
+  // The inbox of each agent that takes part or left. What an agent did names its inbox, never the
+  // thread.
+  readonly inboxIDs: readonly string[];
+}
+
 // One module's notes, which it shows itself as one group at the end of each turn.
 export interface TimelineNotes {
   readonly notes: readonly TimelineNote[];
@@ -384,9 +392,9 @@ export interface WebModule<Feature extends string> {
   ) => ReturnType<ReadInspectedInput>;
   readonly shouldRefreshInspection?: (event: WireEvent) => boolean;
 
-  // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
-  // a module whose notes belong to the conversation gives none for any other. sinceMs is when the
-  // oldest message shown came, or null while none shows, and it moves back as you scroll.
-  readonly useTimelineNotes?: (threadID: string, sinceMs: number | null) => TimelineNotes;
+  // What this module adds to the timeline of the thread on show. A module whose notes belong to the
+  // main conversation gives none for any other. sinceMs is when the oldest message shown came, or null
+  // while none shows, and it moves back as you scroll.
+  readonly useTimelineNotes?: (thread: ShownThread, sinceMs: number | null) => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
 }
