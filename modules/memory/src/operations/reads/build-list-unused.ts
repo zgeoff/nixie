@@ -22,6 +22,9 @@ const unusedItem = z.object({
   version: z.int(),
   usage: z.string(),
   ...heldItemFields,
+
+  // the name of the agent that a note about itself is about, when that isn't you
+  about: z.string().exactOptional(),
 });
 
 const listUnusedOutput = z.object({
@@ -67,21 +70,26 @@ export function buildListUnused(
         .executeTakeFirst();
 
       return done({
-        items: page.map((item) => ({
-          itemID: toItemID(item.row.itemID),
-          shortID: item.row.shortID,
-          gist: item.row.gist,
-          topic: item.row.topic,
-          subject: item.row.subject,
-          version: item.row.version,
-          usage: formatUsage(item.usage, tx.nowMs),
-          agentID: item.row.agentID,
-          isSystem: item.row.isSystem,
-        })),
+        items: page.map((item) => toUnusedItem(item, tx.nowMs)),
         total: unused.length,
         sinceMs: first?.since_ms ?? null,
         after: end < unused.length ? String(end) : null,
       });
     },
+  };
+}
+
+function toUnusedItem(item: ReturnType<typeof collectUnused>[number], nowMs: number) {
+  return {
+    itemID: toItemID(item.row.itemID),
+    shortID: item.row.shortID,
+    gist: item.row.gist,
+    topic: item.row.topic,
+    subject: item.row.subject,
+    version: item.row.version,
+    usage: formatUsage(item.usage, nowMs),
+    agentID: item.row.agentID,
+    isSystem: item.row.isSystem,
+    ...(item.row.aboutName === null ? {} : { about: item.row.aboutName }),
   };
 }

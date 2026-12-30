@@ -9,6 +9,7 @@ import { DEFAULT_NOTICE_LIMIT, MEMORY_ITEM_TYPE, READS_MEMORY } from '../../cons
 import { noticesInput } from '../../inputs/notices-input.ts';
 import type { NoticesInput } from '../../inputs/notices-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
+import { readAboutName } from '../../items/read-about-name.ts';
 import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
@@ -41,6 +42,9 @@ const itemNotice = z.object({
   sources: z.array(shownSourceOutput),
   state: z.enum(['active', 'retired']),
   ...heldItemFields,
+
+  // the name of the agent that a note about itself is about, when that isn't you
+  about: z.string().exactOptional(),
   undo: z.enum(['available', 'undone', 'changed-since']),
 });
 
@@ -168,6 +172,8 @@ async function readItemNotice(
 
   const body = atVersion.kind === 'found' ? atVersion.item.body : null;
 
+  const aboutName = await readAboutName(tx, parts, row.current.item.body.subject, row.held);
+
   return {
     noticeID: row.changeID,
     seq: change.seq,
@@ -184,6 +190,7 @@ async function readItemNotice(
     state: row.current.item.state,
     agentID: row.held.agentID,
     isSystem: row.held.isSystem,
+    ...(aboutName === null ? {} : { about: aboutName }),
     undo: pickUndoState(row.changeID, changes),
   };
 }

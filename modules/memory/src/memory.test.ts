@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { DAY_MS } from './constants.ts';
 import { toItemID } from './items/to-item-id.ts';
 import { readDoneValue } from './test-utils/read-done.ts';
 import { startMemoryHost } from './test-utils/start-memory-host.ts';
@@ -323,6 +324,50 @@ test("it names the agent on another agent's system note about itself", async () 
   const index = await ctx.readIndexText();
 
   expect(index).toContain('About Juniper, in its own words:');
+});
+
+test("it names the agent wherever another reads that agent's system note about itself", async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.juniper.act('memory.remember', {
+      ...ctx.labels,
+      gist: 'how I summarize',
+      text: 'I ramble in summaries',
+      subject: 'self',
+      isSystem: true,
+    }),
+  );
+
+  ctx.clock.advance(3 * DAY_MS);
+
+  const notices = await readDoneValue(ctx.assistant.act('memory.notices', {}));
+  const unused = await readDoneValue(ctx.assistant.act('memory.list-unused', { days: 1 }));
+
+  const versions = await readDoneValue(
+    ctx.assistant.act('memory.read-versions', {
+      versions: [{ itemID: written.itemID, version: 1 }],
+      threadID: 'thread-1',
+      untilMs: 0,
+    }),
+  );
+
+  const gist = await ctx.readGist('may-recall', written.itemID);
+  const found = await ctx.readFoundItems('summaries', 'assistant');
+
+  expect({
+    notices: notices.notices,
+    unused: unused.items,
+    versions: versions.versions,
+    gist,
+    found: found.map((item) => item.words),
+  }).toMatchObject({
+    notices: [{ about: 'Juniper' }],
+    unused: [{ about: 'Juniper' }],
+    versions: [{ about: 'Juniper' }],
+    gist: 'how I summarize (about Juniper, in its own words)',
+    found: ['I ramble in summaries (about Juniper, in its own words)'],
+  });
 });
 
 test('it opens a session index with only what its agent can find', async () => {

@@ -3,6 +3,7 @@ import { MEMORY_ITEM_TYPE } from '../constants.ts';
 import { readMemoryItem } from '../items/read-memory-item.ts';
 import type { MemoryParts } from '../operations/types.ts';
 import type { MemoryScope } from '../types.ts';
+import { formatAboutWords } from '../utils/format-about-words.ts';
 
 // The gist of an item, for a feature that names it, or null when the item is gone, out of reach or
 // can't be read, or the action may not recall it. The action is null for a card, which only the owner
@@ -30,5 +31,5 @@ export async function readItemGist(
 
   const lookup = await readMemoryItem(tx, parts, item.id, reach);
 
-  return lookup.kind === 'found' ? lookup.item.body.gist : null;
+  return lookup.kind === 'found' ? formatAboutWords(lookup.item.body.gist, lookup.aboutName) : null;
 }

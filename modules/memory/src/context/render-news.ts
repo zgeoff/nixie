@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import type { NewsItem } from '../news/news-output.ts';
-import { flattenText } from '../utils/flatten-text.ts';
+import { formatAboutWords } from '../utils/format-about-words.ts';
 import type { MemoryView } from './render-memory-item.ts';
 import { renderWords } from './render-words.ts';
 
@@ -24,10 +24,7 @@ function renderNewsLine(item: NewsItem, view: NewsView): string {
       ? 'its words could not be read'
       : renderWords('memory-text', item.text, view.newFence());
 
-  const words =
-    item.about === undefined
-      ? read
-      : `${read} (about ${flattenText(item.about)}, in its own words)`;
+  const words = formatAboutWords(read, item.about ?? null);
 
   return match(item.change)
     .with('remembered', () => `Remembered${by} ${name}: ${words}`)

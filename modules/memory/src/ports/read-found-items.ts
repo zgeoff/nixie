@@ -5,6 +5,7 @@ import { readMemoryItems } from '../items/read-memory-items.ts';
 import { readSearchHits } from '../operations/reads/read-search-hits.ts';
 import type { MemoryParts } from '../operations/types.ts';
 import type { MemoryScope } from '../types.ts';
+import { formatAboutWords } from '../utils/format-about-words.ts';
 
 export interface FoundWords {
   readonly subject: SubjectRef;
@@ -50,7 +51,7 @@ export async function readFoundItems(
       ? [
           {
             subject: { type: MEMORY_ITEM_TYPE, id: lookup.item.item.id },
-            words: lookup.item.body.text,
+            words: formatAboutWords(lookup.item.body.text, lookup.aboutName),
           },
         ]
       : [],

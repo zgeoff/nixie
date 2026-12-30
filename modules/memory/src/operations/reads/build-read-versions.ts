@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { MEMORY_ITEM_TYPE, READS_MEMORY } from '../../constants.ts';
 import { readVersionsInput } from '../../inputs/read-versions-input.ts';
 import type { ReadVersionsInput } from '../../inputs/read-versions-input.ts';
+import { readAboutName } from '../../items/read-about-name.ts';
 import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryScope } from '../../types.ts';
@@ -22,6 +23,9 @@ const readVersion = z.object({
   // brought it
   score: z.number().nullable(),
   ...heldItemFields,
+
+  // the name of the agent that a note about itself is about, when that isn't you
+  about: z.string().exactOptional(),
 });
 
 const readVersionsOutput = z.object({ versions: z.array(readVersion) });
@@ -70,6 +74,11 @@ export function buildReadVersions(
 
           const read = await parts.items.read(tx, subject, wanted.version);
 
+          const aboutName =
+            read.kind === 'found'
+              ? await readAboutName(tx, parts, read.item.body.subject, owner)
+              : null;
+
           versions.push({
             itemID: toItemID(wanted.itemID),
             shortID,
@@ -78,6 +87,7 @@ export function buildReadVersions(
             score: scores.get(formatScoreKey(wanted.itemID, wanted.version)) ?? null,
             agentID: owner.agentID,
             isSystem: owner.isSystem,
+            ...(aboutName === null ? {} : { about: aboutName }),
           });
         }
       }
