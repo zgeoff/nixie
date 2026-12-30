@@ -55,8 +55,11 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
 
       props.onChanged();
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: buildOperationKey('vault.read-entries') }),
+
+    // Not awaited: the save would keep the password until the list had read itself again.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: buildOperationKey('vault.read-entries') });
+    },
   });
 
   return (

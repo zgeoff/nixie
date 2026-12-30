@@ -159,7 +159,7 @@ test('it keeps a key that you typed while the server connected', async () => {
 
   await ctx.page.findByRole('button', { name: 'Connect it' });
 
-  expect(key).toHaveValue('plum-plum-plum');
+  expect(ctx.page.getByLabelText('Key')).toHaveValue('plum-plum-plum');
 
   expect(ctx.readPresses()).toStrictEqual([
     {
