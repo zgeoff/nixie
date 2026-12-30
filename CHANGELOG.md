@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.209.2](https://github.com/zgeoff/nixie/compare/v0.209.1...v0.209.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **computer:** leave a captcha alone until its button is pressed ([#3007](https://github.com/zgeoff/nixie/issues/3007)) ([e27dcd8](https://github.com/zgeoff/nixie/commit/e27dcd82bef72ce6caab06cae6cf9919c5bed27e))
+* **computer:** read the parts of a page inside shadow roots ([#3017](https://github.com/zgeoff/nixie/issues/3017)) ([0f8a263](https://github.com/zgeoff/nixie/commit/0f8a2632915ddc067e78fd2dce8587783203d717))
+* **conversation:** let an agent forget its own call anywhere ([#2996](https://github.com/zgeoff/nixie/issues/2996)) ([7e6a9e1](https://github.com/zgeoff/nixie/commit/7e6a9e13bab161a5a680a6234c35babb78a0e9bc))
+* **mail:** read an attachment name that is split into pieces ([#3008](https://github.com/zgeoff/nixie/issues/3008)) ([572d5eb](https://github.com/zgeoff/nixie/commit/572d5eb2e056c70120e9145d385fe49b45d5e919))
+* **saved-stores:** list only the event shapes nixie writes ([#2990](https://github.com/zgeoff/nixie/issues/2990)) ([50a0844](https://github.com/zgeoff/nixie/commit/50a0844f03f0c1aa9bc4d487b2d013766b4d2726))
+* **screens:** find the browser you last wrote from in any thread ([#3002](https://github.com/zgeoff/nixie/issues/3002)) ([5dc83ee](https://github.com/zgeoff/nixie/commit/5dc83ee047e564456e4b2d1672ba2cde262b4eb3))
+* **secrets:** keep long tokens from breaking the scrub ([#3001](https://github.com/zgeoff/nixie/issues/3001)) ([9321f96](https://github.com/zgeoff/nixie/commit/9321f966dece2711deb0a4b8ee01e2b4ba02d6b4))
+* **vault:** keep both passwords when nixie can't tell ([#3003](https://github.com/zgeoff/nixie/issues/3003)) ([efc6977](https://github.com/zgeoff/nixie/commit/efc69778c9530ede82d6991bb913e92c55e8a587))
+* **web:** drop a forgotten opening message from thread links ([#2995](https://github.com/zgeoff/nixie/issues/2995)) ([b2bf341](https://github.com/zgeoff/nixie/commit/b2bf341921a392012d3ddaa8e7b9196c411fdaa8))
+* **web:** offer "Tomorrow evening" once the evening has passed ([#2998](https://github.com/zgeoff/nixie/issues/2998)) ([d51fe0b](https://github.com/zgeoff/nixie/commit/d51fe0b83cdf7388a8a471e81ec8904a1abe8bb4))
+
 ## [0.209.1](https://github.com/zgeoff/nixie/compare/v0.209.0...v0.209.1) (2026-12-30)
 
 
