@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.209.0](https://github.com/zgeoff/nixie/compare/v0.208.0...v0.209.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **memory:** remove pinned memories ([#2982](https://github.com/zgeoff/nixie/issues/2982))
+
+### Features
+
+* **memory:** remove pinned memories ([#2982](https://github.com/zgeoff/nixie/issues/2982)) ([a7ac844](https://github.com/zgeoff/nixie/commit/a7ac844bf3c53c782e0b72d8a548bf9e743910f9))
+* **threads:** wake every agent, and keep cut-off replies ([#2980](https://github.com/zgeoff/nixie/issues/2980)) ([acd6e5b](https://github.com/zgeoff/nixie/commit/acd6e5b58a375bf7eb894c549d10063b9ec4bb0d))
+
+
+### Bug Fixes
+
+* **ci:** pull the docker test image again after a failed pull ([a695803](https://github.com/zgeoff/nixie/commit/a6958036417c9bf61a61831a859cdf4da75617c3))
+
 ## [0.208.0](https://github.com/zgeoff/nixie/compare/v0.207.2...v0.208.0) (2026-12-30)
 
 
