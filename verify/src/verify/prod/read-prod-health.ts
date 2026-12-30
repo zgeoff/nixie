@@ -2,11 +2,12 @@ import { WringerError } from '@wringer/core';
 import { z } from 'zod';
 import { collectDownParts } from './collect-down-parts.ts';
 import type { DownPart } from './collect-down-parts.ts';
-import { pickHealthRefusal } from './pick-health-refusal.ts';
-import type { HealthStatus } from './pick-health-refusal.ts';
+import { formatHealthRefusal } from './format-health-refusal.ts';
 import { runProdKubectl } from './run-prod-kubectl.ts';
 import { startProdKubectl } from './start-prod-kubectl.ts';
 import type { Env } from './types.ts';
+
+type HealthStatus = 'ready' | 'degraded' | 'unready';
 
 export interface ProdHealth {
   readonly status: HealthStatus;
@@ -25,14 +26,9 @@ export async function readProdHealth(env: Env): Promise<ProdHealth> {
 
   const logText = await runProdKubectl(env, ['logs', 'nixie-0', '--container', 'nixie']);
 
-  const downParts = collectDownParts(logText);
-  const refusal = pickHealthRefusal(status, downParts);
+  const message = formatHealthRefusal(status, collectDownParts(logText));
 
-  if (refusal !== null) {
-    throw new WringerError('check-failed', { message: refusal });
-  }
-
-  return { status, downParts };
+  throw new WringerError('check-failed', { message });
 }
 
 const readyAnswer = z.object({ status: z.enum(['ready', 'degraded', 'unready']) });
