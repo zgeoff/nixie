@@ -151,6 +151,10 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
         : await readCopiedStore(join(copyFolder, COPY_FILES.data), listKeptFiles);
 
     refusal = await writeKeptFiles(copyFolder, request.filesDir, kept, rootKey);
+
+    if (refusal === null) {
+      renameSync(copyFolder, realFolder);
+    }
   } catch (error) {
     rmSync(copyFolder, { recursive: true, force: true });
     throw error;
@@ -161,8 +165,6 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
 
     return { kind: 'refused', reason: 'files-missing', detail: refusal };
   }
-
-  renameSync(copyFolder, realFolder);
 
   return { kind: 'written', copyID: mark.copyID, copyMs: request.clock.now() - startedAtMs };
 }
