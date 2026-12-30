@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.206.0](https://github.com/zgeoff/nixie/compare/v0.205.0...v0.206.0) (2026-12-30)
+
+
+### Features
+
+* **preview:** send model requests straight to the model api ([#2961](https://github.com/zgeoff/nixie/issues/2961)) ([bbb8d3e](https://github.com/zgeoff/nixie/commit/bbb8d3e86f31d5399667c2d986f88d8ad72cd7e4))
+
 ## [0.205.0](https://github.com/zgeoff/nixie/compare/v0.204.1...v0.205.0) (2026-12-30)
 
 
