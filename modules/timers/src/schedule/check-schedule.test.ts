@@ -17,7 +17,7 @@ test.each([
   [
     'a daily schedule with no times',
     { repeat: { frequency: 'daily' } },
-    /needs the times of day it comes at/u,
+    /needs the times of day it comes at: add repeat\.at, such as 09:00\.$/u,
     'repeat.at',
   ],
   [
@@ -29,31 +29,31 @@ test.each([
   [
     'an nth weekday on a weekly schedule',
     { repeat: { frequency: 'weekly', byDay: [{ day: 'fri', nth: -1 }], at: ['09:00'] } },
-    /can't name the nth weekday of a month/u,
+    /can't name the nth weekday of a month\. Drop nth, or set frequency to monthly\.$/u,
     'repeat.byDay',
   ],
   [
     'a day of the month on a weekly schedule',
     { repeat: { frequency: 'weekly', byMonthDay: [1], at: ['09:00'] } },
-    /so drop repeat\.byMonthDay/u,
+    /so drop repeat\.byMonthDay, or set frequency to monthly\.$/u,
     'repeat.byMonthDay',
   ],
   [
     'an interval above 1 with no start date',
     { repeat: { frequency: 'weekly', interval: 2, byDay: ['mon'], at: ['09:00'] } },
-    /^An interval above 1 counts from a start date/u,
+    /^An interval above 1 counts from a start date: add repeat\.starts, such as/u,
     'repeat.starts',
   ],
   [
     'a weekly schedule with no day and no start date',
     { repeat: { frequency: 'weekly', at: ['09:00'] } },
-    /comes on the weekday of its start date/u,
+    /comes on the weekday of its start date: add repeat\.starts, such as/u,
     'repeat.starts',
   ],
   [
     'a monthly schedule with no day and no start date',
     { repeat: { frequency: 'monthly', at: ['09:00'] } },
-    /comes on the day of its start date/u,
+    /comes on the day of its start date: add repeat\.starts, such as/u,
     'repeat.starts',
   ],
   [

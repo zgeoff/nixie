@@ -181,7 +181,7 @@ test('it gives the one time of a timer that does not repeat, and none once it ha
   expect({ pending, fired }).toStrictEqual({ pending: [1_800_000_001_000], fired: [] });
 });
 
-test('it delivers a due timer once, with attempt 1, and marks it fired', async () => {
+test('it delivers a due timer once, and marks it fired', async () => {
   const ctx = await setupTest({ garden: recordDelivery });
 
   await ctx.arm({
