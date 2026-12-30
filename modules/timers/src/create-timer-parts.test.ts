@@ -197,7 +197,7 @@ test('it delivers a due timer once, with attempt 1, and marks it fired', async (
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_001_000, payload: '{"bedID":"a1"}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_001_000, payload: '{"bedID":"a1"}' },
   ]);
 
   const timer = await ctx.readTimer('garden/a1');
@@ -231,7 +231,7 @@ test('it delivers an overdue timer in its first round with its original due time
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 1, dueAtMs: 1_799_913_600_000, payload: '{}' },
+    { key: 'garden/a1', dueAtMs: 1_799_913_600_000, payload: '{}' },
   ]);
 });
 
@@ -294,7 +294,7 @@ test('it replaces a pending timer set again under the same key, so only the new 
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_002_000, payload: '{"version":"second"}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_002_000, payload: '{"version":"second"}' },
   ]);
 });
 
@@ -339,7 +339,7 @@ test('it backs off a timer whose handler fails, then delivers it on a later atte
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 2, dueAtMs: 1_800_000_000_000, payload: '{}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 });
 
@@ -360,7 +360,7 @@ test('it keeps delivering other timers while one recipient keeps failing', async
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_001_500, payload: '{}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_001_500, payload: '{}' },
   ]);
 
   const timer = await ctx.readTimer('slow/149');
@@ -385,7 +385,7 @@ test('it rolls back a throwing handler and records the failure, and other timers
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 
   const timer = await ctx.readTimer('broken/b1');
@@ -426,7 +426,7 @@ test('it delivers once on the retry after a handler threw', async () => {
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 2, dueAtMs: 1_800_000_000_000, payload: '{}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 });
 
@@ -570,7 +570,7 @@ test('it backs off a timer whose set event cannot be opened, and still delivers 
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
+    { key: 'garden/a2', dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 
   const timer = await ctx.readTimer('garden/a1');
@@ -630,7 +630,7 @@ test('it keeps a pending timer and its retry state across a restart', async () =
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 2, dueAtMs: 1_800_000_000_000, payload: '{}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 });
 
@@ -645,7 +645,7 @@ test('it delivers a fired timer only once across a restart', async () => {
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 });
 
@@ -736,7 +736,7 @@ test('it delivers a timer that comes due as its set commits, with the clock stil
   const deliveries = await testHost.read(garden.feature, (tx) => garden.readDeliveries(tx));
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
+    { key: 'garden/a1', dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
 });
 
@@ -759,7 +759,7 @@ test('it leaves the due timers asleep through a commit that touches no timer, wi
       kind: 'garden.delivered',
       subject: { type: 'garden.delivery', id: 'b2' },
       references: [],
-      payload: { key: 'b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: {} },
+      payload: { key: 'b2', dueAtMs: 1_800_000_000_000, payload: {} },
     }),
   );
 
@@ -811,7 +811,6 @@ test('it keeps a timer payload out of the store bytes, and delivery still opens 
   expect(deliveries).toStrictEqual([
     {
       key: 'garden/a1',
-      attempt: 1,
       dueAtMs: 1_800_000_000_000,
       payload: '{"bedID":"bed-under-the-quince-tree"}',
     },
@@ -864,7 +863,7 @@ test('it never fires a timer erased in an earlier store', async () => {
   const deliveries = await ctx.readDeliveries();
 
   expect(deliveries).toStrictEqual([
-    { key: 'garden/b2', attempt: 1, dueAtMs: 1_800_000_001_000, payload: '{}' },
+    { key: 'garden/b2', dueAtMs: 1_800_000_001_000, payload: '{}' },
   ]);
 });
 
@@ -963,9 +962,7 @@ test('it backs off a handler whose wait outside the database never settles, stil
   const deliveries = await ctx.readDeliveries();
   const timer = await ctx.readTimer('garden/a1');
 
-  expect(deliveries).toStrictEqual([
-    { key: 'lawn/b2', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
-  ]);
+  expect(deliveries).toStrictEqual([{ key: 'lawn/b2', dueAtMs: 1_800_000_000_000, payload: '{}' }]);
 
   expect(timer).toMatchObject({
     state: 'pending',

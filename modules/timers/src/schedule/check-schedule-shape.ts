@@ -1,15 +1,6 @@
 import type { RepeatSchedule } from './types.ts';
 
 export interface ScheduleRefusal {
-  readonly code:
-    | 'AT_REQUIRED'
-    | 'AT_NOT_ALLOWED'
-    | 'NTH_NOT_ALLOWED'
-    | 'BY_MONTH_DAY_NOT_ALLOWED'
-    | 'STARTS_REQUIRED'
-    | 'NO_FIRE'
-    | 'MIN_GAP';
-
   // the field the refusal is about, such as repeat.at
   readonly path: string;
 
@@ -17,15 +8,14 @@ export interface ScheduleRefusal {
   readonly sentence: string;
 }
 
-// Pure, with no clock. Refuses the fields of a schedule that never go together, each with a code,
-// a path and a fix.
+// Pure, with no clock. Refuses the fields of a schedule that never go together, each with a
+// path and a fix.
 export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | null {
   const repeat = schedule.repeat;
   const isElapsed = repeat.frequency === 'minutely' || repeat.frequency === 'hourly';
 
   if (!isElapsed && repeat.at === undefined) {
     return {
-      code: 'AT_REQUIRED',
       path: 'repeat.at',
       sentence: `A ${repeat.frequency} repeat needs the times of day it comes at: add repeat.at, such as 09:00.`,
     };
@@ -33,7 +23,6 @@ export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | 
 
   if (isElapsed && repeat.at !== undefined) {
     return {
-      code: 'AT_NOT_ALLOWED',
       path: 'repeat.at',
       sentence: `A ${repeat.frequency} repeat comes on a count of ${repeat.frequency === 'hourly' ? 'hours' : 'minutes'}, so drop repeat.at. To limit it to a part of the day, set hours, or use a daily repeat with repeat.at.`,
     };
@@ -45,7 +34,6 @@ export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | 
 
   if (hasNth && repeat.frequency !== 'monthly' && repeat.frequency !== 'yearly') {
     return {
-      code: 'NTH_NOT_ALLOWED',
       path: 'repeat.byDay',
       sentence: `A ${repeat.frequency} repeat can't name the nth weekday of a month. Drop nth, or set frequency to monthly.`,
     };
@@ -53,7 +41,6 @@ export function checkScheduleShape(schedule: RepeatSchedule): ScheduleRefusal | 
 
   if (repeat.byMonthDay !== undefined && repeat.frequency === 'weekly') {
     return {
-      code: 'BY_MONTH_DAY_NOT_ALLOWED',
       path: 'repeat.byMonthDay',
       sentence:
         'A weekly repeat comes on weekdays, so drop repeat.byMonthDay, or set frequency to monthly.',
@@ -78,7 +65,6 @@ function checkStartsRequired(repeat: RepeatSchedule['repeat']): ScheduleRefusal 
   }
 
   return {
-    code: 'STARTS_REQUIRED',
     path: 'repeat.starts',
     sentence: `${reason}: add repeat.starts, such as 2026-11-23.`,
   };

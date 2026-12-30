@@ -6,10 +6,6 @@ import { formatLocalDate } from './format-local-date.ts';
 import { toFilledSchedule } from './to-filled-schedule.ts';
 import type { RepeatSchedule } from './types.ts';
 
-export type ScheduleCheck =
-  | { readonly status: 'ok'; readonly schedule: RepeatSchedule }
-  | ({ readonly status: 'refused' } & ScheduleRefusal);
-
 export interface ScheduleFacts {
   readonly nowMs: number;
 
@@ -24,15 +20,14 @@ const CHECKED_FIRES = 60;
 const HORIZON_MS = 400 * 24 * 3_600_000;
 const MINUTE_MS = 60_000;
 
-// Pure. Refuses a mix of fields that never go together, fills the start date, then refuses a
-// schedule with no fire in the 400 days after now or its start date. Checks the next fires for
-// a minimum gap when given one.
-export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): ScheduleCheck {
+// Pure. Refuses a mix of fields that never go together, then a schedule with no fire in the 400 days
+// after now or its start date. Checks the next fires for a minimum gap when given one.
+export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): ScheduleRefusal | null {
   const zone = given.zone === 'owner' ? facts.ownerZone : given.zone;
   const shape = checkScheduleShape(given);
 
   if (shape !== null) {
-    return { status: 'refused', ...shape };
+    return shape;
   }
 
   const schedule = toFilledSchedule(given, formatLocalDate(buildZoneParts(facts.nowMs, zone)));
@@ -50,8 +45,6 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
     first.scheduledFor > horizonStartMs(schedule, facts.nowMs) + HORIZON_MS
   ) {
     return {
-      status: 'refused',
-      code: 'NO_FIRE',
       path: 'repeat',
       sentence:
         'No time of this repeat comes in the next 400 days. Check that its days, months and hours ' +
@@ -61,7 +54,7 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
   }
 
   if (facts.minGapMinutes === undefined) {
-    return { status: 'ok', schedule };
+    return null;
   }
 
   const gapMs = fires.reduce(
@@ -74,14 +67,12 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
 
   if (gapMs < facts.minGapMinutes * MINUTE_MS) {
     return {
-      status: 'refused',
-      code: 'MIN_GAP',
       path: 'repeat',
       sentence: `Times must come at least ${facts.minGapMinutes} minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.`,
     };
   }
 
-  return { status: 'ok', schedule };
+  return null;
 }
 
 // The 400 days count from now, or from the start date when that lies later, so a schedule that

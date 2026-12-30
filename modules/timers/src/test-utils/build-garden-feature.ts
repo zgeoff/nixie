@@ -8,7 +8,6 @@ interface GardenTables {
   garden_deliveries: {
     seq: number;
     key: string;
-    attempt: number;
     due_at_ms: number;
     payload: string;
   };
@@ -31,7 +30,6 @@ const GARDEN_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE TABLE garden_deliveries (
         seq INTEGER PRIMARY KEY,
         key TEXT NOT NULL,
-        attempt INTEGER NOT NULL,
         due_at_ms INTEGER NOT NULL,
         payload TEXT NOT NULL) STRICT`.execute(db);
     },
@@ -59,14 +57,9 @@ export function buildGardenFeature() {
         },
         apply: async (db, event) => {
           const key = event.data['key'];
-          const attempt = event.data['attempt'];
           const dueAtMs = event.data['dueAtMs'];
 
-          if (
-            typeof key !== 'string' ||
-            typeof attempt !== 'number' ||
-            typeof dueAtMs !== 'number'
-          ) {
+          if (typeof key !== 'string' || typeof dueAtMs !== 'number') {
             throw new TypeError(`garden.delivered ${event.eventID} is malformed`);
           }
 
@@ -75,7 +68,6 @@ export function buildGardenFeature() {
             .values({
               seq: event.seq,
               key,
-              attempt,
               due_at_ms: dueAtMs,
               payload: JSON.stringify(event.data['payload']),
             })
@@ -95,7 +87,6 @@ export function buildGardenFeature() {
         key,
         topic: 'garden',
         dueAtMs: tx.nowMs,
-        attempt: 1,
         missed: 0,
         subjects: [],
         payload: {},
@@ -104,7 +95,7 @@ export function buildGardenFeature() {
     readDeliveries: (tx: Pick<GardenTx, 'db'>) =>
       tx.db
         .selectFrom('garden_deliveries')
-        .select(['key', 'attempt', 'due_at_ms as dueAtMs', 'payload'])
+        .select(['key', 'due_at_ms as dueAtMs', 'payload'])
         .orderBy('seq')
         .execute(),
   };
@@ -116,6 +107,6 @@ export async function recordDelivery(tx: GardenTx, due: Due): Promise<void> {
     kind: 'garden.delivered',
     subject: { type: 'garden.delivery', id: due.key },
     references: buildTimerReferences([]),
-    payload: { key: due.key, attempt: due.attempt, dueAtMs: due.dueAtMs, payload: due.payload },
+    payload: { key: due.key, dueAtMs: due.dueAtMs, payload: due.payload },
   });
 }

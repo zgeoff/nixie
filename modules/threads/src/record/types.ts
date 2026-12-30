@@ -141,9 +141,6 @@ export interface RecordQuery {
 
   readonly types?: readonly string[];
 
-  // Only the forgotten messages.
-  readonly isForgotten?: true;
-
   // Only the user's own messages, and what a runner heard them say.
   readonly isFromUser?: true;
   readonly omitsReferenceTypes?: true;

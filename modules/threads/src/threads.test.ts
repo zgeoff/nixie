@@ -1473,13 +1473,11 @@ test('#forgetMessage keeps the place of a forgotten message, after a rebuild of 
   await ctx.restart();
 
   const after = await ctx.readRecord({ limit: 10 });
-  const found = await ctx.readRecord({ isForgotten: true, limit: 10 });
 
   expect({
     results: [forgotten, again],
     before: before.map((message) => [message.id, message.state, message.value]),
     after: after.map((message) => [message.id, message.state, message.value]),
-    found: found.map((message) => message.id),
   }).toStrictEqual({
     results: [{ kind: 'forgotten' }, { kind: 'already-forgotten' }],
     before: [
@@ -1487,7 +1485,6 @@ test('#forgetMessage keeps the place of a forgotten message, after a rebuild of 
       [expect.any(String), 'present', { text: 'hello' }],
     ],
     after: before.map((message) => [message.id, message.state, message.value]),
-    found: [secretID],
   });
 });
 

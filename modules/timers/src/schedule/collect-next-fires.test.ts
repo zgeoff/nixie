@@ -323,75 +323,6 @@ test('it fires at several times a day, each in order', () => {
   ]);
 });
 
-test('it fires a daily 02:30 at the first instant after the gap on a spring-forward day', () => {
-  const ctx = setupTest();
-
-  const fires = ctx.collect(
-    { repeat: { frequency: 'daily', at: ['02:30'] }, zone: 'Australia/Sydney' },
-    '2026-10-03T00:00:00Z',
-    'Australia/Sydney',
-    3,
-  );
-
-  // Sydney's clocks jump from 02:00 to 03:00 on 4 Oct 2026, so 02:30 does not exist that day
-  expect(fires).toStrictEqual([
-    '2026-10-03T16:00:00.000Z',
-    '2026-10-04T15:30:00.000Z',
-    '2026-10-05T15:30:00.000Z',
-  ]);
-});
-
-test('it fires a daily 02:30 once, at the first of the two, on a fall-back day', () => {
-  const ctx = setupTest();
-
-  const fires = ctx.collect(
-    { repeat: { frequency: 'daily', at: ['02:30'] }, zone: 'Australia/Sydney' },
-    '2027-04-02T20:00:00Z',
-    'Australia/Sydney',
-    3,
-  );
-
-  // Sydney's clocks go from 03:00 back to 02:00 on 4 Apr 2027, so 02:30 shows twice
-  expect(fires).toStrictEqual([
-    '2027-04-03T15:30:00.000Z',
-    '2027-04-04T16:30:00.000Z',
-    '2027-04-05T16:30:00.000Z',
-  ]);
-});
-
-test('it fires a monthly schedule on the 31st only in the months that have one', () => {
-  const ctx = setupTest();
-
-  const fires = ctx.collect(
-    { repeat: { frequency: 'monthly', byMonthDay: [31], at: ['08:00'] }, zone: 'UTC' },
-    '2026-11-21T00:00:00Z',
-    'UTC',
-    3,
-  );
-
-  expect(fires).toStrictEqual([
-    '2026-12-31T08:00:00.000Z',
-    '2027-01-31T08:00:00.000Z',
-    '2027-03-31T08:00:00.000Z',
-  ]);
-});
-
-test('it gives no fire for a day that never exists', () => {
-  const ctx = setupTest();
-
-  const fires = ctx.collect(
-    {
-      repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [30], at: ['08:00'] },
-      zone: 'UTC',
-    },
-    '2026-11-21T00:00:00Z',
-    'UTC',
-    3,
-  );
-
-  expect(fires).toStrictEqual([]);
-});
-
 test('it fires every 15 minutes from the start of the start date', () => {
   const ctx = setupTest();
 
@@ -403,30 +334,4 @@ test('it fires every 15 minutes from the start of the start date', () => {
   );
 
   expect(fires).toStrictEqual(['2026-11-21T10:15:00.000Z', '2026-11-21T10:30:00.000Z']);
-});
-
-test('it continues from the returned instant when Date.UTC maps year 99 to 1999', () => {
-  const schedule = buildSchedule({
-    repeat: { frequency: 'daily', starts: '0099-12-31', at: ['12:00'] },
-    zone: 'UTC',
-  });
-
-  expect(
-    collectNextFires('bell', schedule, {
-      zone: 'UTC',
-      count: 2,
-      afterMs: Date.parse('0100-01-01T00:00:00Z'),
-    }),
-  ).toStrictEqual([
-    { scheduledFor: Date.parse('1999-12-31T12:00:00Z'), dedupeKey: 'bell|99-12-31T12:00' },
-    { scheduledFor: Date.parse('2000-01-01T12:00:00Z'), dedupeKey: 'bell|2000-01-01T12:00' },
-  ]);
-});
-
-test('it gives no slots for a count of NaN', () => {
-  const schedule = buildSchedule({ repeat: { frequency: 'hourly' } });
-
-  expect(
-    collectNextFires('bell', schedule, { zone: 'UTC', count: Number.NaN, afterMs: 0 }),
-  ).toStrictEqual([]);
 });

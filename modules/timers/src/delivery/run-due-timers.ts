@@ -177,7 +177,6 @@ async function runSingle(
     key: timer.key,
     topic: timer.topic,
     dueAtMs: timer.dueAtMs,
-    attempt: timer.attempts + 1,
     payload: await readTimerPayload(tx, timer),
     subjects: timer.subjects,
     missed: 0,
@@ -240,7 +239,6 @@ function runRepeat(
     run: (fired) =>
       runHandler(tx, dueRepeat.handler, {
         topic: timer.topic,
-        attempt: timer.attempts + 1,
         subjects: timer.subjects,
         ...fired,
       }),

@@ -16,4 +16,3 @@ export const repeatEventKinds = {
 export const LATE_MS = 60_000;
 export const repeatSubjectType = 'timers.repeat';
 export const timerSubjectType = 'timers.timer';
-export const topicPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
