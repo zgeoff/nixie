@@ -168,8 +168,8 @@ When the new release refuses to start, `pulumi up` waits for up to 30 minutes. R
 2. Run `pulumi up --refresh`. Without `--refresh`, Pulumi may find nothing to change, because it
    doesn't know what a stopped update did.
 
-   Expect: `nixie-0` ready on the old image. When its log shows a refusal with the reason
-   `newer-store`, the upgrade's migrations are in the store. In that case, do
+   Expect: `nixie-0` ready on the old image. If its log shows `newer-store`, the store has a
+   migration or projection version newer than the old image supports. Follow
    [Restore the store](#restore-the-store) with the old `image` and the snapshot you wrote down.
 
 When the new release started, and turned out bad later:

@@ -216,8 +216,6 @@ export interface ProviderRow {
   // The action that connected it, or null for a key that an earlier release took from a file.
   action_id: string | null;
 
-  // deployment: only in the history of an earlier release, which took keys from files.
-  connected_by: 'you' | 'deployment' | null;
   last_day: string | null;
 
   // Where a key from a file goes, or null for one that the user connected.
@@ -226,9 +224,6 @@ export interface ProviderRow {
 
   // When it refused the credential it has now.
   refused_at_ms: number | null;
-
-  // Of the key file that an earlier release last read. Nothing reads it now.
-  taken_digest: string | null;
 
   // The last connect, whose event seals which account signed in.
   account_event_id: string | null;

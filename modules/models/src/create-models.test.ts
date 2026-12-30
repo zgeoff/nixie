@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { ModelChoice } from '@heynixie/agent';
-import { EVENTS_OWNER } from '@heynixie/events';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -9,7 +7,6 @@ import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
-import { writeProviderEvent } from './providers/write-provider-event.ts';
 import { buildTestProvider } from './test-utils/build-test-provider.ts';
 import type { TestProfile } from './test-utils/build-test-provider.ts';
 import type { AskedFor, ReadModel } from './types.ts';
@@ -62,6 +59,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
     sent,
     lines,
     act: (operation: string, input: object) => testHost.capability().actByName(operation, input),
+    readConnectionRulings: () => testHost.readKindPayloads('kernel.action-ruled'),
     clock: testHost.clock,
     readModel: (
       asked: AskedFor & { inTurn?: { provider: string; model: string; effort: string } },
@@ -82,38 +80,6 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
       }),
     readHeadSeq: () => testHost.read(built.models.feature, (tx) => tx.readHeadSeq()),
     check: () => built.models.check.check(),
-    readProvider: (provider: string) =>
-      testHost.read(built.models.feature, (tx) =>
-        tx.db
-          .selectFrom('models_providers')
-          .select(['action_id', 'connected_by', 'fingerprint', 'origin', 'taken_digest'])
-          .where('provider', '=', provider)
-          .executeTakeFirstOrThrow(),
-      ),
-
-    // Leaves a kept key as an earlier release did when it took the key from a file.
-    writeKeyFromFile: async (provider: string, key: string) => {
-      await testHost.capability().actByName('models.connect', { provider, key });
-
-      await testHost.write(built.models.feature, async (tx) => {
-        await writeProviderEvent(tx, {
-          kind: 'models.connected',
-          clear: {
-            provider,
-            by: 'deployment',
-            actionID: null,
-            fingerprint: '0a1b2c3d',
-            origin: `https://${provider}.test`,
-          },
-        });
-
-        await writeProviderEvent(tx, {
-          kind: 'models.key-taken',
-          clear: { provider, digest: 'digest-1' },
-        });
-      });
-    },
-
     send: (model: ReadModel<TestProfile> | null, headers: Record<string, string> = {}) => {
       if (model?.kind !== 'ready') {
         throw new Error('the model waits');
@@ -138,17 +104,6 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
         headers,
       });
     },
-    markProvidersStale: () =>
-      seedStaleProjections(testHost.store, { owner: 'models', name: 'providers' }),
-    readProviderProjection: () =>
-      testHost.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_projections')
-          .select('stale')
-          .where('owner', '=', 'models')
-          .where('name', '=', 'providers')
-          .executeTakeFirstOrThrow(),
-      ),
     restart: async (next: Partial<ModelsOptions<TestProfile>>) => {
       built = createParts(next);
 
@@ -667,48 +622,6 @@ test('it shows no last day for a key that you connected without one', async () =
   });
 });
 
-test('it uses the key an earlier release kept for a built-in provider after rebuilding the projection', async () => {
-  const provider = 'openai-key';
-  const options = { providers: [buildTestProvider({ id: provider })] };
-
-  const ctx = await setupTest(options);
-
-  await ctx.writeKeyFromFile(provider, 'file-key');
-  await ctx.act('models.choose', { conversation: { provider, model: 'pear-1' } });
-  await ctx.markProvidersStale();
-
-  const beforeRestart = await ctx.readProviderProjection();
-
-  await ctx.restart(options);
-
-  const afterRestart = await ctx.readProviderProjection();
-  const connection = await ctx.readProvider(provider);
-  const stored = await ctx.readModel({ role: 'conversation' });
-
-  await ctx.send(stored);
-  await ctx.act('models.connect', { provider, key: 'pasted-key' });
-
-  const pasted = await ctx.readModel({ role: 'conversation' });
-
-  await ctx.send(pasted);
-
-  expect({ beforeRestart, afterRestart, connection, sent: ctx.sent }).toStrictEqual({
-    beforeRestart: { stale: 1 },
-    afterRestart: { stale: 0 },
-    connection: {
-      action_id: null,
-      connected_by: 'deployment',
-      fingerprint: '0a1b2c3d',
-      origin: 'https://openai-key.test',
-      taken_digest: 'digest-1',
-    },
-    sent: [
-      { url: 'https://openai-key.test/v1', authorization: 'Bearer file-key' },
-      { url: 'https://openai-key.test/v1', authorization: 'Bearer pasted-key' },
-    ],
-  });
-});
-
 test('it sends no stand-in for a key to a provider that takes none', async () => {
   const ctx = await setupTest({
     providers: [buildTestProvider({ id: 'home', connect: { kind: 'none' } })],
@@ -872,6 +785,33 @@ test('it refuses two providers with one ID', () => {
       providers: [buildTestProvider({ id: 'home' }), buildTestProvider({ id: 'home' })],
     }),
   ).toThrow(/an ID of its own/u);
+});
+
+test('it approves the private range that a distribution provider uses for model requests', async () => {
+  const place = { origin: 'http://10.4.0.9:8080', within: '10.4.0.0/24' };
+
+  const provider = {
+    ...buildTestProvider({ id: 'orchard', origin: place.origin }),
+    reaches: place,
+  };
+
+  const ctx = await setupTest({
+    providers: [provider],
+    first: { choice: { provider: provider.id, model: 'pear-1', effort: 'medium' } },
+  });
+
+  const connected = await ctx.act('models.connect', { provider: provider.id, key: 'key-1' });
+  const model = await ctx.readModel({ role: 'conversation' });
+  const rulings = await ctx.readConnectionRulings();
+
+  invariant('actionID' in connected && model?.kind === 'ready', 'the provider did not connect');
+
+  expect(model.reaches).toStrictEqual([{ ...place, coveredBy: connected.actionID }]);
+
+  expect(rulings.at(-1)).toMatchObject({
+    kind: 'present',
+    payload: { contacts: [place] },
+  });
 });
 
 test('it says how each plan that you connected stands, and nothing of a key', async () => {

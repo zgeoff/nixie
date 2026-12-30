@@ -14,7 +14,6 @@ export const PROVIDER_KINDS = {
   connected: 'models.connected',
   keyRefused: 'models.key-refused',
   disconnected: 'models.disconnected',
-  keyTaken: 'models.key-taken',
 } as const;
 
 // One subject for each try to sign in with a code, so what it seals can be dropped once it ends.
