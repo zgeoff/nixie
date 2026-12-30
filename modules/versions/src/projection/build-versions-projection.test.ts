@@ -254,8 +254,8 @@ test('it drops a flag that the item type does not declare from the history it re
   const [items, , changes, flags] = await ctx.readTables();
 
   expect({
-    changedAtMs: items?.map((item) => item.changed_at_ms),
-    changes: changes?.map((change) => change.change_id),
+    changedAtMs: items?.map((item) => item['changed_at_ms']),
+    changes: changes?.map((change) => change['change_id']),
     flags,
   }).toStrictEqual({
     changedAtMs: [1000],
