@@ -370,6 +370,35 @@ test("it names the agent wherever another reads that agent's system note about i
   });
 });
 
+test('it names the agent on a notice of its self-note, after an edit made the memory about you', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.juniper.act('memory.remember', {
+      ...ctx.labels,
+      text: 'I ramble in summaries',
+      subject: 'self',
+      isSystem: true,
+    }),
+  );
+
+  await readDoneValue(
+    ctx.juniper.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'They like short summaries',
+      subject: 'owner',
+    }),
+  );
+
+  const read = await readDoneValue(ctx.assistant.act('memory.notices', {}));
+
+  expect(read.notices).toStrictEqual([
+    expect.not.objectContaining({ about: expect.anything() }),
+    expect.objectContaining({ text: 'I ramble in summaries', about: 'Juniper' }),
+  ]);
+});
+
 test('it opens a session index with only what its agent can find', async () => {
   const ctx = await setupTest();
 

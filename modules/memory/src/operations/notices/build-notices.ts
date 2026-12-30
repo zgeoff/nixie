@@ -172,7 +172,8 @@ async function readItemNotice(
 
   const body = atVersion.kind === 'found' ? atVersion.item.body : null;
 
-  const aboutName = await readAboutName(tx, parts, row.current.item.body.subject, row.held);
+  // Whom the shown words are about, which a later edit can change.
+  const aboutName = body === null ? null : await readAboutName(tx, parts, body.subject, row.held);
 
   return {
     noticeID: row.changeID,
@@ -196,7 +197,7 @@ async function readItemNotice(
 }
 
 function pickNoticeChange(kind: 'write' | 'edit' | 'retire' | 'restore' | 'flag'): MemoryChange {
-  invariant(kind !== 'flag', 'a memory item declares no flag');
+  invariant(kind !== 'flag', 'a mark as system leaves no notice');
 
   return match(kind)
     .returnType<MemoryChange>()
