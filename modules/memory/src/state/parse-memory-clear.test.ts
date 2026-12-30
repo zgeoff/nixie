@@ -65,7 +65,7 @@ test('it reads a version that has no end, from an import that names nobody who c
 });
 
 test.each([
-  ['memory.item-flagged', { memory: { byOwner: true, stale: true } }, 'owner'],
+  ['memory.item-retired', { memory: { byOwner: true, stale: true } }, 'owner'],
   ['memory.item-restored', { memory: { byOwner: false } }, 'assistant'],
   ['memory.item-retired', { memory: { lapse: true } }, 'end-time'],
   ['memory.item-retired', { versions: { version: 2 } }, 'undefined'],
@@ -118,7 +118,7 @@ test.each([
     },
     'versions.version',
   ],
-  ['memory.item-flagged', { memory: { byOwner: 'yes' } }, 'memory.byOwner'],
+  ['memory.item-restored', { memory: { byOwner: 'yes' } }, 'memory.byOwner'],
 ])('it refuses %s with %o, and names the field', (kind, clear, field) => {
   expect(() => parseMemoryClear(kind, clear)).toThrowWithMessage(
     UnreadableEventError,
