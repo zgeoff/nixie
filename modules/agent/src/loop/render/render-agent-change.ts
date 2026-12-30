@@ -33,16 +33,16 @@ export function renderAgentChange(
 }
 
 // Who else takes part, in one sentence.
-export function renderOtherAgents(agents: readonly NamedAgent[]): string {
-  if (agents.length === 0) {
+export function renderOtherAgents(others: readonly NamedAgent[]): string {
+  if (others.length === 0) {
     return 'No other agents are in this thread.';
   }
 
-  return agents.length === 1
-    ? `The other agent in this thread is ${formatNames(agents)}.`
-    : `The other agents in this thread are ${formatNames(agents)}.`;
+  return others.length === 1
+    ? `The other agent in this thread is ${formatNames(others)}.`
+    : `The other agents in this thread are ${formatNames(others)}.`;
 }
 
-function formatNames(agents: readonly NamedAgent[]): string {
-  return new Intl.ListFormat('en').format(agents.map((agent) => agent.name));
+function formatNames(named: readonly NamedAgent[]): string {
+  return new Intl.ListFormat('en').format(named.map((agent) => agent.name));
 }

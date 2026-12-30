@@ -47,8 +47,10 @@ test('it omits write guidance when the agent has only read tools for a feature',
     text: rendered.system,
   }).toStrictEqual({
     memory: 'This agent lacks the tool for this guidance.',
-    note: '\n\n- Write a note for research, a long thought, or a page you work from.',
-    text: expect.stringContaining('You are Ant. You can read shared memory.'),
+    note: '\n- Write a note for research, a long thought, or a page you work from.',
+    text: expect.stringContaining(
+      'You are Ant. You can read shared memory. Every agent with access to it sees the same memories.',
+    ),
   });
 });
 
