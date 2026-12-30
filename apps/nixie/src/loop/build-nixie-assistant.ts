@@ -322,7 +322,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     pickSkills: skilling.pickNamed,
     places: needs.ruling,
     lapseDays: (parts.ruleSettings ?? RULE_SETTINGS).lapseDays.action,
-    readLimitsNaming: needs.ruling.readLimitsNaming,
     readWaitingQuestions: needs.readWaitingQuestions,
     readRetirementWork: async (wired, agentID) => {
       const schedules = await chatting.readSchedulesForAgent(wired, agentID);

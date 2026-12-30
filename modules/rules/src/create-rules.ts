@@ -1,5 +1,4 @@
 import type {
-  Actor,
   AnsweredAsk,
   KernelPorts,
   PolicyInput,
@@ -38,13 +37,11 @@ import { toMandateMoment } from './mandate/to-mandate-moment.ts';
 import { toRuleWords } from './mandate/to-rule-words.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { isLooserUse } from './match/is-looser-use.ts';
-import { pickLimitsNaming } from './policy/pick-limits-naming.ts';
 import { readNamesByShortID } from './policy/read-names-by-short-id.ts';
 import type { NamedUse } from './policy/read-names-by-short-id.ts';
 import { readPolicyRuling } from './policy/read-policy-ruling.ts';
 import { readUses } from './policy/read-uses.ts';
 import { readWordsZone } from './policy/read-words-zone.ts';
-import { renderLimitWords } from './policy/render-limit-words.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
@@ -87,11 +84,6 @@ import type { WaitingRead } from './waiting/pick-waiting.ts';
 
 export interface RulesOptions {
   readonly consent: ConsentOptions;
-
-  // The actor whose ask and deny rules bind the named actor too, such as your first assistant for an
-  // agent you added later, or null. Its allow rules never cover the named actor. Left out, no actor
-  // is bound by another's rules.
-  readonly readCeiling?: WiredReadPort<[actorID: string], string | null>;
 
   // Outside these places, this actor needs a rule that covers where it goes or what it does.
   readonly readPlaceScope?: WiredReadPort<[actorID: string], readonly string[] | null>;
@@ -317,7 +309,6 @@ export function createRules(options: RulesOptions) {
     }),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
-    ...(options.readCeiling === undefined ? {} : { readCeiling: options.readCeiling }),
   };
 
   const operations = {
@@ -420,7 +411,6 @@ export function createRules(options: RulesOptions) {
         readNames,
         items,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
-        ...(options.readCeiling === undefined ? {} : { readCeiling: options.readCeiling }),
       }),
     ),
   } as const;
@@ -507,20 +497,6 @@ export function createRules(options: RulesOptions) {
             });
       }),
     },
-
-    // The words of each of your rules that asks or refuses by naming the actor, for the card that adds
-    // an actor which those rules bind too.
-    readLimitsNaming: kit.readPort(
-      async (tx, actor: Pick<Actor, 'id' | 'label'>): Promise<readonly string[]> => {
-        const stored = await readStoredRules(tx, 'active');
-        const zone = await readWordsZone(readZone, tx.wired);
-        const names = await readUseNames(tx.wired);
-
-        return pickLimitsNaming(stored, actor.id, tx.nowMs).map((body) =>
-          renderLimitWords(body, { zone, names }),
-        );
-      },
-    ),
 
     // Whether nixie would let more through for some action that uses the second thing in place of the
     // first, so moving something from one group to the other widens access.

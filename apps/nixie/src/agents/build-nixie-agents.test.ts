@@ -316,7 +316,7 @@ test('it keeps the waiting question of an agent that you give every tool', async
   expect(questions.value).toHaveLength(1);
 });
 
-test("it shows your rules for the assistant on a new agent's card, as they bind it too", async () => {
+test('it shows what a new agent may do on its card, and no rule that names the assistant alone', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
@@ -347,7 +347,6 @@ test("it shows your rules for the assistant on a new agent's card, as they bind 
     { label: 'Skills', value: 'None' },
     { label: 'Places', value: 'External places need approval or a rule' },
     { label: 'With no tool', value: expect.stringContaining('Google accounts') },
-    { label: 'Also bound by', value: 'Deny reminders.set.' },
   ]);
 });
 
@@ -452,41 +451,6 @@ test.each([
   });
 });
 
-test('it shows the conditions of inherited rules on the creation card', async () => {
-  const ctx = await setupTest();
-
-  const nixie = ctx.readRunning().nixie;
-
-  await ctx.writeRule({
-    name: 'quiet-assistant',
-    ruling: 'deny',
-    effects: ['reminders.set'],
-    agents: [await readAgentID(nixie)],
-    condition: 'operation == "reminders.set"',
-    note: 'The assistant sets none.',
-  });
-
-  await nixie.host
-    .capability(nixie.actors.assistant, ['agents.create'])
-    .act('agents.create', { name: 'Juniper' });
-
-  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
-
-  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
-
-  const [question] = questions.value;
-
-  invariant(question?.description.kind === 'drawn', 'the card has its description');
-
-  const limit = question.description.value.fields.find((field) => field.label === 'Also bound by');
-
-  expect(limit).toStrictEqual({
-    label: 'Also bound by',
-    value:
-      'Deny reminders.set, when its condition holds. Condition: `operation` is "reminders.set"',
-  });
-});
-
 test('it makes the agent once you approve what a rule of yours would have allowed', async () => {
   const ctx = await setupTest();
 
@@ -582,27 +546,27 @@ test('it lets an agent do with a tool it was given what a rule for every caller 
   expect(set.kind).toBe('done');
 });
 
-test.each([
-  ['deny', 'denied'],
-  ['ask', 'asked'],
-] as const)("it holds an agent to the assistant's %s as a ceiling", async (ruling, expected) => {
-  const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['reminders_set'] });
-  const destination = await ctx.openReminderThread(agent.agentID);
+test.each(['deny', 'ask'] as const)(
+  'it leaves an agent out of a rule to %s that names the assistant alone',
+  async (ruling) => {
+    const ctx = await setupTest();
+    const agent = await ctx.createAgent({ tools: ['reminders_set'] });
+    const destination = await ctx.openReminderThread(agent.agentID);
 
-  const nixie = ctx.readRunning().nixie;
+    const nixie = ctx.readRunning().nixie;
 
-  await ctx.writeRule({
-    name: 'assistant-reminders',
-    ruling,
-    agents: [await readAgentID(nixie)],
-    effects: ['reminders.set'],
-  });
+    await ctx.writeRule({
+      name: 'assistant-reminders',
+      ruling,
+      agents: [await readAgentID(nixie)],
+      effects: ['reminders.set'],
+    });
 
-  const set = await ctx.setReminder(agent.actor, destination);
+    const set = await ctx.setReminder(agent.actor, destination);
 
-  expect(set.kind).toBe(expected);
-});
+    expect(set.kind).toBe('done');
+  },
+);
 
 test('it edits the installed profile while keeping its actor over a restart', async () => {
   const ctx = await setupTest();

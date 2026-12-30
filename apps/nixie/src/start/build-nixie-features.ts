@@ -222,7 +222,6 @@ export function buildNixieFeatures(
       ruleSettings.lapseDays,
     ),
     readZone,
-    readCeiling: (wired, actorID) => assistant.agents.readCeiling(wired, actorID),
     readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
   });
 

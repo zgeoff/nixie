@@ -15,7 +15,6 @@ import { buildOfferedAsk } from './build-offered-ask.ts';
 import { collectRulesSince } from './collect-rules-since.ts';
 import { pickConsent } from './pick-consent.ts';
 import { readCardOffers } from './read-card-offers.ts';
-import { readCeilingID } from './read-ceiling-id.ts';
 import { readConditionZone } from './read-condition-zone.ts';
 import { readContacts } from './read-contacts.ts';
 import { readNamesByShortID } from './read-names-by-short-id.ts';
@@ -41,9 +40,6 @@ export async function readPolicyRuling(
   const starterRules = options.starterRules;
   const consent = options.consent;
   const isRuled = input.actor.id !== consent.you;
-
-  const ceilingID = await readCeilingID(options.readCeiling, tx.wired, input.actor.id);
-
   const placeLists = options.placeLists ?? {};
   const hasCondition = stored.some((rule) => rule.body?.condition !== undefined);
 
@@ -97,7 +93,7 @@ export async function readPolicyRuling(
           })
         : rules;
 
-      return pickRuling(applicable, action, () => ({ condition }), ceilingID);
+      return pickRuling(applicable, action, () => ({ condition }));
     },
     isOfferApplicable: (body) =>
       !outsidePlaces ||

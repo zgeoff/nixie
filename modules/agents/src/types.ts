@@ -71,13 +71,6 @@ export interface AgentsOptions {
   // because it does that with no tool. Left out, the card says nothing of it.
   readonly keptAccess?: string;
 
-  // The words of each of the user's rules that holds the actor back by naming it, and so holds an
-  // added agent back too. The card for a new agent shows them. Left out, it shows none.
-  readonly readInheritedRules?: WiredReadPort<
-    [actor: Pick<Actor, 'id' | 'label'>],
-    readonly string[]
-  >;
-
   readonly readCloneTexts?: WiredReadPort<
     [agent: Extract<AgentRead, { kind: 'active' }>],
     Pick<AgentProfile, 'persona' | 'instructions'>

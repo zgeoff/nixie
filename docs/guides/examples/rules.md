@@ -40,8 +40,8 @@ With this rule, nixie also asks before an agent saves a fact while working in an
 | Agents          | tick the agent    |
 | Actions         | `mail.send`       |
 
-With this rule, nixie asks before that agent sends mail. If a rule that asks first or refuses names
-your first agent, nixie applies it to each agent you add later too. When the assistant writes the
+With this rule, nixie asks before that agent sends mail. The rule covers only the agents you tick.
+To cover every agent, including each one you add later, tick none. When the assistant writes the
 rule, it names each agent by its agent ID.
 
 ## Keep a topic out of memory

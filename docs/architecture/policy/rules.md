@@ -38,8 +38,8 @@ courier receive a copy.
 A rule names agents by the agent ID that the user and the agents already read in threads. The server
 refuses an ID that belongs to no agent. It saves any other ID as the ID of the actor the agent acts
 as, which is what an action carries. A caller that is no agent, such as a command typed on nixie's
-own machine, has a name of its own. A refusal or a question for the first agent also binds each
-agent added later.
+own machine, has a name of its own. A rule applies to exactly the callers it names, and a rule that
+names none applies to every caller.
 
 A saved actor matches nothing when no agent or other caller has it, and nixie shows that beside the
 rule.

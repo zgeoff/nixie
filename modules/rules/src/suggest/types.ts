@@ -36,7 +36,6 @@ export interface SuggestionDeps {
   readonly readCallers: WiredReadPort<[], Callers>;
   readonly readShownUses: WiredReadPort<[uses: readonly SubjectRef[]], readonly RuledUse[]>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
-  readonly readCeiling?: WiredReadPort<[actorID: string], string | null>;
 
   // noteBy is who wrote the note when that isn't whoever acts
   readonly writeRule: (

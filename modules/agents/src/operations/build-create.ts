@@ -67,11 +67,6 @@ export function buildCreate(
           ? await parts.options.accounts.list(tx.wired)
           : [];
 
-      const inherited = await parts.options.readInheritedRules?.(
-        tx.wired,
-        parts.options.originalActor,
-      );
-
       return {
         sentence: `Create an agent named ${input.name}`,
         fields: describeAgentFields(
@@ -82,7 +77,6 @@ export function buildCreate(
             places: plan.settings.places,
           },
           parts.options,
-          inherited ?? [],
         ),
         approveLabel: 'Create',
         basis: JSON.stringify({

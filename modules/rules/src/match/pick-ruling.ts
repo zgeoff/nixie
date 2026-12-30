@@ -31,15 +31,13 @@ export interface RulesRuling {
 
 // Whatever the read order: a matching deny refuses; then a rule that can't be checked, or a matching
 // ask, asks; then a matching allow allows; else ask. Every rule of the deciding kind is credited.
-// ceilingID's ask and deny rules bind the action too, and its allow rules count for nothing.
 export function pickRuling(
   rules: readonly StoredRule[],
   action: RuledAction,
   toContext: (rule: StoredRule) => MatchContext,
-  ceilingID: string | null = null,
 ): RulesRuling {
   const sorted = rules.toSorted((left, right) => (left.item.id < right.item.id ? -1 : 1));
-  const matched = sorted.map((rule) => matchStored(rule, action, toContext(rule), ceilingID));
+  const matched = sorted.map((rule) => matchStored(rule, action, toContext(rule)));
   const conditionErrors = matched.flatMap((entry) => entry.error ?? []);
 
   return {
@@ -54,47 +52,18 @@ interface Matched {
   readonly error: ConditionError | null;
 }
 
-// One rule against the action as its actor takes it, and for an ask or a deny, as the ceiling would
-// take it too. The rule counts once, by whichever of the two it holds harder.
-function matchStored(
-  rule: StoredRule,
-  action: RuledAction,
-  context: MatchContext,
-  ceilingID: string | null,
-): Matched {
+function matchStored(rule: StoredRule, action: RuledAction, context: MatchContext): Matched {
   const body = rule.body;
 
   if (body === null) {
     return { rule, result: 'error', error: null };
   }
 
-  const own = {
+  return {
     rule,
     result: matchRule(body, action, context),
     error: findConditionError(body, action, context),
   };
-
-  if (ceilingID === null || body.ruling === 'allow') {
-    return own;
-  }
-
-  const capped = { ...action, actorID: ceilingID };
-  const cappedContext = { condition: { ...context.condition, actor: ceilingID } };
-  const bound = matchRule(body, capped, cappedContext);
-
-  return {
-    rule,
-    result: pickStronger(own.result, bound),
-    error: own.error ?? findConditionError(body, capped, cappedContext),
-  };
-}
-
-function pickStronger(own: RuleMatch, bound: RuleMatch): RuleMatch {
-  if (own === 'match' || bound === 'match') {
-    return 'match';
-  }
-
-  return own === 'error' || bound === 'error' ? 'error' : 'miss';
 }
 
 function pickDecision(matched: readonly Matched[], action: RuledAction): RulesRuling {

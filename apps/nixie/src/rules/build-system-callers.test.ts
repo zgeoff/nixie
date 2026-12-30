@@ -331,7 +331,7 @@ test.each([
   expect(tested.value.current.kind).toBe(kind);
 });
 
-test('it binds an agent added later by a deny rule that names the first agent', async () => {
+test('it binds the first agent alone by a deny rule that names it', async () => {
   const ctx = await setupTest();
 
   await ctx.writeRule({
@@ -341,9 +341,21 @@ test('it binds an agent added later by a deny rule that names the first agent', 
     agents: [ctx.assistant.shortID],
   });
 
+  const mine = await ctx.writeNote('assistant');
   const tern = await ctx.writeNote('tern');
 
-  expect(tern.kind).toBe('denied');
+  expect([mine.kind, tern.kind]).toStrictEqual(['denied', 'done']);
+});
+
+test('it binds every agent by a deny rule that names none', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({ name: 'no notes', ruling: 'deny', effects: ['notebook.write'] });
+
+  const mine = await ctx.writeNote('assistant');
+  const tern = await ctx.writeNote('tern');
+
+  expect([mine.kind, tern.kind]).toStrictEqual(['denied', 'denied']);
 });
 
 test('it gives the short ID of each agent to you, and to no agent', async () => {

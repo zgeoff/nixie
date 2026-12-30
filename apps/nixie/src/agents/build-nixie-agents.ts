@@ -1,7 +1,7 @@
 import type { AgentSurface } from '@heynixie/agent';
 import { agents } from '@heynixie/agents';
 import type { AgentsOptions } from '@heynixie/agents';
-import type { Actor, Feature, KernelPorts, WiredPort, WiredReadPort } from '@heynixie/kernel';
+import type { Feature, KernelPorts, WiredPort } from '@heynixie/kernel';
 import type { skills } from '@heynixie/skills';
 import {
   AGENT_KEPT_ACCESS,
@@ -37,8 +37,6 @@ interface NixieAgentsNeeds extends Pick<
   // How many days the question about an action waits.
   readonly lapseDays: number;
 
-  // The words of each rule that holds an actor back by naming it.
-  readonly readLimitsNaming: WiredReadPort<[actor: Pick<Actor, 'id' | 'label'>], readonly string[]>;
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
   readonly onRetire: WiredPort<[agentID: string], void>;
   readonly readCloneTexts: NonNullable<AgentsOptions['readCloneTexts']>;
@@ -77,9 +75,6 @@ export function buildNixieAgents(
     keptOperations: AGENT_KEPT_OPERATIONS,
     keptAccess: AGENT_KEPT_ACCESS,
     memoryOperations: Object.keys(needs.memory.operations),
-
-    // The rules that bind the assistant bind each added agent too, so its card shows them.
-    readInheritedRules: needs.readLimitsNaming,
     readWaitingQuestions: needs.readWaitingQuestions,
     onRetire: needs.onRetire,
     ...(needs.readRetirementWork === undefined
