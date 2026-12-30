@@ -431,7 +431,9 @@ export function createOrdinaryThreads(deps: Dependencies) {
     }),
     readLaterPeerMessages: kit.readPort(readLaterPeerMessages),
     readAgentThreads: kit.readPort((tx, agentID: string) => readAgentThreads(tx, agentID, options)),
-    readInspectionMessage: kit.readPort(readInspectionMessage),
+    readInspectionMessage: kit.readPort((tx: ReadTx<ChatScope>, messageID: string) =>
+      readInspectionMessage(tx, messageID, options.readImportedWords),
+    ),
     readAudience: kit.readPort(async (tx: ReadTx<ChatScope>, inboxID: string) => {
       const source = await readParticipation(tx, inboxID);
 

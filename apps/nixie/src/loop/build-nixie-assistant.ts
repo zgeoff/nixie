@@ -211,6 +211,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isOwner: isUser,
     ownerName,
     readRecord: threading.readRecord,
+    readOrdinary: (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
     readMemoryGist: (wired, action, item): Promise<string | null> =>
       remembering.readGist(wired, action, item),
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),

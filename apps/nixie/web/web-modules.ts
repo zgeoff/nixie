@@ -66,6 +66,7 @@ export const webModules: readonly WebModule<string>[] = [
         to: '/memory',
         buildSearch: (id) => ({ item: id }),
       },
+      { type: 'conversation.message', words: 'a message' },
       { type: 'moments.moment', words: 'a moment', to: '/moments' },
     ],
   }),

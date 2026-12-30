@@ -5,6 +5,8 @@ import { isTimeZone } from '../start/is-time-zone.ts';
 
 type RecordedMessage = Awaited<ReturnType<ThreadsService['readRecord']>>[number];
 
+export type MessageSender = Pick<RecordedMessage['from'], 'kind'>;
+
 export interface MessageWording {
   readonly zone: string;
   readonly userWord: string;
@@ -22,7 +24,7 @@ const saidText = z.object({
 // Who wrote a message, when, and its first words. Null for a message that a feature delivered,
 // because it can hold a stranger's words, and for one that is forgotten or damaged.
 export function formatMessageWords(
-  message: Pick<RecordedMessage, 'from' | 'atMs' | 'value'>,
+  message: Pick<RecordedMessage, 'atMs' | 'value'> & { readonly from: MessageSender },
   wording: MessageWording,
 ): string | null {
   const said = saidText.safeParse(message.value);
@@ -48,7 +50,7 @@ export function formatMessageWords(
   return `${writer}, ${when}: "${shown}"`;
 }
 
-function pickWriter(from: RecordedMessage['from'], wording: MessageWording): string | null {
+function pickWriter(from: MessageSender, wording: MessageWording): string | null {
   return match(from)
     .with({ kind: P.union('user', 'heard') }, () => wording.userWord)
     .with({ kind: 'thread' }, () => wording.threadWord)
