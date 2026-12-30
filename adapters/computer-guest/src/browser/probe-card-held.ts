@@ -1,10 +1,11 @@
+import { FIND_ALL_SCRIPT } from '../page/find-all-script.ts';
 import { evaluateIsolatedInFrames } from '../screen/evaluate-isolated-in-frames.ts';
 import { IS_CARD_FIELD_SCRIPT } from './is-card-field-script.ts';
 import type { Tab } from './types.ts';
 
 const HOLDS_VALUE_SCRIPT = `(() => {
   const isCardField = ${IS_CARD_FIELD_SCRIPT};
-  return [...document.querySelectorAll('input, select, textarea')].some((el) =>
+  return (${FIND_ALL_SCRIPT})('input, select, textarea').some((el) =>
     isCardField(el) && el.value !== '');
 })()`;
 
