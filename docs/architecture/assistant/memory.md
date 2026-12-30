@@ -20,13 +20,13 @@ The [event log](../platform/event-log.md#erasing) erases the item the user selec
 ## Who sees an item
 
 A memory item, a note or a moment belongs to the agent that made it, and only that agent and the
-user can find or open it. Marking it system lets every agent see it. nixie takes whose an item is
-from who made its first version, and an item that no agent made belongs to the original agent. A
+user can find or open it. Marking it system lets every agent see it. nixie works out whose an item
+is from who made its first version. An item that no agent made belongs to the original agent. A
 retired agent keeps what it made.
 
-Every list, search and read by ID takes the reach of whoever asks, from the actor of the action and
-never from its input. An item out of reach reads like one that does not exist. A link to it shows
-only the type of its target.
+Every list, search and read by ID covers only the items that whoever asks can open. nixie takes who
+is asking from the actor of the action and never from its input. An item out of reach reads like one
+that does not exist. A link to it shows only the type of its target.
 
 An agent's memory setting decides only whether nixie puts the memory index, recalled memories and
 news about changed memories in front of it, in a thread or a call. It never takes a tool away from
@@ -71,10 +71,10 @@ conversation it came from stays.
 
 ## Notes and their links
 
-An agent can mark a note as one of its own. The notebook lists those notes below the other notes and
-marks them in search results. The user opens them the same way as any other note. The mark does not
-change which agents see the note. The notebook counts links to and from the assistant's own notes
-like any other links between notes.
+The assistant can mark a note as one of its own. The notebook lists those notes below the other
+notes and marks them in search results. The user opens them the same way as any other note. The mark
+does not change which agents see the note. The notebook counts links to and from the assistant's own
+notes like any other links between notes.
 
 Checklist item numbers stay fixed because a link can start from an item identified by number.
 Removing an item leaves a gap in the checklist and deletes its outgoing links from the notebook.

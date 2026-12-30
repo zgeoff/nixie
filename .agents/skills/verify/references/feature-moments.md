@@ -18,8 +18,9 @@ note to it, and a model can add a reflection.
   link".
 - system: a moment belongs to the agent that kept it. Tick "System" on its page to let every agent
   see it. Its row then says "System".
-- whose: from the second agent on, each row names its agent, and you pick in the combobox "Whose" to
-  list every agent's moments, one agent's or the system ones. With one agent the page shows neither.
+- whose: with two or more agents, each row names its agent. Pick in the combobox "Whose" to list
+  every agent's moments, one agent's or the system ones. With one agent, the page shows neither the
+  names nor the combobox.
 - retired: a moment that the assistant retired leaves the list. "Show retired moments" brings it
   back.
 - forget: forget a message from the page and check for a gap in the moment. Press "Forget this
