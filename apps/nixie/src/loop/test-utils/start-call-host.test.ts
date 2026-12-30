@@ -40,7 +40,7 @@ function setupTest() {
     requests,
     start: async (provider: ModelProvider) => {
       const started = await startCallHost({
-        dataPath: join(folder, 'nixie.db'),
+        folder,
         serviceURL: server.url.href,
         provider,
         fetch,
