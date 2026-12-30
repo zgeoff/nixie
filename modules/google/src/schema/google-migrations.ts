@@ -77,4 +77,10 @@ export const GOOGLE_MIGRATIONS: readonly Migration[] = [
         ADD COLUMN connected_at_ms INTEGER NOT NULL DEFAULT 0`.execute(db);
     },
   },
+  {
+    name: 'drop-told-runs',
+    up: async (db) => {
+      await db.schema.dropTable('google_told_runs').execute();
+    },
+  },
 ];

@@ -12,9 +12,8 @@ async function setupTest() {
     projection: accountsProjection,
     readRows: async (db) => {
       const accounts = await db.selectFrom('google_accounts').selectAll().execute();
-      const runs = await db.selectFrom('google_told_runs').selectAll().execute();
 
-      return [{ accounts, runs }];
+      return [{ accounts }];
     },
   });
 
@@ -49,7 +48,7 @@ async function setupTest() {
   };
 }
 
-test('it counts a break from its start, with the calls and the task runs in it', async () => {
+test('it counts a break from its start, with the calls in it', async () => {
   const ctx = await setupTest();
   const signedIn = await ctx.signIn('ref-1', 1000);
 
@@ -57,7 +56,6 @@ test('it counts a break from its start, with the calls and the task runs in it',
   await ctx.write('google.call-failed', 2500, {});
   await ctx.change('ended', 3000);
   await ctx.write('google.call-failed', 3500, {});
-  await ctx.write('google.run-told', 3600, { runID: 'run-1', isBroken: true });
   await ctx.change('off', 4000);
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -85,7 +83,6 @@ test('it counts a break from its start, with the calls and the task runs in it',
         checked_at_ms: null,
       },
     ],
-    runs: [{ run_id: 'run-1', account_id: 'acc-1', is_broken: 1 as const, at_ms: 3600 }],
   };
 
   expect(rows).toStrictEqual({ live: [expected], rebuilt: [expected] });
@@ -137,7 +134,6 @@ test('it keeps only how to find the sign-in of an account that you forgot', asyn
 
   await ctx.signIn('ref-1', 1000);
   await ctx.change('failing', 2000);
-  await ctx.write('google.run-told', 2100, { runID: 'run-1', isBroken: true });
   await ctx.change('off', 2200);
   await ctx.erase({ subject: ctx.subject });
 
@@ -146,6 +142,6 @@ test('it keeps only how to find the sign-in of an account that you forgot', asyn
   expect(rows.live).toStrictEqual(rows.rebuilt);
 
   expect(rows.live).toMatchObject([
-    { accounts: [{ event_id: null, sign_in_ref: 'ref-1', state: 'working', is_off: 0 }], runs: [] },
+    { accounts: [{ event_id: null, sign_in_ref: 'ref-1', state: 'working', is_off: 0 }] },
   ]);
 });

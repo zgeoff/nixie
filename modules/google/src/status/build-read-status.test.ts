@@ -14,11 +14,6 @@ async function setupTest() {
     ...host,
     robinID,
     kitID,
-    countTold: async () => {
-      const events = await host.getHost().readOpenedLog();
-
-      return events.filter((event) => event.envelope.kind === 'google.run-told').length;
-    },
   };
 }
 
@@ -32,18 +27,15 @@ test('it gives a read only the accounts that it may use', async () => {
     { type: 'google.account', in: [ctx.kitID] },
   ]);
 
-  const told = await ctx.countTold();
-
   expect(read).toMatchObject({
     kind: 'done',
     value: { accounts: [{ accountID: ctx.kitID, isOn: false }] },
   });
 
   expect(read).not.toHaveProperty('value.accounts.1');
-  expect(told).toBe(0);
 });
 
-test('it returns an ended sign-in without recording a new notification', async () => {
+test('it shows an account whose sign-in ended as ended', async () => {
   const ctx = await setupTest();
 
   ctx.google.endGrants('kit@example.org');
@@ -51,12 +43,9 @@ test('it returns an ended sign-in without recording a new notification', async (
   await ctx.advance(DAY_MS);
 
   const read = await ctx.act('google.read-status');
-  const told = await ctx.countTold();
 
   expect(read).toMatchObject({
     kind: 'done',
     value: { accounts: [{ accountID: ctx.kitID, state: 'ended' }] },
   });
-
-  expect(told).toBe(0);
 });

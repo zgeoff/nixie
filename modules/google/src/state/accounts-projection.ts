@@ -1,6 +1,6 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { ACCOUNT_KINDS, RUN_TOLD_KIND } from '../constants.ts';
+import { ACCOUNT_KINDS } from '../constants.ts';
 import type { GoogleTables } from '../types.ts';
 import { parseAccountEvent } from './parse-account-event.ts';
 
@@ -8,15 +8,13 @@ type AccountChange = Partial<GoogleTables['google_accounts']>;
 
 const WORKING = { state: 'working', why: null, broken_since_ms: null, failed_calls: 0 } as const;
 
-// Every account, and the task runs that heard about it. A forgotten account keeps its sign-in's ref, so
-// the page can say what Google answered.
+// Every account. A forgotten one keeps its sign-in's ref, so the page can say what Google answered.
 export const accountsProjection: Projection<GoogleTables> = {
   name: 'accounts',
   version: 2,
-  kinds: [...Object.values(ACCOUNT_KINDS), RUN_TOLD_KIND],
+  kinds: Object.values(ACCOUNT_KINDS),
   reset: async (db) => {
     await db.deleteFrom('google_accounts').execute();
-    await db.deleteFrom('google_told_runs').execute();
   },
   apply: async (db, event) => {
     const accountID = event.subject.id;
@@ -61,17 +59,6 @@ export const accountsProjection: Projection<GoogleTables> = {
           .where('account_id', '=', accountID)
           .execute();
       })
-      .with({ is: 'run-told' }, async (told) => {
-        await db
-          .insertInto('google_told_runs')
-          .values({
-            run_id: told.runID,
-            account_id: accountID,
-            is_broken: told.isBroken ? 1 : 0,
-            at_ms: event.atMs,
-          })
-          .execute();
-      })
       .exhaustive();
   },
   forget: async (db, event) => {
@@ -79,8 +66,6 @@ export const accountsProjection: Projection<GoogleTables> = {
 
     if (parsed.is === 'signed-in') {
       await writeSignedIn(db, event, parsed, null);
-
-      await db.deleteFrom('google_told_runs').where('account_id', '=', event.subject.id).execute();
     }
   },
 };

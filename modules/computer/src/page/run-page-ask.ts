@@ -43,7 +43,6 @@ export async function runPageAsk(
 
   const opened: OpenedBy = {
     guest: guest.guest,
-    isNewDisk: guest.isNewDisk,
     isOwn: request.isOwn,
   };
 

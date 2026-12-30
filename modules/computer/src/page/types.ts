@@ -16,7 +16,6 @@ interface StagedViewFiles {
 // What an attempt says of the opening it used.
 export interface OpenedBy {
   readonly guest: string;
-  readonly isNewDisk: boolean;
 
   // Whether the action opened the desktop by its own right, which the next acts then use.
   readonly isOwn: boolean;

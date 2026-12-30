@@ -43,13 +43,13 @@ export function buildExportFile(plan: ActPlan) {
 
       return {
         kind: 'acted',
-        value: { file, bytes: bytes.length, isNewDisk: read.isNewDisk },
+        value: { file, bytes: bytes.length },
       };
     },
     write: async (tx, written) => {
       const value = written.value;
 
-      await writeOpened(tx, { ...written.by, isNewDisk: value.isNewDisk });
+      await writeOpened(tx, written.by.actionID);
 
       await plan.files.save(tx.wired, value.file, {
         madeWith: { type: 'kernel.action', id: written.by.actionID },

@@ -24,10 +24,7 @@ async function setupTest() {
   return {
     ...store,
     addOpening: (action: string) =>
-      store.append(
-        { kind: 'computer.opened', subject: desktop, clear: { action, isNewDisk: false } },
-        1000,
-      ),
+      store.append({ kind: 'computer.opened', subject: desktop, clear: { action } }, 1000),
     addView: (id: string, tab: string) =>
       store.append(
         {

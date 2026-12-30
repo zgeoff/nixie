@@ -3,15 +3,9 @@ import { COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE } from '../constants.ts';
 import type { ComputerScope } from '../types.ts';
 import { readControl } from './read-control.ts';
 
-export interface OpenedNote {
-  readonly actionID: string;
-
-  readonly isNewDisk: boolean;
-}
-
 // Notes that the action opened the desktop by its own right. Forgetting the action ends the right and
 // leaves the note. Forgetting its thread leaves both.
-export async function writeOpened(tx: WriteTx<ComputerScope>, note: OpenedNote): Promise<void> {
+export async function writeOpened(tx: WriteTx<ComputerScope>, actionID: string): Promise<void> {
   const control = await readControl(tx);
 
   const desktop =
@@ -22,7 +16,6 @@ export async function writeOpened(tx: WriteTx<ComputerScope>, note: OpenedNote):
   await tx.append({
     kind: COMPUTER_KINDS.opened,
     subject: desktop,
-
-    clear: { action: note.actionID, isNewDisk: note.isNewDisk },
+    clear: { action: actionID },
   });
 }

@@ -21,7 +21,6 @@ export interface DeskAsk<Kind extends GuestReply['kind']> {
 export interface DeskReply<Kind extends GuestReply['kind']> {
   readonly kind: 'answered';
   readonly reply: Extract<GuestReply, { kind: Kind }>;
-  readonly isNewDisk: boolean;
 }
 
 // Opens the desktop, asks its guest for one thing, and closes it again.
@@ -47,7 +46,7 @@ export async function runDeskAsk<Kind extends GuestReply['kind']>(
     throw new Error(`the desktop answered ${asked.ask.kind} with ${reply.kind}`);
   }
 
-  return { kind: 'answered', reply, isNewDisk: desktop.guest.isNewDisk };
+  return { kind: 'answered', reply };
 }
 
 function isReplyOf<Kind extends GuestReply['kind']>(

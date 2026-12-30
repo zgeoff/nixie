@@ -23,7 +23,6 @@ export const ACCOUNT_KINDS = {
   callFailed: 'google.call-failed',
 } as const;
 
-export const RUN_TOLD_KIND = 'google.run-told';
 export const SEEN_KIND = 'google.seen';
 
 // Where Google takes each kind of request.

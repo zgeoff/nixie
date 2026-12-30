@@ -23,7 +23,6 @@ function setupTest() {
         endsAtMs: null,
         permissions: ['gmail', 'calendar', 'calendar-list', 'drive'],
         failedCalls: 0,
-        missedRuns: 0,
         address: null,
         ...changed,
       });
@@ -100,11 +99,9 @@ test('it says how long an account has been broken when it tells of it again', ()
   expect(words).toStartWith("A Google account still doesn't work after 36 hours.");
 });
 
-test('it counts one call and several task runs', () => {
+test('it counts one failed call as one', () => {
   const ctx = setupTest();
-  const words = ctx.format({ event: 'works-again', failedCalls: 1, missedRuns: 3 });
+  const words = ctx.format({ event: 'works-again', failedCalls: 1 });
 
-  expect(words).toBe(
-    "A Google account works again. While it didn't, 1 call failed and 3 task runs went without it.",
-  );
+  expect(words).toBe("A Google account works again. While it didn't, 1 call failed.");
 });
