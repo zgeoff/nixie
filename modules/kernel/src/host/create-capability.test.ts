@@ -336,16 +336,6 @@ test.each([
   expect(ctx.mayReachOutside(row.operation)).toBe(row.mayReach);
 });
 
-test('#narrow refuses a reach wider than the capability it narrows', async () => {
-  const ctx = await setupTest();
-
-  const capability = ctx.capability(['garden.plant']);
-
-  expect(() => capability.narrowByName(['garden.plant', 'shed.hang'], [])).toThrow(
-    /cannot reach shed\.hang/u,
-  );
-});
-
 test('it refuses a run that the cause does not name', async () => {
   const ctx = await setupTest();
 

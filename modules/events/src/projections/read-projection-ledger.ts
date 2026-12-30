@@ -26,12 +26,17 @@ export async function readProjectionLedger(tx: ReadTransaction): Promise<readonl
 async function readLedgerRows(tx: ReadTransaction): Promise<LedgerEntry[]> {
   const rows = await EVENTS_OWNER.toTables(tx)
     .selectFrom('events_projections')
-    .select(['owner', 'name', 'kinds'])
+    .select(['owner', 'name', 'kinds', 'stale'])
     .orderBy('owner')
     .orderBy('name')
     .execute();
 
-  return rows.map((row) => ({ owner: row.owner, name: row.name, kinds: parseKinds(row.kinds) }));
+  return rows.map((row) => ({
+    owner: row.owner,
+    name: row.name,
+    kinds: parseKinds(row.kinds),
+    isStale: row.stale === 1,
+  }));
 }
 
 function parseKinds(text: string): string[] {

@@ -71,8 +71,6 @@ export interface KernelTables
   readonly kernel_action_reads: { action_id: string; subject_type: string; subject_id: string };
   readonly kernel_action_sources: { action_id: string; subject_type: string; subject_id: string };
 
-  // The newest time each item decided a ruling, such as a rule.
-  readonly kernel_credits: { subject_type: string; subject_id: string; last_at_ms: number };
   readonly kernel_stopped_causes: {
     cause_type: string;
     cause_id: string;

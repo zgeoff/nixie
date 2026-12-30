@@ -2604,6 +2604,35 @@ test('it reads the ledger once for two owners with the same projection name', as
   });
 });
 
+test('it marks a projection that is no longer installed stale once, and not again at each new event', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write((tx) => ctx.log.syncProjections(tx));
+
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [{ ...ctx.notes, name: 'renamed' }]),
+  ]);
+
+  const statements = ctx.store.recordStatements();
+
+  for (const eventID of ['e-1', 'e-2', 'e-3']) {
+    await ctx.write((tx) =>
+      log.append(tx, {
+        eventID,
+        atMs: 1,
+        actorID: 'actor-a',
+        kind: 'notes.written',
+        subject: { type: 'notes.note', id: 'n-1' },
+        payload: { text: eventID },
+      }),
+    );
+  }
+
+  const marks = statements.filter((query) => query.sql.startsWith('update "events_projections"'));
+
+  expect(marks).toBeArrayOfSize(1);
+});
+
 test('it checks an empty log once and still resets each new projection', async () => {
   const ctx = await setupTest();
 

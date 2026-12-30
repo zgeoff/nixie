@@ -22,17 +22,13 @@ async function setupTest() {
   const stop = kit.operation({
     description: 'Stops a chore task.',
     input: z.object({ taskID: z.string() }),
-    output: z.object({ withdrawn: z.int(), abandoned: z.int(), revoked: z.int() }),
+    output: z.null(),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Stop a task.', fields: [] }),
     apply: async (tx, input) => {
-      const stopped = await tx.stopCause({ type: 'chores.task', id: input.taskID });
+      await tx.stopCause({ type: 'chores.task', id: input.taskID });
 
-      return done({
-        withdrawn: stopped.withdrawnQuestions,
-        abandoned: stopped.abandonedSends,
-        revoked: stopped.revokedCapabilities,
-      });
+      return done(null);
     },
   });
 
@@ -198,6 +194,19 @@ async function setupTest() {
         .map((record) => [record.cause[0]?.id, record.result])
         .toSorted((left, right) => String(left).localeCompare(String(right)));
     },
+
+    // The state of each send, in the order they were asked for.
+    readSendStates: async () => {
+      const rows = await testHost.store.withReadTransaction((tx) =>
+        KERNEL_OWNER.toTables(tx)
+          .selectFrom('kernel_sends')
+          .select('state')
+          .orderBy('send_id')
+          .execute(),
+      );
+
+      return rows.map((row) => row.state);
+    },
     readOpenQuestions: async () => {
       const listed = await owner.act('kernel.questions', { state: 'open' });
 
@@ -225,26 +234,17 @@ test('#stopCause during a pause drops what the stopped task was approved for, an
   ]);
 });
 
-test('#stopCause withdraws the questions of the cause and counts its capabilities', async () => {
+test('#stopCause withdraws the questions of the cause', async () => {
   const ctx = await setupTest();
 
   const task = ctx.inTask('task-1');
 
   await task.act('chores.mow', { lawn: 'back' });
+  await ctx.stopTask('task-1');
 
-  const stopped = await ctx.stopTask('task-1');
   const open = await ctx.readOpenQuestions();
 
-  expect({ stopped, open }).toStrictEqual({
-    stopped: {
-      kind: 'done',
-      actionID: expect.any(String),
-      value: { withdrawn: 1, abandoned: 0, revoked: 1 },
-      sources: [],
-      changed: 'task-1',
-    },
-    open: 0,
-  });
+  expect(open).toBe(0);
 });
 
 test('#stopCause ends the question and the send of its cause alone when the records of every action are damaged', async () => {
@@ -256,14 +256,12 @@ test('#stopCause ends the question and the send of its cause alone when the reco
   await ctx.orderMulch('task-2');
   await ctx.damageStarts('chores.mow');
   await ctx.damageStarts('chores.order');
+  await ctx.stopInWrite('task-1');
 
-  const stopped = await ctx.stopInWrite('task-1');
+  const open = await ctx.readOpenQuestions();
+  const sends = await ctx.readSendStates();
 
-  expect(stopped).toStrictEqual({
-    withdrawnQuestions: 1,
-    abandonedSends: 1,
-    revokedCapabilities: 2,
-  });
+  expect({ open, sends }).toStrictEqual({ open: 1, sends: ['abandoned', 'queued'] });
 });
 
 test('#stopCause ends a send whose action holds a result of a shape nixie never wrote', async () => {
@@ -272,14 +270,11 @@ test('#stopCause ends a send whose action holds a result of a shape nixie never 
   ctx.stored.hasResults = false;
 
   await ctx.orderMulch('task-1');
+  await ctx.stopInWrite('task-1');
 
-  const stopped = await ctx.stopInWrite('task-1');
+  const sends = await ctx.readSendStates();
 
-  expect(stopped).toStrictEqual({
-    withdrawnQuestions: 0,
-    abandonedSends: 1,
-    revokedCapabilities: 1,
-  });
+  expect(sends).toStrictEqual(['abandoned']);
 });
 
 test('#stopCause in a write transaction withdraws the questions of the cause and revokes its capabilities', async () => {
@@ -288,13 +283,12 @@ test('#stopCause in a write transaction withdraws the questions of the cause and
   const task = ctx.inTask('task-1');
 
   await task.act('chores.mow', { lawn: 'back' });
+  await ctx.stopInWrite('task-1');
 
-  const stopped = await ctx.stopInWrite('task-1');
   const open = await ctx.readOpenQuestions();
   const after = await task.act('chores.water', { bed: 'herb' });
 
-  expect({ stopped, open, after }).toStrictEqual({
-    stopped: { withdrawnQuestions: 1, abandonedSends: 0, revokedCapabilities: 1 },
+  expect({ open, after }).toStrictEqual({
     open: 0,
     after: { kind: 'revoked', cause: { type: 'chores.task', id: 'task-1' } },
   });

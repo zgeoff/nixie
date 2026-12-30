@@ -46,9 +46,9 @@ async function setupTest() {
   const user = () => testHost.host.capability({ id: 'owner', label: 'you' }, operations);
 
   const helper = (thread: string) =>
-    testHost.host
-      .capability({ id: 'helper', label: 'the helper' }, operations)
-      .narrow(operations, [buildThreadCause(thread)]);
+    testHost.host.capability({ id: 'helper', label: 'the helper' }, operations, {
+      cause: [buildThreadCause(thread)],
+    });
 
   const readOpen = async () => {
     const read = await user().act('kernel.questions', { state: 'open' });

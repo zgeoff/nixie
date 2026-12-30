@@ -48,6 +48,8 @@ import { createCrashSwitch } from './create-crash-switch.ts';
 import { createStartWait } from './create-start-wait.ts';
 import { createTestIDs, withActorIDs } from './create-test-ids.ts';
 import { listAllReach } from './list-all-reach.ts';
+import { makeLimitedCapability } from './make-limited-capability.ts';
+import type { LimitedCapability } from './make-limited-capability.ts';
 import { makeRunWorker } from './make-run-worker.ts';
 import { manualClock } from './manual-clock.ts';
 import type { ManualClock } from './manual-clock.ts';
@@ -140,6 +142,9 @@ export interface TestHost<Ops extends OperationMap> {
     reach?: readonly ((keyof Ops & string) | BroughtReach)[],
     options?: CapabilityOptions,
   ) => Capability<Ops>;
+
+  // A capability that may use only the listed things of each type, as a service grants one.
+  readonly limitedCapability: LimitedCapability;
   readonly write: <S extends Scope, T>(
     feature: Feature<S>,
     work: (tx: WriteTx<S>) => Promise<T>,
@@ -428,6 +433,7 @@ async function startOnStore<
             capabilityOptions,
           )
         : host.capability(actor, reach, capabilityOptions),
+    limitedCapability: makeLimitedCapability(opened, actor),
     write: (feature, work) =>
       store.withWriteTransaction((tx) =>
         work(buildFeatureWriteTx(tx, buildPortScope(feature.name, deps))),

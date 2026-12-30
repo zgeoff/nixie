@@ -320,8 +320,9 @@ async function setupTest() {
     },
     waterOnlyIn: (bedID: string) =>
       testHost
-        .capability(undefined, { cause: [{ type: 'garden.bed', id: bedID }] })
-        .narrowByName(['garden.water'], [], [{ type: 'garden.bed', in: [bedID] }])
+        .limitedCapability(['garden.water'], [{ type: 'garden.bed', in: [bedID] }], {
+          cause: [{ type: 'garden.bed', id: bedID }],
+        })
         .actByName('garden.water', {}),
     reportWateringOf: (bedID: string) => {
       watering.bedIDs.push(bedID);

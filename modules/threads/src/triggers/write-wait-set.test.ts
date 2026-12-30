@@ -89,11 +89,8 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
     input: unknown,
     onlyUses: readonly UseLimit[] = [],
   ) =>
-    host.host
-      .capability(assistant, ['chores.create', 'post.send', 'threads.wait', 'threads.stop-wait'], {
-        cause,
-      })
-      .narrowByName([operation], [], onlyUses)
+    host
+      .limitedCapability([operation], onlyUses, { actor: assistant, cause })
       .actByName(operation, input);
 
   return {

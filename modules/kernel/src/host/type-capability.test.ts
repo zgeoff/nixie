@@ -60,27 +60,3 @@ test('#capability types act by the operations in its reach, with each input and 
     changed: 'bean',
   });
 });
-
-test('#capability narrows to a reach inside its own, typed by the narrower reach', async () => {
-  const ctx = await setupTest();
-
-  const capability = ctx.host.capability(ctx.owner, ['garden.sow', 'garden.weed']);
-  const narrowed = capability.narrow(['garden.weed'], []);
-
-  const result = await narrowed.act('garden.weed', { rows: 3 });
-
-  expectTypeOf<Parameters<typeof capability.narrow>[0]>().toEqualTypeOf<
-    readonly ('garden.sow' | 'garden.weed')[]
-  >();
-
-  expectTypeOf<Parameters<typeof narrowed.act>[0]>().toEqualTypeOf<'garden.weed'>();
-  expectTypeOf(result).toEqualTypeOf<ActionResult<number, never>>();
-
-  expect(result).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: 3,
-    sources: [],
-    changed: '',
-  });
-});

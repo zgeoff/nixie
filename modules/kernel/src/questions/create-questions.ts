@@ -182,7 +182,7 @@ async function withdrawQuestions(
   ktx: KernelWriteTx,
   parts: KernelParts,
   by: Extract<WithdrawnBy, { kind: 'forget' | 'stop' }>,
-): Promise<number> {
+): Promise<void> {
   const open = ktx.db.selectFrom('kernel_questions').selectAll().where('state', '=', 'open');
 
   const matching =
@@ -191,8 +191,6 @@ async function withdrawQuestions(
       : open.where('reason', '!=', 'unknown-send');
 
   const rows = await matching.execute();
-
-  let withdrawn = 0;
 
   for (const row of rows) {
     if (by.kind === 'stop') {
@@ -206,11 +204,7 @@ async function withdrawQuestions(
     }
 
     await closeQuestion(ktx, parts, row, { kind: 'withdrawn', by });
-
-    withdrawn += 1;
   }
-
-  return withdrawn;
 }
 
 const CHOICES_THAT_START: ReadonlySet<string> = new Set(['approve', 'retry', 'later']);
