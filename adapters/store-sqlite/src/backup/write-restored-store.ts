@@ -120,7 +120,6 @@ async function writeJoinedStore(
     apartPath: files.backupKeys,
     apart: KEY_TABLES,
     storePath: restoring,
-    lineID: request.ids.uuid(),
   });
 
   if (joined.kind === 'refused') {
@@ -188,12 +187,6 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
       'no-mark',
       () =>
         `The data and keys don't have matching backup IDs. Use both files from the same backup. The store at ${request.dataPath} stays as it was`,
-    )
-    .with(
-      'apart-older',
-      'apart-other-line',
-      () =>
-        `the backup's data and keys do not belong together. The store at ${request.dataPath} stays as it was. Restore a complete backup`,
     )
     .with(
       'apart-incomplete',

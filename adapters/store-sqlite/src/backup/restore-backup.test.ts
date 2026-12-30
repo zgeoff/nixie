@@ -391,6 +391,8 @@ function setupTest() {
         const copy = new Database(join(folder, name, file));
 
         copy.run(`alter table ${COPY_MARK_TABLE} drop column apart_rows`);
+        copy.run(`alter table ${COPY_MARK_TABLE} add column seq integer not null default 1`);
+        copy.run(`alter table ${COPY_MARK_TABLE} add column lines text not null default '[]'`);
         copy.close();
       }
     },
@@ -400,22 +402,6 @@ function setupTest() {
       seedLostCopyKey(join(folder, name), 'barn.noted');
     },
 
-    // The newest line of history a backup's store was on, from the backup's own mark.
-    readNewestLine: async (name: string) => {
-      const opened = await openSqliteStore(join(folder, name, COPY_FILES.data), {
-        log: () => {},
-      });
-
-      invariant(opened.kind === 'opened', `the backup did not open: ${opened.kind}`);
-
-      const mark = await opened.store.readCopyMark();
-
-      await opened.store.close();
-
-      invariant(mark !== null, 'the backup carries its mark');
-
-      return mark.lines.at(-1)?.lineID;
-    },
     removeStore: () => {
       for (const suffix of ['', '-wal', '-shm']) {
         rmSync(`${dataPath}${suffix}`, { force: true });
@@ -937,27 +923,6 @@ test('it refuses a backup that was cut before it was whole when named through a 
     ended: 'refused',
     lines: [expect.stringMatching(/^refused no-backup: .*latest holds no whole backup/u)],
   });
-});
-
-test('it starts a new line of history at each restore of one backup', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start(1000);
-
-  await original.stop();
-  await ctx.backup('saved');
-  await ctx.restore('saved');
-  await ctx.backup('first');
-  await ctx.restore('saved');
-  await ctx.backup('second');
-
-  const lines = [
-    await ctx.readNewestLine('saved'),
-    await ctx.readNewestLine('first'),
-    await ctx.readNewestLine('second'),
-  ];
-
-  expect(new Set(lines).size).toBe(3);
 });
 
 test.each([
@@ -1809,7 +1774,7 @@ test('it restores a complete ordinary backup with matching marks that have no ke
   });
 });
 
-test('it refuses keys from a different uncounted backup on the same line', async () => {
+test('it refuses keys from a different uncounted backup', async () => {
   const ctx = setupTest();
 
   await ctx.writeBackupThenForget();

@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
-import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import { KEY_TABLES } from '@heynixie/events';
 import { field } from '@heynixie/kernel';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import { createTestCertificate } from '@heynixie/network/test-utils';
@@ -226,8 +226,6 @@ async function setupTest() {
         copyID: 'copy',
         takenAtMs: Date.UTC(2026, 11, 16, 12),
         apart: KEY_TABLES,
-        seqFrom: LOG_SEQ,
-        lineID: crypto.randomUUID(),
       });
 
       await close();
@@ -239,7 +237,6 @@ async function setupTest() {
         apartPath: join(copyFolder, COPY_FILES.apart),
         apart: KEY_TABLES,
         storePath: dataPath,
-        lineID: crypto.randomUUID(),
       });
 
       invariant(joined.kind === 'joined', `the restore ended ${joined.kind}`);

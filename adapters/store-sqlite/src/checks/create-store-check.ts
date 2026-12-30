@@ -10,7 +10,7 @@ export interface StoreCheck extends HealthCheck {
 // Reads the store at each check. The first check starts a read of the whole store and waits for none
 // of it. What that read finds stands until nixie starts again, and one that failed is tried again.
 export function createStoreCheck(
-  store: Pick<SqliteStore, 'readLineID' | 'readDamage'>,
+  store: Pick<SqliteStore, 'readCopyMark' | 'readDamage'>,
 ): StoreCheck {
   const whole: { read: PromiseSettledResult<PartReport> | null; isReading: boolean } = {
     read: null,
@@ -29,7 +29,7 @@ export function createStoreCheck(
     part: 'store',
     weight: 'required',
     check: async () => {
-      await store.readLineID();
+      await store.readCopyMark();
 
       const read = whole.read;
 
