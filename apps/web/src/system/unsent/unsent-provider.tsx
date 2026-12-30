@@ -52,13 +52,11 @@ export function UnsentProvider(props: UnsentProviderProps): ReactNode {
   useEffect(
     () =>
       feed.subscribe((event) => {
-        const eventKind = event.kind === 'event' ? event.event.eventKind : null;
-
         if (event.kind === 'opened') {
           sender.lookAgain();
         } else if (
           event.kind === 'event' &&
-          (eventKind === 'events.erased' || event.event.erased)
+          (event.event.eventKind === 'events.erased' || event.event.erased)
         ) {
           const subject = event.event.subject;
 
@@ -67,8 +65,6 @@ export function UnsentProvider(props: UnsentProviderProps): ReactNode {
           } else if (subject.type === 'kernel.action') {
             sender.lookAgain(null);
           }
-        } else if (eventKind === 'kernel.action-settled') {
-          sender.lookAtAsked();
         }
       }),
     [feed, sender],

@@ -9,7 +9,7 @@ export type NextStep =
 
 // What to do next for the messages about one thing, given in the order you wrote them. The first
 // that can still go decides, so none overtakes it, and one that waits for you stops no other. nixie
-// is asked about those too, because you may have approved or forgotten one since.
+// is asked about those too, because you may have forgotten one since.
 export function pickNextStep(messages: readonly UnsentMessage[], view: UnsentView): NextStep {
   const next = pickSendStep(messages, view);
 
@@ -17,27 +17,14 @@ export function pickNextStep(messages: readonly UnsentMessage[], view: UnsentVie
     return next;
   }
 
-  let pending = next;
+  const refused = messages.find(
+    (message) =>
+      message.refusal !== null &&
+      message.sessionID === view.sessionID &&
+      !view.looked.has(message.clientActionID),
+  );
 
-  for (const message of messages) {
-    if (
-      message.refusal === null ||
-      message.sessionID !== view.sessionID ||
-      view.looked.has(message.clientActionID)
-    ) {
-      continue;
-    }
-
-    if (message.retryAtMs === null || message.retryAtMs <= view.nowMs) {
-      return { kind: 'look', message };
-    }
-
-    if (pending.kind === 'none' || message.retryAtMs < pending.untilMs) {
-      pending = { kind: 'wait', untilMs: message.retryAtMs };
-    }
-  }
-
-  return pending;
+  return refused === undefined ? next : { kind: 'look', message: refused };
 }
 
 function pickSendStep(messages: readonly UnsentMessage[], view: UnsentView): NextStep {

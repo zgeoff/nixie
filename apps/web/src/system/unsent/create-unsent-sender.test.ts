@@ -8,7 +8,6 @@ import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import { buildMessageSend } from './build-message-send.ts';
-import { buildUnsentMessage } from './build-unsent-message.ts';
 import { createUnsentSender } from './create-unsent-sender.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
 import { removeUnsentMessages } from './remove-unsent-messages.ts';
@@ -227,114 +226,6 @@ test('it releases the lock on discard and removes files written afterwards', asy
 
   expect(ctx.readPosted()).toStrictEqual([{ text: 'Route', writtenAtMs: 1_800_000_000_000 }]);
   expect(ctx.stub.uploads).toStrictEqual([]);
-});
-
-test('it checks an approval immediately during a retry delay', async () => {
-  const ctx = setupTest();
-  const store = createUnsentStore(ctx.device.buildTab());
-
-  const message = buildUnsentMessage(
-    { operation: 'conversation.post', about: null, text: 'Map' },
-    [],
-    {
-      sessionID: 'session-1',
-      writtenAtMs: 1_800_000_000_000,
-      clientActionID: 'press-1',
-      zone: 'UTC',
-    },
-  );
-
-  store.put({
-    ...message,
-    refusal: { kind: 'asked', reason: 'Waiting for approval' },
-    failures: 1,
-    retryAtMs: 1_800_000_002_000,
-  });
-
-  const page = ctx.openPage();
-
-  ctx.stub.settlePress(message.clientActionID, {
-    kind: 'done',
-    actionID: 'action-1',
-    value: { messageID: 'message-1' },
-  });
-
-  page.lookAtAsked();
-
-  await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([['Map', 'sent']]);
-  });
-
-  expect(ctx.stub.calls).toHaveLength(0);
-});
-
-test('it clears failed approval retries when the lookup returns no result', async () => {
-  const ctx = setupTest();
-  const store = createUnsentStore(ctx.device.buildTab());
-
-  const message = buildUnsentMessage(
-    { operation: 'conversation.post', about: null, text: 'Map' },
-    [],
-    {
-      sessionID: 'session-1',
-      writtenAtMs: 1_800_000_000_000,
-      clientActionID: 'press-1',
-      zone: 'UTC',
-    },
-  );
-
-  const refusal = { kind: 'asked', reason: 'Waiting for approval' } as const;
-
-  store.put({ ...message, refusal, failures: 3, retryAtMs: 1_800_000_000_000 });
-
-  const page = ctx.openPage();
-
-  await waitFor(() => {
-    expect(store.list()).toStrictEqual([{ ...message, refusal }]);
-  });
-
-  expect(page.readStates()).toStrictEqual([['Map', 'asked']]);
-  expect(ctx.stub.calls).toHaveLength(0);
-});
-
-test('it retries a lost approval lookup without posting again', async () => {
-  const ctx = setupTest();
-  const page = ctx.openPage();
-
-  ctx.stub.updateResult('conversation.post', {
-    kind: 'asked',
-    actionID: 'action-1',
-    questionID: 'question-1',
-    shortID: 'q1',
-  });
-
-  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
-
-  await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'asked']]);
-  });
-
-  ctx.stub.settlePress(page.findID('Water the ferns.'), {
-    kind: 'done',
-    actionID: 'action-1',
-    value: { messageID: 'message-1' },
-  });
-
-  ctx.stub.hold('operations.find').reject(new TypeError('Failed to fetch'));
-  page.lookAtAsked();
-
-  await waitFor(() => {
-    expect(page.list()[0]?.message.failures).toBe(1);
-  });
-
-  ctx.stub.release('operations.find');
-  ctx.timer.advance(2000);
-
-  await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
-  });
-
-  expect(ctx.stub.calls).toHaveLength(1);
 });
 
 test('it drops the sent copy when a forget may have reached it', async () => {
@@ -1173,38 +1064,6 @@ test('it uploads the files again when you send a message whose file nixie refuse
   expect(ctx.readPosted().at(-1)).toMatchObject({ files: ['file-3'] });
 });
 
-test('it drops a message that waited for your approval once nixie posted it', async () => {
-  const ctx = setupTest();
-  const page = ctx.openPage();
-
-  ctx.stub.updateResult('conversation.post', {
-    kind: 'asked',
-    actionID: 'action-1',
-    questionID: 'question-1',
-    shortID: 'q1',
-  });
-
-  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
-
-  await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'asked']]);
-  });
-
-  ctx.stub.settlePress(page.findID('Water the ferns.'), {
-    kind: 'done',
-    actionID: 'action-1',
-    value: { messageID: 'message-1' },
-  });
-
-  page.lookAtAsked();
-
-  await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
-  });
-
-  expect(ctx.stub.calls).toHaveLength(1);
-});
-
 test('it drops a possibly sent message after its posting action is forgotten', async () => {
   const ctx = setupTest();
   const page = ctx.openPage();
@@ -1300,45 +1159,6 @@ test('it sends nothing again when another tab signs in anew while nixie is asked
   });
 
   expect(ctx.stub.calls).toHaveLength(1);
-});
-
-test('it asks again about a message when its approval comes while nixie is asked', async () => {
-  const ctx = setupTest();
-  const page = ctx.openPage();
-
-  ctx.stub.updateResult('conversation.post', {
-    kind: 'asked',
-    actionID: 'action-1',
-    questionID: 'question-1',
-    shortID: 'q1',
-  });
-
-  page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
-
-  await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'asked']]);
-  });
-
-  const gate = ctx.stub.hold('operations.find');
-
-  page.lookAtAsked();
-
-  await waitFor(() => {
-    expect(ctx.stub.finds).toHaveLength(1);
-  });
-
-  ctx.stub.settlePress(page.findID('Water the ferns.'), {
-    kind: 'done',
-    actionID: 'action-1',
-    value: { messageID: 'message-1' },
-  });
-
-  page.lookAtAsked();
-  gate.resolve();
-
-  await waitFor(() => {
-    expect(page.readStates()).toStrictEqual([['Water the ferns.', 'sent']]);
-  });
 });
 
 test('it keeps what a new sign-in wrote when an old tab hears of the sign-out late', async () => {

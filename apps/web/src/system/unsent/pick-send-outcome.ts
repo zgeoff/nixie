@@ -11,7 +11,7 @@ export type SendOutcome =
 
   // The posting action was forgotten, so the browser drops the pending message.
   | { readonly status: 'forgotten' }
-  | { readonly status: 'refused'; readonly reason: string; readonly isHeld: boolean }
+  | { readonly status: 'refused'; readonly reason: string }
   | { readonly status: 'unknown'; readonly reason: string }
   | { readonly status: 'signed-out' };
 
@@ -28,11 +28,7 @@ export function pickSendOutcome(error: unknown): SendOutcome {
   }
 
   if (error instanceof ActionFailureError) {
-    return {
-      status: 'refused',
-      reason: describeRequestError(error),
-      isHeld: error.result.kind === 'asked',
-    };
+    return { status: 'refused', reason: describeRequestError(error) };
   }
 
   if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') {
@@ -47,7 +43,7 @@ export function pickSendOutcome(error: unknown): SendOutcome {
     return { status: 'unanswered' };
   }
 
-  return { status: 'refused', reason: describeRequestError(error), isHeld: false };
+  return { status: 'refused', reason: describeRequestError(error) };
 }
 
 function isFailedAs(error: unknown, reasons: readonly string[]): boolean {

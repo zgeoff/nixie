@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect, useState } from 'react';
 import { match } from 'ts-pattern';
@@ -94,8 +93,6 @@ function UnsentPicture(props: UnsentPictureProps): ReactNode {
   );
 }
 
-const link = css({ color: 'link', textDecoration: 'underline' });
-
 interface UnsentStatusProps {
   readonly entry: UnsentEntry;
 }
@@ -133,14 +130,6 @@ function UnsentStatus(props: UnsentStatusProps): ReactNode {
       ),
     )
     .with('refused', 'files-missing', () => <span role="status">Not sent · {reason}</span>)
-    .with('asked', () => (
-      <span role="status">
-        Not sent · {reason}{' '}
-        <Link className={link} to="/approvals">
-          Open Approvals
-        </Link>
-      </span>
-    ))
     .with('maybe-sent', () => <span role="status">Maybe sent · {reason}</span>)
     .exhaustive();
 }
@@ -180,7 +169,7 @@ function UnsentChoices(props: UnsentItemProps): ReactNode {
   const sendLabel = match(props.entry.state)
     .with('waiting', () => 'Retry')
     .with('held', 'refused', () => 'Send')
-    .with('sending', 'sent', 'asked', 'maybe-sent', 'files-missing', () => null)
+    .with('sending', 'sent', 'maybe-sent', 'files-missing', () => null)
     .exhaustive();
 
   if (props.entry.state === 'sending' || props.entry.state === 'sent') {

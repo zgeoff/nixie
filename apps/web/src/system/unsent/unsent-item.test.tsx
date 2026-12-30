@@ -70,12 +70,6 @@ test.each([
     buttons: ['Send', 'Discard'],
   },
   {
-    state: 'asked',
-    change: { refusal: { kind: 'asked', reason: 'It waits for your approval.' } },
-    says: 'Not sent · It waits for your approval. Open Approvals',
-    buttons: ['Discard'],
-  },
-  {
     state: 'maybe-sent',
     change: { refusal: { kind: 'maybe-sent', reason: 'It stopped partway.' } },
     says: 'Maybe sent · It stopped partway.',
