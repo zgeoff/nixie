@@ -29,7 +29,10 @@ export function CloneAgent(props: CloneAgentProps): ReactNode {
       saving={saving}
       submitLabel="Clone agent"
     >
-      <p className={pageStyles.muted}>Use this agent’s settings to start a new agent.</p>
+      <p className={pageStyles.muted}>
+        Use this agent’s settings to start a new agent. It gets none of this agent’s memories, notes
+        or moments, and starts with only what is system.
+      </p>
       <dl>
         <dt>Preferred model</dt>
         <dd>{settings.model ?? 'The usual model'}</dd>
