@@ -35,7 +35,6 @@ export function buildNixieConsent(
         operations: [...HOST_CODE_OPERATIONS, 'places.mark', 'kernel.answer'],
       },
     ],
-    leftOutOfOfferedRules: [],
     alwaysAsk: ALWAYS_ASK,
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: ONE_PRESS_EFFECTS,

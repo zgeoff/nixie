@@ -55,7 +55,6 @@ export async function startLendingHost() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      leftOutOfOfferedRules: [],
       tapLevels: {},
       isPresent: (presence, level) => presence.evidence === level,
       questionLimitMs: 86_400_000_000,
