@@ -46,7 +46,6 @@ export async function writeDueSchedule(
 
     await ports.writeHeldNotice(tx.wired, {
       scheduleID,
-      agentID: row.agent_id,
       reason: result.reason,
       key,
     });

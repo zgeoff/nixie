@@ -60,9 +60,6 @@ export interface GardenOptions extends Partial<GardenStart> {
   readonly onRequestPriced?: (end: PricedRequest) => void;
   readonly idleWake?: IdleWake;
 
-  // The garden's threads go on while nixie is held. Left out, they wait.
-  readonly runsWhileHeld?: true;
-
   // Whether the garden has the operation that orders seeds from outside nixie.
   readonly hasOrdering?: boolean;
   readonly readContext?: () => readonly ContextSource[];

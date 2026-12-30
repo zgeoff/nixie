@@ -3,13 +3,15 @@ import { field } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
+import type { FileRefusal } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { createTestConversation } from '../test-utils/create-test-conversation.ts';
 import { pickDoneValue } from '../test-utils/pick-done-value.ts';
 import { ORDINARY_KINDS } from './ordinary-projection.ts';
 import { schemas } from './schemas.ts';
-import type { OrdinaryDelivered, OrdinaryDelivery, Participant } from './types.ts';
+import type { Participant } from './types.ts';
 
 async function setupTest() {
   const assistant = { id: 'assistant', label: 'Assistant' };
@@ -20,8 +22,11 @@ async function setupTest() {
     [guest.id, 'second-agent'],
   ]);
 
-  const deliveries: OrdinaryDelivery[] = [];
-  const delivery: { result?: OrdinaryDelivered } = {};
+  const files: { refusal: FileRefusal | null; missingWithoutRecipients: string | null } = {
+    refusal: null,
+    missingWithoutRecipients: null,
+  };
+
   const stopped: Participant[] = [];
   const policy = { asksOnPost: false };
 
@@ -46,26 +51,24 @@ async function setupTest() {
         return Promise.resolve(agent);
       },
       scrubText: (text) => text.replaceAll('sample-credential', '[redacted]'),
-      giveWithoutRecipients: () => Promise.resolve(null),
+      giveWithoutRecipients: (_wired, delivery) => {
+        const fileID = delivery.message.words.fileIDs?.find(
+          (id) => id === files.missingWithoutRecipients,
+        );
+
+        const refusal = fileID === undefined ? null : ({ kind: 'no-file', fileID } as const);
+
+        return Promise.resolve(refusal);
+      },
       handOnTriggers: () => Promise.resolve(),
       stopMembershipTriggers: (_wired, participant) => {
         stopped.push(participant);
 
         return Promise.resolve();
       },
-      deliver: (_wired, post) => {
-        deliveries.push(post);
-
-        return Promise.resolve(
-          delivery.result ?? {
-            kind: 'accepted',
-            wokenInboxIDs:
-              post.wake === false ? [] : post.recipients.map((recipient) => recipient.inboxID),
-            wakeLimitReached: false,
-          },
-        );
-      },
     },
+    giveFiles: () => Promise.resolve(files.refusal),
+    wakeLimit: { times: 1 },
   });
 
   const searching = search.create({
@@ -85,6 +88,17 @@ async function setupTest() {
       }),
   });
 
+  const deliveredClear = z.object({
+    threadID: z.string(),
+    wakes: z.boolean(),
+    wakeChain: z.string().exactOptional(),
+  });
+
+  const deliveredPayload = z.object({
+    reference: z.object({ id: z.string() }),
+    dueAtMs: z.number().exactOptional(),
+  });
+
   const [feature] = built.features;
   const ordinary = built.ordinary;
 
@@ -93,6 +107,26 @@ async function setupTest() {
   await host.write(feature, (tx) => built.open(tx.wired));
 
   const owner = host.capability();
+
+  const asAssistant = (inboxID: string) =>
+    host.host.capability(
+      assistant,
+      [
+        'conversation.post-thread',
+        'conversation.change-own-model',
+        'conversation.add-agent-to-thread',
+        'conversation.remove-agent-from-thread',
+      ],
+      { cause: [{ type: 'threads.thread', id: inboxID }] },
+    );
+
+  const asGuest = (participant: Participant) =>
+    host.host.capability(guest, ['conversation.post-thread'], {
+      cause: [
+        { type: 'conversation.membership', id: participant.membershipID },
+        { type: 'threads.thread', id: participant.inboxID },
+      ],
+    });
 
   return {
     host,
@@ -109,29 +143,32 @@ async function setupTest() {
         .filter((kind) => !kind.startsWith('kernel.'));
     },
     reopen: () => host.write(feature, (tx) => built.open(tx.wired)),
-    deliveries,
-    delivery,
+    files,
+
+    readDeliveries: async () => {
+      const events = await host.readOpenedLog();
+
+      return events
+        .filter((event) => event.envelope.kind === 'threads.delivered')
+        .map((event) => {
+          const clear = deliveredClear.parse(event.envelope.clear);
+          const payload = deliveredPayload.parse(JSON.parse(event.texts[0] ?? '{}'));
+
+          return {
+            inboxID: clear.threadID,
+            messageID: payload.reference.id,
+            wakes: clear.wakes,
+            wakeChain: clear.wakeChain,
+            dueAtMs: payload.dueAtMs,
+          };
+        });
+    },
     stopped,
     policy,
     retired,
-    asAssistant: (inboxID: string) =>
-      host.host.capability(
-        assistant,
-        [
-          'conversation.post-thread',
-          'conversation.change-own-model',
-          'conversation.add-agent-to-thread',
-          'conversation.remove-agent-from-thread',
-        ],
-        { cause: [{ type: 'threads.thread', id: inboxID }] },
-      ),
-    asGuest: (participant: Participant) =>
-      host.host.capability(guest, ['conversation.post-thread'], {
-        cause: [
-          { type: 'conversation.membership', id: participant.membershipID },
-          { type: 'threads.thread', id: participant.inboxID },
-        ],
-      }),
+    asAssistant,
+
+    asGuest,
     open: async (message: string) => {
       const result = await owner.act('conversation.create-thread', { message });
 
@@ -272,6 +309,12 @@ test('it delivers a selected earlier post without waking or changing its origina
 
   const posted = pickDoneValue(postedResult);
 
+  const original = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readMessage(tx.wired, { inboxID: threadID, messageID: posted.messageID }),
+  );
+
+  invariant(original !== null);
+
   const join = await ctx.owner.act('conversation.add-agent', {
     threadID,
     agentID: 'second-agent',
@@ -295,15 +338,15 @@ test('it delivers a selected earlier post without waking or changing its origina
     ctx.ordinary.readMessage(tx.wired, { inboxID: guest.inboxID, messageID: posted.messageID }),
   );
 
-  const [originalDelivery, shareDelivery] = ctx.deliveries;
+  const deliveries = await ctx.readDeliveries();
 
-  invariant(originalDelivery !== undefined && shareDelivery !== undefined);
+  expect(deliveries.at(-1)).toMatchObject({
+    inboxID: guest.inboxID,
+    messageID: posted.messageID,
+    wakes: false,
+  });
 
-  expect(shareDelivery).toMatchObject({ wake: false, recipients: [guest] });
-
-  expect(shared?.recipientMembershipIDs).toStrictEqual(
-    originalDelivery.message.recipientMembershipIDs,
-  );
+  expect(shared?.recipientMembershipIDs).toStrictEqual(original.recipientMembershipIDs);
 });
 
 test('it rolls back membership and its version when a shared attachment cannot be given', async () => {
@@ -320,7 +363,7 @@ test('it rolls back membership and its version when a shared attachment cannot b
 
   const posted = pickDoneValue(postedResult);
 
-  ctx.delivery.result = { kind: 'no-file', fileID: 'shelf-diagram' };
+  ctx.files.refusal = { kind: 'no-file', fileID: 'shelf-diagram' };
 
   const result = await ctx.owner.act('conversation.add-agent', {
     threadID,
@@ -362,7 +405,9 @@ test('it keeps an accepted send receipt after joining and refuses a new send fro
     refusal: { kind: 'membership-changed', membershipVersion: 2 },
   });
 
-  expect(ctx.deliveries).toHaveLength(1);
+  const deliveries = await ctx.readDeliveries();
+
+  expect(deliveries.map((one) => one.messageID)).toStrictEqual([sent.messageID]);
 });
 
 test('it intersects a captured reply audience with current membership after a rejoin and a new join', async () => {
@@ -403,8 +448,10 @@ test('it intersects a captured reply audience with current membership after a re
     }),
   );
 
+  const deliveries = await ctx.readDeliveries();
+
   expect(reply).toMatchObject({ wakes: false, wakeLimitReached: false });
-  expect(ctx.deliveries).toStrictEqual([]);
+  expect(deliveries).toStrictEqual([]);
 });
 
 test('it keeps surviving recipients from the captured reply audience', async () => {
@@ -421,6 +468,10 @@ test('it keeps surviving recipients from the captured reply audience', async () 
 
   await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
 
+  const guest = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.resolveParticipant(tx.wired, { threadID, agentID: 'second-agent' }),
+  );
+
   await ctx.host.write(ctx.feature, (tx) =>
     ctx.ordinary.writeReply(tx.wired, {
       inboxID: threadID,
@@ -432,7 +483,11 @@ test('it keeps surviving recipients from the captured reply audience', async () 
     }),
   );
 
-  expect(ctx.deliveries).toMatchObject([{ recipients: [{ membershipID: first.membershipID }] }]);
+  const deliveries = await ctx.readDeliveries();
+
+  invariant(guest?.membershipID === first.membershipID);
+
+  expect(deliveries.map((one) => one.inboxID)).toStrictEqual([guest.inboxID]);
 });
 
 test('it previews pending actions and withdraws only the departing membership requests', async () => {
@@ -606,9 +661,11 @@ test('it rejects stale membership and returns the same receipt on a keyed repeat
 
   expect(pickDoneValue(repeat)).toStrictEqual(pickDoneValue(first));
 
-  expect(ctx.deliveries.map((one) => one.message.words.text)).toStrictEqual([
-    'Potting notes',
-    'Cover the roots',
+  const deliveries = await ctx.readDeliveries();
+
+  expect(deliveries.map((one) => one.messageID)).toStrictEqual([
+    opening.messageID,
+    pickDoneValue(first).messageID,
   ]);
 });
 
@@ -616,7 +673,21 @@ test('it stores a capped cross-thread post and only the intended inbox can hydra
   const ctx = await setupTest();
   const opening = await ctx.open('Garden notes');
 
-  ctx.delivery.result = { kind: 'accepted', wokenInboxIDs: [], wakeLimitReached: true };
+  const guest = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.resolveParticipant(tx.wired, {
+      threadID: opening.threadID,
+      agentID: 'second-agent',
+    }),
+  );
+
+  invariant(guest !== null);
+
+  await ctx.asGuest(guest).actByName('conversation.post-thread', {
+    threadID: CONVERSATION_THREAD_ID,
+    message: 'Which tray do I use?',
+  });
+
+  await ctx.host.runWorker('threads.conversation-1');
 
   const sent = await ctx.asAssistant(CONVERSATION_THREAD_ID).actByName('conversation.post-thread', {
     threadID: opening.threadID,
@@ -628,14 +699,16 @@ test('it stores a capped cross-thread post and only the intended inbox can hydra
 
   expect(post).toMatchObject({ wakes: false, wakeLimitReached: true });
 
-  const recipient = ctx.deliveries.at(-1)?.recipients[0];
+  const deliveries = await ctx.readDeliveries();
 
-  invariant(recipient !== undefined);
+  const delivered = deliveries.at(-1);
+
+  invariant(delivered !== undefined);
 
   const messages = await ctx.host.read(ctx.feature, async (tx) => ({
     target: await ctx.ordinary.readMessage(tx.wired, {
       messageID: post.messageID,
-      inboxID: recipient.inboxID,
+      inboxID: delivered.inboxID,
     }),
     unrelated: await ctx.ordinary.readMessage(tx.wired, {
       messageID: post.messageID,
@@ -673,7 +746,7 @@ test('it stores a capped cross-thread post and only the intended inbox can hydra
 test('it checks files without recipients and rolls back a refused post', async () => {
   const ctx = await setupTest();
 
-  ctx.delivery.result = { kind: 'no-file', fileID: 'missing-file' };
+  ctx.files.missingWithoutRecipients = 'missing-file';
 
   const post = await ctx.asAssistant(CONVERSATION_THREAD_ID).actByName('conversation.post-thread', {
     threadID: CONVERSATION_THREAD_ID,
@@ -684,11 +757,6 @@ test('it checks files without recipients and rolls back a refused post', async (
   expect(post).toMatchObject({
     kind: 'refused',
     refusal: { kind: 'no-file', fileID: 'missing-file' },
-  });
-
-  expect(ctx.deliveries.at(-1)).toMatchObject({
-    recipients: [],
-    message: { words: { fileIDs: ['missing-file'] } },
   });
 
   const posted = await ctx.host.readKindPayloads(ORDINARY_KINDS.posted);
@@ -718,12 +786,24 @@ test('it returns the same opening for a repeated schedule occurrence', async () 
 
   expect(opened.first).toStrictEqual(opened.repeat);
 
-  expect(ctx.deliveries).toMatchObject([
-    {
-      resetsWakeCount: true,
-      message: { scheduleID: 'schedule-1', author: { kind: 'agent', agentID: 'first-agent' } },
-    },
-  ]);
+  const deliveries = await ctx.readDeliveries();
+
+  expect(deliveries).toMatchObject([{ wakes: true, wakeChain: 'reset' }]);
+
+  const [delivered] = deliveries;
+
+  invariant(delivered !== undefined);
+
+  const query = { inboxID: delivered.inboxID, messageID: delivered.messageID };
+
+  const message = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readMessage(tx.wired, query),
+  );
+
+  expect(message).toMatchObject({
+    scheduleID: 'schedule-1',
+    author: { kind: 'agent', agentID: 'first-agent' },
+  });
 });
 
 test('it delivers a due note to the thread participants once and retains its original due time', async () => {
@@ -747,12 +827,14 @@ test('it delivers a due note to the thread participants once and retains its ori
 
   expect(repeat).toStrictEqual(first);
 
-  expect(ctx.deliveries).toMatchObject([
+  const deliveries = await ctx.readDeliveries();
+
+  expect(deliveries).toMatchObject([
     {
+      inboxID: CONVERSATION_THREAD_ID,
       dueAtMs: 1_800_000_000_000,
-      resetsWakeCount: true,
-      message: { author: { kind: 'reminder', reminderID: 'note-1' } },
-      recipients: [{ inboxID: CONVERSATION_THREAD_ID }],
+      wakes: true,
+      wakeChain: 'reset',
     },
   ]);
 });
@@ -869,8 +951,10 @@ test('it wakes nobody for a post that only a retired agent could read', async ()
     membershipVersion: 1,
   });
 
+  const deliveries = await ctx.readDeliveries();
+
   expect(pickDoneValue(sent)).toMatchObject({ wakes: false });
-  expect(ctx.deliveries.map((one) => one.message.words.text)).toStrictEqual(['Sort the seed tins']);
+  expect(deliveries.map((one) => one.messageID)).toStrictEqual([opening.messageID]);
 });
 
 test('it wakes nobody for a reply that only a retired agent could read', async () => {
@@ -899,8 +983,10 @@ test('it wakes nobody for a reply that only a retired agent could read', async (
     }),
   );
 
+  const deliveries = await ctx.readDeliveries();
+
   expect(reply).toMatchObject({ wakes: false });
-  expect(ctx.deliveries).toStrictEqual([]);
+  expect(deliveries).toStrictEqual([]);
 });
 
 test('it wakes nobody for a due reminder that only a retired agent could read', async () => {
@@ -918,8 +1004,10 @@ test('it wakes nobody for a due reminder that only a retired agent could read', 
     }),
   );
 
+  const deliveries = await ctx.readDeliveries();
+
   expect(receipt).toMatchObject({ wakes: false });
-  expect(ctx.deliveries).toStrictEqual([]);
+  expect(deliveries).toStrictEqual([]);
 });
 
 test('it delivers an event to the one agent left that is not retired', async () => {

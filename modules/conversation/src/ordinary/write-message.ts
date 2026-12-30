@@ -4,8 +4,8 @@ import invariant from 'tiny-invariant';
 import type { ChatScope } from '../chat/types.ts';
 import { ORDINARY_KINDS } from './ordinary-projection.ts';
 import type {
+  DeliverOrdinary,
   OrdinaryAuthor,
-  OrdinaryOptions,
   OrdinaryReceipt,
   OrdinaryWords,
   Participant,
@@ -34,7 +34,7 @@ interface MessageInput {
 export async function writeMessage(
   tx: WriteTx<ChatScope>,
   input: MessageInput,
-  deliver: NonNullable<OrdinaryOptions['deliver']>,
+  deliver: DeliverOrdinary,
 ) {
   const subject = tx.newSubject('conversation.message');
 

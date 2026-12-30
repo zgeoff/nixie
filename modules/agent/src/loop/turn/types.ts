@@ -182,7 +182,7 @@ export interface KeyedUse {
 }
 
 // What a step of the threads service gives the loop.
-export interface ThreadStep {
+interface ThreadStep {
   // The user ended the turn that this step ran. The step hears one interrupt, so it opens no other
   // turn: the next step does, and can be interrupted afresh.
   readonly isInterrupted: () => boolean;
@@ -218,9 +218,6 @@ export interface ThreadStep {
   readonly start: ProcessStart;
 
   readonly openedAtMs: number;
-
-  // What a pause of all of nixie leaves the thread to do: true for all its work, and null for nothing.
-  readonly runsWhileHeld: true | null;
 
   // By thread, kept for as long as the process runs.
   readonly knownTurns: Map<string, KnownTurn>;

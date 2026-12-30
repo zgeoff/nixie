@@ -272,7 +272,7 @@ interface PromptContext {
 // of, as the feature, so a crash keeps both or neither.
 export interface ModelThreadsOptions<S extends Scope> extends Pick<
   RunnerOptions<S>,
-  'slots' | 'userSlots' | 'runsWhileHeld'
+  'slots' | 'userSlots'
 > {
   // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
   // one opens the next transcript.
@@ -305,7 +305,10 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
 }
 
 // What a feature does with the threads a model runs for it.
-export interface ModelThreads extends Omit<OwnThreads, 'begin' | 'finish' | 'stop'> {
+export interface ModelThreads extends Pick<
+  OwnThreads,
+  'open' | 'interrupt' | 'readRecord' | 'forgetMessage'
+> {
   // Ends an open draft after a waking post while leaving any tool in progress.
   readonly interruptDraft: (wired: WiredTx, inboxID: string, post: SubjectRef) => Promise<void>;
 

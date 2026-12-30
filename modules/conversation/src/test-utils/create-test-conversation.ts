@@ -29,6 +29,8 @@ export interface TestConversationOptions {
   // The user's zone. Left out, UTC.
   readonly zone?: string;
 
+  readonly wakeLimit?: { readonly times: number };
+
   // Gives a message's files to the thread it goes to. Left out, each is given.
   readonly giveFiles?: GiveFiles;
 
@@ -93,7 +95,7 @@ export function createTestConversation(options: TestConversationOptions) {
     userID: options.ownerID,
     operationsFor: options.operationsFor ?? (() => []),
     isKindNamed: () => true,
-    wakeLimit: { times: 20 },
+    wakeLimit: options.wakeLimit ?? { times: 20 },
     giveFiles: options.giveFiles ?? (() => Promise.resolve(null)),
   });
 

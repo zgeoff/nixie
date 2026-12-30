@@ -29,6 +29,7 @@ import { readReceipt } from './read-receipt.ts';
 import { readRecordPlaces } from './read-record-places.ts';
 import { showHistoryMessage } from './show-history-message.ts';
 import type {
+  DeliverOrdinary,
   OrdinaryAuthor,
   OrdinaryOptions,
   OrdinaryReply,
@@ -72,7 +73,7 @@ interface Dependencies {
   readonly conversation: CreateConversationOptions;
   readonly search: SearchQueries;
   readonly readIsOpen: (wired: WiredRead) => Promise<boolean>;
-  readonly deliver: NonNullable<OrdinaryOptions['deliver']>;
+  readonly deliver: DeliverOrdinary;
 }
 
 interface ThreadMessageQuery {
@@ -99,7 +100,6 @@ export function createOrdinaryThreads(deps: Dependencies) {
   const kit = deps.kit;
   const chat = deps.chat;
   const options = deps.options;
-  const conversation = deps.conversation;
   const deliver = deps.deliver;
 
   const writeOpening = async (tx: WriteTx<ChatScope>, input: Opening) => {
@@ -217,7 +217,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
 
     const session =
       source.author.kind === 'user'
-        ? await conversation.readDeviceName?.(tx.wired, action.cause)
+        ? await deps.conversation.readDeviceName?.(tx.wired, action.cause)
         : null;
 
     const written = await writeMessage(
@@ -257,7 +257,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
   ) =>
     readHistory(tx, input, {
       readRecord: (id, query) => chat.readRecord(tx.wired, id, query),
-      wordForUser: conversation.wordForUser,
+      wordForUser: deps.conversation.wordForUser,
       readImportedWords: options.readImportedWords,
     });
 
@@ -311,7 +311,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
     operations: {
       ...buildThreadOperations(kit, {
         options,
-        readDeviceName: conversation.readDeviceName,
+        readDeviceName: deps.conversation.readDeviceName,
         writeOpening,
         writePost,
         readHistory: readHistoryPage,

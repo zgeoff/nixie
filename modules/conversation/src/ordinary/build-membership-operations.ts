@@ -11,7 +11,7 @@ import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
 import type { HistoryQuery } from './read-history.ts';
 import { schemas } from './schemas.ts';
-import type { OrdinaryMessage, OrdinaryOptions, Participant } from './types.ts';
+import type { DeliverOrdinary, OrdinaryMessage, OrdinaryOptions, Participant } from './types.ts';
 import { writeMembershipOpened } from './write-membership-opened.ts';
 
 const targetThread = schemas.threadIDInput.describe(
@@ -62,7 +62,7 @@ const refusal = z.discriminatedUnion('kind', [
 interface Dependencies {
   readonly chat: Pick<ModelThreads, 'open' | 'stopTurn'>;
   readonly options: OrdinaryOptions;
-  readonly deliver: NonNullable<OrdinaryOptions['deliver']>;
+  readonly deliver: DeliverOrdinary;
   readonly readHistory: (tx: ReadTx<ChatScope>, query: HistoryQuery) => Promise<OrdinaryMessage[]>;
 }
 

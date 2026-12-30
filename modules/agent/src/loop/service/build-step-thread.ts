@@ -261,7 +261,6 @@ export function buildStepThread<S extends Scope>(
     step: {
       start: parts.start,
       openedAtMs: step.thread.openedAtMs,
-      runsWhileHeld: options.runsWhileHeld ?? null,
       knownTurns: parts.knownTurns,
       knownRecords: parts.knownRecords,
       readKept: async (key, toolName) => {
