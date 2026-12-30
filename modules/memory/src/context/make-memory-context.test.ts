@@ -11,8 +11,6 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
   const acted: string[] = [];
 
   const readContext = makeMemoryContext({
-    includesThread: (threadID) => threadID !== 'task-thread',
-    includesNews: (threadID) => threadID === 'thread-1',
     canRecall: true,
     relatedAfter: ['reminders.set'],
     nowMs: () => ctx.clock.now(),
@@ -129,7 +127,10 @@ test('it sends a matched item once while the loop says the next request still ca
   const first = await ctx.readContext([], query);
   const second = await ctx.readContext(first, query);
 
-  expect([first.length, second]).toStrictEqual([1, []]);
+  expect([first.map((block) => block.title), second]).toStrictEqual([
+    ['Memory index', 'Memory that may bear on this turn'],
+    [],
+  ]);
 });
 
 test('it tells a lapsed item in the news once', async () => {
@@ -180,16 +181,6 @@ test('it fails when memory could not be read', async () => {
   );
 });
 
-test('it reads no memory for a thread that has not opted in', async () => {
-  const ctx = await setupTest();
-
-  await ctx.remember('Name is Robin');
-
-  const blocks = await ctx.readContext([], { threadID: 'task-thread' });
-
-  expect({ blocks, acted: ctx.acted }).toStrictEqual({ blocks: [], acted: [] });
-});
-
 test("it keeps reading memory for a thread that carries more shown items than the cap, of its own and of others', and resends nothing it still carries", async () => {
   const ctx = await setupTest();
 
@@ -208,7 +199,10 @@ test("it keeps reading memory for a thread that carries more shown items than th
     givenItems: [...carried.flat(), ...first.flatMap((block) => block.shownItems ?? [])],
   });
 
-  expect([first.length, blocks]).toStrictEqual([1, []]);
+  expect([first.map((block) => block.title), blocks]).toStrictEqual([
+    ['Memory index', 'Memory that may bear on this turn'],
+    [],
+  ]);
 });
 
 test('it reads nothing when it is asked only about what an action changed', async () => {

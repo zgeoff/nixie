@@ -7,12 +7,6 @@ import { makeDayFormatter } from './make-day-formatter.ts';
 import { pickToldSeq } from './pick-told-seq.ts';
 
 export interface MemoryContextOptions {
-  // Whether the thread gets memory at all, which the distribution decides for each thread.
-  readonly includesThread: (threadID: string) => boolean;
-
-  // Whether the thread hears what changed in memory outside it.
-  readonly includesNews: (threadID: string) => boolean;
-
   // Whether the thread can call memory_recall.
   readonly canRecall: boolean;
 
@@ -42,16 +36,12 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     const isForChangeAlone =
       query.text === '' && query.changed.length > 0 && query.opening === null;
 
-    if ((isForChangeAlone && relatedTo === null) || !options.includesThread(query.threadID)) {
+    if (isForChangeAlone && relatedTo === null) {
       return [];
     }
 
     const opens = query.opening !== null;
-    const includesNews = options.includesNews(query.threadID);
-
-    const toldSeq =
-      includesNews && !opens && !isForChangeAlone ? pickToldSeq(query.givenItems) : null;
-
+    const toldSeq = !opens && !isForChangeAlone ? pickToldSeq(query.givenItems) : null;
     const needsNewsStart = opens || (!isForChangeAlone && toldSeq === null);
 
     const result = await query.act('memory.context', {
@@ -70,7 +60,6 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     const output = contextOutput.parse(result.value);
 
     const view = {
-      includesNews,
       needsNewsStart,
       canRecall: options.canRecall,
       formatDay: makeDayFormatter(query.zone, nowMs),

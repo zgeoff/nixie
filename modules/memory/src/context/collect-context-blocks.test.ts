@@ -64,8 +64,7 @@ function setupTest() {
       related: [],
     },
     view: {
-      needsNewsStart: true,
-      includesNews: false,
+      needsNewsStart: false,
       canRecall: true,
       formatDay: makeDayFormatter('Australia/Sydney', Date.parse('2027-05-10T00:00:00Z')),
       formatTime: String,
@@ -167,15 +166,15 @@ test('it says on the index how far a thread that takes news was told, as a trans
         },
       ],
     },
-    { ...ctx.view, includesNews: true },
+    { ...ctx.view, needsNewsStart: true },
   );
 
   expect(index?.shownItems).toStrictEqual(['memory-news:all@40']);
 });
 
-test('it says how far a thread that takes news was told in a block of no text, when there is no index', () => {
+test('it says how far a thread was told in a block of no text, when there is no index', () => {
   const ctx = setupTest();
-  const blocks = collectContextBlocks(ctx.none, { ...ctx.view, includesNews: true });
+  const blocks = collectContextBlocks(ctx.none, { ...ctx.view, needsNewsStart: true });
 
   expect(blocks).toStrictEqual([
     {
@@ -187,20 +186,9 @@ test('it says how far a thread that takes news was told in a block of no text, w
   ]);
 });
 
-test('it gives no block as a transcript opens with no index, for a thread that takes no news', () => {
-  const ctx = setupTest();
-
-  expect(collectContextBlocks(ctx.none, ctx.view)).toStrictEqual([]);
-});
-
 test('it gives no block when nothing changed and nothing matches', () => {
   const ctx = setupTest();
-
-  const blocks = collectContextBlocks(ctx.none, {
-    ...ctx.view,
-    includesNews: true,
-    needsNewsStart: false,
-  });
+  const blocks = collectContextBlocks(ctx.none, ctx.view);
 
   expect(blocks).toStrictEqual([]);
 });

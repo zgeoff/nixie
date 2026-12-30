@@ -9,8 +9,6 @@ import type { StatusContextOptions } from './make-status-context.ts';
 interface ContextAccess {
   readonly memory: boolean;
 
-  // whether the thread is the conversation, which hears what changed in memory outside it
-  readonly hearsNews: boolean;
   readonly recall: boolean;
   readonly skills: boolean;
   readonly moments: boolean;
@@ -40,11 +38,9 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
-  const makeMemory = (access: Pick<ContextAccess, 'recall' | 'hearsNews'>): ContextSource =>
+  const makeMemory = (canRecall: boolean): ContextSource =>
     makeMemoryContext({
-      includesThread: () => true,
-      includesNews: () => access.hearsNews,
-      canRecall: access.recall,
+      canRecall,
       relatedAfter: [
         'reminders.set',
         'conversation.create',
@@ -75,7 +71,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
       ...(access.modelStatus ? [warnOfKey] : []),
       ...(access.connectionStatus ? [needs.googleStatus] : []),
       ...(access.skills ? [needs.readSkills] : []),
-      ...(access.memory ? [makeMemory(access)] : []),
+      ...(access.memory ? [makeMemory(access.recall)] : []),
       ...(weekLine === null ? [] : [makeWeekSource(weekLine)]),
     ];
   };

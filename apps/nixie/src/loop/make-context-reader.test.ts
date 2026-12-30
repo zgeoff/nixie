@@ -163,6 +163,51 @@ test('it tells an agent that has memory and no recall tool nothing about recall'
   }).toStrictEqual({ hasItem: true, hasAssistantItem: false, namesRecall: false });
 });
 
+test('it tells the agent of a newer thread what you changed in memory meanwhile', async () => {
+  const ctx = await setupTest('2027-05-08T00:00:00Z');
+
+  const remembered = await buildAssistantMemory(ctx).act('memory.remember', {
+    text: 'The gate code is 4417',
+    gist: 'gate code',
+    topic: 'garden',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+  });
+
+  const opened = await ctx.you.act('conversation.create-thread', { message: 'Plan the orchard.' });
+
+  invariant(remembered.kind === 'done' && opened.kind === 'done', () =>
+    JSON.stringify([remembered, opened]),
+  );
+
+  const readRequestWith = (words: string) =>
+    waitFor(() => {
+      const request = ctx.readRequests().find((messages) => messages.join('').includes(words));
+
+      invariant(request !== undefined, `no request says "${words}" yet`);
+
+      return request.join('');
+    });
+
+  await readRequestWith('Plan the orchard.');
+
+  await ctx.you.act('memory.edit', {
+    itemID: remembered.value.itemID,
+    version: 1,
+    text: 'The gate code is 9052',
+  });
+
+  await ctx.you.act('conversation.send', {
+    threadID: field.id('conversation.thread').parse(opened.value.threadID),
+    membershipVersion: 1,
+    message: 'Now the hedge.',
+  });
+
+  const request = await readRequestWith('Now the hedge.');
+
+  expect(request).toMatch(/Changed in memory.*The gate code is 9052/su);
+});
+
 test('it gives each agent of one thread its own memories and the system ones, and no others', async () => {
   const ctx = await setupTest('2027-05-08T00:00:00Z');
   const created = await ctx.you.act('agents.create', { name: 'Juniper', memory: true });

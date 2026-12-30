@@ -8,8 +8,6 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
   const ctx = await startMemoryHost(options);
 
   const readContext = makeMemoryContext({
-    includesThread: () => true,
-    includesNews: () => false,
     canRecall: true,
     relatedAfter: [],
     nowMs: () => ctx.clock.now(),
