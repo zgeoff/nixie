@@ -22,6 +22,9 @@ interface RulingRow {
   readonly kind: 'allow' | 'ask';
   readonly text: string;
   readonly credits: readonly string[];
+
+  // What the test read besides the rules: the agent's places, for an action that reaches one.
+  readonly alsoReads?: readonly string[];
 }
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
@@ -884,6 +887,7 @@ test.each<RulingRow>([
     operation: 'google.drive-change',
     effects: ['google.drive-change'],
     contacts: ['https://www.googleapis.com'],
+    alsoReads: ['agents.agent'],
     changesData: true,
     undoable: true,
     kind: 'allow',
@@ -894,6 +898,7 @@ test.each<RulingRow>([
     operation: 'google.drive-change',
     effects: ['google.drive-change-shared'],
     contacts: ['https://www.googleapis.com'],
+    alsoReads: ['agents.agent'],
     changesData: true,
     undoable: true,
     kind: 'ask',
@@ -904,6 +909,7 @@ test.each<RulingRow>([
     operation: 'google.drive-edit-doc',
     effects: ['google.drive-edit-doc'],
     contacts: ['https://www.googleapis.com', 'https://docs.googleapis.com'],
+    alsoReads: ['agents.agent'],
     changesData: true,
     undoable: true,
     kind: 'allow',
@@ -914,6 +920,7 @@ test.each<RulingRow>([
     operation: 'google.drive-edit-sheet',
     effects: ['google.drive-edit-sheet'],
     contacts: ['https://www.googleapis.com', 'https://sheets.googleapis.com'],
+    alsoReads: ['agents.agent'],
     changesData: true,
     undoable: true,
     kind: 'allow',
@@ -966,10 +973,10 @@ test.each<RulingRow>([
         'it names nothing.matches, which no installed feature has, so that name matches no action until a feature that has it is installed',
       ],
     },
-    sources: Array.from({ length: rules.count }, () => ({
-      type: 'rules.rule',
-      id: expect.any(String),
-    })),
+    sources: [
+      ...Array.from({ length: rules.count }, () => 'rules.rule'),
+      ...(row.alsoReads ?? []),
+    ].map((type) => ({ type, id: expect.any(String) })),
   });
 });
 
