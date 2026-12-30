@@ -93,17 +93,25 @@ export function buildEditEntry(kit: VaultKit, plan: VaultPlan) {
       }
 
       const entry = found.entry;
-      const [ref] = entry.refs;
+      const [ref, ...others] = entry.refs;
       let warning: string | null = null;
 
       // First, because a new password ends a sign-up that waits its turn, and that one removes the
       // entry unless it changed.
-      await writeEntryChange(tx, entry, { groupID: input.groupID ?? entry.groupID });
+      await writeEntryChange(tx, entry, {
+        groupID: input.groupID ?? entry.groupID,
+        ...(input.password === undefined ? {} : { refs: entry.refs.slice(0, 1) }),
+      });
 
       if (input.password !== undefined && ref !== undefined) {
         const kept = await plan.secrets.put(tx, { ref, value: input.password });
 
         warning = pickWarning(kept.isTooShortToScrub);
+
+        // The one that you typed settles which password works.
+        for (const other of others) {
+          await plan.secrets.remove(tx, other);
+        }
       }
 
       await tx.withdrawQuestions({ type: ENTRY_SUBJECT_TYPE, id: entry.entryID });

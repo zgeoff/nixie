@@ -34,7 +34,7 @@ test('it says to reset the password by mail for an account of the assistant whos
     value: {
       status: 'stayed',
       message:
-        "The page stayed after the submit, so the site did not take the password. This is your own account, so reset the password: wait for the site's mail with triggers_set, ask the site for the reset, read the mail with mail_read once it arrives, open its link, then use vault_change_password on that page.",
+        "The page stayed after the submit and still asks for a password, so nixie can’t tell whether the site took it. Read the page. If the site refused the password, reset it, because this is your own account: wait for the site's mail with triggers_set, ask the site for the reset, read the mail with mail_read once it arrives, open its link, then use vault_change_password on that page.",
     },
   });
 });
@@ -51,7 +51,7 @@ test.each([
     kind: 'done',
     value: {
       message:
-        'The page stayed after the submit, so the site did not take the password. Ask marlow to fix the password in the vault, and do not guess another one.',
+        'The page stayed after the submit and still asks for a password, so nixie can’t tell whether the site took it. Read the page. If the site refused the password, ask marlow to fix the password in the vault, and do not guess another one.',
     },
   });
 });

@@ -2,9 +2,7 @@ import { field } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ENTRY_SUBJECT_TYPE, PAGE_SUBJECT_TYPE, SECRET_SUBJECT_TYPE } from '../constants.ts';
-import type { FillAttempt } from './run-fill-attempt.ts';
-
-type Pressed = Extract<FillAttempt, { readonly kind: 'pressed' }>;
+import type { PressedFill } from './run-fill-attempt.ts';
 
 const filledField = z.object({
   control: z.string(),
@@ -20,7 +18,7 @@ const result = {
   filled: z.array(z.string()).readonly(),
   page: z.object({ address: field.outsideText(), text: field.outsideText() }),
 
-  // Both are there only when the page stayed.
+  // Both are there only when nixie can't tell that the site took what was typed.
   message: z.string().exactOptional(),
   fields: z.array(filledField).readonly().exactOptional(),
 };
@@ -33,21 +31,35 @@ export const fillResult = {
     isPending: z.boolean(),
     ...result,
   }),
-  change: z.object({ status: z.enum(['changed', 'stayed']), ...result }),
+  change: z.object({ status: z.enum(['changed', 'next-step', 'stayed']), ...result }),
 };
 
+export function hasSentPassword(pressed: Pick<PressedFill, 'fields'>): boolean {
+  return pressed.fields.some(
+    (one) => one.isFilled && (one.role === 'password' || one.role === 'new-password'),
+  );
+}
+
+// A site that saves a form in place loads no other page, so there the password field has to go.
+export function hasLeftForm(
+  pressed: Pick<PressedFill, 'fields' | 'hasMoved' | 'hasPasswordField'>,
+): boolean {
+  return pressed.hasMoved || (hasSentPassword(pressed) && !pressed.hasPasswordField);
+}
+
 export function pickSignInStatus(
-  pressed: Pick<Pressed, 'hasMoved' | 'hasPasswordField'>,
+  pressed: Pick<PressedFill, 'fields' | 'hasMoved' | 'hasPasswordField'>,
 ): 'next-step' | 'signed-in' | 'stayed' {
-  if (!pressed.hasMoved) {
+  if (!hasLeftForm(pressed)) {
     return 'stayed';
   }
 
   return pressed.hasPasswordField ? 'next-step' : 'signed-in';
 }
 
-// What every fill that pressed its control answers. The message is for a page that stayed.
-export function buildFillResult(pressed: Pressed, message: string) {
+// What every fill that pressed its control answers. The message says what to do when nixie can't tell
+// that the site took what was typed, and is null otherwise.
+export function buildFillResult(pressed: PressedFill, message: string | null) {
   const roles = pressed.fields.flatMap((one) =>
     one.isFilled && one.role !== null ? [one.role] : [],
   );
@@ -55,7 +67,7 @@ export function buildFillResult(pressed: Pressed, message: string) {
   return {
     filled: [...new Set(roles)],
     page: { address: pressed.address, text: pressed.text },
-    ...(pressed.hasMoved ? {} : { message, fields: pressed.fields }),
+    ...(message === null ? {} : { message, fields: pressed.fields }),
   };
 }
 

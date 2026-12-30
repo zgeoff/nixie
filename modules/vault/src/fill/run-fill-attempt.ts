@@ -34,7 +34,7 @@ interface StoppedFill {
   readonly page: FailedPage | null;
 }
 
-interface PressedFill {
+export interface PressedFill {
   readonly kind: 'pressed';
   readonly hasMoved: boolean;
   readonly hasPasswordField: boolean;
@@ -171,7 +171,8 @@ function buildFields(
 const UNSEEN: Readonly<Record<FillPurpose, string>> = {
   'sign-in': '',
   'sign-up': ' The entry stays pending in the vault until its first sign-in.',
-  'change-password': ' The entry keeps the password that it had.',
+  'change-password':
+    ' The vault keeps both the old password and the new one. Sign in with vault_sign_in to find out which one works.',
 };
 
 // The browser proves only that its look at the page did nothing. The fill before it may have.

@@ -39,7 +39,8 @@ interface EntriesTable {
   is_forgotten: number;
   version: number;
 
-  // The secret it holds, as a JSON list: the password, or the whole card.
+  // The secret it holds, as a JSON list: the password, or the whole card. An account holds more than
+  // one password while nixie can't tell which of them the site took, and a fill types the first.
   refs: string;
 
   // The password that a change under way types into the page, until the entry keeps one of the two.

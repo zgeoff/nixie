@@ -323,6 +323,33 @@ test('it keeps the made password out of the result, each row, event and line, an
   }).toStrictEqual({ made: [expect.any(String)], kept: 1, leaked: [] });
 });
 
+test('it makes the entry ready when the page stayed and its password field went', async () => {
+  const ctx = await setupTest();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [
+      buildPageField({ control: 'E1', role: 'username' }),
+      buildPageField({ control: 'E2', role: 'new-password' }),
+    ],
+    landing: { hasMoved: false, hasPasswordField: false },
+  });
+
+  const result = await ctx.you.act('vault.sign-up', {
+    viewID: 'vue_1',
+    submit: 'E9',
+    label: 'Tide shop',
+    username: 'moss',
+  });
+
+  const read = await ctx.readEntries();
+
+  expect({ result, entries: read.entries }).toMatchObject({
+    result: { kind: 'done', value: { status: 'signed-in', isPending: false } },
+    entries: [{ isPending: false }],
+  });
+});
+
 test('it leaves a pending entry when the page stays, which the first sign-in makes ready', async () => {
   const ctx = await setupTest();
 

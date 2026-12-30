@@ -16,8 +16,15 @@ import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
 import type { FillInputs } from './build-fill-inputs.ts';
 import { buildFillSend } from './build-fill-send.ts';
-import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
+import {
+  buildFillResult,
+  fillResult,
+  hasLeftForm,
+  listResultSources,
+  pickSignInStatus,
+} from './fill-result.ts';
 import { findBadRules } from './find-bad-rules.ts';
+import { isUnsent } from './is-unsent.ts';
 import { readPageTarget } from './read-fill-target.ts';
 import type { FillPageTarget } from './read-fill-target.ts';
 import { requireTarget } from './require-target.ts';
@@ -31,8 +38,8 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
       "Signs you up for an account of your own on a page that shows a site's sign-up form.",
       'nixie makes the password, keeps it in the vault, types it with the username and submits the form in one step, so you never see it.',
       'Fill any other field, such as a name, first, and read the page again after that.',
-      'signed-in and next-step both mean that the page moved on, and the account is ready, even when the page asks for a code.',
-      'stayed means that the page did not move, so the account stays pending until its first sign-in, and message says what to do.',
+      'signed-in and next-step both mean that the page moved on or no longer asks for a password, and the account is ready, even when the page asks for a code.',
+      'stayed means that the page did not move and still asks for a password, so the account stays pending until its first sign-in, and message says what to do.',
     ].join(' '),
     input: plan.inputs.signUp,
     output: fillResult.signUp,
@@ -121,13 +128,8 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
 
         const entry = await readEntry(tx, intent.entryID);
 
-        const isUnsent =
-          sent === null
-            ? outcome.kind !== 'done' && outcome.mayHaveGone !== true
-            : sent.kind === 'unsent';
-
         // one that you changed meanwhile stays
-        if (isUnsent && entry?.version === intent.version) {
+        if (isUnsent(outcome) && entry?.version === intent.version) {
           await writeEntryEnd(tx, plan, entry, { old: 'dropped' });
         }
 
@@ -135,7 +137,7 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
           await writeFailedPage(tx, plan.files, attempt.page);
 
           if (attempt.kind !== 'pressed') {
-            return isUnsent
+            return isUnsent(outcome)
               ? attempt.refusal
               : refuseVault(
                   attempt.refusal.refusal.kind,
@@ -143,15 +145,18 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
                 );
           }
 
-          if (attempt.hasMoved && entry !== null) {
+          const isReady = hasLeftForm(attempt);
+          const message = isReady ? null : buildStayedMessage(plan.ownerName);
+
+          if (isReady && entry !== null) {
             await writeEntryReady(tx, plan, entry);
           }
 
           return done({
             status: pickSignInStatus(attempt),
             entryID: intent.entryID,
-            isPending: !attempt.hasMoved,
-            ...buildFillResult(attempt, buildStayedMessage(plan.ownerName)),
+            isPending: !isReady,
+            ...buildFillResult(attempt, message),
           });
         };
 

@@ -152,7 +152,7 @@ test('it says what to do and what became of each field when the page stayed', as
     value: {
       status: 'stayed',
       message:
-        'The page stayed after the submit, so the site did not take the password. Ask marlow to fix the password in the vault, and do not guess another one.',
+        'The page stayed after the submit and still asks for a password, so nixie can’t tell whether the site took it. Read the page. If the site refused the password, ask marlow to fix the password in the vault, and do not guess another one.',
       fields: [
         { control: 'E1', role: 'username', isFilled: true, skipped: null },
         { control: 'E2', role: 'password', isFilled: true, skipped: null },
@@ -160,6 +160,21 @@ test('it says what to do and what became of each field when the page stayed', as
       ],
     },
   });
+});
+
+test('it says that it signed in when the page stayed and its password field went', async () => {
+  const ctx = await setupTest();
+  const entryID = await ctx.addPassword();
+
+  ctx.pages.show({
+    viewID: 'vue_1',
+    fields: [buildPageField({ control: 'E2', role: 'password' })],
+    landing: { hasMoved: false, hasPasswordField: false },
+  });
+
+  const result = await ctx.you.act('vault.sign-in', { viewID: 'vue_1', entryID, submit: 'E9' });
+
+  expect(result).toMatchObject({ kind: 'done', value: { status: 'signed-in' } });
 });
 
 test('it keeps a page that stayed with the password cut out of it', async () => {
