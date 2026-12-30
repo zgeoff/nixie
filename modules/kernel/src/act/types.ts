@@ -11,7 +11,6 @@ import type {
   ActionID,
   ActionResult,
   Actor,
-  CauseStopped,
   DescriptionField,
   ForgetResult,
   Issue,
@@ -144,7 +143,7 @@ export interface ActionsEnv {
     request: ActionsRequest,
   ) => Promise<readonly OwnAction[]>;
   readonly rejectHeldApprovals: (tx: WriteTransaction, request: RejectionRequest) => Promise<void>;
-  readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<CauseStopped>;
+  readonly stopCause: (tx: WriteTransaction, request: StopRequest) => Promise<void>;
   readonly withdrawQuestions: (tx: WriteTransaction, request: ChangeRequest) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, request: HoldRequest) => Promise<void>;
   readonly readHolds: (tx: ReadTransaction) => Promise<readonly StoreHold[]>;

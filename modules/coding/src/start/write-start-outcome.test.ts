@@ -25,12 +25,10 @@ test('it says that nixie cannot tell whether a session started once you drop its
 
   const heard = await ctx.readHeard('home');
   const page = await ctx.readAs(null, 'coding.open', { codingID });
-  const work = await ctx.readWork();
 
-  expect({ heard, page, work }).toMatchObject({
+  expect({ heard, page }).toMatchObject({
     heard: [{ value: { codingID, what: 'lost', text: null }, isWaking: true }],
     page: { state: 'lost' },
-    work: [{ state: 'Out of reach', standing: 'unsure' }],
   });
 });
 

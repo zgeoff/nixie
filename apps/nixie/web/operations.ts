@@ -4482,7 +4482,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.
+    // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it still stands.
     // effects: kernel.resume
     readonly 'kernel.resume': {
       readonly input: {
@@ -9407,7 +9407,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. A screen that is offline shows the change when it reconnects. A switched-off screen refuses the change.
+    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when nothing saved in it can still show, because each widget or instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. A screen that is offline shows the change when it reconnects. A switched-off screen refuses the change.
     // effects: screens.restore-layout
     readonly 'screens.restore-layout': {
       readonly input: {

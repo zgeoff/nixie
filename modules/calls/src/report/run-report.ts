@@ -105,7 +105,7 @@ function writeFinished(
       });
     }
 
-    await parts.threads.finish(tx.wired, step.thread.id, { leave: 'ended' });
+    await parts.threads.finish(tx.wired, step.thread.id);
 
     return 'finished';
   });

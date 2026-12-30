@@ -157,7 +157,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       userID: user.id,
       operationsFor: () => ['screens.list'],
       isKindNamed: () => true,
-      wakeLimit: { times: 100, tells: 'conversation' },
+      wakeLimit: { times: 100 },
       giveFiles: filing.give,
     });
 

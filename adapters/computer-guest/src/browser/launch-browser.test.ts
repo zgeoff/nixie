@@ -5,7 +5,7 @@ import { readOptionalText, toSettledResult } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { match } from 'ts-pattern';
 import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
-import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
+import { OWN_ACCOUNT } from '../test-utils/own-account.ts';
 import { launchBrowser } from './launch-browser.ts';
 import type { BrowserLaunch } from './launch-browser.ts';
 

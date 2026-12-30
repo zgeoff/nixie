@@ -3,7 +3,7 @@ import { defineFeature, done } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import type { Step } from '@heynixie/threads';
 import { z } from 'zod';
-import type { ToolOutcome, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
+import type { ToolOutcome, ToolStep, ToolSurface, ToolUse, TurnEnded } from '../../types.ts';
 import { buildScriptedSurface } from '../test-utils/build-scripted-surface.ts';
 import { buildStepThread } from './build-step-thread.ts';
 
@@ -59,7 +59,11 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
 
   const built = buildStepThread(
     step,
-    { slots: 1, renderSystem: () => Promise.resolve('') },
+    {
+      slots: 1,
+      renderSystem: () => Promise.resolve(''),
+      onTurnEnded: () => Promise.resolve(),
+    },
     {
       forStep,
       hiddenOperations: [],
@@ -72,7 +76,10 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
     },
   );
 
-  return { step, thread: built.thread };
+  const endTurn = (end: TurnEnded) =>
+    testHost.write(garden, (tx) => Promise.resolve(built.thread.turnEnded?.(tx.wired, end)));
+
+  return { step, thread: built.thread, endTurn };
 }
 
 test('it keeps the short ID of the question that a use waits on, when the surface only looks its action up', async () => {
@@ -126,4 +133,20 @@ test('it reads what became of a use by the name that the surface gives the tool'
   const unknown = await ctx.thread.step.readKept('use-1', 'garden_dig');
 
   expect([kept?.tool, kept?.result.kind, unknown]).toStrictEqual(['spade', 'asked', null]);
+});
+
+test('it enters no write of the feature for the end of a turn that an earlier release opened for a run', async () => {
+  const ctx = await setupTest(buildScriptedSurface([]).forStep);
+
+  const stored = ctx.endTurn({ turnID: 't-1', outcome: 'interrupted', scopeID: 'run-1' });
+
+  await expect(stored).resolves.toBeUndefined();
+});
+
+test('it enters a write of the feature for the end of any other turn', async () => {
+  const ctx = await setupTest(buildScriptedSurface([]).forStep);
+
+  await expect(ctx.endTurn({ turnID: 't-1', outcome: 'finished' })).rejects.toThrow(
+    'this test uses no such part of a step',
+  );
 });

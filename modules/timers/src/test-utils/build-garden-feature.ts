@@ -2,7 +2,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { Migration, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { buildTimerReferences } from '../timers/build-timer-references.ts';
-import type { Due, DueHandler, DueResult } from '../types.ts';
+import type { Due, DueHandler } from '../types.ts';
 
 interface GardenTables {
   garden_deliveries: {
@@ -22,7 +22,7 @@ interface GardenScope {
 
 export type GardenTx = WriteTx<GardenScope>;
 
-export type GardenAnswer = (tx: GardenTx, due: Due) => Promise<DueResult>;
+export type GardenAnswer = (tx: GardenTx, due: Due) => Promise<void>;
 
 const GARDEN_MIGRATIONS: readonly Migration[] = [
   {
@@ -110,14 +110,12 @@ export function buildGardenFeature() {
   };
 }
 
-// A due handler's answer that records the delivery and is done.
-export async function recordDelivery(tx: GardenTx, due: Due): Promise<DueResult> {
+// A due handler's answer that records the delivery.
+export async function recordDelivery(tx: GardenTx, due: Due): Promise<void> {
   await tx.append({
     kind: 'garden.delivered',
     subject: { type: 'garden.delivery', id: due.key },
     references: buildTimerReferences([]),
     payload: { key: due.key, attempt: due.attempt, dueAtMs: due.dueAtMs, payload: due.payload },
   });
-
-  return { kind: 'done' };
 }

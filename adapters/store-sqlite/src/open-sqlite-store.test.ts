@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { NestedTransactionError } from '@heynixie/storage';
 import {
   commitScopeCases,
   demoOwner,
@@ -614,7 +615,7 @@ test('it logs once that the thread ended, and refuses every later call', async (
 
   await store.ended;
 
-  const later = await readRejection(store.readLineID());
+  const later = await readRejection(store.readCopyMark());
 
   await store.close().catch(() => {});
 
@@ -663,9 +664,7 @@ test('it takes a write while it copies', async () => {
   const copying = store.writeCopy({
     copyID: 'copy-1',
     takenAtMs: 0,
-    lineID: 'line-1',
     apart: [],
-    seqFrom: { table: 'demo_items', column: 'rowid' },
     dataPath: join(ctx.folder, 'copy.db'),
     apartPath: join(ctx.folder, 'keys.db'),
   });
@@ -681,8 +680,29 @@ test('it takes a write while it copies', async () => {
   expect(mark).toStrictEqual({
     copyID: 'copy-1',
     takenAtMs: 0,
-    seq: 0,
-    lines: [{ lineID: 'line-1', fromSeq: 0 }],
+  });
+});
+
+test('it refuses a copy inside a transaction', async () => {
+  const ctx = setupTest();
+
+  const store = await ctx.openStore();
+
+  const refused = await store.withWriteTransaction(() =>
+    readRejection(
+      store.writeCopy({
+        copyID: 'copy-1',
+        takenAtMs: 0,
+        apart: [],
+        dataPath: join(ctx.folder, 'copy.db'),
+        apartPath: join(ctx.folder, 'keys.db'),
+      }),
+    ),
+  );
+
+  expect({ refused, isCopied: existsSync(join(ctx.folder, 'copy.db')) }).toStrictEqual({
+    refused: expect.any(NestedTransactionError),
+    isCopied: false,
   });
 });
 
@@ -708,16 +728,13 @@ test('it finishes a copy under way before the store closes', async () => {
     store.writeCopy({
       copyID: 'copy-1',
       takenAtMs: 0,
-      lineID: 'line-1',
       apart: [],
-      seqFrom: { table: 'demo_items', column: 'rowid' },
       dataPath: join(ctx.folder, 'copy.db'),
       apartPath: join(ctx.folder, 'keys.db'),
     }),
   );
 
-  // Takes its turn after the copy's first step, so the copy is under way.
-  await store.readLineID();
+  await store.readCopyMark();
 
   const closing = record('close', store.close());
 

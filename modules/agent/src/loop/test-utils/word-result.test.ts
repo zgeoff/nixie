@@ -24,7 +24,6 @@ test('it words a result with no tool use', async () => {
         effects: [],
         content: null,
         pins: {},
-        keepsResult: true,
       },
       result: { kind: 'done', actionID: toTagged<ActionID>('a-1'), value: 'beans' },
       threadID: 'bed',

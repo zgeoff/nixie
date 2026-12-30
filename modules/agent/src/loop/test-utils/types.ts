@@ -7,11 +7,10 @@ import type {
   ModelProvider,
   PictureLimit,
   PricedRequest,
-  RequestVerdict,
   ThreadMessage,
 } from '../../types.ts';
 import type { LOOP_KINDS } from '../constants.ts';
-import type { AgentService, ModelReply, ModelRequestEnd } from '../service/types.ts';
+import type { AgentService, ModelReply } from '../service/types.ts';
 import type { Outage, TurnAudience } from '../turn/types.ts';
 import type {
   HookTransactions,
@@ -55,7 +54,6 @@ export interface GardenOptions extends Partial<GardenStart> {
   // The other agents of each thread, as readAudience is read. None are named without it.
   readonly readOtherAgents?: () => NonNullable<TurnAudience['otherAgents']>;
   readonly onReply?: (reply: ModelReply) => void;
-  readonly silentAfterMs?: number;
   readonly loop?: LoopOptions;
 
   // Hears each request's end as whoever prices it does, beside the garden's own list of them.
@@ -68,7 +66,6 @@ export interface GardenOptions extends Partial<GardenStart> {
   // Whether the garden has the operation that orders seeds from outside nixie.
   readonly hasOrdering?: boolean;
   readonly readContext?: () => readonly ContextSource[];
-  readonly onRequestEnded?: (end: ModelRequestEnd) => RequestVerdict;
 
   // Answers the requests in place of the script.
   readonly provider?: ModelProvider;
@@ -84,9 +81,6 @@ export interface GardenOptions extends Partial<GardenStart> {
 
   // Whether each request sends its own bytes, as a harness that calls a provider does.
   readonly sendsBytes?: boolean;
-
-  // How many of the garden's own questions run at once.
-  readonly asksAtOnce?: number;
 
   // A secret that nixie knows.
   readonly secret?: string;

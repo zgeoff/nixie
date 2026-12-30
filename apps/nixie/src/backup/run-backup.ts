@@ -20,9 +20,6 @@ export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
   readonly checkFile: typeof checkDataFile;
   readonly openStore: (path: string) => Promise<OpenStore>;
   readonly writeBackup: typeof writeBackup;
-
-  // Whether an error of the adapter's says that another program locks the store.
-  readonly isLockError: (error: unknown) => boolean;
 }
 
 // Backs up the store of a running nixie through its host, which holds the store, or opens the store
@@ -92,13 +89,6 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
   if (opened.kind === 'opened') {
     try {
       return await command.writeBackup(opened.store, { ...command, folder });
-    } catch (error) {
-      // Another program may lock only the writes, which still lets the store open.
-      if (command.isLockError(error)) {
-        return { kind: 'refused', reason: 'store-locked', detail: formatLock(command) };
-      }
-
-      throw error;
     } finally {
       await opened.store.close();
     }

@@ -1,6 +1,6 @@
 import { MINUTE_MS } from '../constants.ts';
+import { RETRY_MS } from './constants.ts';
 
-const DEFAULT_MS = 5 * MINUTE_MS;
 const LONGEST_MS = 24 * 60 * MINUTE_MS;
 
 // How long nixie leaves a site alone after a reply, or null for no pause.
@@ -17,5 +17,5 @@ export function pickPauseMs(
     ? Number(retryAfter) * 1000
     : Date.parse(retryAfter ?? '') - nowMs;
 
-  return Number.isNaN(asked) ? DEFAULT_MS : Math.min(LONGEST_MS, Math.max(1000, asked));
+  return Number.isNaN(asked) ? RETRY_MS : Math.min(LONGEST_MS, Math.max(1000, asked));
 }

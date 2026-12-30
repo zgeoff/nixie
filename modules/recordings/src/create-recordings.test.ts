@@ -104,7 +104,6 @@ async function setupTest() {
     requests,
     you: user,
     createParts,
-    readIsListening: () => testHost.host.readPorts((wired) => parts.recordings.isListening(wired)),
     connect: () => user.act('recordings.connect', { key: 'pear-pear-pear-pear' }),
 
     // From now on, a question about a recording waits on a card.
@@ -388,10 +387,9 @@ test('it refuses a question while no key is kept, and leaves the tool out of the
   const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
   const asked = await ctx.act('garden').act('recordings.ask', { fileID, question: 'What drips?' });
   const offered = await ctx.readOffered('garden');
-  const isListening = await ctx.readIsListening();
 
   expect(asked).toMatchObject({ kind: 'refused', refusal: { kind: 'not-connected' } });
-  expect([offered, isListening]).toStrictEqual([['recordings.read', 'recordings.connect'], false]);
+  expect(offered).toStrictEqual(['recordings.read', 'recordings.connect']);
 });
 
 test('it offers the tool once a key is kept', async () => {
@@ -400,12 +398,8 @@ test('it offers the tool once a key is kept', async () => {
   await ctx.connect();
 
   const offered = await ctx.readOffered('garden');
-  const isListening = await ctx.readIsListening();
 
-  expect([offered, isListening]).toStrictEqual([
-    ['recordings.ask', 'recordings.read', 'recordings.connect'],
-    true,
-  ]);
+  expect(offered).toStrictEqual(['recordings.ask', 'recordings.read', 'recordings.connect']);
 });
 
 test.each([
@@ -939,12 +933,10 @@ test('it says once whether a key was erased', async () => {
 
   const first = await ctx.you.act('recordings.disconnect', {});
   const second = await ctx.you.act('recordings.disconnect', {});
-  const isListening = await ctx.readIsListening();
 
-  expect([first, second, isListening]).toMatchObject([
+  expect([first, second]).toMatchObject([
     { kind: 'done', value: true },
     { kind: 'done', value: false },
-    false,
   ]);
 });
 

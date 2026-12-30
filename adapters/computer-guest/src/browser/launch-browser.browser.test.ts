@@ -3,7 +3,7 @@ import { mkdtemp, readlink, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
-import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
+import { OWN_ACCOUNT } from '../test-utils/own-account.ts';
 import { readProcessArgs } from '../test-utils/read-process-args.ts';
 import { startTestBrowser } from '../test-utils/start-test-browser.ts';
 import { startTestProxy } from '../test-utils/start-test-proxy.ts';

@@ -45,8 +45,8 @@ import { readWordsZone } from './policy/read-words-zone.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
+import { buildDropTaskGrantsMigration } from './schema/build-drop-task-grants-migration.ts';
 import { buildGrantOffersMigration } from './schema/build-grant-offers-migration.ts';
-import { buildGrantOffersProjection } from './schema/build-grant-offers-projection.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
 import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
@@ -57,7 +57,6 @@ import { buildSuggestionsMigration } from './schema/build-suggestions-migration.
 import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
 import { buildTaskRuleCardsMigration } from './schema/build-task-rule-cards-migration.ts';
 import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
-import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
 import { listInputSchema, listOutputSchema } from './schema/constants.ts';
 import type { LaterTimes } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
@@ -178,6 +177,7 @@ export function createRules(options: RulesOptions) {
       buildMandatesMigration(),
       buildTaskRuleCardsMigration(),
       buildGrantOffersMigration(),
+      buildDropTaskGrantsMigration(),
     ],
     uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
   });
@@ -449,11 +449,9 @@ export function createRules(options: RulesOptions) {
       core.projection,
       buildLapsesProjection(),
       buildMandateRulesProjection(),
-      buildTaskRulesProjection(),
       buildAnswersProjection(),
       buildSuggestionsProjection(),
       buildMandatesProjection(),
-      buildGrantOffersProjection(),
     ],
     inMemory: [archived.projection],
     workers,

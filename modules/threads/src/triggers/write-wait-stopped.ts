@@ -12,21 +12,12 @@ export async function writeWaitStopped(
   deps: Pick<TriggerDeps, 'getKnown'>,
   row: WaitRow,
 ): Promise<void> {
-  const known = deps.getKnown();
-  const offering = known.offers.get(row.trigger_name)?.offering;
+  const offering = deps.getKnown().offers.get(row.trigger_name)?.offering;
   const subject = { type: WAIT_SUBJECT_TYPE, id: row.wait_id } as const;
 
-  const isUntold =
-    row.is_forgotten === 1 &&
-    row.owner === 'waiter' &&
-    !known.waiters.has(row.feature) &&
-    (row.until_ms === null || row.until_ms > tx.nowMs || row.until_ms === UNTOLD_UNTIL_MS);
-
   if (row.is_forgotten === 1 && row.until_ms === UNTOLD_UNTIL_MS) {
-    if (!isUntold) {
-      await tx.append({ kind: WAIT_KINDS.ended, subject });
-      await tx.forget(subject);
-    }
+    await tx.append({ kind: WAIT_KINDS.ended, subject });
+    await tx.forget(subject);
 
     return;
   }
@@ -34,7 +25,7 @@ export async function writeWaitStopped(
   await tx.withdrawQuestions(subject);
 
   if (offering === undefined) {
-    if (!isUntold && row.until_ms !== OVER_UNTIL_MS) {
+    if (row.until_ms !== OVER_UNTIL_MS) {
       await tx.append({ kind: WAIT_KINDS.untilSet, subject, clear: { untilMs: OVER_UNTIL_MS } });
 
       if (row.is_forgotten === 1) {
@@ -47,11 +38,7 @@ export async function writeWaitStopped(
 
   const match = await readWaitMatch(tx, row);
 
-  const end = isUntold
-    ? ({ kind: WAIT_KINDS.untilSet, subject, clear: { untilMs: UNTOLD_UNTIL_MS } } as const)
-    : ({ kind: WAIT_KINDS.ended, subject } as const);
-
-  await tx.append(end);
+  await tx.append({ kind: WAIT_KINDS.ended, subject });
 
   // The projection replays the clear end even when erased. Leaving the event intact would
   // make a forgotten wait present again to anyone reading a reference to it.

@@ -593,9 +593,8 @@ test('it applies an existing agent limit to explicit and inferred scheduled open
 
   ctx.state.defaultAgent = 'archivist';
 
-  const access = ctx.owner.narrowByName(
+  const access = ctx.host.limitedCapability(
     ['conversation.schedule'],
-    [],
     [{ type: 'conversation.fixture', in: [ctx.agent.id] }],
   );
 
@@ -611,13 +610,11 @@ test('it applies an existing agent limit to explicit and inferred scheduled open
 
   const inferred = await access.actByName('conversation.schedule', input);
 
-  const agentAccess = ctx.host.host
-    .capability(ctx.agent, ['conversation.schedule'])
-    .narrowByName(
-      ['conversation.schedule'],
-      [],
-      [{ type: 'conversation.fixture', in: ['archivist'] }],
-    );
+  const agentAccess = ctx.host.limitedCapability(
+    ['conversation.schedule'],
+    [{ type: 'conversation.fixture', in: ['archivist'] }],
+    { actor: ctx.agent },
+  );
 
   const actingAgent = await agentAccess.actByName('conversation.schedule', input);
 

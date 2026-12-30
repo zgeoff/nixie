@@ -53,7 +53,6 @@ export const migrationRunnerCases: readonly StoreCase[] = [
           { owner: 'alpha', name: 'add-label' },
           { owner: 'beta', name: 'create-notes' },
         ],
-        dormant: [],
       });
     },
   },
@@ -82,7 +81,6 @@ export const migrationRunnerCases: readonly StoreCase[] = [
       expect(migrated).toStrictEqual({
         kind: 'migrated',
         applied: [],
-        dormant: [],
       });
     },
   },
@@ -115,7 +113,6 @@ export const migrationRunnerCases: readonly StoreCase[] = [
       expect(result).toStrictEqual({
         kind: 'migrated',
         applied: [{ owner: 'alpha', name: 'add-label' }],
-        dormant: [],
       });
     },
   },
@@ -415,7 +412,7 @@ export const migrationRunnerCases: readonly StoreCase[] = [
   },
 
   {
-    name: 'it reports an owner the build leaves out as dormant and keeps its data',
+    name: 'it keeps the data of an owner that the build leaves out',
     run: async (openStore) => {
       const ctx = await setupTest(openStore);
 
@@ -453,7 +450,7 @@ export const migrationRunnerCases: readonly StoreCase[] = [
       const result = await ctx.migrate([alpha]);
 
       expect({ result, rows: await ctx.readRows('beta_notes') }).toStrictEqual({
-        result: { kind: 'migrated', applied: [], dormant: ['beta'] },
+        result: { kind: 'migrated', applied: [] },
         rows: [{ id: 'note-1' }],
       });
     },

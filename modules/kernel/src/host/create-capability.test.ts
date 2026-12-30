@@ -306,7 +306,7 @@ test('it gives a service the marked secret result on first use, lookup and repla
 
   const capability = ctx.grantToOpenGate();
 
-  expect(capability?.findListing('garden_unlock')?.keepsResult).toBe(true);
+  expect(capability?.isResultKept('garden.unlock')).toBe(true);
 
   const once = 'open garden gate';
 
@@ -334,16 +334,6 @@ test.each([
   const ctx = await setupTest();
 
   expect(ctx.mayReachOutside(row.operation)).toBe(row.mayReach);
-});
-
-test('#narrow refuses a reach wider than the capability it narrows', async () => {
-  const ctx = await setupTest();
-
-  const capability = ctx.capability(['garden.plant']);
-
-  expect(() => capability.narrowByName(['garden.plant', 'shed.hang'], [])).toThrow(
-    /cannot reach shed\.hang/u,
-  );
 });
 
 test('it refuses a run that the cause does not name', async () => {

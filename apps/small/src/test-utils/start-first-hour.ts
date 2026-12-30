@@ -71,7 +71,6 @@ export async function startFirstHour(startMs: number) {
         model: 'orchard',
         contextWindow: 200_000,
         profile: null,
-        isPriced: false,
         reaches: [],
         send: () => Promise.reject(new Error('the scripted model sends nothing')),
       },

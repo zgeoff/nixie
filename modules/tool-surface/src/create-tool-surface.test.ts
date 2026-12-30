@@ -912,29 +912,6 @@ test('it shows the other branch of a mixed union as nixie wrote it', async () =>
   ]);
 });
 
-test.each([
-  [3, 'This run may make 3 calls to garden_dig and has made them all, so this one did not run.'],
-  [1, 'This run may make 1 call to garden_dig and has made it, so this one did not run.'],
-])('it tells the model that its run has used its %i calls to a tool', async (max, text) => {
-  const ctx = await setupTest();
-
-  const holder = ctx.openThread(['garden.dig']);
-
-  const surface = ctx.makeSurface(null)({
-    ...holder,
-    act: (_key, operation) => Promise.resolve({ kind: 'over-limit', operation, max }),
-  });
-
-  const outcome = await surface.use(ctx.buildUse('garden_dig', {}));
-
-  expect(outcome).toStrictEqual({
-    kind: 'over-limit',
-    text,
-    isError: true,
-    sources: [],
-  });
-});
-
 test('it tells the model the rules refused a call, copying no subject', async () => {
   const ctx = await setupTest();
 

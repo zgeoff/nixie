@@ -20,6 +20,11 @@ interface PondScope extends Scope {
 }
 
 async function setupTest() {
+  const fields = z.array(z.object({ label: z.literal('Waits for'), value: z.string() }));
+  const drawn = z.object({ fields });
+  const description = z.object({ value: drawn });
+  const card = z.object({ description });
+  const cards = z.object({ value: z.array(card) });
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const frogs = threads.messages.type({ value: z.object({ count: z.int() }) });
@@ -28,7 +33,6 @@ async function setupTest() {
     frogs: {
       description: 'Frogs come.',
       match: z.object({ pondID: z.string().optional() }),
-      whileRunning: 'count',
       message: frogs,
     },
   } as const;
@@ -66,15 +70,15 @@ async function setupTest() {
     },
   });
 
-  const chores = buildChores({ workOn: () => 'over' });
+  const chores = buildChores();
 
   const service = threads.create({
     actorID: assistant.id,
     userID: user.id,
     homeZone: 'Australia/Sydney',
-    operationsFor: () => [],
+    operationsFor: () => ['threads.wait', 'pond.frogs', 'letters.arrived'],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
   });
 
   const host = await startTestHost({
@@ -85,43 +89,54 @@ async function setupTest() {
     ],
     services: [service],
     actors: [user, assistant],
+    policy: (_wired, action) =>
+      Promise.resolve({
+        kind: action.operation === 'threads.wait' ? 'ask' : 'allow',
+        reason: { text: 'as the test says', credits: [] },
+      }),
   });
 
+  await host.write(chores.feature, (tx) =>
+    chores.work.open(tx.wired, { id: 'chores/a', cause: [] }),
+  );
+
   return {
-    describeWhen: (when: When) =>
-      host.read(chores.feature, (tx) => chores.waits.describe(tx.wired, when)),
+    // Asks for the wait, and reads what the card that asks the user says it waits for.
+    askWait: async (when: When) => {
+      await host.host
+        .capability(assistant, ['threads.wait'], {
+          cause: [{ type: 'threads.thread', id: 'chores/a' }],
+        })
+        .actByName('threads.wait', { when });
+
+      const questions = await host.capability().actByName('kernel.questions', {});
+
+      return cards
+        .parse(questions)
+        .value.flatMap((question) => question.description.value.fields.map((field) => field.value));
+    },
   };
 }
 
 test.each([
   {
-    name: "the feature's own words, from its own table and in the user's zone",
+    name: "in the feature's own words, from its own table and in the user's zone",
     when: { on: 'pond.frogs', match: { pondID: 'pond-1' } },
     words: 'frogs at the East pond (Australia/Sydney)',
   },
   {
-    name: 'null when the feature has no words for the match',
+    name: 'by its name and match when the feature has no words for the match',
     when: { on: 'pond.frogs', match: {} },
-    words: null,
+    words: 'pond.frogs {}',
   },
   {
-    name: 'null when the feature words none of its triggers',
+    name: 'by its name and match when the feature words none of its triggers',
     when: { on: 'letters.arrived', match: { sender: 'robin' } },
-    words: null,
+    words: 'letters.arrived {"sender":"robin"}',
   },
-  {
-    name: 'null when the match no longer fits the trigger',
-    when: { on: 'pond.frogs', match: { pondID: 7 } },
-    words: null,
-  },
-  {
-    name: 'null when nothing offers the trigger',
-    when: { on: 'pond.newts', match: {} },
-    words: null,
-  },
-])('it gives $name', async (row) => {
+])('it asks you about a wait $name', async (row) => {
   const ctx = await setupTest();
-  const words = await ctx.describeWhen(row.when);
+  const asked = await ctx.askWait(row.when);
 
-  expect(words).toBe(row.words);
+  expect(asked).toStrictEqual([row.words]);
 });

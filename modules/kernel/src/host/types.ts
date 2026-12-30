@@ -292,10 +292,6 @@ export interface Listing {
   // How a rule offered on a card pins each argument. One it leaves out is pinned exactly. any: the rule
   // names the operation alone.
   readonly pins: Readonly<Partial<Record<string, Pin>>> | 'any';
-
-  // False when a repeat under the same key can't give the result again, such as a secret one. A
-  // caller that may have to repeat its work refuses such an operation before it acts.
-  readonly keepsResult: boolean;
 }
 
 export type OperationMap = Readonly<Record<string, AnyOperation>>;
@@ -331,8 +327,9 @@ export interface UntypedCapability {
   // One operation the caller may ask for, by its name or its tool name, shown or hidden, or null.
   readonly findListing: (name: string) => Listing | null;
 
-  // The listing's keepsResult for one operation, read without building any listing. An operation
-  // outside the capability counts as kept, so acting on it answers that it is unreachable.
+  // False when a repeat under the same key can't give the result again, such as a secret one, so a
+  // caller that may repeat its work refuses it first. An operation outside the capability counts as
+  // kept, so acting on it answers that it is unreachable.
   readonly isResultKept: (name: string) => boolean;
 
   // Whether an action of the operation may do something outside the store: it sends, prepares or starts
@@ -345,11 +342,6 @@ export interface UntypedCapability {
 
   // Aborts once a subject of the capability's cause is stopped, so work done in its name can end.
   readonly stopped: AbortSignal;
-  readonly narrowByName: (
-    reach: readonly string[],
-    cause: readonly SubjectRef[],
-    onlyUses?: readonly UseLimit[],
-  ) => UntypedCapability;
   readonly follow: (afterSeq: number, signal: AbortSignal) => AsyncIterable<EventEnvelope>;
 }
 
@@ -360,11 +352,6 @@ export interface Capability<Ops extends OperationMap> extends UntypedCapability 
     input: InputOf<Ops[Name]>,
     options?: ActOptions,
   ) => Promise<ResultOf<Ops[Name]>>;
-  readonly narrow: <Name extends keyof Ops & string>(
-    reach: readonly Name[],
-    cause: readonly SubjectRef[],
-    onlyUses?: readonly UseLimit[],
-  ) => Capability<Pick<Ops, Name>>;
 }
 
 // ---------------------------------------------------------------------------------------------

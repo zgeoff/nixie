@@ -114,7 +114,6 @@
 @heynixie/kernel Capability.act.presence
 @heynixie/kernel Capability.act.signal
 @heynixie/kernel Capability.act.waitForOutcomeMs
-@heynixie/kernel Capability.narrow
 @heynixie/kernel Capability.reach
 @heynixie/kernel CheckedAttempt
 @heynixie/kernel CheckedAttempt.actionID
@@ -144,8 +143,6 @@
 @heynixie/kernel CreatedInstallation.id
 @heynixie/kernel CreatedInstallation.kind
 @heynixie/kernel CreatedInstallation.reason
-@heynixie/kernel Declined
-@heynixie/kernel Declined.value
 @heynixie/kernel Description
 @heynixie/kernel Description.approveLabel
 @heynixie/kernel Description.basis
@@ -225,6 +222,7 @@
 @heynixie/kernel FeatureKit.policyPort.readShortID
 @heynixie/kernel FeatureKit.port
 @heynixie/kernel FeatureKit.port.recordsUse
+@heynixie/kernel FeatureKit.port.value
 @heynixie/kernel FeatureKit.projection
 @heynixie/kernel FeatureKit.readPort
 @heynixie/kernel FeatureKit.uses
@@ -378,7 +376,6 @@
 @heynixie/kernel KernelPorts.readWaitingQuestions.operation
 @heynixie/kernel KernelPorts.readWaitingQuestions.questionID
 @heynixie/kernel KernelPorts.readWaitingQuestions.raisedAtMs
-@heynixie/kernel KernelPorts.readWaitingQuestions.seenAtMs
 @heynixie/kernel KernelPorts.readWaitingQuestions.sentence
 @heynixie/kernel KernelPorts.readWaitingQuestions.shortID
 @heynixie/kernel KernelPorts.readWaitingQuestions.stop
@@ -417,7 +414,6 @@
 @heynixie/kernel Listing.group.name
 @heynixie/kernel Listing.input
 @heynixie/kernel Listing.isFromOutside
-@heynixie/kernel Listing.keepsResult
 @heynixie/kernel Listing.operation
 @heynixie/kernel Listing.output
 @heynixie/kernel Listing.pins
@@ -863,7 +859,6 @@
 @heynixie/kernel ReadTx.readHolds
 @heynixie/kernel ReadTx.readIsErased
 @heynixie/kernel ReadTx.readIsWhole
-@heynixie/kernel ReadTx.readLastCredited
 @heynixie/kernel ReadTx.readOpenActionCounts
 @heynixie/kernel ReadTx.readOpenQuestions
 @heynixie/kernel ReadTx.readOpenQuestions.actionID
@@ -894,7 +889,6 @@
 @heynixie/kernel ReadTx.readOpenQuestions.reason.reason
 @heynixie/kernel ReadTx.readOpenQuestions.reason.sendID
 @heynixie/kernel ReadTx.readOpenQuestions.reason.why
-@heynixie/kernel ReadTx.readOpenQuestions.seenAtMs
 @heynixie/kernel ReadTx.readOpenQuestions.shortID
 @heynixie/kernel ReadTx.readOpenQuestions.state
 @heynixie/kernel ReadTx.readOpenQuestions.state.answeredFrom
@@ -1025,7 +1019,6 @@
 @heynixie/kernel UntypedCapability.isResultKept
 @heynixie/kernel UntypedCapability.listOffered
 @heynixie/kernel UntypedCapability.mayReachOutside
-@heynixie/kernel UntypedCapability.narrowByName
 @heynixie/kernel UntypedCapability.onlyUses
 @heynixie/kernel UntypedCapability.origin
 @heynixie/kernel UntypedCapability.reach
@@ -1118,11 +1111,8 @@
 @heynixie/kernel WriteTx.release.id
 @heynixie/kernel WriteTx.release.type
 @heynixie/kernel WriteTx.stopCause
-@heynixie/kernel WriteTx.stopCause.abandonedSends
 @heynixie/kernel WriteTx.stopCause.id
-@heynixie/kernel WriteTx.stopCause.revokedCapabilities
 @heynixie/kernel WriteTx.stopCause.type
-@heynixie/kernel WriteTx.stopCause.withdrawnQuestions
 @heynixie/kernel WriteTx.wired
 @heynixie/kernel WriteTx.withdrawQuestions
 @heynixie/kernel WriteTx.withdrawQuestions.id
@@ -1150,6 +1140,7 @@
 @heynixie/kernel createInstallation.roles
 @heynixie/kernel createKernelPorts
 @heynixie/kernel declined
+@heynixie/kernel declined.value
 @heynixie/kernel defineCapabilities
 @heynixie/kernel defineCapabilities.bringers
 @heynixie/kernel defineCapabilities.callers
@@ -1259,6 +1250,9 @@
 @heynixie/kernel/test-utils TestHost.clock.setBack
 @heynixie/kernel/test-utils TestHost.crash
 @heynixie/kernel/test-utils TestHost.host
+@heynixie/kernel/test-utils TestHost.limitedCapability
+@heynixie/kernel/test-utils TestHost.limitedCapability.actor
+@heynixie/kernel/test-utils TestHost.limitedCapability.cause
 @heynixie/kernel/test-utils TestHost.listLeftOut
 @heynixie/kernel/test-utils TestHost.listLeftOut.name
 @heynixie/kernel/test-utils TestHost.listLeftOut.reason

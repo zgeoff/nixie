@@ -37,7 +37,7 @@ into another browser still lacks the session tied to the request.
 
 Several [tool servers](../../guides/tool-servers.md) can share a return address. The server looks up
 the original request by state and checks the issuer against that provider before exchanging the
-code. A missing issuer works only for a provider configured to omit it.
+code. nixie refuses a return that names no issuer.
 
 A sign-in code is good for one exchange. The server records that the exchange is starting before it
 sends the code. If it knows the code never left, it can try again. If it loses the reply, it has to

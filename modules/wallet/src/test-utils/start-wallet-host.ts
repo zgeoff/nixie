@@ -203,7 +203,7 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
       userID: OWNER.id,
       operationsFor: () => [],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: THREAD.id },
+      wakeLimit: { times: 4 },
     });
 
     const bench = buildBench({ runStep: () => Promise.resolve() });

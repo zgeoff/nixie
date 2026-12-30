@@ -16,7 +16,6 @@ import type {
   ModelChoice,
   PictureLimit,
   RequestEnded,
-  RequestVerdict,
   ThreadFiles,
   ThreadMessage,
   ToolList,
@@ -120,7 +119,7 @@ export interface LoopRuntime {
   readonly actForContext: (signal: AbortSignal) => ContextQuery['act'];
   readonly onUpdate: WriteUpdate;
 
-  // Hears each request's end in the transaction that records it, whatever the thread itself does.
+  // Hears each request's end in the transaction that records it.
   // It never throws.
   readonly hearPriced: (wired: WiredTx, end: RequestEnded) => Promise<void>;
 
@@ -218,10 +217,6 @@ export interface ThreadStep {
   // What the thread's news is told from.
   readonly start: ProcessStart;
 
-  // The thread is there for good, so its model hears of restarts, of turns that were retried and of
-  // the time between its turns. A thread that works for a run hears only what held it.
-  readonly isLasting: boolean;
-
   readonly openedAtMs: number;
 
   // What a pause of all of nixie leaves the thread to do: true for all its work, and null for nothing.
@@ -230,8 +225,7 @@ export interface ThreadStep {
   // By thread, kept for as long as the process runs.
   readonly knownTurns: Map<string, KnownTurn>;
 
-  // The records of each lasting thread as its last step read them, so the next one reads what came
-  // since. A thread that works for a run is short, and keeps none.
+  // The records of each thread as its last step read them, so the next one reads what came since.
   readonly knownRecords: Map<string, readonly LoopRecord[]>;
 }
 
@@ -282,10 +276,6 @@ export interface LoopThread {
   // Wakes the thread once it has sat idle. The turn that a wake opens may end with nothing said.
   readonly idleWake?: IdleWake;
 
-  // The run that the thread's turns work for, as a token. A turn opened under one ends as interrupted
-  // once the thread works for another, so it never acts for the next one.
-  readonly scopeID?: string;
-
   readonly readAudience?: (wired: WiredRead) => Promise<TurnAudience | null>;
 
   readonly reserveReply: (wired: WiredTx) => Promise<ReservedReply>;
@@ -295,9 +285,6 @@ export interface LoopThread {
 
   // Runs in the transaction that records the turn's end, after any final reply.
   readonly turnEnded?: (wired: WiredTx, end: TurnEnded) => Promise<void>;
-
-  // Runs in the transaction that records each request's end, before the loop sends another.
-  readonly requestEnded?: (wired: WiredTx, end: RequestEnded) => Promise<RequestVerdict>;
 }
 
 interface LoopReply {
@@ -308,9 +295,6 @@ interface LoopReply {
   // Stable per reply.
   readonly key: string;
   readonly text: string;
-
-  // true for the text that ends the turn, false for progress text beside a tool use.
-  readonly isFinal: boolean;
 }
 
 // The runtime as one step sees it: the thread's model, when it has one, and its context window in

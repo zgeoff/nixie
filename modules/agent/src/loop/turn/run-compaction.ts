@@ -15,7 +15,6 @@ import { runRenewal } from './run-renewal.ts';
 import { runTooLargeEnd } from './run-too-large-end.ts';
 import type { Moved, StepRun } from './types.ts';
 import { writeModelMessage } from './write-model-message.ts';
-import { writeRequestVerdict } from './write-request-verdict.ts';
 
 export interface AskedSummary {
   readonly turnID: string;
@@ -129,7 +128,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
         live: run.runtime.liveToolResults,
       });
 
-      await writeRequestVerdict(tx, run, ended);
+      await run.runtime.hearPriced(tx.wired, ended);
     });
 
     return 'continue';
@@ -147,7 +146,8 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
     }
 
     await appendLoopEvent(tx, run.thread.threadID, kind, parts);
-    await writeRequestVerdict(tx, run, ended);
+
+    await run.runtime.hearPriced(tx.wired, ended);
   });
 
   if (isSummary) {

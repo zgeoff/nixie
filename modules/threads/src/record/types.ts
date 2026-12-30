@@ -96,7 +96,6 @@ export interface OrdinaryRecordLookup {
     readonly subjectType: RecordSubjectType;
     readonly filterDescription: string;
   };
-  readonly reminderType?: RecordSubjectType;
   readonly search: SearchQueries;
   readonly readThread: WiredReadPort<[inboxID: string], string | null>;
   readonly readPlaces: WiredReadPort<

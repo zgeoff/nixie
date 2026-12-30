@@ -242,20 +242,24 @@ test('it stops with the work that asks', async () => {
 });
 
 test('it fails 60 seconds after its place comes, however long it waited for one', async () => {
-  const ctx = await setupTest({ asksAtOnce: 1 });
+  const ctx = await setupTest();
 
-  const first = ctx.scriptHeld({ text: 'Beans.' });
+  // As many as run at once.
+  const first = Array.from({ length: 4 }, () => ctx.scriptHeld({ text: 'Beans.' }));
   const second = ctx.scriptHeld({ text: 'Peas.' });
-  const asking = ctx.ask({ prompt: 'first' });
+  const asking = first.map(() => ctx.ask({ prompt: 'first' }));
 
-  await first.entered;
+  await Promise.all(first.map((reply) => reply.entered));
 
   const waiting = ctx.ask({ prompt: 'second' });
 
   ctx.clock.advance(50_000);
-  first.release();
 
-  const answered = await asking;
+  for (const reply of first) {
+    reply.release();
+  }
+
+  const answered = await Promise.all(asking);
 
   await second.entered;
 
@@ -273,8 +277,8 @@ test('it fails 60 seconds after its place comes, however long it waited for one'
   ctx.clock.advance(6000);
 
   expect({ answered, requestsBeforeLimit, late: await waiting }).toStrictEqual({
-    answered: { kind: 'answered', text: 'Beans.' },
-    requestsBeforeLimit: 1,
+    answered: first.map(() => ({ kind: 'answered', text: 'Beans.' })),
+    requestsBeforeLimit: 4,
     late: { kind: 'none', reason: 'failed' },
   });
 });
@@ -301,7 +305,6 @@ test('it tells whoever prices requests of each ask that left once, with why it f
       purpose: 'ask',
       threadID: null,
       turnID: null,
-      run: null,
       requestID: expect.toBeString(),
       startedAtMs: expect.toBeNumber(),
       startedSeq: expect.toBeNumber(),
@@ -316,7 +319,6 @@ test('it tells whoever prices requests of each ask that left once, with why it f
       purpose: 'ask',
       threadID: null,
       turnID: null,
-      run: null,
       requestID: expect.toBeString(),
       startedAtMs: expect.toBeNumber(),
       startedSeq: expect.toBeNumber(),

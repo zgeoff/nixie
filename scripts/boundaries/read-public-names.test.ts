@@ -56,6 +56,17 @@ test('it reads an empty list when the file does not exist', async () => {
   expect(names).toStrictEqual({ listed: [], expected: ['@heynixie/kernel rake'] });
 });
 
+test('it lists the names that an export * passes on', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write('modules/kernel/src/index.ts', "export type * from './types.ts';");
+  await ctx.write('modules/kernel/src/types.ts', 'export interface Bed { readonly rows: number }');
+
+  const names = await ctx.readPublicNames();
+
+  expect(names.expected).toStrictEqual(['@heynixie/kernel Bed', '@heynixie/kernel Bed.rows']);
+});
+
 test('it says which entry a name comes from', async () => {
   const ctx = await setupTest();
 

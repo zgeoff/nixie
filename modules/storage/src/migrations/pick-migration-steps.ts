@@ -52,11 +52,7 @@ export function pickMigrationSteps(
     steps.push(...pending.steps);
   }
 
-  const dormant = [...new Set(ledger.map((row) => row.owner))]
-    .filter((owner) => !owners.has(owner))
-    .toSorted();
-
-  return { kind: 'plan', steps, dormant };
+  return { kind: 'plan', steps };
 }
 
 const OWNER_PATTERN = /^[a-z][a-z0-9]*$/u;

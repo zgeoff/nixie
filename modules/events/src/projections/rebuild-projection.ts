@@ -13,29 +13,23 @@ import { readRowPage } from './read-row-page.ts';
 import { ReplayError } from './replay-error.ts';
 import type { ReplayLog } from './types.ts';
 
-export interface Rebuilt {
-  readonly throughSeq: number;
-
-  // Why the first event was skipped, or null when none was.
-  readonly skipped: string | null;
-}
-
-// Replays the projection's kinds in seq order: apply for a present event, forget for an erased one,
-// so the rows match what the live path left. whole throws at the first event it can't replay.
-// skipping leaves each such event out, and keeps the projection marked for the next start.
+// Replays the projection's kinds in seq order, so the rows match what the live path left. whole throws
+// at the first event it can't replay. skipping leaves each such event out, keeps the projection marked
+// for the next start, and returns why it skipped the first one.
 export async function rebuildProjection(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
   mode: ReplayLog | 'skipping',
-): Promise<Rebuilt> {
+): Promise<string | null> {
   stopTransactionMemory(tx);
 
-  const rebuilt = await match(mode)
-    .with({ kind: 'whole' }, async (log) => ({
-      throughSeq: await replayWhole(tx, keyRing, projection, log),
-      skipped: null,
-    }))
+  const skipped = await match(mode)
+    .with({ kind: 'whole' }, async (log) => {
+      await replayWhole(tx, keyRing, projection, log);
+
+      return null;
+    })
     .with('skipping', () => replaySkipping(tx, keyRing, projection))
     .exhaustive();
 
@@ -46,7 +40,7 @@ export async function rebuildProjection(
       name: projection.name,
       version: String(projection.version),
       kinds: JSON.stringify(projection.kinds),
-      stale: rebuilt.skipped === null ? 0 : 1,
+      stale: skipped === null ? 0 : 1,
     })
     .onConflict((conflict) =>
       conflict.columns(['owner', 'name']).doUpdateSet((eb) => ({
@@ -57,7 +51,7 @@ export async function rebuildProjection(
     )
     .execute();
 
-  return rebuilt;
+  return skipped;
 }
 
 async function replayWhole(
@@ -65,11 +59,11 @@ async function replayWhole(
   keyRing: KeyRing,
   projection: BoundProjection,
   log: ReplayLog,
-): Promise<number> {
+): Promise<void> {
   await projection.reset(tx);
 
   if (projection.kinds.length === 0) {
-    return 0;
+    return;
   }
 
   // Probe after reset inside the projection's savepoint, so a read failure still names the projection.
@@ -81,7 +75,7 @@ async function replayWhole(
       .executeTakeFirst()) === undefined;
 
   if (log.isEmpty) {
-    return 0;
+    return;
   }
 
   let throughSeq = 0;
@@ -106,8 +100,6 @@ async function replayWhole(
 
     page = await readReplayPage(tx, projection.kinds, throughSeq);
   }
-
-  return throughSeq;
 }
 
 interface ReplayedEvent {
@@ -140,7 +132,7 @@ async function replaySkipping(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
-): Promise<Rebuilt> {
+): Promise<string | null> {
   let skipped: string | null = null;
   let throughSeq = 0;
 
@@ -160,7 +152,7 @@ async function replaySkipping(
 
   // Rows that can't be cleared would clash with the replay, so they stay until a start clears them.
   if (skipped !== null) {
-    return { throughSeq, skipped };
+    return skipped;
   }
 
   let page = await readRowPage(tx, projection.kinds, throughSeq);
@@ -188,7 +180,7 @@ async function replaySkipping(
     page = await readRowPage(tx, projection.kinds, throughSeq);
   }
 
-  return { throughSeq, skipped };
+  return skipped;
 }
 
 function readCause(error: unknown): unknown {

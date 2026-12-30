@@ -102,7 +102,7 @@ export function buildSmall(
     userID: actors.owner.id,
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
     isKindNamed: (kind): boolean => capabilities.callers.some((caller) => caller === kind),
-    wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_THREAD_ID },
+    wakeLimit: { times: WAKE_LIMIT },
     homeZone: options.homeZone,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
       running.wordMessage(wired, recent, threadID),

@@ -447,7 +447,6 @@ export interface FramePolicy {
   // These two also take 'data:', for a picture or a font that a style holds in itself.
   readonly images?: readonly string[];
   readonly fonts?: readonly string[];
-  readonly connects?: readonly string[];
 }
 
 // The socket of one connection, which the listener holds.

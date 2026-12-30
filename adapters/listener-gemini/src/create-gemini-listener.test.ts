@@ -431,7 +431,7 @@ test('it deletes the upload when the time runs out while Gemini still reads it',
   expect(ctx.gemini.listFiles()).toStrictEqual([]);
 });
 
-test('it gives an answer that stopped at the token limit as it is', async () => {
+test('it ends an answer with a note when the token limit cut it off', async () => {
   const ctx = setupTest();
 
   ctx.gemini.replyTo('POST /v1beta/interactions', () =>
@@ -443,7 +443,9 @@ test('it gives an answer that stopped at the token limit as it is', async () => 
 
   const answer = await ctx.ask();
 
-  expect(answer).toBe('Water the beans, but');
+  expect(answer).toBe(
+    'Water the beans, but\n\n[The answer was cut off here, at its length limit. Ask about a shorter part of the recording for the rest.]',
+  );
 });
 
 test('it keeps the charge when the key is removed while the answer arrives', async () => {

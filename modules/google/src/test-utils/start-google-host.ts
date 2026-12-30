@@ -21,7 +21,6 @@ import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
-import type { OverLimit } from '@heynixie/threads';
 import { buildBench, buildChores } from '@heynixie/threads/test-utils';
 import { timers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
@@ -46,7 +45,7 @@ interface AskedInRun {
   readonly key: string;
   readonly operation: string;
   readonly input: object;
-  readonly answer: PromiseWithResolvers<ActionResult | OverLimit>;
+  readonly answer: PromiseWithResolvers<ActionResult>;
 }
 
 interface ConnectOptions {
@@ -140,12 +139,26 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       uploads: [{ types: ['text/csv'], maxBytes: 30 * 1024 * 1024 }],
     });
 
+    const threading = threads.create({
+      actorID: ASSISTANT.id,
+      userID: YOU.id,
+      operationsFor: () => [
+        'google.list-accounts',
+        'google.read-status',
+        'google.mail-arrived',
+        'google.calendar-create-event',
+      ],
+      isKindNamed: () => true,
+      wakeLimit: { times: 9 },
+    });
+
     const parts = {
       service,
       filing,
+      threading,
       feature: createGoogle(options),
       bench: buildBench({ runStep }),
-      chores: buildChores({ workOn: () => 'over' }),
+      chores: buildChores(),
     };
 
     return {
@@ -157,19 +170,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
         buildSubjectsService('desk', ['session']),
         filing,
         sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),
-        threads.create({
-          actorID: ASSISTANT.id,
-          userID: YOU.id,
-          operationsFor: () => [
-            'google.list-accounts',
-            'google.read-status',
-            'google.mail-arrived',
-            'google.calendar-create-event',
-            'chores.create',
-          ],
-          isKindNamed: () => true,
-          wakeLimit: { times: 9, tells: 'home' },
-        }),
+        parts.threading,
       ] as const,
     };
   };
@@ -219,6 +220,9 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   google.gmail.settings.nowMs = () => testHost.clock.now();
 
   const now = { host: testHost, parts: first };
+
+  // How many threads of their own wait for mail.
+  let waiting = 0;
 
   // Returns once every worker sleeps and no request is out. A worker goes on in the turns after an
   // answer, so it has to be quiet once more after the last one.
@@ -349,15 +353,29 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       onlyUses: readonly UseLimit[],
       input: object = {},
     ) => {
-      const answer = Promise.withResolvers<ActionResult | OverLimit>();
+      const answer = Promise.withResolvers<ActionResult>();
       const bench = now.parts.bench;
 
       runActs.set(runID, { key: operation, operation, input, answer });
 
       await now.host.write(bench.feature, async (tx) => {
         await bench.work.open(tx.wired, { id: runID, cause: [] });
-        await bench.work.begin(tx.wired, runID, { run: { type: RUN_TYPE, id: runID }, onlyUses });
+      });
 
+      // Holds the thread to those things as the run of an older store did.
+      await now.host.write(now.parts.threading.owner, (tx) =>
+        tx.append({
+          kind: 'threads.run-began',
+          subject: { type: 'threads.thread', id: runID },
+          clear: {
+            run: { type: RUN_TYPE, id: runID },
+            operations: null,
+            onlyUses: onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
+          },
+        }),
+      );
+
+      await now.host.write(bench.feature, async (tx) => {
         await bench.messages.deliver(tx.wired, runID, 'text', {
           key: runID,
           value: { text: 'Go on.' },
@@ -399,20 +417,31 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     readUsable: () => now.host.host.readPorts((wired) => now.parts.feature.readAccounts(wired)),
     readOwnPlaces: () => now.host.host.readPorts((wired) => now.parts.feature.readOwnPlaces(wired)),
 
-    // Sets a chore to wait for mail, and answers how that ended.
-    waitForMail: (match: z.input<typeof mailMatch>) =>
-      act('chores.create', {
-        brief: 'Read the mail.',
-        when: { on: 'google.mail-arrived', match },
-      }),
+    // Has a thread of its own wait for mail, and answers how that ended.
+    waitForMail: async (match: z.input<typeof mailMatch>, windowMinutes = 1) => {
+      const chores = now.parts.chores;
+      const threadID = `chores/${String((waiting += 1))}`;
 
-    // What each chore heard after its brief.
+      await now.host.write(chores.feature, (tx) =>
+        chores.work.open(tx.wired, { id: threadID, cause: [] }),
+      );
+
+      const set = await now.host.host
+        .capability(ASSISTANT, ['threads.wait'], {
+          cause: [{ type: 'threads.thread', id: threadID }],
+        })
+        .actByName('threads.wait', { when: { on: 'google.mail-arrived', match }, windowMinutes });
+
+      return set;
+    },
+
+    // What the threads of the chores heard.
     readHeard: async () => {
       const chores = now.parts.chores;
 
       const heard = await now.host.read(chores.feature, (tx) => chores.readHeard(tx));
 
-      return heard.flatMap((words) => words.slice(1));
+      return heard.flat();
     },
 
     // The subject of each mail that woke the thread home or a chore, oldest first.

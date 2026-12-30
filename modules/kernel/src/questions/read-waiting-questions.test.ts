@@ -64,7 +64,7 @@ async function setupTest(ids: IDSource = createTestIDs()) {
   };
 }
 
-test('it gives a held action with the detail of its ruling, and when it was seen and put off until', async () => {
+test('it gives a held action with the detail of its ruling, and when it was put off until', async () => {
   const ctx = await setupTest();
 
   ctx.rule.asks = true;
@@ -74,8 +74,6 @@ test('it gives a held action with the detail of its ruling, and when it was seen
   invariant(asked.kind === 'asked', asked.kind);
 
   const before = await ctx.readWaiting();
-
-  await ctx.you.act('kernel.mark-seen', { questionID: asked.questionID });
 
   await ctx.you.act('kernel.answer', {
     questionID: asked.questionID,
@@ -97,14 +95,13 @@ test('it gives a held action with the detail of its ruling, and when it was seen
     sentence: 'Mail fern@example.test',
     detail: { answerTakes: 'recent' },
     raisedAtMs: 0,
-    seenAtMs: null,
     laterUntilMs: null,
     expiresAtMs: 60_000,
   };
 
   expect({ before, after }).toStrictEqual({
     before: [question],
-    after: [{ ...question, seenAtMs: 0, laterUntilMs: 30_000, expiresAtMs: expect.any(Number) }],
+    after: [{ ...question, laterUntilMs: 30_000, expiresAtMs: expect.any(Number) }],
   });
 });
 
@@ -138,7 +135,6 @@ test.each([
       sentence,
       detail: null,
       raisedAtMs: expect.any(Number),
-      seenAtMs: null,
       laterUntilMs: null,
       expiresAtMs: null,
     });

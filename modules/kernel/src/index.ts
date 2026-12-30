@@ -20,7 +20,7 @@ export { PlaceRefusedError } from './network/place-refused-error.ts';
 export { sealedSecretMark } from './network/sealed-secret-mark.ts';
 export { parseContact } from './places/parse-contact.ts';
 export { parseImpactPlaces } from './places/parse-impact-places.ts';
-export { declined, type Declined } from './feature-kit/declined.ts';
+export { declined } from './feature-kit/declined.ts';
 export { defineFeature } from './feature-kit/define-feature.ts';
 export { serviceUseMark } from './feature-kit/service-use-mark.ts';
 export { done } from './authoring/done.ts';

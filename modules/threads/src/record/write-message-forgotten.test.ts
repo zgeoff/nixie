@@ -59,7 +59,7 @@ async function setupTest() {
       userID: user.id,
       operationsFor: () => ['jobs.note', 'threads.read'],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: 4 },
       isRecordSearchable: true,
       scrubText: (text) => text,
     });

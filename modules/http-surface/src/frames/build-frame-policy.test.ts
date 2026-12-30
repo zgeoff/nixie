@@ -23,7 +23,6 @@ test('it names each origin beside what loads from it', () => {
     styles: ['https://seeds.example:8443'],
     images: ['https://seeds.example', 'http://127.0.0.1:7300'],
     fonts: ['http://[::1]:7300'],
-    connects: ['wss://beds.example'],
   });
 
   expect(policy).toStrictEqual({
@@ -34,7 +33,6 @@ test('it names each origin beside what loads from it', () => {
       "style-src 'unsafe-inline' https://seeds.example:8443",
       'img-src https://seeds.example http://127.0.0.1:7300',
       'font-src http://[::1]:7300',
-      'connect-src wss://beds.example',
       "base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts",
     ].join('; '),
   });
@@ -62,7 +60,6 @@ test('it lets pictures and fonts come from the page itself', () => {
 test.each([
   ['scripts', 'script-src'],
   ['styles', 'style-src'],
-  ['connects', 'connect-src'],
 ])('it refuses data: in %s', (name, directive) => {
   expect(buildFramePolicy({ [name]: ['data:'] })).toStrictEqual({ kind: 'refused', directive });
 });

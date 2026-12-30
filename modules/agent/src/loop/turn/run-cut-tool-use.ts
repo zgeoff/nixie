@@ -30,7 +30,7 @@ export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Move
 
   const use = buildToolUse(run, ref, read);
 
-  if (cut.stop === undefined) {
+  if (cut.isStopped !== true) {
     return runKeyedToolUse(run, { turnID, ref, use });
   }
 
@@ -38,12 +38,12 @@ export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Move
     isInterrupted: await readIsInterrupted(tx, run.thread.threadID, turnID),
   }));
 
-  // A turn also stops at its limit or at another run, and only the user's interrupt aborts its uses.
+  // A turn also stops at another run, and only the user's interrupt aborts its uses.
   const signal = before.isInterrupted ? AbortSignal.abort() : use.signal;
 
   const found = await run.thread.step.readKeyed({ ...use, signal });
 
   return found === null
-    ? runSkippedToolUse(run, turnID, ref, cut.stop)
+    ? runSkippedToolUse(run, turnID, ref)
     : writeKeyedEnd(run, { turnID, ref, used: found });
 }

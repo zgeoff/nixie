@@ -61,6 +61,7 @@ async function setupTest() {
     used,
     asked,
     capability,
+    limitedCapability: testHost.limitedCapability,
     readDescriptionVersion: async () => {
       const read = await capability.act('kernel.questions', { state: 'open' });
 
@@ -117,11 +118,7 @@ test.each([
 test('it denies an action that uses a thing the work was not given, and asks no rule', async () => {
   const ctx = await setupTest();
 
-  const given = ctx.capability.narrowByName(
-    ['shed.take'],
-    [],
-    [{ type: 'shed.tool', in: ['rake'] }],
-  );
+  const given = ctx.limitedCapability(['shed.take'], [{ type: 'shed.tool', in: ['rake'] }]);
 
   const taken = await given.actByName('shed.take', { tool: 'spade' });
 
@@ -139,49 +136,40 @@ test('it denies an action that uses a thing the work was not given, and asks no 
 test('it gives the policy the things an allowed action uses', async () => {
   const ctx = await setupTest();
 
-  const given = ctx.capability.narrowByName(
-    ['shed.take'],
-    [],
-    [{ type: 'shed.tool', in: ['rake'] }],
-  );
+  const given = ctx.limitedCapability(['shed.take'], [{ type: 'shed.tool', in: ['rake'] }]);
 
   await given.actByName('shed.take', { tool: 'rake' });
 
   expect(ctx.asked.at(-1)?.impact.uses).toStrictEqual([{ type: 'shed.tool', id: 'rake' }]);
 });
 
-test('it never widens what an outer limit allows', async () => {
+test('it denies a thing that only one of two limits lists, and asks no rule', async () => {
   const ctx = await setupTest();
 
-  const outer = ctx.capability.narrowByName(
+  const given = ctx.limitedCapability(
     ['shed.take'],
-    [],
-    [{ type: 'shed.tool', in: ['rake'] }],
+    [
+      { type: 'shed.tool', in: ['rake'] },
+      { type: 'shed.tool', in: ['rake', 'spade'] },
+    ],
   );
 
-  const inner = outer.narrowByName(
-    ['shed.take'],
-    [],
-    [{ type: 'shed.tool', in: ['rake', 'spade'] }],
-  );
+  const taken = await given.actByName('shed.take', { tool: 'spade' });
 
-  const taken = await inner.actByName('shed.take', { tool: 'spade' });
-
-  expect(taken).toStrictEqual({
-    kind: 'denied',
-    actionID: expect.any(String),
-    reason: { text: 'this work was not given that shed.tool', credits: [] },
+  expect({ taken, asked: ctx.asked.length }).toStrictEqual({
+    taken: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: { text: 'this work was not given that shed.tool', credits: [] },
+    },
+    asked: 0,
   });
 });
 
 test('it runs an approved action that the limit allows', async () => {
   const ctx = await setupTest();
 
-  const given = ctx.capability.narrowByName(
-    ['shed.take'],
-    [],
-    [{ type: 'shed.tool', in: ['spade'] }],
-  );
+  const given = ctx.limitedCapability(['shed.take'], [{ type: 'shed.tool', in: ['spade'] }]);
 
   const asked = await given.actByName('shed.take', { tool: 'spade' });
 
@@ -199,11 +187,7 @@ test('it runs an approved action that the limit allows', async () => {
 test('it holds an approval that edits the action to the same limits', async () => {
   const ctx = await setupTest();
 
-  const given = ctx.capability.narrowByName(
-    ['shed.take'],
-    [],
-    [{ type: 'shed.tool', in: ['spade'] }],
-  );
+  const given = ctx.limitedCapability(['shed.take'], [{ type: 'shed.tool', in: ['spade'] }]);
 
   const asked = await given.actByName('shed.take', { tool: 'spade' });
 

@@ -5,9 +5,6 @@ export interface TerminalAccount {
   readonly wrap: (argv: readonly string[]) => string[];
 }
 
-// The test build's account: the guest's own user, with no limit of its own.
-export const OWN_ACCOUNT: TerminalAccount = { wrap: (argv) => [...argv] };
-
 export interface SeparateAccountOptions {
   readonly uid: number;
   readonly gid: number;

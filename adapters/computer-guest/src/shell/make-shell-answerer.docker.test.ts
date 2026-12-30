@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemClock } from '@zgeoff/std';
 import { $ } from 'bun';
+import { OWN_ACCOUNT } from '../test-utils/own-account.ts';
 import { makeShellAnswerer } from './make-shell-answerer.ts';
 import { startProxySocket } from './start-proxy-socket.ts';
-import { OWN_ACCOUNT } from './terminal-account.ts';
 
 async function setupTest() {
   const made = await mkdtemp(join(tmpdir(), 'shell-'));

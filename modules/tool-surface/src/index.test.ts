@@ -91,7 +91,7 @@ async function setupTest() {
     userID: 'owner',
     operationsFor: () => Object.keys(garden.operations),
     isKindNamed: () => true,
-    wakeLimit: { times: 20, tells: 'bed' },
+    wakeLimit: { times: 20 },
   });
 
   const choice = { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' };
@@ -144,10 +144,6 @@ async function setupTest() {
 
   await write(async (wired) => {
     await work.open(wired, { id: 'bed', cause: [] });
-
-    await work.begin(wired, 'bed', {
-      run: { type: 'garden.season', id: 'spring' },
-    });
   });
 
   // Each block closes on a fresh ID of the test host's.

@@ -18,7 +18,6 @@ async function setupTest() {
       effort: 'low',
       cacheLifetime: 'short',
     },
-    isPriced: true,
     model: 'pear-1',
     contextWindow: 100_000,
     reaches: [{ origin: 'https://orchard.test' }],
@@ -90,17 +89,16 @@ test('it asks the model for small requests, and none while that is off, waits, o
   expect(asked).toStrictEqual([ctx.ready, null, null, null]);
 });
 
-test('it runs a thread on a model that has no price', async () => {
+test('it runs a thread on the chosen model once that is ready', async () => {
   const ctx = await setupTest();
 
-  const chosen = { ...ctx.ready, isPriced: false };
-  const models = ctx.build(chosen);
+  const models = ctx.build(ctx.ready);
 
   const read = await ctx.read((wired) =>
     models.readModel(wired, { feature: 'conversation', threadID: 'thread-1' }),
   );
 
-  expect(read).toStrictEqual(chosen);
+  expect(read).toStrictEqual(ctx.ready);
 });
 
 test('it has a thread wait for the sandbox host, or for what its model waits for', async () => {

@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { ruleInputSchema } from './rule-body-schema.ts';
 
-// Keep these event names for replay of grants approved before the threads upgrade.
-export const TASK_RULE_WRITTEN_KIND = 'rules.task-rule-written';
-export const GRANT_OFFERED_KIND = 'rules.grant-offered';
-export const GRANT_OFFER_CLOSED_KIND = 'rules.grant-offer-closed';
 export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, such as rul_3k9a.");
 const ruleStateSchema = z.enum(['active', 'retired']);
 
@@ -170,7 +166,7 @@ const testedImpactSchema = z.object({
 });
 
 // What led to an action, from where it began.
-export const causeSchema = z.array(subjectSchema);
+const causeSchema = z.array(subjectSchema);
 
 const testedActionSchema = z.object({
   operation: z.string(),

@@ -1,7 +1,7 @@
 import type { AnySkill } from '../types.ts';
 import { renderSkillCatalog } from './render-skill-catalog.ts';
 
-// The catalog, then a line for the skills of the thread's own list that are gone, so its report says so
+// The catalog, then a line for the skills of the thread's own list that are gone, so its reply says so
 // and never reads as if the model had followed them. The line sits outside the cap, because the cap
 // only drops descriptions.
 export function renderListedSkillCatalog(
@@ -17,7 +17,7 @@ export function renderListedSkillCatalog(
 
   const line = [
     '<missing-skills>',
-    `Your skill list names these skills, but nixie no longer has them, so you can't read them: ${missing.join(', ')}. Say so in your report.`,
+    `Your skill list names these skills, but nixie no longer has them, so you can't read them: ${missing.join(', ')}. Say so in your reply.`,
     '</missing-skills>',
   ].join('\n');
 

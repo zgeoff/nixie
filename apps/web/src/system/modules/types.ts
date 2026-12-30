@@ -202,6 +202,9 @@ export interface RuleEditorProps {
   readonly zone: string;
   readonly isReadOnly: boolean;
 
+  // what the form said before the card folded, or null while it says what the action already holds
+  readonly draft: SchemaDraft | null;
+
   // told null while the form says what the action already holds
   readonly onDraft: (draft: SchemaDraft | null) => void;
 }

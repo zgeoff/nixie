@@ -41,12 +41,12 @@ test('it can join an ended session again once it runs again, under the name it h
 
   await ctx.readAs('home', 'coding.find-sessions', {});
 
-  const found = await ctx.readWork();
+  const found = await ctx.readAs(null, 'coding.list', { ended: true });
   const joined = await ctx.join('home', 'Gate, renamed');
   const listed = await ctx.readAs(null, 'coding.list', {});
 
   expect({ found, joined, listed }).toMatchObject({
-    found: [{ name: 'Fix the gate' }],
+    found: { sessions: [{ name: 'Fix the gate' }] },
     joined: codingID,
     listed: { sessions: [{ codingID, state: 'running' }] },
   });

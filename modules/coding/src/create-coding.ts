@@ -19,7 +19,6 @@ import { buildOpen } from './read/build-open.ts';
 import { buildReadService } from './read/build-read-service.ts';
 import { buildRead } from './read/build-read.ts';
 import { buildWatch } from './read/build-watch.ts';
-import { readWork } from './read/read-work.ts';
 import { CODING_MIGRATIONS } from './schema/coding-migrations.ts';
 import { buildStart } from './start/build-start.ts';
 import { historyProjection } from './state/history-projection.ts';
@@ -122,7 +121,7 @@ export function createCoding(options: CodingOptions) {
     workers: [follow, letGo],
   });
 
-  return { feature, readWork: kit.readPort((tx) => readWork(tx)) };
+  return { feature };
 }
 
 // The connect action stands in for your answer each time the worker goes to the service.

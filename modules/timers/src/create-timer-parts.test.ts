@@ -10,9 +10,9 @@ import { createTimerParts } from './create-timer-parts.ts';
 import { buildGardenFeature, recordDelivery } from './test-utils/build-garden-feature.ts';
 import type { GardenTx } from './test-utils/build-garden-feature.ts';
 import { readTimer } from './timers/read-timer.ts';
-import type { Due, DueResult, TimerDraft, Timers } from './types.ts';
+import type { Due, TimerDraft, Timers } from './types.ts';
 
-type Answer = (tx: GardenTx, due: Due, timers: Timers) => Promise<DueResult>;
+type Answer = (tx: GardenTx, due: Due, timers: Timers) => Promise<void>;
 
 interface ArmInput {
   readonly key: string;
@@ -35,7 +35,7 @@ async function setupTest(answers: Readonly<Record<string, Answer>>) {
     const handlers = Object.fromEntries(
       Object.entries(answers).map(([topic, answer]) => [
         topic,
-        garden.handler((tx, due): Promise<DueResult> => answer(tx, due, scheduled.timers)),
+        garden.handler((tx, due): Promise<void> => answer(tx, due, scheduled.timers)),
       ]),
     );
 
@@ -315,20 +315,18 @@ test('it refuses to re-arm a key that already fired, so a delivery never recurs'
   expect(deliveries).toHaveLength(1);
 });
 
-test('it defers a timer whose handler asks to retry, then delivers it on a later attempt', async () => {
+test('it backs off a timer whose handler fails, then delivers it on a later attempt', async () => {
   const gate = { open: false };
 
   const ctx = await setupTest({
     garden: (tx, due) =>
-      gate.open
-        ? recordDelivery(tx, due)
-        : Promise.resolve({ kind: 'retry', reason: 'the gate is locked' }),
+      gate.open ? recordDelivery(tx, due) : Promise.reject(new Error('the gate is locked')),
   });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
   await ctx.runWork();
 
-  const deferred = await ctx.readTimer('garden/a1');
+  const failed = await ctx.readTimer('garden/a1');
 
   gate.open = true;
 
@@ -336,7 +334,7 @@ test('it defers a timer whose handler asks to retry, then delivers it on a later
 
   await ctx.runWork();
 
-  expect(deferred).toMatchObject({ state: 'pending', attempts: 1, nextTryAtMs: 1_800_000_061_000 });
+  expect(failed).toMatchObject({ state: 'pending', attempts: 1, nextTryAtMs: 1_800_000_061_000 });
 
   const deliveries = await ctx.readDeliveries();
 
@@ -345,9 +343,9 @@ test('it defers a timer whose handler asks to retry, then delivers it on a later
   ]);
 });
 
-test('it keeps delivering other timers while one recipient keeps waiting', async () => {
+test('it keeps delivering other timers while one recipient keeps failing', async () => {
   const ctx = await setupTest({
-    slow: () => Promise.resolve({ kind: 'retry', reason: 'the recipient is busy' }),
+    slow: () => Promise.reject(new Error('the recipient is out')),
     garden: recordDelivery,
   });
 
@@ -414,8 +412,6 @@ test('it delivers once on the retry after a handler threw', async () => {
         failure.next = false;
         throw new Error('the recipient crashed after writing');
       }
-
-      return { kind: 'done' };
     },
   });
 
@@ -468,8 +464,6 @@ test('it keeps the new timer when a handler re-arms its own key, and delivers th
           payload: {},
         });
       }
-
-      return { kind: 'done' };
     },
   });
 
@@ -492,8 +486,6 @@ test('it appends no fired event when a handler cancels its own timer', async () 
   const ctx = await setupTest({
     garden: async (tx, due, timers) => {
       await timers.cancel(tx.wired, due.key);
-
-      return { kind: 'done' };
     },
   });
 
@@ -621,9 +613,7 @@ test('it keeps a pending timer and its retry state across a restart', async () =
 
   const ctx = await setupTest({
     garden: (tx, due) =>
-      gate.open
-        ? recordDelivery(tx, due)
-        : Promise.resolve({ kind: 'retry', reason: 'the gate is locked' }),
+      gate.open ? recordDelivery(tx, due) : Promise.reject(new Error('the gate is locked')),
   });
 
   await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
@@ -657,39 +647,6 @@ test('it delivers a fired timer only once across a restart', async () => {
   expect(deliveries).toStrictEqual([
     { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
   ]);
-});
-
-test('it backs off a handler that returns a malformed result, and still delivers others in the same round', async () => {
-  const ctx = await setupTest({
-    broken: async (tx, due) => {
-      await recordDelivery(tx, due);
-
-      const result: DueResult = { kind: 'retry', reason: 'the gate is locked' };
-
-      Reflect.deleteProperty(result, 'reason');
-
-      return result;
-    },
-    garden: recordDelivery,
-  });
-
-  await ctx.arm({ key: 'broken/b1', topic: 'broken', dueAtMs: 1_800_000_000_000 });
-  await ctx.arm({ key: 'garden/a1', topic: 'garden', dueAtMs: 1_800_000_000_000 });
-  await ctx.runWork();
-
-  const deliveries = await ctx.readDeliveries();
-
-  expect(deliveries).toStrictEqual([
-    { key: 'garden/a1', attempt: 1, dueAtMs: 1_800_000_000_000, payload: '{}' },
-  ]);
-
-  const timer = await ctx.readTimer('broken/b1');
-
-  expect(timer).toMatchObject({
-    state: 'pending',
-    attempts: 1,
-    nextTryAtMs: 1_800_000_061_000,
-  });
 });
 
 test('it wakes a reader once all the timers due together are delivered, never between two of them', async () => {
@@ -815,7 +772,7 @@ test('it leaves the due timers asleep through a commit that touches no timer, wi
 
 test('it records the subjects a timer serves only when you set it', async () => {
   const ctx = await setupTest({
-    garden: () => Promise.resolve({ kind: 'retry', reason: 'the gate is locked' }),
+    garden: () => Promise.reject(new Error('the gate is locked')),
   });
 
   await ctx.arm({
@@ -930,9 +887,9 @@ test('it never fires an erased timer after a restart', async () => {
   expect(deliveries).toStrictEqual([]);
 });
 
-test('it erases the retry reason it kept for a timer that was forgotten', async () => {
+test('it erases the error it kept for a timer that was forgotten', async () => {
   const ctx = await setupTest({
-    garden: () => Promise.resolve({ kind: 'retry', reason: 'the gate is locked' }),
+    garden: () => Promise.reject(new Error('the gate is locked')),
   });
 
   await ctx.arm({

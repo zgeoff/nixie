@@ -42,7 +42,7 @@ function setupTest() {
 
   callSessions.set(nixie.client, session);
 
-  return { stub, sockets, sound, microphone, nixie, session, user: userEvent.setup() };
+  return { sockets, sound, microphone, nixie, session, user: userEvent.setup() };
 }
 
 test('#CallBar shows the call on every page but the Calls page, with the way back', async () => {

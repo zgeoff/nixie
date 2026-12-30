@@ -3,7 +3,7 @@ export const AGENT_ASK_TYPE = 'agent.ask';
 
 // What the rules know an ask's request by.
 export const ASK_WORK = 'models.ask';
-export const DEFAULT_ASKS_AT_ONCE = 4;
+export const ASKS_AT_ONCE = 4;
 
 // How long an ask may take, from when its place comes.
 export const ASK_LIMIT_MS = 60_000;

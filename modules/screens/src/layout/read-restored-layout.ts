@@ -53,11 +53,9 @@ export async function readRestoredLayout(
   const contents: RestoredContent[] = [];
 
   for (const saved of layout.instances) {
-    const [top] = await readContents(tx, parts, [saved]);
+    const [top, ...covered] = await readContents(tx, parts, [saved, ...saved.covered]);
 
     if (top !== undefined) {
-      const covered = await readContents(tx, parts, saved.covered);
-
       regions.set(saved.regionID, { ...top, covered });
       contents.push(top, ...covered);
     }

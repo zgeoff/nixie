@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { ACCOUNT_SUBJECT_TYPE } from '@heynixie/google';
 import { field } from '@heynixie/kernel';
 import { ruleInputSchema } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
@@ -1245,19 +1244,37 @@ test('it refuses a connected account outside the creation capability’s recorde
   const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
 
-  const creator = ctx.nixie.host
-    .capability(ctx.nixie.actors.assistant, ['agents.create'])
-    .narrow(['agents.create'], [], [{ type: ACCOUNT_SUBJECT_TYPE, in: [] }]);
-
-  const result = await creator.act('agents.create', {
-    name: 'Cedar',
-    accounts: [connected.accountID],
+  const creator = await ctx.actWithTap('agents.create', {
+    name: 'Alder',
+    tools: ['agents_create'],
+    accounts: [],
   });
 
-  expect(result).toMatchObject({
-    kind: 'refused',
-    refusal: { kind: 'unknown-accounts', unknown: [connected.accountID], available: [] },
+  invariant(creator.kind === 'done', () => JSON.stringify(creator));
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'agents_create', input: { name: 'Cedar', accounts: [connected.accountID] } },
+      ],
+    },
+    { toolUses: [{ name: 'turn_end_silently', input: {} }] },
+  );
+
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    agentID: creator.value.agentID,
+    message: 'Make a helper that reads my account.',
   });
+
+  invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(JSON.stringify(ctx.requests[1]?.messages)).toContain(
+    `You can't give these accounts: ${connected.accountID}.`,
+  );
 });
 
 test.each([

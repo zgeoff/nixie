@@ -2,13 +2,11 @@ import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { readRowNumber } from '../rows/read-row-number.ts';
 import type { CopyMark } from '../types.ts';
-import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts';
+import { COPY_MARK_TABLE } from './constants.ts';
 import { countRows } from './count-rows.ts';
-import { pickPairIssue } from './pick-pair-issue.ts';
-import type { PairIssue } from './pick-pair-issue.ts';
 import { readMarkRow } from './read-mark-row.ts';
 
-type JoinRefusal = 'no-mark' | 'apart-incomplete' | PairIssue;
+type JoinRefusal = 'no-mark' | 'apart-incomplete';
 
 export type Joined =
   | { readonly kind: 'joined' }
@@ -17,9 +15,6 @@ export type Joined =
 export interface JoinRequest {
   readonly apartPath: string;
   readonly tables: readonly string[];
-
-  // A random ID for the line of history the joined store starts at the seq after the data's.
-  readonly lineID: string;
 }
 
 // Both files carry the same mark. Check the count of rows kept apart when the mark records it.
@@ -30,17 +25,7 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
     const data = await readPairMark(db, 'main');
     const apart = await readPairMark(db, 'apart');
 
-    if (data === null || apart === null) {
-      return { kind: 'refused', reason: 'no-mark' };
-    }
-
-    const issue = pickPairIssue(data, apart);
-
-    if (issue !== null) {
-      return { kind: 'refused', reason: issue };
-    }
-
-    if (!Bun.deepEquals(data, apart)) {
+    if (data === null || apart === null || !Bun.deepEquals(data, apart)) {
       return { kind: 'refused', reason: 'no-mark' };
     }
 
@@ -56,12 +41,6 @@ export async function writeJoined(db: Kysely<unknown>, request: JoinRequest): Pr
         db,
       );
     }
-
-    await sql`insert into ${sql.id('main', LINES_TABLE)} values (${request.lineID}, ${data.seq + 1})`.execute(
-      db,
-    );
-
-    await sql`drop table if exists ${sql.id('main', EARLIER_MARK_TABLE)}`.execute(db);
 
     return { kind: 'joined' };
   } finally {
@@ -80,7 +59,7 @@ async function readPairMark(
 ): Promise<PairMark | null> {
   const mark = await readMarkRow(db, schema);
 
-  if (mark === null || mark.lines.length === 0) {
+  if (mark === null) {
     return null;
   }
 

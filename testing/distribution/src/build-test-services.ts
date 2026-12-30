@@ -63,7 +63,7 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
     userID: options.owner.id,
     operationsFor: () => options.listOperations(),
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: options.threadID },
+    wakeLimit: { times: 4 },
     isRecordSearchable: true,
     scrubText: secretsService.scrubText,
     giveFiles: filing.give,

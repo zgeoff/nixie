@@ -19,7 +19,6 @@ function setupTest() {
       effects: [],
       content: null,
       pins: {},
-      keepsResult: true,
     }),
   };
 }

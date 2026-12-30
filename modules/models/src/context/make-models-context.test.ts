@@ -41,7 +41,6 @@ async function setupTest() {
           threadID: 'thread-1',
           text: '',
           zone: 'UTC',
-          epoch: 'epoch-1',
           givenItems: [],
           contextWindow: 100_000,
           model: 'pear-1',

@@ -76,7 +76,6 @@ test('it gives the policy each operation as its listing', async () => {
     effects: ['garden.sow'],
     content: ['crop'],
     pins: {},
-    keepsResult: true,
   });
 });
 

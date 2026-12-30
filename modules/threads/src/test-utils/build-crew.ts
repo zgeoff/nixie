@@ -2,15 +2,13 @@ import { defineFeature, done } from '@heynixie/kernel';
 import type { Scope, WriteTx } from '@heynixie/kernel';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { lateResult, runStopped, text } from '../messages/own-types.ts';
+import { lateResult, text } from '../messages/own-types.ts';
 import { threads } from '../threads.ts';
 import type { Message, Step } from '../types.ts';
 
 // The outside agent the crew passes work to. Each call gets a key that is the same on a repeat.
 export interface CrewSession {
   readonly spawn: (brief: string, key: string) => Promise<string>;
-  readonly note: (session: string, words: string, key: string) => Promise<void>;
-  readonly end: (session: string) => Promise<void>;
 }
 
 export interface CrewTables {
@@ -25,26 +23,11 @@ export interface CrewScope extends Scope {
 
 export type Crew = ReturnType<typeof buildCrew>;
 
-// What the outside agent said back.
-const crewSaid = threads.messages.type({
-  value: z.object({ words: z.string(), isOver: z.boolean() }),
-});
-
 const boundSchema = z.object({ threadID: z.string(), session: z.string() });
 const BRIEF = z.object({ brief: z.string() });
-const NOTE = z.object({ session: z.string(), words: z.string() });
-const SESSION = z.object({ session: z.string() });
 
-const OUTSIDE = {
-  changesData: true,
-  undoable: false,
-  destinations: [{ kind: 'agent', id: 'crew' }],
-  widensAccess: false,
-  uses: [],
-  price: 0,
-};
-
-// A runner like the coding agent: no model, an outside session, and one commit for each step.
+// A runner like the coding agent: no model, an outside session that the first message of a thread
+// starts, and one commit for each step.
 export function buildCrew(
   session: CrewSession,
   at: (moment: string) => Promise<void> = () => Promise.resolve(),
@@ -66,16 +49,12 @@ export function buildCrew(
       },
     ],
     uses: {
-      threads: threads.messages.use({ crewSaid }),
       work: threads.runners.use<CrewScope>({
         slots: 1,
         runStep: (step) => runCrewStep(step),
       }),
     },
   });
-
-  const messages = kit.uses.threads;
-  const work = kit.uses.work;
 
   const runCrewStep = async (step: Step<CrewScope>): Promise<void> => {
     const threadID = step.thread.id;
@@ -90,61 +69,22 @@ export function buildCrew(
         .executeTakeFirst(),
     );
 
-    // A stopped run starts nothing new, and still has to know what it had begun.
-    const isStopped = unread.some((message) => runStopped.is(message));
     let current = bound?.session ?? null;
-    let isOver = false;
-
-    // A session the stopped run had asked for that is still starting, so the thread waits for it.
-    let isStarting = false;
-    let endKey: string | null = null;
-    const said: string[] = [];
 
     for (const message of unread) {
-      if (text.is(message) && message.value !== null) {
-        const words = message.value.text;
+      if (text.is(message) && message.value !== null && current === null) {
+        const spawned = await step.act(message.id, 'crew.spawn', { brief: message.value.text });
 
-        if (current === null) {
-          const spawned = isStopped
-            ? await step.findAction(message.id, 'crew.spawn')
-            : await step.act(message.id, 'crew.spawn', { brief: words });
-
-          current = spawned?.kind === 'done' ? z.string().parse(spawned.value) : null;
-          isStarting = isStopped && (spawned?.kind === 'sending' || spawned?.kind === 'asked');
-        } else if (!isStopped) {
-          await step.act(message.id, 'crew.note', { session: current, words });
-        }
+        current = spawned.kind === 'done' ? z.string().parse(spawned.value) : null;
 
         await at('after-act');
       }
 
-      // The session started after the step that asked for it had moved on. With no run, the work
-      // it was for is over.
+      // The session started after the step that asked for it had moved on.
       if (isSpawned(message)) {
         current = z.string().parse(message.value.result.value);
-        isStarting = false;
-
-        if (step.thread.run === null) {
-          endKey = message.id;
-        }
-      }
-
-      if (crewSaid.is(message) && message.value !== null) {
-        said.push(message.value.words);
-
-        isOver ||= message.value.isOver;
-      }
-
-      if (runStopped.is(message)) {
-        endKey = message.id;
       }
     }
-
-    if (endKey !== null && current !== null) {
-      await step.act(endKey, 'crew.end', { session: current });
-    }
-
-    isOver ||= endKey !== null && !isStarting;
 
     const kept = current;
 
@@ -158,20 +98,6 @@ export function buildCrew(
           clear: { threadID, session: kept },
         });
       }
-
-      for (const [place, words] of said.entries()) {
-        await messages.deliver(tx.wired, 'home', 'text', {
-          key: `${unread.at(0)?.id ?? ''}:${String(place)}`,
-          value: { text: words },
-
-          wake: true,
-          from: { thread: threadID },
-        });
-      }
-
-      if (isOver) {
-        await work.finish(tx.wired, threadID, { leave: 'ended' });
-      }
     });
 
     await at('after-commit');
@@ -183,7 +109,14 @@ export function buildCrew(
         description: 'Starts the outside agent.',
         input: BRIEF,
         output: z.string(),
-        impact: () => OUTSIDE,
+        impact: () => ({
+          changesData: true,
+          undoable: false,
+          destinations: [{ kind: 'agent', id: 'crew' }],
+          widensAccess: false,
+          uses: [],
+          price: 0,
+        }),
         describe: () => ({ sentence: 'Start the agent', fields: [] }),
         apply: (tx, input) => tx.send({ brief: input.brief }),
         send: {
@@ -196,52 +129,6 @@ export function buildCrew(
               outcome.kind === 'done' && outcome.sent !== null ? done(outcome.sent) : undefined;
 
             return Promise.resolve(started);
-          },
-        },
-      }),
-      'crew.note': kit.operation({
-        description: 'Tells the outside agent something.',
-        input: NOTE,
-        output: z.null(),
-        impact: () => OUTSIDE,
-        describe: () => ({ sentence: 'Tell the agent', fields: [] }),
-        apply: (tx, input) => tx.send(input),
-        send: {
-          intent: NOTE,
-          retry: { kind: 'with-key', windowMs: 86_400_000 },
-          waitMs: 60_000,
-          attempt: async (intent, context) => {
-            await session.note(intent.session, intent.words, context.key);
-
-            return null;
-          },
-          record: (_tx, _intent, outcome) => {
-            const told = outcome.kind === 'done' ? done(null) : undefined;
-
-            return Promise.resolve(told);
-          },
-        },
-      }),
-      'crew.end': kit.operation({
-        description: 'Ends the outside agent.',
-        input: SESSION,
-        output: z.null(),
-        impact: () => OUTSIDE,
-        describe: () => ({ sentence: 'End the agent', fields: [] }),
-        apply: (tx, input) => tx.send(input),
-        send: {
-          intent: SESSION,
-          retry: { kind: 'repeatable' },
-          waitMs: 60_000,
-          attempt: async (intent) => {
-            await session.end(intent.session);
-
-            return null;
-          },
-          record: (_tx, _intent, outcome) => {
-            const ended = outcome.kind === 'done' ? done(null) : undefined;
-
-            return Promise.resolve(ended);
           },
         },
       }),
@@ -269,8 +156,7 @@ export function buildCrew(
 
   return {
     feature,
-    messages,
-    work,
+    work: kit.uses.work,
     readSessions: async (tx: Pick<WriteTx<CrewScope>, 'db'>) => {
       const rows = await tx.db
         .selectFrom('crew_sessions')

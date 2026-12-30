@@ -76,7 +76,6 @@ test('it compares each migration with the last schema', async () => {
   }).toStrictEqual({
     installed: {
       kind: 'migrated',
-      dormant: [],
       applied: [
         { owner: 'orchard', name: 'create-items' },
         { owner: 'shed', name: 'create-items' },
@@ -88,7 +87,7 @@ test('it compares each migration with the last schema', async () => {
 
 test.each([
   { method: 'readMigrations', expected: { ran: 2, pending: 0, refusal: null } },
-  { method: 'runMigrations', expected: { kind: 'migrated', applied: [], dormant: [] } },
+  { method: 'runMigrations', expected: { kind: 'migrated', applied: [] } },
 ] as const)('it skips schema scans in $method for two recorded owners', async (row) => {
   const ctx = setupTest();
 

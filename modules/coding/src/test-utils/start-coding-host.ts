@@ -63,7 +63,6 @@ export interface CodingHost {
 
   // The ID of a session at work, for one whose start gave none yet.
   readonly readSessionID: (name: string) => Promise<string>;
-  readonly readWork: () => Promise<unknown>;
   readonly readLoggedText: () => Promise<string>;
 
   // Every call that the rules judged, in order.
@@ -130,7 +129,7 @@ export async function startCodingHostWithRows(
       userID: 'owner',
       operationsFor: () => [],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: 4 },
     });
 
     const coding = createCoding({
@@ -300,9 +299,7 @@ export async function startCodingHostWithRows(
     runWorker: (name) => running.host.runWorker(name),
     openThread,
     endThread: async (id) => {
-      await running.host.host.writePorts((wired) =>
-        running.bench.work.finish(wired, id, { leave: 'ended' }),
-      );
+      await running.host.host.writePorts((wired) => running.bench.work.finish(wired, id));
     },
     tellThread: async (id, key) => {
       await running.host.host.writePorts((wired) =>
@@ -325,8 +322,6 @@ export async function startCodingHostWithRows(
     },
     readCoding: (work) => running.host.read(running.coding.feature, work),
     rebuild: () => startNext('rebuild'),
-    readWork: () =>
-      running.host.read(running.bench.feature, (tx) => running.coding.readWork(tx.wired)),
     readLoggedText: async () => {
       const events = await running.host.readOpenedLog();
 

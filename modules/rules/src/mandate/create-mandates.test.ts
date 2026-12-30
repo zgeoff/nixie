@@ -24,7 +24,7 @@ async function setupTest() {
       userID: 'owner',
       operationsFor: () => [],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: 4 },
     });
 
     const rules = createRules({
@@ -33,7 +33,6 @@ async function setupTest() {
       news: { threadID: 'home' },
       consent: {
         you: 'owner',
-        widensAccess: 'ask',
         widenByRule: [],
         alwaysAsk: [],
         neverAsk: [],

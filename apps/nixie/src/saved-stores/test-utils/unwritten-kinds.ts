@@ -7,8 +7,7 @@ const THREAD_UPGRADE = 'nixie writes this during conversion of an old installati
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor': OLDER_STORES,
-  'agent.limited':
-    'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
+  'agent.limited': OLDER_STORES,
   'agents.agent-flagged': 'no operation or worker flags an agent profile',
   'agents.agent-restored': 'no operation or worker restores an agent profile',
   'code.run-imported': OLDER_STORES,
@@ -49,11 +48,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'reminders.destination-imported': THREAD_UPGRADE,
   'reminders.held':
     'only a reminder whose thread is unavailable when it comes due writes it, and no operation removes a thread',
-  'rules.grant-offer-closed': OLDER_STORES,
-  'rules.grant-offered': OLDER_STORES,
   'rules.rule-archived': THREAD_UPGRADE,
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
-  'rules.task-rule-written': OLDER_STORES,
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation or worker flags a widget',
   'secrets.sign-in-ended': ENDED_SIGN_IN,
@@ -82,20 +78,17 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'tasks.wait-broken': OLDER_STORES,
   'tasks.wait-set': OLDER_STORES,
   'tasks.woken': OLDER_STORES,
-  'threads.action-counted':
-    'no feature of the standard distribution limits how often a run may act',
-  'threads.action-settled':
-    'no feature of the standard distribution limits how often a run may act',
+  'threads.action-counted': OLDER_STORES,
+  'threads.action-settled': OLDER_STORES,
   'threads.dropped':
     'only a step that was cut off and repeats its action drops the late message of the result, and no part of the story cuts a step there',
   'threads.inbox-imported': THREAD_UPGRADE,
   'threads.wait-broken':
-    'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
+    'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs',
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
   'threads.wait-imported': THREAD_UPGRADE,
-  'timers.deferred':
-    'only a feature that asks for another try as its time comes defers it, and no feature of the standard distribution asks',
+  'timers.deferred': THREAD_UPGRADE,
   'timers.failed':
     'only a time whose feature throws, or whose commit fails, writes it, and nothing a user or the model does makes one of the standard distribution do so',
 };

@@ -38,12 +38,6 @@ test.each<AskRow>([
     reason: 'vault.add-site always asks',
   },
   {
-    title: 'leaves one that widens to the rules when the distribution does',
-    consent: { widensAccess: 'by-rule' },
-    widensAccess: true,
-    reason: null,
-  },
-  {
     title: 'leaves one that widens to the rules when its actor may widen by rule',
     consent: { widenByRule: [{ actorID: 'assistant', operations: ['vault.add-site'] }] },
     widensAccess: true,
@@ -66,7 +60,7 @@ test.each<AskRow>([
   },
 ])('it $title', (row) => {
   const reason = pickAlwaysAsk(
-    { alwaysAsk: [], widensAccess: 'ask', widenByRule: [], ...row.consent },
+    { alwaysAsk: [], widenByRule: [], ...row.consent },
     {
       operation: 'vault.add-site',
       effects: ['vault.widen'],
@@ -155,7 +149,7 @@ test.each<LiftRow>([
   const body = { name: 'pay', ruling: 'allow' as const, ...row.rule };
 
   const reason = pickAlwaysAsk(
-    { widensAccess: 'ask', widenByRule: [], alwaysAsk: row.alwaysAsk },
+    { widenByRule: [], alwaysAsk: row.alwaysAsk },
     {
       operation: 'wallet.pay',
       effects: ['wallet.pay', 'wallet.repeat'],
@@ -171,7 +165,6 @@ test.each<LiftRow>([
 test('it asks when two rules each name one of the effects that ask', () => {
   const reason = pickAlwaysAsk(
     {
-      widensAccess: 'ask',
       widenByRule: [],
       alwaysAsk: ['wallet.pay', 'wallet.repeat'],
     },
@@ -204,7 +197,6 @@ test('it asks when two rules each name one of the effects that ask', () => {
 test('it names each listed effect that applied, and no other', () => {
   const reason = pickAlwaysAsk(
     {
-      widensAccess: 'ask',
       widenByRule: [],
       alwaysAsk: ['wallet.unclear-total', 'wallet.repeat', 'wallet.new-shop'],
     },

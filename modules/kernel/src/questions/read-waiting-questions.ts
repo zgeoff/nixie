@@ -60,7 +60,6 @@ export async function readWaitingQuestions(
       sentence: description.kind === 'drawn' ? description.value.sentence : null,
       detail: why === 'ruling' ? pickDetail(row, raised) : null,
       raisedAtMs: row.raised_at_ms,
-      seenAtMs: row.seen_at_ms,
       laterUntilMs: row.later_until_ms,
       expiresAtMs: row.expires_at_ms,
     });

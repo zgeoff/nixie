@@ -21,7 +21,7 @@ import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import type { Next, Replay } from '@heynixie/script-replay';
 import { openTestProcess } from '@heynixie/script-replay/test-utils';
 import { threads } from '@heynixie/threads';
-import type { NewRun, Step } from '@heynixie/threads';
+import type { Step } from '@heynixie/threads';
 import { buildBench, buildYard } from '@heynixie/threads/test-utils';
 import type { BenchScope } from '@heynixie/threads/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -246,7 +246,7 @@ async function setupTest() {
       userID: user.id,
       operationsFor: (kind) => (kind === 'bench' ? table.bench : []),
       isKindNamed: (kind) => kind !== 'scripts',
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: 4 },
       giveFiles: async () => {
         await moments.at('tell');
 
@@ -400,11 +400,7 @@ async function setupTest() {
     },
 
     // Opens a thread of the bench, which runs these programs in one turn.
-    run: async (
-      codes: readonly string[],
-      limits: Pick<NewRun, 'maxActions' | 'operations'> = {},
-      startedBy?: string,
-    ) => {
+    run: async (codes: readonly string[], startedBy?: string) => {
       turns.uses = codes;
 
       await running.host.write(current.parts.bench.feature, async (tx) => {
@@ -416,7 +412,6 @@ async function setupTest() {
 
         await current.parts.bench.work.begin(tx.wired, 'home', {
           run: { type: 'bench.job', id: 'run-1' },
-          ...limits,
         });
       });
 
@@ -428,11 +423,11 @@ async function setupTest() {
       ),
     finishHome: () =>
       running.host.write(current.parts.bench.feature, (tx) =>
-        current.parts.bench.work.finish(tx.wired, 'home', { leave: 'ended' }),
+        current.parts.bench.work.finish(tx.wired, 'home'),
       ),
     stopHome: () =>
       running.host.write(current.parts.bench.feature, (tx) =>
-        current.parts.bench.work.stop(tx.wired, 'home', { leave: 'open' }),
+        current.parts.bench.work.stop(tx.wired, 'home'),
       ),
 
     // Kills nixie the nth time that a script reaches the moment, and returns once the next is up.
@@ -607,28 +602,6 @@ test('it finishes a script of 200 reads that was killed part way', async () => {
   const outcome = await ctx.waitForOutcome();
 
   expect(outcome.text).toContain('"times":200');
-});
-
-test('it holds a script to what the work that started it may do', async () => {
-  const ctx = await setupTest();
-
-  await ctx.run(
-    [
-      `const kinds = [];
-       for (const page of ['a', 'b', 'c', 'd', 'e']) {
-         try { kinds.push(await nixie.yard.fetch({ page })); } catch (error) { kinds.push(error.kind); }
-       }
-       return kinds.join(' ');`,
-    ],
-    { maxActions: { 'yard.fetch': 3 } },
-  );
-
-  const outcome = await ctx.waitForOutcome();
-
-  expect({ fetched: ctx.fetched, text: outcome.text }).toStrictEqual({
-    fetched: ['a', 'b', 'c'],
-    text: expect.stringContaining('the page a the page b the page c over-limit over-limit'),
-  });
 });
 
 test('it leaves the turn while a card waits, and tells of the end once, over a restart', async () => {
@@ -1899,7 +1872,7 @@ test('it tells the starter of its caller when the caller has ended', async () =>
   const ctx = await setupTest();
 
   await ctx.open('house');
-  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"], {}, 'house');
+  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"], 'house');
   await ctx.waitForOutcome();
 
   ctx.turns.uses = [];

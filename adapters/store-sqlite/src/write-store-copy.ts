@@ -11,10 +11,7 @@ import {
 import { join } from 'node:path';
 import type { CopyMark, CopyRequest, Store } from '@heynixie/storage';
 
-export interface StoreCopyRequest extends Pick<
-  CopyRequest,
-  'copyID' | 'takenAtMs' | 'apart' | 'seqFrom' | 'lineID'
-> {
+export interface StoreCopyRequest extends Pick<CopyRequest, 'copyID' | 'takenAtMs' | 'apart'> {
   // A folder that doesn't exist yet. It appears only once both files are whole.
   readonly folder: string;
 }
@@ -64,8 +61,6 @@ async function writeCopyFiles(
     copyID: request.copyID,
     takenAtMs: request.takenAtMs,
     apart: request.apart,
-    seqFrom: request.seqFrom,
-    lineID: request.lineID,
     dataPath,
     apartPath,
   });

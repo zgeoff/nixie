@@ -10,13 +10,7 @@ import {
   requestOperatorCode,
 } from '@heynixie/local-server';
 import { createLog, toErrorFields } from '@heynixie/logger';
-import {
-  checkDataFile,
-  isLockError,
-  openSqliteStore,
-  restoreBackup,
-  writeBackup,
-} from '@heynixie/store-sqlite';
+import { checkDataFile, openSqliteStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import type { ReadVolume } from '@heynixie/store-sqlite';
 import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
@@ -492,7 +486,6 @@ function runCopyCommand(
       checkFile: checkDataFile,
       openStore: (path) => openSqliteStore(path, { log: makePlainLog(io.print) }),
       writeBackup,
-      isLockError,
       listKeptFiles: listKeptInFolder,
     });
   }

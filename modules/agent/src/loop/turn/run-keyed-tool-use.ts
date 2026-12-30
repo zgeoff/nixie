@@ -37,6 +37,6 @@ export async function runKeyedToolUse(run: StepRun, keyed: KeyedUseInput): Promi
   }
 
   return ended.used === null
-    ? runSkippedToolUse(run, turnID, ref, 'interrupt')
+    ? runSkippedToolUse(run, turnID, ref)
     : writeKeyedEnd(run, { turnID, ref, used: ended.used });
 }

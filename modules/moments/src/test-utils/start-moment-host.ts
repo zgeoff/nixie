@@ -6,7 +6,7 @@ import { search } from '@heynixie/search';
 import type { Encoder } from '@heynixie/search';
 import { buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { findMessageType, threads } from '@heynixie/threads';
-import type { OverLimit, RecordedMessage, Step } from '@heynixie/threads';
+import type { RecordedMessage, Step } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import type { BenchScope } from '@heynixie/threads/test-utils';
 import { buildAgentLookup } from '@heynixie/versions/test-utils';
@@ -39,7 +39,7 @@ export interface MomentHostOptions {
   readonly isPlantHiddenFromJuniper?: boolean;
 }
 
-export type StepResult = ActionResult | OverLimit;
+export type StepResult = ActionResult;
 
 const THREAD_OPERATIONS = [
   'moments.keep',
@@ -124,7 +124,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       userID: USER.id,
       operationsFor: () => ['garden.look', ...THREAD_OPERATIONS],
       isKindNamed: () => true,
-      wakeLimit: { times: 100, tells: 'home' },
+      wakeLimit: { times: 100 },
     });
 
     const moments = createMoments({

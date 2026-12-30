@@ -67,7 +67,6 @@ export function createTestConversation(options: TestConversationOptions) {
           provider: 'orchard',
           choice: { provider: 'orchard', model: 'orchard-large', effort: 'high' },
           profile: null,
-          isPriced: true,
           model: 'orchard-large',
           contextWindow: 200_000,
           reaches: [{ origin: 'https://models.orchard.test' }],
@@ -94,7 +93,7 @@ export function createTestConversation(options: TestConversationOptions) {
     userID: options.ownerID,
     operationsFor: options.operationsFor ?? (() => []),
     isKindNamed: () => true,
-    wakeLimit: { times: 20, tells: CONVERSATION_THREAD_ID },
+    wakeLimit: { times: 20 },
     giveFiles: options.giveFiles ?? (() => Promise.resolve(null)),
   });
 

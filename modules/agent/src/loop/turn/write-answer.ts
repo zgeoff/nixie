@@ -14,7 +14,6 @@ import { sendTurnRestarted } from './send-turn-restarted.ts';
 import { sendUpdate } from './send-update.ts';
 import type { AnsweredRequest, StepRun } from './types.ts';
 import { writeModelMessage } from './write-model-message.ts';
-import { writeRequestVerdict } from './write-request-verdict.ts';
 
 // The answer, its reply and the turn's end commit together, so a kill can neither lose the reply nor
 // deliver it twice. After a rollback the request's end is recorded with its usage, so a repeat counts it
@@ -48,7 +47,7 @@ export async function writeAnswer(
           payload: { detail: 'interrupted' },
         });
 
-        await writeRequestVerdict(tx, run, {
+        await run.runtime.hearPriced(tx.wired, {
           turnID,
           requestID,
           startedAtMs: answer.startedAtMs,
@@ -102,7 +101,6 @@ export async function writeAnswer(
         : await run.thread.say(tx.wired, {
             key: requestID,
             text,
-            isFinal,
             reservation,
             model: answer.sentTo.model,
             ...(audienceMembershipIDs === undefined ? {} : { audienceMembershipIDs }),
@@ -120,7 +118,7 @@ export async function writeAnswer(
     });
 
     if (!isRepeat) {
-      await writeRequestVerdict(tx, run, ended);
+      await run.runtime.hearPriced(tx.wired, ended);
     }
 
     if (isFinal) {
@@ -212,7 +210,7 @@ async function writeUnkeptAnswer(run: StepRun, unkept: UnkeptAnswer): Promise<vo
       return;
     }
 
-    await writeRequestVerdict(tx, run, {
+    await run.runtime.hearPriced(tx.wired, {
       turnID: unkept.turnID,
       requestID: unkept.answer.requestID,
       startedAtMs: unkept.answer.startedAtMs,

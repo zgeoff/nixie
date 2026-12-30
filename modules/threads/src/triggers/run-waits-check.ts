@@ -23,7 +23,7 @@ export async function runWaitsCheck(
   const errors: unknown[] = [];
 
   for (const row of kept) {
-    // The waiter still needs to hear that its wait was forgotten while the source is away.
+    // One that is over stays until its source is back to hear so.
     if (row.until_ms === OVER_UNTIL_MS && !offers.has(row.trigger_name)) {
       continue;
     }

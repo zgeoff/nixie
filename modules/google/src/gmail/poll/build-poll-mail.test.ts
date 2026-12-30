@@ -112,12 +112,7 @@ test('it wakes at once for a mail that comes 18 minutes after two mails of one l
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);
 
-  await ctx.act('chores.create', {
-    brief: 'Read them.',
-    ongoing: true,
-    when: { on: 'google.mail-arrived', match: { accountID, from: ['sam@example.org'] } },
-    windowMs: 15 * 60_000,
-  });
+  await ctx.waitForMail({ accountID, from: ['sam@example.org'] }, 15);
 
   ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'First' });
   ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'Second' });
@@ -125,15 +120,15 @@ test('it wakes at once for a mail that comes 18 minutes after two mails of one l
   await ctx.poll();
   await ctx.advance(16 * 60_000);
 
-  const before = await ctx.getHost().readKindPayloads('chores.run-began');
+  const before = await ctx.readHeard();
 
   ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'Third' });
 
   await ctx.poll();
 
-  const after = await ctx.getHost().readKindPayloads('chores.run-began');
+  const after = await ctx.readHeard();
 
-  expect({ before: before.length, after: after.length }).toStrictEqual({ before: 1, after: 2 });
+  expect({ before: before.length, after: after.length }).toStrictEqual({ before: 2, after: 3 });
 });
 
 test('it keeps nothing of a mail that nobody waits for', async () => {

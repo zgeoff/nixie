@@ -7,8 +7,8 @@ banner.
 
 - pause: while nixie is not paused, every page has a "Pause nixie" button. On a narrow screen, such
   as a phone, the button is in "Menu".
-- banner: while nixie is paused, every page shows the region "nixie is paused", with who paused it
-  and since when, with a "Resume nixie" button.
+- banner: while nixie is paused, every page shows the region "nixie is paused", with the time the
+  pause began and a "Resume nixie" button. After a restore, it says that the restore paused nixie.
 - resume: "Resume nixie" on the banner ends the pause, and the work that waited goes on.
 - live: a pause from another device or from the host shows on every open page with no reload.
 

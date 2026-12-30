@@ -1,6 +1,6 @@
 import type { Scope, WiredRead } from '@heynixie/kernel';
 import type { ZoneSource } from '@heynixie/threads';
-import type { PassedTime, ReadZone } from '@heynixie/timers';
+import type { ReadZone } from '@heynixie/timers';
 
 export interface CreateTimeOptions {
   // The user's IANA zone now, such as Australia/Sydney. Pass timers.create() the same one, which
@@ -23,13 +23,3 @@ export interface TimeScope extends Scope {
   readonly tables: TimeTables;
   readonly subjects: 'time.timer';
 }
-
-export interface PassedTimesQuery {
-  readonly waitID: string;
-
-  // Those due at this time or later.
-  readonly sinceMs: number;
-}
-
-// A time of a wait that came late, or that passed and never came.
-export type PassedWaitTime = Omit<PassedTime, 'key'>;

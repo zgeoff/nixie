@@ -51,7 +51,6 @@ export async function startLendingHost() {
   const rules = createRules({
     consent: {
       you: 'owner',
-      widensAccess: 'ask',
       widenByRule: [],
       alwaysAsk: [],
       neverAsk: [],

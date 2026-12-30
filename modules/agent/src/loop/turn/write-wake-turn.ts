@@ -2,7 +2,6 @@ import { LOOP_KINDS } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
 import { pickAudienceClear } from './pick-audience-clear.ts';
-import { pickTurnScope } from './pick-turn-scope.ts';
 import { pickWords } from './pick-words.ts';
 import { sendUpdate } from './send-update.ts';
 import type { Moved, StepRun } from './types.ts';
@@ -39,7 +38,6 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
           turnID: id,
           wake: true,
           key: wake.key,
-          ...pickTurnScope(run.thread),
           ...(wake === wakes[0] ? pickAudienceClear(audience) : {}),
         },
         payload: { text: words?.text ?? '' },

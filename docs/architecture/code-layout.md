@@ -198,6 +198,11 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - a name that a kernel entry exports and no product code uses, apart from `allowAll`. A use in a
   test or a test helper counts only for the names of `./test-utils`, so a type that only other
   packages' tests use goes there;
+- a member of a type that a module or a lib makes public, when no product code reads it or none sets
+  it. Code that only passes the member on under its own name counts as neither. The check goes by
+  the member's name alone, so it misses a member whose name is in use on another type.
+  [`collect-member-faults.ts`](../../scripts/boundaries/collect-member-faults.ts) lists the members
+  that stay, each with its reason;
 - an `export *` in a kernel entry;
 - a list of the kernel's public names,
   [`modules/kernel/public-names.txt`](../../modules/kernel/public-names.txt), that differs from what

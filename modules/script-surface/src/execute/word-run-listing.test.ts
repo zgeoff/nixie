@@ -17,7 +17,6 @@ function setupTest() {
     effects: [],
     content: null,
     pins: {},
-    keepsResult: true,
   };
 
   const water = { ...base, operation: 'garden.water', toolName: 'garden_water' };

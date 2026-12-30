@@ -49,7 +49,6 @@ const LISTING: Listing = {
   effects: [],
   content: null,
   pins: {},
-  keepsResult: true,
 };
 
 const VALUE = {

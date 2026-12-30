@@ -95,7 +95,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
       userID: USER.id,
       operationsFor: () => [],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'conversation' },
+      wakeLimit: { times: 4 },
       giveFiles: service.give,
     });
 

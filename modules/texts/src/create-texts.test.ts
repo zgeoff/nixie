@@ -548,13 +548,7 @@ test('it wakes at once for a text that comes 19 minutes after two texts of one l
   const ctx = await startTextsHost();
 
   await ctx.connect();
-
-  await ctx.act('chores.create', {
-    brief: 'Read them.',
-    ongoing: true,
-    when: { on: 'texts.arrived', match: { from: ['+15550100001'] } },
-    windowMs: 15 * 60_000,
-  });
+  await ctx.waitForText({ from: ['+15550100001'] }, 15);
 
   ctx.deliver({ providerID: 'SM1', body: 'First' });
   ctx.deliver({ providerID: 'SM2', body: 'Second' });

@@ -55,20 +55,15 @@ export async function readPlaces(
     const screenID = layout.screenID;
     const words = `in the saved layout ${layout.name} of ${screens.get(screenID)?.name ?? ''}`;
 
-    // One whose minutes ran out never comes back, so nothing waits for it.
-    const kept = layout.instances.filter(
-      (entry) => entry.endsAtMs === null || entry.endsAtMs > tx.nowMs,
-    );
-
-    for (const entry of kept) {
+    for (const entry of layout.instances) {
       const region = pickRegionName(layout.grid, entry.regionID);
 
-      // What it covers comes back once it has ended.
-      const waiting = entry.covered.filter(
-        (covered) => covered.endsAtMs === null || covered.endsAtMs > tx.nowMs,
+      // One whose minutes ran out never comes back, but what it covered does.
+      const kept = [entry, ...entry.covered].filter(
+        (one) => one.endsAtMs === null || one.endsAtMs > tx.nowMs,
       );
 
-      const ids = new Set([entry, ...waiting].flatMap((one) => one.instanceID ?? []));
+      const ids = new Set(kept.flatMap((one) => one.instanceID ?? []));
 
       if (region !== null) {
         for (const instanceID of ids) {

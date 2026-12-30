@@ -9,7 +9,6 @@ export function buildScriptedModel(facts: ScriptedModelFacts) {
     kind: 'ready' as const,
     provider: 'orchard',
     choice: { provider: 'orchard', model: 'orchard-large', effort: 'medium' as const },
-    isPriced: true,
     profile: null,
     model: 'orchard-large',
     ...facts,

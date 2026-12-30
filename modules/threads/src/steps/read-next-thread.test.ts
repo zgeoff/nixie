@@ -16,14 +16,10 @@ async function setupTest() {
 
     // Runs inside each step of the bench, before it takes anything, and says how the step ends.
     during: (step: Step<BenchScope>) => Promise<StepEnd | void>;
-
-    // Whether the bench begins a run for a thread that wakes between runs.
-    beginsRuns: boolean;
   } = {
     model: buildScript({}),
     asked: 0,
     during: () => Promise.resolve(),
-    beginsRuns: false,
   };
 
   // The threads of the bench, which steps through a pause of all of nixie, as each step began.
@@ -61,11 +57,6 @@ async function setupTest() {
 
       return end;
     },
-    onWoken: async (tx, threadID) => {
-      if (script.beginsRuns) {
-        await bench.work.begin(tx.wired, threadID, { run: { type: 'bench.job', id: 'run-1' } });
-      }
-    },
   });
 
   const yard = buildYard({
@@ -79,7 +70,7 @@ async function setupTest() {
     userID: user.id,
     operationsFor: () => ['yard.dig', 'yard.fetch', 'yard.plant'],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
   });
 
   const host = await startTestHost({
@@ -442,31 +433,6 @@ test('it keeps the wait of a paused thread that nobody interrupted, and goes on 
       { isInterrupted: false, runID: null },
     ],
   });
-});
-
-test('it begins no run for a paused thread that you interrupt between runs', async () => {
-  const ctx = await setupTest();
-
-  ctx.script.during = () => {
-    ctx.script.during = () => Promise.resolve();
-
-    return Promise.resolve({ nextAtMs: ctx.clock.now() + 60_000 });
-  };
-
-  await ctx.openBench('chat');
-  await ctx.tell('chat', 'hello');
-  await ctx.waitForQuiet();
-
-  ctx.script.beginsRuns = true;
-
-  await ctx.pause({ type: 'threads.thread', id: 'chat' });
-  await ctx.interruptBench('chat');
-  await ctx.waitForQuiet();
-
-  expect(ctx.benchHeard).toStrictEqual([
-    { isInterrupted: false, runID: null },
-    { isInterrupted: true, runID: null },
-  ]);
 });
 
 test('it steps a thread once the hold on its run is released', async () => {

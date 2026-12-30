@@ -5,8 +5,8 @@ import { EVENTS_OWNER } from './events-owner.ts';
 // The tables to keep apart from the rest of a copy. Without their rows, nothing sealed can be opened.
 export const KEY_TABLES = ['events_keys'] as const;
 
-// The column whose highest value orders two copies of the store, whatever their clocks said.
-export const LOG_SEQ = { table: 'events_log', column: 'seq' } as const;
+// The table that holds the log.
+export const LOG_SEQ = { table: 'events_log' } as const;
 
 // Returns the events that lost their key, in seq order, with their content now deleted.
 export async function removeKeylessContent(

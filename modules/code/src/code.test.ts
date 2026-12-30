@@ -52,7 +52,7 @@ async function setupTest(image: string | null = 'code-test') {
       userID: user.id,
       operationsFor: () => ['code.run', 'code.send-file', 'shed.paint'],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'conversation' },
+      wakeLimit: { times: 4 },
       giveFiles: service.give,
     });
 
@@ -153,9 +153,7 @@ async function setupTest(image: string | null = 'code-test') {
       }));
     },
     endConversation: () =>
-      testHost.host.writePorts((wired) =>
-        first.bench.work.finish(wired, 'conversation', { leave: 'ended' }),
-      ),
+      testHost.host.writePorts((wired) => first.bench.work.finish(wired, 'conversation')),
 
     // Starts a new host over the same store and runtime, as a start after a kill does: the old
     // host's handle refuses every write from the moment the restart begins.

@@ -645,7 +645,6 @@ test('it finds an installed operation for a service as a model has it', async ()
     effects: expect.any(Array),
     content: null,
     pins: {},
-    keepsResult: true,
   });
 });
 

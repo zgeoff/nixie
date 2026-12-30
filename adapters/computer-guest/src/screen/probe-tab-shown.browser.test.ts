@@ -6,7 +6,7 @@ import { ignoreRejection } from '@zgeoff/std';
 import type { BrowserContext } from 'playwright-core';
 import { launchBrowser } from '../browser/launch-browser.ts';
 import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
-import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
+import { OWN_ACCOUNT } from '../test-utils/own-account.ts';
 import { startTestProxy } from '../test-utils/start-test-proxy.ts';
 import { startXvfb } from '../test-utils/start-xvfb.ts';
 import { probeTabShown } from './probe-tab-shown.ts';

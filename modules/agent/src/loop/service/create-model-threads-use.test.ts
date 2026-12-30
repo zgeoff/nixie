@@ -329,104 +329,17 @@ test('#startFresh leaves out why a turn failed when the new transcript is rebuil
   });
 });
 
-test('#readTurnState tells an open turn from one that is over or interrupted, and from none', async () => {
-  const ctx = await setupTest();
-  const none = await ctx.readTurnState('bed');
-
-  const reply = ctx.scriptHeld({ text: 'Dug.' });
-
-  await ctx.say('Dig.');
-
-  await reply.entered;
-
-  const open = await ctx.readTurnState('bed');
-
-  await ctx.interrupt();
-  await ctx.settle();
-
-  const interrupted = await ctx.readTurnState('bed');
-
-  ctx.script({ text: 'Dug.' });
-
-  await ctx.say('Dig again.');
-  await ctx.settle();
-
-  expect([none, open, interrupted, await ctx.readTurnState('bed')]).toStrictEqual([
-    null,
-    'asking',
-    'interrupted',
-    'over',
-  ]);
-});
-
-test('#readTurnState tells a request that is out, also on a second try, from a wait between tries', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ fail: { error: 'overloaded', detail: 'busy' } });
-
-  await ctx.say('Dig.');
-  await ctx.settle();
-
-  const waiting = await ctx.readTurnState('bed');
-
-  const reply = ctx.scriptHeld({ text: 'Dug.' });
-
-  ctx.clock.advance(60_000);
-
-  await reply.entered;
-
-  const trying = await ctx.readTurnState('bed');
-
-  reply.release();
-
-  await ctx.settle();
-
-  expect([waiting, trying, await ctx.readTurnState('bed')]).toStrictEqual([
-    'open',
-    'asking',
-    'over',
-  ]);
-});
-
-test('#readTurnState tells a request for a summary of the transcript from one of the turn itself', async () => {
-  const ctx = await setupTest();
-
-  ctx.model.contextWindow = 1000;
-
-  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
-
-  ctx.script({ text: 'Dug.', usage });
-
-  await ctx.say('Dig.');
-  await ctx.settle();
-
-  const summary = ctx.scriptHeld({ text: 'I dug.' });
-
-  await ctx.say('Dig again.');
-
-  await summary.entered;
-
-  const during = await ctx.readTurnState('bed');
-
-  ctx.script({ text: 'Dug again.' });
-  summary.release();
-
-  await ctx.settle();
-
-  expect([during, await ctx.readTurnState('bed')]).toStrictEqual(['summing-up', 'over']);
-});
-
-test('#stop tells whoever prices requests of the one that was out, once, and records its end', async () => {
+test('#stopTurn tells whoever prices requests of the one that was out, once, and records its end', async () => {
   const ctx = await setupTest();
 
   const reply = ctx.scriptHeld({ text: 'Dug.' });
 
-  await ctx.plant('shed');
+  await ctx.openPlot('shed');
   await ctx.sayTo('shed', 'Dig.');
 
   await reply.entered;
 
-  await ctx.stopRun('shed');
+  await ctx.stopPlot('shed');
 
   reply.release();
 
@@ -435,7 +348,7 @@ test('#stop tells whoever prices requests of the one that was out, once, and rec
   const records = await ctx.readRecords('shed');
 
   expect({
-    priced: ctx.priced.map((end) => [end.threadID, end.run?.id, end.purpose, end.cutBy, end.usage]),
+    priced: ctx.priced.map((end) => [end.threadID, end.purpose, end.cutBy, end.usage]),
     ends: records.filter((record) => record.kind === 'request-ended').length,
-  }).toStrictEqual({ priced: [['shed', 'run-shed', 'turn', 'user', null]], ends: 1 });
+  }).toStrictEqual({ priced: [['shed', 'turn', 'user', null]], ends: 1 });
 });

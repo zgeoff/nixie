@@ -78,7 +78,6 @@ async function setupTest() {
       rang: {
         description: 'The doorbell rings.',
         match: z.object({}),
-        whileRunning: 'count',
         message: rang,
       },
     } as const;
@@ -87,7 +86,6 @@ async function setupTest() {
       set: {
         description: 'An alarm goes off.',
         match: z.object({ atMs: field.time().describe('When it goes off.') }),
-        whileRunning: 'count',
         message: went,
       },
     } as const;
@@ -103,7 +101,6 @@ async function setupTest() {
       turned: {
         description: 'The tide turns.',
         match: tideMatch,
-        whileRunning: 'count',
         message: turned,
       },
     } as const;
@@ -152,7 +149,7 @@ async function setupTest() {
       userID: 'user',
       operationsFor: (kind) => (kind === 'home' ? column : []),
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: 4 },
     });
 
     return { homeKit, home, features, service };

@@ -4,7 +4,6 @@ import { timers } from '@heynixie/timers';
 import { sql } from 'kysely';
 import { z } from 'zod';
 import { threads } from '../threads.ts';
-import type { FireResult } from '../types.ts';
 
 // A letter in one of the post's boxes, with when the post office took it in.
 export interface PostedLetter {
@@ -47,13 +46,11 @@ const OFFERS = {
   arrived: {
     description: 'A letter arrives.',
     match: MATCH,
-    whileRunning: 'count',
     message: arrived,
   },
   rang: {
     description: 'The bell rings.',
     match: z.object({}),
-    whileRunning: 'wait',
     message: rang,
   },
 } as const;
@@ -221,7 +218,7 @@ export function buildPost() {
   return {
     feature,
     takeIn,
-    ring: (wired: WiredTx, times: number, atMs: number): Promise<FireResult> =>
+    ring: (wired: WiredTx, times: number, atMs: number): Promise<void> =>
       kit.uses.triggers.fire(wired, 'rang', {
         atMs,
         isMatch: () => true,

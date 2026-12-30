@@ -11,11 +11,11 @@ import { waitForAbort } from '../turn/wait-for-abort.ts';
 import type { LoopScope } from '../types.ts';
 import {
   AGENT_ASK_TYPE,
+  ASKS_AT_ONCE,
   ASK_KINDS,
   ASK_LIMIT_MS,
   ASK_WORK,
   CUT_USAGE_WAIT_MS,
-  DEFAULT_ASKS_AT_ONCE,
 } from './constants.ts';
 import { createAskSlots } from './create-ask-slots.ts';
 import { createLiveAsk } from './create-live-ask.ts';
@@ -59,7 +59,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
   const context = parts.context;
   const guest = parts.guest;
   const options = parts.options;
-  const slots = createAskSlots(options.model.asks?.atOnce ?? DEFAULT_ASKS_AT_ONCE);
+  const slots = createAskSlots(ASKS_AT_ONCE);
 
   const liveAsks = new Set<LiveAsk>();
 

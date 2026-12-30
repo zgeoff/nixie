@@ -64,7 +64,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       userID: OWNER.id,
       operationsFor: () => [],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: HOME.id },
+      wakeLimit: { times: 4 },
     });
 
     const meanings = options.meanings;

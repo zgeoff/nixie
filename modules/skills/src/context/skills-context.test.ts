@@ -120,7 +120,7 @@ test('it gives a thread with a list only the skills it names, and says which are
         (text: string) =>
           text.includes('- orchard: ') &&
           !text.includes('- garden: ') &&
-          text.includes("so you can't read them: attic, cellar. Say so in your report."),
+          text.includes("so you can't read them: attic, cellar. Say so in your reply."),
       ),
       shownItems: [expect.stringMatching(/^skills-catalog:[0-9a-f]{64}@1$/u)],
     },

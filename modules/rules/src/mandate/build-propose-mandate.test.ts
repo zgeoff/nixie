@@ -33,7 +33,6 @@ async function setupTest() {
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
       you: 'owner',
-      widensAccess: 'ask',
       widenByRule: [],
       alwaysAsk: [],
       neverAsk: [],
