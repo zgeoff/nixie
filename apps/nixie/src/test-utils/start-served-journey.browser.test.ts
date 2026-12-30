@@ -30,6 +30,7 @@ import { startServedJourney } from './start-served-journey.ts';
 import type { ServedJourney } from './start-served-journey.ts';
 import { startStreamCounter } from './start-stream-counter.ts';
 import type { StreamCounter } from './start-stream-counter.ts';
+import { writeGardenWebClientBuild } from './write-garden-web-client-build.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import { writeJourneyModel } from './write-journey-model.ts';
 import type { JourneyModel, JourneyTurn } from './write-journey-model.ts';
@@ -266,9 +267,12 @@ async function setupTest() {
     start: async (
       model: JourneyModel | null,
       served: InstalledStore = store,
-      webEntry?: Parameters<typeof writeWebClientBuild>[1],
+      webEntry?: 'test-utils/start-garden-web.tsx',
     ) => {
-      const webDir = await writeWebClientBuild(folder, webEntry);
+      const writeClientBuild =
+        webEntry === undefined ? writeWebClientBuild : writeGardenWebClientBuild;
+
+      const webDir = await writeClientBuild(folder);
 
       const started = await startServedJourney(served, 0, {
         clock,
