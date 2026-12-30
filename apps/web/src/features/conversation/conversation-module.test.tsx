@@ -722,6 +722,34 @@ test('it says why the main conversation waits for its model while its messages l
   expect(page.rendered.getByRole('button', { name: 'Interrupt' })).toBeVisible();
 });
 
+test('it shows the notes of the main conversation while its messages load', async () => {
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.hold('conversation.read-thread');
+
+  const page = renderConversation(stub, {
+    modules: [
+      {
+        name: 'skills',
+        useTimelineNotes: (thread) => ({
+          notes: [],
+          isFailed: thread.inboxIDs.includes('conversation'),
+          retry: () => {},
+          render: () => null,
+        }),
+      },
+    ],
+  });
+
+  const failure = await page.rendered.findByText('Some changes nixie made did not load.');
+
+  expect(failure).toBeVisible();
+});
+
 test('it shows Interrupt on a page that opens after the stream told of the turn', async () => {
   const streams = buildLiveStreams();
   const page = Promise.withResolvers<{ default: typeof ThreadPage }>();

@@ -60,7 +60,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const read = useThreadHistory(threadID, onErased);
   const history = read.history;
   const thread = history.data?.pages[0]?.thread;
-  const participants: readonly Participant[] = thread?.participants ?? noParticipants;
+  const participants = thread?.participants ?? noParticipants;
   const [member] = participants;
   const membershipVersion = thread?.membershipVersion;
   const inboxID = member?.inboxID ?? (isOriginal ? CONVERSATION_THREAD_ID : null);
@@ -103,13 +103,16 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   );
 
   // The main conversation tells of its turn while its participants load.
-  const inboxIDs = useMemo(
-    () => (thread === undefined ? [inboxID] : participants.map((each) => each.inboxID)),
-    [inboxID, participants, thread],
-  );
+  const inboxIDs = useMemo(() => {
+    if (thread !== undefined) {
+      return participants.map((each) => each.inboxID);
+    }
+
+    return inboxID === null ? [] : [inboxID];
+  }, [inboxID, participants, thread]);
 
   const previews = useThreadPreviews(inboxIDs);
-  const live = previews.get(inboxID);
+  const live = inboxID === null ? undefined : previews.get(inboxID);
 
   const linkedMessage =
     linkedMessageID === undefined
@@ -247,7 +250,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       }
       inboxID={inboxID}
       isSendDisabled={membershipVersion === undefined}
-      members={participants}
+      members={thread === undefined ? undefined : participants}
       departedMembers={history.data?.pages[0]?.departedParticipants}
       names={names}
       previews={previews}

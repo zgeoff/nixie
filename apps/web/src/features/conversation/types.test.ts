@@ -1,6 +1,6 @@
 import { expectTypeOf, test } from 'bun:test';
-import type { InputOf } from '@heynixie/contract';
 import type { InboxID } from '../../system/types.ts';
+import type { ThreadRead } from './threads/types.ts';
 import type { ThreadID } from './types.ts';
 
 test('it keeps the ID of a thread apart from the ID of an inbox', () => {
@@ -8,6 +8,7 @@ test('it keeps the ID of a thread apart from the ID of an inbox', () => {
   expectTypeOf<InboxID>().not.toExtend<ThreadID>();
 });
 
-test('it lets an operation that reads a thread take no ID of an inbox', () => {
-  expectTypeOf<InboxID>().not.toExtend<InputOf<'conversation.read-thread'>['threadID']>();
+test('it types the ID of a thread and of each inbox where a page reads them', () => {
+  expectTypeOf<ThreadRead['thread']['threadID']>().toEqualTypeOf<ThreadID>();
+  expectTypeOf<ThreadRead['thread']['participants'][number]['inboxID']>().toEqualTypeOf<InboxID>();
 });

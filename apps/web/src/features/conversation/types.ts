@@ -1,7 +1,6 @@
 import type { OutputOf, WirePreview } from '@heynixie/contract';
 import type { PastedSpan } from '../../system/unsent/types.ts';
 
-// Any string fits but the ID of an agent's inbox, because it names another kind.
 export type ThreadID = string & { readonly subjectType?: 'conversation.thread' };
 
 export type Message = OutputOf<'conversation.read'>[number] & {

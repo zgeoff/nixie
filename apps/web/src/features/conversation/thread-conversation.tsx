@@ -114,7 +114,6 @@ export interface ThreadConversationProps {
   readonly linkedMessageID?: string | undefined;
   readonly threadID: ThreadID;
 
-  // null until a thread other than the main conversation tells who takes part
   readonly inboxID: InboxID | null;
   readonly agentLabel?: string | undefined;
   readonly isSendDisabled?: boolean | undefined;
@@ -130,10 +129,10 @@ export interface ThreadConversationProps {
   readonly onDraftChange: (change: (draft: Draft) => Draft) => void;
   readonly onEarlierWanted: (wanted: boolean) => void;
   readonly shownWait: RetryWait | null;
-  readonly members?: readonly Participant[];
+  readonly members?: readonly Participant[] | undefined;
   readonly departedMembers?: readonly Participant[] | undefined;
   readonly names?: ReadonlyMap<string, string>;
-  readonly previews?: ReadonlyMap<string, InboxPreview>;
+  readonly previews?: ReadonlyMap<InboxID, InboxPreview>;
   readonly erasedMessageIDs?: readonly string[];
 }
 
@@ -218,7 +217,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const retryWait = hasTurnEnded ? null : props.shownWait;
   const hasTurn = turn !== null || retryWait !== null;
   const interrupt = useInterrupt(turn?.turnID ?? pickWaitIdentity(retryWait), inboxID);
-  const inboxPreviews = props.previews ?? new Map<string, InboxPreview>();
+  const inboxPreviews = props.previews ?? new Map<InboxID, InboxPreview>();
 
   const hiddenPreviews = new Set([
     ...(props.erasedMessageIDs ?? []),

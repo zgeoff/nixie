@@ -3,19 +3,29 @@ import type { InboxID } from '../../../system/types.ts';
 import type { Draft } from '../composer/types.ts';
 import type { ThreadID } from '../types.ts';
 
-export type ThreadRead = OutputOf<'conversation.read-thread'>;
+type WireThreadRead = OutputOf<'conversation.read-thread'>;
 
-type ThreadSummary = ThreadRead['thread'];
-
-export type ThreadMessage = ThreadRead['messages'][number];
+type WireThreadSummary = WireThreadRead['thread'];
 
 export interface Participant extends Omit<
-  ThreadSummary['participants'][number],
+  WireThreadSummary['participants'][number],
   'threadID' | 'inboxID'
 > {
   readonly threadID: ThreadID;
   readonly inboxID: InboxID;
 }
+
+interface ThreadSummary extends Omit<WireThreadSummary, 'threadID' | 'participants'> {
+  readonly threadID: ThreadID;
+  readonly participants: readonly Participant[];
+}
+
+export interface ThreadRead extends Omit<WireThreadRead, 'thread' | 'departedParticipants'> {
+  readonly thread: ThreadSummary;
+  readonly departedParticipants?: readonly Participant[];
+}
+
+export type ThreadMessage = ThreadRead['messages'][number];
 
 export interface ThreadDraft {
   readonly draft: Draft;
