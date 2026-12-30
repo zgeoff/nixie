@@ -1302,7 +1302,15 @@ test('it names each memory on the card that asks you before an agent forgets it'
 
   expect(open).toMatchObject({
     kind: 'done',
-    value: [{ description: { value: { fields: [{ label: 'Memory', value: 'greenhouse key' }] } } }],
+    value: [
+      {
+        description: {
+          value: {
+            fields: [{ label: 'Memory', value: `${remembered.value.shortID}: greenhouse key` }],
+          },
+        },
+      },
+    ],
   });
 });
 

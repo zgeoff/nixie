@@ -29,8 +29,8 @@ is asking from the actor of the action and never from its input. An item out of 
 that does not exist. A link to it shows only the type of its target.
 
 An agent's memory setting decides only whether nixie puts the memory index, recalled memories and
-news about changed memories in front of it, in a thread or a call. It never takes a tool away from
-the agent or hides an item.
+news about changed memories in front of it in a thread, and the index in a call. It never takes a
+tool away from the agent or hides an item.
 
 An agent can edit and retire a system item that another agent made. Only the agent that made it, or
 the user, can forget it or make it agent level again. A system moment shows the messages and tool

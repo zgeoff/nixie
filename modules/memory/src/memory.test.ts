@@ -436,6 +436,33 @@ test('it names the agent that wrote the words, to every agent but that one', asy
   });
 });
 
+test('it keeps the writer of the words when another agent changes the end time alone', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.juniper.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Likes rain',
+      subject: 'owner',
+      isSystem: true,
+    }),
+  );
+
+  await readDoneValue(
+    ctx.assistant.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      until: ctx.clock.now() + 3 * DAY_MS,
+    }),
+  );
+
+  const read = await readDoneValue(
+    ctx.assistant.act('memory.recall', { itemIDs: [written.itemID] }),
+  );
+
+  expect(read).toMatchObject({ items: [{ version: 2, writerName: 'Juniper' }] });
+});
+
 test('it opens a session index with only what its agent can find', async () => {
   const ctx = await setupTest();
 

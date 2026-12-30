@@ -122,7 +122,7 @@ function formatSentence(input: ForgetInput): string {
     : `Forget ${input.items.length} memory items, for good`;
 }
 
-// A line of the card for each item, with its gist, so the log gains no copy of the whole words.
+// A line of the card for each item, with its short ID, which tells apart two of the same gist.
 async function readForgottenFields(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
@@ -132,13 +132,14 @@ async function readForgottenFields(
   const lookups = await readMemoryItems(tx, parts, listItemIDs(items), { kind: 'every' });
 
   return lookups.map((lookup) => {
-    const body = lookup.kind === 'found' ? lookup.item.body : null;
-
-    if (body === null) {
+    if (lookup.kind !== 'found') {
       return { label: 'Memory', value: UNSEEN_ITEM };
     }
 
-    return { label: 'Memory', value: body.gist === '' ? body.text : body.gist };
+    const item = lookup.item;
+    const words = item.body.gist === '' ? item.body.text : item.body.gist;
+
+    return { label: 'Memory', value: `${item.shortID}: ${words}` };
   });
 }
 

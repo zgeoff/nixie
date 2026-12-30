@@ -79,11 +79,8 @@ export async function readMemoryItems(
 
     const aboutName = await readAboutName(tx, parts, lookup.item.body.subject, owner);
 
-    const writerName = await readWriterName(tx, parts, {
-      reach,
-      isByOwner: lookup.facts.is_by_owner === 1,
-      actorID: rowOf.get(id)?.words_actor_id ?? null,
-    });
+    const writerName =
+      lookup.facts.is_by_owner === 1 ? null : await readWriterName(tx, parts, lookup.item, reach);
 
     lookups.push({ ...lookup, aboutName, writerName });
   }
@@ -104,17 +101,11 @@ function readCurrentFacts(tx: ReadTx<MemoryScope>, itemIDs: readonly string[]) {
         .onRef('memory_item_versions.item_id', '=', 'memory_facts.item_id')
         .onRef('memory_item_versions.version', '=', 'memory_facts.edited_version'),
     )
-    .leftJoin('memory_item_versions as words', (join) =>
-      join
-        .onRef('words.item_id', '=', 'memory_facts.item_id')
-        .onRef('words.version', '=', 'memory_facts.words_version'),
-    )
     .selectAll('memory_facts')
     .select([
       'memory_item_items.created_at_ms',
       'memory_item_items.changed_at_ms',
       'memory_item_versions.at_ms',
-      'words.actor_id as words_actor_id',
     ])
     .where('memory_facts.item_id', 'in', itemIDs)
     .execute();
@@ -141,13 +132,7 @@ function toItemLookup(
     return { kind: 'damaged', detail: `item ${read.item.shortID} lacks its facts` };
   }
 
-  const {
-    created_at_ms: createdAtMs,
-    changed_at_ms: changedAtMs,
-    at_ms: atMs,
-    words_actor_id: _wordsActorID,
-    ...facts
-  } = row;
+  const { created_at_ms: createdAtMs, changed_at_ms: changedAtMs, at_ms: atMs, ...facts } = row;
 
   // An imported item may not have brought the version of its last edit.
   const editedAtMs = atMs ?? createdAtMs;
