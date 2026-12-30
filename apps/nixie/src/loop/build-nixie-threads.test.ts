@@ -1283,6 +1283,52 @@ test('it keeps an agent’s transcript as other agents join, are renamed and lea
   });
 });
 
+test('it tells the others that an agent left and joined again between their turns', async () => {
+  const ctx = await setupTest([]);
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+
+  await ctx.send('Kestrel is here to help.', joined.membershipVersion);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(2);
+  });
+
+  const removed = await ctx.removeGuest(joined.guest.membershipID);
+
+  invariant(removed.kind === 'done', () => JSON.stringify(removed));
+
+  const rejoined = await ctx.addGuest();
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+
+  await ctx.send('Kestrel is back.', rejoined.membershipVersion);
+
+  const [first, second] = await waitFor(() => {
+    const kept = ctx.scripted.requests.filter(ctx.isOriginal);
+
+    expect(kept).toHaveLength(2);
+
+    return kept;
+  });
+
+  invariant(first !== undefined && second !== undefined);
+
+  const added = second.messages
+    .slice(first.messages.length)
+    .flatMap((message) => (message.role === 'user' ? [message.text] : []));
+
+  expect({
+    system: second.system,
+    messages: second.messages.slice(0, first.messages.length),
+  }).toStrictEqual({ system: first.system, messages: [...first.messages] });
+
+  expect(added.join('\n')).toContain(
+    'Kestrel left this thread and joined again, without what it read here before.',
+  );
+});
+
 test('it tells the others that an agent left once you retire it', async () => {
   const ctx = await setupTest([]);
   const joined = await ctx.addGuest();

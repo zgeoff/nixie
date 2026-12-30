@@ -21,6 +21,27 @@ test.each([
     text: 'Teal joined this thread. Wren left this thread. The other agent in this thread is Teal.',
   },
   {
+    title: 'one that left and joined again',
+    before: [
+      { id: 'a-1', name: 'Wren' },
+      { id: 'a-2', name: 'Teal' },
+    ],
+    now: [
+      { id: 'a-3', name: 'Wren' },
+      { id: 'a-2', name: 'Teal' },
+    ],
+    text: 'Wren left this thread and joined again, without what it read here before.',
+  },
+  {
+    title: 'one that joined again as another left',
+    before: [
+      { id: 'a-1', name: 'Wren' },
+      { id: 'a-2', name: 'Teal' },
+    ],
+    now: [{ id: 'a-3', name: 'Wren' }],
+    text: 'Wren left this thread and joined again, without what it read here before. Teal left this thread. The other agent in this thread is Wren.',
+  },
+  {
     title: 'a new name',
     before: [
       { id: 'a-1', name: 'Wren' },

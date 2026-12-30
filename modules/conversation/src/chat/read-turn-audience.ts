@@ -12,7 +12,8 @@ interface AudienceNeeds {
 }
 
 // Who takes part in the thread of the inbox, with the name of each other agent that can still take a
-// turn. One that you retired keeps its place in the thread, and reads and says nothing there.
+// turn. One that you retired keeps its place in the thread, and reads and says nothing there. Each
+// goes by its membership, because an agent that joins again starts with nothing it read before.
 export async function readTurnAudience(
   wired: WiredRead,
   needs: AudienceNeeds,
@@ -24,7 +25,7 @@ export async function readTurnAudience(
     others.map(async (member) => {
       const name = await needs.readAgentName(wired, member.agentID);
 
-      return name === null ? [] : [{ id: member.agentID, name }];
+      return name === null ? [] : [{ id: member.membershipID, name }];
     }),
   );
 
