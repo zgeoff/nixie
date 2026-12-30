@@ -17,7 +17,6 @@ import { buildVectorQuery } from './ranking/build-vector-query.ts';
 import { toStoredVector } from './ranking/create-vector-index.ts';
 import type {
   EncoderSession,
-  KeywordIndex,
   OwnerSearch,
   QueryVector,
   SearchDeclaration,
@@ -55,34 +54,9 @@ export function createSearch(options: SearchOptions): Search {
   const rounds = new Set<Promise<void>>();
   const closing = new AbortController();
 
-  const opened: KeywordIndex[] = [];
-
-  // A failed open closes the indexes opened before it, so a refused start leaves none open.
-  const openKeywords = (): KeywordIndex => {
-    try {
-      const keywords = options.openKeywordIndex();
-
-      opened.push(keywords);
-
-      return keywords;
-    } catch (error) {
-      const closeErrors = closeKeywordIndexes(opened);
-
-      if (closeErrors.length === 0) {
-        throw error;
-      }
-
-      throw new AggregateError(
-        closeErrors,
-        `a keyword index failed to open (${toErrorMessage(error)}), and ${String(closeErrors.length)} of the ${String(opened.length)} opened before it failed to close`,
-        { cause: error },
-      );
-    }
-  };
-
   const owners = new Map(
     options.owners.map((owner) => {
-      const keywords = openKeywords();
+      const keywords = options.openKeywordIndex();
 
       const index = createOwnerIndex({
         declarations: owner.declarations,
@@ -127,42 +101,14 @@ export function createSearch(options: SearchOptions): Search {
 
       await Promise.allSettled(rounds);
 
-      const closeErrors = closeKeywordIndexes([...owners.values()].map((owner) => owner.keywords));
-
       // The encoder releases its model only after a run in flight ends, so this waits for it.
       await handle?.close();
 
-      if (closeErrors.length === 1) {
-        throw closeErrors[0];
-      }
-
-      if (closeErrors.length > 1) {
-        throw new AggregateError(
-          closeErrors,
-          `${String(closeErrors.length)} keyword indexes failed to close`,
-        );
+      for (const owner of owners.values()) {
+        owner.keywords.close();
       }
     },
   };
-}
-
-// Closes each index, every one even when an earlier close throws, and returns the errors thrown.
-function closeKeywordIndexes(indexes: readonly KeywordIndex[]): unknown[] {
-  const errors: unknown[] = [];
-
-  for (const keywords of indexes) {
-    try {
-      keywords.close();
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-
-  return errors;
-}
-
-function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 interface OwnerParts {
