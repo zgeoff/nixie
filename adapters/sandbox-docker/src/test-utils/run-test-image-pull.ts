@@ -1,18 +1,18 @@
-import { probeImage } from '../docker/probe-image.ts';
+import type { Clock } from '@zgeoff/std';
 import { runDocker } from '../docker/run-docker.ts';
 
 // Google's cache of Docker Hub can fail a pull for a while, such as when it answers that a layer of
-// the pinned digest is not found, and serve it on a later pull. So one failed pull, even one with
-// no daemon answering, fails no CI job.
+// the pinned digest is not found, and serve it on a later pull. So one failed pull, or a daemon
+// that doesn't answer yet, fails no CI job.
 export async function runTestImagePull(
   dockerPath: string,
   image: string,
   waitsMs: readonly number[],
-  sleep: (durationMs: number) => Promise<void>,
+  clock: Pick<Clock, 'sleep'>,
 ): Promise<void> {
-  const isHeld = await probeImage(dockerPath, image);
+  const inspected = await runDocker(dockerPath, ['image', 'inspect', '--format', '{{.Id}}', image]);
 
-  if (isHeld) {
+  if (inspected.code === 0) {
     return;
   }
 
@@ -20,9 +20,11 @@ export async function runTestImagePull(
 
   for (const waitMs of [0, ...waitsMs]) {
     if (waitMs > 0) {
-      console.error(`docker pull ${image} failed, so it pulls again in ${String(waitMs)} ms`);
+      console.error(
+        `docker pull ${image} failed: ${failures.at(-1) ?? ''}. It pulls again in ${String(waitMs)} ms`,
+      );
 
-      await sleep(waitMs);
+      await clock.sleep(waitMs);
     }
 
     const pulled = await runDocker(dockerPath, ['pull', '--quiet', image]);

@@ -1,12 +1,16 @@
+import { systemClock } from '@zgeoff/std';
 import { runDocker } from '../docker/run-docker.ts';
-import { PULL_WAITS_MS, TEST_IMAGE } from './constants.ts';
+import { TEST_IMAGE } from './constants.ts';
 import { runTestImagePull } from './run-test-image-pull.ts';
 
 // CI runs this before the Docker tests, so neither a cold pull nor the runner's first container
 // start counts against the first test's limit.
 const pullStartMs = performance.now();
 
-await runTestImagePull('docker', TEST_IMAGE, PULL_WAITS_MS, Bun.sleep);
+// the waits before each later pull, about a minute in all
+const pullWaitsMs = [5000, 15_000, 45_000];
+
+await runTestImagePull('docker', TEST_IMAGE, pullWaitsMs, systemClock);
 
 const runStartMs = performance.now();
 
