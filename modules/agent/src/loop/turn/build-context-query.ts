@@ -1,4 +1,5 @@
 import type { ContextQuery } from '../../types.ts';
+import { collectEndedItems } from './collect-ended-items.ts';
 import { collectGivenItems } from './collect-given-items.ts';
 import type { StepRun } from './types.ts';
 
@@ -12,6 +13,7 @@ export function buildContextQuery(run: StepRun, asked: Asked, signal: AbortSigna
     text: asked.text,
     changed: asked.changed,
     givenItems: collectGivenItems(run.records),
+    ...(asked.opening === null ? {} : { endedItems: collectEndedItems(run.records) }),
     contextWindow: run.runtime.model?.contextWindow ?? 0,
     model: run.runtime.model?.model ?? null,
     opening: asked.opening,

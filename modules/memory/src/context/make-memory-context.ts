@@ -41,7 +41,11 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     }
 
     const opens = query.opening !== null;
-    const toldSeq = !opens && !isForChangeAlone ? pickToldSeq(query.givenItems) : null;
+
+    // The recent messages that a new transcript repeats can hold words that changed since, which the
+    // index alone never corrects.
+    const toldItems = opens ? (query.endedItems ?? []) : query.givenItems;
+    const toldSeq = isForChangeAlone ? null : pickToldSeq(toldItems);
     const needsNewsStart = opens || (!isForChangeAlone && toldSeq === null);
 
     const result = await query.act('memory.context', {

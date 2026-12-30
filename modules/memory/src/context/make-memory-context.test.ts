@@ -251,6 +251,35 @@ test('it tells the conversation once of a change that you made on the page', asy
   });
 });
 
+test('it tells a transcript that replaces an older one of a change that the older one never heard', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Waters the ferns on Mondays');
+  const older = await ctx.readContext([], { opening: 'first' });
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'Waters the ferns on Fridays',
+    }),
+  );
+
+  const opened = await ctx.readContext([], {
+    opening: 'model',
+    endedItems: older.flatMap((block) => block.shownItems ?? []),
+  });
+
+  const after = await ctx.readContext(opened);
+
+  expect({ opened: opened.map((block) => block.text), after }).toStrictEqual({
+    opened: [
+      expect.stringContaining(`[${written.shortID}]`),
+      expect.stringContaining('Waters the ferns on Fridays'),
+    ],
+    after: [],
+  });
+});
+
 test('it brings an item that bears on what a step changed, and only once', async () => {
   const ctx = await setupTest();
 

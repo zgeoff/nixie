@@ -160,6 +160,37 @@ test('it opens a new transcript for a changed model at the start of the next tur
   ]);
 });
 
+test('it gives a context source what the ended turns were shown as a new transcript opens, and nothing after a fresh start', async () => {
+  const queries: (readonly string[] | undefined)[] = [];
+
+  const ctx = await setupTest({
+    readContext: () => [
+      (query) => {
+        queries.push(query.endedItems);
+
+        return Promise.resolve([
+          { title: 'Beds', text: 'North is dug.', shownItems: ['beds:north@1'] },
+        ]);
+      },
+    ],
+  });
+
+  ctx.script({ text: 'Hello.' }, { text: 'Still here.' }, { text: 'Hello again.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+
+  ctx.model.name = 'greenhouse-2';
+
+  await ctx.say('Are you there?');
+  await ctx.settle();
+  await ctx.startFresh();
+  await ctx.say('Good morning.');
+  await ctx.settle();
+
+  expect(queries).toStrictEqual([[], ['beds:north@1'], []]);
+});
+
 test('it says that a fresh start opened the transcript', async () => {
   const ctx = await setupTest();
 
