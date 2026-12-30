@@ -11,6 +11,7 @@ import { COPY_FILES } from '../write-store-copy.ts';
 import { checkLiveStore } from './check-live-store.ts';
 import { RESTORE_STAGE_PREFIX } from './constants.ts';
 import { formatStoreState } from './format-store-state.ts';
+import { moveStoreAside } from './move-store-aside.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
 import { readCopiedStore } from './read-copied-store.ts';
 import { removeRestoreStages } from './remove-restore-stages.ts';
@@ -94,15 +95,15 @@ async function writeJoinedStore(
   const files = work.files;
   const storePath = work.lock.realPath;
   const restoring = join(staging, COPY_FILES.data);
-  const refusal = files.hasLive ? await checkLiveStore(work) : null;
+  const live = files.hasLive ? await checkLiveStore(work) : null;
 
-  if (refusal !== null) {
-    return refusal;
+  if (live?.kind === 'refused') {
+    return live;
   }
 
   // The last close removes the log, so a log left now belongs to another connection, and may
   // hold writes the store file lacks. The swap removes it, which would lose those writes.
-  if (files.hasLive && existsSync(`${storePath}-wal`)) {
+  if (live?.kind === 'replaceable' && existsSync(`${storePath}-wal`)) {
     return {
       kind: 'refused',
       reason: 'store-open',
@@ -143,6 +144,14 @@ async function writeJoinedStore(
     if (counted.missing > 0) {
       return buildFilesRefusal(work, counted);
     }
+  }
+
+  if (live?.kind === 'damaged') {
+    const aside = moveStoreAside(storePath, request.clock.now());
+
+    request.warn(
+      `the store at ${request.dataPath} was damaged (${live.reason}), so the restore moved it to ${aside}, with any log beside it. It can still hold your keys: delete it once you no longer need it`,
+    );
   }
 
   // SQLite would replay the old store's log into the restored file.

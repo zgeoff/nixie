@@ -5,12 +5,9 @@ import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
-import { buildFailureRefusal } from './build-failure-refusal.ts';
-import { buildUnreadableRefusal } from './build-unreadable-refusal.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
-import { formatShellWord } from './format-shell-word.ts';
+import { formatStoreState } from './format-store-state.ts';
 import { isSystemError } from './is-system-error.ts';
-import { readEveryByte } from './read-every-byte.ts';
 import { readFoldersIssue } from './read-folders-issue.ts';
 import type {
   BackupRestoreRequest,
@@ -23,7 +20,6 @@ import { writeRestoredStore } from './write-restored-store.ts';
 
 export const RESTORE_STEPS: RestoreSteps = {
   openLock: openWriterLock,
-  readBytes: readEveryByte,
   openStore: openSqliteStore,
   restoreCopy: restoreStoreCopy,
   writeMissingFiles,
@@ -50,11 +46,13 @@ export async function restoreBackup(
       return progress.restored;
     }
 
-    return buildFailureRefusal({
-      request,
-      error,
-      hasStore: existsSync(request.dataPath),
-    });
+    const state = formatStoreState(request.dataPath, existsSync(request.dataPath));
+
+    return {
+      kind: 'refused',
+      reason: 'restore-failed',
+      detail: `${error.message}; ${state}. Put that right, then run the restore again`,
+    };
   }
 }
 
@@ -68,22 +66,10 @@ async function runRestoreSteps(
   const backupKeys = join(from, COPY_FILES.apart);
   const hasLive = existsSync(request.dataPath);
 
-  // A folder that this user may not enter looks as if it held nothing.
-  const accessIssue = readAccessIssue(backupData);
-
-  if (accessIssue !== null) {
-    return buildUnreadableRefusal({
-      what: `the backup in ${from}`,
-      reason: accessIssue,
-      dataPath: request.dataPath,
-      hasLive,
-    });
-  }
-
   // A symlink may name a .partial folder by another name.
   if (
     from.endsWith('.partial') ||
-    !existsSync(backupData) ||
+    statSync(backupData, { throwIfNoEntry: false }) === undefined ||
     realpathSync(from).endsWith('.partial')
   ) {
     return {
@@ -156,10 +142,12 @@ async function runRestoreSteps(
   }
 
   if (!request.isConfirmed) {
+    const quoted = `'${from.replaceAll("'", String.raw`'\''`)}'`;
+
     return {
       kind: 'refused',
       reason: 'unconfirmed',
-      detail: `to restore, run nixie restore --from ${formatShellWord(from)} --yes`,
+      detail: `to restore, run nixie restore --from ${quoted} --yes`,
     };
   }
 
@@ -190,22 +178,6 @@ async function runRestoreSteps(
     });
   } finally {
     lock.release();
-  }
-}
-
-// Why the file system won't say whether the file is there, or null when it does.
-function readAccessIssue(path: string): string | null {
-  try {
-    statSync(path, { throwIfNoEntry: false });
-
-    return null;
-  } catch (error) {
-    if (!isSystemError(error)) {
-      throw error;
-    }
-
-    // A path through a file leads to no backup, whoever reads it.
-    return 'code' in error && error.code === 'ENOTDIR' ? null : error.message;
   }
 }
 

@@ -1,5 +1,4 @@
 import { basename } from 'node:path';
-import { buildUnreadableRefusal } from './build-unreadable-refusal.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { readFileDamage } from './read-file-damage.ts';
 import type { BackupFiles, RefusedRestore } from './types.ts';
@@ -12,24 +11,19 @@ export async function readBackupDamage(
   for (const path of [files.backupData, files.backupKeys]) {
     const damage = await readFileDamage(path);
 
-    const what = `the ${basename(path)} in ${files.from}`;
-
-    if (damage?.kind === 'unreadable') {
-      return buildUnreadableRefusal({
-        what,
-        reason: damage.reason,
-        dataPath,
-        hasLive: files.hasLive,
-      });
-    }
-
     if (damage !== null) {
       const state = formatStoreState(dataPath, files.hasLive);
+      const found = damage.kind === 'damaged' ? 'is damaged' : "can't be read";
+
+      const next =
+        damage.kind === 'damaged'
+          ? 'Restore another backup'
+          : 'Put that right, then run the restore again';
 
       return {
         kind: 'refused',
-        reason: 'backup-damaged',
-        detail: `${what} is damaged: ${damage.reason}; nothing was restored, and ${state}. Restore another backup`,
+        reason: `backup-${damage.kind}`,
+        detail: `the ${basename(path)} in ${files.from} ${found}: ${damage.reason}; nothing was restored, and ${state}. ${next}`,
       };
     }
   }
