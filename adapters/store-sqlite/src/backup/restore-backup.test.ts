@@ -1456,7 +1456,9 @@ test('it refuses the wrong configured root key before replacing the store', asyn
 test.each([
   {
     problem: 'missing',
-    replace: (path: string) => rmSync(path),
+    replace: (path: string) => {
+      rmSync(path);
+    },
     detail: /put the 32-byte root key/u,
   },
   {
@@ -1469,7 +1471,9 @@ test.each([
   },
   {
     problem: 'the wrong length',
-    replace: (path: string) => writeFileSync(path, new Uint8Array(31)),
+    replace: (path: string) => {
+      writeFileSync(path, new Uint8Array(31));
+    },
     detail: /must hold exactly 32/u,
   },
 ])('it keeps the store when the configured root key is $problem', async (row) => {
