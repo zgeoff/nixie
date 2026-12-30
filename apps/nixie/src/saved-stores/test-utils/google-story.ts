@@ -16,7 +16,7 @@ const CLIENT = {
 
 // A sign-in that you give up, an account that you forget, and a client that you take away. The next
 // account finds a mail, sends one and looks for new ones. You turn it off and on, its sign-in ends, which
-// the conversation hears, and you sign in to it again.
+// the conversation hears before a search of it fails, and you sign in to it again.
 export const GOOGLE_STORY: StoryPart = {
   feature: 'google',
   origin: 'https://nixie.example',
@@ -152,7 +152,10 @@ async function writeEnded(nixie: StoryNixie): Promise<void> {
 
   await nixie.runWorker('secrets.renew-sign-ins');
 
-  nixie.queueAnswers({ text: 'I heard.' });
+  nixie.queueAnswers(
+    { toolUses: [{ name: 'gmail_search', input: { query: 'orders' } }] },
+    { text: 'I heard.' },
+  );
 
   await nixie.runWorker('threads.conversation-1');
 }

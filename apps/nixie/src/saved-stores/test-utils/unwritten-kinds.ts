@@ -1,20 +1,23 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const ENDED_SIGN_IN = 'nixie drops the words of a sign-in in your browser as it ends';
+const OLDER_STORES = 'only an older store holds this event, because nixie no longer writes it';
 const THREAD_UPGRADE = 'nixie writes this during conversion of an old installation';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
-  'agent.cursor': 'nixie reads this event from older stores and no longer writes it',
+  'agent.cursor': OLDER_STORES,
   'agent.limited':
     'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
   'agents.agent-flagged': 'no operation or worker flags an agent profile',
   'agents.agent-restored': 'no operation or worker restores an agent profile',
-  'code.run-imported': 'nixie reads this event from older stores and no longer writes it',
+  'code.run-imported': OLDER_STORES,
   'conversation.history-imported': THREAD_UPGRADE,
   'conversation.history-referenced': THREAD_UPGRADE,
   'conversation.schedule-held':
     'only a schedule whose agent is unavailable when it comes due writes it, and retiring an agent cancels its schedules',
+  'files.opened': OLDER_STORES,
+  'google.run-told': OLDER_STORES,
   'instructions.prompt-flagged': 'no operation or worker flags a prompt',
   'instructions.prompt-restored': 'no operation or worker restores a prompt',
   'instructions.prompt-retired': 'no operation or worker retires a prompt',
@@ -41,6 +44,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'moments.moment-flagged': 'no operation or worker flags a moment',
   'notebook.note-flagged': 'no operation or worker flags a note',
+  'notebook.private-opened': OLDER_STORES,
   'notifications.message-deferred':
     'the push service in the story accepts each message at once, so no retry falls in quiet hours',
   'notifications.turned-off':
@@ -48,18 +52,39 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'reminders.destination-imported': THREAD_UPGRADE,
   'reminders.held':
     'only a reminder whose thread is unavailable when it comes due writes it, and no operation removes a thread',
+  'rules.grant-offer-closed': OLDER_STORES,
+  'rules.grant-offered': OLDER_STORES,
   'rules.rule-archived': THREAD_UPGRADE,
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
+  'rules.task-rule-written': OLDER_STORES,
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation or worker flags a widget',
   'secrets.sign-in-ended': ENDED_SIGN_IN,
   'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation or worker flags a skill',
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
-  'tasks.model-taken':
-    'only a run whose model has gone writes it, and the story takes no model away',
-  'tasks.tool-gone':
-    'only a task that loses a tool it was given writes it, and the story gives no task a tool that goes',
+  'tasks.ask-closed': OLDER_STORES,
+  'tasks.asked': OLDER_STORES,
+  'tasks.changed': OLDER_STORES,
+  'tasks.created': OLDER_STORES,
+  'tasks.ended': OLDER_STORES,
+  'tasks.ending': OLDER_STORES,
+  'tasks.message-kept': OLDER_STORES,
+  'tasks.metered': OLDER_STORES,
+  'tasks.model-taken': OLDER_STORES,
+  'tasks.replied': OLDER_STORES,
+  'tasks.reported': OLDER_STORES,
+  'tasks.run-ended': OLDER_STORES,
+  'tasks.run-opened': OLDER_STORES,
+  'tasks.settings-changed': OLDER_STORES,
+  'tasks.skipped': OLDER_STORES,
+  'tasks.tool-gone': OLDER_STORES,
+  'tasks.transcript-erased': OLDER_STORES,
+  'tasks.transcript-queued': OLDER_STORES,
+  'tasks.undone': OLDER_STORES,
+  'tasks.wait-broken': OLDER_STORES,
+  'tasks.wait-set': OLDER_STORES,
+  'tasks.woken': OLDER_STORES,
   'threads.action-counted':
     'no feature of the standard distribution limits how often a run may act',
   'threads.action-settled':
