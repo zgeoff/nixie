@@ -36,12 +36,12 @@ courier receive a copy.
 ### Which agent a rule is for
 
 A rule names agents by the agent ID that the user and the agents already read in threads. The server
-saves each as the ID of the actor the agent acts as, which is what an action carries, and refuses an
-ID that belongs to no agent. A caller that is no agent, such as a command typed on nixie's own
-machine, has a name of its own. A refusal or a question for the first agent also binds each agent
-added later.
+refuses an ID that belongs to no agent. It saves any other ID as the ID of the actor the agent acts
+as, which is what an action carries. A caller that is no agent, such as a command typed on nixie's
+own machine, has a name of its own. A refusal or a question for the first agent also binds each
+agent added later.
 
-A saved actor that no agent or other caller has matches nothing, and nixie shows that beside the
+A saved actor matches nothing when no agent or other caller has it, and nixie shows that beside the
 rule.
 
 ### When the price is missing

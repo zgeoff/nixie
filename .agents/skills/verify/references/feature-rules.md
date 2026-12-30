@@ -8,8 +8,8 @@ a while with a mandate, a set of allow rules that ends by itself.
 
 - list: `/rules` shows the mandates in force, then each rule in words. The user can show the retired
   rules too.
-- form: the user writes a rule at `/rules/new`, or changes one on its page, and ticks under "Agents"
-  the agents it is for.
+- form: the user writes a rule at `/rules/new`, or changes one on its page, and ticks the agents it
+  is for under "Agents".
 - test: the user tests a call beside the form, and sees what the draft would rule on it.
 - save: the user saves a rule, with a passkey when it gives nixie more freedom.
 - retire: the user retires, restores or forgets a rule on its page.
@@ -56,19 +56,21 @@ bun verify browser press End --role combobox --name 'What nixie does'
 bun verify browser click --role button --name Save
 ```
 
-To write a rule for one agent, tick its name under "Agents" before you save. The words on the rule's
-page then name it:
+To write a rule for one agent, tick its name under "Agents" before you save:
 
 ```wringer
 bun verify browser check --role checkbox --name 'the assistant'
 ```
 
-To check the refusal, queue a rule that names an ID no agent has, and send a message. In the
-conversation, open the line "rules change", then "rules.change → refused", to read why:
+The words on the rule's page then name the agent.
+
+To check the refusal, queue a rule that names an ID no agent has, and send a message:
 
 ```wringer
 bun verify action script-reply --rule-write '{"name":"no mail","ruling":"deny","effects":["mail.send"],"agents":["agn_9kx3"]}' --text 'Refused.'
 ```
+
+To read why, open the line "rules change" in the conversation, then "rules.change → refused".
 
 Start a mandate. It ends at the next midnight, or when you press "End now":
 
