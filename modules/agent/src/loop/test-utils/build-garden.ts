@@ -75,7 +75,6 @@ export function buildGarden(parts: GardenParts) {
         }),
     readPersona: () => Promise.resolve(hooks.persona ?? facts.persona),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
-    ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
     ...(renderCompaction === undefined
       ? {}
       : {

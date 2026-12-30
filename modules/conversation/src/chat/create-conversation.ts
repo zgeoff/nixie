@@ -239,15 +239,13 @@ export function createConversation(options: CreateConversationOptions) {
           conversation: options,
           search: kit.uses.ordinarySearch,
           readIsOpen,
-          deliver:
-            ordinaryOptions.deliver ??
-            ((wired, delivery) =>
-              writeInboxDeliveries(
-                wired,
-                delivery,
-                kit.uses.messages,
-                ordinaryOptions.giveWithoutRecipients,
-              )),
+          deliver: (wired, delivery) =>
+            writeInboxDeliveries(
+              wired,
+              delivery,
+              kit.uses.messages,
+              ordinaryOptions.giveWithoutRecipients,
+            ),
         });
 
   const schedules =

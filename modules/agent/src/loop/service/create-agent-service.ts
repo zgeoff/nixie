@@ -328,7 +328,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
                 feature: chosen.owner ?? feature,
                 work: MODEL_WORK,
                 reaches: chosen.reaches,
-                runsWhileHeld: running.options.runsWhileHeld !== undefined,
                 signal,
               }),
             tellSent:

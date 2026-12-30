@@ -8,7 +8,7 @@ export async function writeInboxDeliveries(
   wired: WiredTx,
   post: OrdinaryDelivery,
   messages: Threads<ReturnType<typeof createInboxMessageTypes>>,
-  giveWithoutRecipients: NonNullable<OrdinaryOptions['giveWithoutRecipients']>,
+  giveWithoutRecipients: OrdinaryOptions['giveWithoutRecipients'],
 ): Promise<OrdinaryDelivered> {
   if (post.recipients.length === 0) {
     const refused = await giveWithoutRecipients(wired, post);

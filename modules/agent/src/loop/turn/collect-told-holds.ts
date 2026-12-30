@@ -1,8 +1,8 @@
 import type { PastHold } from '@heynixie/kernel';
 import type { LoopRecord } from '../state/types.ts';
-import type { ThreadStep, UnreadMessage } from './types.ts';
+import type { UnreadMessage } from './types.ts';
 
-export interface HoldFacts extends Pick<ThreadStep, 'runsWhileHeld'> {
+export interface HoldFacts {
   // The holds lifted since the thread last read what came.
   readonly holds: readonly PastHold[];
   readonly records: readonly LoopRecord[];
@@ -17,10 +17,6 @@ export interface HoldFacts extends Pick<ThreadStep, 'runsWhileHeld'> {
 // user knows what became of their own message, so it tells of no hold.
 export function collectToldHolds(facts: HoldFacts): readonly PastHold[] {
   return facts.holds.filter((hold) => {
-    if (hold.scope === 'all' && facts.runsWhileHeld === true) {
-      return false;
-    }
-
     const isUnreadHeld = facts.messages.some(
       (message) =>
         message.wakesAtMs !== null &&

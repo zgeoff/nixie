@@ -74,7 +74,6 @@ interface ScheduledOpening extends Omit<ScheduledThread, 'when'> {
 
 interface HeldScheduleNotice {
   readonly scheduleID: string;
-  readonly agentID: string;
   readonly reason: string;
   readonly key: string;
 }

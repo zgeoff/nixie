@@ -18,7 +18,6 @@ export function createModelThreadsUse<S extends Scope>(
   const running: OwnThreads & ServiceUse<string, S> = threads.runners.use<S>({
     slots: options.slots,
     ...(options.userSlots === undefined ? {} : { userSlots: options.userSlots }),
-    ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
     runStep: (step) =>
       attachment.getPorts().runTurns(step, {
         options,
@@ -49,8 +48,6 @@ export function createModelThreadsUse<S extends Scope>(
         },
       });
     },
-    lookAgain: running.lookAgain,
-    readWaiting: running.readWaiting,
     readRecord: running.readRecord,
     forgetMessage: running.forgetMessage,
     startFresh: (wired, threadID) => attachment.getPorts().startFresh(wired, threadID),

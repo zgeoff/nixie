@@ -3,7 +3,7 @@ import type { ChatKit } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { readActiveParticipants } from './read-active-participants.ts';
 import { readReceipt } from './read-receipt.ts';
-import type { OrdinaryOptions } from './types.ts';
+import type { DeliverOrdinary, OrdinaryOptions } from './types.ts';
 import { writeMessage } from './write-message.ts';
 
 interface DueNote {
@@ -22,7 +22,7 @@ interface TimedNotice {
 
 export function wireTimedDeliveries(
   kit: ChatKit,
-  deliver: NonNullable<OrdinaryOptions['deliver']>,
+  deliver: DeliverOrdinary,
   readAgentName: OrdinaryOptions['readAgentName'],
 ) {
   return {

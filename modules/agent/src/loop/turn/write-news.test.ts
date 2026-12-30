@@ -342,7 +342,7 @@ test('it keeps the news in the transcript after the message is forgotten', async
 });
 
 test('it tells each lasting thread once that nixie was restored, at the next turn, and wakes it for nothing', async () => {
-  const ctx = await setupTest({ runsWhileHeld: true });
+  const ctx = await setupTest();
 
   ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
 
@@ -359,6 +359,7 @@ test('it tells each lasting thread once that nixie was restored, at the next tur
 
   const woken = ctx.requests.length;
 
+  await ctx.resume();
   await ctx.say('Where were we?');
   await ctx.settle();
   await ctx.restart();
@@ -403,20 +404,21 @@ test('it tells of a restore that the user resumed before the next turn', async (
 });
 
 test('it tells of each copy that nixie is restored from', async () => {
-  const ctx = await setupTest({ runsWhileHeld: true });
+  const ctx = await setupTest();
 
   ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
 
   await ctx.say('Hi.');
   await ctx.settle();
   await ctx.writeRestoredFrom('copy-1');
+  await ctx.resume();
   await ctx.say('Where were we?');
   await ctx.settle();
-  await ctx.resume();
 
   ctx.clock.advance(60_000);
 
   await ctx.writeRestoredFrom('copy-2');
+  await ctx.resume();
   await ctx.say('And now?');
   await ctx.settle();
 
@@ -424,7 +426,7 @@ test('it tells of each copy that nixie is restored from', async () => {
 });
 
 test('it says nothing of a restore to a thread that opened after it', async () => {
-  const ctx = await setupTest({ runsWhileHeld: true });
+  const ctx = await setupTest();
 
   ctx.script({ text: 'One.' }, { text: 'Two.' });
 
@@ -432,6 +434,7 @@ test('it says nothing of a restore to a thread that opened after it', async () =
 
   ctx.clock.advance(60_000);
 
+  await ctx.resume();
   await ctx.openPlot('plot');
   await ctx.sayTo('plot', 'Hi.');
   await ctx.settle();

@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
-import { buildLoopFeature } from '../build-loop-feature.ts';
 import type { ResultPage } from '../reads/read-result-page.ts';
 import { parseResultPage } from '../test-utils/parse-result-page.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
@@ -110,20 +109,6 @@ test('it reads a 40,000-character result whole in pages under the byte limit', a
     holdsAll: true,
     isUnderLimit: true,
   });
-});
-
-test('it distinguishes forgetting an action from losing its transcript result', () => {
-  const loop = buildLoopFeature(
-    new Map(),
-    () => Promise.resolve(false),
-    null,
-    (text) => text,
-  );
-
-  const description = loop.feature.operations['agent.read-results'].description;
-
-  expect(description).toInclude('Forgetting an action leaves its transcript result searchable.');
-  expect(description).toInclude('expired, was erased or cannot be opened');
 });
 
 test('it keeps previous results in the transcript and in search', async () => {

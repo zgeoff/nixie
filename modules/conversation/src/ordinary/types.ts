@@ -73,6 +73,11 @@ export type OrdinaryDelivered =
       readonly wakeLimitReached: boolean;
     };
 
+export type DeliverOrdinary = (
+  wired: WiredTx,
+  delivery: OrdinaryDelivery,
+) => Promise<OrdinaryDelivered>;
+
 interface AgentChoice {
   readonly agentID?: string;
   readonly model?: string;
@@ -91,7 +96,6 @@ export interface OrdinaryOptions {
     choice: AgentChoice,
     action?: ActionOrigin,
   ) => Promise<OrdinaryAgent | null>;
-  readonly deliver?: (wired: WiredTx, delivery: OrdinaryDelivery) => Promise<OrdinaryDelivered>;
   readonly giveWithoutRecipients: (
     wired: WiredTx,
     delivery: OrdinaryDelivery,

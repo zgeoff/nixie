@@ -78,7 +78,6 @@ export async function writeNews(
       records: run.records,
       turnID: turn.turnID,
       messages: waited,
-      runsWhileHeld: step.runsWhileHeld,
     }),
     restore,
     retried,

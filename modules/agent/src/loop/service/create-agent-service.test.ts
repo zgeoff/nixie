@@ -817,15 +817,8 @@ test('it tells the model once how long a pause of nixie held its work', async ()
   expect(counts).toStrictEqual([1, 1]);
 });
 
-test.each([
-  { title: 'asks the model nothing more for a runner that a hold stops', options: {}, asked: 1 },
-  {
-    title: 'goes on asking the model for a runner that no hold stops',
-    options: { runsWhileHeld: true },
-    asked: 2,
-  },
-] as const)('it $title, once a restored store is held during a turn', async (row) => {
-  const ctx = await setupTest(row.options);
+test('it asks the model nothing more once a restored store is held during a turn', async () => {
+  const ctx = await setupTest();
 
   ctx.script({ toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] }, { text: 'Dug.' });
 
@@ -836,74 +829,7 @@ test.each([
 
   expect({ dug: ctx.dug, asked: ctx.requests.length }).toStrictEqual({
     dug: ['north'],
-    asked: row.asked,
-  });
-});
-
-test('it tries a busy model again while a restored store is held, for a runner that no hold stops', async () => {
-  const ctx = await setupTest({ runsWhileHeld: true });
-
-  ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } }, { text: 'Hello.' });
-
-  await ctx.writeRestored();
-  await ctx.say('Hi.');
-  await ctx.settle();
-
-  ctx.clock.advance(3_600_000);
-
-  await ctx.settle();
-
-  expect({ asked: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
-    asked: 2,
-    log: ['said: Hello.', 'turn finished'],
-  });
-});
-
-test('it compacts a full transcript and answers while a restored store is held, for a runner that no hold stops', async () => {
-  const ctx = await setupTest({ runsWhileHeld: true, contextWindow: 1000 });
-
-  ctx.script(
-    {
-      text: 'Hello.',
-      usage: { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
-    },
-    { text: 'We said hello.' },
-    { text: 'Here again.' },
-  );
-
-  await ctx.writeRestored();
-  await ctx.say('Hi.');
-  await ctx.settle();
-  await ctx.say('Still there?');
-  await ctx.settle();
-
-  expect({ asked: ctx.requests.length, log: await ctx.readLog() }).toStrictEqual({
-    asked: 3,
-    log: ['said: Hello.', 'turn finished', 'said: Here again.', 'turn finished'],
-  });
-});
-
-test('it sends nothing but its answer while a restored store is held, for a runner that no hold stops, until the user resumes', async () => {
-  const ctx = await setupTest({ runsWhileHeld: true, hasOrdering: true });
-
-  ctx.script(
-    { toolUses: [{ name: 'garden_order', input: { bed: 'north' } }] },
-    { text: 'The order waits for you.' },
-    { text: 'The seeds are ordered.' },
-  );
-
-  await ctx.writeRestored();
-  await ctx.say('Order seeds for the north bed.');
-  await ctx.settle();
-
-  const held = { log: await ctx.readLog(), ordered: [...ctx.ordered] };
-
-  await ctx.resume();
-  await ctx.settle();
-
-  expect({ held, ordered: ctx.ordered }).toStrictEqual({
-    held: { log: ['said: The order waits for you.', 'turn finished'], ordered: [] },
-    ordered: ['north'],
+    asked: 1,
   });
 });
 
@@ -996,31 +922,6 @@ test('it tells a thread once of a restore that cut a request, before the turn as
   );
 
   expect(counts).toStrictEqual([0, 1, 1, 1]);
-});
-
-test('it tells a turn once of the restore that cut it, while nixie is still held', async () => {
-  const ctx = await setupTest({ runsWhileHeld: true });
-
-  const cut = ctx.scriptHeld({ text: 'Lost.' });
-
-  ctx.script({ text: 'The north bed is dug.' }, { text: 'Yes.' });
-
-  await ctx.say('Is the north bed dug?');
-
-  await cut.entered;
-
-  await ctx.writeRestored();
-  await ctx.crashNow();
-  await ctx.settle();
-  await ctx.say('Are you sure?');
-  await ctx.settle();
-
-  const counts = ctx.requests.map(
-    (request) =>
-      JSON.stringify(request.messages).split('nixie was restored from a backup').length - 1,
-  );
-
-  expect(counts).toStrictEqual([0, 1, 1]);
 });
 
 test('it orders what the model asks for after a restore', async () => {
