@@ -47,7 +47,9 @@ export function buildPageDataWorker(kit: ScreensKit, parts: ScreensParts) {
 
       dropGone(parts, schedules, targets);
 
-      schedules.round = pickRound(targets.filter((target) => isDue(schedules, target, tx.nowMs)));
+      const due = targets.filter((target) => isDue(schedules, target, tx.nowMs));
+
+      schedules.round = pickRound(sortByWait(schedules, due));
 
       return schedules.round.map((target) => ({
         origin: new URL(target.url).origin,
@@ -95,6 +97,20 @@ function buildKey(target: PageSourceTarget): string {
   return JSON.stringify([target.shownID, target.url, target.coveredBy]);
 }
 
+function isDue(schedules: Schedules, target: PageSourceTarget, nowMs: number): boolean {
+  const dueAtMs = pickDueAtMs(schedules, target);
+
+  return target.isActive && dueAtMs !== null && dueAtMs <= nowMs;
+}
+
+// When the source is due, a pause of its site counted in, or null for never again.
+function pickDueAtMs(schedules: Schedules, target: PageSourceTarget): number | null {
+  const dueAtMs = schedules.dueAtMs.get(buildKey(target));
+  const pausedUntilMs = schedules.pausedUntilMs.get(new URL(target.url).origin) ?? 0;
+
+  return dueAtMs === null ? null : Math.max(dueAtMs ?? 0, pausedUntilMs);
+}
+
 function pickRound(due: readonly PageSourceTarget[]): readonly PageSourceTarget[] {
   const firstBySite = new Map<string, PageSourceTarget>();
 
@@ -114,18 +130,14 @@ function pickRound(due: readonly PageSourceTarget[]): readonly PageSourceTarget[
   });
 }
 
-function isDue(schedules: Schedules, target: PageSourceTarget, nowMs: number): boolean {
-  const dueAtMs = pickDueAtMs(schedules, target);
+// The one that waited longest first, so one that keeps failing never holds back the rest of its site.
+function sortByWait(
+  schedules: Schedules,
+  due: readonly PageSourceTarget[],
+): readonly PageSourceTarget[] {
+  const readDueAtMs = (target: PageSourceTarget) => schedules.dueAtMs.get(buildKey(target)) ?? 0;
 
-  return target.isActive && dueAtMs !== null && dueAtMs <= nowMs;
-}
-
-// When the source is due, a pause of its site counted in, or null for never again.
-function pickDueAtMs(schedules: Schedules, target: PageSourceTarget): number | null {
-  const dueAtMs = schedules.dueAtMs.get(buildKey(target));
-  const pausedUntilMs = schedules.pausedUntilMs.get(new URL(target.url).origin) ?? 0;
-
-  return dueAtMs === null ? null : Math.max(dueAtMs ?? 0, pausedUntilMs);
+  return due.toSorted((one, other) => readDueAtMs(one) - readDueAtMs(other));
 }
 
 async function runSite(

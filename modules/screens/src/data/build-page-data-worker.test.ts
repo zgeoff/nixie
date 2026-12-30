@@ -236,11 +236,46 @@ test.each([
   const last = await ctx.runFetches();
   const read = await shown.readData(url);
 
-  expect({ next, last, body: read.body }).toStrictEqual({
+  expect({ next, last, read }).toStrictEqual({
     next: Date.UTC(2030, 0, 1) + minutes * 60_000,
     last: null,
-    body: 'full',
+    read: {
+      body: 'full',
+      end: {
+        kind: 'whole',
+        status: 200,
+        type: expect.any(String),
+        fetchedAt: expect.any(String),
+      },
+    },
   });
+});
+
+test('it asks a source that waits its turn before it asks again for one that keeps failing on the same site', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answers.set('https://tides.example', () =>
+    ctx.outside.requests.at(-1) === 'https://tides.example/broken'
+      ? new Response('busy', { status: 503 })
+      : new Response('high'),
+  );
+
+  await ctx.showSources(
+    { url: 'https://tides.example/broken' },
+    { url: 'https://tides.example/a', refreshMinutes: 5 },
+  );
+
+  await ctx.runFetches();
+
+  ctx.advance(5 * 60_000);
+
+  await ctx.runFetches();
+
+  expect(ctx.outside.requests).toStrictEqual([
+    'https://tides.example/broken',
+    'https://tides.example/a',
+    'https://tides.example/broken',
+  ]);
 });
 
 test('it takes your own placing of a page as your answer, and asks nobody for a rule', async () => {
