@@ -565,7 +565,7 @@ test('it fails the turn once when the request for a summary is too large', async
     provider: { ...scripted.provider, maxRequestBytes: 6000 },
   });
 
-  await ctx.say('What grows in bed 3? '.repeat(180));
+  await ctx.say('What grows in bed 3? '.repeat(225));
   await ctx.settle();
   await ctx.say('And in bed 4?');
   await ctx.settle();
