@@ -41,8 +41,8 @@ export interface VersionedFactory<Tables extends TableShape<Tables>> {
   ): VersionedCore<Owner, Type, Tables, Body, Flag>;
 }
 
-// A feature declares each versioned item type once, curried on its own tables like defineFeature,
-// so the projection is typed over them.
+// A feature declares each versioned item type once, curried on its own tables, so the projection is
+// typed over them.
 export function versioned<Tables extends TableShape<Tables>>(): VersionedFactory<Tables> {
   return buildVersionedType;
 }
