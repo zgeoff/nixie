@@ -419,6 +419,116 @@ test('it gives identical calendar reads separate approval cards whether agents w
   expect(new Set(sharedCards.map((item) => item.actionID)).size).toBe(2);
   expect(countCalendarReads()).toBe(0);
 
+  const beforeApproval = ctx.requests.length;
+
+  ctx.script(endSilently);
+
+  const approved = await ctx.nixie.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  expect(approved.kind).toBe('done');
+
+  await waitFor(() => {
+    expect(countCalendarReads()).toBe(1);
+  });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(beforeApproval + 1);
+  });
+
+  await waitFor(async () => {
+    const turns = await ctx.readOrdinaryTurns(source.inboxID);
+
+    expect(turns).toStrictEqual([silentTurn, silentTurn]);
+  });
+
+  const afterApproval = await readCards();
+
+  expect({
+    cards: afterApproval.map((item) => item.id).toSorted(),
+    result: JSON.stringify(ctx.requests.at(-1)?.messages.at(-1)),
+  }).toStrictEqual({
+    cards: sharedCards.map((item) => item.id).toSorted(),
+    result: expect.stringContaining('Museum roof inspection'),
+  });
+});
+
+test('it keeps the approval card of a calendar read through a later turn and a restart, and reads once you approve', async () => {
+  const ctx = await startGoogleTestNixie();
+  const connected = await ctx.connect();
+
+  ctx.google.calendar.seed('wren@example.org', {
+    id: 'museum-roof',
+    summary: 'Museum roof inspection',
+    start: '2027-03-02T10:00:00Z',
+    end: '2027-03-02T11:00:00Z',
+  });
+
+  const readCards = async () => {
+    const read = await ctx.nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(read.kind === 'done', () => JSON.stringify(read));
+
+    return read.value;
+  };
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const solo = await ctx.readOrdinaryThread(threadID);
+
+  const [source] = solo.thread.participants;
+
+  invariant(source);
+
+  const ask = await ctx.nixie.you.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Review calendar reads',
+      ruling: 'ask',
+      effects: ['google.calendar-list-events'],
+    },
+  });
+
+  expect(ask.kind).toBe('done');
+
+  const calendarInput = {
+    accountID: connected.accountID,
+    from: '2027-03-02T00:00:00Z',
+    to: '2027-03-03T00:00:00Z',
+  };
+
+  const readCalendar = { toolUses: [{ name: 'calendar_list_events', input: calendarInput }] };
+  const endSilently = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
+  const silentTurn = { outcome: 'finished', hasReply: false } as const;
+
+  ctx.script(readCalendar, endSilently);
+
+  await ctx.postToThread(threadID, 'Check the museum bookings.');
+
+  const card = await waitFor(async () => {
+    const cards = await readCards();
+
+    expect(cards).toHaveLength(1);
+
+    return cards[0];
+  });
+
+  invariant(card?.description.kind === 'drawn');
+
+  await waitFor(async () => {
+    const turns = await ctx.readOrdinaryTurns(source.inboxID);
+
+    expect(turns).toStrictEqual([silentTurn]);
+  });
+
+  const countCalendarReads = () =>
+    ctx.google.requests.filter(
+      (request) => request.address.endsWith('/events') && request.query.has('timeMin'),
+    ).length;
+
   ctx.script({ text: 'Bring a pencil and a small sketchbook.' });
 
   await ctx.postToThread(threadID, 'What should I bring to sketch the exhibits?');
@@ -467,13 +577,7 @@ test('it gives identical calendar reads separate approval cards whether agents w
 
   const afterApproval = await readCards();
 
-  expect({
-    cards: afterApproval.map((item) => item.id).toSorted(),
-    result: JSON.stringify(ctx.requests.at(-1)?.messages.at(-1)),
-  }).toStrictEqual({
-    cards: sharedCards.map((item) => item.id).toSorted(),
-    result: expect.stringContaining('Museum roof inspection'),
-  });
+  expect(afterApproval).toBeEmpty();
 });
 
 test('it delivers one ordinary cross-thread message to both inboxes and keeps both silent turns out of history', async () => {

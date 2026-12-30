@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
@@ -7,10 +7,10 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { installNixieHost } from '../../start/install-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface CallHostPlan {
   readonly dataPath: string;
@@ -31,28 +31,23 @@ export interface CallState {
 
 // The name the model calls the probe operation by.
 export const PROBE_TOOL_NAME = 'probe_wait';
-
-// One key for every host a test starts, so each opens the same log.
-const ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 11);
 const DEPS = { clock: systemClock, ids: systemIDs, log: throwHookFailure };
 
 // The standard distribution's host plan, with one synthetic tool added to the assistant's reach
 // that waits on a service, started on a SQLite file as the distribution starts it. A test stops the
 // host while the tool waits, and starts it again on the same file.
 export async function startCallHost(plan: CallHostPlan) {
+  const folder = dirname(plan.dataPath);
+
   const config = {
     dataPath: plan.dataPath,
-    rootKeyPath: join(dirname(plan.dataPath), 'root.key'),
+    rootKeyPath: join(folder, 'root.key'),
     homeZone: 'UTC',
     ownerName: 'Robin',
   };
 
   if (!existsSync(plan.dataPath)) {
-    writeFileSync(config.rootKeyPath, ROOT_KEY);
-
-    const installed = await installNixieHost(config, DEPS);
-
-    invariant(installed.kind === 'installed', `install refused: ${JSON.stringify(installed)}`);
+    await writeInstalledStore(folder);
   }
 
   const started = await startTestNixie({

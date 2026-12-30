@@ -1071,6 +1071,7 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
         },
       ],
     },
+    { say: 'The twine proposal is not mine.' },
   );
 
   const peer = await ctx.startCall();
@@ -1079,8 +1080,9 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
 
   const peerSession = ctx.readSession(0);
 
+  // Once the call takes its last reply, it can't take the one meant for the next call.
   await waitFor(() => {
-    expect(peerSession.results).toHaveLength(7);
+    expect(ctx.speech.countLeft()).toBe(0);
   });
 
   const waitingInCall = await ctx.desk.act('kernel.questions', { state: 'open' });
