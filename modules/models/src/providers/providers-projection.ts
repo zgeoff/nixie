@@ -8,7 +8,7 @@ import { parseProviderClear } from './parse-provider-clear.ts';
 // A provider's row holds no words of the user, so a forget leaves it.
 export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
   name: 'providers',
-  version: 2,
+  version: 3,
   kinds: Object.values(PROVIDER_KINDS),
   reset: async (db) => {
     await db.deleteFrom('models_providers').execute();
@@ -43,7 +43,9 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
       .with({ kind: PROVIDER_KINDS.keyTaken }, () => null)
       .exhaustive();
 
-    await writeRow(db, event, parsed.clear.provider, change);
+    if (change !== null) {
+      await writeRow(db, event, parsed.clear.provider, change);
+    }
   },
   forget: () => Promise.resolve(),
 };
@@ -52,7 +54,7 @@ async function writeRow(
   db: Transaction<ModelsTables>,
   event: EventEnvelope,
   provider: string,
-  change: Partial<ProviderRow> | null,
+  change: Partial<ProviderRow>,
 ): Promise<void> {
   await db
     .insertInto('models_providers')
@@ -69,10 +71,6 @@ async function writeRow(
       account_event_id: null,
       ...change,
     })
-    .onConflict((conflict) => {
-      const target = conflict.column('provider');
-
-      return change === null ? target.doNothing() : target.doUpdateSet(change);
-    })
+    .onConflict((conflict) => conflict.column('provider').doUpdateSet(change))
     .execute();
 }

@@ -1,12 +1,10 @@
 import { expect, test } from 'bun:test';
 import type { ModelChoice } from '@heynixie/agent';
 import { EVENTS_OWNER } from '@heynixie/events';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
-import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
@@ -15,7 +13,12 @@ import { buildTestProvider } from './test-utils/build-test-provider.ts';
 import type { TestProfile } from './test-utils/build-test-provider.ts';
 import type { AskedFor, ReadModel } from './types.ts';
 
-async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
+type ModelsFeature = ReturnType<typeof createModels<TestProfile>>['feature'];
+
+async function setupTest(
+  options: Partial<ModelsOptions<TestProfile>> = {},
+  toInitialFeature: (feature: ModelsFeature) => ModelsFeature = (feature) => feature,
+) {
   // $3 at the price of each test provider's model.
   const usage = {
     inputTokens: 1_000_000,
@@ -47,7 +50,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
   let built = createParts(options);
 
   let testHost = await startTestHost({
-    features: [built.models.feature],
+    features: [toInitialFeature(built.models.feature)],
     services: [built.secretsService],
     startMs: 1_000_000,
     workers: 'running',
@@ -87,13 +90,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
       testHost.read(built.models.feature, (tx) =>
         tx.db
           .selectFrom('models_providers')
-          .select([
-            'action_id',
-            'fingerprint',
-            'origin',
-            sql`connected_by`.as('connected_by'),
-            sql`taken_digest`.as('taken_digest'),
-          ])
+          .select(['action_id', 'fingerprint', 'origin'])
           .where('provider', '=', provider)
           .executeTakeFirstOrThrow(),
       ),
@@ -145,13 +142,11 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
         headers,
       });
     },
-    markProvidersStale: () =>
-      seedStaleProjections(testHost.store, { owner: 'models', name: 'providers' }),
     readProviderProjection: () =>
       testHost.store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx)
           .selectFrom('events_projections')
-          .select('stale')
+          .select(['version', 'stale'])
           .where('owner', '=', 'models')
           .where('name', '=', 'providers')
           .executeTakeFirstOrThrow(),
@@ -674,15 +669,19 @@ test('it shows no last day for a key that you connected without one', async () =
   });
 });
 
-test('it uses the key an earlier release kept for a built-in provider after rebuilding the projection', async () => {
+test('it replays a kept key for a built-in provider on a projection version upgrade', async () => {
   const provider = 'openai-key';
   const options = { providers: [buildTestProvider({ id: provider })] };
 
-  const ctx = await setupTest(options);
+  const ctx = await setupTest(options, (feature) => ({
+    ...feature,
+    projections: feature.projections.map((projection) =>
+      projection.name === 'providers' ? { ...projection, version: 2 } : projection,
+    ),
+  }));
 
   await ctx.writeKeyFromFile(provider, 'file-key');
   await ctx.act('models.choose', { conversation: { provider, model: 'pear-1' } });
-  await ctx.markProvidersStale();
 
   const beforeRestart = await ctx.readProviderProjection();
 
@@ -700,14 +699,12 @@ test('it uses the key an earlier release kept for a built-in provider after rebu
   await ctx.send(pasted);
 
   expect({ beforeRestart, afterRestart, connection, sent: ctx.sent }).toStrictEqual({
-    beforeRestart: { stale: 1 },
-    afterRestart: { stale: 0 },
+    beforeRestart: { version: '2', stale: 0 },
+    afterRestart: { version: '3', stale: 0 },
     connection: {
       action_id: null,
-      connected_by: null,
       fingerprint: '0a1b2c3d',
       origin: 'https://openai-key.test',
-      taken_digest: null,
     },
     sent: [
       { url: 'https://openai-key.test/v1', authorization: 'Bearer file-key' },
