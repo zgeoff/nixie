@@ -122,7 +122,7 @@ test('it removes the full picture when its file is erased and keeps the image de
 
   const rendered = render(
     <LiveProvider onRefused={() => {}}>
-      <ImageDetails image={image} search={{}} onForgotten={() => {}} />
+      <ImageDetails image={image} search={{}} />
     </LiveProvider>,
     {
       nixie: {

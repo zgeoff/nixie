@@ -15,7 +15,6 @@ export interface ImageDialogProps {
   readonly imageID: string;
   readonly search: ImagesSearch;
   readonly onClose: () => void;
-  readonly onForgotten: () => void;
 }
 
 // The dialog takes the room under the page's bar, so nothing in it covers the menu.
@@ -97,12 +96,7 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
           <Navigate replace search={{ ...props.search, image: found.image.imageID }} to="/images" />
         ) : null}
         {found?.kind === 'kept' && found.image.imageID === props.imageID ? (
-          <ImageDetails
-            image={found.image}
-            key={found.image.imageID}
-            onForgotten={props.onForgotten}
-            search={props.search}
-          />
+          <ImageDetails image={found.image} key={found.image.imageID} search={props.search} />
         ) : null}
       </div>
     </dialog>

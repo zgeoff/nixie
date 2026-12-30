@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
@@ -10,7 +11,6 @@ import { describeRequestError } from '../../system/errors/describe-request-error
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { readNoteRefusal } from './read-note-refusal.ts';
 
 export interface NoteHistoryProps {
   readonly noteID: string;
@@ -40,7 +40,7 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
     const loaded = await versions.fetchNextPage();
 
     // the note was forgotten elsewhere, so its words leave the page before it reads the note again
-    if (readNoteRefusal(loaded.error) === 'not-found') {
+    if (readRefusalKind(loaded.error) === 'not-found') {
       await queryClient.resetQueries({
         queryKey: [...buildOperationKey('notebook.read'), { noteID: props.noteID }],
       });
