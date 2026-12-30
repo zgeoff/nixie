@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { parseUnsentMessage } from './parse-unsent-message.ts';
 import { pickNextStep } from './pick-next-step.ts';
 
@@ -104,7 +105,7 @@ test('it passes over a message that waits for you, and has nothing to do with no
   ]);
 });
 
-test('it asks nixie once about a message that waits for you, before the wait for another', () => {
+test('it asks nixie about a message that waits for you before the wait for another', () => {
   const messages = [
     { clientActionID: 'press-1', refusal: { kind: 'refused', reason: 'A rule refuses this.' } },
     { clientActionID: 'press-2', retryAtMs: 1_002_000 },
@@ -122,13 +123,38 @@ test('it asks nixie once about a message that waits for you, before the wait for
     )
     .filter((message) => message !== null);
 
-  const view = { sessionID: 'session-1', nowMs: 1_000_000 };
+  const [first] = messages;
 
-  expect([
-    pickNextStep(messages, { ...view, looked: new Set() }),
-    pickNextStep(messages, { ...view, looked: new Set(['press-1']) }),
-  ]).toStrictEqual([
-    { kind: 'look', message: expect.objectContaining({ clientActionID: 'press-1' }) },
-    { kind: 'wait', untilMs: 1_002_000 },
-  ]);
+  invariant(first);
+
+  expect(
+    pickNextStep(messages, { sessionID: 'session-1', nowMs: 1_000_000, looked: new Set() }),
+  ).toStrictEqual({ kind: 'look', message: first });
+});
+
+test('it asks nixie only once about a message that waits for you', () => {
+  const messages = [
+    { clientActionID: 'press-1', refusal: { kind: 'refused', reason: 'A rule refuses this.' } },
+    { clientActionID: 'press-2', retryAtMs: 1_002_000 },
+  ]
+    .map((message) =>
+      parseUnsentMessage(
+        JSON.stringify({
+          operation: 'conversation.post',
+          text: 'Water the ferns.',
+          sessionID: 'session-1',
+          writtenAtMs: 1_000_000,
+          ...message,
+        }),
+      ),
+    )
+    .filter((message) => message !== null);
+
+  expect(
+    pickNextStep(messages, {
+      sessionID: 'session-1',
+      nowMs: 1_000_000,
+      looked: new Set(['press-1']),
+    }),
+  ).toStrictEqual({ kind: 'wait', untilMs: 1_002_000 });
 });
