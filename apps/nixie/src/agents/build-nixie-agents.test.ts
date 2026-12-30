@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field as inputField } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import type { RuleInput } from '@heynixie/rules';
@@ -546,7 +547,7 @@ test('it makes the agent once you approve what a rule of yours would have allowe
 
 test('it gives an agent no allow that a rule gives the assistant', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+  const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
 
   const nixie = ctx.readRunning().nixie;
 
@@ -558,7 +559,7 @@ test('it gives an agent no allow that a rule gives the assistant', async () => {
   });
 
   const first = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
-  const second = await writeTestNote(nixie, { title: 'Bulbs', body: 'Rows.' });
+  const second = await writeTestNote(nixie, { title: 'Bulbs', body: 'Rows.' }, agent.actor);
 
   invariant(first.kind === 'done' && second.kind === 'done', 'both notes are written');
 
@@ -578,7 +579,7 @@ test('it gives an agent no allow that a rule gives the assistant', async () => {
 
 test('it lets a rule that names an agent allow what asks the assistant', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+  const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
 
   const nixie = ctx.readRunning().nixie;
 
@@ -589,7 +590,7 @@ test('it lets a rule that names an agent allow what asks the assistant', async (
     effects: ['notebook.forget'],
   });
 
-  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
+  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' }, agent.actor);
 
   invariant(note.kind === 'done', 'the note is written');
 
@@ -828,11 +829,15 @@ test('it prevents retirement while an agent is the current default', async () =>
 
 test('it withdraws an open approval after the agent loses the tool', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+  const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
 
   const nixie = ctx.readRunning().nixie;
 
-  const note = await writeTestNote(nixie, { title: 'Packing list', body: 'Two rolls of tape.' });
+  const note = await writeTestNote(
+    nixie,
+    { title: 'Packing list', body: 'Two rolls of tape.' },
+    agent.actor,
+  );
 
   invariant(note.kind === 'done');
 
@@ -855,7 +860,7 @@ test('it withdraws an open approval after the agent loses the tool', async () =>
 
 test('it previews approvals and scheduled threads on the retirement card and keeps the thread reminder', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+  const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
   const destination = await ctx.openReminderThread(agent.agentID);
 
   const nixie = ctx.readRunning().nixie;
@@ -883,7 +888,11 @@ test('it previews approvals and scheduled threads on the retirement card and kee
     effects: ['agents.edit', 'agents.retire'],
   });
 
-  const note = await writeTestNote(nixie, { title: 'Plant labels', body: 'Use a waterproof pen.' });
+  const note = await writeTestNote(
+    nixie,
+    { title: 'Plant labels', body: 'Use a waterproof pen.' },
+    agent.actor,
+  );
 
   invariant(note.kind === 'done');
 
@@ -1032,4 +1041,49 @@ test('it knows each agent and its actor again at the next start', async () => {
   const set = await ctx.setReminder(agent.actor, destination);
 
   expect(set.kind).toBe('done');
+});
+
+test('it gives an agent with memory off no memory from a search of what a moment links to', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const created = await nixie.you.act('agents.create', { name: 'Juniper', memory: false });
+
+  invariant(created.kind === 'done');
+
+  const registry = ctx.readRunning().built.built.assistant.agents;
+
+  const agent = await nixie.host.readPorts((wired) =>
+    registry.readAgent(wired, created.value.agentID),
+  );
+
+  invariant(agent.kind === 'active', 'the new agent is active');
+
+  const posted = await nixie.you.act('conversation.post', {
+    text: 'The greenhouse key hangs by the back door',
+  });
+
+  invariant(posted.kind === 'done');
+
+  const remembered = await nixie.host
+    .capability(nixie.actors.assistant, ['memory.remember'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('memory.remember', {
+      text: 'The greenhouse key hangs by the back door',
+      gist: 'greenhouse key',
+      topic: 'Home',
+      subject: 'owner',
+      sourceIDs: [{ type: 'threads.message', id: posted.value.messageID }],
+      isSystem: true,
+    });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  const found = await nixie.host
+    .capability(agent.identity.actor, ['moments.find-items'])
+    .act('moments.find-items', { query: 'greenhouse' });
+
+  expect(found).toMatchObject({ kind: 'done', value: { items: [] } });
 });

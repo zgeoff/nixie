@@ -9,6 +9,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 
 interface Source {
   readonly type: 'conversation.message' | 'threads.message' | 'threads.thread' | 'kernel.action';
@@ -208,7 +209,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         sourceIDs: [source],
       }),
     rememberAsYou: async (text: string, source: Source, triggers: readonly string[] = []) => {
-      const written = await nixie.you.act('memory.remember', {
+      const written = await buildAssistantMemory(nixie).act('memory.remember', {
         text,
         triggers: [...triggers],
         gist: text.toLowerCase(),

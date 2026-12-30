@@ -11,6 +11,7 @@ import { openNixieHost } from '../start/open-nixie-host.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import type { NixieModelDeps } from '../start/types.ts';
+import { buildAssistantMemory } from './build-assistant-memory.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
 export interface MemoryJourneyOptions {
@@ -21,6 +22,9 @@ export interface MemoryJourneyOptions {
 export interface MemoryJourney {
   // Yours, as a signed-in client reaches it.
   readonly you: NixieHost['you'];
+
+  // The assistant with memory at hand, as the only one that writes a new memory.
+  readonly assistant: ReturnType<typeof buildAssistantMemory>;
 
   // Stops nixie and starts it again on what the stop left in its store.
   readonly restart: () => Promise<MemoryJourney>;
@@ -67,6 +71,7 @@ export async function startMemoryJourney(
 
     return {
       you: nixie.you,
+      assistant: buildAssistantMemory(nixie),
       restart: async () => {
         invariant(held.nixie === nixie, 'only the newest nixie of a journey restarts');
 

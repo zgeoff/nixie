@@ -13,6 +13,7 @@ import invariant from 'tiny-invariant';
 import { runLogExport } from '../host/run-log-export.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { AssistantTestHostOptions } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 
 interface NoteInput {
   readonly title: string;
@@ -58,6 +59,8 @@ async function setupTest(
     requests: testHost.scripted.requests,
     reply: testHost.scripted.push,
     you: nixie.you,
+    host: nixie.host,
+    actors: nixie.actors,
     assistant,
     writeAsAssistant: async (input: NoteInput) => {
       const written = await assistant.act('notebook.write', input);
@@ -299,7 +302,7 @@ test('it shows the gist of a memory that a note links to, and that you retired i
   const ctx = await setupTest();
   const written = await ctx.writeAsAssistant({ title: 'Beds', body: 'Sow.' });
 
-  const saved = await ctx.you.act('memory.remember', {
+  const saved = await buildAssistantMemory(ctx).act('memory.remember', {
     text: 'The greenhouse vent opens at nine.',
     gist: 'greenhouse vent hours',
     topic: 'Garden',

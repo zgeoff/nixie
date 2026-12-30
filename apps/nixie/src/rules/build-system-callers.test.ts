@@ -89,8 +89,11 @@ async function setupTest() {
         .capability(writers[who], ['notebook.write'])
         .act('notebook.write', { title: 'Seeds', body: 'Sow in rows.' }),
     forgetNote: async (who: keyof typeof writers, title = 'Bulbs') => {
+      // an agent forgets only a note that it wrote
+      const writer = who === 'tern' ? writers.tern : writers.assistant;
+
       const note = await nixie.host
-        .capability(nixie.actors.assistant, ['notebook.write'])
+        .capability(writer, ['notebook.write'])
         .act('notebook.write', { title, body: 'Deep.' });
 
       invariant(note.kind === 'done', () => `the note ended ${JSON.stringify(note)}`);

@@ -12,6 +12,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
@@ -670,7 +671,7 @@ test('it gives a call the selected agent’s tools and prompt', async () => {
 test('it opens a call with the memory index, and leaves out a text that its short line doesn’t hold', async () => {
   const ctx = await setupTest();
 
-  const remembered = await ctx.desk.act('memory.remember', {
+  const remembered = await buildAssistantMemory(ctx.nixie).act('memory.remember', {
     text: 'Set the oven to 220 degrees for rolls, with a tray of water below them.',
     gist: 'Oven settings for rolls',
     topic: 'Baking',
@@ -708,12 +709,13 @@ test.each([
 ])('it $name', async (row) => {
   const ctx = await setupTest();
 
-  const remembered = await ctx.desk.act('memory.remember', {
+  const remembered = await buildAssistantMemory(ctx.nixie).act('memory.remember', {
     text: 'Keep the blue bowl on the lower shelf.',
     gist: 'The blue bowl goes on the lower shelf',
     topic: 'Kitchen',
     subject: 'owner',
     sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    isSystem: true,
   });
 
   const added = await ctx.desk.act('agents.create', {

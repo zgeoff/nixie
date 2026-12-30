@@ -23,7 +23,7 @@ export const linkView = z.strictObject({
   to: z.union([subjectSchema, hiddenTarget]),
 
   // the target can't be opened by this reader, so it shows no words and no ID
-  isHidden: z.literal(true).optional(),
+  isHidden: z.literal(true).exactOptional(),
 
   // the title or the first words of what it points at, or null when it is gone or can't be read. A
   // message can quote anyone, so its words are marked as text from outside.

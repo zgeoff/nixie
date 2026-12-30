@@ -27,7 +27,7 @@ const USAGE = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 100, out
 
 // A turn that reads the memory, uses tools that keep words, ask and fail, and thinks as it goes.
 async function writeToolUses(nixie: StoryNixie): Promise<void> {
-  await nixie.act('memory.remember', {
+  await nixie.actAs('assistant', 'memory.remember', {
     text: 'The beans like the south bed.',
     subject: 'shared',
     gist: 'where the beans go',

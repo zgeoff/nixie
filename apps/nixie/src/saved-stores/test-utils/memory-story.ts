@@ -44,6 +44,11 @@ export const MEMORY_STORY: StoryPart = {
     await nixie.act('memory.retire', { itemID: shed, version: 2 });
     await nixie.act('memory.restore', { itemID: shed, version: 2 });
 
+    await nixie.act('memory.mark-system', {
+      items: [{ itemID: pump, version: 1 }],
+      isSystem: true,
+    });
+
     await writeItem(nixie, { text: 'The kettle whistles', subject: 'shared' });
 
     const forgotten = await writeItem(nixie, {
@@ -85,7 +90,7 @@ export const MEMORY_STORY: StoryPart = {
 const writtenItem = z.object({ itemID: z.string() });
 
 async function writeItem(nixie: StoryNixie, item: JsonObject): Promise<string> {
-  const written = await nixie.act('memory.remember', {
+  const written = await nixie.actAs('assistant', 'memory.remember', {
     gist: 'a note about the farm',
     topic: 'Farm',
     sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],

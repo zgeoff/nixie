@@ -10,7 +10,10 @@ import { parseFirstLine } from './parse-first-line.ts';
 interface LinkedMemoryNeeds {
   readonly isUser: (actor: Pick<Actor, 'id'>) => boolean;
   readonly words: Pick<ModelWords, 'resolveInput' | 'resolveOutput'>;
-  readonly memory: Pick<ReturnType<typeof memory>, 'describeItem' | 'itemSearch'>;
+  readonly memory: Pick<ReturnType<typeof memory>, 'describeItem' | 'itemSearch' | 'readIsHidden'>;
+
+  // whether an actor may read memory at all
+  readonly readHasMemory: (wired: WiredRead, actor: Pick<Actor, 'id'>) => Promise<boolean>;
 }
 
 const ITEM_OUTPUT = z.toJSONSchema(z.object({ item: field.subject(['memory.item']) }), {
@@ -46,7 +49,19 @@ export function buildLinkedMemory(needs: LinkedMemoryNeeds): NonNullable<MomentO
 
       return { shortID: shownItem.parse(shown.value).item, words };
     },
-    search: needs.memory.itemSearch,
+    readIsHidden: async (wired, actor, item) => {
+      const hasMemory = await needs.readHasMemory(wired, actor);
+
+      return hasMemory ? needs.memory.readIsHidden(wired, actor, item) : true;
+    },
+    search: {
+      encode: needs.memory.itemSearch.encode,
+      read: async (wired, action, query, encoded) => {
+        const hasMemory = await needs.readHasMemory(wired, action.actor);
+
+        return hasMemory ? needs.memory.itemSearch.read(wired, action, query, encoded) : [];
+      },
+    },
     cutResult: (use) =>
       use.name === RECALL_TOOL && use.outcome === 'done' && use.result !== null
         ? cutRecall(use.result)

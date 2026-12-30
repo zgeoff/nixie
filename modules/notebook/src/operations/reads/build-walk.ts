@@ -35,7 +35,7 @@ const walkedLink = z.strictObject({
   to: z.union([subjectSchema, hiddenTarget]),
 
   // the target can't be opened by this reader, so it shows no ID
-  isHidden: z.literal(true).optional(),
+  isHidden: z.literal(true).exactOptional(),
 });
 
 const walkOutput = z.strictObject({

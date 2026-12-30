@@ -61,7 +61,7 @@ const hiddenItem = z.strictObject({ type: z.string() });
 const linkedItem = z.strictObject({
   // an item out of the reader's reach shows its type alone
   subject: z.union([field.subject(), hiddenItem]),
-  isHidden: z.literal(true).optional(),
+  isHidden: z.literal(true).exactOptional(),
   shortID: z.string().nullable(),
   words: z.string().nullable(),
 });

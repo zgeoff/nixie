@@ -24,6 +24,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -41,6 +42,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   let nixie = testHost.nixie;
   const readYou = () => nixie.you;
+  const readRemembering = () => buildAssistantMemory(nixie);
 
   const readTexts = async () => {
     const read = await readYou().act('conversation.read', {});
@@ -579,7 +581,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
 
     remember: async (text: string) => {
-      const remembered = await readYou().act('memory.remember', {
+      const remembered = await readRemembering().act('memory.remember', {
         gist: text,
         topic: 'Misc',
         sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
@@ -590,7 +592,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
     },
     rememberWithPhrases: async (text: string, triggers: readonly string[]) => {
-      const remembered = await readYou().act('memory.remember', {
+      const remembered = await readRemembering().act('memory.remember', {
         gist: 'a note',
         topic: 'Misc',
         sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],

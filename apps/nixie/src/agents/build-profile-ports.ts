@@ -71,6 +71,7 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
       const allowed = agent?.access.kind === 'listed' ? agent.access.operations : undefined;
 
       return {
+        actorID: agent?.identity.actor.id ?? needs.originalActorID,
         memory: agent?.profile.sharedMemory ?? true,
         recall: allowed?.includes('memory.recall') ?? true,
         skills: allowed?.includes('skills.read') ?? true,

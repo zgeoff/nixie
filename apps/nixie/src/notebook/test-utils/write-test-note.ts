@@ -1,4 +1,5 @@
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { Actor } from '@heynixie/kernel';
 import type { NixieHost } from '../../start/open-nixie-host.ts';
 
 export interface TestNote {
@@ -7,10 +8,15 @@ export interface TestNote {
   readonly isPrivate?: boolean;
 }
 
-// Writes a note as the assistant does in the conversation, because you have no way to write one.
-export function writeTestNote(nixie: Pick<NixieHost, 'host' | 'actors'>, note: TestNote) {
+// Writes a note as an agent does in the conversation, because you have no way to write one. Left out,
+// the assistant writes it.
+export function writeTestNote(
+  nixie: Pick<NixieHost, 'host' | 'actors'>,
+  note: TestNote,
+  writer: Actor = nixie.actors.assistant,
+) {
   return nixie.host
-    .capability(nixie.actors.assistant, ['notebook.write'], {
+    .capability(writer, ['notebook.write'], {
       cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
     })
     .act('notebook.write', note);

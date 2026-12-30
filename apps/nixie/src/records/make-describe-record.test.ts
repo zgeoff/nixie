@@ -6,6 +6,7 @@ import { readRecalled } from '@heynixie/memory/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 
 // A note that links to a message you sent in the conversation.
 async function setupTest() {
@@ -95,7 +96,7 @@ async function setupTest() {
 
     // You save a fact, and the note links to it.
     linkMemory: async () => {
-      const saved = await nixie.you.act('memory.remember', {
+      const saved = await buildAssistantMemory(nixie).act('memory.remember', {
         text: 'The greenhouse vent opens at nine.',
         gist: 'greenhouse vent hours',
         topic: 'Garden',
@@ -182,7 +183,7 @@ test('it shows you, and an agent that got a message, its words by the ID that th
 
   invariant(inboxID !== undefined, 'an agent takes part in the thread');
 
-  const saved = await nixie.you.act('memory.remember', {
+  const saved = await buildAssistantMemory(nixie).act('memory.remember', {
     text: 'The orchard gate was oiled.',
     gist: 'orchard gate oiled',
     topic: 'Garden',

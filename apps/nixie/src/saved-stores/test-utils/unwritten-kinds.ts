@@ -33,7 +33,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a provider that says it is still at work writes it, and none in the story does',
   'mcp.call-asked':
     'only a call whose tool changed while it waited, or whose answer breaks the form of its tool, writes it, and no part of the story makes one',
-  'memory.item-flagged': 'a memory item has no flags, so nothing in nixie writes one',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
@@ -42,8 +41,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.copy-removed': 'the story sets no folder for copies of requests, so nixie keeps none',
   'models.copy-staged': 'the story sets no folder for copies of requests, so nixie keeps none',
   'models.key-refused': 'the story sends no model request that a provider could refuse',
-  'moments.moment-flagged': 'no operation or worker flags a moment',
-  'notebook.note-flagged': 'no operation or worker flags a note',
   'notebook.private-opened': OLDER_STORES,
   'notifications.message-deferred':
     'the push service in the story accepts each message at once, so no retry falls in quiet hours',

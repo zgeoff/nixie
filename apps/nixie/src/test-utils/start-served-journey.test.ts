@@ -600,7 +600,7 @@ test('it brings a memory into the index of the model request after a restart, an
 
   const first = await ctx.startInMemory(model);
 
-  const remembered = await first.you.act('memory.remember', {
+  const remembered = await first.assistant.act('memory.remember', {
     text: 'You keep bees at HIVE-MARK-91.',
     subject: 'owner',
     gist: 'bees at HIVE-MARK-91',

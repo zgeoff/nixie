@@ -4835,6 +4835,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly index: readonly {
           readonly subject: 'owner' | 'shared' | 'self';
+          readonly about?: string;
           readonly topic: string;
           readonly count: number;
           readonly isFolded: boolean;
@@ -4864,6 +4865,7 @@ declare module '@heynixie/contract' {
           readonly wordsVersion: number | null;
           readonly text: string | null;
           readonly untilMs: number | null;
+          readonly about?: string;
           readonly by: 'owner' | 'assistant' | 'end-time';
           readonly threadID: string | null;
         }[];
@@ -4876,6 +4878,9 @@ declare module '@heynixie/contract' {
           readonly wordsVersion: number;
           readonly state: 'active' | 'retired';
           readonly subject: 'owner' | 'shared' | 'self';
+          readonly agentID: string;
+          readonly isSystem: boolean;
+          readonly about?: string;
           readonly provenance: 'owner' | 'untrusted';
 
           // field: outside-text
@@ -4900,11 +4905,11 @@ declare module '@heynixie/contract' {
           readonly isApproved: boolean;
           readonly usage: string;
           readonly sources: readonly {
-            // field: subject
             readonly source: {
               readonly type: string;
               readonly id: string;
-            };
+            } | null;
+            readonly hiddenType?: string;
             readonly isForgotten: boolean;
             readonly words: string | null;
           }[];
@@ -4961,11 +4966,11 @@ declare module '@heynixie/contract' {
                 readonly threadID: string | null;
                 readonly model: string | null;
                 readonly sources: readonly {
-                  // field: subject
                   readonly source: {
                     readonly type: string;
                     readonly id: string;
-                  };
+                  } | null;
+                  readonly hiddenType?: string;
                   readonly isForgotten: boolean;
                   readonly words: string | null;
                 }[];
@@ -4997,6 +5002,9 @@ declare module '@heynixie/contract' {
           readonly wordsVersion: number;
           readonly state: 'active' | 'retired';
           readonly subject: 'owner' | 'shared' | 'self';
+          readonly agentID: string;
+          readonly isSystem: boolean;
+          readonly about?: string;
           readonly provenance: 'owner' | 'untrusted';
 
           // field: outside-text
@@ -5021,11 +5029,11 @@ declare module '@heynixie/contract' {
           readonly isApproved: boolean;
           readonly usage: string;
           readonly sources: readonly {
-            // field: subject
             readonly source: {
               readonly type: string;
               readonly id: string;
-            };
+            } | null;
+            readonly hiddenType?: string;
             readonly isForgotten: boolean;
             readonly words: string | null;
           }[];
@@ -5082,11 +5090,11 @@ declare module '@heynixie/contract' {
                 readonly threadID: string | null;
                 readonly model: string | null;
                 readonly sources: readonly {
-                  // field: subject
                   readonly source: {
                     readonly type: string;
                     readonly id: string;
-                  };
+                  } | null;
+                  readonly hiddenType?: string;
                   readonly isForgotten: boolean;
                   readonly words: string | null;
                 }[];
@@ -5160,7 +5168,8 @@ declare module '@heynixie/contract' {
           | 'empty-move'
           | 'same-topic'
           | 'topic-too-long'
-          | 'stale-items';
+          | 'stale-items'
+          | 'not-own';
         readonly message: string;
         readonly items?: readonly string[];
       };
@@ -5205,7 +5214,8 @@ declare module '@heynixie/contract' {
           | 'empty-move'
           | 'same-topic'
           | 'topic-too-long'
-          | 'stale-items';
+          | 'stale-items'
+          | 'not-own';
         readonly message: string;
         readonly items?: readonly string[];
       };
@@ -5216,6 +5226,11 @@ declare module '@heynixie/contract' {
     readonly 'memory.list': {
       readonly input: {
         readonly state: 'active' | 'retired' | 'forgotten' | 'new' | 'ending';
+        readonly whose?:
+          | {
+              readonly agentID: string;
+            }
+          | 'system';
         readonly includeHistory?: boolean;
         readonly after?: string;
       };
@@ -5231,6 +5246,9 @@ declare module '@heynixie/contract' {
                 readonly wordsVersion: number;
                 readonly state: 'active' | 'retired';
                 readonly subject: 'owner' | 'shared' | 'self';
+                readonly agentID: string;
+                readonly isSystem: boolean;
+                readonly about?: string;
                 readonly provenance: 'owner' | 'untrusted';
 
                 // field: outside-text
@@ -5255,11 +5273,11 @@ declare module '@heynixie/contract' {
                 readonly isApproved: boolean;
                 readonly usage: string;
                 readonly sources: readonly {
-                  // field: subject
                   readonly source: {
                     readonly type: string;
                     readonly id: string;
-                  };
+                  } | null;
+                  readonly hiddenType?: string;
                   readonly isForgotten: boolean;
                   readonly words: string | null;
                 }[];
@@ -5316,11 +5334,11 @@ declare module '@heynixie/contract' {
                       readonly threadID: string | null;
                       readonly model: string | null;
                       readonly sources: readonly {
-                        // field: subject
                         readonly source: {
                           readonly type: string;
                           readonly id: string;
-                        };
+                        } | null;
+                        readonly hiddenType?: string;
                         readonly isForgotten: boolean;
                         readonly words: string | null;
                       }[];
@@ -5357,6 +5375,8 @@ declare module '@heynixie/contract' {
 
               // field: time
               readonly changedAtMs: number;
+              readonly agentID: string;
+              readonly isSystem: boolean;
               readonly version: number;
               readonly state: 'active' | 'retired';
             }
@@ -5372,6 +5392,8 @@ declare module '@heynixie/contract' {
 
               // field: time
               readonly changedAtMs: number;
+              readonly agentID: string;
+              readonly isSystem: boolean;
             }
         )[];
         readonly total: number;
@@ -5385,6 +5407,11 @@ declare module '@heynixie/contract' {
     readonly 'memory.list-unused': {
       readonly input: {
         readonly days: number;
+        readonly whose?:
+          | {
+              readonly agentID: string;
+            }
+          | 'system';
         readonly after?: string;
       };
       readonly output: {
@@ -5401,12 +5428,51 @@ declare module '@heynixie/contract' {
           readonly subject: 'owner' | 'shared' | 'self';
           readonly version: number;
           readonly usage: string;
+          readonly agentID: string;
+          readonly isSystem: boolean;
         }[];
         readonly total: number;
         readonly sinceMs: number | null;
         readonly after: string | null;
       };
       readonly refusal: never;
+    };
+
+    // Marks memory items system, so every agent sees them, or makes them agent level again, and returns their IDs. Mark an item system when {{ owner.name }} asks, or when any agent would need the fact, such as an allergy.
+    // effects: memory.edit, memory.change-owner, memory.change-shared, memory.change-self
+    readonly 'memory.mark-system': {
+      readonly input: {
+        readonly items: readonly {
+          // field: id of memory.item
+          readonly itemID: string;
+          readonly version: number;
+        }[];
+        readonly isSystem: boolean;
+      };
+      readonly output: {
+        readonly itemIDs: readonly string[];
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'not-found'
+          | 'stale'
+          | 'unknown-source'
+          | 'text-too-long'
+          | 'invisible-character'
+          | 'until-passed'
+          | 'not-active'
+          | 'not-retired'
+          | 'unchanged'
+          | 'damaged'
+          | 'own-notes-not-allowed'
+          | 'empty-move'
+          | 'same-topic'
+          | 'topic-too-long'
+          | 'stale-items'
+          | 'not-own';
+        readonly message: string;
+        readonly items?: readonly string[];
+      };
     };
 
     // Files many memory items under another topic at once, and returns how many moved. Use it to rename a topic, to join two topics, or to gather items that belong together. To change one item, use memory_edit.
@@ -5444,7 +5510,8 @@ declare module '@heynixie/contract' {
           | 'empty-move'
           | 'same-topic'
           | 'topic-too-long'
-          | 'stale-items';
+          | 'stale-items'
+          | 'not-own';
         readonly message: string;
         readonly items?: readonly string[];
       };
@@ -5477,15 +5544,17 @@ declare module '@heynixie/contract' {
               readonly text: string | null;
               readonly untilMs: number | null;
               readonly sources: readonly {
-                // field: subject
                 readonly source: {
                   readonly type: string;
                   readonly id: string;
-                };
+                } | null;
+                readonly hiddenType?: string;
                 readonly isForgotten: boolean;
                 readonly words: string | null;
               }[];
               readonly state: 'active' | 'retired';
+              readonly agentID: string;
+              readonly isSystem: boolean;
               readonly undo: 'available' | 'undone' | 'changed-since';
             }
           | {
@@ -5527,6 +5596,8 @@ declare module '@heynixie/contract' {
           readonly version: number;
           readonly text: string | null;
           readonly score: number | null;
+          readonly agentID: string;
+          readonly isSystem: boolean;
         }[];
       };
       readonly refusal: never;
@@ -5544,6 +5615,11 @@ declare module '@heynixie/contract' {
         readonly includeRetired?: boolean;
         readonly includeHistory?: boolean;
         readonly limit?: number;
+        readonly whose?:
+          | {
+              readonly agentID: string;
+            }
+          | 'system';
         readonly after?: string;
       };
       readonly output:
@@ -5557,6 +5633,9 @@ declare module '@heynixie/contract' {
               readonly wordsVersion: number;
               readonly state: 'active' | 'retired';
               readonly subject: 'owner' | 'shared' | 'self';
+              readonly agentID: string;
+              readonly isSystem: boolean;
+              readonly about?: string;
               readonly provenance: 'owner' | 'untrusted';
 
               // field: outside-text
@@ -5581,11 +5660,11 @@ declare module '@heynixie/contract' {
               readonly isApproved: boolean;
               readonly usage: string;
               readonly sources: readonly {
-                // field: subject
                 readonly source: {
                   readonly type: string;
                   readonly id: string;
-                };
+                } | null;
+                readonly hiddenType?: string;
                 readonly isForgotten: boolean;
                 readonly words: string | null;
               }[];
@@ -5642,11 +5721,11 @@ declare module '@heynixie/contract' {
                     readonly threadID: string | null;
                     readonly model: string | null;
                     readonly sources: readonly {
-                      // field: subject
                       readonly source: {
                         readonly type: string;
                         readonly id: string;
-                      };
+                      } | null;
+                      readonly hiddenType?: string;
                       readonly isForgotten: boolean;
                       readonly words: string | null;
                     }[];
@@ -5690,6 +5769,9 @@ declare module '@heynixie/contract' {
               readonly topic: string;
               readonly subject: 'owner' | 'shared' | 'self';
               readonly version: number;
+              readonly agentID: string;
+              readonly isSystem: boolean;
+              readonly about?: string;
             }[];
             readonly total: number;
             readonly after: string | null;
@@ -5700,58 +5782,13 @@ declare module '@heynixie/contract' {
               // field: outside-text
               readonly topic: string;
               readonly subject: 'owner' | 'shared' | 'self';
+              readonly about?: string;
               readonly count: number;
             }[];
             readonly total: number;
             readonly after: string | null;
           };
       readonly refusal: never;
-    };
-
-    // Remembers one new fact, so it informs what you say and do later, and returns the item's ID and version. Use it when {{ owner.name }} tells you something worth keeping, or when you learn something about yourself. To change what you already remember, use memory_edit, so check memory_recall first when you may know it already.
-    // effects: memory.remember, memory.change-owner, memory.change-shared, memory.change-self
-    readonly 'memory.remember': {
-      readonly input: {
-        readonly text: string;
-        readonly subject: 'owner' | 'shared' | 'self';
-        readonly sourceIDs: readonly {
-          readonly type: string;
-          readonly id: string;
-        }[];
-        readonly until?: number | null;
-        readonly gist: string;
-        readonly topic: string;
-        readonly triggers?: readonly string[];
-      };
-      readonly output: {
-        readonly kind: 'written';
-
-        // field: id of memory.item
-        readonly itemID: string;
-        readonly shortID: string;
-        readonly version: number;
-        readonly wordsVersion: number;
-      };
-      readonly refusal: {
-        readonly kind:
-          | 'not-found'
-          | 'stale'
-          | 'unknown-source'
-          | 'text-too-long'
-          | 'invisible-character'
-          | 'until-passed'
-          | 'not-active'
-          | 'not-retired'
-          | 'unchanged'
-          | 'damaged'
-          | 'own-notes-not-allowed'
-          | 'empty-move'
-          | 'same-topic'
-          | 'topic-too-long'
-          | 'stale-items';
-        readonly message: string;
-        readonly items?: readonly string[];
-      };
     };
 
     // Brings a retired memory item back into use, and returns its version. Use it when a retired fact holds again. An until that has passed is dropped, so set a new one with memory_edit when the fact ends again.
@@ -5787,7 +5824,8 @@ declare module '@heynixie/contract' {
           | 'empty-move'
           | 'same-topic'
           | 'topic-too-long'
-          | 'stale-items';
+          | 'stale-items'
+          | 'not-own';
         readonly message: string;
         readonly items?: readonly string[];
       };
@@ -5826,7 +5864,8 @@ declare module '@heynixie/contract' {
           | 'empty-move'
           | 'same-topic'
           | 'topic-too-long'
-          | 'stale-items';
+          | 'stale-items'
+          | 'not-own';
         readonly message: string;
         readonly items?: readonly string[];
       };
@@ -5863,7 +5902,8 @@ declare module '@heynixie/contract' {
           | 'empty-move'
           | 'same-topic'
           | 'topic-too-long'
-          | 'stale-items';
+          | 'stale-items'
+          | 'not-own';
         readonly message: string;
         readonly items?: readonly string[];
       };
@@ -6313,7 +6353,9 @@ declare module '@heynixie/contract' {
               | 'already-linked'
               | 'not-linked'
               | 'already-retired'
-              | 'not-retired';
+              | 'not-retired'
+              | 'not-own'
+              | 'stale-items';
           }
         | {
             readonly kind: 'stale';
@@ -6335,12 +6377,20 @@ declare module '@heynixie/contract' {
 
         // field: id of threads.thread
         readonly threadID?: string;
+        readonly whose?:
+          | {
+              readonly agentID: string;
+            }
+          | 'system';
         readonly includeRetired?: boolean;
         readonly after?: string;
         readonly limit?: number;
       };
       readonly output: {
         readonly moments: readonly {
+          readonly agentID: string;
+          readonly isSystem: boolean;
+
           // field: id of moments.moment
           readonly momentID: string;
           readonly title: string | null;
@@ -6403,7 +6453,9 @@ declare module '@heynixie/contract' {
               | 'already-linked'
               | 'not-linked'
               | 'already-retired'
-              | 'not-retired';
+              | 'not-retired'
+              | 'not-own'
+              | 'stale-items';
           }
         | {
             readonly kind: 'stale';
@@ -6439,7 +6491,47 @@ declare module '@heynixie/contract' {
               | 'already-linked'
               | 'not-linked'
               | 'already-retired'
-              | 'not-retired';
+              | 'not-retired'
+              | 'not-own'
+              | 'stale-items';
+          }
+        | {
+            readonly kind: 'stale';
+            readonly version: number;
+          };
+    };
+
+    // Marks moments as ones that every agent sees, or makes them agent level again, so that only the agent that kept them sees them. Their words and links stay. When one of them can't be marked, none is.
+    // effects: moments.mark-system
+    readonly 'moments.mark-system': {
+      readonly input: {
+        readonly items: readonly {
+          // field: id of moments.moment
+          readonly momentID: string;
+          readonly version: number;
+        }[];
+        readonly isSystem: boolean;
+      };
+      readonly output: {
+        readonly momentIDs: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind:
+              | 'not-found'
+              | 'damaged'
+              | 'unchanged'
+              | 'not-on-your-thread'
+              | 'wrong-order'
+              | 'no-such-reflection'
+              | 'no-model'
+              | 'no-such-item'
+              | 'already-linked'
+              | 'not-linked'
+              | 'already-retired'
+              | 'not-retired'
+              | 'not-own'
+              | 'stale-items';
           }
         | {
             readonly kind: 'stale';
@@ -6473,7 +6565,9 @@ declare module '@heynixie/contract' {
               | 'already-linked'
               | 'not-linked'
               | 'already-retired'
-              | 'not-retired';
+              | 'not-retired'
+              | 'not-own'
+              | 'stale-items';
           }
         | {
             readonly kind: 'stale';
@@ -6491,6 +6585,9 @@ declare module '@heynixie/contract' {
         readonly after?: string;
       };
       readonly output: {
+        readonly agentID: string;
+        readonly isSystem: boolean;
+
         // field: id of moments.moment
         readonly momentID: string;
         readonly title: string;
@@ -6537,11 +6634,15 @@ declare module '@heynixie/contract' {
           readonly atMs: number;
         }[];
         readonly items: readonly {
-          // field: subject
-          readonly subject: {
-            readonly type: string;
-            readonly id: string;
-          };
+          readonly subject:
+            | {
+                readonly type: string;
+                readonly id: string;
+              }
+            | {
+                readonly type: string;
+              };
+          readonly isHidden?: true;
           readonly shortID: string | null;
           readonly words: string | null;
         }[];
@@ -6614,7 +6715,9 @@ declare module '@heynixie/contract' {
               | 'already-linked'
               | 'not-linked'
               | 'already-retired'
-              | 'not-retired';
+              | 'not-retired'
+              | 'not-own'
+              | 'stale-items';
           }
         | {
             readonly kind: 'stale';
@@ -6648,7 +6751,9 @@ declare module '@heynixie/contract' {
               | 'already-linked'
               | 'not-linked'
               | 'already-retired'
-              | 'not-retired';
+              | 'not-retired'
+              | 'not-own'
+              | 'stale-items';
           }
         | {
             readonly kind: 'stale';
@@ -6684,7 +6789,9 @@ declare module '@heynixie/contract' {
               | 'already-linked'
               | 'not-linked'
               | 'already-retired'
-              | 'not-retired';
+              | 'not-retired'
+              | 'not-own'
+              | 'stale-items';
           }
         | {
             readonly kind: 'stale';
@@ -6700,10 +6807,18 @@ declare module '@heynixie/contract' {
         readonly by?: 'words' | 'meaning' | 'both';
         readonly tags?: readonly string[];
         readonly include?: 'current' | 'all';
+        readonly whose?:
+          | {
+              readonly agentID: string;
+            }
+          | 'system';
         readonly after?: number;
       };
       readonly output: {
         readonly notes: readonly {
+          readonly agentID: string;
+          readonly isSystem: boolean;
+
           // field: id of notebook.note
           readonly noteID: string;
           readonly shortID: string;
@@ -6746,6 +6861,9 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'stale';
             readonly version: number;
+          }
+        | {
+            readonly kind: 'not-own';
           };
     };
 
@@ -6756,11 +6874,19 @@ declare module '@heynixie/contract' {
         readonly tags?: readonly string[];
         readonly order?: 'newest' | 'oldest';
         readonly include?: 'current' | 'all';
+        readonly whose?:
+          | {
+              readonly agentID: string;
+            }
+          | 'system';
         readonly after?: string;
         readonly isPrivate?: boolean;
       };
       readonly output: {
         readonly notes: readonly {
+          readonly agentID: string;
+          readonly isSystem: boolean;
+
           // field: id of notebook.note
           readonly noteID: string;
           readonly shortID: string;
@@ -6810,6 +6936,32 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Marks notes as ones that every agent sees, or makes them agent level again, so that only the agent that made them sees them. The text, versions and links stay. When one of them can't be marked, none is.
+    // effects: notebook.mark-system
+    readonly 'notebook.mark-system': {
+      readonly input: {
+        readonly items: readonly {
+          // field: id of notebook.note
+          readonly noteID: string;
+          readonly version: number;
+        }[];
+        readonly isSystem: boolean;
+      };
+      readonly output: {
+        readonly noteIDs: readonly string[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'stale-items';
+          }
+        | {
+            readonly kind: 'not-own';
+          };
+    };
+
     // Opens a note from your notebook, and returns its title, tags, text and version, with the links to and from it. Use it before you edit a note, because notebook_edit needs the version you read for any change but an append. A long text comes in parts, cut at a paragraph break, and only part 1 holds the links, at most 25 each way, with their totals. To follow more links, use notebook_walk. readAt is when you last read the note, or null the first time.
     // effects: notebook.read
     readonly 'notebook.read': {
@@ -6822,6 +6974,8 @@ declare module '@heynixie/contract' {
         readonly includeChecked?: boolean;
       };
       readonly output: {
+        readonly agentID: string;
+        readonly isSystem: boolean;
         readonly kind: 'note';
 
         // field: id of notebook.note
@@ -6851,12 +7005,15 @@ declare module '@heynixie/contract' {
           readonly item: number | null;
           readonly reason: string | null;
           readonly isReasonDamaged?: true;
-
-          // field: subject
-          readonly to: {
-            readonly type: string;
-            readonly id: string;
-          };
+          readonly to:
+            | {
+                readonly type: string;
+                readonly id: string;
+              }
+            | {
+                readonly type: string;
+              };
+          readonly isHidden?: true;
           readonly title: string | null;
           readonly isGone: boolean;
           readonly isPrivate: boolean;
@@ -6905,6 +7062,8 @@ declare module '@heynixie/contract' {
         readonly after?: number;
       };
       readonly output: {
+        readonly agentID: string;
+        readonly isSystem: boolean;
         readonly kind: 'versions';
 
         // field: id of notebook.note

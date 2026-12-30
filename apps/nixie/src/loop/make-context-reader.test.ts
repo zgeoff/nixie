@@ -3,6 +3,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { SubjectRef } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 interface Held {
@@ -32,6 +33,8 @@ async function setupTest(
 
   return {
     you,
+    host: testHost.nixie.host,
+    actors: testHost.nixie.actors,
     readTexts,
 
     // What the newest request for the task of this name says.
@@ -97,7 +100,7 @@ test('it tells an agent that has shared memory and no recall tool nothing about 
 
   invariant(messages.kind === 'done', 'the conversation loaded');
 
-  const remembered = await ctx.you.act('memory.remember', {
+  const remembered = await buildAssistantMemory(ctx).act('memory.remember', {
     text: 'Name is Robin',
     gist: 'their name',
     topic: 'people',

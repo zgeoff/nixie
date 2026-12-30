@@ -6,6 +6,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectToolTextIssues } from '../loop/test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
   const outside = createStandInService();
@@ -56,6 +57,8 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     outside,
     requests: testHost.scripted.requests,
     you,
+    host: testHost.nixie.host,
+    actors: testHost.nixie.actors,
     assistant,
     readQuestions,
     approveOne,
@@ -267,7 +270,7 @@ test('it brings the memories that bear on a start before the next request', asyn
   ];
 
   for (const text of facts) {
-    const kept = await ctx.you.act('memory.remember', {
+    const kept = await buildAssistantMemory(ctx).act('memory.remember', {
       text,
       gist: 'a fact',
       topic: 'Home',

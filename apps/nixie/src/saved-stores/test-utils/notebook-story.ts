@@ -44,6 +44,11 @@ export const NOTEBOOK_STORY: StoryPart = {
     await writeLinks(nixie, notes);
     await writeStates(nixie, notes);
 
+    await nixie.act('notebook.mark-system', {
+      items: [{ noteID: jobs, version: 2 }],
+      isSystem: true,
+    });
+
     for (const noteID of [beds, jobs, party]) {
       nixie.addRead({ operation: 'notebook.read', input: { noteID } });
     }

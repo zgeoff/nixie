@@ -5,8 +5,11 @@ import { DEFAULT_NOTE_CHARS } from './constants.ts';
 
 export interface NixieNotebookNeeds extends Pick<
   NotebookOptions,
+  | 'agents'
   | 'isOwner'
   | 'ownerName'
+  | 'readIsHidden'
+  | 'threadActor'
   | 'describeRecord'
   | 'readIsRetired'
   | 'readShortID'

@@ -18,8 +18,11 @@ export interface NixieMemoryNeeds
   extends
     Pick<
       MemoryOptions,
+      | 'agents'
       | 'isOwner'
       | 'ownerName'
+      | 'readAgentName'
+      | 'readIsHidden'
       | 'describeRecord'
       | 'readThreadModel'
       | 'readTranscript'
@@ -43,6 +46,9 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     ...needs.settings,
     isOwner: needs.isOwner,
     ownerName: needs.ownerName,
+    agents: needs.agents,
+    readAgentName: needs.readAgentName,
+    ...(needs.readIsHidden === undefined ? {} : { readIsHidden: needs.readIsHidden }),
     describeRecord: needs.describeRecord,
     scrubText: needs.scrubText,
     readThreadModel: needs.readThreadModel,

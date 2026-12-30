@@ -9,6 +9,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 
 type ReadMoment = OutputOf<'moments.read'>;
 
@@ -45,6 +46,8 @@ async function setupTest() {
 
   const ctx = {
     you,
+    host: testHost.nixie.host,
+    actors: testHost.nixie.actors,
     scripted,
     advanceClock: testHost.advanceClock,
 
@@ -504,7 +507,7 @@ test('it keeps the IDs and versions of a recall, shows you the words beside them
 
   const source = await ctx.turn('I planted a tree.', { name: 'log_read', input: {} }, 'Which one?');
 
-  const written = await ctx.you.act('memory.remember', {
+  const written = await buildAssistantMemory(ctx).act('memory.remember', {
     sourceIDs: [{ type: 'threads.message', id: source }],
     text: words,
     gist: words,
