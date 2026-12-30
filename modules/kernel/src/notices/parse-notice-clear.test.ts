@@ -7,7 +7,6 @@ test.each([
   ['kernel.notice-queued', { actionID: 'action-1', dueAtMs: 9 }],
   ['kernel.notice-waiting', { attempts: 1, nextAttemptAtMs: 9 }],
   ['kernel.notice-delivered', { attempts: 1 }],
-  ['kernel.notice-dropped', { reason: 'the action is gone' }],
 ] as const)('it reads the fields of %s %o', (kind, stored) => {
   const read: unknown = parseNoticeClear(kind, stored);
 
@@ -24,7 +23,6 @@ test.each([
   ['kernel.notice-queued', { dueAtMs: 9 }, 'actionID'],
   ['kernel.notice-waiting', { attempts: 1 }, 'nextAttemptAtMs'],
   ['kernel.notice-delivered', { attempts: 'one' }, 'attempts'],
-  ['kernel.notice-dropped', { reason: 'the shed is full' }, 'reason'],
 ] as const)('it refuses %s with %o, and names the field', (kind, stored, field) => {
   expect(() => parseNoticeClear(kind, stored)).toThrowWithMessage(
     UnreadableEventError,

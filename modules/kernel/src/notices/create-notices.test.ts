@@ -353,7 +353,6 @@ test('it drops the notice of an action with no row, and tells its receiver nothi
       expect.objectContaining({
         action_id: actionID,
         state: 'dropped',
-        last_reason: 'the action is gone',
       }),
     ],
     received: [],
@@ -394,7 +393,6 @@ test.each<{ name: string; reply: Reply; reason: string }>([
           state: 'pending',
           attempts: 1,
           next_attempt_at_ms: 1_030_000,
-          last_reason: null,
         }),
       ],
       received: [],

@@ -143,6 +143,29 @@ test('it gives the policy the things an allowed action uses', async () => {
   expect(ctx.asked.at(-1)?.impact.uses).toStrictEqual([{ type: 'shed.tool', id: 'rake' }]);
 });
 
+test('it denies a thing that only one of two limits lists, and asks no rule', async () => {
+  const ctx = await setupTest();
+
+  const given = ctx.limitedCapability(
+    ['shed.take'],
+    [
+      { type: 'shed.tool', in: ['rake'] },
+      { type: 'shed.tool', in: ['rake', 'spade'] },
+    ],
+  );
+
+  const taken = await given.actByName('shed.take', { tool: 'spade' });
+
+  expect({ taken, asked: ctx.asked.length }).toStrictEqual({
+    taken: {
+      kind: 'denied',
+      actionID: expect.any(String),
+      reason: { text: 'this work was not given that shed.tool', credits: [] },
+    },
+    asked: 0,
+  });
+});
+
 test('it runs an approved action that the limit allows', async () => {
   const ctx = await setupTest();
 

@@ -61,6 +61,13 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
       await db.schema.dropTable('kernel_credits').execute();
     },
   },
+  {
+    name: 'drop-notice-sources',
+    up: async (db) => {
+      await db.schema.alterTable('kernel_notices').dropColumn('last_reason').execute();
+      await db.schema.alterTable('kernel_notices').dropColumn('queued_event_id').execute();
+    },
+  },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {

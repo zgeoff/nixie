@@ -104,7 +104,6 @@ async function setupTest() {
     rule,
     outside,
     clock: first.clock,
-    grant,
     sow: (runID: string | null, bed: string, options: { readonly once?: string } = {}) =>
       grant(runID).actByName('pump.sow', { bed }, options),
     water: (runID: string, bed: string) => grant(runID).actByName('pump.water', { bed }),
