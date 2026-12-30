@@ -1,3 +1,4 @@
+import type { InputOf } from '@heynixie/contract';
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -8,8 +9,9 @@ import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { applyMemoryEdit } from './apply-memory-edit.ts';
+import { buildCarriedDraft } from './build-carried-draft.ts';
 import { buildMemoryEdit, toMemoryDraft } from './build-memory-edit.ts';
-import type { MemoryDraft } from './build-memory-edit.ts';
 import { MAX_GIST_LENGTH, MAX_TOPIC_LENGTH } from './constants.ts';
 import { cutText } from './cut-text.ts';
 import type { MemoryItem } from './types.ts';
@@ -42,36 +44,39 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
   const refresh = useRefreshMemory();
   const press = usePress('memory.edit', item);
   const edit = buildMemoryEdit(item, draft);
-  const isStale = props.item.version !== item.version;
 
   const save = useMutation({
-    mutationFn: (typed: MemoryDraft) => {
-      const change = buildMemoryEdit(item, typed);
-
-      return change === null ? Promise.resolve(null) : runForValue(press, change);
+    mutationFn: (change: InputOf<'memory.edit'>) => runForValue(press, change),
+    onSuccess: (saved, change) => {
+      // what you type from here on is a change of your own save
+      setItem((held) =>
+        held.version < saved.version ? applyMemoryEdit(held, change, saved.version) : held,
+      );
     },
     onSettled: refresh,
   });
 
-  // nixie can save other words than yours, such as a topic in the spelling that other items have.
-  const isOwnSave = save.data?.version === props.item.version;
+  // While a save is under way, a newer version can be its own.
+  const isStale = !save.isPending && props.item.version > item.version;
 
   const readAgain = (): void => {
     setItem(props.item);
     setDraft(toMemoryDraft(props.item));
   };
 
-  // A newer version replaces a form you haven't typed in since it opened or since your save, or one
-  // that already says the same. Your own words stay otherwise, on the version you typed over.
-  if (
-    isStale &&
-    (edit === null ||
-      buildMemoryEdit(props.item, draft) === null ||
-      (isOwnSave && save.variables === draft))
-  ) {
+  // A newer version replaces a form you haven't typed in, or one that already says the same. Your own
+  // words stay otherwise, on the version you typed over.
+  if (isStale && (edit === null || buildMemoryEdit(props.item, draft) === null)) {
     readAgain();
-  } else if (isStale && isOwnSave) {
+  }
+
+  // nixie can save other words than yours, such as a topic in the spelling that other items have.
+  if (
+    props.item.version === item.version &&
+    buildMemoryEdit(props.item, toMemoryDraft(item)) !== null
+  ) {
     setItem(props.item);
+    setDraft(buildCarriedDraft(draft, toMemoryDraft(item), toMemoryDraft(props.item)));
   }
 
   return (
@@ -80,7 +85,10 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate(draft);
+
+        if (edit !== null) {
+          save.mutate(edit);
+        }
       }}
     >
       <label className={field}>

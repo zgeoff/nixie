@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, onTestFinished, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
@@ -607,8 +607,109 @@ test('it keeps what you typed during your own save, and lets you save it next', 
     expect(rendered.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
-  expect({
-    gist: rendered.queryByDisplayValue('fern care'),
-    warning: rendered.queryByText(/This item changed since you began/u),
-  }).toStrictEqual({ gist, warning: null });
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(
+      stub.calls.filter((call) => call.operation === 'memory.edit').map((call) => call.input),
+    ).toStrictEqual([
+      { itemID: 'item-1', version: 2, gist: 'fern' },
+      { itemID: 'item-1', version: 3, gist: 'fern care' },
+    ]);
+  });
+});
+
+test('it keeps the old words when you type them back during your own save', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.recall': {
+      kind: 'recalled',
+      items: [buildMockMemoryItem({ topic: 'Garden' })],
+      missing: [],
+      after: null,
+    },
+    'memory.edit': {
+      kind: 'written',
+      itemID: 'item-1',
+      shortID: 'm-7',
+      version: 3,
+      wordsVersion: 2,
+    },
+  });
+
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+  });
+
+  const topic = await rendered.findByRole('textbox', { name: 'Topic' });
+
+  const gate = stub.hold('memory.edit');
+
+  await user.clear(topic);
+  await user.type(topic, 'balcony');
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+  await user.clear(topic);
+  await user.type(topic, 'Garden');
+
+  stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem({ version: 3, topic: 'Balcony' })],
+    missing: [],
+    after: null,
+  });
+
+  gate.resolve();
+
+  await rendered.findByText(/^Topic Balcony/u);
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  expect(topic).toHaveValue('Garden');
+});
+
+test('it shows no warning when the item reads as saved before your save is answered', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.recall': {
+      kind: 'recalled',
+      items: [buildMockMemoryItem()],
+      missing: [],
+      after: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+  });
+
+  const topic = await rendered.findByRole('textbox', { name: 'Topic' });
+
+  const gate = stub.hold('memory.edit');
+
+  onTestFinished(() => {
+    gate.resolve();
+  });
+
+  await user.clear(topic);
+  await user.type(topic, 'balcony');
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem({ version: 3, topic: 'Balcony' })],
+    missing: [],
+    after: null,
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText(/^Topic Balcony/u);
+
+  expect(rendered.queryByText(/This item changed since you began/u)).toBeNull();
 });

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -34,3 +35,43 @@ test.each([
     expect(field).toHaveValue(row.kept);
   },
 );
+
+test('it saves over your own save when the page has not read the item again', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.edit': {
+      kind: 'written',
+      itemID: 'item-1',
+      shortID: 'm-7',
+      version: 3,
+      wordsVersion: 3,
+    },
+  });
+
+  const rendered = render(<MemoryEditForm item={buildMockMemoryItem()} />, { nixie: stub.nixie });
+  const gist = rendered.getByLabelText('In one line');
+  const save = rendered.getByRole('button', { name: 'Save' });
+
+  await user.type(gist, ' plan');
+  await user.click(save);
+
+  await waitFor(() => {
+    expect(save).toBeDisabled();
+  });
+
+  await user.type(gist, 's');
+
+  await waitFor(() => {
+    expect(save).toBeEnabled();
+  });
+
+  await user.click(save);
+
+  await waitFor(() => {
+    expect(stub.calls.map((call) => call.input)).toStrictEqual([
+      { itemID: 'item-1', version: 2, gist: 'fern watering plan' },
+      { itemID: 'item-1', version: 3, gist: 'fern watering plans' },
+    ]);
+  });
+});
