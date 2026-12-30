@@ -4,6 +4,7 @@ import { startTestDistribution } from '@heynixie/test-distribution';
 import { z } from 'zod';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
+import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 import { makeModelsContext } from './make-models-context.ts';
 
 async function setupTest() {
@@ -14,7 +15,7 @@ async function setupTest() {
         warnDays: 3,
       });
 
-      return { features: [models.feature] as const };
+      return { features: [models.withInspection(EMPTY_MODEL_INSPECTION)] as const };
     },
     { startsAt: '2027-03-01T00:00:00Z' },
   );

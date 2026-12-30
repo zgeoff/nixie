@@ -28,7 +28,7 @@ export function buildReadCopy(
   copies: Pick<CopyPorts, 'readCopyBody'> | null,
   files: Pick<Files, 'stage' | 'save'>,
   ownerActorID: string | undefined,
-  inspection?: ModelInspection,
+  inspection: ModelInspection,
 ): Operation<
   ModelsScope,
   z.infer<typeof readCopyInput>,
@@ -59,7 +59,6 @@ export function buildReadCopy(
       }
 
       if (
-        inspection !== undefined &&
         (await context.read((tx) =>
           readInspectionPermission(
             { ...tx, action: context.action },
@@ -89,10 +88,7 @@ export function buildReadCopy(
         return refuse({ kind: prepared.kind });
       }
 
-      if (
-        inspection !== undefined &&
-        (await readInspectionPermission(tx, inspection, input, 'download')) === null
-      ) {
+      if ((await readInspectionPermission(tx, inspection, input, 'download')) === null) {
         return refuse({ kind: 'no-copy' as const });
       }
 

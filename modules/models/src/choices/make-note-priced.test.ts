@@ -5,6 +5,7 @@ import type { WiredTx } from '@heynixie/kernel';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
+import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 
 async function setupTest() {
   const lines: unknown[] = [];
@@ -40,9 +41,12 @@ async function setupTest() {
   // The agent runs its hook in a port like this one.
   const runInPort = kit.port((tx, work: (wired: WiredTx) => Promise<void>) => work(tx.wired));
 
-  const ctx = await startTestDistribution(() => ({ features: [models.feature, ledger] as const }), {
-    startsAt: 1_000_000,
-  });
+  const ctx = await startTestDistribution(
+    () => ({ features: [models.withInspection(EMPTY_MODEL_INSPECTION), ledger] as const }),
+    {
+      startsAt: 1_000_000,
+    },
+  );
 
   await ctx.owner.act('models.connect', { provider: 'orchard', key: 'key-1' });
   await ctx.owner.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
