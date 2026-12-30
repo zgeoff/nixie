@@ -272,3 +272,43 @@ test('it tells an agent with memory off what its memory tools let it do', async 
 
   expect(ctx.readSystem()).toContain('You can read and write memory.');
 });
+
+test('it tells an agent that was added to the conversation what changed in memory outside it', async () => {
+  // the assistant answers each message, which wakes Juniper, whose silence ends the exchange
+  const answer = { text: 'Noted.' };
+  const silent = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
+
+  const ctx = await setupTest('2027-05-08T00:00:00Z', [answer, silent, answer, silent]);
+  const created = await ctx.you.act('agents.create', { name: 'Juniper', memory: true });
+
+  invariant(created.kind === 'done', () => JSON.stringify(created));
+
+  await ctx.you.act('conversation.add-agent', {
+    threadID: field.id('conversation.thread').parse('conversation'),
+    agentID: created.value.agentID,
+  });
+
+  await ctx.you.act('conversation.post', { text: 'Good morning.' });
+
+  await waitFor(() => {
+    expect([
+      ctx.countRequestsFor('You are Juniper'),
+      ctx.countRequestsFor('You are the assistant'),
+    ]).toStrictEqual([1, 1]);
+  });
+
+  await buildAssistantMemory(ctx).act('memory.remember', {
+    text: 'Grows kale',
+    gist: 'their kale',
+    topic: 'people',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+    isSystem: true,
+  });
+
+  await ctx.you.act('conversation.post', { text: 'Good evening.' });
+
+  await waitFor(() => {
+    expect(ctx.readInputOf('You are Juniper')).toContain('Memory changed outside');
+  });
+});

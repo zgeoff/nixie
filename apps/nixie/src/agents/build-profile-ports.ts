@@ -1,5 +1,6 @@
 import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import { SUMMARY_ROLE } from '@heynixie/calls';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Participant } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import type { createModels } from '@heynixie/models';
@@ -73,6 +74,9 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
       return {
         actorID: agent?.identity.actor.id ?? needs.originalActorID,
         memory: agent?.profile.hasMemory ?? true,
+
+        // an agent added to the conversation reads it from an inbox of its own
+        hearsNews: (member?.threadID ?? threadID) === CONVERSATION_THREAD_ID,
         recall: allowed?.includes('memory.recall') ?? true,
         skills: allowed?.includes('skills.read') ?? true,
         moments: allowed?.includes('moments.read') ?? true,

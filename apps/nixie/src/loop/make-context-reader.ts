@@ -9,6 +9,9 @@ import type { StatusContextOptions } from './make-status-context.ts';
 
 interface ContextAccess {
   readonly memory: boolean;
+
+  // whether the thread is the conversation, which hears what changed in memory outside it
+  readonly hearsNews: boolean;
   readonly recall: boolean;
   readonly skills: boolean;
   readonly moments: boolean;
@@ -38,11 +41,11 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
-  const makeMemory = (canRecall: boolean): ContextSource =>
+  const makeMemory = (access: Pick<ContextAccess, 'recall' | 'hearsNews'>): ContextSource =>
     makeMemoryContext({
       includesThread: () => true,
-      includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
-      canRecall,
+      includesNews: () => access.hearsNews,
+      canRecall: access.recall,
       relatedAfter: [
         'reminders.set',
         'conversation.create',
@@ -56,8 +59,6 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
       ownerName: needs.ownerName,
     });
 
-  const remember = makeMemory(true);
-  const rememberWithoutRecall = makeMemory(false);
   const warnOfKey = makeModelsContext({ ownerName: needs.ownerName });
 
   return async (wired, _feature, threadID) => {
@@ -76,7 +77,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
       ...(access.modelStatus ? [warnOfKey] : []),
       ...(access.connectionStatus ? [needs.googleStatus] : []),
       ...(access.skills ? [needs.readSkills] : []),
-      ...(access.memory ? [access.recall ? remember : rememberWithoutRecall] : []),
+      ...(access.memory ? [makeMemory(access)] : []),
       ...(weekLine === null ? [] : [makeWeekSource(weekLine)]),
     ];
   };
