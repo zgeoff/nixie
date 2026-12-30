@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { field } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -149,4 +150,71 @@ test('it tells an agent that has memory and no recall tool nothing about recall'
     hasAssistantItem: index.includes('their tea'),
     namesRecall: index.includes('memory_recall'),
   }).toStrictEqual({ hasItem: true, hasAssistantItem: false, namesRecall: false });
+});
+
+test('it gives each agent of one thread its own memories and the system ones, and no others', async () => {
+  const ctx = await setupTest('2027-05-08T00:00:00Z');
+  const created = await ctx.you.act('agents.create', { name: 'Juniper', memory: true });
+  const actors = await ctx.you.act('kernel.actors', {});
+
+  invariant(created.kind === 'done' && actors.kind === 'done', () => JSON.stringify(created));
+
+  const juniper = actors.value.find((actor) => actor.label === 'Juniper');
+
+  invariant(juniper !== undefined, 'Juniper has an actor');
+
+  const remember = {
+    topic: 'people',
+    subject: 'owner' as const,
+    sourceIDs: [{ type: 'threads.thread' as const, id: 'conversation' }],
+  };
+
+  const assistant = buildAssistantMemory(ctx);
+
+  await assistant.act('memory.remember', { ...remember, text: 'Likes tea', gist: 'their tea' });
+
+  await assistant.act('memory.remember', {
+    ...remember,
+    text: 'Name is Robin',
+    gist: 'their name',
+    isSystem: true,
+  });
+
+  await ctx.host
+    .capability(juniper, ['memory.remember'], {
+      cause: [{ type: 'threads.thread', id: 'conversation' }],
+    })
+    .act('memory.remember', { ...remember, text: 'Grows kale', gist: 'their kale' });
+
+  await ctx.you.act('conversation.add-agent', {
+    threadID: field.id('conversation.thread').parse('conversation'),
+    agentID: created.value.agentID,
+  });
+
+  await ctx.you.act('conversation.post', { text: 'Good morning.' });
+
+  const read = (name: string) => {
+    const input = ctx.readInputOf(name);
+
+    return {
+      tea: input.includes('their tea'),
+      name: input.includes('their name'),
+      kale: input.includes('their kale'),
+    };
+  };
+
+  await waitFor(() => {
+    expect([
+      ctx.countRequestsFor('You are Juniper'),
+      ctx.countRequestsFor('You are the assistant'),
+    ]).toSatisfyAll((count) => count > 0);
+  });
+
+  expect({
+    juniper: read('You are Juniper'),
+    assistant: read('You are the assistant'),
+  }).toStrictEqual({
+    juniper: { tea: false, name: true, kale: true },
+    assistant: { tea: true, name: true, kale: false },
+  });
 });
