@@ -10,6 +10,8 @@ in that thread. Use the [reminders map](feature-reminders.md) for a note at a ti
 - stop: use `triggers_stop` to end future deliveries.
 - recipient: in a thread with two agents, only the one that set the trigger receives the news. Check
   its model input for words marked as outside content.
+- quiet conversation: `conversation.quiet` wakes every agent in the thread, and the thread shows one
+  notice. When you remove the agent that set it, the trigger passes to an agent that stays.
 
 ## How a user reaches it
 
