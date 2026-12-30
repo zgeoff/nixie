@@ -71,7 +71,7 @@ async function setupTest() {
       userID: 'owner',
       originalAgentID: 'first-agent',
       readAgentID: () => Promise.resolve(null),
-      readAgentName: () => Promise.resolve(null),
+      readAgentName: (_wired, agentID) => Promise.resolve(`The ${agentID}`),
       resolveAgent: () => Promise.resolve({ agentID: 'usual-default' }),
       readImportedWords,
       stopMembershipTriggers: () => Promise.resolve(),

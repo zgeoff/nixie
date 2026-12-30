@@ -441,6 +441,7 @@ export function createConversation(options: CreateConversationOptions) {
 
   const parts: ChatThread = {
     open,
+    readIsAgentGone: (wired) => ordinary?.readIsOriginalGone(wired) ?? Promise.resolve(false),
     readMessages,
     deliver: kit.uses.messages.deliver,
     startFresh: (wired: WiredTx) => chat.startFresh(wired, CONVERSATION_THREAD_ID),

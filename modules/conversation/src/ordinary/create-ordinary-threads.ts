@@ -11,6 +11,7 @@ import { buildModelOperations } from './build-model-operations.ts';
 import { buildThreadOperations } from './build-thread-operations.ts';
 import { collectChatLine } from './collect-chat-line.ts';
 import { pickPostWords } from './pick-post-words.ts';
+import { readActiveParticipants } from './read-active-participants.ts';
 import { readAgentThreads } from './read-agent-threads.ts';
 import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
@@ -207,7 +208,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
       }
     }
 
-    const participants = await readParticipants(tx, input.threadID);
+    const participants = await readActiveParticipants(tx, input.threadID, options.readAgentName);
 
     const recipients = participants.filter(
       (recipient) => recipient.inboxID !== source.sourceInboxID,
@@ -361,7 +362,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
       );
     }),
     readTriggerInbox: kit.readPort(async (tx: ReadTx<ChatScope>, threadID: string) => {
-      const participants = await readParticipants(tx, threadID);
+      const participants = await readActiveParticipants(tx, threadID, options.readAgentName);
       const chosen = await options.resolveAgent(tx.wired, {});
 
       const preferred = participants.find((participant) => participant.agentID === chosen?.agentID);
@@ -385,6 +386,20 @@ export function createOrdinaryThreads(deps: Dependencies) {
       (tx: ReadTx<ChatScope>, inboxID: string, mode?: 'current' | 'historical') =>
         readParticipation(tx, inboxID, mode),
     ),
+
+    // The agent whose inbox the conversation began with left the thread, or you retired it. False
+    // while no agent took part yet.
+    readIsOriginalGone: kit.readPort(async (tx) => {
+      const original = await readParticipation(tx, CONVERSATION_THREAD_ID, 'historical');
+
+      if (original === null) {
+        return false;
+      }
+
+      const current = await readParticipation(tx, CONVERSATION_THREAD_ID);
+
+      return current === null || (await options.readAgentName(tx.wired, original.agentID)) === null;
+    }),
     readParticipants: kit.readPort(readParticipants),
     resolveParticipant: kit.readPort(async (tx: ReadTx<ChatScope>, input: AgentDestination) => {
       const participants = await readParticipants(tx, input.threadID);
@@ -459,7 +474,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
         words: { text: input.message },
       }),
     ),
-    ...wireTimedDeliveries(kit, deliver),
+    ...wireTimedDeliveries(kit, deliver, options.readAgentName),
     writeFailure: async (tx: WriteTx<ChatScope>, end: ModelTurnEnd) => {
       const source = await readParticipation(tx, end.threadID);
 
@@ -501,7 +516,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
         return null;
       }
 
-      const participants = await readParticipants(tx, source.threadID);
+      const participants = await readActiveParticipants(tx, source.threadID, options.readAgentName);
 
       const captured = new Set(reply.audienceMembershipIDs);
 

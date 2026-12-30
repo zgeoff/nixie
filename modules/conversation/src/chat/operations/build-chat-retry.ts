@@ -1,7 +1,8 @@
 import { toSentenceStart } from '@heynixie/agent';
-import { done } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { AGENT_LEFT_TEXT, agentLeftRefusal } from '../schema/agent-left-refusal.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
 import type { ChatThread } from './types.ts';
 
@@ -20,9 +21,17 @@ export function buildChatRetry(
       'Tries again after a turn of the conversation failed, or while it waits to try again.',
     input: inputSchema,
     output: outputSchema,
+    refusal: agentLeftRefusal,
+    describeRefusal: () => AGENT_LEFT_TEXT,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Try the conversation again', fields: [] }),
     apply: async (tx) => {
+      const isAgentGone = await chat.readIsAgentGone(tx.wired);
+
+      if (isAgentGone) {
+        return refuse({ kind: 'agent-left' } as const);
+      }
+
       await chat.open(tx.wired);
 
       await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'retried', {

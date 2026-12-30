@@ -13,6 +13,9 @@ import type { ChatScope } from '../types.ts';
 export interface ChatThread {
   readonly open: (wired: WiredTx) => Promise<void>;
 
+  // Whether the agent that reads it has left the conversation or was retired, so nobody would answer.
+  readonly readIsAgentGone: (wired: WiredRead) => Promise<boolean>;
+
   // Nothing while no thread is open.
   readonly readMessages: (
     wired: WiredRead,
