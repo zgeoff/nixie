@@ -105,7 +105,6 @@ export interface OfferedModel {
   // dollars for each million tokens, or null when nixie knows no price
   readonly prices: ModelPrices | null;
   readonly pictures?: PictureLimits | null;
-  readonly canLoadTools?: boolean;
 }
 
 // One place that runs models, as the models feature takes it.

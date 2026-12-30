@@ -233,7 +233,7 @@ test('it rejects a host frame it cannot read, so the guest exits', async () => {
   expect(error).toContain("the host sent a frame the guest can't read");
 });
 
-test('it rejects a host frame it cannot read after the request, and aborts the request', async () => {
+test('it rejects a second request, and aborts the first', async () => {
   const ctx = setupTest([
     {
       ...buildMessagesStream({ blocks: [{ type: 'text', text: 'Pe' }], stopReason: null }),
@@ -245,7 +245,7 @@ test('it rejects a host frame it cannot read after the request, and aborts the r
 
   await ctx.firstWrite;
 
-  await ctx.sendFrame({ type: 'request' });
+  await ctx.sendFrame(ctx.requestFrame());
 
   await expect(ctx.run).toReject();
 
