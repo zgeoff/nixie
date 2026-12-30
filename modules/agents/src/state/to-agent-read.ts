@@ -51,7 +51,7 @@ export function toAgentRead(
       persona: body.persona,
       instructions: body.instructions,
       model: body.model,
-      sharedMemory: body.sharedMemory,
+      hasMemory: body.sharedMemory,
       accounts: body.accounts ?? null,
       skills: body.skills ?? null,
       places: body.places ?? null,

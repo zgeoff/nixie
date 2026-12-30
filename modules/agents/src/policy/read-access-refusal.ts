@@ -46,8 +46,8 @@ function pickProfileRefusal(
 ): string | null {
   const operation = asked.operation;
 
-  if (!read.profile.sharedMemory && options.memoryOperations.includes(operation)) {
-    return 'the agent has no shared memory';
+  if (!read.profile.hasMemory && options.memoryOperations.includes(operation)) {
+    return 'the agent has no memory';
   }
 
   const isGiven =

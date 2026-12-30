@@ -26,7 +26,7 @@ interface PromptPortsOptions {
 interface PromptBinding {
   readonly profile: PromptProfile;
 
-  // Whether the agent has the shared memory, whose index it reads with no tool.
+  // Whether the agent has memory, whose index it reads with no tool.
   readonly hasMemory: boolean;
   readonly thread: Participant | null;
 }
@@ -217,7 +217,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
       return readFacts(
         wired,
-        { profile: buildProfile(agent), hasMemory: agent.profile.sharedMemory, thread },
+        { profile: buildProfile(agent), hasMemory: agent.profile.hasMemory, thread },
         { tools: list.loaded, capability },
       );
     },
@@ -239,7 +239,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
       return {
         profile: buildProfile(agent),
-        memory: pickMemory(agent.profile.sharedMemory, names),
+        memory: pickMemory(agent.profile.hasMemory, names),
       };
     },
     readTurnFacts: async (wired: WiredRead, inboxID: string, context: PromptContext) => {
@@ -254,7 +254,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
             wired,
             {
               profile: buildProfile(registered),
-              hasMemory: registered.profile.sharedMemory,
+              hasMemory: registered.profile.hasMemory,
               thread,
             },
             context,

@@ -189,7 +189,7 @@ test.each([
   },
 );
 
-test('it gives an agent every tool and shared memory when nobody chose, and its clone the same', async () => {
+test('it gives an agent every tool and memory when nobody chose, and its clone the same', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
@@ -220,7 +220,7 @@ test('it gives an agent every tool and shared memory when nobody chose, and its 
 
   expect({ added, read }).toMatchObject({
     added: [original, original],
-    read: { access: { kind: 'distribution' }, profile: { sharedMemory: true } },
+    read: { access: { kind: 'distribution' }, profile: { hasMemory: true } },
   });
 });
 
@@ -325,7 +325,7 @@ test.each([
   },
 );
 
-test('it says on the card that every tool leaves out those that need shared memory while it is off', async () => {
+test('it says on the card that every tool leaves out those that need memory while it is off', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
@@ -348,8 +348,7 @@ test('it says on the card that every tool leaves out those that need shared memo
       fields: [
         {
           label: 'Tools',
-          value:
-            'Every tool, with each one nixie gains later. Those that need shared memory stay off',
+          value: 'Every tool, with each one nixie gains later. Those that need memory stay off',
         },
       ],
     },
@@ -405,7 +404,7 @@ test('it shows what a new agent may do on its card, and no rule that names the a
   invariant(question?.description.kind === 'drawn', 'the card has its description');
 
   expect(question.description.value.fields).toStrictEqual([
-    { label: 'Shared memory', value: 'On, and read as each of its turns begins' },
+    { label: 'Memory', value: 'On, and read as each of its turns begins' },
     { label: 'Tools', value: 'Every tool, with each one nixie gains later' },
     { label: 'Accounts', value: 'None' },
     { label: 'Skills', value: 'None' },
@@ -671,7 +670,7 @@ test('it edits the installed profile while keeping its actor over a restart', as
     profile: {
       name: 'Larch',
       model: 'careful',
-      sharedMemory: false,
+      hasMemory: false,
       accounts: null,
       skills: null,
       places: null,
@@ -1009,7 +1008,7 @@ test('it previews and withdraws a request to retire the same target', async () =
   });
 });
 
-test('it prevents a cached grant from reading shared memory after the setting is switched off', async () => {
+test('it prevents a cached grant from reading memory after the setting is switched off', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: ['memory_recall'], memory: true });
 

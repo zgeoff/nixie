@@ -63,7 +63,7 @@ test('it sends the requested persona, instructions, model, memory and tools when
   await ctx.user.type(form.getByRole('textbox', { name: 'Persona' }), 'A patient tutor.');
   await ctx.user.type(form.getByRole('textbox', { name: 'Instructions' }), 'Use short examples.');
   await ctx.user.type(form.getByRole('textbox', { name: 'Preferred model' }), 'study');
-  await ctx.user.click(form.getByRole('checkbox', { name: 'Shared memory' }));
+  await ctx.user.click(form.getByRole('checkbox', { name: 'Memory' }));
   await ctx.user.click(form.getByRole('checkbox', { name: 'Choose tools' }));
 
   await ctx.user.type(
@@ -104,7 +104,7 @@ test('it asks for no limit on tools or memory when you leave both alone, and say
 
   const form = within(rendered.getByRole('form', { name: 'Add an agent' }));
 
-  expect(form.getByRole('checkbox', { name: 'Shared memory' })).toBeChecked();
+  expect(form.getByRole('checkbox', { name: 'Memory' })).toBeChecked();
 
   expect(form.getByRole('checkbox', { name: 'Choose tools' })).toHaveAccessibleDescription(
     'This agent gets every tool, with each one nixie gains later.',
@@ -317,7 +317,7 @@ test('it directs you to Approvals when adding an agent asks first', async () => 
   expect(submit).toBeDisabled();
 });
 
-test('it clears model and tool overrides and disables shared memory when you save those changes', async () => {
+test('it clears model and tool overrides and disables memory when you save those changes', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('agents.list', {
@@ -346,7 +346,7 @@ test('it clears model and tool overrides and disables shared memory when you sav
   const form = within(rendered.getByRole('form', { name: 'Edit Plover' }));
 
   await ctx.user.clear(form.getByRole('textbox', { name: 'Preferred model' }));
-  await ctx.user.click(form.getByRole('checkbox', { name: 'Shared memory' }));
+  await ctx.user.click(form.getByRole('checkbox', { name: 'Memory' }));
   await ctx.user.clear(form.getByRole('textbox', { name: 'Tools' }));
   await ctx.user.click(form.getByRole('button', { name: 'Save' }));
 

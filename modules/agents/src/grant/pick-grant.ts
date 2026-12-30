@@ -10,7 +10,7 @@ export type Requester =
       readonly kind: 'agent';
       readonly mayUse: (operation: string) => boolean;
       readonly ownOperations: readonly string[] | null;
-      readonly hasSharedMemory: boolean;
+      readonly hasMemory: boolean;
     }
   | { readonly kind: 'unknown' };
 
@@ -18,11 +18,11 @@ interface GrantRequest {
   // Tool names, or undefined for every tool.
   readonly tools?: readonly string[] | undefined;
 
-  // Left undefined, shared memory is on.
+  // Left undefined, memory is on.
   readonly memory?: boolean | undefined;
   readonly permitted: readonly PermittedTool[];
 
-  // What reaches the shared memory, so a tool that runs one needs it.
+  // What reaches memory, so a tool that runs one needs it.
   readonly memoryOperations: readonly string[];
   readonly requester: Requester;
 }
@@ -36,8 +36,8 @@ export type PickedGrant =
       readonly available: readonly string[];
     }
   | { readonly kind: 'beyond-your-access'; readonly tools: readonly string[] }
-  | { readonly kind: 'no-shared-memory' }
-  | { readonly kind: 'needs-shared-memory'; readonly tools: readonly string[] };
+  | { readonly kind: 'no-memory' }
+  | { readonly kind: 'needs-memory'; readonly tools: readonly string[] };
 
 // The operations behind the tools asked for, each permitted and within what the requester holds. What
 // the request leaves undefined is the usual access, which the policy decides on, so it names no operation
@@ -64,7 +64,7 @@ export function pickGrant(request: GrantRequest): PickedGrant {
         (agent) =>
           agent.mayUse(tool.operation) &&
           (agent.ownOperations === null || agent.ownOperations.includes(tool.operation)) &&
-          (agent.hasSharedMemory || !needsMemory(tool)),
+          (agent.hasMemory || !needsMemory(tool)),
       )
       .exhaustive();
 
@@ -81,14 +81,14 @@ export function pickGrant(request: GrantRequest): PickedGrant {
     return { kind: 'beyond-your-access', tools: beyond.map((tool) => tool.toolName) };
   }
 
-  if (request.memory === true && requester.kind === 'agent' && !requester.hasSharedMemory) {
-    return { kind: 'no-shared-memory' };
+  if (request.memory === true && requester.kind === 'agent' && !requester.hasMemory) {
+    return { kind: 'no-memory' };
   }
 
   const needing = request.memory === false ? asked.filter((tool) => needsMemory(tool)) : [];
 
   if (needing.length > 0) {
-    return { kind: 'needs-shared-memory', tools: needing.map((tool) => tool.toolName) };
+    return { kind: 'needs-memory', tools: needing.map((tool) => tool.toolName) };
   }
 
   return { kind: 'granted', operations: asked.map((tool) => tool.operation).toSorted() };

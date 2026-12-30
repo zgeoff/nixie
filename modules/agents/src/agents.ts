@@ -135,11 +135,11 @@ export function agents(options: AgentsOptions) {
         actorID: identity.actor.id,
         grant: identity.lifetime,
         model: profile.model,
-        memory: profile.sharedMemory,
+        memory: profile.hasMemory,
         onlyUses: pickAccountLimits(profile.accounts, options.accounts.types),
       } as const;
 
-      if (access.kind === 'distribution' && profile.sharedMemory) {
+      if (access.kind === 'distribution' && profile.hasMemory) {
         return active;
       }
 
@@ -151,7 +151,7 @@ export function agents(options: AgentsOptions) {
       return {
         ...active,
         operations: operations.filter(
-          (operation) => profile.sharedMemory || !options.memoryOperations.includes(operation),
+          (operation) => profile.hasMemory || !options.memoryOperations.includes(operation),
         ),
       };
     }),

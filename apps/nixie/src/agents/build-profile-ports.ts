@@ -72,7 +72,7 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
 
       return {
         actorID: agent?.identity.actor.id ?? needs.originalActorID,
-        memory: agent?.profile.sharedMemory ?? true,
+        memory: agent?.profile.hasMemory ?? true,
         recall: allowed?.includes('memory.recall') ?? true,
         skills: allowed?.includes('skills.read') ?? true,
         moments: allowed?.includes('moments.read') ?? true,

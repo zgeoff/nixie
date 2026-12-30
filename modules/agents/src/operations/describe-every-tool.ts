@@ -2,5 +2,5 @@
 export function describeEveryTool(hasMemory: boolean): string {
   const every = 'Every tool, with each one nixie gains later';
 
-  return hasMemory ? every : `${every}. Those that need shared memory stay off`;
+  return hasMemory ? every : `${every}. Those that need memory stay off`;
 }

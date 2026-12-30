@@ -31,7 +31,7 @@ interface NixieAgentsNeeds extends Pick<
   readonly surfaces: readonly Pick<AgentSurface, 'operations'>[];
   readonly collectOperations: (features: readonly Feature[]) => Feature['operations'];
 
-  // The feature whose operations reach the shared memory.
+  // The feature whose operations reach memory.
   readonly memory: Pick<Feature, 'operations'>;
 
   // How many days the question about an action waits.

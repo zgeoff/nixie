@@ -33,7 +33,7 @@ export function CloneAgent(props: CloneAgentProps): ReactNode {
       <dl>
         <dt>Preferred model</dt>
         <dd>{settings.model ?? 'The usual model'}</dd>
-        <dt>Shared memory</dt>
+        <dt>Memory</dt>
         <dd>{settings.memory ? 'On' : 'Off'}</dd>
         <dt>Tools</dt>
         <dd>

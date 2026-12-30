@@ -1595,7 +1595,7 @@ test('it tells the others that an agent left once you retire it', async () => {
   );
 });
 
-test('it tells an agent with shared memory and no memory tool that it can read shared memory', async () => {
+test('it tells an agent with memory and no memory tool that it can read memory', async () => {
   const ctx = await setupTest([]);
   const joined = await ctx.addGuest();
 
@@ -1612,7 +1612,7 @@ test('it tells an agent with shared memory and no memory tool that it can read s
   });
 
   expect(request.system).toContain(
-    'You are Kestrel. You can read shared memory. Every agent with access to it sees the same memories.',
+    'You are Kestrel. You can read memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.',
   );
 });
 

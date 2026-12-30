@@ -91,7 +91,7 @@ test('it brings a reminder while the conversation alone is paused', async () => 
   });
 });
 
-test('it tells an agent that has shared memory and no recall tool nothing about recall', async () => {
+test('it tells an agent that has memory and no recall tool nothing about recall', async () => {
   const ctx = await setupTest('2027-05-08T00:00:00Z');
 
   await ctx.post('My name is Robin.', 'Australia/Sydney');
@@ -108,6 +108,9 @@ test('it tells an agent that has shared memory and no recall tool nothing about 
     sourceIDs: messages.value
       .slice(0, 1)
       .map((message) => ({ type: 'threads.message', id: message.messageID })),
+
+    // the other agent reads only what is system
+    isSystem: true,
   });
 
   const agent = await ctx.you.act('agents.create', { name: 'Juniper', tools: [], memory: true });

@@ -364,7 +364,7 @@ test('it gives a memory no words for a caller that may not recall it', async () 
   expect(titles).not.toContain('greenhouse vent hours');
 });
 
-test('it withholds the gist of linked memory from an agent walking a note with shared memory off', async () => {
+test('it withholds the gist of linked memory from an agent walking a note with memory off', async () => {
   const ctx = await setupTest();
 
   await ctx.linkMemory();
@@ -383,7 +383,7 @@ test('it withholds the gist of linked memory from an agent walking a note with s
     memory: false,
   });
 
-  invariant(edited.kind === 'done', 'the agent now has notebook walk without shared memory');
+  invariant(edited.kind === 'done', 'the agent now has notebook walk without memory');
 
   const result = await ctx.readToolResult('notebook_walk');
 

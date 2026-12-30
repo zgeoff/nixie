@@ -6,7 +6,7 @@ import type { AgentDraft } from './types.ts';
 
 type CardOptions = Pick<AgentsOptions, 'keptAccess' | 'keptOperations' | 'memoryOperations'>;
 
-// The settings a card shows, then all that the agent may do: with shared memory, every tool, or
+// The settings a card shows, then all that the agent may do: with memory, every tool, or
 // each tool asked for on a line of its own, and what it does with no tool.
 export function describeAgentFields(draft: AgentDraft, options: CardOptions): DescriptionField[] {
   const words = [
@@ -23,7 +23,7 @@ export function describeAgentFields(draft: AgentDraft, options: CardOptions): De
 
   return [
     ...settings,
-    { label: 'Shared memory', value: describeMemory(hasMemory, options) },
+    { label: 'Memory', value: describeMemory(hasMemory, options) },
     ...describeTools(draft.tools, hasMemory),
     describeLimit('accounts', draft.accounts ?? null),
     describeLimit('skills', draft.skills ?? null),

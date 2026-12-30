@@ -659,7 +659,7 @@ test('it gives a call the selected agent’s tools and prompt', async () => {
 
   const session = ctx.readSession(0);
 
-  expect(session.instructions).toContain('You are Fern. You have no access to shared memory.');
+  expect(session.instructions).toContain('You are Fern. You have no access to memory.');
   expect(session.instructions).toContain('Give the distance in kilometres.');
   expect(session.instructions).toContain('Ask which station is closest.');
   expect(session.instructions).not.toContain('Describe routes by their landmarks.');
@@ -695,7 +695,7 @@ test('it opens a call with the memory index, and leaves out a text that its shor
 
 test.each([
   {
-    name: 'gives no memory index to a call by an agent without shared memory',
+    name: 'gives no memory index to a call by an agent without memory',
     memory: false,
     tools: ['notebook_read'],
     expected: { gist: false, recall: false },
@@ -1420,7 +1420,7 @@ test('it keeps the agent that rang when you choose another default before answer
 
   const session = ctx.readSession(0);
 
-  expect(session.instructions).toContain('You can read and write shared memory.');
+  expect(session.instructions).toContain('You can read and write memory.');
   expect(session.instructions).toContain('Use the names of local trees.');
   expect(session.instructions).not.toContain('Explain the chart in plain words.');
   expect(session.tools).toContain('memory_recall');

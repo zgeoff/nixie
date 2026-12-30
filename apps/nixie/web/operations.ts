@@ -142,10 +142,10 @@ declare module '@heynixie/contract' {
             readonly tools: readonly string[];
           }
         | {
-            readonly kind: 'no-shared-memory';
+            readonly kind: 'no-memory';
           }
         | {
-            readonly kind: 'needs-shared-memory';
+            readonly kind: 'needs-memory';
             readonly tools: readonly string[];
           }
         | {
@@ -219,10 +219,10 @@ declare module '@heynixie/contract' {
             readonly tools: readonly string[];
           }
         | {
-            readonly kind: 'no-shared-memory';
+            readonly kind: 'no-memory';
           }
         | {
-            readonly kind: 'needs-shared-memory';
+            readonly kind: 'needs-memory';
             readonly tools: readonly string[];
           }
         | {
@@ -249,7 +249,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. For changes to an existing agent, use agents_edit. The agent gets every tool and shared memory unless you set them. Set them only when {{ owner.name }} wants the agent held to less.
+    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. For changes to an existing agent, use agents_edit. The agent gets every tool and memory unless you set them. Set them only when {{ owner.name }} wants the agent held to less.
     // effects: agents.create
     readonly 'agents.create': {
       readonly input: {
@@ -302,10 +302,10 @@ declare module '@heynixie/contract' {
             readonly tools: readonly string[];
           }
         | {
-            readonly kind: 'no-shared-memory';
+            readonly kind: 'no-memory';
           }
         | {
-            readonly kind: 'needs-shared-memory';
+            readonly kind: 'needs-memory';
             readonly tools: readonly string[];
           }
         | {
@@ -332,7 +332,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Changes an agent's settings and returns the new settings version. Use it to adjust the settings of an existing agent. For persona or instructions, use instructions_edit. Leaving a field out keeps its setting. Turning shared memory off removes tools that require it.
+    // Changes an agent's settings and returns the new settings version. Use it to adjust the settings of an existing agent. For persona or instructions, use instructions_edit. Leaving a field out keeps its setting. Turning memory off removes tools that require it.
     // effects: agents.edit
     readonly 'agents.edit': {
       readonly input: {
@@ -383,10 +383,10 @@ declare module '@heynixie/contract' {
             readonly tools: readonly string[];
           }
         | {
-            readonly kind: 'no-shared-memory';
+            readonly kind: 'no-memory';
           }
         | {
-            readonly kind: 'needs-shared-memory';
+            readonly kind: 'needs-memory';
             readonly tools: readonly string[];
           }
         | {
@@ -487,10 +487,10 @@ declare module '@heynixie/contract' {
             readonly tools: readonly string[];
           }
         | {
-            readonly kind: 'no-shared-memory';
+            readonly kind: 'no-memory';
           }
         | {
-            readonly kind: 'needs-shared-memory';
+            readonly kind: 'needs-memory';
             readonly tools: readonly string[];
           }
         | {

@@ -19,7 +19,7 @@ export async function readRequester(
   const stored = await readAgent(tx, parts, { kind: 'actor', actorID: action.actor.id });
 
   if (stored === null && action.actor.id === parts.options.originalActor.id) {
-    return { kind: 'agent', mayUse, ownOperations: null, hasSharedMemory: true };
+    return { kind: 'agent', mayUse, ownOperations: null, hasMemory: true };
   }
 
   if (stored?.read.kind !== 'active') {
@@ -32,6 +32,6 @@ export async function readRequester(
     kind: 'agent',
     mayUse,
     ownOperations: access.kind === 'listed' ? access.operations : null,
-    hasSharedMemory: stored.read.profile.sharedMemory,
+    hasMemory: stored.read.profile.hasMemory,
   };
 }

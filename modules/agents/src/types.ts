@@ -64,7 +64,7 @@ export interface AgentsOptions {
   // What the work of every agent may use beside its tools, such as the reads a turn begins with.
   readonly keptOperations: readonly string[];
 
-  // What reaches the shared memory, which an agent with shared memory off can't use.
+  // What reaches memory, which an agent with memory off can't use.
   readonly memoryOperations: readonly string[];
 
   // What keptOperations let an agent do, as whole sentences that the card for a new agent shows,
@@ -112,7 +112,7 @@ export interface AgentProfile {
 
   // The preferred model, or null for the distribution's default.
   readonly model: string | null;
-  readonly sharedMemory: boolean;
+  readonly hasMemory: boolean;
   readonly accounts: readonly SubjectRef[] | null;
   readonly skills: readonly string[] | null;
   readonly places: readonly string[] | null;

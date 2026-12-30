@@ -29,7 +29,7 @@ export function buildEdit(
     description: [
       "Changes an agent's settings and returns the new settings version.",
       'Use it to adjust the settings of an existing agent. For persona or instructions, use instructions_edit.',
-      'Leaving a field out keeps its setting. Turning shared memory off removes tools that require it.',
+      'Leaving a field out keeps its setting. Turning memory off removes tools that require it.',
     ].join(' '),
     input: editInputSchema,
     output: editOutputSchema,
@@ -244,7 +244,7 @@ async function readEditPlan(
   };
 }
 
-// The tools that the edit names, or null when it names none and leaves them as they are. Turning shared memory
+// The tools that the edit names, or null when it names none and leaves them as they are. Turning memory
 // off keeps those that work without it, so the user never has to name the ones that go. A tool that
 // isn't permitted now goes too, because nothing can tell whether it needs the memory.
 function pickEditedTools(
@@ -298,9 +298,7 @@ function describeChanges(input: EditInput, hasMemory: boolean): DescriptionField
   );
 
   const memory =
-    input.memory === undefined
-      ? []
-      : [{ label: 'Shared memory', value: input.memory ? 'On' : 'Off' }];
+    input.memory === undefined ? [] : [{ label: 'Memory', value: input.memory ? 'On' : 'Off' }];
 
   const tools =
     input.tools === undefined

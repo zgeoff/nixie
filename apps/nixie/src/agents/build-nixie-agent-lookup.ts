@@ -4,7 +4,7 @@ import type { AgentLookup, Reach } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 
 type MemorySetting =
-  | { readonly kind: 'active'; readonly profile: Pick<AgentProfile, 'sharedMemory'> }
+  | { readonly kind: 'active'; readonly profile: Pick<AgentProfile, 'hasMemory'> }
   | { readonly kind: 'retired' | 'forgotten' | 'held' | 'missing' };
 
 interface Registry {
@@ -65,7 +65,7 @@ export function buildNixieAgentLookup(needs: AgentLookupNeeds): NixieAgentLookup
 
       const agent = await needs.readRegistry().readByActor(wired, actor.id);
 
-      return agent.kind === 'active' && agent.profile.sharedMemory;
+      return agent.kind === 'active' && agent.profile.hasMemory;
     },
   };
 }

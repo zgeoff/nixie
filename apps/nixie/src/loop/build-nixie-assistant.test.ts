@@ -834,7 +834,7 @@ Other agents may also exist in nixie. Each has its own identity and configuratio
 
 Each message shows who wrote it, and which thread it came from if that isn't this one.
 
-You are the assistant. You can read and write shared memory. Every agent with access to it sees the same memories.
+You are the assistant. You can read and write memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.
 
 You are in thread conversation.
 
@@ -3250,7 +3250,7 @@ test('it saves your own persona change without asking and places it between iden
   expect({ asked, system: ctx.requests[0]?.system }).toStrictEqual({
     asked: [],
     system: expect.stringContaining(
-      '\n\nYou are the assistant. You can read and write shared memory. Every agent with access to it sees the same memories.\n\nYou are Wren.\n\nYou are in thread conversation.\n\n',
+      '\n\nYou are the assistant. You can read and write memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.\n\nYou are Wren.\n\nYou are in thread conversation.\n\n',
     ),
   });
 });
