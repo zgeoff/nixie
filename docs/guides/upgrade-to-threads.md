@@ -6,6 +6,10 @@ Prepare replacements in your clients and scripts before switching releases. Afte
 former task conversations in **Threads** and coding sessions in **Coding**. Find future starts under
 reminders, scheduled threads or triggers.
 
+**Back up before you switch releases.** nixie takes no copy of the store before an upgrade. Once the
+new release has upgraded the store, you can go back to the release you have only by restoring your
+backup.
+
 ## Prepare the old release
 
 1. Stop submitting new work from clients and scripts. Resolve pending approvals and let approved
@@ -18,8 +22,11 @@ reminders, scheduled threads or triggers.
    you want to post later, save their text and attachments separately before selecting **Discard**
    on the unsent messages.
 4. Write down which tasks, reminders and triggers you expect to keep. Include the next times and
-   destinations. Once you settle the pending work, select **Pause nixie**. Keep the previous release
-   settings and [back up the store](../runbooks/backup-and-restore.md#back-up).
+   destinations. Once you settle the pending work, select **Pause nixie**. Keep the settings of the
+   release you have.
+5. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) with
+   the release you have. Expect: `backed up <data_path> into <backup_folder>`. Don't switch releases
+   until you have that backup.
 
 ## Switch releases and check the result
 

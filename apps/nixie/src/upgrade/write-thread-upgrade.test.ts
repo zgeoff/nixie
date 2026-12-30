@@ -132,8 +132,6 @@ async function setupTest() {
       ...opened,
       ...deps,
       roles: NIXIE_ROLES,
-      beforeUpgrade: null,
-      endUpgrade: null,
     });
 
     invariant(installation.kind === 'opened', 'the legacy fixture is installed');
