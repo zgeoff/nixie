@@ -309,7 +309,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
               isTooShortToScrub: head.isTooShortToScrub,
               fingerprint: head.fingerprint,
               keyID: head.keyID,
-              trouble: getRunning().door.getTrouble(head.ref),
             };
           }),
           removed: [

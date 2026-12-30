@@ -21,7 +21,6 @@ import type {
   PageChecks,
   RequestOut,
   SecretUse,
-  SignInTrouble,
   SocketOut,
 } from './types.ts';
 import { waitOrStop } from './wait-or-stop.ts';
@@ -58,9 +57,6 @@ export interface SecretDoor {
   // Ends each request and socket that the secret's new sites leave out, and each page fill. A renewal
   // goes on, because the provider may have replaced the token already.
   readonly cutRequests: (ref: string, sites: Sites | null) => void;
-
-  // Why a sign-in's renewals fail, or null.
-  readonly getTrouble: (ref: string) => SignInTrouble | null;
 
   // Renews a sign-in now, though nobody uses it. Throws what the renewal met.
   readonly renew: (use: SecretUse) => Promise<void>;
@@ -188,8 +184,6 @@ export function createSecretDoor(plan: SecretDoorPlan): SecretDoor {
     cutRequests: (ref, sites) => {
       requests.cut(ref, sites);
     },
-
-    getTrouble: renewals.getTrouble,
 
     renew: async (use) => {
       if (use.grant !== undefined) {

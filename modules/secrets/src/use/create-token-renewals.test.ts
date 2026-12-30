@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { SendRefusedError } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
@@ -143,6 +144,46 @@ test('it counts a 429, a 200 with no access token and an unknown 4xx code as ser
     asked: 3,
     failing: ['refused'],
   });
+});
+
+test.each([
+  {
+    name: 'a provider that is busy',
+    answer: () => Promise.resolve(new Response('', { status: 503 })),
+    reason: 'busy',
+  },
+  {
+    name: 'a provider that says no',
+    answer: () => Promise.resolve(Response.json({ error: 'invalid_request' }, { status: 400 })),
+    reason: 'refused',
+  },
+  {
+    name: 'a provider that never answers',
+    answer: () => Promise.reject(new Error('connection reset')),
+    reason: 'no-answer',
+  },
+  {
+    name: 'a network that refuses the address',
+    answer: () =>
+      Promise.reject(
+        new SendRefusedError('login.test has a private address', { changed: 'nothing' }),
+      ),
+    reason: 'denied',
+  },
+])('it says why renewals keep failing with $name, from the third failure', async (row) => {
+  const ctx = setupTest(row.answer);
+
+  await Promise.allSettled([ctx.read('https://login.test/token')]);
+
+  ctx.clock.advance(60_000);
+
+  await Promise.allSettled([ctx.read('https://login.test/token')]);
+
+  ctx.clock.advance(60_000);
+
+  await Promise.allSettled([ctx.read('https://login.test/token')]);
+
+  expect(ctx.failing).toStrictEqual([row.reason]);
 });
 
 test('it gives up on a provider that holds the renewal for 30 seconds', async () => {

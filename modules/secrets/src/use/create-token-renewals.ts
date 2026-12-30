@@ -27,9 +27,6 @@ export interface TokenRenewals {
 
   // Forgets the live token and what a running renewal brings, once the value or the sign-in changed.
   readonly leave: (ref: string) => void;
-
-  // null while renewals work, and after a restart until one fails.
-  readonly getTrouble: (ref: string) => SignInTrouble | null;
 }
 
 export interface TokenRenewalPlan {
@@ -47,7 +44,7 @@ interface LiveToken {
   readonly endsAtMs: number;
 }
 
-interface CountedTrouble extends SignInTrouble {
+interface CountedFailures {
   readonly countedAtMs: number;
   readonly failures: number;
 }
@@ -75,7 +72,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
   // Which renewal is a sign-in's present one, because one that was left may still be ending.
   const runs = new Map<string, symbol>();
-  const troubles = new Map<string, CountedTrouble>();
+  const troubles = new Map<string, CountedFailures>();
 
   // When each token that the scrub knows ends, or Infinity for a stored one and when no provider said.
   const endings = new Map<string, number>();
@@ -217,8 +214,6 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
     const isCounted = before === undefined || nowMs - before.countedAtMs >= FAILURE_GAP_MS;
 
     const trouble = {
-      sinceMs: before?.sinceMs ?? nowMs,
-      reason,
       countedAtMs: isCounted ? nowMs : before.countedAtMs,
       failures: (before?.failures ?? 0) + (isCounted ? 1 : 0),
     };
@@ -344,11 +339,6 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       live.delete(ref);
       renewing.delete(ref);
       troubles.delete(ref);
-    },
-    getTrouble: (ref) => {
-      const trouble = troubles.get(ref);
-
-      return trouble === undefined ? null : { sinceMs: trouble.sinceMs, reason: trouble.reason };
     },
   };
 }
