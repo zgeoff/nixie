@@ -1,4 +1,4 @@
-import { versioned } from '@heynixie/versions';
+import { SYSTEM_FLAG, versioned } from '@heynixie/versions';
 import { z } from 'zod';
 import { MEMORY_SUBJECTS } from '../constants.ts';
 import type { MemoryTables } from '../types.ts';
@@ -30,6 +30,7 @@ export function buildMemoryItems() {
     owner: 'memory',
     type: 'item',
     body: itemBodySchema,
+    flags: [SYSTEM_FLAG],
     undo: true,
   });
 }

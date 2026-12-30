@@ -1,13 +1,16 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
+import { SYSTEM_FLAG, requireReach } from '@heynixie/versions';
 import type { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { rememberInput } from '../../inputs/remember-input.ts';
 import type { RememberInput } from '../../inputs/remember-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
 import { collectUniqueSources } from '../../items/collect-unique-sources.ts';
+import { makeHiddenProbe } from '../../items/make-hidden-probe.ts';
 import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
+import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
 import { readProvenance } from '../../items/read-provenance.ts';
 import { readWriter } from '../../items/read-writer.ts';
@@ -43,12 +46,8 @@ export function buildRemember(
     content: ['text', 'gist', 'topic', 'triggers', 'sourceIDs'],
     effects: listChangeEffects(NAME),
     check: async (input, tx) => {
-      const refusal = await readRememberRefusal(
-        tx,
-        parts,
-        buildRememberedBody(parts, input),
-        tx.action,
-      );
+      const body = await readRememberedBody(tx, parts, input);
+      const refusal = await readRememberRefusal(tx, parts, body, tx.action);
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -65,8 +64,7 @@ export function buildRemember(
     expiresAtMs: (input) => input.until ?? null,
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
-      const body = buildRememberedBody(parts, input);
-
+      const body = await readRememberedBody(tx, parts, input);
       const refusal = await readRememberRefusal(tx, parts, body, tx.action);
 
       if (refusal !== null) {
@@ -85,7 +83,10 @@ export function buildRemember(
         maker: writer,
       });
 
-      const result = await parts.items.write(tx, body, options);
+      const result = await parts.items.write(tx, body, {
+        ...options,
+        ...(input.isSystem === true ? { flags: [SYSTEM_FLAG] } : {}),
+      });
 
       const written = pickWriteOutcome(result, 'new', parts.ownerName);
 
@@ -93,6 +94,29 @@ export function buildRemember(
         ? refuse(written.refusal)
         : done(buildWritten(written.item, 1));
     },
+  };
+}
+
+// A topic takes the spelling of one that the writer's items have, and of no other.
+async function readRememberedBody(
+  tx: ReadTx<MemoryScope> & { readonly action: ActionOrigin },
+  parts: MemoryParts,
+  input: RememberInput,
+): Promise<StoredBody> {
+  const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+  const rows = await readLabelRows(tx, parts, { reach });
+
+  return {
+    text: input.text,
+    gist: input.gist,
+    topic: pickTopicSpelling(
+      input.topic,
+      rows.map((row) => row.topic),
+    ),
+    triggers: input.triggers ?? [],
+    subject: input.subject,
+    untilMs: input.until ?? null,
+    sources: collectUniqueSources(input.sourceIDs),
   };
 }
 
@@ -110,18 +134,7 @@ async function readRememberRefusal(
       body,
       sources: body.sources,
       pointsToNote: !parts.isOwner(action.actor),
+      isHidden: makeHiddenProbe(tx, parts, action.actor),
     })
   );
-}
-
-function buildRememberedBody(parts: MemoryParts, input: RememberInput): StoredBody {
-  return {
-    text: input.text,
-    gist: input.gist,
-    topic: pickTopicSpelling(input.topic, parts.labels.listTopics()),
-    triggers: input.triggers ?? [],
-    subject: input.subject,
-    untilMs: input.until ?? null,
-    sources: collectUniqueSources(input.sourceIDs),
-  };
 }

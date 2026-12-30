@@ -1,6 +1,6 @@
 import type { ActionOrigin, Actor, SubjectID, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { SearchQueries } from '@heynixie/search';
-import type { VersionsTables } from '@heynixie/versions';
+import type { AgentLookup, VersionsTables } from '@heynixie/versions';
 
 export type MemorySubject = 'owner' | 'shared' | 'self';
 
@@ -168,6 +168,13 @@ export interface MemoryOptions {
   // The user's configured name.
   readonly ownerName: string;
 
+  // Who each caller is, and whose each item is.
+  readonly agents: AgentLookup;
+
+  // The name of an agent, for a note about itself that another agent reads, or null for one without
+  // a readable name.
+  readonly readAgentName: (wired: WiredRead, agentID: string) => Promise<string | null>;
+
   // Each setting left out takes its default.
   readonly index?: Partial<IndexSettings>;
   readonly triggers?: Partial<TriggerSettings>;
@@ -203,10 +210,11 @@ export interface MemoryOptions {
     items: readonly SubjectRef[],
   ) => Promise<ReadonlyMap<string, LinkedNotes>>;
 
-  // The counts alone, by the item's ID, for a turn's context, which may not read a note. Left out: a
-  // turn shows none.
+  // The counts alone, by the item's ID, for a turn's context, which may not read a note. It counts
+  // the notes within the reach of the action's actor. Left out: a turn shows none.
   readonly countLinksTo?: (
     wired: WiredRead,
+    action: ActionOrigin,
     items: readonly SubjectRef[],
   ) => Promise<ReadonlyMap<string, LinkCounts>>;
 
@@ -217,6 +225,14 @@ export interface MemoryOptions {
     action: ActionOrigin,
     items: readonly SubjectRef[],
   ) => Promise<ReadonlyMap<string, LinkedMoments>>;
+
+  // Whether another feature's record is out of this actor's reach, so it can't be cited. Left out:
+  // none is.
+  readonly readIsHidden?: (
+    wired: WiredRead,
+    actor: Pick<Actor, 'id'>,
+    subject: SubjectRef,
+  ) => Promise<boolean>;
 
   // Whether a source is a message of the owner's own, for an action that cites it.
   readonly probeOwnMessage: (
@@ -252,7 +268,8 @@ export type RefusalKind =
   | 'empty-move'
   | 'same-topic'
   | 'topic-too-long'
-  | 'stale-items';
+  | 'stale-items'
+  | 'not-own';
 
 export interface MemoryRefusal {
   readonly kind: RefusalKind;

@@ -1,3 +1,4 @@
+import { isSystemInput } from '@heynixie/versions';
 import { z } from 'zod';
 import { UNTIL_CONVENTIONS, contentFields } from './content-fields.ts';
 
@@ -13,6 +14,7 @@ export const rememberInput = z.strictObject({
   gist: contentFields.gist,
   topic: contentFields.topic,
   triggers: contentFields.triggers.optional(),
+  isSystem: isSystemInput.optional(),
 });
 
 export type RememberInput = z.infer<typeof rememberInput>;

@@ -1,5 +1,6 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { heldItemFields, requireReach } from '@heynixie/versions';
 import { z } from 'zod';
 import { DAY_MS, LIST_PAGE, READS_MEMORY } from '../../constants.ts';
 import { listUnusedInput } from '../../inputs/list-unused-input.ts';
@@ -20,6 +21,7 @@ const unusedItem = z.object({
   subject: z.enum(['owner', 'shared', 'self']),
   version: z.int(),
   usage: z.string(),
+  ...heldItemFields,
 });
 
 const listUnusedOutput = z.object({
@@ -44,7 +46,8 @@ export function buildListUnused(
     impact: () => READS_MEMORY,
     describe: () => ({ sentence: 'List the memory items that never come up', fields: [] }),
     apply: async (tx, input) => {
-      const rows = await readLabelRows(tx, parts.labels);
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const rows = await readLabelRows(tx, parts, { reach, whose: input.whose });
 
       const listed = rows.filter((row) => row.state === 'active');
 
@@ -72,6 +75,8 @@ export function buildListUnused(
           subject: item.row.subject,
           version: item.row.version,
           usage: formatUsage(item.usage, tx.nowMs),
+          agentID: item.row.agentID,
+          isSystem: item.row.isSystem,
         })),
         total: unused.length,
         sinceMs: first?.since_ms ?? null,

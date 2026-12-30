@@ -1,5 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
+import { requireReach } from '@heynixie/versions';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { moveTopicInput } from '../../inputs/move-topic-input.ts';
@@ -45,7 +46,8 @@ export function buildMoveTopic(
       return plan.kind === 'refused' ? plan : undefined;
     },
     impact: async (input, tx) => {
-      const rows = await readLabelRows(tx, parts.labels);
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const rows = await readLabelRows(tx, parts, { reach });
 
       const plan = buildMovePlan(rows, input);
       const moves = plan.kind === 'planned' ? plan.moves : [];
@@ -57,8 +59,15 @@ export function buildMoveTopic(
         itemIDs.map((id) => ({ type: MEMORY_ITEM_TYPE, id })),
       );
     },
-    describe: async (input, tx) => {
-      const rows = await readLabelRows(tx, parts.labels);
+
+    // Only the user reads a card, which shows the items that the agent's move would take.
+    describe: async (input, tx, action) => {
+      const reach =
+        action === undefined
+          ? ({ kind: 'every' } as const)
+          : await requireReach(tx.wired, parts.agents, action.actor);
+
+      const rows = await readLabelRows(tx, parts, { reach });
 
       const plan = buildMovePlan(rows, input);
       const moves = plan.kind === 'planned' ? plan.moves : [];
@@ -94,10 +103,13 @@ export function buildMoveTopic(
         });
       }
 
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+
       const lookups = await readMemoryItems(
         tx,
-        parts.items,
+        parts,
         moves.map((move) => move.row.itemID),
+        reach,
       );
 
       for (const [index, move] of moves.entries()) {
@@ -138,7 +150,8 @@ async function readMovePlan(
   input: MoveTopicInput,
   action: ActionOrigin,
 ): Promise<MovePlan> {
-  const rows = await readLabelRows(tx, parts.labels);
+  const reach = await requireReach(tx.wired, parts.agents, action.actor);
+  const rows = await readLabelRows(tx, parts, { reach });
 
   const plan = buildMovePlan(rows, input);
 

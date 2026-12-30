@@ -68,6 +68,8 @@ test('it lists a forgotten item as its short ID and its times, with no words', a
       shortID: written.shortID,
       createdAtMs: 100 * DAY_MS,
       changedAtMs: 100 * DAY_MS,
+      agentID: 'assistant',
+      isSystem: false,
     },
   ]);
 });
@@ -87,6 +89,8 @@ test('it names an item whose words can not be read, so it can still be forgotten
       shortID: written.shortID,
       createdAtMs: 100 * DAY_MS,
       changedAtMs: 100 * DAY_MS,
+      agentID: 'assistant',
+      isSystem: false,
       version: 1,
       state: 'active',
     },

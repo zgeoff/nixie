@@ -20,6 +20,8 @@ function setupTest() {
     usage: 'never came up',
     state: 'active',
     subject: 'owner',
+    agentID: 'agent-1',
+    isSystem: false,
     provenance: 'untrusted',
     text: 'Opens at ten',
     gist: '',

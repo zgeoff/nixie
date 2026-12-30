@@ -13,6 +13,9 @@ const subTopic = z.object({
 // One topic of the index, by its whole path. A folded one gives the gists of its newest items alone.
 export const indexTopicOutput = z.object({
   subject: z.enum(['owner', 'shared', 'self']),
+
+  // the agent that the notes are about, when that isn't the reader
+  about: z.string().exactOptional(),
   topic: z.string(),
   count: z.int(),
   isFolded: z.boolean(),

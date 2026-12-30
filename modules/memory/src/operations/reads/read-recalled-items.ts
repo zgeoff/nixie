@@ -1,6 +1,7 @@
 import type { ActionOrigin, ReadTx, SubjectID, SubjectRef } from '@heynixie/kernel';
 import { ACTION_SOURCE_TYPE, MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { sourceField } from '../../inputs/content-fields.ts';
+import { makeHiddenProbe } from '../../items/make-hidden-probe.ts';
 import type { FoundItem, ItemLookup } from '../../items/read-memory-items.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
 import { toItemID } from '../../items/to-item-id.ts';
@@ -100,6 +101,15 @@ async function readSource(
       ? await readShownSources(tx, parts, [source], shape.action)
       : [];
 
+  const isHidden =
+    described === undefined && shape.action !== null
+      ? await makeHiddenProbe(tx, parts, shape.action.actor)(source)
+      : false;
+
+  if (isHidden) {
+    return { source: null, hiddenType: source.type, isForgotten: false, words: null };
+  }
+
   return (
     described ?? {
       source: sourceField.parse(source),
@@ -134,6 +144,9 @@ async function readRecalledItem(
     wordsVersion: found.facts.words_version,
     state: item.state,
     subject: body.subject,
+    agentID: found.held.agentID,
+    isSystem: found.held.isSystem,
+    ...(found.aboutName === null ? {} : { about: found.aboutName }),
     provenance: found.facts.provenance,
     text: body.text,
     gist: body.gist,

@@ -1,12 +1,15 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
+import { requireReach } from '@heynixie/versions';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { forgetInput } from '../../inputs/forget-input.ts';
 import type { ForgetInput } from '../../inputs/forget-input.ts';
+import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
+import type { MemoryParts } from '../types.ts';
 import { memoryRefusal } from '../written-output.ts';
 import { collectStaleItems } from './collect-stale-items.ts';
 import type { HeldItem } from './collect-stale-items.ts';
@@ -29,7 +32,9 @@ const FORGETS_MEMORY = {
 // Erases every version of the selected items in one transaction.
 // It opens no words, so an item that can't be read can still be forgotten. nixie answers nothing
 // while the transaction runs, so the page and the reset command ask for one item at a time.
-export function buildForget(): Operation<
+export function buildForget(
+  parts: MemoryParts,
+): Operation<
   MemoryScope,
   ForgetInput,
   z.infer<typeof forgottenOutput>,
@@ -46,17 +51,27 @@ export function buildForget(): Operation<
     describe: (input) => ({ sentence: formatSentence(input), fields: [] }),
     sources: () => [],
     apply: async (tx, input) => {
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+
       if ('all' in input) {
+        // An agent forgets what it made, and the user everything.
+        const owned = await readHeldMemory(tx, parts, { reach });
+
+        const own = new Set([...owned].flatMap(([id, item]) => (item.isOwn ? [id] : [])));
+
         if (input.startedAtMs === undefined) {
           const every = await readHeldItems(tx, null);
-          const forgottenAll = await writeForgets(tx, [...every.keys()]);
+
+          const ownIDs = [...every.keys()].filter((id) => own.has(id));
+
+          const forgottenAll = await writeForgets(tx, ownIDs);
 
           return done(forgottenAll);
         }
 
         const startedAtMs = input.startedAtMs ?? tx.nowMs;
 
-        const oldest = await readOldestItem(tx, startedAtMs);
+        const oldest = await readOldestItem(tx, startedAtMs, own);
 
         const oldestIDs = oldest === null ? [] : [oldest.itemID];
 
@@ -70,7 +85,10 @@ export function buildForget(): Operation<
 
       const itemIDs = [...new Set(input.items.map((item) => item.itemID))];
 
-      const held = await readHeldItems(tx, itemIDs);
+      const reachable = await readHeldMemory(tx, parts, { reach, itemIDs });
+      const rows = await readHeldItems(tx, itemIDs);
+
+      const held = new Map([...rows].filter(([id]) => reachable.has(id)));
 
       const stale = collectStaleItems(input.items, held);
 
@@ -79,6 +97,17 @@ export function buildForget(): Operation<
           kind: 'stale-items',
           message: `${stale.length} of these items changed since they were shown, so nothing was forgotten. Read them again.`,
           items: stale.map((itemID) => toItemID(itemID)),
+        });
+      }
+
+      const others = itemIDs.filter((itemID) => reachable.get(itemID)?.isOwn !== true);
+
+      if (others.length > 0) {
+        return refuse({
+          kind: 'not-own',
+          message:
+            'Only the agent that made an item, or the user, can forget it, so nothing was forgotten.',
+          items: others.map((itemID) => toItemID(itemID)),
         });
       }
 
@@ -143,20 +172,24 @@ interface OldestItem {
   readonly itemsAfter: number;
 }
 
-// The oldest item remembered by this time, with how many come after it, or null when there is none.
+// The oldest of the caller's items remembered by this time, with how many come after it, or null when
+// there is none.
 async function readOldestItem(
   tx: ReadTx<MemoryScope>,
   untilMs: number,
+  own: ReadonlySet<string>,
 ): Promise<OldestItem | null> {
-  const row = await tx.db
+  const rows = await tx.db
     .selectFrom('memory_item_items')
-    .select((eb) => ['item_id', eb.fn.countAll<number>().over().as('items')])
+    .select('item_id')
     .where('is_forgotten', '=', 0)
     .where('created_at_ms', '<=', untilMs)
     .orderBy('created_at_ms')
     .orderBy('item_id')
-    .limit(1)
-    .executeTakeFirst();
+    .execute();
 
-  return row === undefined ? null : { itemID: row.item_id, itemsAfter: row.items - 1 };
+  const held = rows.filter((row) => own.has(row.item_id));
+  const [oldest] = held;
+
+  return oldest === undefined ? null : { itemID: oldest.item_id, itemsAfter: held.length - 1 };
 }

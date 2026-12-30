@@ -1,6 +1,8 @@
 import { done, field } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
-import type { ItemRead } from '@heynixie/versions';
+import { heldItemFields, requireReach } from '@heynixie/versions';
+import type { HeldItem, ItemRead } from '@heynixie/versions';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -8,6 +10,8 @@ import { DEFAULT_NOTICE_LIMIT, MEMORY_ITEM_TYPE, READS_MEMORY } from '../../cons
 import { noticesInput } from '../../inputs/notices-input.ts';
 import type { NoticesInput } from '../../inputs/notices-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
+import { readHeldMemory } from '../../items/read-held-memory.ts';
+import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryChange, MemoryScope } from '../../types.ts';
@@ -37,6 +41,7 @@ const itemNotice = z.object({
   untilMs: field.time().nullable(),
   sources: z.array(shownSourceOutput),
   state: z.enum(['active', 'retired']),
+  ...heldItemFields,
   undo: z.enum(['available', 'undone', 'changed-since']),
 });
 
@@ -61,7 +66,18 @@ export function buildNotices(
     impact: () => READS_MEMORY,
     describe: () => ({ sentence: 'List the memory notices', fields: [] }),
     apply: async (tx, input) => {
-      let changes = tx.db.selectFrom('memory_changes').where('made_by', '=', 'assistant');
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const held = await readHeldMemory(tx, parts, { reach });
+
+      // The limit counts only the changes within reach.
+      let changes = tx.db
+        .selectFrom('memory_changes')
+        .where('made_by', '=', 'assistant')
+        .where(
+          'item_id',
+          'in',
+          sql`(select value from json_each(${JSON.stringify([...held.keys()])}))`,
+        );
 
       if (input.threadID !== undefined) {
         changes = changes.where('thread_id', '=', input.threadID);
@@ -87,7 +103,13 @@ export function buildNotices(
 
       const moveIDs = rows.flatMap((row) => (row.move_id === null ? [] : [row.move_id]));
 
-      const topics = await readMoveTopics(tx, parts.labels, moveIDs);
+      const labelRows = await readLabelRows(tx, parts, { reach });
+
+      const topics = await readMoveTopics(
+        tx,
+        labelRows.map((row) => row.topic),
+        moveIDs,
+      );
 
       const notices: Notice[] = [];
 
@@ -99,6 +121,7 @@ export function buildNotices(
                 itemID: row.item_id,
                 threadID: row.thread_id,
                 current: reads[index],
+                held: held.get(row.item_id),
               })
             : await readMoveNotice(tx, {
                 moveID: row.move_id,
@@ -121,6 +144,7 @@ interface NoticeRow {
   readonly itemID: string;
   readonly threadID: string | null;
   readonly current: ItemRead<StoredBody> | undefined;
+  readonly held: HeldItem | undefined;
 }
 
 async function readItemNotice(
@@ -135,7 +159,7 @@ async function readItemNotice(
 
   const change = changes.find((candidate) => candidate.change_id === row.changeID);
 
-  if (row.current?.kind !== 'found' || change === undefined) {
+  if (row.current?.kind !== 'found' || change === undefined || row.held === undefined) {
     return null;
   }
 
@@ -157,6 +181,8 @@ async function readItemNotice(
     untilMs: body?.untilMs ?? null,
     sources: body === null ? [] : [...(await readShownSources(tx, parts, body.sources, action))],
     state: row.current.item.state,
+    agentID: row.held.agentID,
+    isSystem: row.held.isSystem,
     undo: pickUndoState(row.changeID, changes),
   };
 }

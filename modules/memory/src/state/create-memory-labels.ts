@@ -20,7 +20,6 @@ export interface MemoryLabels {
 
   // The labels of an item's current version, or null for one that is forgotten or can't be read.
   readonly find: (itemID: string) => ItemLabels | null;
-  readonly listTopics: () => readonly string[];
 }
 
 const GIST_FROM_TEXT = 80;
@@ -41,7 +40,6 @@ export function createMemoryLabels(scrubText: (text: string) => string): MemoryL
             topic: labels.topic,
           };
     },
-    listTopics: () => [...held.values()].map((labels) => labels.topic),
     projection: {
       name: 'memory.labels',
       kinds: [WRITTEN_KIND, EDITED_KIND],

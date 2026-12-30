@@ -15,7 +15,8 @@ const SENTENCES: Readonly<Record<RefusalKind, string>> = {
   'empty-move': 'No item has that topic.',
   'same-topic': 'Every item is under that topic already.',
   'topic-too-long': 'An item would get a topic that is too long.',
-  'stale-items': 'Some items changed since the page showed them, so nothing was forgotten.',
+  'stale-items': 'Some items changed since the page showed them, so nothing changed.',
+  'not-own': 'Only the agent that made it, or the user, can do that.',
 };
 
 // Why a change of memory did nothing, on the user's own pages. The refusal's message tells a model what

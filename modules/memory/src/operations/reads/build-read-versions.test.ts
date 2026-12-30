@@ -27,7 +27,14 @@ test('it reads an item as it was at a version, and gives no words once it is for
 
   const after = await readDoneValue(ctx.owner.act('memory.read-versions', input));
 
-  const base = { itemID: written.itemID, shortID: written.shortID, version: 1, score: null };
+  const base = {
+    itemID: written.itemID,
+    shortID: written.shortID,
+    version: 1,
+    score: null,
+    agentID: 'assistant',
+    isSystem: false,
+  };
 
   expect([before.versions, after.versions]).toStrictEqual([
     [{ ...base, text: 'Opens at ten' }],

@@ -1,3 +1,4 @@
+import { whoseInput } from '@heynixie/versions';
 import { z } from 'zod';
 
 export const listInput = z.strictObject({
@@ -6,6 +7,7 @@ export const listInput = z.strictObject({
     .describe(
       'Which items to list. new is what was first saved in the last 7 days, and ending what ends in the next 30.',
     ),
+  whose: whoseInput.optional(),
   includeHistory: z.boolean().optional().describe('true adds every earlier version of each item.'),
   after: z
     .string()

@@ -28,6 +28,7 @@ export const memoryRefusal = z.object({
     'same-topic',
     'topic-too-long',
     'stale-items',
+    'not-own',
   ]),
   message: z.string(),
   items: z.array(field.id('memory.item')).optional(),

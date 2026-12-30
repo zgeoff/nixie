@@ -109,6 +109,7 @@ function toIndexTopic(
 
   return {
     subject: row.subject,
+    ...(row.about === null ? {} : { about: row.about }),
     topic,
     count: gists.length,
     isFolded,

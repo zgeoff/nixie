@@ -44,6 +44,8 @@ test('it gives one notice, with the text and the cited source, for an item the a
         untilMs: null,
         sources: [{ source: letter, isForgotten: false, words: 'the letters.letter' }],
         state: 'active',
+        agentID: 'assistant',
+        isSystem: false,
         undo: 'available',
       },
     ],

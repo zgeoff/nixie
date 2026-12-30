@@ -11,7 +11,8 @@ export async function readItemField(
   parts: MemoryParts,
   itemID: string,
 ): Promise<DescriptionField> {
-  const lookup = await readMemoryItem(tx, parts.items, itemID);
+  // Only the user reads a card.
+  const lookup = await readMemoryItem(tx, parts, itemID, { kind: 'every' });
 
   return {
     label: 'Memory',

@@ -3,6 +3,7 @@ import type { Actor, PolicyInput, Ruling, Service, SubjectRef } from '@heynixie/
 import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
+import { buildAgentLookup } from '@heynixie/versions/test-utils';
 import invariant from 'tiny-invariant';
 import { buildMemoryItems } from '../items/build-memory-items.ts';
 import type { StoredBody } from '../items/build-memory-items.ts';
@@ -15,6 +16,9 @@ import { buildWordIndex } from './build-word-index.ts';
 
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+
+// A second agent, which starts with nothing of the assistant's.
+const JUNIPER: Actor = { id: 'juniper', label: 'Juniper' };
 
 const THREAD_REACH = [
   'memory.remember',
@@ -71,7 +75,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
   const testHost = await startTestHost({
     features: first.features,
     services: first.services,
-    actors: [OWNER, ASSISTANT],
+    actors: [OWNER, ASSISTANT, JUNIPER],
     startMs: options.startMs ?? 0,
     ...(options.asksBeforeAssistantChanges === true ? { policy: pickAssistantRuling } : {}),
     ...(options.asksWhatCannotBeUndone === true ? { policy: pickUndoRuling } : {}),
@@ -83,6 +87,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     reported,
     owner: host.capability(),
     assistant: capabilityAllExcept(host.host, built, ASSISTANT, []),
+    juniper: capabilityAllExcept(host.host, built, JUNIPER, []),
     writeSecret: (secret: string) => {
       built.secrets.add(secret);
     },
@@ -155,15 +160,17 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
           { type: 'memory.item', id: itemID },
         ),
       ),
-    readFoundItems: async (query: string) => {
+    readFoundItems: async (query: string, actor: 'owner' | 'assistant' | 'juniper' = 'owner') => {
       const encoded = await built.ports.itemSearch.encode(query);
 
-      return host.host.readPorts((wired) => built.ports.itemSearch.read(wired, query, encoded));
+      return host.host.readPorts((wired) =>
+        built.ports.itemSearch.read(wired, { actor: { id: actor, label: actor } }, query, encoded),
+      );
     },
 
     // The index as a session outside a thread's context opens with it.
-    readIndexText: (canRecall = true) =>
-      host.host.readPorts((wired) => built.ports.readIndexText(wired, canRecall)),
+    readIndexText: (canRecall = true, actor: 'owner' | 'assistant' | 'juniper' = 'assistant') =>
+      host.host.readPorts((wired) => built.ports.readIndexText(wired, { id: actor }, canRecall)),
 
     // A card asks with no action, and an action may or may not recall memory.
     readGist: (
@@ -172,7 +179,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
       type: SubjectRef['type'] = 'memory.item',
     ) => {
       const mayUse = (name: string) => reader === 'may-recall' && name === 'memory.recall';
-      const action = reader === 'card' ? null : { mayUse };
+      const action = reader === 'card' ? null : { actor: ASSISTANT, mayUse };
 
       return host.host.readPorts((wired) =>
         built.ports.readGist(wired, action, { type, id: itemID }),
@@ -182,7 +189,11 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
       const mayUse = (name: string) => reader === 'may-recall' && name === 'memory.recall';
 
       return host.host.readPorts((wired) =>
-        built.ports.readIsRetired(wired, { mayUse }, { type: 'memory.item', id: itemID }),
+        built.ports.readIsRetired(
+          wired,
+          { actor: ASSISTANT, mayUse },
+          { type: 'memory.item', id: itemID },
+        ),
       );
     },
     readChangeIDs: async () => {
@@ -260,6 +271,16 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
   const { feature, ...ports } = memory({
     isOwner: (actor) => actor.id === OWNER.id,
     ownerName: 'Robin',
+    agents: buildAgentLookup({
+      userIDs: [OWNER.id],
+      originalID: ASSISTANT.id,
+      otherIDs: [JUNIPER.id],
+    }),
+    readAgentName: (_wired, agentID) => {
+      const name = agentID === JUNIPER.id ? JUNIPER.label : ASSISTANT.label;
+
+      return Promise.resolve(name);
+    },
     scrubText: (text) =>
       [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
     ...(options.index === undefined ? {} : { index: options.index }),

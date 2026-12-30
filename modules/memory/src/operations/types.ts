@@ -6,11 +6,14 @@ import type { IndexSettings, MemoryOptions, MemorySearch, TriggerSettings } from
 export interface MemoryParts extends Pick<
   MemoryOptions,
   | 'isOwner'
+  | 'agents'
+  | 'readAgentName'
   | 'readThreadModel'
   | 'readTranscript'
   | 'describeRecord'
   | 'readLinksTo'
   | 'countLinksTo'
+  | 'readIsHidden'
   | 'readMomentsOf'
   | 'probeOwnMessage'
   | 'probeOwnTurn'

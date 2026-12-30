@@ -12,6 +12,9 @@ export interface ContentCheck {
 
   // whether the writer could write a note in place of a text that is too long
   readonly pointsToNote: boolean;
+
+  // whether a source is one the writer can't open
+  readonly isHidden: (source: SubjectRef) => Promise<boolean>;
 }
 
 // The first reason a version's content can't be written, in the order the model can fix them.
@@ -28,5 +31,5 @@ export function readContentRefusal(
     return Promise.resolve(contentRefusal);
   }
 
-  return readCitedRefusal(tx, check.sources);
+  return readCitedRefusal(tx, check.sources, check.isHidden);
 }

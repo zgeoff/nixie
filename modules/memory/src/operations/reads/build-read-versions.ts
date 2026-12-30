@@ -1,9 +1,11 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
+import { heldItemFields, requireReach } from '@heynixie/versions';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE, READS_MEMORY } from '../../constants.ts';
 import { readVersionsInput } from '../../inputs/read-versions-input.ts';
 import type { ReadVersionsInput } from '../../inputs/read-versions-input.ts';
+import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryScope } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
@@ -19,6 +21,7 @@ const readVersion = z.object({
   // how well the item matched by words when the turn was shown it, or null when no search by words
   // brought it
   score: z.number().nullable(),
+  ...heldItemFields,
 });
 
 const readVersionsOutput = z.object({ versions: z.array(readVersion) });
@@ -35,6 +38,13 @@ export function buildReadVersions(
     impact: () => READS_MEMORY,
     describe: () => ({ sentence: 'Read earlier versions of memory items', fields: [] }),
     apply: async (tx, input) => {
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+
+      const held = await readHeldMemory(tx, parts, {
+        reach,
+        itemIDs: input.versions.map((wanted) => wanted.itemID),
+      });
+
       const rows = await tx.db
         .selectFrom('memory_item_items')
         .select(['item_id', 'short_id'])
@@ -53,8 +63,9 @@ export function buildReadVersions(
 
       for (const wanted of input.versions) {
         const shortID = shortIDs.get(wanted.itemID);
+        const owner = held.get(wanted.itemID);
 
-        if (shortID !== undefined) {
+        if (shortID !== undefined && owner !== undefined) {
           const subject = { type: MEMORY_ITEM_TYPE, id: wanted.itemID };
 
           const read = await parts.items.read(tx, subject, wanted.version);
@@ -65,6 +76,8 @@ export function buildReadVersions(
             version: wanted.version,
             text: read.kind === 'found' ? read.item.body.text : null,
             score: scores.get(formatScoreKey(wanted.itemID, wanted.version)) ?? null,
+            agentID: owner.agentID,
+            isSystem: owner.isSystem,
           });
         }
       }

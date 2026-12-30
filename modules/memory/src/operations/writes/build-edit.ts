@@ -1,14 +1,18 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { DescriptionField, Operation, ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, DescriptionField, Operation, ReadTx } from '@heynixie/kernel';
+import { requireReach } from '@heynixie/versions';
+import type { Reach } from '@heynixie/versions';
 import type { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { editInput } from '../../inputs/edit-input.ts';
 import type { EditInput } from '../../inputs/edit-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
 import { collectUniqueSources } from '../../items/collect-unique-sources.ts';
+import { makeHiddenProbe } from '../../items/make-hidden-probe.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
 import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
 import { readContentRefusal } from '../../items/read-content-refusal.ts';
+import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import type { FoundItem } from '../../items/read-memory-items.ts';
@@ -44,7 +48,7 @@ export function buildEdit(
     content: ['text', 'gist', 'topic', 'triggers', 'sourceIDs'],
     effects: listChangeEffects(NAME),
     check: async (input, tx) => {
-      const found = await readEditable(tx, parts, input, !parts.isOwner(tx.action.actor));
+      const found = await readEditable(tx, parts, input, tx.action);
 
       if (found.kind === 'refused') {
         return found;
@@ -55,7 +59,8 @@ export function buildEdit(
       return ownNotes === null ? undefined : refuse(ownNotes);
     },
     impact: async (input, tx) => {
-      const before = await readItemSubjects(tx, [input.itemID]);
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const before = await readItemSubjects(tx, parts, [input.itemID], reach);
 
       return buildChangeImpact(
         NAME,
@@ -68,7 +73,7 @@ export function buildEdit(
       );
     },
     expiresAtMs: async (input, tx) => {
-      const found = await readEditable(tx, parts, input, false);
+      const found = await readEditable(tx, parts, input, null);
 
       return found.kind === 'found' ? found.next.untilMs : null;
     },
@@ -85,7 +90,7 @@ export function buildEdit(
     }),
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
-      const editable = await readEditable(tx, parts, input, !parts.isOwner(tx.action.actor));
+      const editable = await readEditable(tx, parts, input, tx.action);
 
       if (editable.kind === 'refused') {
         return editable;
@@ -119,13 +124,21 @@ type Editable =
   | (Edit & { readonly kind: 'found' })
   | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
 
+// action is null for the expiry of a waiting question, which reads the edit as the user would.
 async function readEditable(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   input: EditInput,
-  pointsToNote: boolean,
+  action: ActionOrigin | null,
 ): Promise<Editable> {
-  const lookup = await readMemoryItem(tx, parts.items, input.itemID);
+  const reach =
+    action === null
+      ? ({ kind: 'every' } as const)
+      : await requireReach(tx.wired, parts.agents, action.actor);
+
+  const pointsToNote = action !== null && !parts.isOwner(action.actor);
+
+  const lookup = await readMemoryItem(tx, parts, input.itemID, reach);
 
   const stale = pickItemRefusal(lookup, input.version, parts.ownerName);
 
@@ -138,7 +151,8 @@ async function readEditable(
     );
   }
 
-  const merged = await readMergedSources(tx, parts, input.mergedItemIDs ?? []);
+  const merged = await readMergedSources(tx, parts, input.mergedItemIDs ?? [], reach);
+  const rows = await readLabelRows(tx, parts, { reach });
 
   if (merged.kind === 'refused') {
     return merged;
@@ -148,7 +162,7 @@ async function readEditable(
 
   const next = buildEditedBody(item.body, input, {
     sources: merged.sources,
-    topics: parts.labels.listTopics(),
+    topics: rows.map((row) => row.topic),
   });
 
   if (isSameBody(next, item.body)) {
@@ -162,6 +176,8 @@ async function readEditable(
     body: next,
     sources: input.sourceIDs ?? [],
     pointsToNote,
+    isHidden:
+      action === null ? () => Promise.resolve(false) : makeHiddenProbe(tx, parts, action.actor),
   });
 
   return refusal === null ? { kind: 'found', found: lookup, next } : refuse(refusal);
@@ -175,12 +191,13 @@ async function readMergedSources(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   itemIDs: readonly string[],
+  reach: Reach,
 ): Promise<MergedSources> {
   if (itemIDs.length === 0) {
     return { kind: 'read', sources: [] };
   }
 
-  const lookups = await readMemoryItems(tx, parts.items, itemIDs);
+  const lookups = await readMemoryItems(tx, parts, itemIDs, reach);
 
   const sources: StoredBody['sources'] = [];
 

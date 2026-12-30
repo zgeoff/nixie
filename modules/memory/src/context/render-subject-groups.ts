@@ -1,5 +1,5 @@
-import { MEMORY_SUBJECTS } from '../constants.ts';
 import { formatSubjectHeading } from '../topics/format-subject-heading.ts';
+import { groupBySubject } from '../topics/group-by-subject.ts';
 import type { RecalledItem } from '../types.ts';
 import { renderMemoryItem } from './render-memory-item.ts';
 import type { MemoryView } from './render-memory-item.ts';
@@ -11,15 +11,17 @@ export function renderSubjectGroups(
 ): readonly string[] {
   const lines: string[] = [];
 
-  for (const subject of MEMORY_SUBJECTS) {
-    const group = items.filter((item) => item.subject === subject);
+  const rows = items.map((item) => ({
+    item,
+    subject: item.subject,
+    aboutName: item.about ?? null,
+  }));
 
-    if (group.length > 0) {
-      lines.push(
-        formatSubjectHeading(subject, view.ownerName),
-        ...group.flatMap((item) => renderMemoryItem(item, view)),
-      );
-    }
+  for (const group of groupBySubject(rows)) {
+    lines.push(
+      formatSubjectHeading(group.subject, view.ownerName, group.about),
+      ...group.held.flatMap((row) => renderMemoryItem(row.item, view)),
+    );
   }
 
   return lines;
