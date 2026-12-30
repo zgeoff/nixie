@@ -6,7 +6,6 @@ import type { TurnWindow } from './types.ts';
 
 const nothingRead: HeldStretch = { starts: [], hasEarlier: true };
 
-// The windows that the page reads turns for, which stay as they are when a message comes.
 export function useTurnWindows(
   pageStarts: readonly number[],
   hasEarlier: boolean,
