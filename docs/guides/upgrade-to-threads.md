@@ -15,16 +15,18 @@ backup.
 1. Stop submitting new work from clients and scripts. Resolve pending approvals and let approved
    work finish on the old release. To stop a running script from your client, call `scripts.stop`
    with its `scriptID`.
-2. If you cannot tell whether a send happened, keep it held while you check its destination. Follow
+2. Wait until each task you care about has finished what it is doing. The upgrade wakes no agent, so
+   a task that is still working, or that has a message it has not read, stops there.
+3. If you cannot tell whether a send happened, keep it held while you check its destination. Follow
    [sends and lost replies](../architecture/policy/sends.md).
-3. On the old release, open **Tasks** in each browser with unsent task messages. Send the drafts you
+4. On the old release, open **Tasks** in each browser with unsent task messages. Send the drafts you
    still want to submit and settle any resulting approvals or scripts on that release. For drafts
    you want to post later, save their text and attachments separately before selecting **Discard**
    on the unsent messages.
-4. Write down which tasks, reminders and triggers you expect to keep. Include the next times and
+5. Write down which tasks, reminders and triggers you expect to keep. Include the next times and
    destinations. Once you settle the pending work, select **Pause nixie**. Keep the settings of the
    release you have.
-5. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) with
+6. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) with
    the release you have. Expect: `backed up <data_path> into <backup_folder>`. Don't switch releases
    until you have that backup.
 
@@ -54,6 +56,8 @@ backup.
 | Opened a fresh thread at a time                                            | Find a scheduled thread. Each opening starts with its own first message, even if the previous thread is still working. |
 | Waited for an event in an existing thread                                  | Find the trigger in its ordinary thread.                                                                               |
 | Opened a fresh thread for an event, such as mail, a text or a quiet period | Find the one ordinary thread created for that task during upgrade. The trigger delivers each later event there.        |
+
+To continue work that stopped at the upgrade, send a message in its thread.
 
 Check the next time against your old settings. Existing reminders keep their destinations. Nixie
 uses the same calendar and time-zone rules. A start stays inactive if nixie cannot recover what it
