@@ -23,6 +23,9 @@ import { ORDINARY_MIGRATION } from '../ordinary/ordinary-migration.ts';
 import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
 import { ORDINARY_SHARES_MIGRATION } from '../ordinary/ordinary-shares-migration.ts';
+import { readHeldLegacyStarts } from '../ordinary/read-held-legacy-starts.ts';
+import type { HeldLegacyStart } from '../ordinary/read-held-legacy-starts.ts';
+import { readLastUserPost } from '../ordinary/read-last-user-post.ts';
 import type { OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
 import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
 import { buildSchedulePorts } from '../schedule/build-schedule-ports.ts';
@@ -79,11 +82,6 @@ interface QuietWait {
 }
 
 type ReadAudience = NonNullable<ModelThreadsOptions<ChatScope>['readAudience']>;
-
-interface HeldLegacyStart {
-  readonly waitID: string;
-  readonly reason: string;
-}
 
 export function createConversation(options: CreateConversationOptions) {
   const renderCompaction = options.renderCompaction;
@@ -504,15 +502,7 @@ export function createConversation(options: CreateConversationOptions) {
     importSchedule: kit.port((tx, input: Parameters<typeof writeImportedSchedule>[2]) =>
       writeImportedSchedule(tx, kit.uses.due, input),
     ),
-    readHeldLegacyStarts: kit.readPort(async (tx): Promise<readonly HeldLegacyStart[]> => {
-      const rows = await tx.db
-        .selectFrom('conversation_held_legacy_starts')
-        .select(['wait_id as waitID', 'reason'])
-        .orderBy('wait_id')
-        .execute();
-
-      return rows;
-    }),
+    readHeldLegacyStarts: kit.readPort(readHeldLegacyStarts),
     markLegacyThreadsConverted: kit.port(async (tx, held: readonly HeldLegacyStart[] = []) => {
       await tx.append({
         kind: LEGACY_THREADS_CONVERTED,
@@ -537,6 +527,7 @@ export function createConversation(options: CreateConversationOptions) {
       },
     },
     readRecentChat,
+    readLastUserPost: kit.readPort(readLastUserPost),
     legacyFeature,
     readWakeLimit: kit.readPort(async (tx) => {
       const limit = await readWakeLimit(tx);

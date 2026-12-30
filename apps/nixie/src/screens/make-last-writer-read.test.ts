@@ -79,6 +79,19 @@ test('it finds the browser that sent your newest message', async () => {
   expect(writers).toStrictEqual({ phone: false, laptop: true });
 });
 
+test('it finds the browser that sent your newest message in any thread', async () => {
+  const ctx = await setupTest();
+  const phone = await ctx.openBrowser('phone');
+  const laptop = await ctx.openBrowser('laptop');
+
+  await laptop.act('conversation.post', { text: 'Water the ferns.' });
+  await phone.act('conversation.create-thread', { message: 'Plan the orchard.' });
+
+  const writers = await ctx.readWriters();
+
+  expect(writers).toStrictEqual({ phone: true, laptop: false });
+});
+
 test('it finds none before you wrote anything', async () => {
   const ctx = await setupTest();
 

@@ -391,6 +391,7 @@ export function buildNixieFeatures(
     readDeviceName: devices.readDeviceName,
     readLastWriter: makeLastWriterRead({
       readRecord: assistant.threads.readRecord,
+      readLastUserPost: assistant.conversation.readLastUserPost,
       readActionWork: ports.readActionWork,
     }),
     readCallSession: (wired) => calls.readCallSession(wired),
