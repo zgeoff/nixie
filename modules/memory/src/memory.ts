@@ -43,7 +43,7 @@ export function memory(options: MemoryOptions) {
 
   const kit = defineFeature<MemoryTables>()({
     name: 'memory',
-    subjects: { item: { shortIDPrefix: 'mem', forget: 'plain' } },
+    subjects: { item: { shortIDPrefix: 'mem', forget: 'never' } },
     migrations: [...items.migrations, ...MEMORY_MIGRATIONS],
     uses: { search: search.use(MEMORY_TEXTS), phrases: search.use(MEMORY_PHRASES) },
   });

@@ -43,6 +43,7 @@ const OWNER: Actor = { id: 'owner', label: 'Owner' };
 const OWNER_NAME = 'robin';
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 const JUNIPER: Actor = { id: 'juniper', label: 'Juniper' };
+const STRANGER: Actor = { id: 'stranger', label: 'Stranger' };
 const START_MS = Date.parse('2031-05-02T08:00:00.000Z');
 const HOME = { type: 'threads.thread', id: 'home' };
 
@@ -52,6 +53,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
   const failures: SearchFailure[] = [];
 
   const held = new Set<string>();
+  const hiddenLetters = new Set<string>();
   const secrets = new Set<string>();
 
   const createParts = () => {
@@ -103,6 +105,8 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       ownerName: OWNER_NAME,
       scrubText: (text) =>
         [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
+      readIsHidden: (_wired, actor, subject) =>
+        Promise.resolve(actor.id === ASSISTANT.id && hiddenLetters.has(subject.id)),
       describeRecord: (_wired, action, subject) => {
         const recordName =
           subject.type === 'letters.letter' && action?.mayUse('letters.forget') !== true
@@ -143,7 +147,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     await startTestHost({
       features: parts.features,
       services: parts.services,
-      actors: [OWNER, ASSISTANT, JUNIPER],
+      actors: [OWNER, ASSISTANT, JUNIPER, STRANGER],
       policy,
       startMs: options.startMs ?? START_MS,
       ...(options.hasDamage === true ? { onCommitHookError: () => {} } : {}),
@@ -234,6 +238,21 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
       return shortID;
     },
+
+    // Puts a letter out of the assistant's reach.
+    hideLetter: (letter: LetterRef) => {
+      hiddenLetters.add(letter.id);
+    },
+
+    // Calls a notebook operation as an actor that no agent stands for.
+    asStranger: <Name extends NotebookOperation>(name: Name, input: InputOf<Ops[Name]>) =>
+      testHost.host
+        .capability(STRANGER, listAllReach<Ops>(parts, []), { cause: [HOME] })
+        .act(name, input),
+    assistantForgetsSubject: (subject: SubjectRef) =>
+      testHost.host
+        .capability(ASSISTANT, ['kernel.forget'], { cause: [HOME] })
+        .act('kernel.forget', { subject }),
     forgetLetter: (letter: LetterRef) =>
       owner().actByName('letters.forget', { letter: { type: 'letters.letter', id: letter.id } }),
 

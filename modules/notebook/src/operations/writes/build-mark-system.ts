@@ -24,12 +24,15 @@ export function buildMarkSystem(
 ): Operation<NotebookScope, MarkSystemInput, z.infer<typeof markOutput>, MarkRefusal> {
   return {
     description:
-      "Marks notes as ones that every agent sees, or makes them agent level again, so that only the agent that made them sees them. The text, versions and links stay. When one of them can't be marked, none is.",
+      "Marks notes system, so every agent sees them, or makes them agent level again, and returns their IDs. Use it when {{ owner.name }} asks, or when any agent would need what they hold. To change the text of a note, use notebook_edit. The text, versions and links stay, and when one of the notes can't be marked, none is.",
     input: markSystemInput,
     content: [],
     output: markOutput,
     refusal: markRefusal,
     describeRefusal: describeNoteRefusal,
+
+    // a mark counts as an edit of the same note, so a rule about edits covers it
+    effects: ['notebook.edit'],
     check: async (input, tx) => {
       const step = await readStep(tx, parts, { actor: tx.action.actor, input });
 

@@ -14,15 +14,16 @@ export async function readTarget(
   action: ActionOrigin | null,
   subject: SubjectRef,
 ): Promise<TargetWords> {
-  if ((await tx.readSubjectState(subject)) !== 'present') {
-    return { title: null, isGone: true };
-  }
-
+  // reach comes first, so a record out of reach stays hidden once it is forgotten
   const isHidden =
     action === null ? false : await options.readIsHidden?.(tx.wired, action.actor, subject);
 
   if (isHidden === true) {
     return { title: null, isGone: false, isHidden: true };
+  }
+
+  if ((await tx.readSubjectState(subject)) !== 'present') {
+    return { title: null, isGone: true };
   }
 
   return { title: await options.describeRecord(tx.wired, action, subject), isGone: false };

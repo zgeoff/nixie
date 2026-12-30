@@ -2,6 +2,7 @@ import { done, field } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
 import { z } from 'zod';
 import { MAX_QUERY_LENGTH, READS_MOMENTS } from '../constants.ts';
+import { readAsker } from '../reads/read-asker.ts';
 import type { MomentParts } from '../types.ts';
 
 const findItemsInput = z.strictObject({
@@ -29,6 +30,9 @@ export function buildFindItems(parts: MomentParts) {
     prepare: (input): Promise<QueryVector | null> =>
       linked === null ? Promise.resolve(null) : linked.search.encode(input.query.trim()),
     apply: async (tx, input, encoded) => {
+      // an actor with no reach is refused, rather than told that nothing matches
+      await readAsker(tx, parts.options, tx.action.actor);
+
       if (linked === null || encoded === null) {
         return done({ items: [] });
       }

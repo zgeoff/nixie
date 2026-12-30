@@ -1,5 +1,6 @@
 import type {
   ActionResult,
+  Actor,
   Issue,
   JsonObject,
   ShortIDs,
@@ -39,6 +40,10 @@ export type TranslatedInput =
 export interface WordsPlace {
   readonly zone?: string;
   readonly wired?: WiredRead;
+
+  // Who wrote an input. A short ID of a record that this actor can't open names nothing, so the
+  // answer is the one for an ID that nixie never had.
+  readonly actor?: Pick<Actor, 'id'>;
 }
 
 export interface WordsReader extends WordsPlace {

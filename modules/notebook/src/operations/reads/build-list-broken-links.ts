@@ -1,5 +1,5 @@
 import { done, field } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { ApplyTx, NoIntent, Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { BROKEN_LINKS_SHOWN, READS_NOTES } from '../../constants.ts';
 import { brokenLinksInput } from '../../inputs/broken-links-input.ts';
@@ -9,6 +9,7 @@ import { subjectSchema, toSubject } from '../../links/to-subject.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
 import { readAsker } from '../../reads/read-asker.ts';
+import { readIsTargetHidden } from '../../reads/read-is-target-hidden.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
 import type { LinkReason } from '../../reads/read-link-reasons.ts';
 import { readLinks } from '../../reads/read-links.ts';
@@ -66,6 +67,7 @@ export function buildListBrokenLinks(
 
       const gone = await readGoneTargets(
         tx,
+        parts,
         shown.map((entry) => entry.link),
       );
 
@@ -102,15 +104,22 @@ export function buildListBrokenLinks(
   };
 }
 
+// The targets that were forgotten, leaving out each one that was out of the reader's reach.
 async function readGoneTargets(
-  tx: ReadTx<NotebookScope>,
+  tx: ApplyTx<NotebookScope, NoIntent>,
+  parts: NotebookParts,
   links: readonly LinksTable[],
 ): Promise<ReadonlySet<string>> {
   const targets = new Map(links.map((link) => [toTargetKey(link), link]));
   const gone = new Set<string>();
 
   for (const [key, link] of targets) {
-    if ((await tx.readSubjectState({ type: link.to_type, id: link.to_id })) !== 'present') {
+    const subject = { type: link.to_type, id: link.to_id };
+
+    if (
+      (await tx.readSubjectState(subject)) !== 'present' &&
+      !(await readIsTargetHidden(tx, parts, tx.action.actor, subject))
+    ) {
       gone.add(key);
     }
   }

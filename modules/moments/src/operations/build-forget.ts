@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { ERASES_MOMENT, MOMENT_TYPE, TOOL_USE_TYPE } from '../constants.ts';
 import { momentTarget } from '../inputs/constants.ts';
 import { MOMENT_MESSAGE_TYPES } from '../messages/moment-message-types.ts';
-import { readAsked } from '../reads/read-asker.ts';
+import { readAsked, readAsker } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import { readHeldMoments } from '../reads/read-held-moments.ts';
 import type { MomentID, MomentParts, MomentScope } from '../types.ts';
@@ -71,9 +71,17 @@ export function buildForget(parts: MomentParts) {
         await tx.forget({ type: TOOL_USE_TYPE, id: use.subject_id });
       }
 
+      // the conversation hears of it only if its agent could read the moment
+      const heard = await readAsker(tx, parts.options, parts.options.threadActor);
+      const heardMoments = await readHeldMoments(tx, parts, heard, [input.momentID]);
+
+      const isHeard = heardMoments.has(input.momentID);
+
       await tx.forget({ type: MOMENT_TYPE, id: input.momentID });
 
-      await tellConversation(tx, parts, input.momentID);
+      if (isHeard) {
+        await tellConversation(tx, parts, input.momentID);
+      }
 
       return done({});
     },

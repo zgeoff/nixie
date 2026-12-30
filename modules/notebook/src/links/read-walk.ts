@@ -98,13 +98,14 @@ async function readStanding(
   request: WalkRequest,
   subject: SubjectRef,
 ): Promise<'gone' | 'hidden' | 'there'> {
-  if ((await tx.readSubjectState(subject)) !== 'present') {
-    return 'gone';
-  }
-
+  // reach comes first, so a record out of reach stays hidden once it is forgotten
   const isHidden = await request.probeHidden?.(subject);
 
-  return isHidden === true ? 'hidden' : 'there';
+  if (isHidden === true) {
+    return 'hidden';
+  }
+
+  return (await tx.readSubjectState(subject)) === 'present' ? 'there' : 'gone';
 }
 
 function isTargetOf(neighbor: Neighbor, key: string): boolean {

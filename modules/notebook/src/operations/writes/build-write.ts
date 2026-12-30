@@ -17,6 +17,7 @@ import { countNoteCharacters } from '../../notes/count-note-characters.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
 import { readRetireDate } from '../../retire/read-retire-date.ts';
@@ -64,6 +65,9 @@ export function buildWrite(
       if (refusal !== undefined) {
         return refuse(refusal);
       }
+
+      // an actor with no reach writes nothing, because the note would be nobody's
+      await readAsker(tx, parts, tx.action.actor);
 
       const retireAtMs = await readRetireDate(tx.wired, parts, input);
 

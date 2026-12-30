@@ -5438,7 +5438,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Marks memory items system, so every agent sees them, or makes them agent level again, and returns their IDs. Mark an item system when {{ owner.name }} asks, or when any agent would need the fact, such as an allergy.
+    // Marks memory items system, so every agent sees them, or makes them agent level again, and returns their IDs. Use it when {{ owner.name }} asks, or when any agent would need the fact, such as an allergy. To change what an item says, use memory_edit. When one of the items can't be marked, none is.
     // effects: memory.edit, memory.change-owner, memory.change-shared, memory.change-self
     readonly 'memory.mark-system': {
       readonly input: {
@@ -6501,8 +6501,8 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Marks moments as ones that every agent sees, or makes them agent level again, so that only the agent that kept them sees them. Their words and links stay. When one of them can't be marked, none is.
-    // effects: moments.mark-system
+    // Marks moments system, so every agent sees them, or makes them agent level again, and returns their IDs. Use it when {{ owner.name }} asks, or when any agent would need what they hold. To change the title of a moment, use moments_edit. Their words and links stay, and when one of them can't be marked, none is.
+    // effects: moments.edit
     readonly 'moments.mark-system': {
       readonly input: {
         readonly items: readonly {
@@ -6936,8 +6936,8 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Marks notes as ones that every agent sees, or makes them agent level again, so that only the agent that made them sees them. The text, versions and links stay. When one of them can't be marked, none is.
-    // effects: notebook.mark-system
+    // Marks notes system, so every agent sees them, or makes them agent level again, and returns their IDs. Use it when {{ owner.name }} asks, or when any agent would need what they hold. To change the text of a note, use notebook_edit. The text, versions and links stay, and when one of the notes can't be marked, none is.
+    // effects: notebook.edit
     readonly 'notebook.mark-system': {
       readonly input: {
         readonly items: readonly {

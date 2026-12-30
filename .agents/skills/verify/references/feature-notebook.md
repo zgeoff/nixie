@@ -26,7 +26,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - whose: from the second agent on, each row names its agent, and you pick in the combobox "Whose" to
   list every agent's notes, one agent's or the system ones. With one agent the page shows neither.
 - forget: the user presses "Forget this note", reads what goes and what stays, and presses "Forget
-  for good" or "Keep". The assistant hears of it in its next turn.
+  for good" or "Keep". The assistant hears of it in its next turn, if it could read the note.
 - forget-asked: the assistant asks to forget a note, and the user presses "Forget note" or "Reject"
   on the card in "Approvals".
 

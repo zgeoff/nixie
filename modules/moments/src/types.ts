@@ -89,6 +89,10 @@ export type ReadLinksTo = WiredReadPort<
 export interface MomentOptions {
   readonly conversationThreadID: string;
 
+  // The actor of the agent that works on the conversation, which hears only of its own moments and the
+  // system ones.
+  readonly threadActor: Pick<Actor, 'id'>;
+
   // Who each caller is, and whose each moment is.
   readonly agents: AgentLookup;
 

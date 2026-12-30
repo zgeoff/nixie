@@ -24,20 +24,24 @@ export interface MoveRow {
   readonly moveID: string;
   readonly threadID: string | null;
   readonly topics: MoveTopics | null;
+
+  // the items within the reader's reach, which alone are counted
+  readonly held: ReadonlyMap<string, unknown>;
 }
 
 export async function readMoveNotice(
   tx: ReadTx<MemoryScope>,
   row: MoveRow,
 ): Promise<z.infer<typeof movedNotice> | null> {
-  const changes = await tx.db
+  const moved = await tx.db
     .selectFrom('memory_changes as moved')
     .innerJoin('memory_item_changes as change', 'change.change_id', 'moved.change_id')
-    .select(['change.seq', 'change.at_ms', 'change.actor_id'])
+    .select(['moved.item_id', 'change.seq', 'change.at_ms', 'change.actor_id'])
     .where('moved.move_id', '=', row.moveID)
     .orderBy('change.seq')
     .execute();
 
+  const changes = moved.filter((change) => row.held.has(change.item_id));
   const last = changes.at(-1);
 
   return last === undefined

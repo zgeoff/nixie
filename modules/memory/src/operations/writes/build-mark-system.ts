@@ -29,7 +29,7 @@ export function buildMarkSystem(
 > {
   return {
     description:
-      'Marks memory items system, so every agent sees them, or makes them agent level again, and returns their IDs. Mark an item system when {{ owner.name }} asks, or when any agent would need the fact, such as an allergy.',
+      "Marks memory items system, so every agent sees them, or makes them agent level again, and returns their IDs. Use it when {{ owner.name }} asks, or when any agent would need the fact, such as an allergy. To change what an item says, use memory_edit. When one of the items can't be marked, none is.",
     toolName: 'memory_mark_system',
     input: markSystemInput,
     output: markedOutput,

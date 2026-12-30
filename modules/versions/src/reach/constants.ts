@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const isSystemInput = z
   .boolean()
   .describe(
-    'Set true to let every agent see it. Do so when {{ owner.name }} asks, or when any agent would need it, such as an allergy. Otherwise leave it out, and only you see it.',
+    'Set true to let every agent see it. Do so when {{ owner.name }} asks, or when any agent would need it, such as an allergy. Otherwise leave it out, and only you and {{ owner.name }} see it.',
   );
 
 // The field that narrows a list or a search.

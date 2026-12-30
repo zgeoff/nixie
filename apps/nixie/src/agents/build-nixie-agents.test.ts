@@ -1087,6 +1087,72 @@ test('it gives an agent with memory off no memory from a search of what a moment
   expect(found).toMatchObject({ kind: 'done', value: { items: [] } });
 });
 
+test('it gives the original agent the notes and moments saved without a mark, retired too', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const posted = await nixie.you.act('conversation.post', { text: 'Water the beds at dusk' });
+
+  invariant(posted.kind === 'done');
+
+  const reach = ['notebook.write', 'notebook.read', 'moments.keep', 'moments.read'] as const;
+  const thread = { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] };
+  const original = nixie.host.capability(nixie.actors.assistant, [...reach], thread);
+  const said = { type: 'threads.message', id: posted.value.messageID } as const;
+
+  const written = await original.act('notebook.write', { title: 'Beds', body: 'Water.' });
+  const kept = await original.act('moments.keep', { first: said, last: said, title: 'Beds' });
+
+  invariant(written.kind === 'done', () => JSON.stringify(written));
+  invariant(kept.kind === 'done', () => JSON.stringify(kept));
+
+  const noteID = written.value.noteID;
+  const momentID = kept.value.momentID;
+
+  await original.act('notebook.read', { noteID });
+
+  const second = await ctx.createAgent({ tools: ['notebook_read', 'moments_read'] });
+
+  const retiring = nixie.host.capability(
+    nixie.actors.assistant,
+    ['notebook.retire', 'moments.retire'],
+    thread,
+  );
+
+  const noteRetired = await retiring.act('notebook.retire', { noteID });
+
+  invariant(noteRetired.kind === 'done', () => JSON.stringify(noteRetired));
+
+  await retiring.act('moments.retire', { momentID, version: 1 });
+
+  const other = nixie.host.capability(second.actor, [...reach]);
+
+  const listed = await ctx.listAgents();
+
+  const agentID = listed.find((agent) => agent.isOriginal)?.agentID;
+
+  expect({
+    seen: [
+      await other.act('notebook.read', { noteID }),
+      await other.act('moments.read', { momentID }),
+    ],
+    kept: [
+      await original.act('notebook.read', { noteID }),
+      await original.act('moments.read', { momentID }),
+    ],
+  }).toMatchObject({
+    seen: [
+      { kind: 'refused', refusal: { kind: 'not-found' } },
+      { kind: 'refused', refusal: { kind: 'not-found' } },
+    ],
+    kept: [
+      { kind: 'done', value: { agentID, isSystem: false, isRetired: true } },
+      { kind: 'done', value: { agentID, isSystem: false, state: 'retired' } },
+    ],
+  });
+});
+
 test('it gives the original agent what you saved before agents had their own, retired too', async () => {
   const ctx = await setupTest();
 
@@ -1178,3 +1244,60 @@ test('it lets you read, mark and forget what a retired agent saved', async () =>
     forgotten: { kind: 'done' },
   });
 });
+
+test.each(['notebook', 'moments'] as const)(
+  'it asks you before an agent marks a %s item system, when your rules ask before an edit',
+  async (feature) => {
+    const ctx = await setupTest();
+
+    const nixie = ctx.readRunning().nixie;
+
+    const posted = await nixie.you.act('conversation.post', { text: 'Water the beds at dusk' });
+
+    invariant(posted.kind === 'done');
+
+    await nixie.you.act('rules.change', {
+      kind: 'write',
+      body: { name: 'ask before an edit', ruling: 'ask', effects: [`${feature}.edit`] },
+    });
+
+    const assistant = nixie.host.capability(
+      nixie.actors.assistant,
+      ['notebook.write', 'notebook.mark-system', 'moments.keep', 'moments.mark-system'],
+      { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    );
+
+    const said = { type: 'threads.message', id: posted.value.messageID } as const;
+
+    const marks = {
+      notebook: async () => {
+        const written = await assistant.act('notebook.write', { title: 'Beds', body: 'Water.' });
+
+        invariant(written.kind === 'done', () => JSON.stringify(written));
+
+        return assistant.act('notebook.mark-system', {
+          items: [{ noteID: written.value.noteID, version: 1 }],
+          isSystem: true,
+        });
+      },
+      moments: async () => {
+        const kept = await assistant.act('moments.keep', {
+          first: said,
+          last: said,
+          title: 'Beds',
+        });
+
+        invariant(kept.kind === 'done', () => JSON.stringify(kept));
+
+        return assistant.act('moments.mark-system', {
+          items: [{ momentID: kept.value.momentID, version: 1 }],
+          isSystem: true,
+        });
+      },
+    };
+
+    const marked = await marks[feature]();
+
+    expect(marked.kind).toBe('asked');
+  },
+);

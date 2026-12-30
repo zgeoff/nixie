@@ -131,7 +131,27 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const threading = inboxes.threading;
   const readZone = threading.readZone;
-  const words = createModelWords({ readZone, files: needs.files.readThreadFile });
+
+  // The user types each command on the host, so what it does is the user's own.
+  const isUser = (actor: Pick<Actor, 'id'>) => isOwner(actor) || actor.id === actors.host.id;
+
+  const agentLookup = buildNixieAgentLookup({
+    isUser,
+    originalActorID: actors.assistant.id,
+    readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
+  });
+
+  const readIsHidden = makeReadIsHidden({
+    readHasMemory: agentLookup.readHasMemory,
+    features: [
+      (wired, actor, subject): Promise<boolean> => remembering.readIsHidden(wired, actor, subject),
+      (wired, actor, subject): Promise<boolean> => keeping.readIsHidden(wired, actor, subject),
+      (wired, actor, subject): Promise<boolean> =>
+        momentKeeping.readIsHidden(wired, actor, subject),
+    ],
+  });
+
+  const words = createModelWords({ readZone, files: needs.files.readThreadFile, readIsHidden });
   const readPolicy: Policy = (wired, input) => policy(wired, input);
 
   const prompts = buildNixiePromptPorts({
@@ -209,25 +229,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
   });
 
-  // The user types each command on the host, so what it does is the user's own.
-  const isUser = (actor: Pick<Actor, 'id'>) => isOwner(actor) || actor.id === actors.host.id;
-
-  const agentLookup = buildNixieAgentLookup({
-    isUser,
-    originalActorID: actors.assistant.id,
-    readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
-  });
-
-  const readIsHidden = makeReadIsHidden({
-    readHasMemory: agentLookup.readHasMemory,
-    features: [
-      (wired, actor, subject): Promise<boolean> => remembering.readIsHidden(wired, actor, subject),
-      (wired, actor, subject): Promise<boolean> => keeping.readIsHidden(wired, actor, subject),
-      (wired, actor, subject): Promise<boolean> =>
-        momentKeeping.readIsHidden(wired, actor, subject),
-    ],
-  });
-
   const describeRecord = makeDescribeRecord({
     isOwner: isUser,
     ownerName,
@@ -285,6 +286,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const momentKeeping = buildNixieMoments({
     ownerName,
     agents: agentLookup,
+    threadActor: actors.assistant,
     readRecord: threading.readRecord,
     ordinary: chatting.ordinary,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
@@ -298,10 +300,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     }),
   });
 
-  const telling = createTime({
-    readZone,
-    readZoneSource: threading.readZoneSource,
-  });
+  const telling = createTime({ readZone, readZoneSource: threading.readZoneSource });
 
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,

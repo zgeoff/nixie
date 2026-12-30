@@ -80,16 +80,21 @@ export function buildNotices(
           'move_id',
           'thread_id',
           eb.fn.coalesce('move_id', 'change_id').as('notice_id'),
-          eb.fn.max('seq').as('seq'),
         ])
-        .groupBy('notice_id')
         .orderBy('seq', 'desc')
         .execute();
 
-      // The limit counts only the changes within reach.
-      const within = rows
-        .filter((row) => held.has(row.item_id))
-        .slice(0, input.limit ?? DEFAULT_NOTICE_LIMIT);
+      // Reach is judged change by change before a move's changes become one notice, and the limit
+      // counts only what is within reach. A move's first row is its newest change within reach.
+      const notable = new Map<string, (typeof rows)[number]>();
+
+      for (const row of rows) {
+        if (held.has(row.item_id) && !notable.has(row.notice_id)) {
+          notable.set(row.notice_id, row);
+        }
+      }
+
+      const within = [...notable.values()].slice(0, input.limit ?? DEFAULT_NOTICE_LIMIT);
 
       const reads = await parts.items.readMany(
         tx,
@@ -122,6 +127,7 @@ export function buildNotices(
                 moveID: row.move_id,
                 threadID: row.thread_id,
                 topics: topics.get(row.move_id) ?? null,
+                held,
               });
 
         if (notice !== null) {

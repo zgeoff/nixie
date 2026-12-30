@@ -30,11 +30,14 @@ const markInput = z.strictObject({
 export function buildMarkSystem(parts: MomentParts) {
   return parts.kit.operation({
     description:
-      "Marks moments as ones that every agent sees, or makes them agent level again, so that only the agent that kept them sees them. Their words and links stay. When one of them can't be marked, none is.",
+      "Marks moments system, so every agent sees them, or makes them agent level again, and returns their IDs. Use it when {{ owner.name }} asks, or when any agent would need what they hold. To change the title of a moment, use moments_edit. Their words and links stay, and when one of them can't be marked, none is.",
     input: markInput,
     output: z.strictObject({ momentIDs: z.array(momentIDOutput) }),
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
+
+    // a mark counts as an edit of the same moment, so a rule about edits covers it
+    effects: ['moments.edit'],
     check: async (input, tx) => {
       const step = await readStep(tx, parts, { actor: tx.action.actor, input });
 

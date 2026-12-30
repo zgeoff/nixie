@@ -65,13 +65,20 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
       }
     }
 
-    const linked = await tx.db
-      .selectFrom('moments_links')
-      .select('event_id')
-      .where('moment_id', '=', named.momentID)
-      .where('item_type', '=', named.itemID.type)
-      .where('item_id', '=', named.itemID.id)
-      .executeTakeFirst();
+    // an unlink of an item out of reach answers as for one that was never linked
+    const isOutOfReach =
+      change === 'unlink' &&
+      (await parts.options.linked?.readIsHidden(tx.wired, named.actor, named.itemID)) === true;
+
+    const linked = isOutOfReach
+      ? undefined
+      : await tx.db
+          .selectFrom('moments_links')
+          .select('event_id')
+          .where('moment_id', '=', named.momentID)
+          .where('item_type', '=', named.itemID.type)
+          .where('item_id', '=', named.itemID.id)
+          .executeTakeFirst();
 
     return (linked === undefined) === (change === 'link') ? found : refuse({ kind: facts.refusal });
   };

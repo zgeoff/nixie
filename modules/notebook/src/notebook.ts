@@ -23,8 +23,7 @@ import { buildWrite } from './operations/writes/build-write.ts';
 import { countLinksTo } from './ports/count-links-to.ts';
 import { readLinksTo } from './ports/read-links-to.ts';
 import { readNoteText } from './ports/read-note-text.ts';
-import { readAsker } from './reads/read-asker.ts';
-import { readNoteRow } from './reads/read-note-row.ts';
+import { readIsTargetHidden } from './reads/read-is-target-hidden.ts';
 import { buildRetireWorker } from './retire/build-retire-worker.ts';
 import { NOTEBOOK_MIGRATIONS } from './schema/notebook-migrations.ts';
 import { NOTE_TEXTS } from './search/note-texts.ts';
@@ -37,7 +36,7 @@ import type { NotebookOptions, NotebookParts, NotebookTables } from './types.ts'
 export function notebook(options: NotebookOptions) {
   const kit = defineFeature<NotebookTables>()({
     name: 'notebook',
-    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'never' } },
     migrations: [...NOTEBOOK_NOTES.migrations, ...NOTEBOOK_MIGRATIONS],
     uses: {
       search: search.use(NOTE_TEXTS),
@@ -96,17 +95,13 @@ export function notebook(options: NotebookOptions) {
       countLinksTo(tx, parts, { action, items }),
     ),
 
-    // Whether a note is out of this actor's reach, or one that nixie never had.
-    readIsHidden: kit.readPort(async (tx, actor: Pick<Actor, 'id'>, subject: SubjectRef) => {
-      if (subject.type !== NOTE_SUBJECT_TYPE) {
-        return false;
-      }
-
-      const asker = await readAsker(tx, parts, actor);
-      const row = await readNoteRow(tx, subject.id, asker);
-
-      return row === null;
-    }),
+    // Whether a note is out of this actor's reach, or one that nixie never had. Another feature's
+    // record never is.
+    readIsHidden: kit.readPort((tx, actor: Pick<Actor, 'id'>, subject: SubjectRef) =>
+      subject.type === NOTE_SUBJECT_TYPE
+        ? readIsTargetHidden(tx, parts, actor, subject)
+        : Promise.resolve(false),
+    ),
 
     // A whole note for a program that takes one as its input.
     readText: kit.readPort((tx, action: ActionOrigin, noteID: string) =>

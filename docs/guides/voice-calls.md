@@ -6,9 +6,10 @@ tools give back go to that service. Each time the speech connection opens, inclu
 nixie sends recent chat. xAI charges for each minute.
 
 For an agent with memory, nixie also sends xAI the memory index each time the call connects or
-reconnects. The index holds a short line for each memory, grouped by topic. When a topic is long or
-space runs short, nixie leaves out some lines. A memory with no short line of its own shows the
-start of its text instead. The line for a short memory can hold the whole text.
+reconnects. The index holds a short line for each of that agent's memories and each system memory,
+grouped by topic. When a topic is long or space runs short, nixie leaves out some lines. A memory
+with no short line of its own shows the start of its text instead. The line for a short memory can
+hold the whole text.
 
 ## Connect the speech service
 

@@ -359,3 +359,66 @@ test('it cites no item that the writer can not open', async () => {
     refusal: { kind: 'unknown-source' },
   });
 });
+
+test('it refuses to forget an item through the log, whoever made it', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.juniper.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const forgotten = await ctx.assistant.act('kernel.forget', {
+    subject: { type: 'memory.item', id: written.itemID },
+  });
+
+  expect(forgotten).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'never-forgotten', endedBy: 'memory' },
+  });
+});
+
+test.each([
+  ['the first item it moved', 0],
+  ['the last item it moved', 1],
+])(
+  'it counts only what the reader can see in the notice of a move that marked %s system',
+  async (_name, marked) => {
+    const ctx = await setupTest();
+
+    const remembered = [];
+
+    for (const text of ['The cafe opens at eight', 'The library opens at ten']) {
+      const written = await readDoneValue(
+        ctx.juniper.act('memory.remember', {
+          ...ctx.labels,
+          text,
+          topic: 'Places',
+          subject: 'owner',
+        }),
+      );
+
+      remembered.push(written.itemID);
+    }
+
+    await readDoneValue(
+      ctx.juniper.act('memory.move-topic', {
+        from: { topic: 'Places', subject: 'owner' },
+        to: { topic: 'Town', subject: 'owner' },
+      }),
+    );
+
+    // the move wrote the second version of each
+    await readDoneValue(
+      ctx.owner.act('memory.mark-system', {
+        items: remembered.slice(marked, marked + 1).map((itemID) => ({ itemID, version: 2 })),
+        isSystem: true,
+      }),
+    );
+
+    const listed = await readDoneValue(ctx.assistant.act('memory.notices', {}));
+
+    expect(listed.notices.filter((notice) => notice.change === 'moved')).toMatchObject([
+      { change: 'moved', items: 1 },
+    ]);
+  },
+);

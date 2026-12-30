@@ -107,7 +107,11 @@ async function runFound(
 
     const listing = fillListing(found, triggers ?? []);
 
-    const translated = await host.words.resolveInput(listing.input, use.input, { zone, wired });
+    const translated = await host.words.resolveInput(listing.input, use.input, {
+      zone,
+      wired,
+      actor: step.capability.actor,
+    });
 
     return { zone, listing, translated };
   });

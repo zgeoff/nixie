@@ -5,6 +5,7 @@ import { toSubject } from '../links/to-subject.ts';
 import { toNoteID } from '../notes/to-note-id.ts';
 import type { LinksTable, NoteContent, NoteRow, NotebookOptions, NotebookScope } from '../types.ts';
 import { readAsker } from './read-asker.ts';
+import { readIsTargetHidden } from './read-is-target-hidden.ts';
 import type { LinkReason } from './read-link-reasons.ts';
 import { readLinkReasons } from './read-link-reasons.ts';
 import { readNoteContents } from './read-note-contents.ts';
@@ -92,11 +93,16 @@ async function readLinkView(
 
   if (link.to_type === NOTE_SUBJECT_TYPE) {
     const target = words.rows.get(link.to_id);
-    const isThere = (await tx.readSubjectState(to)) === 'present';
 
-    if (target === undefined && isThere) {
+    // a note that isn't among the rows is forgotten, or out of reach either way
+    const isOutOfReach =
+      target === undefined ? await readIsTargetHidden(tx, options, words.action.actor, to) : false;
+
+    if (isOutOfReach) {
+      // the reason can quote the target, so it goes with the rest
       return {
         ...base,
+        reason: null,
         to: { type: to.type },
         title: null,
         isGone: false,
@@ -115,9 +121,11 @@ async function readLinkView(
 
   const target = await readTarget(tx, options, words.action, to);
 
-  const shownTo = target.isHidden === true ? { type: to.type } : to;
+  if (target.isHidden === true) {
+    return { ...base, ...target, reason: null, to: { type: to.type }, isPrivate: false };
+  }
 
-  return { ...base, ...target, to: shownTo, isPrivate: false };
+  return { ...base, ...target, to, isPrivate: false };
 }
 
 function toBacklinkView(words: LinkWords, link: LinksTable): BacklinkView {

@@ -20,6 +20,7 @@ import { parseFound, parseKept, parseMomentPage } from './parse-moment-page.ts';
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 const JUNIPER: Actor = { id: 'juniper', label: 'Juniper' };
+const STRANGER: Actor = { id: 'stranger', label: 'Stranger' };
 
 type StepWork = (step: Step<BenchScope>) => Promise<unknown>;
 
@@ -33,6 +34,9 @@ export interface MomentHostOptions {
 
   // The words of every plant, as the user reads them.
   readonly plantWords?: string;
+
+  // Puts every plant out of Juniper's reach.
+  readonly isPlantHiddenFromJuniper?: boolean;
 }
 
 export type StepResult = ActionResult | OverLimit;
@@ -125,6 +129,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
 
     const moments = createMoments({
       conversationThreadID: 'home',
+      threadActor: ASSISTANT,
       agents: buildAgentLookup({
         userIDs: [USER.id],
         originalID: ASSISTANT.id,
@@ -142,7 +147,8 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
           return Promise.resolve(described);
         },
         cutResult: (use) => use.result,
-        readIsHidden: () => Promise.resolve(false),
+        readIsHidden: (_wired, actor) =>
+          Promise.resolve(options.isPlantHiddenFromJuniper === true && actor.id === JUNIPER.id),
         readResult: (_wired, _action, use) => Promise.resolve(use.result),
         search: {
           encode: () => Promise.resolve({ kind: 'none', reason: 'no-encoder' }),
@@ -186,7 +192,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
   const started = await startTestHost({
     features: [{ ...feature, projections }, first.bench.feature, first.garden.feature] as const,
     services: first.services,
-    actors: [USER, ASSISTANT, JUNIPER],
+    actors: [USER, ASSISTANT, JUNIPER, STRANGER],
     policy,
     startMs: options.startMs ?? 0,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
@@ -315,8 +321,24 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
           'moments.read',
           'moments.forget',
           'moments.mark-system',
+          'moments.unlink',
+          'moments.find-items',
         ])
         .actByName(operation, input),
+
+    // Keeps one message of the plan's thread as Juniper's own moment.
+    keepAsJuniper: (said: SubjectRef) =>
+      current.host.host
+        .capability(JUNIPER, ['moments.keep'], {
+          cause: [{ type: 'threads.thread', id: 'plan' }],
+        })
+        .actByName('moments.keep', { first: said, last: said, title: 'Water' }),
+
+    // Searches for an item to link as an actor that no agent stands for.
+    findItemsAsStranger: () =>
+      current.host.host
+        .capability(STRANGER, ['moments.find-items'])
+        .actByName('moments.find-items', { query: 'fern' }),
 
     // Keeps a stretch as the thread, and returns what it read back.
     keep: async (from: SubjectRef, to: SubjectRef, more: KeepMore = {}) => {

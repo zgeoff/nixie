@@ -55,11 +55,118 @@ test('it shows a link to a note out of reach by its type alone', async () => {
   const read = await ctx.asAssistant('notebook.read', { noteID: shared.noteID });
   const walked = await ctx.asAssistant('notebook.walk', { noteID: shared.noteID });
 
-  expect([read.links, walked.records.length, walked.links]).toMatchObject([
-    [{ to: { type: 'notebook.note' }, isHidden: true, title: null, isGone: false }],
+  const link = {
+    type: 'related',
+    item: null,
+    reason: null,
+    to: { type: 'notebook.note' },
+    isHidden: true,
+  } as const;
+
+  expect([read.links, walked.records.length, walked.links]).toStrictEqual([
+    [{ ...link, title: null, isGone: false, isPrivate: false }],
     1,
-    [{ to: { type: 'notebook.note' }, isHidden: true }],
+    [{ ...link, fromNoteID: shared.noteID }],
   ]);
+});
+
+test.each(['note', 'letter'] as const)(
+  'it tells no more of a hidden %s once it is forgotten',
+  async (kind) => {
+    const ctx = await setupTest();
+    const hidden = await ctx.asJuniper('notebook.write', { title: 'Beds', body: 'Sow beans.' });
+    const letter = await ctx.writeLetter();
+
+    const to = kind === 'note' ? ({ type: 'notebook.note', id: hidden.noteID } as const) : letter;
+
+    ctx.hideLetter(letter);
+
+    const shared = await ctx.asJuniper('notebook.write', {
+      title: 'Plan',
+      body: 'Water.',
+      isSystem: true,
+    });
+
+    await ctx.asJuniper('notebook.link', {
+      fromNoteID: shared.noteID,
+      to: { type: to.type, id: to.id },
+      type: 'related',
+      reason: 'it names the beds',
+    });
+
+    await (kind === 'note'
+      ? ctx.asOwner('notebook.forget', { noteID: hidden.noteID })
+      : ctx.forgetLetter(letter));
+
+    const read = await ctx.asAssistant('notebook.read', { noteID: shared.noteID });
+    const walked = await ctx.asAssistant('notebook.walk', { noteID: shared.noteID });
+    const broken = await ctx.asAssistant('notebook.list-broken-links', {});
+
+    expect([read.links, walked.links, walked.gone, broken]).toMatchObject([
+      [{ to: { type: to.type }, isHidden: true, reason: null, isGone: false }],
+      [{ to: { type: to.type }, isHidden: true, reason: null }],
+      [],
+      { links: [], total: 0 },
+    ]);
+  },
+);
+
+test.each([true, false])(
+  'it leaves a link to a note out of reach in place, with the note forgotten: %s',
+  async (isForgotten) => {
+    const ctx = await setupTest();
+    const hidden = await ctx.asJuniper('notebook.write', { title: 'Beds', body: 'Sow beans.' });
+
+    const shared = await ctx.asJuniper('notebook.write', {
+      title: 'Plan',
+      body: 'Water.',
+      isSystem: true,
+    });
+
+    await ctx.asJuniper('notebook.link', {
+      fromNoteID: shared.noteID,
+      to: { type: 'notebook.note', id: hidden.noteID },
+      type: 'related',
+      reason: 'same bed',
+    });
+
+    if (isForgotten) {
+      await ctx.asOwner('notebook.forget', { noteID: hidden.noteID });
+    }
+
+    const unlinked = await ctx.asAssistant('notebook.unlink', {
+      fromNoteID: shared.noteID,
+      to: hidden.noteID,
+      type: 'related',
+    });
+
+    const read = await ctx.asOwner('notebook.read', { noteID: shared.noteID });
+
+    expect([unlinked, read.links?.length]).toStrictEqual([{ kind: 'unchanged' }, 1]);
+  },
+);
+
+test('it writes no note for an actor that is no agent', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asStranger('notebook.write', { title: 'Beds', body: 'Sow beans.' });
+  const listed = await ctx.asOwner('notebook.list', {});
+
+  expect([written.kind, listed.notes]).toStrictEqual(['failed', []]);
+});
+
+test('it refuses to forget a note through the log, whoever made it', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.asJuniper('notebook.write', { title: 'Beds', body: 'Sow beans.' });
+
+  const forgotten = await ctx.assistantForgetsSubject({
+    type: 'notebook.note',
+    id: written.noteID,
+  });
+
+  expect(forgotten).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'never-forgotten', endedBy: 'notebook' },
+  });
 });
 
 test('it refuses a link to a note out of reach as one that does not exist', async () => {

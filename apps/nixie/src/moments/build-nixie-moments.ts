@@ -10,7 +10,7 @@ interface NixieMomentNeeds extends Omit<
   readonly ordinary: ReturnType<typeof createConversation>['ordinary'];
 }
 
-// Moments of every thread, linked to memories.
+// Moments of every thread, linked to memories. The conversation hears of a moment that was forgotten.
 export function buildNixieMoments(needs: NixieMomentNeeds) {
   const { ordinary, ...options } = needs;
 

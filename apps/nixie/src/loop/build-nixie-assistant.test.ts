@@ -2473,7 +2473,7 @@ test.each([
     const noteID = await ctx.readOnlyNoteID();
 
     await ctx.forget(messageID);
-    await ctx.forgetSubject('notebook.note', noteID);
+    await ctx.readYou().act('notebook.forget', { noteID });
 
     const text = await ctx.callTool(row.name, row.input);
 

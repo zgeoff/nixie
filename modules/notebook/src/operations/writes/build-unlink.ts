@@ -7,6 +7,7 @@ import { unlinkInput } from '../../inputs/link-input.ts';
 import type { UnlinkInput } from '../../inputs/link-input.ts';
 import { readNamedLink } from '../../links/read-named-link.ts';
 import { readAsker } from '../../reads/read-asker.ts';
+import { readIsTargetHidden } from '../../reads/read-is-target-hidden.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
@@ -67,6 +68,13 @@ export function buildUnlink(
       }
 
       const to = { type: link.to_type, id: link.to_id };
+
+      // a link to a record out of reach answers as no link, so the answer says nothing of the target
+      const isHidden = await readIsTargetHidden(tx, parts, tx.action.actor, to);
+
+      if (isHidden) {
+        return done({ kind: 'unchanged' });
+      }
 
       await tx.append({
         kind: UNLINKED_KIND,

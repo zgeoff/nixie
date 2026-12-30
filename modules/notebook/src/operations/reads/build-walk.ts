@@ -11,6 +11,7 @@ import { subjectSchema, toSubject } from '../../links/to-subject.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
 import { readAsker } from '../../reads/read-asker.ts';
+import { readIsTargetHidden } from '../../reads/read-is-target-hidden.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
 import { readNoteContents } from '../../reads/read-note-contents.ts';
 import { readNoteRows } from '../../reads/read-note-row.ts';
@@ -84,15 +85,10 @@ export function buildWalk(
         hops: input.hops ?? 1,
         types: input.types,
         maxRecords: MAX_RECORDS,
-        probeHidden: async (subject) => {
-          if (subject.type === NOTE_SUBJECT_TYPE) {
-            return !all.has(subject.id);
-          }
-
-          const isHidden = await parts.readIsHidden?.(tx.wired, tx.action.actor, subject);
-
-          return isHidden === true;
-        },
+        probeHidden: (subject) =>
+          subject.type === NOTE_SUBJECT_TYPE && all.has(subject.id)
+            ? Promise.resolve(false)
+            : readIsTargetHidden(tx, parts, tx.action.actor, subject),
       });
 
       const contents = await readNoteContents(
@@ -121,11 +117,15 @@ export function buildWalk(
         links: walked.links.map((link) => ({
           fromNoteID: toNoteID(link.from_id),
           item: link.item,
-          ...(walked.hidden.has(`${link.to_type}/${link.to_id}`)
-            ? { to: { type: link.to_type }, isHidden: true as const }
-            : { to: toSubject({ type: link.to_type, id: link.to_id }) }),
           type: link.type,
-          ...(reasons.get(link.event_id) ?? { reason: null }),
+
+          // the reason of a link to a hidden record can quote it, so it stays back
+          ...(walked.hidden.has(`${link.to_type}/${link.to_id}`)
+            ? { to: { type: link.to_type }, isHidden: true as const, reason: null }
+            : {
+                to: toSubject({ type: link.to_type, id: link.to_id }),
+                ...(reasons.get(link.event_id) ?? { reason: null }),
+              }),
         })),
         gone: walked.gone.map((subject) => toSubject(subject)),
         isCut: walked.isCut,
