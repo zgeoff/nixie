@@ -14,17 +14,8 @@ export interface ClientFormProps {
 // Takes the client that you made in Google's console. The page drops the secret once nixie has it.
 export function ClientForm(props: ClientFormProps): ReactNode {
   const [clientID, setClientID] = useState('');
-  const [clientSecret, setClientSecret] = useState('');
   const refresh = useGoogleRefresh();
-
-  const save = useSecretSave('google.set-client', props.setup, {
-    onSaved: (saved) => {
-      if (clientSecret.trim() === saved.clientSecret) {
-        setClientSecret('');
-      }
-    },
-    refresh,
-  });
+  const save = useSecretSave('google.set-client', props.setup, { refresh });
 
   return (
     <form
@@ -32,7 +23,7 @@ export function ClientForm(props: ClientFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate({ clientID: clientID.trim(), clientSecret: clientSecret.trim() });
+        save.mutate({ clientID: clientID.trim(), clientSecret: save.secret.trim() });
       }}
     >
       <div className={pageStyles.form}>
@@ -52,15 +43,15 @@ export function ClientForm(props: ClientFormProps): ReactNode {
           autoComplete="off"
           id="google-client-secret"
           onChange={(event) => {
-            setClientSecret(event.target.value);
+            save.setSecret(event.target.value);
           }}
           type="password"
-          value={clientSecret}
+          value={save.secret}
         />
       </div>
       <button
         className={pageStyles.button}
-        disabled={save.isPending || clientID.trim() === '' || clientSecret.trim() === ''}
+        disabled={save.isPending || clientID.trim() === '' || save.secret.trim() === ''}
         type="submit"
       >
         {save.isPending ? 'Saving…' : 'Save the client'}

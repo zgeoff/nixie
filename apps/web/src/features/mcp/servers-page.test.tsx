@@ -139,6 +139,29 @@ test('it connects a private HTTP server with a pasted key and clears the field',
   ]);
 });
 
+test('it keeps a key that you typed while the server connected', async () => {
+  const ctx = setupTest({});
+  const gate = ctx.stub.hold('mcp.connect');
+
+  const name = await ctx.page.findByLabelText('Name');
+
+  const key = ctx.page.getByLabelText('Key');
+
+  await ctx.user.type(name, 'orchard');
+  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://orchard.example/mcp');
+  await ctx.user.type(key, 'pear-pear-pear');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Connect it' }));
+  await ctx.page.findByRole('button', { name: 'Connecting…' });
+  await ctx.user.clear(key);
+  await ctx.user.type(key, 'plum-plum-plum');
+
+  gate.resolve();
+
+  await ctx.page.findByRole('button', { name: 'Connect it' });
+
+  expect(key).toHaveValue('plum-plum-plum');
+});
+
 test('it shows that a server uses a key and gives it no sign-in button', async () => {
   const ctx = setupTest({ servers: [buildMockServer({ access: 'key', signIn: null })] });
 

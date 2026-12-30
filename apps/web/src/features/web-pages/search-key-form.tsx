@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
@@ -16,14 +15,8 @@ export interface SearchKeyFormProps {
 export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
   const connection = props.connection;
   const queryClient = useQueryClient();
-  const [key, setKey] = useState('');
 
   const connect = useSecretSave('web.connect', connection, {
-    onSaved: (saved) => {
-      if (key === saved.key) {
-        setKey('');
-      }
-    },
     refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('web.connection') }),
   });
 
@@ -35,7 +28,7 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate({ key });
+        connect.mutate({ key: connect.secret });
       }}
     >
       <div className={pageStyles.form}>
@@ -44,14 +37,14 @@ export function SearchKeyForm(props: SearchKeyFormProps): ReactNode {
           autoComplete="off"
           id="web-search-key"
           onChange={(event) => {
-            setKey(event.target.value);
+            connect.setSecret(event.target.value);
           }}
           type="password"
-          value={key}
+          value={connect.secret}
         />
         <button
           className={pageStyles.button}
-          disabled={connect.isPending || key.trim() === ''}
+          disabled={connect.isPending || connect.secret.trim() === ''}
           type="submit"
         >
           {connect.isPending ? 'Saving…' : label}

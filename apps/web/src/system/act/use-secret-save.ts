@@ -8,18 +8,24 @@ import { usePress } from './use-press.ts';
 export interface SecretSaveOptions<Name extends OperationName> {
   readonly mutationKey?: readonly unknown[];
 
-  // Told what nixie saved, so the form can empty each field that still holds it. What you typed
-  // during the save stays, because nixie does not have it. react-query calls this from the latest
-  // render, so the form's state is what its fields hold now.
-  readonly onSaved: (saved: InputOf<Name>) => void;
+  // Told what nixie saved, unless you typed another secret during the save. react-query calls this
+  // from the latest render, so the form's state is what its other fields hold now.
+  readonly onSaved?: (saved: InputOf<Name>) => void;
 
   // reads again what the page shows, after a save that failed too
   readonly refresh: () => Promise<unknown>;
 }
 
-// The save of a form that takes a pasted key or token. The page holds the secret no longer than the
-// form does: a save and a press that got no answer both go with the form, and earlier once nixie has
-// the secret. Until then a press repeated in the form keeps its ID.
+interface SecretSave<Name extends OperationName> {
+  readonly input: InputOf<Name>;
+
+  // what the secret's field held when you pressed
+  readonly typed: string;
+}
+
+// The save of a form that takes a pasted key or token. It empties the secret's field once nixie has
+// the secret, and keeps one you typed during the save. A press that got no answer keeps its ID, and
+// its secret, no longer than the form stays.
 export function useSecretSave<Name extends OperationName>(
   name: Name,
   shown: unknown,
@@ -27,13 +33,17 @@ export function useSecretSave<Name extends OperationName>(
 ) {
   const [presses] = useState(() => new Map<string, OpenPress>());
   const press = usePress(name, shown, presses);
+  const [secret, setSecret] = useState('');
 
   const save = useMutation({
     ...(options.mutationKey === undefined ? {} : { mutationKey: options.mutationKey }),
     gcTime: 0,
-    mutationFn: (input: InputOf<Name>) => runOperation(press, input),
+    mutationFn: (started: SecretSave<Name>) => runOperation(press, started.input),
     onSuccess: (_, saved) => {
-      options.onSaved(saved);
+      if (secret === saved.typed) {
+        setSecret('');
+        options.onSaved?.(saved.input);
+      }
     },
 
     // Not awaited: the save would keep the secret until the page had read itself again.
@@ -42,18 +52,24 @@ export function useSecretSave<Name extends OperationName>(
     },
   });
 
-  // Forgets each secret that the form sent, as when you cancel.
-  const drop = (): void => {
+  const forgetSent = (): void => {
     presses.clear();
     save.reset();
   };
 
   return {
     press,
+    secret,
+    setSecret,
     mutate: (input: InputOf<Name>) => {
-      save.mutate(input, { onSuccess: drop });
+      save.mutate({ input, typed: secret }, { onSuccess: forgetSent });
     },
-    drop,
+
+    // Forgets the secret that the form holds and each one it sent, as when you cancel.
+    drop: () => {
+      setSecret('');
+      forgetSent();
+    },
 
     // Clear the last save without losing the ID of a press that got no answer.
     reset: save.reset,

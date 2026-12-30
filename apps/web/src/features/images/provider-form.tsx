@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { useSecretSave } from '../../system/act/use-secret-save.ts';
@@ -19,15 +19,9 @@ export function ProviderForm(props: ProviderFormProps): ReactNode {
   const provider = props.provider;
   const id = useId();
   const queryClient = useQueryClient();
-  const [key, setKey] = useState('');
 
   const connect = useSecretSave('images.connect', provider, {
     mutationKey: SETTINGS_CHANGE_KEY,
-    onSaved: (saved) => {
-      if (key.trim() === saved.key) {
-        setKey('');
-      }
-    },
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('images.read-settings') }),
   });
@@ -43,7 +37,7 @@ export function ProviderForm(props: ProviderFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate({ provider: provider.id, key: key.trim() });
+        connect.mutate({ provider: provider.id, key: connect.secret.trim() });
       }}
     >
       <p>
@@ -55,14 +49,14 @@ export function ProviderForm(props: ProviderFormProps): ReactNode {
           autoComplete="off"
           id={id}
           onChange={(event) => {
-            setKey(event.target.value);
+            connect.setSecret(event.target.value);
           }}
           type="password"
-          value={key}
+          value={connect.secret}
         />
         <button
           className={pageStyles.button}
-          disabled={isPending || key.trim() === ''}
+          disabled={isPending || connect.secret.trim() === ''}
           type="submit"
         >
           Save

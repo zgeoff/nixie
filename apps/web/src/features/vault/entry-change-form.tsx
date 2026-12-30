@@ -2,8 +2,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import type { OpenPress } from '../../system/act/open-presses.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
-import { useSecretPress } from '../../system/act/use-secret-press.ts';
+import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { PasskeyWait } from './passkey-wait.tsx';
@@ -20,7 +21,10 @@ export interface EntryChangeFormProps {
 export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
   const queryClient = useQueryClient();
   const entry = props.entry;
-  const press = useSecretPress('vault.edit', () => crypto.randomUUID(), entry);
+
+  // An open press holds the password, so a change of the form drops it.
+  const [presses] = useState(() => new Map<string, OpenPress>());
+  const press = usePress('vault.edit', entry, presses);
   const passwordInput = useRef<HTMLInputElement>(null);
 
   // null while you chose none, so a move made elsewhere shows
@@ -56,7 +60,9 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
 
   return (
     <form
-      onChange={press.reset}
+      onChange={() => {
+        presses.clear();
+      }}
       aria-label={`Change ${entry.label ?? entry.entryID}`}
       className={pageStyles.form}
       onSubmit={(event) => {
