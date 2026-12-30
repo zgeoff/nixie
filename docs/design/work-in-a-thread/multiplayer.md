@@ -1,0 +1,178 @@
+# Several agents in one thread
+
+Invite a second agent to help with a question. Both agents can start at once. You can see who
+answered, inspect what each received and remove either one without losing the thread. The
+[decision to let agents join](../../decisions/0082-agents-join-a-thread.md) settles participation.
+For the initial build, [an agent's post interrupts as yours does](#when-two-agents-speak-at-once).
+Your rules apply as they do in a thread with one agent. The other delivery defaults below are
+proposals for review.
+
+## Shape
+
+```mermaid
+flowchart LR
+  you[Your message] --> post[One shared post]
+  post --> a[Rowan's inbox]
+  post --> b[Slate's inbox]
+  a --> turnA[Rowan's turn]
+  b --> turnB[Slate's turn]
+  turnA -->|reply| history[Thread history]
+  history -->|wake Slate within limit| b
+  turnB -->|reply| history
+  history -->|wake Rowan within limit| a
+  turnB -->|silent| done[No delivery]
+```
+
+## Contracts for review
+
+```ts
+// Client calls. An agent can add or remove an agent too, with its own tools.
+const slate = await threads.addAgent({ threadID: 'picnic', agentID: 'slate' });
+// → { threadID: 'picnic', agentID: 'slate', membershipID: 'guest', membershipVersion: 2 }
+// Optionally pass share: [quoteID] to deliver an earlier message.
+
+await threads.send({
+  threadID: 'picnic',
+  membershipVersion: slate.membershipVersion,
+  message: 'Where should we eat if it rains?',
+});
+// → { threadID: 'picnic', messageID: 'm1' }
+
+// If Slate is still drafting, removal stops that draft.
+await threads.removeAgent({ threadID: 'picnic', membershipID: slate.membershipID });
+// → { threadID: 'picnic', membershipID: 'guest', joined: false }
+```
+
+- Use the same
+  [thread, participant and message records](../work-in-a-thread.md#contracts-for-review) for one
+  agent or several. Add no group mode, chair or speaking order. Show each participant's name and
+  model. Allow only one active membership per agent. Never infer identity from a display name.
+- Show what a new participant will receive before adding them. Start with future shared posts and
+  any earlier messages you explicitly share by reference. Joining alone starts no turn. The agent
+  may already know facts through shared memory, or [look them up](ownership.md) with a read tool.
+  For an independent opinion, start a fresh thread.
+- For an agent's reply in this thread, record the audience shown when its turn starts. On
+  publication intersect that audience with current memberships. Someone joining mid-draft receives
+  neither that draft nor its reply unless you share it later. For a human post use the membership
+  version shown in the composer. If it changed, keep the draft and return a stale-audience refusal
+  without publishing. Refresh the list and let the person send again. A retry of an accepted action
+  still gets its original receipt. If membership changes while a tool runs, finish the tool in its
+  original context. Take messages for the changed audience in a fresh turn.
+- Record the author and recipients with the message, in commit order. Each participant advances its
+  own reading position with its durable turn input. The [delivery rules](../work-in-a-thread.md)
+  cover retries, reminders and messages from another thread.
+- Treat an agent's name or a reply to a shared post as showing whom you are addressing. Everyone in
+  the audience still receives the post and decides whether to respond.
+- Give each agent its own transcript, summary, model choice and requests in the thread. Render
+  another agent's words as an attributed message. Never give its tool results or private
+  instructions to peers just because they can see its reply. Show the audience to the agent. Keep
+  separate memory access settings against the same shared memory.
+- Remove by membership ID. Reject stale removals and attempts to remove the last participant. Show
+  the agent's pending actions and its reminders for this thread in the existing action preview.
+- On removal stop the agent's turn and exclude that membership from later deliveries. Check
+  membership again before publishing or acting. Withdraw its open approvals. Cancel sends that
+  haven't begun. Keep unavoidable late results on the original action. Retain published words with
+  their author. When an agent rejoins, create a fresh membership and context, and never release a
+  held reminder. The agent's other threads continue.
+
+## When two agents speak at once
+
+Let a peer's post interrupt as yours does, up to the wake limit. When a post interrupts, stop each
+recipient's unfinished draft without publishing it. Start that agent's next turn with its unread
+posts in order. If a tool is running, let the turn continue and present the result with the new
+posts on the next model request. Never replay a tool solely because another participant spoke. If an
+agent has just finished with unread posts, wake it once for the batch.
+
+The wake limit is the existing setting for how many times in a row agents can wake each other. It
+applies to posts from agents, including messages from another thread and the first message of a
+thread that an agent opens with `threads_create`. Your post always interrupts and wakes.
+
+- Interrupt a draft for a peer's post only when the post would wake that agent. At the wake limit,
+  let the draft finish. An approval answer or a due reminder never interrupts a draft.
+- When a peer interrupts, end only the draft. Never answer an approval or stop a tool. Show that
+  peer as the one who interrupted.
+- Do not wait for everyone before publishing. Two agents can still commit replies before either
+  reads the other's. Keep both and deliver each to the other agent. Show each live draft under its
+  own author. Only committed messages reach peers.
+- Silence is a successful turn with no post. It wakes nobody.
+- Count one wake per agent's post, however many agents receive it. Count a message from another
+  thread the same way, even from the same agent or in a thread with one agent.
+- When several agents' posts arrive together, continue from the highest count. The runner uses the
+  lowest today. Change that only for agents' posts.
+- Start the count again at a new human post, a due reminder, news from a trigger or the opening
+  message of a [scheduled thread](../work-in-a-thread.md#when-a-scheduled-thread-comes-due), even
+  when an agent's post arrives with it. Keep the count through an approval answer, a tool result, a
+  retry, an internal timer and a restart.
+- At the limit, keep the message readable without waking a peer. Show the limit notice to you, and
+  tell the sending agent [in its receipt](../work-in-a-thread.md#write-to-another-thread) that
+  nobody was woken. A pending tool can still finish.
+- Count wakes only. A turn can make any number of model requests.
+
+## One request to book, two agents ready
+
+Two agents can submit distinct actions before either sees a reply. Retrying each action under its
+own key still permits two bookings. An announcement that one agent will act helps the conversation
+but reserves nothing.
+
+Accept that risk, and add no check for it. Each booking follows the acting agent's rules, as it
+would in a thread with one agent. When a rule asks you first, each agent's booking has its own card,
+and approving Rowan's leaves Slate's waiting. A retry keeps its action's key, and
+[send recovery](../../decisions/0019-never-retry-a-possibly-sent-action-blindly.md) still applies
+when an outcome is uncertain.
+
+## What the experiment changed
+
+Four models tried all six pairs in a toy host. Each saw the shared conversation and only its own
+tool results. In the initial trials a peer post interrupted a pending request. A simulated tool
+already in progress finished. No moderator chose who replied.
+
+| Observation                                                                                                                                      | Design consequence                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| In each pair, only the named agent answered a direct question. Both agents contributed to each open discussion.                                  | Try natural addressing and a silent ending before adding a turn allocator.              |
+| All six pairs combined two private notices through public replies.                                                                               | Give agents independent tools and contexts. Sharing a message is enough to collaborate. |
+| In a four-agent discussion two participants were interrupted five times each without posting.                                                    | You chose interruption for the initial build. Watch for agents that never get to reply. |
+| In two longer four-agent trials, ten replies took 34 request starts with interruptions and 20 with drafts allowed to finish. Both hit the limit. | Measure the extra requests. Keep the wake limit even with silence guidance.             |
+| Two reservations committed before the first confirmation in a pilot. All six pairs booked once when a tool could also publish progress.          | Expect a duplicate now and then, even when agents coordinate well.                      |
+
+With extra guidance to stay silent when there was nothing to add, two of four further group
+discussions ended naturally. The other two reached the host limit.
+
+These were small, scripted scenarios with live models and simulated actions. Five formatting
+failures needed fresh attempts. The first booking protocol ended a turn on speech, so two pairs
+promised a booking and never acted. Treat that as a harness limitation. Request counts include
+cancelled starts. Timing includes client overhead. These trials establish neither production latency
+nor reliable prevention of duplicates.
+
+## Checks for the integrated build
+
+1. Post once, run two agents concurrently and restart after one reads. Expect one publication, no
+   self-wake and just the outstanding delivery. Verify each saved request separately. A silent turn
+   produces no extra input for its peer.
+2. Interrupt two drafts with a human message, then with a third agent's post. Expect neither draft
+   in the history and one new turn per agent. Repeat both while a tool is running and while two
+   agents reply at once. Check action counts, input order, independent reading positions and the
+   wake limit through restart. Post from a peer at the wake limit and expect the other agent's draft
+   to finish.
+3. Join, remove and rejoin around queued posts, a message from another thread, an approval and a
+   late result. Expect the message to reach only the participants at the time it was sent. Replay
+   old events and expect no delivery to a new participant. Set a reminder in the thread for an agent
+   that joined late. Expect one delivery to that agent alone, and none of the earlier posts in its
+   context unless you shared them.
+4. Race two bookings from one post under a rule that asks, including a nested script and a restart
+   after dispatch. Approve one card only, and expect only that booking, once, even after replay.
+   Repeat under a rule that allows bookings. Expect both, once each and with no card. Verify that
+   two independent lookups can still run in parallel.
+
+## Accepted risks
+
+- **Two agents can book the same thing twice.** You see both bookings in the thread. Cancel one if
+  you can. Some bookings can't be undone.
+- **Peers can interrupt an agent several times before it replies.** Each new turn costs another
+  model request. The wake limit bounds the whole chain, interruptions included. It doesn't count
+  model requests. You can [find the interrupted turns](prompts.md#inspect-the-input) and write again
+  to start a new chain.
+
+## Builder decides
+
+Choose internal indexes, worker scheduling and how to group visibly pending drafts. Keep the
+[participation defaults](https://linear.app/zgeoff/issue/GEO-3088) for review.

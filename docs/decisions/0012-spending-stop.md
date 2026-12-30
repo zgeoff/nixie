@@ -1,7 +1,7 @@
 # 0012: nixie shows what things cost, and stops nothing because of a price
 
 - Date: 2026-10-09
-- Updated: 2026-12-26
+- Updated: 2026-12-29
 - Decided by: the user
 - Status: decided
 
@@ -15,7 +15,8 @@ your bank limit the money.
 
 Two limits stop a loop, and neither counts money. A task's turn makes at most 100 model requests.
 Threads wake each other at most 20 times in a row, and you change that number on the tasks page
-while nixie runs.
+while nixie runs. When nixie works [without tasks](0081-conversation-and-work.md), a turn has no
+request limit, and the wake limit stays.
 
 A [rule](0004-rule-engine.md) that you write can still name a price, such as "allow this when it
 costs at most $5". It decides one action by that action's own price. The
