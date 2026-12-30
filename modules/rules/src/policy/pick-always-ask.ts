@@ -12,15 +12,13 @@ export interface AskedAction {
 // Why an action of anyone but you asks whatever an allow rule says, or null when the rules decide. They
 // also decide when one of the allow rules that matched it lifts the question.
 export function pickAlwaysAsk(
-  consent: Pick<ConsentOptions, 'alwaysAsk' | 'widenByRule' | 'widensAccess'>,
+  consent: Pick<ConsentOptions, 'alwaysAsk' | 'widenByRule'>,
   action: AskedAction,
   ruled: Pick<RulesRuling, 'kind' | 'credits'>,
 ): string | null {
-  const isByRule =
-    consent.widensAccess === 'by-rule' ||
-    consent.widenByRule.some(
-      (entry) => entry.actorID === action.actorID && entry.operations.includes(action.operation),
-    );
+  const isByRule = consent.widenByRule.some(
+    (entry) => entry.actorID === action.actorID && entry.operations.includes(action.operation),
+  );
 
   const isWidening = action.widensAccess && !isByRule;
 

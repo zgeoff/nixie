@@ -21,18 +21,6 @@ test.each([
     expected: 'wrong-issuer',
   },
   {
-    title: 'a code from no issuer, of a provider that names none',
-    provider: { issuer: 'https://accounts.test', namesNoIssuer: true },
-    asked: { issuer: null },
-    expected: null,
-  },
-  {
-    title: 'a code from an issuer, of a provider that says it names none',
-    provider: { namesNoIssuer: true },
-    asked: { issuer: 'https://elsewhere.test' },
-    expected: 'wrong-issuer',
-  },
-  {
     title: 'an error from another issuer',
     provider: { issuer: 'https://accounts.test' },
     asked: { issuer: 'https://elsewhere.test', code: null, error: 'access_denied' },

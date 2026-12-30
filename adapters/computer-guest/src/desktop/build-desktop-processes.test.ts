@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
+import { OWN_ACCOUNT } from '../test-utils/own-account.ts';
 import { buildDesktopProcesses } from './build-desktop-processes.ts';
 import { TERMINAL_LOG_PATH, VNC_SOCKET_PATH, WINDOW_MANAGER_READY_PATH } from './constants.ts';
 

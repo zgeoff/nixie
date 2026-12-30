@@ -278,38 +278,16 @@ test('it refuses a state that another device session started, and lets the right
 });
 
 test.each([
-  {
-    title: 'a return that names no issuer',
-    provider: {},
-    issuer: null,
-    expected: { kind: 'refused', reason: 'wrong-issuer' },
-  },
-  {
-    title: 'a return that names no issuer, from a provider that says so',
-    provider: { issuer: null, namesNoIssuer: true },
-    issuer: null,
-    expected: { kind: 'finished', to: '/plots' },
-  },
-  {
-    title: 'a return that names another issuer',
-    provider: {},
-    issuer: 'https://elsewhere.test',
-    expected: { kind: 'refused', reason: 'wrong-issuer' },
-  },
-  {
-    title: 'a return that names an issuer, from a provider that says it names none',
-    provider: { issuer: null, namesNoIssuer: true },
-    issuer: 'https://elsewhere.test',
-    expected: { kind: 'refused', reason: 'wrong-issuer' },
-  },
-])('it answers $title', async (row) => {
+  { title: 'names no issuer', issuer: null },
+  { title: 'names another issuer', issuer: 'https://elsewhere.test' },
+])('it refuses a return that $title, and sends its code nowhere', async (row) => {
   const ctx = await setupTest();
-  const begun = await ctx.connect(row.provider);
+  const begun = await ctx.connect();
   const answer = await ctx.finish({ state: begun.state, issuer: row.issuer });
 
   expect({ answer, codesSent: ctx.requests.length }).toStrictEqual({
-    answer: row.expected,
-    codesSent: row.expected.kind === 'finished' ? 1 : 0,
+    answer: { kind: 'refused', reason: 'wrong-issuer' },
+    codesSent: 0,
   });
 });
 
@@ -1355,7 +1333,6 @@ test.each([
     title: 'a page of another site after a step back',
     input: { returnTo: '/plots/..//elsewhere.test/' },
   },
-  { title: 'no issuer and no word on it', input: { issuer: null } },
   { title: 'a parameter that nixie sets', input: { params: { response_mode: 'form_post' } } },
   {
     title: "a parameter that nixie sets, in the page's own address",

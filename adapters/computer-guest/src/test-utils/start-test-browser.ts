@@ -11,7 +11,7 @@ import { makeBrowserAnswerer } from '../browser/make-browser-answerer.ts';
 import type { BrowserState } from '../browser/types.ts';
 import type { CheckedRequest } from '../daemon/types.ts';
 import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
-import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
+import { OWN_ACCOUNT } from './own-account.ts';
 import type { ScannedRequest, TestProxy } from './start-test-proxy.ts';
 import { startTestProxy } from './start-test-proxy.ts';
 import type { TestPages, TestSite } from './start-test-site.ts';

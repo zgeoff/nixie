@@ -27,7 +27,7 @@ async function setupTest() {
     socket: await new Promise((resolve) => {
       const socket = new WebSocket(origin.replace('http:', 'ws:') + '/rpc/connect/garden.watch?input=%7B%22bed%22%3A%22north%22%7D');
       socket.onmessage = (event) => resolve(JSON.parse(event.data).kind);
-      socket.onclose = (event) => resolve(String(event.code));
+      socket.onerror = () => resolve('refused');
     }),
     around: await read(() => window.parent.document.title),
   };
@@ -36,9 +36,7 @@ async function setupTest() {
   const garden = await startGardenSmall((origin) => ({
     body: `<script>onmessage = (event) => { location = event.data; }; parent.postMessage('ran', '*'); (${tryScript})('${origin}').then((tried) => { parent.postMessage(tried, '*'); });</script>`,
     mediaType: 'text/html',
-
-    // The policy lets it reach nixie, so what stops it is not the policy.
-    policy: { connects: [origin, origin.replace('http:', 'ws:')] },
+    policy: {},
   }));
 
   onTestFinished(() => garden.dispose());
@@ -181,7 +179,7 @@ test('it opens a connection for its own page, and none for a page of another sit
 
   expect({ own, other, opened: ctx.garden.watching.opened }).toStrictEqual({
     own: { call: '200', blindCall: '403', socket: 'done', around: 'garden' },
-    other: { call: 'refused', blindCall: '0', socket: '1006', around: 'weeds' },
+    other: { call: 'refused', blindCall: '0', socket: 'refused', around: 'weeds' },
     opened: 1,
   });
 });
@@ -197,7 +195,7 @@ test('it lets a script in a frame neither call the API nor read the page around 
 
     expect(said).toStrictEqual([
       'ran',
-      { call: 'refused', blindCall: '0', socket: '1006', around: 'refused' },
+      { call: 'refused', blindCall: 'refused', socket: 'refused', around: 'refused' },
     ]);
   });
 

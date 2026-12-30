@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
+import { OWN_ACCOUNT } from '../test-utils/own-account.ts';
 import { writeBrowserPreferences } from './write-browser-preferences.ts';
 
 async function setupTest() {

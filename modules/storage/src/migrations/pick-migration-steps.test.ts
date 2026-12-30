@@ -20,7 +20,6 @@ test('it plans every migration of a new owner from position 0', () => {
   expect(plan).toStrictEqual({
     kind: 'plan',
     steps: [{ owner: 'alpha', position: 0, checksum: 'sum-1', migration }],
-    dormant: [],
   });
 });
 
@@ -45,7 +44,6 @@ test('it plans only the migrations after the recorded ones', () => {
   expect(plan).toStrictEqual({
     kind: 'plan',
     steps: [{ owner: 'alpha', position: 1, checksum: 'sum-2', migration: second }],
-    dormant: [],
   });
 });
 
@@ -75,7 +73,7 @@ test('it reads ledger rows in position order whatever order they arrive in', () 
     [],
   );
 
-  expect(plan).toStrictEqual({ kind: 'plan', steps: [], dormant: [] });
+  expect(plan).toStrictEqual({ kind: 'plan', steps: [] });
 });
 
 test('it plans nothing when the recorded owners are declared in another order', () => {
@@ -109,21 +107,7 @@ test('it plans nothing when the recorded owners are declared in another order', 
     ['alpha_items', 'beta_rows'],
   );
 
-  expect(plan).toStrictEqual({ kind: 'plan', steps: [], dormant: [] });
-});
-
-test('it reports ledger owners that no owner declares as dormant, sorted', () => {
-  const plan = pickMigrationSteps(
-    [
-      { owner: 'zeta', position: 0, name: 'a', checksum: 'x' },
-      { owner: 'beta', position: 0, name: 'a', checksum: 'x' },
-      { owner: 'beta', position: 1, name: 'b', checksum: 'y' },
-    ],
-    [{ owner: 'alpha', revisions: [] }],
-    [],
-  );
-
-  expect(plan).toStrictEqual({ kind: 'plan', steps: [], dormant: ['beta', 'zeta'] });
+  expect(plan).toStrictEqual({ kind: 'plan', steps: [] });
 });
 
 test.each([
@@ -405,5 +389,5 @@ test('it leaves an applied migration unchecked when its SQL would now be refused
     [],
   );
 
-  expect(plan).toStrictEqual({ kind: 'plan', steps: [], dormant: [] });
+  expect(plan).toStrictEqual({ kind: 'plan', steps: [] });
 });

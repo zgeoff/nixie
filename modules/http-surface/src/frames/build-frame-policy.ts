@@ -5,7 +5,6 @@ const DIRECTIVES = [
   { name: 'styles', directive: 'style-src', isInline: true, isDataAllowed: false },
   { name: 'images', directive: 'img-src', isInline: false, isDataAllowed: true },
   { name: 'fonts', directive: 'font-src', isInline: false, isDataAllowed: true },
-  { name: 'connects', directive: 'connect-src', isInline: false, isDataAllowed: false },
 ] as const;
 
 type BuiltPolicy =

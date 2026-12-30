@@ -33,7 +33,6 @@ async function setupTest() {
       news: { threadID: 'home' },
       consent: {
         you: 'owner',
-        widensAccess: 'ask',
         widenByRule: [],
         alwaysAsk: [],
         neverAsk: [],

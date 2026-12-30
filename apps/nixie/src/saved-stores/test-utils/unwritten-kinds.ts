@@ -52,11 +52,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'reminders.destination-imported': THREAD_UPGRADE,
   'reminders.held':
     'only a reminder whose thread is unavailable when it comes due writes it, and no operation removes a thread',
-  'rules.grant-offer-closed': OLDER_STORES,
-  'rules.grant-offered': OLDER_STORES,
   'rules.rule-archived': THREAD_UPGRADE,
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
-  'rules.task-rule-written': OLDER_STORES,
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation or worker flags a widget',
   'secrets.sign-in-ended': ENDED_SIGN_IN,
