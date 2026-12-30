@@ -6,7 +6,6 @@ import { buildThreadLink } from './build-thread-link.ts';
 
 type Ordinary = ReturnType<typeof createConversation>['ordinary'];
 
-// A tap on a notice opens the thread whose agent sent it, or the conversation when none did.
 export function makeNoticeLinkRead(
   ordinary: Ordinary,
 ): (wired: WiredRead, cause: readonly SubjectRef[]) => Promise<string> {
