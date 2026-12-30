@@ -14,7 +14,13 @@ const quoted = css({ whiteSpace: 'pre-wrap' });
 
 // What an item came from: the words of a message, a photo to look at, or the name of a record.
 export function MemorySources(props: MemorySourcesProps): ReactNode {
-  const names = useSubjectNames(props.sources.map((shown) => shown.source));
+  // one that this session may not open has a type and nothing else
+  const sources = props.sources.flatMap((shown) =>
+    shown.source === null ? [] : [{ ...shown, source: shown.source }],
+  );
+
+  const hidden = props.sources.length - sources.length;
+  const names = useSubjectNames(sources.map((shown) => shown.source));
   const modules = useWebModules();
   const FileView = modules.find((module) => module.FileView !== undefined)?.FileView;
 
@@ -26,7 +32,8 @@ export function MemorySources(props: MemorySourcesProps): ReactNode {
     <div>
       <p className={pageStyles.muted}>From</p>
       <ul aria-label="Sources" className={pageStyles.list}>
-        {props.sources.map((shown, index) => (
+        {hidden === 0 ? null : <li className={pageStyles.muted}>a source that can't be opened</li>}
+        {sources.map((shown, index) => (
           <li key={`${shown.source.type}/${shown.source.id}`}>
             {shown.isForgotten ? (
               <span className={pageStyles.muted}>a source that you forgot</span>

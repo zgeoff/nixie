@@ -6,6 +6,9 @@ export interface NotebookSearch {
   // the tags a note must hold, joined by commas
   readonly tags?: string;
   readonly retired?: true;
+
+  // one agent's notes, by its ID, or system
+  readonly whose?: string;
 }
 
 export interface NoteSearch {

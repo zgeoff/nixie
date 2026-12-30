@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
+import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import type { NixieClient } from '../../system/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { UNUSED_DAYS } from './constants.ts';
@@ -27,14 +28,14 @@ const OPERATIONS = {
 } as const;
 
 // A list, a page at a time. Its key starts with the operation, so a live event reads it again.
-export function useMemoryPages(source: MemoryListSource) {
+export function useMemoryPages(source: MemoryListSource, whose: string | undefined) {
   const nixie = useNixieClient();
   const enabled = useMemoryReadGate();
 
   const pages = useInfiniteQuery({
     enabled,
-    queryKey: [...buildOperationKey(OPERATIONS[source.kind]), 'pages', source],
-    queryFn: (context) => readRowPage(nixie, source, context.pageParam),
+    queryKey: [...buildOperationKey(OPERATIONS[source.kind]), 'pages', source, whose ?? null],
+    queryFn: (context) => readRowPage(nixie, { source, whose }, context.pageParam),
     initialPageParam: firstPage,
     getNextPageParam: (last) => last.after ?? undefined,
   });
@@ -60,16 +61,18 @@ interface RowPage {
   readonly sinceMs?: number | null;
 }
 
-function readRowPage(
-  nixie: NixieClient,
-  source: MemoryListSource,
-  cursor: string | null,
-): Promise<RowPage> {
-  const after = cursor === null ? {} : { after: cursor };
+interface RowRead {
+  readonly source: MemoryListSource;
+  readonly whose: string | undefined;
+}
 
-  return match(source)
+function readRowPage(nixie: NixieClient, read: RowRead, cursor: string | null): Promise<RowPage> {
+  const after = cursor === null ? {} : { after: cursor };
+  const whose = toWhoseInput(read.whose);
+
+  return match(read.source)
     .with({ kind: 'state' }, async (from) => {
-      const page = await runRead(nixie, 'memory.list', { state: from.state, ...after });
+      const page = await runRead(nixie, 'memory.list', { state: from.state, ...whose, ...after });
 
       return {
         rows: page.items.map((listed) => toMemoryRow(listed)),
@@ -77,7 +80,11 @@ function readRowPage(
       };
     })
     .with({ kind: 'unused' }, async () => {
-      const page = await runRead(nixie, 'memory.list-unused', { days: UNUSED_DAYS, ...after });
+      const page = await runRead(nixie, 'memory.list-unused', {
+        days: UNUSED_DAYS,
+        ...whose,
+        ...after,
+      });
 
       return {
         rows: page.items.map((item) => ({
@@ -87,6 +94,7 @@ function readRowPage(
           meta: `${item.shortID} · ${item.topic} · ${item.usage}`,
           subject: item.subject,
           held: { version: item.version, state: 'active' as const },
+          owned: { agentID: item.agentID, isSystem: item.isSystem },
         })),
         after: page.after,
         sinceMs: page.sinceMs,
@@ -96,6 +104,7 @@ function readRowPage(
       const page = await runRead(nixie, 'memory.recall', {
         subjects: ['self'],
         limit: 50,
+        ...whose,
         ...after,
       });
 
@@ -105,6 +114,7 @@ function readRowPage(
       const page = await runRead(nixie, 'memory.recall', {
         topic: from.topic,
         ...(from.subject === null ? {} : { subjects: [from.subject] }),
+        ...whose,
         ...after,
       });
 
@@ -127,6 +137,7 @@ function toRecalledPage(page: OutputOf<'memory.recall'>): RowPage {
         meta: `${line.shortID} · ${line.topic}`,
         subject: line.subject,
         held: { version: line.version, state: 'active' as const },
+        owned: { agentID: line.agentID, isSystem: line.isSystem },
       })),
       after: opened.after,
     }))

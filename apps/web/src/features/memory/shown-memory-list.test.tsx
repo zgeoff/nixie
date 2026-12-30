@@ -16,6 +16,8 @@ function setupTest(text = 'Waters the ferns\nEvery Monday') {
         {
           itemID: 'item-1',
           shortID: 'mem_1',
+          agentID: 'agent-1',
+          isSystem: false,
           version: 2,
           text,
           score: 1.5,
@@ -136,6 +138,8 @@ test('it shows every memory of a turn that was shown more than one read takes', 
         version: 1,
         text: `Fern of ${String(pickField(version, 'itemID'))}`,
         score: null,
+        agentID: 'agent-1',
+        isSystem: false,
       })),
     };
   });

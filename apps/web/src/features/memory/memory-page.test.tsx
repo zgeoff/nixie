@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
+import { agentsModule } from '../../modules/index.ts';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
@@ -159,6 +160,8 @@ test('it moves the items you tick in one action', async () => {
       lines: ['item-1', 'item-2', 'item-3'].map((itemID, index) => ({
         itemID,
         shortID: `m-${String(index + 1)}`,
+        agentID: 'agent-1',
+        isSystem: false,
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
@@ -377,6 +380,8 @@ test('it holds the ticks still while it forgets the items you ticked', async () 
       lines: ['item-1', 'item-2'].map((itemID, index) => ({
         itemID,
         shortID: `m-${String(index + 1)}`,
+        agentID: 'agent-1',
+        isSystem: false,
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
@@ -419,7 +424,13 @@ test('it reads each list again once, only after a forget of everything ends', as
       { kind: 'item', item: buildMockMemoryItem() },
       {
         kind: 'item',
-        item: buildMockMemoryItem({ itemID: 'item-2', shortID: 'm-8', gist: 'orchids' }),
+        item: buildMockMemoryItem({
+          itemID: 'item-2',
+          shortID: 'm-8',
+          agentID: 'agent-1',
+          isSystem: false,
+          gist: 'orchids',
+        }),
       },
     ],
     total: 2,
@@ -515,7 +526,13 @@ test('it takes an item off its lists once it is forgotten elsewhere', async () =
 
   const kept = {
     kind: 'item' as const,
-    item: buildMockMemoryItem({ itemID: 'item-2', shortID: 'm-8', gist: 'orchids' }),
+    item: buildMockMemoryItem({
+      itemID: 'item-2',
+      shortID: 'm-8',
+      agentID: 'agent-1',
+      isSystem: false,
+      gist: 'orchids',
+    }),
   };
 
   ctx.stub.updateValue('memory.list', {
@@ -560,6 +577,8 @@ test('it forgets the items you ticked one by one, and names those a stop left', 
       lines: ['item-1', 'item-2', 'item-3'].map((itemID, index) => ({
         itemID,
         shortID: `m-${String(index + 1)}`,
+        agentID: 'agent-1',
+        isSystem: false,
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
@@ -628,6 +647,8 @@ test('it goes on to the next item you ticked when one changed since', async () =
         lines: ['item-1', 'item-2'].map((itemID, index) => ({
           itemID,
           shortID: `m-${String(index + 1)}`,
+          agentID: 'agent-1',
+          isSystem: false,
           gist: `bean row ${String(index + 1)}`,
           topic: 'Garden',
           subject: 'owner',
@@ -693,6 +714,8 @@ test('it still names the item a forget left once that item is off the list', asy
           {
             itemID: 'item-1',
             shortID: 'm-1',
+            agentID: 'agent-1',
+            isSystem: false,
             gist: 'the bean row',
             topic: 'Garden',
             subject: 'owner',
@@ -792,6 +815,8 @@ test('it warns of older backups after you forget the items you ticked, and not b
         {
           itemID: 'item-1',
           shortID: 'm-1',
+          agentID: 'agent-1',
+          isSystem: false,
           gist: 'bean row',
           topic: 'Garden',
           subject: 'owner',
@@ -865,6 +890,8 @@ test('it asks whose the items are before it moves items of more than one kind', 
       lines: (['shared', 'self'] as const).map((subject) => ({
         itemID: `item-${subject}`,
         shortID: `m-${subject}`,
+        agentID: 'agent-1',
+        isSystem: false,
         gist: 'bean row',
         topic: 'Garden',
         subject,
@@ -915,6 +942,8 @@ test('it forgets the versions that the list showed when you opened the confirmat
   const line = {
     itemID: 'item-1',
     shortID: 'm-1',
+    agentID: 'agent-1',
+    isSystem: false,
     gist: 'bean row',
     topic: 'Garden',
     subject: 'owner' as const,
@@ -979,6 +1008,8 @@ test('it lists an item whose words are damaged to tick, and opens nothing for it
           changedAtMs: 1,
           itemID: 'item-1',
           shortID: 'm-1',
+          agentID: 'agent-1',
+          isSystem: false,
           version: 1,
           state: 'retired',
         },
@@ -1155,6 +1186,8 @@ test("it finds items by your words, and marks nixie's own notes among them", asy
         buildMockMemoryItem({
           itemID: 'item-2',
           shortID: 'm-8',
+          agentID: 'agent-1',
+          isSystem: false,
           subject: 'self',
           gist: 'answers about ferns too long',
         }),
@@ -1236,6 +1269,8 @@ test('it shows a forgotten item as a gap with its date, with nothing to open or 
           kind: 'forgotten',
           itemID: 'item-1',
           shortID: 'm-1',
+          agentID: 'agent-1',
+          isSystem: false,
           createdAtMs: new Date(2027, 2, 4, 12).getTime(),
           changedAtMs: new Date(2027, 2, 6, 12).getTime(),
         },
@@ -1324,6 +1359,8 @@ test('it closes an open confirmation when you untick an item, so the item stays'
       lines: ['item-1', 'item-2'].map((itemID, index) => ({
         itemID,
         shortID: `m-${String(index + 1)}`,
+        agentID: 'agent-1',
+        isSystem: false,
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
@@ -1371,6 +1408,97 @@ test('it closes an open confirmation when you untick an item, so the item stays'
     }).toStrictEqual({
       open: 0,
       forgets: [{ items: [{ itemID: 'item-1', version: 1, state: 'active' }] }],
+    });
+  });
+});
+
+test('it says on each row whose an item is, and that it is system', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      { agentID: 'first', name: 'Wren', state: 'active', isOriginal: true },
+      { agentID: 'second', name: 'Tern', state: 'retired', isOriginal: false },
+    ],
+    defaultAgentID: null,
+  });
+
+  ctx.stub.updateValue('memory.list', {
+    items: [{ kind: 'item', item: buildMockMemoryItem({ agentID: 'second', isSystem: true }) }],
+    after: null,
+    total: 1,
+  });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: ctx.nixie,
+    modules: [agentsModule],
+  });
+
+  const list = await rendered.findByRole('list', { name: 'New this week' });
+  const row = await within(list).findByRole('listitem', { name: 'm-7' });
+
+  await waitFor(() => {
+    expect(row.textContent).toContain('System · Tern (Retired)');
+  });
+});
+
+test('it asks the lists for the items of the agent you pick', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const onSearch = mock<(search: MemorySearch) => void>();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      { agentID: 'first', name: 'Wren', state: 'active', isOriginal: true },
+      { agentID: 'second', name: 'Tern', state: 'active', isOriginal: false },
+    ],
+    defaultAgentID: null,
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={onSearch} search={{ whose: 'system' }} />,
+    { nixie: ctx.nixie, modules: [agentsModule] },
+  );
+
+  await rendered.findByRole('option', { name: 'Tern' });
+  await user.selectOptions(rendered.getByRole('combobox', { name: 'Whose' }), 'Tern');
+
+  expect({
+    searches: onSearch.mock.calls,
+    listed: ctx.stub.calls.filter((call) => call.operation === 'memory.list'),
+  }).toStrictEqual({
+    searches: [[{ whose: 'second' }]],
+    listed: [{ operation: 'memory.list', input: { state: 'new', whose: 'system' } }],
+  });
+});
+
+test('it makes an opened system item agent level again', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  ctx.stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem({ isSystem: true })],
+    missing: [],
+    after: null,
+  });
+
+  ctx.stub.updateValue('memory.mark-system', { itemIDs: ['item-1'] });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ item: 'item-1' }} />,
+    { nixie: ctx.nixie },
+  );
+
+  const box = await rendered.findByRole('checkbox', { name: 'System' });
+
+  await user.click(box);
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toContainEqual({
+      operation: 'memory.mark-system',
+      input: { items: [{ itemID: 'item-1', version: 2 }], isSystem: false },
+      clientActionID: expect.any(String),
     });
   });
 });

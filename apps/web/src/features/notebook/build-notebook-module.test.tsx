@@ -47,6 +47,8 @@ test('it opens an older version of a note from its history', async () => {
 
   ctx.updateValue('notebook.versions', {
     kind: 'versions',
+    agentID: 'agent-1',
+    isSystem: false,
     noteID: 'note-1',
     isPrivate: false,
     versions: [2, 1].map((version) => ({

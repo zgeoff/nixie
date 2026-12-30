@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
+import { WhoseFilter } from '../../system/owners/whose-filter.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { UNUSED_DAYS } from './constants.ts';
@@ -53,13 +55,22 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
         <MemorySearchForm
           key={search.query ?? ''}
           onSearch={(query) => {
-            const next = query === '' ? {} : { query };
-
-            props.onSearch(next);
+            props.onSearch({
+              ...(query === '' ? {} : { query }),
+              ...(search.whose === undefined ? {} : { whose: search.whose }),
+            });
           }}
           query={search.query ?? ''}
         />
-        <MemoryViews />
+        <WhoseFilter
+          onChange={(whose) => {
+            const { item: _item, whose: _whose, ...remaining } = search;
+
+            props.onSearch({ ...remaining, ...(whose === undefined ? {} : { whose }) });
+          }}
+          whose={search.whose}
+        />
+        <MemoryViews whose={search.whose} />
         <MemoryShown search={search} />
         <MemoryExport />
         <ForgetEverything />
@@ -113,14 +124,25 @@ const views = [
   { view: 'forgotten', label: 'Forgotten' },
 ] as const satisfies readonly { readonly view: MemoryView; readonly label: string }[];
 
-function MemoryViews(): ReactNode {
+interface MemoryViewsProps {
+  readonly whose: string | undefined;
+}
+
+function MemoryViews(props: MemoryViewsProps): ReactNode {
+  const kept = props.whose === undefined ? {} : { whose: props.whose };
+
   return (
     <nav aria-label="Lists" className={pageStyles.actions}>
-      <Link className={pageStyles.link} search={{}} to="/memory">
+      <Link className={pageStyles.link} search={kept} to="/memory">
         Overview
       </Link>
       {views.map((one) => (
-        <Link className={pageStyles.link} key={one.view} search={{ view: one.view }} to="/memory">
+        <Link
+          className={pageStyles.link}
+          key={one.view}
+          search={{ view: one.view, ...kept }}
+          to="/memory"
+        >
           {one.label}
         </Link>
       ))}
@@ -136,14 +158,20 @@ function MemoryShown(props: MemoryShownProps): ReactNode {
   const { item: _item, ...shown } = props.search;
 
   if (shown.query !== undefined) {
-    return <MemoryResults key={shown.query} query={shown.query} />;
+    return (
+      <MemoryResults
+        key={`${shown.query}/${shown.whose ?? ''}`}
+        query={shown.query}
+        whose={shown.whose}
+      />
+    );
   }
 
   if (shown.topic !== undefined) {
     return (
       <MemoryList
         empty="No active item has this topic."
-        key={`${shown.subject ?? ''}/${shown.topic}`}
+        key={`${shown.subject ?? ''}/${shown.topic}/${shown.whose ?? ''}`}
         search={shown}
         source={{ kind: 'topic', topic: shown.topic, subject: shown.subject ?? null }}
         title={`Topic ${shown.topic}`}
@@ -152,24 +180,32 @@ function MemoryShown(props: MemoryShownProps): ReactNode {
   }
 
   if (shown.view !== undefined) {
-    return <MemoryViewList key={shown.view} view={shown.view} />;
+    return (
+      <MemoryViewList
+        key={`${shown.view}/${shown.whose ?? ''}`}
+        view={shown.view}
+        whose={shown.whose}
+      />
+    );
   }
 
   return (
     <>
       <MemoryList
         empty="Nothing is new in the last 7 days."
+        key={shown.whose ?? ''}
         search={shown}
         source={{ kind: 'state', state: 'new' }}
         title="New this week"
       />
-      <MemoryTopics />
+      <MemoryTopics whose={shown.whose} />
     </>
   );
 }
 
 interface MemoryResultsProps {
   readonly query: string;
+  readonly whose: string | undefined;
 }
 
 function MemoryResults(props: MemoryResultsProps): ReactNode {
@@ -177,7 +213,11 @@ function MemoryResults(props: MemoryResultsProps): ReactNode {
   const enabled = useMemoryReadGate();
 
   const found = useQuery({
-    ...buildOperationQuery(nixie, 'memory.recall', { query: props.query, limit: 50 }),
+    ...buildOperationQuery(nixie, 'memory.recall', {
+      query: props.query,
+      limit: 50,
+      ...toWhoseInput(props.whose),
+    }),
     enabled,
   });
 
@@ -203,7 +243,10 @@ function MemoryResults(props: MemoryResultsProps): ReactNode {
         empty="No active item matches."
         label="Matches"
         rows={found.data.items.map((item) => toItemRow(item))}
-        search={{ query: props.query }}
+        search={{
+          query: props.query,
+          ...(props.whose === undefined ? {} : { whose: props.whose }),
+        }}
       />
     </section>
   );
@@ -211,10 +254,14 @@ function MemoryResults(props: MemoryResultsProps): ReactNode {
 
 interface MemoryViewListProps {
   readonly view: MemoryView;
+  readonly whose: string | undefined;
 }
 
 function MemoryViewList(props: MemoryViewListProps): ReactNode {
-  const search = { view: props.view };
+  const search = {
+    view: props.view,
+    ...(props.whose === undefined ? {} : { whose: props.whose }),
+  };
 
   return match(props.view)
     .with('self', () => (

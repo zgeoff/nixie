@@ -43,6 +43,8 @@ export function buildMockMomentRead(overrides: Partial<MomentRead> = {}): Moment
       },
     ],
     next: null,
+    agentID: 'agent-1',
+    isSystem: false,
     ...overrides,
   };
 }

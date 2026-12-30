@@ -15,7 +15,7 @@ export interface MemoryListProps {
 }
 
 export function MemoryList(props: MemoryListProps): ReactNode {
-  const pages = useMemoryPages(props.source);
+  const pages = useMemoryPages(props.source, props.search.whose);
 
   return (
     <section aria-label={props.title} className={pageStyles.stack}>

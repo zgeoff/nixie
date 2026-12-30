@@ -15,6 +15,9 @@ export const MEMORY_FORGET_KEY = ['memory', 'forget-many'] as const;
 // The most items one move takes.
 export const MAX_MOVED = 200;
 
+// the most items one mark takes
+export const MAX_MARKED = 100;
+
 // The most characters a gist and a topic take.
 export const MAX_GIST_LENGTH = 80;
 export const MAX_TOPIC_LENGTH = 40;

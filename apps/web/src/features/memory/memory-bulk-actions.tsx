@@ -15,7 +15,7 @@ import {
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { MAX_MOVED, MEMORY_FORGET_KEY } from './constants.ts';
+import { MAX_MARKED, MAX_MOVED, MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgettingLine } from './forgetting-line.tsx';
 import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { formatForgetStop } from './format-forget-stop.ts';
@@ -27,7 +27,7 @@ import type { MemoryRow, MemorySubject } from './types.ts';
 import { useLeaveSignal } from './use-leave-signal.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
-type BulkChange = 'move' | 'retire' | 'restore' | 'forget';
+type BulkChange = 'move' | 'retire' | 'restore' | 'mark' | 'unmark' | 'forget';
 
 export interface MemoryBulkActionsProps {
   // the ticked rows that the list still shows
@@ -39,6 +39,8 @@ interface PickedRows {
   readonly rows: readonly MemoryRow[];
   readonly active: readonly MemoryRow[];
   readonly retired: readonly MemoryRow[];
+  readonly system: readonly MemoryRow[];
+  readonly agentLevel: readonly MemoryRow[];
 }
 
 interface OpenedChange {
@@ -54,7 +56,14 @@ interface EndedChange {
   readonly picked: number;
 }
 
-const labels = { move: 'Move', retire: 'Retire', restore: 'Restore', forget: 'Forget' } as const;
+const labels = {
+  move: 'Move',
+  retire: 'Retire',
+  restore: 'Restore',
+  mark: 'Mark system',
+  unmark: 'Make agent level',
+  forget: 'Forget',
+} as const satisfies Record<BulkChange, string>;
 
 // The changes of the ticked items. A move is all or nothing, and the others go item by item, so
 // nixie answers other requests in between.
@@ -75,6 +84,7 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
   const move = usePress('memory.move-topic', rows);
   const retire = usePress('memory.retire', rows);
   const restore = usePress('memory.restore', rows);
+  const mark = usePress('memory.mark-system', rows);
   const removed = useContext(ForgottenItemsContext);
   const forget = usePress('memory.forget', rows);
   const topic = target.topic;
@@ -98,6 +108,16 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
         })
         .with('retire', () => runEach(active, (row) => runOperation(retire, toReference(row))))
         .with('restore', () => runEach(retired, (row) => runOperation(restore, toReference(row))))
+
+        // all of them change, or none does
+        .with('mark', 'unmark', async (marking) => {
+          await runOperation(mark, {
+            items: rows.map((row) => toReference(row)),
+            isSystem: marking === 'mark',
+          });
+
+          return [];
+        })
         .with('forget', () =>
           runEach(
             rows,
@@ -131,6 +151,8 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
     'move',
     ...(active.length === 0 ? [] : (['retire'] as const)),
     ...(retired.length === 0 ? [] : (['restore'] as const)),
+    ...(picked.agentLevel.length === 0 ? [] : (['mark'] as const)),
+    ...(picked.system.length === 0 ? [] : (['unmark'] as const)),
     'forget',
   ];
 
@@ -175,7 +197,7 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
             }}
             type="button"
           >
-            {opened.change === 'forget' ? 'Forget for good' : `${labels[opened.change]} them`}
+            {describeButton(opened.change)}
           </button>
           <button
             disabled={change.isPending}
@@ -188,7 +210,7 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
           </button>
         </div>
       )}
-      {[move, retire, restore, forget].map((press) => (
+      {[move, retire, restore, mark, forget].map((press) => (
         <PressWait key={press.name} press={press} />
       ))}
       {change.isError ? (
@@ -216,12 +238,20 @@ function collectPicked(rows: readonly MemoryRow[]): PickedRows {
     rows,
     active: rows.filter((row) => row.held?.state === 'active'),
     retired: rows.filter((row) => row.held?.state === 'retired'),
+    system: rows.filter((row) => row.owned.isSystem),
+    agentLevel: rows.filter((row) => !row.owned.isSystem),
   };
 }
 
 function describeTooMany(opened: OpenedChange): string | null {
-  return opened.change === 'move' && opened.picked.rows.length > MAX_MOVED
-    ? `One move takes ${String(MAX_MOVED)} items at most. Untick some.`
+  if (opened.change === 'move' && opened.picked.rows.length > MAX_MOVED) {
+    return `One move takes ${String(MAX_MOVED)} items at most. Untick some.`;
+  }
+
+  const isMark = opened.change === 'mark' || opened.change === 'unmark';
+
+  return isMark && opened.picked.rows.length > MAX_MARKED
+    ? `One mark takes ${String(MAX_MARKED)} items at most. Untick some.`
     : null;
 }
 
@@ -258,11 +288,26 @@ function describeChange(change: BulkChange, picked: PickedRows): string {
       'restore',
       () => `Restore ${formatCount(picked.retired.length)}? Recalls find them again.`,
     )
+    .with('mark', () => `Mark ${formatCount(picked.rows.length)} system? Every agent sees them.`)
+    .with(
+      'unmark',
+      () =>
+        `Make ${formatCount(picked.rows.length)} agent level? Only the agent that made each one sees it.`,
+    )
     .with(
       'forget',
       () =>
         `Forget ${formatCount(picked.rows.length)} for good? You cannot undo it. Copies in messages, replies, notes and summaries stay. ${BACKUPS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT}`,
     )
+    .exhaustive();
+}
+
+function describeButton(change: BulkChange): string {
+  return match(change)
+    .with('forget', () => 'Forget for good')
+    .with('mark', () => 'Mark them system')
+    .with('unmark', () => 'Make them agent level')
+    .with('move', 'retire', 'restore', (other) => `${labels[other]} them`)
     .exhaustive();
 }
 

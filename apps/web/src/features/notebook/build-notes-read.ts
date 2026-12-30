@@ -1,4 +1,5 @@
 import type { InputOf } from '@heynixie/contract';
+import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { parseNoteTags } from './parse-note-tags.ts';
 import type { NotebookSearch } from './types.ts';
 
@@ -13,6 +14,7 @@ export function buildNotesRead(search: NotebookSearch): NotesRead {
   const shared = {
     include: search.retired === true ? 'all' : 'current',
     ...(tags.length === 0 ? {} : { tags }),
+    ...toWhoseInput(search.whose),
   } as const;
 
   return search.query === undefined

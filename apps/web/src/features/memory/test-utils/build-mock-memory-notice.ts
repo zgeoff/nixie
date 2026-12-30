@@ -17,6 +17,8 @@ export function buildMockMemoryNotice(overrides: Partial<ItemNotice> = {}): Item
     sources: [],
     state: 'active',
     undo: 'available',
+    agentID: 'agent-1',
+    isSystem: false,
     ...overrides,
   };
 }

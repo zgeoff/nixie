@@ -5,6 +5,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useMemoryReadGate } from './use-memory-read-gate.ts';
@@ -12,18 +13,23 @@ import { useMemoryReadGate } from './use-memory-read-gate.ts';
 const firstPage: string | null = null;
 const topicList = css({ display: 'flex', flexWrap: 'wrap', gap: '3', listStyleType: 'none' });
 
+export interface MemoryTopicsProps {
+  readonly whose: string | undefined;
+}
+
 // Every topic of what nixie knows about you, and about you both, with how many items it holds.
-export function MemoryTopics(): ReactNode {
+export function MemoryTopics(props: MemoryTopicsProps): ReactNode {
   const nixie = useNixieClient();
   const enabled = useMemoryReadGate();
 
   const pages = useInfiniteQuery({
     enabled,
-    queryKey: [...buildOperationKey('memory.recall'), 'topics'],
+    queryKey: [...buildOperationKey('memory.recall'), 'topics', props.whose ?? null],
     queryFn: async (context) => {
       const page = await runRead(nixie, 'memory.recall', {
         topics: true,
         subjects: ['owner', 'shared'],
+        ...toWhoseInput(props.whose),
         ...(context.pageParam === null ? {} : { after: context.pageParam }),
       });
 
@@ -50,7 +56,11 @@ export function MemoryTopics(): ReactNode {
           <li key={`${topic.subject}/${topic.topic}`}>
             <Link
               className={pageStyles.link}
-              search={{ topic: topic.topic, subject: topic.subject }}
+              search={{
+                topic: topic.topic,
+                subject: topic.subject,
+                ...(props.whose === undefined ? {} : { whose: props.whose }),
+              }}
               to="/memory"
             >
               {topic.topic}

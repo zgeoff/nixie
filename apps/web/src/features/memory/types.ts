@@ -1,4 +1,5 @@
 import type { OutputOf } from '@heynixie/contract';
+import type { OwnedItem } from '../../system/owners/types.ts';
 
 export type Recalled = Extract<OutputOf<'memory.recall'>, { readonly kind: 'recalled' }>;
 
@@ -42,6 +43,9 @@ export interface MemoryRow {
 
   // What a change of the item needs, or null for one that is forgotten.
   readonly held: { readonly version: number; readonly state: 'active' | 'retired' } | null;
+
+  // whose it is, and whether every agent sees it
+  readonly owned: OwnedItem;
 }
 
 export interface MemorySearch {
@@ -52,4 +56,7 @@ export interface MemorySearch {
   readonly view?: MemoryView;
   readonly topic?: string;
   readonly subject?: MemorySubject;
+
+  // one agent's items, by its ID, or system
+  readonly whose?: string;
 }

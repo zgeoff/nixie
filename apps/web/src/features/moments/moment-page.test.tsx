@@ -1078,3 +1078,23 @@ test('it still offers to forget a moment that nixie cannot read', async () => {
     rendered.findByRole('button', { name: 'Forget this moment' }),
   ).resolves.toBeInTheDocument();
 });
+
+test('it marks the moment system', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.mark-system', { momentIDs: ['moment-1'] });
+
+  const rendered = ctx.open();
+
+  const box = await rendered.findByRole('checkbox', { name: 'System' });
+
+  await ctx.user.click(box);
+
+  await waitFor(() => {
+    expect(ctx.stub.calls).toContainEqual({
+      operation: 'moments.mark-system',
+      input: { items: [{ momentID: 'moment-1', version: 1 }], isSystem: true },
+      clientActionID: expect.any(String),
+    });
+  });
+});

@@ -11,6 +11,7 @@ export function readMemorySearch(search: Record<string, unknown>): MemorySearch 
   const item = readText(search['item']);
   const topic = readText(search['topic']);
   const view = search['view'];
+  const whose = readText(search['whose']);
   const subject = search['subject'];
 
   return {
@@ -19,6 +20,7 @@ export function readMemorySearch(search: Record<string, unknown>): MemorySearch 
     ...(topic === undefined ? {} : { topic }),
     ...(isOneOf(view, views) ? { view } : {}),
     ...(isOneOf(subject, subjects) ? { subject } : {}),
+    ...(whose === undefined ? {} : { whose }),
   };
 }
 

@@ -17,6 +17,8 @@ function setupTest() {
     'notebook.read': buildMockReadNote(),
     'notebook.versions': {
       kind: 'versions',
+      agentID: 'agent-1',
+      isSystem: false,
       noteID: 'note-1',
       isPrivate: false,
       versions: [
@@ -248,6 +250,8 @@ test('it shows the older versions below the newer ones on "Load older versions"'
 
   stub.updateValueByInput('notebook.versions', (input) => ({
     kind: 'versions',
+    agentID: 'agent-1',
+    isSystem: false,
     noteID: 'note-1',
     isPrivate: false,
     ...(pickField(input, 'after') === 2
@@ -278,6 +282,8 @@ test('it takes a note off the page at once when "Load older versions" finds it f
 
   stub.updateValue('notebook.versions', {
     kind: 'versions',
+    agentID: 'agent-1',
+    isSystem: false,
     noteID: 'note-1',
     isPrivate: false,
     versions: [
@@ -328,6 +334,8 @@ test('it keeps what it read of the other notes when "Load older versions" finds 
 
   stub.updateValue('notebook.versions', {
     kind: 'versions',
+    agentID: 'agent-1',
+    isSystem: false,
     noteID: 'note-1',
     isPrivate: false,
     versions: [
@@ -586,7 +594,7 @@ test('it keeps the buttons of the next note on after one was forgotten while the
     path: '/notebook/note-1',
   });
 
-  const checked = await rendered.findByRole('checkbox');
+  const checked = await rendered.findByRole('checkbox', { name: 'Show checked' });
 
   await user.click(checked);
 
@@ -751,4 +759,28 @@ test('it takes a note off the page once a later read finds it forgotten', async 
   await rendered.findByText('No note has this ID. It may be forgotten.');
 
   expect(rendered.queryByText(/blue pot|Spare key/u)).toBeNull();
+});
+
+test('it marks the note system at its newest version', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  stub.updateValue('notebook.read', buildMockReadNote({ version: 1, newestVersion: 3 }));
+  stub.updateValue('notebook.mark-system', { noteIDs: ['note-1'] });
+
+  const rendered = renderWithRouter(<NotePage linkedRecords={[]} noteID="note-1" search={{}} />, {
+    nixie: stub.nixie,
+  });
+
+  const box = await rendered.findByRole('checkbox', { name: 'System' });
+
+  await user.click(box);
+
+  await waitFor(() => {
+    expect(stub.calls).toContainEqual({
+      operation: 'notebook.mark-system',
+      input: { items: [{ noteID: 'note-1', version: 3 }], isSystem: true },
+      clientActionID: expect.any(String),
+    });
+  });
 });
