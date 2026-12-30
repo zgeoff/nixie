@@ -217,16 +217,12 @@ async function readEditPlan(
     ...adjusted.settings,
   };
 
-  const lifetimeID = stored.row.lifetime_id;
-
-  invariant(lifetimeID !== null, 'an added agent has a lifetime');
-
   return {
     kind: 'planned',
     version: stored.version,
     body,
     superseded: isNarrowerGrant(current, body, parts.options.collectWiderPlaces)
-      ? { type: 'agents.lifetime', id: lifetimeID }
+      ? { type: 'agents.lifetime', id: stored.row.lifetime_id }
       : null,
   };
 }

@@ -42,12 +42,10 @@ export function buildRetire(
 
       const timed = readTimed ?? [];
 
-      const withdrawn = await readRetiringQuestions(
-        tx,
-        parts,
-        input.agentID,
-        stored?.row.lifetime_id ?? null,
-      );
+      const withdrawn =
+        stored === null
+          ? []
+          : await readRetiringQuestions(tx, parts, input.agentID, stored.row.lifetime_id);
 
       return {
         sentence: `Retire the agent ${stored?.body?.name ?? ''}`.trim(),
@@ -118,7 +116,7 @@ async function readRetirement(
     return { kind: 'refused', refusal: { kind: 'retired' } };
   }
 
-  return stored.version === null || stored.row.lifetime_id === null
+  return stored.version === null
     ? { kind: 'refused', refusal: { kind: 'unreadable' } }
     : {
         kind: 'planned',

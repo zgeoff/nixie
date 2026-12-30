@@ -8,7 +8,7 @@ export interface IdentityRow {
   readonly is_original: number;
   readonly created_seq: number;
 
-  readonly lifetime_id: string | null;
+  readonly lifetime_id: string;
   readonly lifetime_seq: number | null;
 }
 

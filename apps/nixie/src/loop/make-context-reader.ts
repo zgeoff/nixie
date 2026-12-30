@@ -12,8 +12,6 @@ interface ContextAccess {
   readonly recall: boolean;
   readonly skills: boolean;
   readonly moments: boolean;
-  readonly connectionStatus: boolean;
-  readonly modelStatus: boolean;
 
   // the actor of the thread's agent, whose reach the week's count takes
   readonly actorID: string;
@@ -68,8 +66,8 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 
     return [
       makeStatusContext({ ...status, version: NIXIE_VERSION }),
-      ...(access.modelStatus ? [warnOfKey] : []),
-      ...(access.connectionStatus ? [needs.googleStatus] : []),
+      warnOfKey,
+      needs.googleStatus,
       ...(access.skills ? [needs.readSkills] : []),
       ...(access.memory ? [makeMemory(access.recall)] : []),
       ...(weekLine === null ? [] : [makeWeekSource(weekLine)]),

@@ -5,7 +5,7 @@ export const identityClearSchema = z.object({
   actorID: z.string(),
   isOriginal: z.boolean(),
   clonedFrom: z.string().nullable(),
-  lifetimeID: z.string().nullable(),
+  lifetimeID: z.string(),
 });
 
 // Only an edit that narrows the grant replaces the lifetime.
