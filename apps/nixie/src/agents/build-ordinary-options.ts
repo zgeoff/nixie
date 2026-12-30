@@ -6,7 +6,6 @@ import type { createModels } from '@heynixie/models';
 import invariant from 'tiny-invariant';
 import type { Actors } from '../start/types.ts';
 import type { buildNixieAgents } from './build-nixie-agents.ts';
-import { readAgentsInstalled } from './read-agents-installed.ts';
 
 interface OrdinaryWiring {
   readonly actors: Actors;
@@ -22,10 +21,6 @@ export function buildOrdinaryOptions(wiring: OrdinaryWiring): OrdinaryOptions {
     userID: wiring.actors.owner.id,
     agentSubjectType: AGENT_SUBJECT_TYPE,
     originalAgentID: async (wired) => {
-      if (!readAgentsInstalled(wired)) {
-        return null;
-      }
-
       const original = await wiring.readRegistry().readByActor(wired, wiring.actors.assistant.id);
 
       return original.kind === 'missing' ? null : original.identity.agentID;

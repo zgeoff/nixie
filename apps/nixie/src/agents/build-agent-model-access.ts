@@ -1,7 +1,6 @@
 import type { WiredRead } from '@heynixie/kernel';
 import type { ModelsOptions } from '@heynixie/models';
 import type { buildNixieAgents } from './build-nixie-agents.ts';
-import { readAgentsInstalled } from './read-agents-installed.ts';
 
 type ReadAccess = NonNullable<ModelsOptions<never>['readAgentModelAccess']>;
 
@@ -21,11 +20,6 @@ async function readAgentModelAccess(
   models: Parameters<ReadAccess>[2],
 ): ReturnType<ReadAccess> {
   const access = readAccess();
-
-  if (!readAgentsInstalled(wired)) {
-    return null;
-  }
-
   const registry = access.registry;
   const isOwner = target.actor.id === access.ownerID;
   const caller = isOwner ? null : await registry.readByActor(wired, target.actor.id);

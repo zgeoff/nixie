@@ -6,7 +6,6 @@ import type { SubjectRef, WiredRead } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import type { ThreadWorker } from '@heynixie/threads';
 import type { buildNixieAgents } from './build-nixie-agents.ts';
-import { readAgentsInstalled } from './read-agents-installed.ts';
 
 interface InboxAgents {
   readonly registry: ReturnType<typeof buildNixieAgents>;
@@ -64,12 +63,6 @@ export async function readInboxWorker(
   }
 
   const [agentID] = agentIDs;
-
-  if (!readAgentsInstalled(wired)) {
-    return agentID === undefined
-      ? { kind: 'unmanaged' }
-      : { kind: 'held', reason: 'missing-identity' };
-  }
 
   if (agentID !== undefined) {
     return agents.registry.resolveWorker(wired, agentID);

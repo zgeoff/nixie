@@ -7,7 +7,6 @@ import type { ActionOrigin, Policy, SubjectRef, WiredRead } from '@heynixie/kern
 import type { ModelInspection } from '@heynixie/models';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
-import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import type { Actors } from '../start/types.ts';
 
@@ -335,7 +334,7 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
       return { threadID, messageIDs: visible.flat() };
     },
     mayReadRequest: async (wired, caller, origin, kind) => {
-      if (!isOwner(caller) && readAgentsInstalled(wired)) {
+      if (!isOwner(caller)) {
         const worker = await options.registry.readByActor(wired, caller.actor.id);
 
         if (worker.kind !== 'active') {

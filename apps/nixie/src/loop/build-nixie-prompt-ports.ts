@@ -9,7 +9,6 @@ import { isUseAllowed } from '@heynixie/kernel';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
-import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import type { Actors } from '../start/types.ts';
 import { IDLE_WAKE_SENTENCE } from './constants.ts';
 import type { MakePreviewCapability, OrdinaryPromptPorts } from './types.ts';
@@ -30,7 +29,6 @@ interface PromptBinding {
   // Whether the agent has the shared memory, whose pinned items it reads with no tool.
   readonly hasMemory: boolean;
   readonly thread: Participant | null;
-  readonly inboxID?: string;
 }
 
 interface PromptContext {
@@ -42,22 +40,8 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
   const attached = Promise.withResolvers<MakePreviewCapability | null>();
   const registry = options.readRegistry;
   const ordinary = options.readOrdinary;
-  const original = options.actors.assistant;
-
-  const legacy: PromptProfile = {
-    agentID: original.id,
-    name: original.label,
-    version: 0,
-    persona: null,
-    instructions: null,
-    usesLegacyPersona: true,
-  };
 
   const readProfile: ThreadPromptPorts['readProfile'] = async (wired, caller, agentID) => {
-    if (!readAgentsInstalled(wired)) {
-      return null;
-    }
-
     const implicitID = agentID === null ? await readImplicitAgent(wired, caller, options) : null;
     const selected = agentID ?? implicitID;
 
@@ -89,8 +73,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
     const offered = await context.capability.listOffered(wired);
 
-    const inboxID = thread?.inboxID ?? binding.inboxID;
-    const explainsIdle = options.hasIdleWake && inboxID === CONVERSATION_THREAD_ID;
+    const explainsIdle = options.hasIdleWake && thread?.inboxID === CONVERSATION_THREAD_ID;
 
     return {
       owner: options.owner,
@@ -113,7 +96,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
     listSelections: async (wired, caller) => {
       const conversation = ordinary();
 
-      if (conversation === undefined || !readAgentsInstalled(wired)) {
+      if (conversation === undefined) {
         return { defaultAgentID: null, agents: [] };
       }
 
@@ -169,10 +152,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
         ...(threadID === null ? [] : [{ type: 'conversation.thread' as const, id: threadID }]),
       ];
 
-      if (
-        !uses.every((subject) => isUseAllowed(caller.onlyUses, subject)) ||
-        !readAgentsInstalled(wired)
-      ) {
+      if (!uses.every((subject) => isUseAllowed(caller.onlyUses, subject))) {
         return null;
       }
 
@@ -253,12 +233,6 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
     ) => {
       const names = new Set(tools.map((tool) => tool.name));
 
-      if (!readAgentsInstalled(wired)) {
-        invariant(actorID === original.id, 'an unmanaged call runs as the original assistant');
-
-        return { profile: legacy, memory: pickMemory(true, names) };
-      }
-
       const agent = await registry().readByActor(wired, actorID);
 
       invariant(agent.kind === 'active', 'a running call has an active agent');
@@ -275,20 +249,16 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
       const registered = await readTurnAgent(wired, thread, options);
 
-      if (registered?.kind === 'active') {
-        return readFacts(
-          wired,
-          {
-            profile: buildProfile(registered),
-            hasMemory: registered.profile.sharedMemory,
-            thread,
-          },
-          context,
-        );
-      }
-
-      return inboxID === CONVERSATION_THREAD_ID && thread === null
-        ? readFacts(wired, { profile: legacy, hasMemory: true, thread: null, inboxID }, context)
+      return registered.kind === 'active'
+        ? readFacts(
+            wired,
+            {
+              profile: buildProfile(registered),
+              hasMemory: registered.profile.sharedMemory,
+              thread,
+            },
+            context,
+          )
         : null;
     },
   };
@@ -337,12 +307,10 @@ function readTurnAgent(
   wired: WiredRead,
   thread: Participant | null,
   options: PromptPortsOptions,
-): Promise<AgentRead | null> {
-  if (thread !== null) {
-    return options.readRegistry().readAgent(wired, thread.agentID);
-  }
+): Promise<AgentRead> {
+  const registry = options.readRegistry();
 
-  return readAgentsInstalled(wired)
-    ? options.readRegistry().readByActor(wired, options.actors.assistant.id)
-    : Promise.resolve(null);
+  return thread === null
+    ? registry.readByActor(wired, options.actors.assistant.id)
+    : registry.readAgent(wired, thread.agentID);
 }

@@ -28,7 +28,6 @@ import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import { buildAgentModelAccess } from '../agents/build-agent-model-access.ts';
 import { readAgentPlaces } from '../agents/read-agent-places.ts';
-import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import { readCallAgent } from '../agents/read-call-agent.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
@@ -210,10 +209,7 @@ export function buildNixieFeatures(
       ruleSettings.lapseDays,
     ),
     readZone,
-    readCeiling: (wired, actorID) =>
-      readAgentsInstalled(wired)
-        ? assistant.agents.readCeiling(wired, actorID)
-        : Promise.resolve(null),
+    readCeiling: (wired, actorID) => assistant.agents.readCeiling(wired, actorID),
     readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
   });
 

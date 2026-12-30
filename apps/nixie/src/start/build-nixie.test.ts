@@ -26,7 +26,8 @@ function setupTest() {
       }),
 
     // Starts a host under the rules' own policy that installs the rules beside one feature,
-    // whose action uses a named thing, and installs no assistant. The policy reads who is signed in.
+    // whose action uses a named thing, and the agents that the rules read. The policy reads who is
+    // signed in.
     startRulesAlone: async () => {
       const actors = buildMockActors();
 
@@ -98,7 +99,7 @@ function setupTest() {
       );
 
       const testHost = await startTestHost({
-        features: [nixie.built.ruling.feature, shed],
+        features: [nixie.built.ruling.feature, nixie.built.assistant.agents.feature, shed],
 
         // The rules tell the conversation about its mandates, through the threads.
         services: [nixie.built.devices, nixie.built.search, nixie.built.assistant.threads],
@@ -281,7 +282,7 @@ test('it installs every operation the consent config sets a longer wait for', ()
   expect(installed).toIncludeAllMembers([...LONG_QUESTION_OPERATIONS]);
 });
 
-test('it lets a rule allow an action by the short ID of the thing it uses, on a host with no assistant', async () => {
+test('it lets a rule allow an action by the short ID of the thing it uses, on a host with no conversation', async () => {
   const ctx = setupTest();
 
   const host = await ctx.startRulesAlone();
