@@ -504,6 +504,103 @@ test('it shows a tool between the words around it on a page that opens after the
   ]);
 });
 
+test('it shows a file that a turn sent under the reply, though it came first', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage({
+          messageID: 'msg-1',
+          atMs: ctx.startMs,
+          text: 'Show me the ferns.',
+        }),
+        buildMockThreadMessage({
+          messageID: 'msg-2',
+          atMs: ctx.startMs + 2500,
+          author: { kind: 'feature', feature: 'garden' },
+          text: '',
+          fileIDs: ['file-1'],
+        }),
+        buildMockThreadMessage({
+          messageID: 'msg-3',
+          atMs: ctx.startMs + 3000,
+          author: { kind: 'agent', agentID: 'agent-larch' },
+          text: 'They are dry.',
+        }),
+      ],
+    }),
+  );
+
+  const page = renderConversation(ctx.stub, {
+    modules: [{ name: 'files', FileView: () => <p>fern.png</p> }],
+  });
+
+  await page.rendered.findByText('Test the soil of the ferns · 3.0s');
+
+  expect(ctx.readList(page.rendered.getByRole('list', { name: 'Conversation' }))).toStrictEqual([
+    expect.stringContaining('Show me the ferns.'),
+    'Test the soil of the ferns · 3.0s',
+    expect.stringContaining('They are dry.'),
+    expect.stringContaining('fern.png'),
+  ]);
+});
+
+test('it leaves a sent file where it came in a thread with two agents', async () => {
+  const ctx = setupTest();
+  const read = buildMockThreadRead();
+
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      thread: {
+        ...read.thread,
+        participants: [
+          ...read.thread.participants,
+          {
+            threadID: 'conversation',
+            inboxID: 'inbox-rowan',
+            agentID: 'agent-rowan',
+            membershipID: 'member-rowan',
+            model: null,
+          },
+        ],
+      },
+      messages: [
+        buildMockThreadMessage({
+          messageID: 'msg-1',
+          atMs: ctx.startMs,
+          text: 'Show me the ferns.',
+        }),
+        buildMockThreadMessage({
+          messageID: 'msg-2',
+          atMs: ctx.startMs + 2500,
+          author: { kind: 'feature', feature: 'garden' },
+          text: '',
+          fileIDs: ['file-1'],
+        }),
+        buildMockThreadMessage({
+          messageID: 'msg-3',
+          atMs: ctx.startMs + 3000,
+          author: { kind: 'agent', agentID: 'agent-larch' },
+          text: 'They are dry.',
+        }),
+      ],
+    }),
+  );
+
+  const page = renderConversation(ctx.stub, {
+    modules: [{ name: 'files', FileView: () => <p>fern.png</p> }],
+  });
+
+  await page.rendered.findAllByText(/^Test the soil of the ferns/u);
+
+  const words = page.rendered.getByRole('list', { name: 'Conversation' }).textContent;
+
+  expect(words.indexOf('fern.png')).toBeLessThan(words.indexOf('They are dry.'));
+});
+
 test('it opens a tool in place to what it was given and what came back', async () => {
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);

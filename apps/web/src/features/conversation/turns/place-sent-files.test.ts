@@ -11,13 +11,14 @@ function setupTest() {
   return {
     tools,
     question: buildMockMessage({ messageID: 'question', atMs: 1000 }),
-    sentFile: buildMockMessage({
+    sentFile: {
       messageID: 'file',
       atMs: 2000,
-      author: { kind: 'actor', actorID: 'actor-assistant' },
+      author: { kind: 'sender', sender: 'garden' },
       text: '',
       files: ['file-1'],
-    }),
+      state: 'present',
+    } satisfies Message,
     buildReply: (messageID: string, atMs: number): Message => ({
       messageID,
       atMs,
@@ -25,8 +26,8 @@ function setupTest() {
       state: 'present',
       text: 'The table is ready.',
     }),
-    place: (input: Pick<PlaceSentFilesInput, 'messages' | 'turns'>) => {
-      const placed = placeSentFiles({ ...input, youID: 'actor-owner' });
+    place: (input: PlaceSentFilesInput) => {
+      const placed = placeSentFiles(input);
 
       return {
         messages: placed.messages.map((message) => message.messageID),
@@ -98,13 +99,14 @@ test('it places a sent file under what the assistant said since, while its turn 
 test('it keeps the files of one turn in the order they came', () => {
   const ctx = setupTest();
 
-  const second = buildMockMessage({
+  const second: Message = {
     messageID: 'file-2',
     atMs: 2100,
-    author: { kind: 'actor', actorID: 'actor-assistant' },
+    author: { kind: 'sender', sender: 'garden' },
     text: '',
     files: ['file-2'],
-  });
+    state: 'present',
+  };
 
   const placed = ctx.place({
     messages: [ctx.question, ctx.sentFile, second, ctx.buildReply('reply', 3000)],
