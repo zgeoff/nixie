@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
@@ -9,17 +8,9 @@ import { ConnectForm } from './connect-form.tsx';
 function setupTest() {
   const user = userEvent.setup();
   const stub = buildStubNixie({});
+  const page = render(<ConnectForm />, { nixie: stub.nixie });
 
-  const queryClient = new QueryClient();
-
-  const page = render(
-    <QueryClientProvider client={queryClient}>
-      <ConnectForm />
-    </QueryClientProvider>,
-    { nixie: stub.nixie },
-  );
-
-  return { user, stub, queryClient, page };
+  return { user, stub, page };
 }
 
 test('it empties the token once nixie has one you typed with spaces around it', async () => {

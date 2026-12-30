@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -9,18 +8,10 @@ import { buildMockProvider } from './test-utils/build-mock-provider.ts';
 function setupTest() {
   const stub = buildStubNixie({}, { 'models.connect': { kind: 'stopped', hasBegun: false } });
 
-  const queryClient = new QueryClient();
-
   return {
     stub,
-    queryClient,
     user: userEvent.setup(),
-    page: render(
-      <QueryClientProvider client={queryClient}>
-        <KeyForm provider={buildMockProvider()} />
-      </QueryClientProvider>,
-      { nixie: stub.nixie },
-    ),
+    page: render(<KeyForm provider={buildMockProvider()} />, { nixie: stub.nixie }),
   };
 }
 
