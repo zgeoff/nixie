@@ -906,3 +906,24 @@ test('it keeps a group and says why nixie refused to remove it', async () => {
   expect(alert).toHaveTextContent('Nothing changed. An entry still sits in that group.');
   expect(shown.rendered.getByRole('listitem', { name: 'market' })).toHaveTextContent('1 entry');
 });
+
+test('it keeps the entry you were typing when it can no longer read the vault', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = ctx.show();
+
+  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+
+  await user.type(within(form).getByLabelText('Label'), 'Harbour library');
+
+  ctx.stub.updateResult('vault.read-entries', {
+    kind: 'unreachable',
+    operation: 'vault.read-entries',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The vault did not load.', { exact: false });
+
+  expect(rendered.queryByDisplayValue('Harbour library')).toBeInTheDocument();
+});

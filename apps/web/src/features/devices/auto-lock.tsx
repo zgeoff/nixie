@@ -36,9 +36,9 @@ export function AutoLock(): ReactNode {
       {lock.isError ? (
         <p role="alert">The setting did not load. {describeRequestError(lock.error)}</p>
       ) : null}
-      {lock.isSuccess ? (
+      {lock.data === undefined ? null : (
         <AutoLockForm afterMinutes={lock.data.afterMinutes} key={lock.data.lockNumber} />
-      ) : null}
+      )}
     </>
   );
 }

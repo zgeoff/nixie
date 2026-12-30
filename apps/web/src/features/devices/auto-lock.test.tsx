@@ -120,3 +120,33 @@ test.each([
     rendered.findByRole('spinbutton', { name: /Minutes without a touch/u }),
   ).resolves.toHaveValue(shown);
 });
+
+test('it keeps the minutes you typed when it can no longer read the setting', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: null,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  const minutes = await rendered.findByRole('spinbutton', { name: /Minutes without a touch/u });
+
+  await ctx.user.clear(minutes);
+  await ctx.user.type(minutes, '25');
+
+  ctx.stub.updateResult('devices.read-lock', {
+    kind: 'unreachable',
+    operation: 'devices.read-lock',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The setting did not load.', { exact: false });
+
+  expect(rendered.queryByDisplayValue('25')).toBeInTheDocument();
+});

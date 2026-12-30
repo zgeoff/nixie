@@ -1601,3 +1601,69 @@ test('it keeps the question description and hides the failed send reason after a
   expect(rendered.getByText('two bags of beans')).toBeVisible();
   expect(rendered.container).not.toHaveTextContent('The shop is closed');
 });
+
+test('it keeps the structured value you typed when a later read of the action fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { beds: ['north'] } },
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        choices: [{ choice: 'approve', label: 'Water', takesEdits: true }],
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Water the beds',
+            fields: [
+              {
+                label: 'Beds',
+                value: 'north',
+                edit: { path: ['beds'], kind: 'schema', schema: { type: 'array' } },
+              },
+            ],
+          },
+          version: 'version-1',
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const box = await rendered.findByLabelText('Beds, as JSON');
+
+  fireEvent.change(box, { target: { value: '["south"]' } });
+
+  const countReads = () => ctx.calls.filter((call) => call.operation === 'kernel.result').length;
+  const before = countReads();
+
+  ctx.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before);
+  });
+
+  ctx.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { beds: ['north'] } },
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(before + 1);
+  });
+
+  const kept = await rendered.findByLabelText('Beds, as JSON');
+
+  expect(kept).toHaveValue('["south"]');
+});

@@ -323,3 +323,26 @@ test('it takes the recovery code off the page once another tab replaced it', asy
 
   expect(rendered.queryByLabelText('Recovery code')).toBeNull();
 });
+
+test.each(['vault.read-lock', 'devices.list-passkeys'] as const)(
+  'it keeps the recovery code you typed when %s fails later',
+  async (operation) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
+    ctx.stub.updateValue('vault.read-lock', { lock: ctx.buildView([]), isSetUp: true, locked: 2 });
+
+    const rendered = ctx.show();
+
+    const field = await rendered.findByLabelText('Recovery code');
+
+    await userEvent.type(field, 'PEAR');
+
+    ctx.stub.updateResult(operation, { kind: 'unreachable', operation });
+    globalThis.dispatchEvent(new Event('visibilitychange'));
+
+    await rendered.findByText('Your locks did not load.', { exact: false });
+
+    expect(rendered.queryByDisplayValue('PEAR')).toBeInTheDocument();
+  },
+);

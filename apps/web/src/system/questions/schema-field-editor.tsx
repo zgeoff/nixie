@@ -42,7 +42,7 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
     gcTime: 0,
   });
 
-  if (read.isError) {
+  if (read.isLoadingError) {
     return <p role="alert">This did not load. {describeRequestError(read.error)}</p>;
   }
 

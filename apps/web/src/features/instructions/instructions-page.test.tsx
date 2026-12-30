@@ -175,3 +175,42 @@ test('it previews another agent without the first agent’s draft or thread', as
     draft: null,
   });
 });
+
+test('it keeps your unsaved words when it can no longer read the prompts', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.versions': { versions: [] },
+    'instructions.list': {
+      prompts: [],
+      selection: {
+        defaultAgentID: 'bee',
+        agents: [{ agentID: 'bee', name: 'Bee', threads: [] }],
+      },
+    },
+  });
+
+  stub.updateValueByInput('instructions.read', (input) => ({
+    prompt: pickField(input, 'prompt') === 'instructions' ? 'instructions' : 'persona',
+    version: null,
+    text: '',
+  }));
+
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<InstructionsPage />, { nixie: stub.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await user.click(edit);
+
+  await user.type(
+    rendered.getByRole('textbox', { name: 'New text of Persona' }),
+    'Speak like a gardener.',
+  );
+
+  stub.updateResult('instructions.list', { kind: 'unreachable', operation: 'instructions.list' });
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The prompts did not load.', { exact: false });
+
+  expect(rendered.queryByDisplayValue('Speak like a gardener.')).toBeInTheDocument();
+});

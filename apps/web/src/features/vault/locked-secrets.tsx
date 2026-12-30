@@ -61,7 +61,7 @@ export function LockedSecrets(): ReactNode {
         <p role="alert">Your locks did not load. {describeRequestError(failure)}</p>
       )}
       {lock.isPending || listed.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
-      {lock.isSuccess && listed.isSuccess ? (
+      {lock.data === undefined || listed.data === undefined ? null : (
         <>
           {lock.data.lock === null ? (
             <SetUp
@@ -118,7 +118,7 @@ export function LockedSecrets(): ReactNode {
             </button>
           </div>
         </>
-      ) : null}
+      )}
     </section>
   );
 }

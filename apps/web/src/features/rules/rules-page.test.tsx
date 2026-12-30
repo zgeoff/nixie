@@ -389,3 +389,27 @@ test('it says that a mandate has already ended when End now comes too late', asy
 
   expect(alert.textContent).toBe('This mandate has already ended.');
 });
+
+test('it keeps the mandate you were typing when it can no longer read the mandates', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage();
+
+  const opener = await rendered.findByRole('button', { name: 'Start a mandate' });
+
+  await ctx.user.click(opener);
+
+  const title = await rendered.findByLabelText('Title');
+
+  await ctx.user.type(title, 'Water the orchard');
+
+  ctx.updateResult('rules.list-standing', {
+    kind: 'unreachable',
+    operation: 'rules.list-standing',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The mandates did not load.', { exact: false });
+
+  expect(rendered.queryByDisplayValue('Water the orchard')).toBeInTheDocument();
+});
