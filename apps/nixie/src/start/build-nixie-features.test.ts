@@ -6,6 +6,7 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import type { TapPurpose } from '@heynixie/devices';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
+import { field } from '@heynixie/kernel';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { VaultOptions } from '@heynixie/vault';
 import { createTestLockClient } from '@heynixie/vault/test-utils';
@@ -645,6 +646,47 @@ test("it links a due reminder's notice to the thread that the reminder came to",
   expect(phone.listReceived()).toMatchObject([
     { text: 'Prune the pear', link: `https://nixie.example/threads/${threadID}` },
     { text: 'Water the fern', link: 'https://nixie.example/' },
+  ]);
+});
+
+test('it links a notice to the thread whose agent sent it', async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  const opened = await notified.nixie.you.act('conversation.create-thread', {
+    message: 'Plan the orchard.',
+  });
+
+  invariant(opened.kind === 'done', () => `the thread ended ${JSON.stringify(opened)}`);
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const read = await notified.nixie.you.act('conversation.read-thread', { threadID });
+
+  invariant(read.kind === 'done', () => `the read ended ${JSON.stringify(read)}`);
+
+  const inboxID = read.value.thread.participants[0]?.inboxID;
+
+  invariant(inboxID !== undefined, 'an agent takes part');
+
+  const sendFrom = (id: string, text: string) =>
+    notified.nixie.host
+      .capability(notified.nixie.actors.assistant, ['notifications.send'], {
+        cause: [{ type: 'threads.thread', id }],
+      })
+      .act('notifications.send', { text });
+
+  await sendFrom(inboxID, 'The pears are ripe.');
+
+  await notified.passUntil(() => phone.listReceived().length > 0);
+
+  await sendFrom(CONVERSATION_THREAD_ID, 'The fern has water.');
+
+  await notified.passUntil(() => phone.listReceived().length > 1);
+
+  expect(phone.listReceived()).toMatchObject([
+    { text: 'The pears are ripe.', link: `https://nixie.example/threads/${threadID}` },
+    { text: 'The fern has water.', link: 'https://nixie.example/' },
   ]);
 });
 

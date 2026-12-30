@@ -2,7 +2,6 @@ import { done } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { CONVERSATION_PAGE } from '../constants.ts';
 import { pickQuietHeld } from '../decide/pick-quiet-held.ts';
 import { writeMessage } from '../push/write-message.ts';
 import { notificationsSettings } from '../settings/notifications-settings.ts';
@@ -35,7 +34,7 @@ const sendOutput = z.object({
 });
 
 export function buildSend(
-  options: Pick<NotificationsOptions, 'readZone'>,
+  options: Pick<NotificationsOptions, 'readLink' | 'readZone'>,
 ): Operation<NotificationsScope, z.infer<typeof sendInput>, z.infer<typeof sendOutput>> {
   return {
     description:
@@ -63,7 +62,7 @@ export function buildSend(
       const browsers = await writeMessage(tx, {
         text: input.text,
         isUrgent,
-        link: CONVERSATION_PAGE,
+        link: await options.readLink(tx.wired, tx.action.cause),
       });
 
       const note = await readSendNote(tx, options, { browsers, isUrgent });

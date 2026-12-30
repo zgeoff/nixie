@@ -120,6 +120,7 @@ async function setupTest(options: NotificationsOptions = {}) {
         batchSeconds: options.batchSeconds ?? 30,
         presenceSeconds: options.presenceSeconds ?? 120,
         pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
+        readLink: () => Promise.resolve('/beds'),
         isSessionLive: (_wired, sessionID) => Promise.resolve(!world.endedSessions.has(sessionID)),
         readLastShownAtMs: () => {
           world.onShownRead();
@@ -1811,7 +1812,7 @@ test('it keeps the endpoint and the text of a push out of the log lines and the 
   ]).toStrictEqual([false, false, false]);
 });
 
-test('it sends a message at once, with a tag of its own and a link to the conversation', async () => {
+test('it sends a message at once, with a tag of its own and the link it is given', async () => {
   const ctx = await setupTest();
 
   const phone = ctx.createBrowser();
@@ -1825,7 +1826,7 @@ test('it sends a message at once, with a tag of its own and a link to the conver
     [
       {
         text: 'The greenhouse is open',
-        link: `${NIXIE_ORIGIN}/`,
+        link: `${NIXIE_ORIGIN}/beds`,
         isLoud: true,
         tag: expect.stringMatching(/^nixie-message-/u),
       },
