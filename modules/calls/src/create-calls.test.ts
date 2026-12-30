@@ -1685,3 +1685,45 @@ test('it comes back to a live call after a crash, once its tab joins again', asy
     charges: [`${live.callID}/1`],
   });
 });
+
+test('it charges nothing for the time that nixie was off, and ends the call as dropped', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const back = ctx.restart('crash');
+
+  ctx.jump(8 * 60 * 60 * 1000);
+
+  await back;
+
+  await ctx.pass(31_000);
+
+  expect({
+    calls: await ctx.listCalls(),
+    charges: [...ctx.paid.charges.keys()],
+  }).toStrictEqual({
+    calls: [expect.objectContaining({ endedBy: 'dropped', minutes: 1 })],
+    charges: [`${live.callID}/1`],
+  });
+});
+
+test('it comes back to a live call and charges the minute that began in a short restart', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(50_000);
+  await ctx.restart('restart');
+
+  ctx.jump(20_000);
+
+  await ctx.settle();
+  await ctx.join(live.callID);
+
+  expect({
+    calls: await ctx.listCalls(),
+    charges: [...ctx.paid.charges.keys()],
+  }).toStrictEqual({
+    calls: [expect.objectContaining({ endedBy: null, minutes: 2 })],
+    charges: [`${live.callID}/1`, `${live.callID}/2`],
+  });
+});
