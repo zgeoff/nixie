@@ -409,6 +409,10 @@
       "rules": { "nixie/used-setup": "error" }
     },
     {
+      "files": ["apps/web/src/**"],
+      "rules": { "nixie/keep-forms": "error" }
+    },
+    {
       // A package writes each line to the log it is given, which holds no words and no secret.
       "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testing/**"],
       "rules": { "no-console": "error" }

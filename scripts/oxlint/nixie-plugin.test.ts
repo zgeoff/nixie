@@ -550,3 +550,42 @@ test.each([
 
   expect(reports).toStrictEqual([]);
 });
+
+test.each([
+  { how: 'alone', drawn: 'read.isSuccess ? <AlphaForm /> : null' },
+  {
+    how: 'inside other elements',
+    drawn: 'read.isSuccess ? <><p>{on && <AlphaForm />}</p></> : null',
+  },
+  {
+    how: 'on each row of a list',
+    drawn: 'read.isSuccess ? <ul>{read.data.map((row) => <AlphaForm row={row} />)}</ul> : null',
+  },
+  { how: 'on two reads', drawn: 'read.isSuccess && other.isSuccess ? <AlphaForm /> : null' },
+])('it refuses a component drawn only on a successful read, $how', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('keep-forms', {
+    file: 'apps/web/src/features/alpha/alpha-page.tsx',
+    source: `export const page = ${row.drawn};\n`,
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'dropped' }]);
+});
+
+test.each([
+  {
+    what: 'a component drawn from held data',
+    drawn: 'read.data === undefined ? null : <AlphaForm />',
+  },
+  { what: 'words drawn on success', drawn: 'read.isSuccess ? <p>Saved.</p> : null' },
+])('it accepts $what', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('keep-forms', {
+    file: 'apps/web/src/features/alpha/alpha-page.tsx',
+    source: `export const page = ${row.drawn};\n`,
+  });
+
+  expect(reports).toStrictEqual([]);
+});
