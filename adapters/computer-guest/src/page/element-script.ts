@@ -10,18 +10,18 @@ export const ELEMENT_SCRIPT = `
     const style = getComputedStyle(el);
     return style.display === 'none' || style.visibility === 'hidden' || el.hasAttribute('hidden');
   };
-  // What the page shows inside a node: its shadow root in place of its own children, and what a slot
-  // was given in place of what it holds.
+  // A page shows a shadow root in place of its host's own children.
   const childrenOf = (node) => {
     if (node.shadowRoot) return node.shadowRoot.childNodes;
     const given = node.tagName === 'SLOT' ? node.assignedNodes() : [];
     return given.length > 0 ? given : node.childNodes;
   };
   // innerText leaves out what a slot was given
-  const wordsOf = (el) => el.innerText || [...el.querySelectorAll('slot')]
+  const wordsOf = (el) => [el.innerText || '', ...[...el.querySelectorAll('slot')]
+    .filter((slot) => slot.assignedNodes().length > 0)
     .flatMap((slot) => slot.assignedNodes({ flatten: true }))
-    .map((node) => node.nodeType === 3 ? node.textContent : node.nodeType !== 1 || isHidden(node) ? '' : node.innerText)
-    .join('');
+    .map((node) => node.nodeType === 3 ? node.textContent : node.nodeType !== 1 || isHidden(node) ? '' : node.innerText)]
+    .join(' ').trim();
   const isWebLink = (el) => el.tagName === 'A' && /^https?:/i.test(el.href || '');
   const kindOf = (el) => (el.tagName === 'INPUT' ? el.type || 'text' : '').toLowerCase();
   const formOf = (el) => el.form || el.closest('form');

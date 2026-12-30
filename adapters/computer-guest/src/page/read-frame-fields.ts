@@ -27,6 +27,10 @@ const FIELDS_SCRIPT = `(() => {
     const box = el.getBoundingClientRect();
     return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
   };
+  const isAriaHidden = (el) => {
+    const host = el.getRootNode().host;
+    return el.closest('[aria-hidden="true"]') !== null || (host !== undefined && isAriaHidden(host));
+  };
   const text = (value) => value === null || value === undefined ? null : String(value).trim().replace(/\\s+/g, ' ').slice(0, 80);
   const labelOf = (el) => {
     const labelled = el.labels && el.labels[0] ? el.labels[0].innerText : '';
@@ -47,7 +51,7 @@ const FIELDS_SCRIPT = `(() => {
       form: form ? forms.indexOf(form) : -1,
       isVisible: isVisible(el),
       isDisabled: el.disabled === true || el.readOnly === true,
-      isAriaHidden: el.closest('[aria-hidden="true"]') !== null,
+      isAriaHidden: isAriaHidden(el),
       tabIndex: el.tabIndex,
     };
   }));

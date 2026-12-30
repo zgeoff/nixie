@@ -32,7 +32,7 @@ const WRITE_FUNCTION = `({ element: el, identity, value, secretMark, isExpiryYea
   if (secretMark !== null) el.setAttribute('${SECRET_ATTRIBUTE}', secretMark);
   el.focus();
   Object.getOwnPropertyDescriptor(kind.prototype, 'value').set.call(el, wanted);
-  el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: wanted }));
+  el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: wanted }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
   return true;
 }`;

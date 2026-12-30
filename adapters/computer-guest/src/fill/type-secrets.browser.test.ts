@@ -377,7 +377,10 @@ test('it cancels the press on a submit inside a shadow root when the total chang
     pages: {
       '/checkout': `<p id="total">Total €41.20</p><check-out><template shadowrootmode="open">
         <form method="post" action="/paid"><input aria-label="Card number" autocomplete="cc-number">
-        <button>Pay</button></form></template></check-out>`,
+        <button disabled>Pay</button></form></template></check-out><script>
+        document.querySelector('check-out').addEventListener('input', (event) => {
+          event.currentTarget.shadowRoot.querySelector('button').disabled = false;
+        });</script>`,
     },
   });
 
@@ -397,8 +400,13 @@ test('it cancels the press on a submit inside a shadow root when the total chang
     "document.querySelector('check-out').shadowRoot.querySelector('input').value",
   );
 
-  expect({ reply, left, lines: ctx.site.readLines() }).toMatchObject({
-    reply: { stoppedAt: { kind: 'expect' }, hasFilled: true },
+  expect({ reply, left, lines: ctx.site.readLines() }).toStrictEqual({
+    reply: {
+      kind: 'typed-secrets',
+      stoppedAt: { kind: 'expect', control: page.total?.control },
+      hasFilled: true,
+      text: expect.stringContaining('Total €99.00'),
+    },
     left: '',
     lines: ['GET shop.example/checkout'],
   });

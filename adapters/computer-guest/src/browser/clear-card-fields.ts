@@ -9,7 +9,7 @@ const CLEAR_SCRIPT = `(() => {
     if (!isCardField(el)) continue;
     if (el.tagName === 'SELECT') el.selectedIndex = -1;
     else el.value = '';
-    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 })()`;
