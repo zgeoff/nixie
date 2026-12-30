@@ -48,15 +48,15 @@ with each one that nixie could find.
 ### When attachments are missing
 
 Look for a `warning: this backup is not whole` line in the output of each backup. When some
-attachments are missing from the folder that `NIXIE_FILES_DIR` names, or have the wrong size, nixie
-backs up everything else and exits with code 0. It lists each of those attachments in a line of its
-own, such as `missing <file_id>, image/png, uploaded 2026-03-04`. It can't give the file's name,
-because the name is encrypted.
+attachments are missing from the `NIXIE_FILES_DIR` folder, or have the wrong size, nixie backs up
+everything else and exits with code 0. It lists each of those attachments in a line of its own, such
+as `missing <file_id>, image/png, uploaded 2026-03-04`. It can't give the file's name, because the
+name is encrypted.
 
 Copy each listed file into the `NIXIE_FILES_DIR` folder from the `files` folder of an older backup,
 where it has the same `<file_id>` as its name. If you have no copy left, ask nixie to forget the
-file by its ID. Every backup lists the file until you do one of these. Until then, delete no older
-backup, and stop any schedule of your own that does.
+file by its ID. Every backup lists the file until you do one of these. Until then, keep every older
+backup, and stop any schedule of your own that deletes them.
 
 The backup refuses with `files-missing` when the folder holds none of the attachments, because the
 disk may not be mounted. Mount the folder or fix `NIXIE_FILES_DIR`. If you lost every attachment,
