@@ -1,9 +1,5 @@
 import { expect, test } from 'bun:test';
-import { pickHealthRefusal } from './pick-health-refusal.ts';
-
-test('it accepts a ready nixie', () => {
-  expect(pickHealthRefusal('ready', [])).toBeNull();
-});
+import { formatHealthRefusal } from './format-health-refusal.ts';
 
 test.each([
   ['degraded', 'nixie reports degraded: models (no model answers), disk (full)'],
@@ -14,9 +10,11 @@ test.each([
     { part: 'disk', reason: 'full' },
   ];
 
-  expect(pickHealthRefusal(status, down)).toBe(refusal);
+  expect(formatHealthRefusal(status, down)).toBe(refusal);
 });
 
 test('it says so when the log names no part, as while nixie starts', () => {
-  expect(pickHealthRefusal('unready', [])).toBe('nixie reports unready, and its log names no part');
+  expect(formatHealthRefusal('unready', [])).toBe(
+    'nixie reports unready, and its log names no part',
+  );
 });
