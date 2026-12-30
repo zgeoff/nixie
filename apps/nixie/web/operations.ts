@@ -650,6 +650,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly isConnected: boolean;
         readonly service: string;
+        readonly company: string;
         readonly origin: string;
         readonly voices: readonly string[];
         readonly defaultModel: string;

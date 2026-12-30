@@ -143,6 +143,7 @@ export function createScriptedSpeech() {
 
   const service: SpeechService = {
     name: 'Test Speech',
+    company: 'Test Speech Company',
     origin: 'https://speech.test',
     keySites: {
       origins: ['https://speech.test'],

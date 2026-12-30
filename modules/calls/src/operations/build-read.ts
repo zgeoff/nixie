@@ -41,6 +41,7 @@ const askedCall = z.object({
 const output = z.object({
   isConnected: z.boolean(),
   service: z.string(),
+  company: z.string(),
   origin: z.string(),
   voices: z.array(z.string()),
   defaultModel: z.string(),
@@ -74,6 +75,7 @@ export function buildRead(
       return done({
         isConnected: await readHasKey(tx),
         service: speech.name,
+        company: speech.company,
         origin: speech.origin,
         voices: [...speech.voices],
         defaultModel: speech.defaults.model,

@@ -9,6 +9,7 @@ export function buildMockCallsRead(options: MockCallsReadOptions = {}): CallsRea
   return {
     isConnected: true,
     service: 'Lark Voice',
+    company: 'Lark Labs',
     origin: 'https://speech.example',
     voices: ['wren', 'finch'],
     defaultModel: 'speaker-1',

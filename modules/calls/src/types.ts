@@ -109,6 +109,9 @@ export type Opened =
 export interface SpeechService {
   // What the page and a card call it.
   readonly name: string;
+
+  // Who runs the service, which the page names as who receives what a call sends.
+  readonly company: string;
   readonly origin: string;
 
   // Where the key may go, and the header it goes in.

@@ -11,6 +11,7 @@ export interface GrokVoiceOptions {
 export function createGrokVoice(options: GrokVoiceOptions) {
   return {
     name: 'Grok Voice',
+    company: 'xAI',
     origin: ORIGIN,
     keySites: {
       origins: [ORIGIN],
