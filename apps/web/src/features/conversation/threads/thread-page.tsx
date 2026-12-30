@@ -12,10 +12,8 @@ import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { reverseValues } from '../../../system/utils/reverse-values.ts';
 import { mergeMessages } from '../merge-messages.ts';
-import { OpenTurnContext } from '../open-turn-context.ts';
 import { OutboxContext } from '../outbox-context.ts';
 import { pickPostedMessageID } from '../pick-posted-message-id.ts';
-import { RetryWaitContext } from '../retry-wait-context.ts';
 import { ThreadConversation } from '../thread-conversation.tsx';
 import { useOutbox } from '../use-outbox.ts';
 import { ThreadParticipantControls } from './thread-participant-controls.tsx';
@@ -50,8 +48,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const actors = useActors();
   const agents = useThreadAgents();
   const originalOutbox = use(OutboxContext);
-  const originalWait = use(RetryWaitContext);
-  const originalTurnID = use(OpenTurnContext);
   const isLiveUnavailable = useLiveUnavailable();
   const [wantedPages, setWantedPages] = useState(0);
   const [erased, setErased] = useState<readonly string[]>([]);
@@ -201,11 +197,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         status,
         messages,
         replies: live?.live.replies ?? [],
-        turn:
-          live?.live.turn ??
-          (isOriginal && originalTurnID !== null
-            ? { turnID: originalTurnID, text: '', calls: [] }
-            : null),
+        turn: live?.live.turn ?? null,
         endedTurnIDs: live?.live.endedTurnIDs ?? [],
         isLiveUnavailable,
         hasEarlier: hasNextPage,
@@ -273,7 +265,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
           }
         },
       }}
-      shownWait={live?.retryWait ?? (isOriginal ? originalWait : null)}
+      shownWait={live?.retryWait ?? null}
       threadID={threadID}
     />
   );

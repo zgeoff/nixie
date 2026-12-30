@@ -138,6 +138,9 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
     text: string,
   ) => Promise<boolean>;
 
+  // Every open thread with a step running or a turn that has yet to end.
+  readonly readWorkingThreadIDs: WiredReadPort<[], readonly string[]>;
+
   // The user's IANA zone now: that of their newest message on any thread that carries one the runtime
   // can format, or else homeZone. Hand it to whatever reads a local time.
   readonly readZone: (wired: WiredRead) => Promise<string>;

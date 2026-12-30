@@ -38,8 +38,9 @@ import { writeLookDue } from '../runs/write-look-due.ts';
 import { writeRunBegan } from '../runs/write-run-began.ts';
 import { writeRunStopped } from '../runs/write-run-stopped.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
-import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
+import { readCause } from '../state/read-cause.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
+import { readWorkingThreadIDs } from '../state/read-working-thread-ids.ts';
 import { THREADS_PROJECTION } from '../state/threads-projection.ts';
 import { readNextThread } from '../steps/read-next-thread.ts';
 import { reserveReply } from '../steps/reserve-reply.ts';
@@ -380,14 +381,11 @@ export function createThreadsService(
     readUpgradeDeliveries: kit.readPort(readDeliveriesForUpgrade),
     readTriggers: kit.readPort((tx, threadID) => readTriggerListings(tx, threadID, triggerDeps)),
     ...resolveRecordPorts(kit, () => known.types),
-    readCause: kit.readPort(async (tx, threadID) => {
-      const thread = await readThreadRow(tx, threadID);
-
-      return thread === null ? [] : collectThreadSubjects(thread);
-    }),
+    readCause: kit.readPort(readCause),
     wasTyped: kit.readPort((tx, action, typed) =>
       readWasTyped(tx, { action, text: typed }, known.types),
     ),
+    readWorkingThreadIDs: kit.readPort(readWorkingThreadIDs),
     readZone: kit.readPort(readUserZone),
     readZoneSource: kit.readPort(async (tx) => {
       const zone = await readMessageZone(tx, known.types);

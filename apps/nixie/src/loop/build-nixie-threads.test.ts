@@ -2095,3 +2095,29 @@ test('it refuses to let an agent forget a tool call of another agent', async () 
 
   expect(asked).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
 });
+
+test('it tells a client that connects why each agent waits for its model, whatever thread it works in', async () => {
+  const ctx = await setupTest([]);
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push(
+    { ...ctx.silent, when: ctx.isOriginal },
+    { fail: { error: 'overloaded', detail: 'busy' }, when: ctx.isGuest },
+  );
+
+  await ctx.send('Who minds the gate?', joined.membershipVersion);
+
+  await waitFor(async () => {
+    const previews = await ctx.readNixie().readCurrentPreviews();
+
+    expect(previews).toStrictEqual([
+      { kind: 'turn-started', threadID: joined.guest.inboxID, turnID: expect.any(String) },
+      {
+        kind: 'retry-wait',
+        threadID: joined.guest.inboxID,
+        reason: 'overloaded',
+        nextAtMs: expect.any(Number),
+      },
+    ]);
+  });
+});
