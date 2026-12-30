@@ -73,12 +73,15 @@ test('it leaves a store that the configured path links to in a folder that is na
   expect(ctx.readStages()).toStrictEqual(['nixie.db.restoring-a1B2c3']);
 });
 
-test('it leaves a backup in a folder that is named as a stage', () => {
+test.each([
+  { holds: 'a backup', file: 'keys.db' },
+  { holds: "the user's own file", file: 'seeds.csv' },
+])('it leaves a folder that is named as a stage and holds $holds', (row) => {
   const ctx = setupTest();
 
   ctx.writeStoreWithStage('nixie.db');
 
-  writeFileSync(join(ctx.folder, 'nixie.db.restoring-a1B2c3', 'keys.db'), 'the keys of a backup');
+  writeFileSync(join(ctx.folder, 'nixie.db.restoring-a1B2c3', row.file), 'text to keep');
 
   ctx.createCleanup('nixie.db')();
 
