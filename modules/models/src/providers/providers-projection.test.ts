@@ -129,7 +129,7 @@ test('it keeps the imported key and its history while clearing retired provider 
     const [row] = updated.rows;
 
     invariant(
-      isRecord(row) && typeof row.subject_id === 'string',
+      isRecord(row) && typeof row['subject_id'] === 'string',
       'the imported provider has a subject',
     );
 
@@ -139,7 +139,7 @@ test('it keeps the imported key and its history while clearing retired provider 
         atMs: ctx.host.clock.now(),
         actorID: 'owner',
         kind: 'models.key-taken',
-        subject: { type: PROVIDER_SUBJECT_TYPE, id: row.subject_id },
+        subject: { type: PROVIDER_SUBJECT_TYPE, id: row['subject_id'] },
         clear: { provider, digest: 'digest-1' },
         content: { kind: 'present', payload: {} },
       },
