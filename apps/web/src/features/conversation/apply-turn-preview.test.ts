@@ -33,12 +33,10 @@ test('it builds the preview of a turn from its text and tool uses', () => {
     emptyLiveConversation,
   );
 
-  expect(state.replies).toStrictEqual([{ messageID: 'msg-1', text: 'Let me ' }]);
-
-  expect(state.turn).toStrictEqual({
-    turnID: 'turn-1',
-    messageID: 'msg-2',
-    text: 'check.',
+  expect(state).toStrictEqual({
+    ...emptyLiveConversation,
+    replies: [{ messageID: 'msg-1', text: 'Let me ' }],
+    turn: { turnID: 'turn-1', messageID: 'msg-2', text: 'check.' },
   });
 });
 
@@ -50,7 +48,22 @@ test('it starts a preview from its text when the stream opened in the middle of 
     text: 'and so',
   });
 
-  expect(state.turn).toStrictEqual({ turnID: 'turn-9', text: 'and so' });
+  expect(state).toStrictEqual({
+    ...emptyLiveConversation,
+    turn: { turnID: 'turn-9', text: 'and so' },
+  });
+});
+
+test('it starts a preview from the end of a tool when the stream opened while the tool ran', () => {
+  const state = applyTurnPreview(emptyLiveConversation, {
+    kind: 'tool-use-ended',
+    threadID: 'conversation',
+    turnID: 'turn-9',
+    name: 'garden_water',
+    outcome: 'done',
+  });
+
+  expect(state).toStrictEqual({ ...emptyLiveConversation, turn: { turnID: 'turn-9', text: '' } });
 });
 
 test('it ends an interrupted turn, and keeps the words of the reply it was writing', () => {

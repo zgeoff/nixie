@@ -16,7 +16,6 @@ interface MessageHeader {
   readonly replyTo?: string;
 }
 
-// A message as the page draws it.
 export type Message = MessageHeader &
   (
     | { readonly state: 'present'; readonly text: string; readonly files?: readonly string[] }

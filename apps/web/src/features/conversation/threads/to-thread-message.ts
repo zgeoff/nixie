@@ -41,18 +41,13 @@ export function toThreadMessage(
     return { ...header, author: actor, state: 'forgotten' };
   }
 
-  const words = {
+  return {
     ...header,
-    state: 'present' as const,
+    author: actor,
+    state: 'present',
     text: message.text,
     ...(message.fileIDs === undefined ? {} : { files: message.fileIDs }),
   };
-
-  if (actor.kind === 'actor') {
-    return { ...words, author: actor };
-  }
-
-  return { ...words, author: actor };
 }
 
 function formatAuthorship(

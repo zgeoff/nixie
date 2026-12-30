@@ -1,6 +1,5 @@
 import type { Message } from '../types.ts';
 
-// A message as the page draws it: present, from the owner's actor.
 export function buildMockMessage(
   overrides: Partial<Extract<Message, { state: 'present' }>> = {},
 ): Message {
