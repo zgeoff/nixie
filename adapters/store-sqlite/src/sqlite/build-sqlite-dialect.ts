@@ -79,8 +79,8 @@ function buildConnection(worker: SqliteWorker): DatabaseConnection {
       return buildQueryResult<R>(result);
     },
 
-    async *streamQuery<R>(compiledQuery: CompiledQuery): AsyncIterableIterator<QueryResult<R>> {
-      yield await this.executeQuery<R>(compiledQuery);
+    streamQuery: () => {
+      throw new Error('this store does not stream rows');
     },
   };
 }
