@@ -10,7 +10,6 @@ test.each([
     {
       text: 'Water the beans.',
       from: 'owner',
-      sender: 'Ida',
       zone: 'Europe/London',
       session: 'the shed tablet',
       writtenAtMs: 900,

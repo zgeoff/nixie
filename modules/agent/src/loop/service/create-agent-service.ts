@@ -413,25 +413,15 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
               const list = await built.tools.readTools({ wired, ...asked });
 
-              const readPrompt = running.options.readPrompt;
+              const prompt = await running.options.readPrompt(tx, threadID, {
+                tools: (asked.canLoad
+                  ? await built.tools.readTools({ wired, canLoad: false, carried: [] })
+                  : list
+                ).loaded,
+                capability: step.capability,
+              });
 
-              const prompt =
-                readPrompt === undefined
-                  ? { system: await running.options.renderSystem(tx, threadID) }
-                  : await readPrompt(tx, threadID, {
-                      tools: (asked.canLoad
-                        ? await built.tools.readTools({ wired, canLoad: false, carried: [] })
-                        : list
-                      ).loaded,
-                      capability: step.capability,
-                    });
-
-              const persona =
-                'persona' in prompt
-                  ? prompt.persona
-                  : await running.options.readPersona?.(tx, threadID);
-
-              return { ...prompt, persona: persona ?? null, ...list };
+              return { ...prompt, persona: prompt.persona ?? null, ...list };
             });
 
             return now;

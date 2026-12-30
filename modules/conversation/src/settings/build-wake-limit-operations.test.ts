@@ -11,7 +11,7 @@ async function setupTest() {
     const conversation = createConversation({
       ownerName: 'Avery',
       readZone: given.readZone,
-      renderSystem: () => Promise.resolve('Help tend the garden.'),
+      readPrompt: () => Promise.resolve({ system: 'Help tend the garden.' }),
       wordForUser: () => Promise.resolve(null),
       readToolUses: () => Promise.reject(new Error('the wake limit does not read tool uses')),
       ordinary: {

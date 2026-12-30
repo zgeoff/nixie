@@ -61,7 +61,7 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
     step,
     {
       slots: 1,
-      renderSystem: () => Promise.resolve(''),
+      readPrompt: () => Promise.resolve({ system: '' }),
       onTurnEnded: () => Promise.resolve(),
     },
     {

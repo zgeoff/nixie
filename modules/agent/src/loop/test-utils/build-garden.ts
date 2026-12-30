@@ -61,19 +61,18 @@ export function buildGarden(parts: GardenParts) {
               ...(readOtherAgents === undefined ? {} : { otherAgents: readOtherAgents() }),
             }),
         }),
-    renderSystem: () => Promise.resolve(renderSystem()),
-    ...(promptVersion === undefined
-      ? {}
-      : {
-          readPrompt: () =>
-            Promise.resolve({
-              system: renderSystem(),
+    readPrompt: () =>
+      Promise.resolve({
+        system: renderSystem(),
+        persona: hooks.persona ?? facts.persona,
+        ...(promptVersion === undefined
+          ? {}
+          : {
               versions: [
                 { prompt: 'instructions', itemID: 'bed-guidance', version: promptVersion },
               ],
             }),
-        }),
-    readPersona: () => Promise.resolve(hooks.persona ?? facts.persona),
+      }),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     ...(renderCompaction === undefined
       ? {}
@@ -99,7 +98,7 @@ export function buildGarden(parts: GardenParts) {
         kind: 'garden.logged',
         subject: tx.newSubject('garden.bed'),
         clear: {
-          line: end.failure === null ? `turn ${end.outcome}` : `turn failed: ${end.failure.text}`,
+          line: end.failure === null ? `turn ${end.outcome}` : `turn failed: ${end.failure}`,
         },
       });
     },

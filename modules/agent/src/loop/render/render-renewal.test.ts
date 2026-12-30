@@ -35,7 +35,6 @@ test("it frames each message as the live transcript does: the owner's in an owne
           { from: 'assistant', atMs: Date.parse('2026-10-13T03:06:00Z'), text: 'Booked.' },
           {
             from: 'sender',
-            sender: 'tasks',
             messageType: 'task-messages',
             blockID: '0a1b2c3d4e5f',
             atMs: Date.parse('2026-10-13T04:00:00Z'),
@@ -68,7 +67,6 @@ test('it frames a delivered message with no type as a message', () => {
         messages: [
           {
             from: 'sender',
-            sender: 'reminders',
             blockID: '0a1b2c3d4e5f',
             atMs: Date.parse('2026-10-13T04:00:00Z'),
             text: 'Dentist at 9.',

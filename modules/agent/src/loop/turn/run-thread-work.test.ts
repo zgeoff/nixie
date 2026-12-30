@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
-import type { ContextSource, ModelEvent, ModelProvider, TurnFailure } from '../../types.ts';
+import type { ContextSource, ModelEvent, ModelProvider } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { buildScriptedProvider } from '../test-utils/build-scripted-provider.ts';
 import type { ScriptedReply } from '../test-utils/build-scripted-provider.ts';
@@ -361,51 +361,31 @@ test('it stops a thread that rebuilds again and again at an interrupt between tw
 test.each<{
   title: string;
   replies: readonly ScriptedReply[];
-  failure: TurnFailure;
+  failure: string;
 }>([
   {
     title: 'the refused request with its error',
     replies: [{ fail: { error: 'invalid_request', detail: 'max_tokens is too large' } }],
-    failure: {
-      text: 'nixie could not answer: the model provider refused the request (invalid_request). Write again to retry.',
-      lastError: 'max_tokens is too large',
-    },
+    failure:
+      'nixie could not answer: the model provider refused the request (invalid_request). Write again to retry.',
   },
   {
     title: 'the request that nixie may not send and how to get past it',
     replies: [{ fail: { error: 'not_allowed', detail: 'the address is in a denied range' } }],
-    failure: {
-      text: "nixie could not answer: it may not contact the model. Check the model's address and what nixie's network settings allow, then write again.",
-      lastError: 'the address is in a denied range',
-    },
+    failure:
+      "nixie could not answer: it may not contact the model. Check the model's address and what nixie's network settings allow, then write again.",
   },
   {
     title: 'the refused account and how to get past it',
     replies: [{ fail: { error: 'billing', detail: 'the card is out of credit' } }],
-    failure: {
-      text: 'nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account, then write again.',
-      lastError: 'the card is out of credit',
-    },
+    failure:
+      'nixie could not answer: the model provider refused the request for the account (billing, quota or account limits). Check the provider account, then write again.',
   },
   {
     title: 'the missing model and how to get past it',
     replies: [{ fail: { error: 'model_not_found', detail: 'no model is named fern' } }],
-    failure: {
-      text: 'nixie could not answer: the model provider has no such model. Check the configured model, then write again.',
-      lastError: 'no model is named fern',
-    },
-  },
-  {
-    title: 'the newest of several errors',
-    replies: [
-      { fail: { error: 'sandbox', detail: 'the shed is locked' } },
-      { fail: { error: 'sandbox', detail: 'the path is flooded' } },
-      { fail: { error: 'sandbox', detail: 'the oven is cold' } },
-    ],
-    failure: {
-      text: 'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
-      lastError: 'the oven is cold',
-    },
+    failure:
+      'nixie could not answer: the model provider has no such model. Check the configured model, then write again.',
   },
   {
     title: 'the memory limit once, when the sandbox was killed for memory',
@@ -415,10 +395,8 @@ test.each<{
         detail: 'the guest ran out of memory in its 512 MiB sandbox',
       },
     })),
-    failure: {
-      text: 'nixie could not answer: the guest ran out of memory in its 512 MiB sandbox. Write again to retry.',
-      lastError: null,
-    },
+    failure:
+      'nixie could not answer: the guest ran out of memory in its 512 MiB sandbox. Write again to retry.',
   },
   {
     title: "how many requests went unanswered, when a sandbox's own error quotes the memory limit",
@@ -428,10 +406,8 @@ test.each<{
         detail: 'no guest started: the guest ran out of memory in its 512 MiB sandbox',
       },
     })),
-    failure: {
-      text: 'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
-      lastError: 'no guest started: the guest ran out of memory in its 512 MiB sandbox',
-    },
+    failure:
+      'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
   },
 ])('it tells the feature why a turn failed: $title', async (row) => {
   const ctx = await setupTest();
@@ -481,10 +457,8 @@ test('it tells the feature of no error before the last answer when restarts cut 
     [
       {
         outcome: 'failed',
-        failure: {
-          text: 'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
-          lastError: null,
-        },
+        failure:
+          'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
       },
     ],
   );
@@ -514,12 +488,9 @@ test('it sends nothing, stores no request and waits for you when the frame passe
     ends: [
       {
         outcome: 'failed',
-        failure: {
-          text: expect.stringMatching(
-            /^This request holds \d+ bytes, more than the 6000 bytes that nixie sends a model at once, so nixie did not send it\. Start fresh with a shorter message\.$/u,
-          ),
-          lastError: null,
-        },
+        failure: expect.stringMatching(
+          /^This request holds \d+ bytes, more than the 6000 bytes that nixie sends a model at once, so nixie did not send it\. Start fresh with a shorter message\.$/u,
+        ),
       },
     ],
   });

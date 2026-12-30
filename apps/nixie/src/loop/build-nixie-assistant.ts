@@ -3,12 +3,7 @@ import type { AgentService, SummaryTarget, ThreadToolUses } from '@heynixie/agen
 import type { CallsOptions } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
-import {
-  DEFAULT_OWNER_NAME,
-  collectFeatureNames,
-  renderAgentIdentity,
-  renderSafetyText,
-} from '@heynixie/instructions';
+import { DEFAULT_OWNER_NAME, renderAgentIdentity, renderSafetyText } from '@heynixie/instructions';
 import type { Actor, Policy, WiredRead, WiredTx } from '@heynixie/kernel';
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
@@ -37,7 +32,7 @@ import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import { makeReadShortID } from '../notebook/make-read-short-id.ts';
 import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import { makeReadIsHidden } from '../records/make-read-is-hidden.ts';
-import { CONTEXT_CALLER, CONVERSATION_FEATURE, RULE_SETTINGS } from '../start/constants.ts';
+import { CONTEXT_CALLER, RULE_SETTINGS } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { writeThreadUpgrade } from '../upgrade/write-thread-upgrade.ts';
 import { ABILITIES } from './abilities.ts';
@@ -196,12 +191,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       return { ...rendered, persona: texts.persona ?? '' };
     },
     ordinary: { ...ordinary, readImportedWords: legacy.readImportedWords },
-    renderSystem: () => {
-      const features = collectFeatureNames(reach.forKind(CONVERSATION_FEATURE));
-
-      return Promise.resolve(instructing.renderSession({ owner, features }));
-    },
-    readPersona: instructing.readPersona,
     renderCompaction,
     ownerName,
     readZone,

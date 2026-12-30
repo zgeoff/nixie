@@ -35,7 +35,7 @@ async function setupTest() {
 
   const work = agent.modelThreads.use<GardenScope>({
     slots: 1,
-    renderSystem: () => Promise.resolve('You tend a garden.'),
+    readPrompt: () => Promise.resolve({ system: 'You tend a garden.' }),
   });
 
   const kit = defineFeature()({

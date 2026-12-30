@@ -36,9 +36,6 @@ export interface ThreadMessage {
   readonly atMs: number;
   readonly from: ThreadAuthor;
 
-  // The sender's name for a delivered message, such as a reminder's feature.
-  readonly sender?: string;
-
   // The short ID the model reads and passes for the message, never its UUID.
   readonly shortID?: string;
 
@@ -86,26 +83,16 @@ export interface ThreadMessage {
 
 export type TurnOutcome = 'finished' | 'interrupted' | 'failed' | 'limit';
 
-// Why a turn failed, for a thread that words its own failures.
-export interface TurnFailure {
-  // The loop's own sentence, which says how to retry only where writing again would.
-  readonly text: string;
-
-  // The provider's own words for the last request that failed, which come from outside nixie, or null
-  // when none are left or the text already gives them.
-  readonly lastError: string | null;
-}
-
 export interface TurnEnded {
   readonly turnID: string;
   readonly outcome: TurnOutcome;
-  readonly interruptedBy?: SubjectRef;
 
   // The run that an earlier release opened the turn for, left out for any other turn.
   readonly scopeID?: string;
 
-  // Why the turn failed, for a thread that tells its own reader.
-  readonly failure?: TurnFailure;
+  // Why the turn failed, in the loop's own sentence, for a thread that tells its own reader. It says how
+  // to retry only where writing again would.
+  readonly failure?: string;
 }
 
 // One model request's end, in the transaction that records it, so a restart never counts it twice.
