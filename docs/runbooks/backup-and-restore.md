@@ -94,9 +94,9 @@ backup, and items you forgot can come back. A complete backup needs no keys from
 the restore refuses because `nixie.db` and `keys.db` don't belong together, or because `keys.db` has
 lost keys, choose another backup.
 
-When the store in place is too damaged to open, the restore moves it to
-`<data_path>.damaged-<time>`, with any log beside it, and prints where it went. Delete it once you
-no longer need it, because it can hold your keys.
+When the store in place is too damaged to open, the restore moves it to `<data_path>.damaged-<time>`
+and prints where it went. It can hold your keys, so once you no longer need it, delete it and any
+`-wal` and `-shm` file of the same name.
 
 The backup must hold every file its store keeps outside the database, even when those files are
 already at the destination. Restore adds files the destination lacks and preserves the files there.

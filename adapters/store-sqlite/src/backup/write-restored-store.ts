@@ -146,12 +146,20 @@ async function writeJoinedStore(
     }
   }
 
+  const restored: RestoredBackup = { kind: 'restored' };
+
   if (live?.kind === 'damaged') {
-    const aside = moveStoreAside(storePath, request.clock.now());
+    const aside = moveStoreAside(storePath, request.clock.now(), () => {
+      steps.moveStore(restoring, storePath);
+    });
+
+    work.progress.restored = restored;
 
     request.warn(
-      `the store at ${request.dataPath} was damaged (${live.reason}), so the restore moved it to ${aside}, with any log beside it. It can still hold your keys: delete it once you no longer need it`,
+      `the store at ${request.dataPath} was damaged (${live.reason}), so the restore moved it to ${aside}. It can still hold your keys: once you no longer need it, delete it and any -wal and -shm file of the same name`,
     );
+
+    return restored;
   }
 
   // SQLite would replay the old store's log into the restored file.
@@ -159,8 +167,6 @@ async function writeJoinedStore(
   rmSync(`${storePath}-shm`, { force: true });
 
   steps.moveStore(restoring, storePath);
-
-  const restored: RestoredBackup = { kind: 'restored' };
 
   work.progress.restored = restored;
 

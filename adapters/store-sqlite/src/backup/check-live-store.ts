@@ -1,4 +1,6 @@
-import { Database } from 'bun:sqlite';
+import { Database, constants } from 'bun:sqlite';
+import { existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -78,10 +80,10 @@ export async function checkLiveStore(work: RestoreWork): Promise<LiveStore> {
 const tableRows = z.array(z.object({ name: z.string() }));
 
 // The tables of every nixie store that a database with tables lacks. It gives none for a file that
-// it can't read, which the open reports, and changes nothing in another program's database.
+// it can't read, which the open reports.
 function readMissingTables(storePath: string): readonly string[] {
   try {
-    using db = new Database(storePath, { readonly: true });
+    using db = openUnchanged(storePath);
 
     const rows = tableRows.parse(
       db.query("select name from sqlite_schema where type = 'table'").all(),
@@ -99,6 +101,17 @@ function readMissingTables(storePath: string): readonly string[] {
 
     throw error;
   }
+}
+
+// A plain read makes a log beside a store that has none, and refuses a file that a kill left part way
+// through a write. An immutable read does neither, but misses what is in a log that is there.
+function openUnchanged(storePath: string): Database {
+  return existsSync(`${storePath}-wal`)
+    ? new Database(storePath, { readonly: true })
+    : new Database(
+        `${pathToFileURL(storePath).href}?immutable=1`,
+        constants.SQLITE_OPEN_READONLY | constants.SQLITE_OPEN_URI,
+      );
 }
 
 // The restore holds nixie's writer lock, so only another program can lock the store's own file.

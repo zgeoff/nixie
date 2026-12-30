@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import { match } from 'ts-pattern';
 import { formatStoreState } from './format-store-state.ts';
 import { readFileDamage } from './read-file-damage.ts';
 import type { BackupFiles, RefusedRestore } from './types.ts';
@@ -13,12 +14,12 @@ export async function readBackupDamage(
 
     if (damage !== null) {
       const state = formatStoreState(dataPath, files.hasLive);
-      const found = damage.kind === 'damaged' ? 'is damaged' : "can't be read";
 
-      const next =
-        damage.kind === 'damaged'
-          ? 'Restore another backup'
-          : 'Put that right, then run the restore again';
+      const [found, next] = match(damage.kind)
+        .returnType<readonly [string, string]>()
+        .with('damaged', () => ['is damaged', 'Restore another backup'])
+        .with('unreadable', () => ["can't be read", 'Put that right, then run the restore again'])
+        .exhaustive();
 
       return {
         kind: 'refused',

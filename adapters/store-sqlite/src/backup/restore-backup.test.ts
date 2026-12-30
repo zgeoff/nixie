@@ -328,6 +328,41 @@ function setupTest() {
       other.close();
     },
 
+    // Puts another program's database at the data path, in the mode that keeps a write-ahead log.
+    writeOtherLoggedDatabase: () => {
+      rmSync(dataPath);
+
+      const other = new Database(dataPath);
+
+      other.run('pragma journal_mode = wal');
+      other.run('create table tools (name text)');
+      other.close();
+    },
+
+    // Puts another program's database at the data path, as a kill part way through a write leaves it.
+    writeOtherKilledDatabase: () => {
+      const running = join(folder, 'other.db');
+
+      const other = new Database(running);
+
+      other.run('create table tools (name blob)');
+
+      for (let tool = 0; tool < 100; tool += 1) {
+        other.run('insert into tools values (zeroblob(3000))');
+      }
+
+      // With few pages in memory, SQLite writes some to the file before the commit.
+      other.run('pragma cache_size = 2');
+      other.run('begin immediate');
+      other.run('update tools set name = randomblob(3000)');
+
+      copyFileSync(running, dataPath);
+      copyFileSync(`${running}-journal`, `${dataPath}-journal`);
+
+      other.run('rollback');
+      other.close();
+    },
+
     // Keeps this user out of a folder until the call that it gives back.
     lockFolder: (name: string) => {
       const path = join(folder, name);
@@ -1742,7 +1777,7 @@ test.each([
   }).toStrictEqual({
     ended: 'restored',
     line: expect.stringMatching(
-      /^the store at .*nixie\.db was damaged \(.+\), so the restore moved it to .*nixie\.db\.damaged-5000, with any log beside it\. It can still hold your keys: delete it/u,
+      /^the store at .*nixie\.db was damaged \(.+\), so the restore moved it to .*nixie\.db\.damaged-5000\. It can still hold your keys: once you no longer need it, delete it and any -wal and -shm file/u,
     ),
     isKept: true,
     isErased: false,
@@ -1866,6 +1901,56 @@ test('it refuses to replace a database that is no nixie store, and leaves it as 
     isKept: true,
     logs: [],
   });
+});
+
+test("it leaves no log beside another program's database that it refuses to replace", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.writeOtherLoggedDatabase();
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, logs: ctx.readLogs() }).toStrictEqual({ ended: 'refused', logs: [] });
+});
+
+test("it refuses to replace another program's database that a kill left part way through a write", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.writeOtherKilledDatabase();
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved');
+
+  expect({
+    ended,
+    isKept: ctx.readDataFile().equals(before),
+    hasJournal: existsSync(`${ctx.dataPath}-journal`),
+  }).toStrictEqual({ ended: 'refused', isKept: true, hasJournal: true });
+});
+
+test('it puts a damaged store back when the last step fails', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  writeFileSync(ctx.dataPath, 'these bytes are not a database file, only plain text');
+
+  const ended = await ctx.restoreWith('saved', {
+    moveStore: (from, to) => {
+      renameSync(from, join(to, 'no-folder', 'nixie.db'));
+    },
+  });
+
+  expect({
+    ended,
+    hasStore: existsSync(ctx.dataPath),
+    hasAside: existsSync(`${ctx.dataPath}.damaged-5000`),
+  }).toStrictEqual({ ended: 'refused', hasStore: true, hasAside: false });
 });
 
 test('it says why a file of the backup could not be copied, keeps the store and leaves nothing behind', async () => {
