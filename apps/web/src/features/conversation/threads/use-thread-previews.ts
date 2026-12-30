@@ -1,28 +1,29 @@
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
 import { pickWorkingLine } from '../../../system/live/pick-working-line.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { applyReopening, applyTurnPreview, emptyLiveConversation } from '../apply-turn-preview.ts';
 import type { LiveConversation } from '../apply-turn-preview.ts';
-import { pickRetryWait } from '../pick-retry-wait.ts';
+import { LiveTurnsContext } from '../live-turns-context.ts';
 import type { RetryWait } from '../types.ts';
-import type { Participant } from './types.ts';
 
-export interface InboxPreview {
+interface StreamedPreview {
   readonly live: LiveConversation;
-  readonly retryWait: RetryWait | null;
   readonly line: string | null;
 }
 
-const emptyInbox: InboxPreview = { live: emptyLiveConversation, retryWait: null, line: null };
+export interface InboxPreview extends StreamedPreview {
+  readonly retryWait: RetryWait | null;
+}
 
-export function useThreadPreviews(
-  participants: readonly Participant[],
-): ReadonlyMap<string, InboxPreview> {
+const emptyInbox: StreamedPreview = { live: emptyLiveConversation, line: null };
+
+export function useThreadPreviews(inboxIDs: readonly string[]): ReadonlyMap<string, InboxPreview> {
   const feed = useLiveFeed();
-  const [previews, setPreviews] = useState<ReadonlyMap<string, InboxPreview>>(new Map());
+  const liveTurns = use(LiveTurnsContext);
+  const [previews, setPreviews] = useState<ReadonlyMap<string, StreamedPreview>>(new Map());
 
   useEffect(() => {
-    const ids = new Set(participants.map((participant) => participant.inboxID));
+    const ids = new Set(inboxIDs);
 
     setPreviews((current) => new Map([...current].filter(([id]) => ids.has(id))));
 
@@ -52,12 +53,27 @@ export function useThreadPreviews(
 
         return new Map(current).set(id, {
           live: applyTurnPreview(previous.live, event.preview),
-          retryWait: pickRetryWait(previous.retryWait, event, id),
           line: pickWorkingLine(previous.line, event, id),
         });
       });
     });
-  }, [feed, participants]);
+  }, [feed, inboxIDs]);
 
-  return previews;
+  // The page may have opened after the stream told of the turn.
+  return new Map(
+    inboxIDs.map((id) => {
+      const streamed = previews.get(id) ?? emptyInbox;
+      const turnID = liveTurns.get(id)?.turnID ?? null;
+      const opened = turnID === null ? null : { turnID, text: '', calls: [] };
+
+      return [
+        id,
+        {
+          ...streamed,
+          live: { ...streamed.live, turn: streamed.live.turn ?? opened },
+          retryWait: liveTurns.get(id)?.retryWait ?? null,
+        },
+      ];
+    }),
+  );
 }

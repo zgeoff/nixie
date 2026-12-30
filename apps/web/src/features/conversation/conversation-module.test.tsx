@@ -15,7 +15,7 @@ import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
 import { conversationModule } from './conversation-module.tsx';
 import { ConversationProvider } from './conversation-provider.tsx';
-import { OpenTurnContext } from './open-turn-context.ts';
+import { LiveTurnsContext } from './live-turns-context.ts';
 import { buildMockThreadMessage } from './test-utils/build-mock-thread-message.ts';
 import { buildMockThreadRead } from './test-utils/build-mock-thread-read.ts';
 import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-record.ts';
@@ -643,6 +643,85 @@ test('it stops showing nixie working on a message whose turn ended with no reply
   expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
+test('it still says why any thread waits for its model once you come back to its page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead({
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard',
+        membershipVersion: 1,
+        participants: [
+          {
+            threadID: 'orchard',
+            inboxID: 'orchard-inbox',
+            agentID: 'agent-larch',
+            membershipID: 'member-larch',
+            model: null,
+          },
+        ],
+      },
+    }),
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const page = renderConversation(stub, { threadID: 'orchard' });
+
+  page.open();
+
+  await page.rendered.findByLabelText('Message');
+
+  page.preview({ kind: 'turn-started', threadID: 'orchard-inbox', turnID: 'turn-1' });
+
+  page.preview({
+    kind: 'model-wait',
+    threadID: 'orchard-inbox',
+    waitsFor: { kind: 'sandbox-host' },
+  });
+
+  await page.rendered.findByText(/the sandbox host .* isn’t ready/u);
+
+  const away = page.rendered.getByRole('button', { name: 'Another page' });
+
+  await user.click(away);
+  await user.click(away);
+
+  const reason = await page.rendered.findByText(/the sandbox host .* isn’t ready/u);
+
+  expect(reason).toBeVisible();
+  expect(page.rendered.getByRole('button', { name: 'Interrupt' })).toBeVisible();
+});
+
+test('it says why the main conversation waits for its model while its messages load', async () => {
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.hold('conversation.read-thread');
+
+  const page = renderConversation(stub);
+
+  await page.rendered.findByLabelText('Message');
+
+  page.open();
+  page.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' });
+
+  page.preview({
+    kind: 'model-wait',
+    threadID: 'conversation',
+    waitsFor: { kind: 'sandbox-host' },
+  });
+
+  const reason = await page.rendered.findByText(/the sandbox host .* isn’t ready/u);
+
+  expect(reason).toBeVisible();
+  expect(page.rendered.getByRole('button', { name: 'Interrupt' })).toBeVisible();
+});
+
 test('it shows Interrupt on a page that opens after the stream told of the turn', async () => {
   const streams = buildLiveStreams();
   const page = Promise.withResolvers<{ default: typeof ThreadPage }>();
@@ -660,7 +739,9 @@ test('it shows Interrupt on a page that opens after the stream told of the turn'
         <ConversationProvider>
           <Suspense
             fallback={
-              <OpenTurnContext.Consumer>{(turnID) => turnID ?? 'none'}</OpenTurnContext.Consumer>
+              <LiveTurnsContext.Consumer>
+                {(turns) => turns.get('conversation')?.turnID ?? 'none'}
+              </LiveTurnsContext.Consumer>
             }
           >
             <Page threadID="conversation" />

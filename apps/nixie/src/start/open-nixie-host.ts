@@ -50,6 +50,7 @@ import type { HOST_ACTIONS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import { readThreadPreviews } from './read-thread-previews.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
 import type { Actors, NixieHostDeps, NixieParts, NixiePlanOptions, NixieRole } from './types.ts';
 
@@ -112,8 +113,7 @@ export interface NixieHost {
   // What else a client downloads, by the name its address has.
   readonly downloads: Readonly<Record<string, DownloadPort>>;
 
-  // The previews that hold as a client connects: the conversation's open turn, then its wait for the
-  // model, because the start of a turn ends a wait on the page.
+  // The previews that hold as a client connects, of every thread with an open turn.
   readonly readCurrentPreviews: () => Promise<readonly WirePreview[]>;
 
   // How nixie is, from memory: one word for a deployment, and each part for you.
@@ -441,30 +441,18 @@ async function startNixie(
               },
             },
       readCurrentPreviews: async () => {
-        const agent = nixie.built.assistant.agent;
-        const threadID = CONVERSATION_THREAD_ID;
+        const working = await host.readPorts(nixie.built.assistant.threads.readWorkingThreadIDs);
 
-        const turnID = await agent.readOpenTurnID(threadID);
+        // The first step of a wake that nothing but time asked for isn't marked as running.
+        const threadIDs = new Set([CONVERSATION_THREAD_ID, ...working]);
 
-        if (turnID === null) {
-          return [];
-        }
+        const previews = await Promise.all(
+          [...threadIDs].map((threadID) =>
+            readThreadPreviews(nixie.built.assistant.agent, threadID),
+          ),
+        );
 
-        const opened = [{ kind: 'turn-started', threadID, turnID } as const];
-
-        // A turn whose model can't be reached tries nothing at its retry's time.
-        const waitsFor = agent.readModelWait(threadID);
-
-        if (waitsFor !== null) {
-          return [...opened, { kind: 'model-wait', threadID, waitsFor }];
-        }
-
-        const retry = await agent.readRetry(threadID);
-
-        return [
-          ...opened,
-          ...(retry === null ? [] : [{ kind: 'retry-wait', threadID, ...retry } as const]),
-        ];
+        return previews.flat();
       },
       hostCommands,
       stop: async (options) => {

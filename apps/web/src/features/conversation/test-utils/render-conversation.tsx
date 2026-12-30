@@ -15,6 +15,7 @@ import { ThreadPage } from '../threads/thread-page.tsx';
 import { threadsModule } from '../threads/threads-module.tsx';
 
 export interface RenderConversationOptions {
+  readonly threadID?: string;
   readonly linkedMessageID?: string | undefined;
   readonly modules?: readonly WebModule<string>[];
 
@@ -34,7 +35,7 @@ export function renderConversation(stub: StubNixie, options: RenderConversationO
           <PageSwitch>
             <ThreadPage
               linkedMessageID={options.linkedMessageID}
-              threadID={CONVERSATION_THREAD_ID}
+              threadID={options.threadID ?? CONVERSATION_THREAD_ID}
             />
           </PageSwitch>
         </ConversationProvider>

@@ -43,6 +43,15 @@ export type RetryWait =
   | Pick<Extract<WirePreview, { kind: 'retry-wait' }>, 'reason' | 'nextAtMs'>
   | ModelWait;
 
+// What the stream told of an inbox's open turn.
+export interface LiveTurn {
+  // null when the stream told of its wait alone
+  readonly turnID: string | null;
+
+  // null while the turn doesn't wait for its model
+  readonly retryWait: RetryWait | null;
+}
+
 // One record of the conversation's transcript, newest last.
 export type TranscriptRecord = OutputOf<'agent.transcript'>[number];
 
