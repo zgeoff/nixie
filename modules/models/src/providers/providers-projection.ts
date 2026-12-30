@@ -8,7 +8,7 @@ import { parseProviderClear } from './parse-provider-clear.ts';
 // A provider's row holds no words of the user, so a forget leaves it.
 export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
   name: 'providers',
-  version: 3,
+  version: 2,
   kinds: Object.values(PROVIDER_KINDS),
   reset: async (db) => {
     await db.deleteFrom('models_providers').execute();

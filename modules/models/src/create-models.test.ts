@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { ModelChoice } from '@heynixie/agent';
-import { EVENTS_OWNER } from '@heynixie/events';
 import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -8,17 +7,11 @@ import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
-import { writeProviderEvent } from './providers/write-provider-event.ts';
 import { buildTestProvider } from './test-utils/build-test-provider.ts';
 import type { TestProfile } from './test-utils/build-test-provider.ts';
 import type { AskedFor, ReadModel } from './types.ts';
 
-type ModelsFeature = ReturnType<typeof createModels<TestProfile>>['feature'];
-
-async function setupTest(
-  options: Partial<ModelsOptions<TestProfile>> = {},
-  toInitialFeature: (feature: ModelsFeature) => ModelsFeature = (feature) => feature,
-) {
+async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
   // $3 at the price of each test provider's model.
   const usage = {
     inputTokens: 1_000_000,
@@ -50,7 +43,7 @@ async function setupTest(
   let built = createParts(options);
 
   let testHost = await startTestHost({
-    features: [toInitialFeature(built.models.feature)],
+    features: [built.models.feature],
     services: [built.secretsService],
     startMs: 1_000_000,
     workers: 'running',
@@ -86,38 +79,6 @@ async function setupTest(
       }),
     readHeadSeq: () => testHost.read(built.models.feature, (tx) => tx.readHeadSeq()),
     check: () => built.models.check.check(),
-    readProvider: (provider: string) =>
-      testHost.read(built.models.feature, (tx) =>
-        tx.db
-          .selectFrom('models_providers')
-          .select(['action_id', 'fingerprint', 'origin'])
-          .where('provider', '=', provider)
-          .executeTakeFirstOrThrow(),
-      ),
-
-    // Leaves a kept key as an earlier release did when it took the key from a file.
-    writeKeyFromFile: async (provider: string, key: string) => {
-      await testHost.capability().actByName('models.connect', { provider, key });
-
-      await testHost.write(built.models.feature, async (tx) => {
-        await writeProviderEvent(tx, {
-          kind: 'models.connected',
-          clear: {
-            provider,
-            by: 'deployment',
-            actionID: null,
-            fingerprint: '0a1b2c3d',
-            origin: `https://${provider}.test`,
-          },
-        });
-
-        await writeProviderEvent(tx, {
-          kind: 'models.key-taken',
-          clear: { provider, digest: 'digest-1' },
-        });
-      });
-    },
-
     send: (model: ReadModel<TestProfile> | null, headers: Record<string, string> = {}) => {
       if (model?.kind !== 'ready') {
         throw new Error('the model waits');
@@ -142,15 +103,6 @@ async function setupTest(
         headers,
       });
     },
-    readProviderProjection: () =>
-      testHost.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx)
-          .selectFrom('events_projections')
-          .select(['version', 'stale'])
-          .where('owner', '=', 'models')
-          .where('name', '=', 'providers')
-          .executeTakeFirstOrThrow(),
-      ),
     restart: async (next: Partial<ModelsOptions<TestProfile>>) => {
       built = createParts(next);
 
@@ -666,50 +618,6 @@ test('it shows no last day for a key that you connected without one', async () =
     contextWindows: { conversation: null },
     copies: null,
     issues: [],
-  });
-});
-
-test('it replays a kept key for a built-in provider on a projection version upgrade', async () => {
-  const provider = 'openai-key';
-  const options = { providers: [buildTestProvider({ id: provider })] };
-
-  const ctx = await setupTest(options, (feature) => ({
-    ...feature,
-    projections: feature.projections.map((projection) =>
-      projection.name === 'providers' ? { ...projection, version: 2 } : projection,
-    ),
-  }));
-
-  await ctx.writeKeyFromFile(provider, 'file-key');
-  await ctx.act('models.choose', { conversation: { provider, model: 'pear-1' } });
-
-  const beforeRestart = await ctx.readProviderProjection();
-
-  await ctx.restart(options);
-
-  const afterRestart = await ctx.readProviderProjection();
-  const connection = await ctx.readProvider(provider);
-  const stored = await ctx.readModel({ role: 'conversation' });
-
-  await ctx.send(stored);
-  await ctx.act('models.connect', { provider, key: 'pasted-key' });
-
-  const pasted = await ctx.readModel({ role: 'conversation' });
-
-  await ctx.send(pasted);
-
-  expect({ beforeRestart, afterRestart, connection, sent: ctx.sent }).toStrictEqual({
-    beforeRestart: { version: '2', stale: 0 },
-    afterRestart: { version: '3', stale: 0 },
-    connection: {
-      action_id: null,
-      fingerprint: '0a1b2c3d',
-      origin: 'https://openai-key.test',
-    },
-    sent: [
-      { url: 'https://openai-key.test/v1', authorization: 'Bearer file-key' },
-      { url: 'https://openai-key.test/v1', authorization: 'Bearer pasted-key' },
-    ],
   });
 });
 

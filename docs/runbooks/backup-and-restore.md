@@ -223,8 +223,8 @@ check the room first, so on a full volume the upgrade fails.
 
 An upgrade is more than one transaction. nixie commits the migrations first, in more than one step,
 and then rebuilds what it derives from the log. When a migration fails, or is killed, nixie keeps
-nothing from that migration's transaction. When a start fails after some migrations are in, they
-stay in the store, and your old release refuses the store with the reason `newer-store`.
+nothing from that migration's transaction. The old release refuses the store with the reason
+`newer-store` if it finds a newer migration or projection version.
 
 When the new release refuses to start, read the `reason` and `detail` of its `nixie.start_refused`
 log line. To go back:
