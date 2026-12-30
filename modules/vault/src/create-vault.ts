@@ -220,37 +220,8 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
     return all.sealed.find((secret) => secret.ref === ref)?.keyID ?? null;
   };
 
-  // An entry that nobody holds has no lock to share, and the caller would take the new one for locked.
-  const refuseLockWith = async (tx: LocksReadTx, secret: PutSecret, lockWith: string) => {
-    if (secret.ref !== undefined) {
-      throw new SecretRefusedError('a secret that you change keeps its own lock, so give no other');
-    }
-
-    if (secret.make === 'key-pair') {
-      throw new SecretRefusedError('a key pair can’t be locked, because nixie signs with it');
-    }
-
-    const lockID = await readLockID(tx, lockWith);
-
-    // A lock shows that the secret is there. The list opens each of your secrets, so the action would
-    // lose its result as soon as you change any of them.
-    if (lockID !== null) {
-      return;
-    }
-
-    const all = await entries.list(tx);
-
-    if (!all.kept.some((kept) => kept.ref === lockWith)) {
-      throw new SecretRefusedError('the vault keeps no secret whose lock that one could take');
-    }
-  };
-
   const putEntry = kit.port(
     async (tx, action: Action, secret: PutSecret, lockWith: string | undefined) => {
-      if (lockWith !== undefined) {
-        await refuseLockWith(tx, secret, lockWith);
-      }
-
       const own = { wired: tx.wired, ...(action === undefined ? {} : { action }) };
 
       const changed =
@@ -328,13 +299,10 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
   };
 
   // The vault's own secrets, each in its caller's transaction. A put with lockWith takes the lock of
-  // the entry it names, while that one is locked. A key pair takes none.
+  // the entry it names, while that one is locked.
   const kept = {
-    put: <Secret extends PutSecret>(
-      tx: PutTx,
-      secret: Secret,
-      lockWith?: Secret extends { readonly make: 'key-pair' } ? undefined : string,
-    ): Promise<PutResult> => putEntry(tx.wired, tx.action, secret, lockWith),
+    put: (tx: PutTx, secret: PutSecret, lockWith?: string): Promise<PutResult> =>
+      putEntry(tx.wired, tx.action, secret, lockWith),
 
     // Locks these under one new key, so nixie can't open them without your passkey. From this commit
     // nixie holds none of their values.

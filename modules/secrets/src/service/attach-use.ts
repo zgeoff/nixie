@@ -15,7 +15,7 @@ import type {
   SignInHooks,
 } from '../sign-in/types.ts';
 import type { ExpiryPart, PasswordLimits, Sites } from '../types.ts';
-import type { GrantSite, SignInTrouble } from '../use/types.ts';
+import type { GrantSite } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
 
 // The service key, which is also the owner of the stored secrets.
@@ -131,10 +131,6 @@ export interface KeptSecret {
 
   // The key that seals the value, by its ID. null for a value that nixie can open.
   readonly keyID: string | null;
-
-  // Why the last renewals of a sign-in failed, or null while they work. After a restart it is null
-  // until one fails.
-  readonly trouble: SignInTrouble | null;
 }
 
 export interface RemovedSecret {

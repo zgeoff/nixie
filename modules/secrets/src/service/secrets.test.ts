@@ -276,7 +276,6 @@ test('it lists a sealed secret under the feature that holds it', async () => {
         isTooShortToScrub: null,
         fingerprint: null,
         keyID: 'key-1',
-        trouble: null,
       },
     ],
     removed: [],

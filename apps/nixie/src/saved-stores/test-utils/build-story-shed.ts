@@ -144,16 +144,7 @@ export function buildStoryShed(vault: Parameters<AddToNixie>[0]): ReturnType<Add
           const own = await keys.list(tx);
           const entries = await vault.entries.list(tx);
 
-          // trouble is left out, because nixie holds it only in memory.
-          const kept = [...own.kept, ...entries.kept].map((entry) => ({
-            ref: entry.ref,
-            label: entry.label,
-            sites: entry.sites,
-            isEnded: entry.isEnded,
-            isTooShortToScrub: entry.isTooShortToScrub,
-            fingerprint: entry.fingerprint,
-            keyID: entry.keyID,
-          }));
+          const kept = [...own.kept, ...entries.kept];
 
           return done(z.json().parse({ kept, removed: [...own.removed, ...entries.removed] }));
         },

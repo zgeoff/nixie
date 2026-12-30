@@ -950,7 +950,6 @@ test('it lists a short value as too short to scrub, and a longer one as long eno
         isTooShortToScrub: false,
         keyID: null,
         fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
-        trouble: null,
       },
       {
         ref: expect.stringContaining('purse/card/'),
@@ -964,7 +963,6 @@ test('it lists a short value as too short to scrub, and a longer one as long eno
         isTooShortToScrub: true,
         keyID: null,
         fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
-        trouble: null,
       },
     ],
     removed: [],
@@ -1005,7 +1003,6 @@ test('it lists a value with a short part as long enough to scrub', async () => {
         isTooShortToScrub: false,
         keyID: null,
         fingerprint: expect.stringMatching(/^[0-9a-f]{8}$/u),
-        trouble: null,
       },
     ],
     removed: [],

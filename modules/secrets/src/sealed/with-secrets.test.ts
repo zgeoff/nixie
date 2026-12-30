@@ -233,11 +233,6 @@ async function setupTest(change: Partial<Binding> = {}) {
     },
     openPass: (places: readonly ContactPlace[]) =>
       createNetworkPass(places, new AbortController().signal),
-    readTrouble: async () => {
-      const list = await host.host.readPorts((wired) => account.list({ wired }));
-
-      return list.kept.map((kept) => kept.trouble?.reason ?? null);
-    },
   };
 }
 
@@ -411,9 +406,8 @@ test('it sends no token when the rules ask and the sign-in never named the provi
   ctx.rules.ofReaches = 'ask';
 
   const changed = await ctx.you.act('mail.change', { ref, urls: ['https://mail.test/read'] });
-  const trouble = await ctx.readTrouble();
 
-  expect({ changed, sent: ctx.sent, trouble }).toStrictEqual({
+  expect({ changed, sent: ctx.sent }).toStrictEqual({
     changed: {
       kind: 'sent',
       actionID: expect.any(String),
@@ -421,7 +415,6 @@ test('it sends no token when the rules ask and the sign-in never named the provi
       outcome: { kind: 'failed', reason: expect.stringContaining('nixie may not contact') },
     },
     sent: [],
-    trouble: ['denied'],
   });
 });
 
