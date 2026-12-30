@@ -1,20 +1,22 @@
 import type { ThreadToolUse } from '@heynixie/agent';
-import type { WiredRead } from '@heynixie/kernel';
-import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
+import { findAskingThread } from '@heynixie/threads';
 import type { CreateConversationOptions } from '../types.ts';
 
-// The assistant's own tool call that began the action, or null for any other action, such as one that
-// a script made.
+// null for a call of another agent, and for one that a script made, which no agent's transcript holds.
 export async function readOwnCall(
   wired: WiredRead,
   options: Pick<CreateConversationOptions, 'readToolUses'>,
+  asked: Pick<ActionOrigin, 'cause'>,
   actionID: string,
 ): Promise<ThreadToolUse | null> {
-  const read = await options.readToolUses(wired, {
-    threadID: CONVERSATION_THREAD_ID,
-    actionID,
-    limit: 1,
-  });
+  const inboxID = findAskingThread(asked.cause);
+
+  if (inboxID === null) {
+    return null;
+  }
+
+  const read = await options.readToolUses(wired, { threadID: inboxID, actionID, limit: 1 });
 
   return read.calls[0] ?? null;
 }

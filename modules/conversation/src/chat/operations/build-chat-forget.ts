@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { WiredRead } from '@heynixie/kernel';
+import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { createOrdinaryThreads } from '../../ordinary/create-ordinary-threads.ts';
 import { forgetInput, forgetOutput } from '../schema/forget-input.ts';
@@ -73,7 +73,7 @@ export function buildChatForget(
     },
 
     sources: () => [],
-    describe: (input, tx) =>
+    describe: (input, tx, action) =>
       match(pickForgetTarget(input))
         .with({ kind: 'message' }, async (target) => ({
           sentence: 'Forget this message',
@@ -87,7 +87,7 @@ export function buildChatForget(
         }))
         .with({ kind: 'call' }, async (target) => ({
           sentence: 'Forget the record and the result of a tool call',
-          fields: await readCallFields(options, tx.wired, target.actionID),
+          fields: await readCallFields(options, tx.wired, action, target.actionID),
           approveLabel: 'Forget',
         }))
         .exhaustive(),
@@ -181,9 +181,10 @@ const CALL_STAYS =
 async function readCallFields(
   options: Pick<CreateConversationOptions, 'readToolUses'>,
   wired: WiredRead,
+  asked: ActionOrigin | undefined,
   actionID: string,
 ) {
-  const call = await readOwnCall(wired, options, actionID);
+  const call = asked === undefined ? null : await readOwnCall(wired, options, asked, actionID);
 
   return call === null
     ? [{ label: 'Tool', value: GONE }]
