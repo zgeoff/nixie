@@ -2006,3 +2006,61 @@ test('it gives the quiet trigger to the agent that joins after the only one is r
     expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished']);
   });
 });
+
+test('it lets an agent forget its own tool call from any inbox, and never a call of another agent', async () => {
+  const ctx = await setupTest(['time_now', 'conversation_forget']);
+  const joined = await ctx.addGuest();
+
+  const readTime = { toolUses: [{ name: 'time_now', input: {} }] };
+
+  ctx.scripted.push(
+    { ...readTime, when: ctx.isOriginal },
+    { ...readTime, when: ctx.isGuest },
+    { ...ctx.silent, when: ctx.isOriginal },
+    { ...ctx.silent, when: ctx.isGuest },
+  );
+
+  await ctx.send('What time is it?', joined.membershipVersion);
+
+  const readActionID = async (inboxID: string) => {
+    const turns = await ctx.readTurns(inboxID);
+
+    return turns.flatMap((turn) => turn.tools).find((tool) => tool.name === 'time_now')?.actionID;
+  };
+
+  const [own, other] = await waitFor(async () => {
+    const ids = [
+      await readActionID(joined.guest.inboxID),
+      await readActionID(ctx.original.inboxID),
+    ];
+
+    expect(ctx.scripted.requests).toHaveLength(4);
+    expect(ids).toSatisfyAll((id) => typeof id === 'string');
+
+    return ids;
+  });
+
+  const asGuest = ctx
+    .readNixie()
+    .host.capability(ctx.readNixie().actors.assistant, ['conversation.forget'], {
+      cause: [{ type: 'threads.thread', id: joined.guest.inboxID }],
+    });
+
+  const refused = await asGuest.actByName('conversation.forget', { actionID: other });
+  const asked = await asGuest.actByName('conversation.forget', { actionID: own });
+  const [card] = await ctx.readOpenQuestions();
+
+  invariant(asked.kind === 'asked' && card?.description.kind === 'drawn', JSON.stringify(asked));
+
+  const answered = await ctx.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  expect({ refused, fields: card.description.value.fields, answered }).toMatchObject({
+    refused: { kind: 'refused', refusal: { kind: 'not-found' } },
+    fields: [{ label: 'Tool', value: 'time_now' }, { label: 'Used' }, { label: 'Stays' }],
+    answered: { kind: 'done', value: { result: { kind: 'done' } } },
+  });
+});
