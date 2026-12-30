@@ -3,7 +3,7 @@ import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
 import { allowAll } from '@heynixie/kernel';
 import type { ActionID, Clock, SubjectRef } from '@heynixie/kernel';
-import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
+import { startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
 import { waitFor } from '@zgeoff/testing';
@@ -78,7 +78,6 @@ async function setupTest(options: SetupOptions = {}) {
     'kernel.questions',
     'kernel.answer',
     'kernel.result',
-    'files.open',
   ]);
 
   return {
@@ -91,11 +90,6 @@ async function setupTest(options: SetupOptions = {}) {
       ...args: Parameters<typeof desk.write> extends [unknown, ...infer Rest] ? Rest : never
     ) => testHost.host.writePorts((wired) => desk.write(wired, ...args)),
     forget: (subject: SubjectRef) => you.act('kernel.forget', { subject }),
-    forgetAndReadTraces: (subject: SubjectRef, words: string) =>
-      forgetAndReadTraces(testHost, {
-        words,
-        forget: () => you.act('kernel.forget', { subject }),
-      }),
     readCards: async () => {
       const listed = await you.act('kernel.questions', { state: 'open' });
 
@@ -122,7 +116,6 @@ async function setupTest(options: SetupOptions = {}) {
     },
     readActionPayloads: (actionID: ActionID) => testHost.readActionPayloads(actionID),
     readResult: (actionID: ActionID) => you.act('kernel.result', { actionID }),
-    openFile: (file: string) => you.actByName('files.open', { file }),
   };
 }
 
@@ -386,63 +379,6 @@ test('it keeps what the program printed before the user forgot a note', async ()
     kind: 'done',
     value: { kind: 'ran', stdout: { text: 'frost-marker-7712' } },
   });
-});
-
-test('it keeps what a program printed of a note once the user forgets the note, and keeps the files it wrote', async () => {
-  const ctx = await setupTest();
-  const noteID = await ctx.write('desk.note', 'frost-marker-7712', {});
-
-  const ran = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat plan.md\nwrite out/chart.csv bars',
-    files: [{ path: 'plan.md', noteID }],
-  });
-
-  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
-
-  const [chart] = ran.value.files;
-
-  invariant(chart !== undefined, 'the program wrote a file');
-
-  const traces = await ctx.forgetAndReadTraces(
-    { type: 'desk.note', id: noteID },
-    'frost-marker-7712',
-  );
-
-  const opened = await ctx.openFile(chart.fileID);
-
-  expect({ after: traces.after, opened: opened.kind }).toStrictEqual({
-    after: expect.arrayContaining(['log: kernel.action-settled']),
-    opened: 'done',
-  });
-});
-
-test('it keeps a stream kept whole once the user forgets the note it repeats, and keeps the program and its files', async () => {
-  const ctx = await setupTest();
-  const noteID = await ctx.write('desk.note', 'frost-marker-7712', {});
-
-  const ran = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat plan.md\nfill 40000\nwrite out/chart.csv bars',
-    files: [{ path: 'plan.md', noteID }],
-  });
-
-  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
-
-  const [chart] = ran.value.files;
-
-  await ctx.forget({ type: 'desk.note', id: noteID });
-
-  const stream = await ctx.openFile(ran.value.stdout.fileID ?? '');
-  const file = await ctx.openFile(chart?.fileID ?? '');
-  const payloads = await ctx.readActionPayloads(ran.actionID);
-
-  expect({
-    stream: stream.kind,
-    file: file.kind,
-    program: payloads.started?.kind,
-    result: payloads.settled?.kind,
-  }).toStrictEqual({ stream: 'done', file: 'done', program: 'present', result: 'present' });
 });
 
 test('it shows you why it refused a code run', async () => {

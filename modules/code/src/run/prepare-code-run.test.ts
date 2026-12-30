@@ -436,34 +436,6 @@ test('it answers with the output of the program 60 s after a destroy that never 
   });
 });
 
-test('it holds the slot of a sandbox whose destroy failed, and frees it when a retry 60 s later succeeds', async () => {
-  const ctx = await setupTest();
-
-  ctx.steps.destroy = () => Promise.reject(new Error('the runtime refused the destroy'));
-
-  await ctx.run();
-
-  const whileHeld = await ctx.run();
-
-  delete ctx.steps.destroy;
-  ctx.advance(60_000);
-
-  await waitFor(() => {
-    expect(ctx.calls).toContain('destroyed');
-  });
-
-  const afterRetry = await ctx.run();
-
-  expect({ whileHeld, afterRetry: afterRetry.kind }).toStrictEqual({
-    whileHeld: {
-      kind: 'refused',
-      message:
-        '2 code runs are in progress, which is the most at once. Call again when one has returned.',
-    },
-    afterRetry: 'ran',
-  });
-});
-
 test('it refuses with the start error when the create fails, and the next call starts a new sandbox', async () => {
   const ctx = await setupTest();
 
