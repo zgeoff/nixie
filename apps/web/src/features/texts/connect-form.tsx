@@ -18,7 +18,6 @@ const FIELDS = [
   { name: 'number', label: 'Phone number', placeholder: '+15550100002', type: 'tel' },
   { name: 'accountID', label: 'Account SID', placeholder: 'AC…', type: 'text' },
   { name: 'keyID', label: 'API key SID', placeholder: 'SK…', type: 'text' },
-  { name: 'keySecret', label: 'API key secret', placeholder: '', type: 'password' },
 ] as const;
 
 const CONNECT_WORDS = {
@@ -37,7 +36,7 @@ const REPLACE_WORDS = {
   failed: 'The key did not change.',
 } as const;
 
-const EMPTY = { number: '', accountID: '', keyID: '', keySecret: '' };
+const EMPTY = { number: '', accountID: '', keyID: '' };
 
 const field = css({
   display: 'flex',
@@ -60,24 +59,19 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState({ ...EMPTY, number: props.number ?? '' });
   const shown = FIELDS.filter((one) => one.name !== 'number' || props.number === undefined);
-  const isWhole = Object.values(draft).every((value) => value.trim() !== '');
 
   const connect = useSecretSave('texts.connect', props.number ?? null, {
     onSaved: (saved) => {
-      if (draft.keySecret.trim() !== saved.keySecret) {
-        return;
-      }
-
       if (FIELDS.every((one) => draft[one.name].trim() === saved[one.name])) {
         setDraft({ ...EMPTY, number: props.number ?? '' });
         props.onClosed?.();
-      } else {
-        setDraft({ ...draft, keySecret: '' });
       }
     },
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('texts.read-number') }),
   });
+
+  const isWhole = [...Object.values(draft), connect.secret].every((value) => value.trim() !== '');
 
   return (
     <form
@@ -90,7 +84,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           number: draft.number.trim(),
           accountID: draft.accountID.trim(),
           keyID: draft.keyID.trim(),
-          keySecret: draft.keySecret.trim(),
+          keySecret: connect.secret.trim(),
         });
       }}
     >
@@ -111,6 +105,19 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
           />
         </label>
       ))}
+      <label className={field}>
+        API key secret
+        <input
+          autoCapitalize="none"
+          autoComplete="off"
+          onChange={(event) => {
+            connect.setSecret(event.target.value);
+          }}
+          spellCheck={false}
+          type="password"
+          value={connect.secret}
+        />
+      </label>
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}

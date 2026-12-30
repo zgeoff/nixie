@@ -16,7 +16,6 @@ export interface ConnectFormProps {
 
 interface Draft {
   readonly url: string;
-  readonly key: string;
   readonly principal: string;
   readonly targets: string;
   readonly agent: string;
@@ -45,12 +44,6 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
 
   const connect = useSecretSave('coding.connect', props.service, {
     onSaved: (saved) => {
-      if (draft.key !== saved.key) {
-        return;
-      }
-
-      setDraft({ ...draft, key: '' });
-
       setSaved(
         draft.url.trim() === saved.url &&
           draft.principal === saved.principal &&
@@ -64,7 +57,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
 
   const isReady =
     targets.length > 0 &&
-    [draft.url, draft.key, draft.principal].every((value) => value.trim() !== '');
+    [draft.url, connect.secret, draft.principal].every((value) => value.trim() !== '');
 
   return (
     <form
@@ -84,7 +77,7 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
 
         connect.mutate({
           url: draft.url.trim(),
-          key: draft.key,
+          key: connect.secret,
           principal: draft.principal,
           targets,
           ...(agent === '' ? {} : { agent }),
@@ -97,10 +90,10 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
         <input
           autoComplete="off"
           onChange={(event) => {
-            setDraft({ ...draft, key: event.target.value });
+            connect.setSecret(event.target.value);
           }}
           type="password"
-          value={draft.key}
+          value={connect.secret}
         />
       </label>
       {FIELDS.map((field) => (
@@ -135,7 +128,6 @@ export function ConnectForm(props: ConnectFormProps): ReactNode {
 function buildDraft(service: ConnectedService | null): Draft {
   return {
     url: service?.url ?? '',
-    key: '',
     principal: service?.principal ?? 'nixie',
     targets: service?.targets.join(', ') ?? '',
     agent: service?.agent ?? '',

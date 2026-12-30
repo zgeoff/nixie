@@ -11,14 +11,8 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 export function ConnectForm(): ReactNode {
   const queryClient = useQueryClient();
   const [address, setAddress] = useState('');
-  const [token, setToken] = useState('');
 
   const connect = useSecretSave('mail.connect', null, {
-    onSaved: (saved) => {
-      if (token.trim() === saved.token) {
-        setToken('');
-      }
-    },
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('mail.read-mailbox') }),
   });
@@ -29,7 +23,7 @@ export function ConnectForm(): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate({ address: address.trim(), token: token.trim() });
+        connect.mutate({ address: address.trim(), token: connect.secret.trim() });
       }}
     >
       <p>
@@ -59,15 +53,15 @@ export function ConnectForm(): ReactNode {
             autoComplete="off"
             id="mailbox-token"
             onChange={(event) => {
-              setToken(event.target.value);
+              connect.setSecret(event.target.value);
             }}
             type="password"
-            value={token}
+            value={connect.secret}
           />
         </div>
         <button
           className={pageStyles.button}
-          disabled={connect.isPending || address.trim() === '' || token.trim() === ''}
+          disabled={connect.isPending || address.trim() === '' || connect.secret.trim() === ''}
           type="submit"
         >
           {connect.isPending ? 'Connecting…' : 'Connect'}

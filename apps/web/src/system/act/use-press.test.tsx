@@ -8,6 +8,7 @@ import type { PromptEnd } from '../passkeys/types.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { NixieClientContext } from '../utils/nixie-client-context.ts';
+import { openPresses } from './open-presses.ts';
 import { usePress } from './use-press.ts';
 
 function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } = {}) {
@@ -378,4 +379,21 @@ test('it cancels a tap when the button that would open the sheet leaves the page
   const ended = await open.pressed;
 
   expect(ended).toStrictEqual({ kind: 'tap-cancelled' });
+});
+
+test('it sends each press with no ID and keeps none of them, for an answer that nixie keeps no copy of', async () => {
+  const stub = buildStubNixie({ 'reminders.cancel': { reminderID: 'reminder-1' } });
+
+  const hook = renderHook(() => usePress('reminders.cancel', null, 'none'), {
+    wrapper: (props: PropsWithChildren) => (
+      <NixieClientContext value={stub.nixie}>{props.children}</NixieClientContext>
+    ),
+  });
+
+  await act(() => hook.result.current.run({ reminderID: 'reminder-1' }));
+
+  expect({ calls: stub.calls, open: openPresses.get(stub.nixie) }).toStrictEqual({
+    calls: [{ operation: 'reminders.cancel', input: { reminderID: 'reminder-1' } }],
+    open: undefined,
+  });
 });

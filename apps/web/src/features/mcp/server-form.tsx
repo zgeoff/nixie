@@ -20,12 +20,14 @@ export interface ServerFormProps {
   readonly onClose: (() => void) | null;
 }
 
+type TypedDraft = Omit<ServerDraft, 'key'>;
+
 // Connects a server, or changes one that is connected, from what nixie holds of it.
 export function ServerForm(props: ServerFormProps): ReactNode {
   const server = props.server;
   const onClose = props.onClose;
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<ServerDraft>(() => buildDraft(server));
+  const [draft, setDraft] = useState<TypedDraft>(() => buildDraft(server));
 
   const connect = useSecretSave('mcp.connect', server, {
     onSaved: () => {
@@ -38,7 +40,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
 
   const failure = server === null ? 'The server was not connected.' : 'The server did not change.';
 
-  const updateDraft = (changed: Partial<ServerDraft>) => {
+  const updateDraft = (changed: Partial<TypedDraft>) => {
     setDraft((before) => ({ ...before, ...changed }));
   };
 
@@ -48,7 +50,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate(buildConnectInput(draft, server !== null));
+        connect.mutate(buildConnectInput({ ...draft, key: connect.secret }, server !== null));
       }}
     >
       {server === null ? (
@@ -90,13 +92,13 @@ export function ServerForm(props: ServerFormProps): ReactNode {
         isSecret
         label="Key"
         onChange={(key) => {
-          updateDraft({ key });
+          connect.setSecret(key);
         }}
-        value={draft.key}
+        value={connect.secret}
       />
-      {draft.key.trim() === '' ? <ReturnAddress returnURL={props.returnURL} /> : null}
+      {connect.secret.trim() === '' ? <ReturnAddress returnURL={props.returnURL} /> : null}
       <TextField
-        isRequired={draft.key.trim() === ''}
+        isRequired={connect.secret.trim() === ''}
         label="Client ID"
         onChange={(clientID) => {
           updateDraft({ clientID });
@@ -139,13 +141,12 @@ export function ServerForm(props: ServerFormProps): ReactNode {
   );
 }
 
-function buildDraft(server: ShownServer | null): ServerDraft {
+function buildDraft(server: ShownServer | null): TypedDraft {
   return {
     name: server?.name ?? '',
     url: server?.url ?? '',
     about: server?.about ?? '',
     within: server?.within ?? '',
-    key: '',
     clientID: server?.signIn?.clientID ?? '',
     scopes: server?.signIn?.scopes.join(' ') ?? '',
   };

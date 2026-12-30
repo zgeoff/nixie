@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { openPresses } from '../../system/act/open-presses.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { ConnectForm } from './connect-form.tsx';
@@ -22,25 +21,6 @@ function setupTest() {
 
   return { user, stub, queryClient, page };
 }
-
-test('it drops a key that got no answer once the form is gone', async () => {
-  const ctx = setupTest();
-
-  await ctx.user.type(ctx.page.getByLabelText('Address'), 'https://coding.example');
-  await ctx.user.type(ctx.page.getByLabelText('Key'), 'pear-pear-pear');
-  await ctx.user.type(ctx.page.getByLabelText('Machines, the usual one first'), 'studio/default');
-  await ctx.user.click(ctx.page.getByRole('button', { name: 'Save' }));
-  await ctx.page.findByRole('alert');
-
-  ctx.page.unmount();
-
-  await waitFor(() => {
-    expect({
-      saves: ctx.queryClient.getMutationCache().getAll().length,
-      presses: openPresses.get(ctx.stub.nixie),
-    }).toStrictEqual({ saves: 0, presses: undefined });
-  });
-});
 
 test('it empties the key and says that it saved once nixie has it', async () => {
   const ctx = setupTest();

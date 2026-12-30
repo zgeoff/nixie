@@ -13,7 +13,7 @@ function setupTest() {
 
   const queryClient = new QueryClient();
 
-  const onSaved = mock<SecretSaveOptions<'web.connect'>['onSaved']>();
+  const onSaved = mock<NonNullable<SecretSaveOptions<'web.connect'>['onSaved']>>();
   const refresh = mock(() => Promise.resolve());
 
   const hook = renderHook(
@@ -32,6 +32,11 @@ function setupTest() {
     hook,
     onSaved,
     refresh,
+    type: (key: string) => {
+      act(() => {
+        hook.result.current.setSecret(key);
+      });
+    },
     press: (key: string) => {
       act(() => {
         hook.result.current.mutate({ key });
@@ -74,6 +79,78 @@ test('it tells the form which input nixie saved', async () => {
   await waitFor(() => {
     expect(ctx.onSaved.mock.calls).toStrictEqual([[{ key: 'pear-pear-pear' }]]);
   });
+});
+
+test('it empties the field once nixie has the secret, also one typed with spaces around it', async () => {
+  const ctx = setupTest();
+
+  ctx.type(' pear-pear-pear ');
+  ctx.press('pear-pear-pear');
+
+  await waitFor(() => {
+    expect(ctx.onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  expect(ctx.hook.result.current.secret).toBe('');
+});
+
+test('it empties the field when you only added a space during the save', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('web.connect');
+
+  ctx.type('pear-pear-pear');
+  ctx.press('pear-pear-pear');
+  ctx.type('pear-pear-pear ');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  expect(ctx.hook.result.current.secret).toBe('');
+});
+
+test('it keeps a secret you typed during a save, and tells the form nothing', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('web.connect');
+
+  ctx.type('pear-pear-pear');
+  ctx.press('pear-pear-pear');
+  ctx.type('plum-plum-plum');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  expect({
+    secret: ctx.hook.result.current.secret,
+    saves: ctx.onSaved.mock.calls.length,
+  }).toStrictEqual({ secret: 'plum-plum-plum', saves: 0 });
+});
+
+test('it keeps the secret in its field when the save fails', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('web.connect', { kind: 'stopped', hasBegun: false });
+  ctx.type('pear-pear-pear');
+  ctx.press('pear-pear-pear');
+
+  await ctx.waitForFailure();
+
+  expect(ctx.hook.result.current.secret).toBe('pear-pear-pear');
+});
+
+test('it empties the field when the form drops the secret', () => {
+  const ctx = setupTest();
+
+  ctx.type('pear-pear-pear');
+
+  act(() => {
+    ctx.hook.result.current.drop();
+  });
+
+  expect(ctx.hook.result.current.secret).toBe('');
 });
 
 test('it does not tell the form of a save that failed', async () => {
