@@ -324,6 +324,73 @@ test('it shows Interrupt after a reconnect only while the stream tells of a turn
   await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
 
+test.each([
+  {
+    title: 'keeps the words of a reply that goes on after a reconnect',
+    messageID: 'msg-reply',
+    shown: 'The ferns need more shade.',
+  },
+  {
+    title: 'drops the words of a reply that starts again after a reconnect',
+    messageID: 'msg-again',
+    shown: 'more shade.',
+  },
+])('it $title', async (row) => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { startTimer: timer.startTimer },
+  }).rendered;
+
+  const turn = { threadID: 'conversation', turnID: 'turn-1' };
+
+  await rendered.findByLabelText('Message');
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'text-delta', ...turn, messageID: 'msg-reply', text: 'The ferns need ' },
+  });
+
+  await rendered.findByText('The ferns need');
+
+  streams.opened[0]?.fail(new Error('the network went away'));
+
+  await waitFor(() => {
+    timer.advance(1000);
+
+    expect(streams.opened).toHaveLength(2);
+  });
+
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
+  streams.opened[1]?.push({ kind: 'preview', preview: { kind: 'turn-started', ...turn } });
+
+  await rendered.findByRole('button', { name: 'Interrupt' });
+
+  const whileWaiting = rendered.queryByText('The ferns need')?.textContent;
+
+  streams.opened[1]?.push({
+    kind: 'preview',
+    preview: { kind: 'text-delta', ...turn, messageID: row.messageID, text: 'more shade.' },
+  });
+
+  await rendered.findByText(/more shade\.$/u);
+
+  const replies = rendered.getAllByRole('listitem', { name: /is writing$/u });
+
+  expect(whileWaiting).toBe('The ferns need');
+  expect(replies.map((reply) => reply.querySelector('p')?.textContent)).toStrictEqual([row.shown]);
+});
+
 test('it stays idle when you return after an unanswered turn', async () => {
   const user = userEvent.setup();
 

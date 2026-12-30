@@ -249,12 +249,19 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     ),
   ]);
 
+  const cutReplies = [...inboxPreviews.values()].flatMap((preview) => preview.live.cutReplies);
+
+  const replies = [
+    ...conversation.replies,
+    ...cutReplies.filter((reply) => reply.turnID === turn?.turnID),
+  ];
+
   const singlePreviews =
     conversation.turn !== null &&
     conversation.turn.text.trim() !== '' &&
     (!hasTurnEnded || conversation.turn.messageID !== undefined)
-      ? [...conversation.replies, conversation.turn]
-      : conversation.replies;
+      ? [...replies, conversation.turn]
+      : replies;
 
   const shownPreviews = isGroup
     ? participantActivity.flatMap((activity) =>

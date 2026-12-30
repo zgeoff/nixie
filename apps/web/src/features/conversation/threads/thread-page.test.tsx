@@ -874,6 +874,77 @@ test('it shows changed pending work before removing the displayed membership', a
   expect(ctx.rendered.queryByRole('button', { name: 'Remove Larch' })).not.toBeInTheDocument();
 });
 
+test('it keeps the words of one of two agents while the stream opens again, and adds what comes after', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          membershipID: 'orchard-member',
+          agentID: 'agent-larch',
+          model: 'clear',
+        },
+        {
+          threadID: 'orchard',
+          inboxID: 'aspen-inbox',
+          membershipID: 'aspen-member',
+          agentID: 'agent-aspen',
+          model: null,
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  ctx.stub.updateValueByInput('agent.turns', (input) =>
+    pickField(input, 'threadID') === 'aspen-inbox'
+      ? [buildMockTurn({ endedAtMs: null, outcome: null, replyID: null })]
+      : [],
+  );
+
+  await ctx.rendered.findByRole('button', { name: 'Interrupt Aspen' });
+
+  const [stream] = ctx.streams.opened;
+
+  const reply = {
+    kind: 'text-delta',
+    threadID: 'aspen-inbox',
+    turnID: 'turn-1',
+    messageID: 'inbox-reply',
+  } as const;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+  stream?.push({ kind: 'preview', preview: { ...reply, text: 'The pears need ' } });
+
+  await ctx.rendered.findByText('The pears need');
+
+  const readsBefore = ctx.stub.calls.filter((call) => call.operation === 'agent.turns').length;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.filter((call) => call.operation === 'agent.turns').length,
+    ).toBeGreaterThan(readsBefore);
+  });
+
+  const kept = ctx.rendered.queryByText('The pears need')?.textContent;
+
+  stream?.push({ kind: 'preview', preview: { ...reply, text: 'thinning.' } });
+
+  const whole = await ctx.rendered.findByText('The pears need thinning.');
+
+  expect(kept).toBe('The pears need');
+  expect(whole).toBeVisible();
+});
+
 test('it keeps concurrent drafts separate when you interrupt one inbox', async () => {
   const ctx = setupTest();
 

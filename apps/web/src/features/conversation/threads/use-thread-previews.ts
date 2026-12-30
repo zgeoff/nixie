@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { pickWorkingLine } from '../../../system/live/pick-working-line.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
-import { applyTurnPreview, emptyLiveConversation } from '../apply-turn-preview.ts';
+import { applyReopening, applyTurnPreview, emptyLiveConversation } from '../apply-turn-preview.ts';
 import type { LiveConversation } from '../apply-turn-preview.ts';
 import { pickRetryWait } from '../pick-retry-wait.ts';
 import type { RetryWait } from '../types.ts';
@@ -28,7 +28,15 @@ export function useThreadPreviews(
 
     return feed.subscribe((event) => {
       if (event.kind === 'opened') {
-        setPreviews(new Map());
+        setPreviews(
+          (current) =>
+            new Map(
+              [...current].map(([id, preview]) => [
+                id,
+                { ...emptyInbox, live: applyReopening(preview.live) },
+              ]),
+            ),
+        );
 
         return;
       }

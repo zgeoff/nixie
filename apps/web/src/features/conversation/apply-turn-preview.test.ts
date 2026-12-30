@@ -72,7 +72,12 @@ test('it ends an interrupted turn, and drops the words of the reply it was writi
     emptyLiveConversation,
   );
 
-  expect(state).toStrictEqual({ replies: [], turn: null, endedTurnIDs: ['turn-1'] });
+  expect(state).toStrictEqual({
+    replies: [],
+    turn: null,
+    endedTurnIDs: ['turn-1'],
+    cutReplies: [],
+  });
 });
 
 test('it ends two uses of the same tool in the order they started', () => {

@@ -23,6 +23,11 @@ export interface ReplyPreview {
   readonly text: string;
 }
 
+// The words of a reply whose stream broke off.
+export interface CutReply extends ReplyPreview {
+  readonly turnID: string;
+}
+
 export interface TurnPreview {
   readonly messageID?: string;
   readonly turnID: string;
