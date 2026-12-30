@@ -16,11 +16,7 @@ export function buildWritten(item: Versioned<StoredBody>, wordsVersion: number):
 }
 
 export type WriteOutcome =
-  | {
-      readonly kind: 'written';
-      readonly item: Versioned<StoredBody>;
-      readonly changeID: string | null;
-    }
+  | { readonly kind: 'written'; readonly item: Versioned<StoredBody> }
   | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
 
 // A versions result as memory answers it. An unchanged result is a write that found nothing new.
@@ -31,15 +27,9 @@ export function pickWriteOutcome(
 ): WriteOutcome {
   return match(result)
     .returnType<WriteOutcome>()
-    .with({ kind: 'applied' }, (written) => ({
+    .with({ kind: 'applied' }, { kind: 'unchanged' }, (written) => ({
       kind: 'written',
       item: written.item,
-      changeID: written.changeID,
-    }))
-    .with({ kind: 'unchanged' }, (written) => ({
-      kind: 'written',
-      item: written.item,
-      changeID: null,
     }))
     .with({ kind: 'stale' }, (stale) => ({
       kind: 'refused',

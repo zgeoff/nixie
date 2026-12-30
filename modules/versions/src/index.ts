@@ -10,10 +10,8 @@ export type { AgentLookup, HeldItem, ItemOwner, Makers, Reach, Whose } from './r
 export { versioned, type VersionedFactory } from './versioned.ts';
 
 export type {
-  Change,
   ChangeKind,
   ChangeOptions,
-  CheckRefusal,
   EditRequest,
   FlagRequest,
   ItemHead,

@@ -6,6 +6,12 @@ import { sql } from 'kysely';
 export const NOTEBOOK_MIGRATIONS: readonly Migration[] = [
   { name: 'create-notebook', up: createNotebookTables },
   { name: 'create-note-rows', up: createNoteRows },
+  {
+    name: 'drop-opened-time',
+    up: async (db) => {
+      await db.schema.alterTable('notebook_notes').dropColumn('opened_at_ms').execute();
+    },
+  },
 ];
 
 async function createNotebookTables(db: Kysely<unknown>): Promise<void> {

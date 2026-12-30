@@ -239,53 +239,6 @@ test('it undoes the first edit after an import back to the imported body', async
   });
 });
 
-test('it reads a retired item whose history the feature check would refuse today', async () => {
-  const ctx = await stageGarden([
-    {
-      eventID: 'event-source-2',
-      atMs: 2000,
-      actorID: 'actor-gardener',
-      kind: 'garden.bed-written',
-      subject: { type: 'garden.bed', id: 'bed-from-source' },
-      clear: { versions: { change: 'write', version: 2 } },
-      shortID: 'b7k2',
-      content: {
-        kind: 'present',
-        payload: { body: { name: 'crowded', plants: ['bean', 'pea', 'leek', 'kale'] } },
-      },
-    },
-    {
-      eventID: 'event-source-retired',
-      atMs: 2600,
-      actorID: 'actor-gardener',
-      kind: 'garden.bed-retired',
-      subject: { type: 'garden.bed', id: 'bed-from-source' },
-      clear: { versions: { change: 'retire', version: 2 } },
-      content: { kind: 'present', payload: {} },
-    },
-  ]);
-
-  await ctx.start();
-
-  const read = await ctx.read('bed-from-source');
-
-  expect(read.read).toStrictEqual({
-    kind: 'found',
-    item: {
-      item: { type: 'garden.bed', id: 'bed-from-source' },
-      shortID: 'b7k2',
-      version: 2,
-      firstVersion: 2,
-      state: 'retired',
-      flags: [],
-      atMs: 2000,
-      actorID: 'actor-gardener',
-      eventID: 'event-source-2',
-      body: { name: 'crowded', plants: ['bean', 'pea', 'leek', 'kale'] },
-    },
-  });
-});
-
 test('it rebuilds the same rows for an imported item that starts past version 1 and lost a version', async () => {
   const ctx = await stageGarden([
     {

@@ -26,9 +26,6 @@ interface NotesTable {
   readonly is_private: number;
   readonly retire_at_ms: number | null;
 
-  // from earlier installs that recorded the owner's private note opens
-  readonly opened_at_ms: number | null;
-
   // by the assistant
   readonly read_at_ms: number | null;
 }

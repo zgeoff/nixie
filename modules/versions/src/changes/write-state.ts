@@ -22,7 +22,7 @@ export interface StateCall {
 
 // Retire, restore and flag keep the version and the body, and change only the item's state.
 export async function writeState<Body>(
-  writer: VersionsWriter<Body>,
+  writer: VersionsWriter,
   context: VersionsContext<Body>,
   call: StateCall,
 ): Promise<VersionsResult<Body>> {
@@ -67,19 +67,6 @@ export async function writeState<Body>(
   }
 
   const flag = request.kind === 'flag' ? { name: request.name, on: request.on } : null;
-
-  const refusal = await writer.check({
-    kind: request.kind,
-    item,
-    before: current.item,
-    after: null,
-    flag,
-    undoes: null,
-  });
-
-  if (refusal !== null) {
-    return { kind: 'refused', ...refusal };
-  }
 
   const envelope = await writer.appendChange({
     change: request.kind,

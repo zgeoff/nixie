@@ -1,6 +1,6 @@
 import type { EventEnvelope, JsonObject, PayloadOpened } from '@heynixie/kernel';
 import type { z } from 'zod';
-import type { Change, ChangeKind, CheckRefusal, TableNames } from '../types.ts';
+import type { ChangeKind, TableNames } from '../types.ts';
 
 export interface VersionsReader {
   readonly db: object;
@@ -24,9 +24,8 @@ export interface ChangeDraft {
   readonly clear: JsonObject;
 }
 
-export interface VersionsWriter<Body> extends VersionsReader {
+export interface VersionsWriter extends VersionsReader {
   readonly appendChange: (draft: ChangeDraft) => Promise<EventEnvelope>;
-  readonly check: (change: Change<Body>) => Promise<CheckRefusal | null>;
 }
 
 export interface VersionsContext<Body> {
