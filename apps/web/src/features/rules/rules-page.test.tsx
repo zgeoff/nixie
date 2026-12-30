@@ -413,3 +413,21 @@ test('it keeps the mandate you were typing when it can no longer read the mandat
 
   expect(rendered.queryByDisplayValue('Water the orchard')).toBeInTheDocument();
 });
+
+test('it does not say that no mandate is in force once the mandates fail to load', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage();
+
+  await rendered.findByText('No mandate is in force.');
+
+  ctx.updateResult('rules.list-standing', {
+    kind: 'unreachable',
+    operation: 'rules.list-standing',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The mandates did not load.', { exact: false });
+
+  expect(rendered.queryByText('No mandate is in force.')).toBeNull();
+});

@@ -150,3 +150,29 @@ test('it keeps the minutes you typed when it can no longer read the setting', as
 
   expect(rendered.queryByDisplayValue('25')).toBeInTheDocument();
 });
+
+test('it says nothing of when the browser locks once the setting fails to load after a change', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes: 5,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  const off = await rendered.findByRole('button', { name: 'Never lock by itself' });
+
+  ctx.stub.updateResult('devices.read-lock', {
+    kind: 'unreachable',
+    operation: 'devices.read-lock',
+  });
+
+  await ctx.user.click(off);
+  await rendered.findByText('The setting did not load.', { exact: false });
+
+  expect(rendered.queryByText(/^It locks once/u)).toBeNull();
+});

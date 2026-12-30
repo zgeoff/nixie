@@ -11,6 +11,9 @@ import type { StartedMandate } from './types.ts';
 
 export interface MandatesSectionProps {
   readonly groups: RuleGroups;
+
+  // false once a later read failed, so the mandates may be old
+  readonly isCurrent: boolean;
 }
 
 // The mandates in force, a form that starts one, and the others folded away.
@@ -24,9 +27,10 @@ export function MandatesSection(props: MandatesSectionProps): ReactNode {
   return (
     <section aria-label="Mandates" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>Mandates</h2>
-      {props.groups.inForce.length === 0 ? (
+      {props.isCurrent && props.groups.inForce.length === 0 ? (
         <p className={pageStyles.muted}>No mandate is in force.</p>
-      ) : (
+      ) : null}
+      {props.groups.inForce.length === 0 ? null : (
         <ul aria-label="Mandates in force" className={pageStyles.list}>
           {props.groups.inForce.map((view) => (
             <MandateRow key={view.mandate.mandate ?? view.mandate.proposal} view={view} />

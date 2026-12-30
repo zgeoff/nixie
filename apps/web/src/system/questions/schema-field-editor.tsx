@@ -42,12 +42,12 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
     gcTime: 0,
   });
 
-  if (read.isLoadingError) {
-    return <p role="alert">This did not load. {describeRequestError(read.error)}</p>;
-  }
+  const failure = read.isError ? (
+    <p role="alert">This did not load. {describeRequestError(read.error)}</p>
+  ) : null;
 
   if (read.data === undefined || zone === null) {
-    return <p>Loading…</p>;
+    return failure ?? <p>Loading…</p>;
   }
 
   const input = read.data.input;
@@ -57,17 +57,22 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
     return <p role="alert">nixie no longer holds this, so it can't be changed.</p>;
   }
 
-  return parts !== null && props.isRule && isOfferedRule(value) ? (
-    <parts.RuleEditor
-      draft={props.draft}
-      isReadOnly={props.isReadOnly}
-      label={props.label}
-      onDraft={props.onDraft}
-      rule={value}
-      zone={zone}
-    />
-  ) : (
-    <JSONValueForm value={value} {...props} />
+  return (
+    <>
+      {failure}
+      {parts !== null && props.isRule && isOfferedRule(value) ? (
+        <parts.RuleEditor
+          draft={props.draft}
+          isReadOnly={props.isReadOnly}
+          label={props.label}
+          onDraft={props.onDraft}
+          rule={value}
+          zone={zone}
+        />
+      ) : (
+        <JSONValueForm value={value} {...props} />
+      )}
+    </>
   );
 }
 

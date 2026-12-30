@@ -346,3 +346,30 @@ test.each(['vault.read-lock', 'devices.list-passkeys'] as const)(
     expect(rendered.queryByDisplayValue('PEAR')).toBeInTheDocument();
   },
 );
+
+test('it no longer says that every passkey opens your secrets once the passkeys fail to load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [ctx.buildPasskey('passkey-1', 'Shed laptop')]);
+
+  ctx.stub.updateValue('vault.read-lock', {
+    lock: ctx.buildView(['passkey-1']),
+    isSetUp: true,
+    locked: 2,
+  });
+
+  const rendered = ctx.show();
+
+  await rendered.findByText('Every passkey opens your locked secrets.');
+
+  ctx.stub.updateResult('devices.list-passkeys', {
+    kind: 'unreachable',
+    operation: 'devices.list-passkeys',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('Your locks did not load.', { exact: false });
+
+  expect(rendered.queryByText('Every passkey opens your locked secrets.')).toBeNull();
+});

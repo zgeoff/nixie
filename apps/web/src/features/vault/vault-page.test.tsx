@@ -927,3 +927,23 @@ test('it keeps the entry you were typing when it can no longer read the vault', 
 
   expect(rendered.queryByDisplayValue('Harbour library')).toBeInTheDocument();
 });
+
+test('it keeps the new password you typed on an entry when it can no longer read the vault', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const shown = await ctx.showEntries(ctx.buildEntry());
+
+  await user.type(shown.rows.getByLabelText('New password'), 'pear-tree-gate');
+
+  ctx.stub.updateResult('vault.read-entries', {
+    kind: 'unreachable',
+    operation: 'vault.read-entries',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await shown.rendered.findByText('The vault did not load.', { exact: false });
+
+  expect(shown.rendered.queryByDisplayValue('pear-tree-gate')).toBeInTheDocument();
+});

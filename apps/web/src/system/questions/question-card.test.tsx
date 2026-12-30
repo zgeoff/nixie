@@ -1602,7 +1602,7 @@ test('it keeps the question description and hides the failed send reason after a
   expect(rendered.container).not.toHaveTextContent('The shop is closed');
 });
 
-test('it keeps the structured value you typed when a later read of the action fails', async () => {
+test('it keeps and sends the structured value you typed when a later read of the action fails', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('kernel.result', {
@@ -1641,29 +1641,41 @@ test('it keeps the structured value you typed when a later read of the action fa
   const box = await rendered.findByLabelText('Beds, as JSON');
 
   fireEvent.change(box, { target: { value: '["south"]' } });
-
-  const countReads = () => ctx.calls.filter((call) => call.operation === 'kernel.result').length;
-  const before = countReads();
-
   ctx.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
   globalThis.dispatchEvent(new Event('visibilitychange'));
 
-  await waitFor(() => {
-    expect(countReads()).toBeGreaterThan(before);
-  });
+  await rendered.findByText('This did not load.', { exact: false });
 
-  ctx.updateValue('kernel.result', {
-    result: null,
-    input: { kind: 'present', value: { beds: ['north'] } },
-  });
+  const shown = rendered.queryByDisplayValue('["south"]');
 
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  expect({ shown, answers: ctx.readAnswers() }).toStrictEqual({
+    shown: box,
+    answers: [
+      {
+        questionID: 'question-1',
+        choice: 'approve',
+        seenDescriptionVersion: 'version-1',
+        edits: [{ path: ['beds'], value: ['south'] }],
+      },
+    ],
+  });
+});
+
+test('it still shows the time that it sends when a later read of the action fails', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.startTimeCard(Date.parse('2031-05-09T00:00:00Z'), 'Asia/Tokyo');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const picker = await rendered.findByLabelText('When, on the clock of Asia/Tokyo');
+
+  fireEvent.change(picker, { target: { value: '2031-05-10T18:30' } });
+  ctx.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
   globalThis.dispatchEvent(new Event('visibilitychange'));
 
-  await waitFor(() => {
-    expect(countReads()).toBeGreaterThan(before + 1);
-  });
+  await rendered.findByText('The time did not load.', { exact: false });
 
-  const kept = await rendered.findByLabelText('Beds, as JSON');
-
-  expect(kept).toHaveValue('["south"]');
+  expect(rendered.queryByDisplayValue('2031-05-10T18:30')).toBe(picker);
 });

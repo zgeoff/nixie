@@ -38,12 +38,12 @@ export function TimeFieldEditor(props: TimeFieldEditorProps): ReactNode {
     gcTime: 0,
   });
 
-  if (read.isError) {
-    return <p role="alert">The time did not load. {describeRequestError(read.error)}</p>;
-  }
+  const failure = read.isError ? (
+    <p role="alert">The time did not load. {describeRequestError(read.error)}</p>
+  ) : null;
 
   if (read.data === undefined || zone === null) {
-    return <p>Loading…</p>;
+    return failure ?? <p>Loading…</p>;
   }
 
   const input = read.data.input;
@@ -53,10 +53,15 @@ export function TimeFieldEditor(props: TimeFieldEditorProps): ReactNode {
       ? props.path.reduce<unknown>((found, step) => pickField(found, String(step)), input.value)
       : undefined;
 
-  return typeof value === 'number' ? (
-    <TimeForm {...props} atMs={value} zone={zone} />
-  ) : (
-    <p role="alert">nixie no longer holds this time, so it can't be changed.</p>
+  return (
+    <>
+      {failure}
+      {typeof value === 'number' ? (
+        <TimeForm {...props} atMs={value} zone={zone} />
+      ) : (
+        <p role="alert">nixie no longer holds this time, so it can't be changed.</p>
+      )}
+    </>
   );
 }
 

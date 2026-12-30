@@ -25,7 +25,9 @@ export function RulesPage(): ReactNode {
       {standing.isError ? (
         <p role="alert">The mandates did not load. {describeRequestError(standing.error)}</p>
       ) : null}
-      {standing.data === undefined ? null : <MandatesSection groups={groups} />}
+      {standing.data === undefined ? null : (
+        <MandatesSection groups={groups} isCurrent={standing.isSuccess} />
+      )}
       <h2 className={pageStyles.subheading}>Standing rules</h2>
       <Link className={pageStyles.link} to="/rules/new">
         New rule
