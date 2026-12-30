@@ -96,13 +96,22 @@ export function buildChangeRule(
     return head.version === input.base ? null : { code: 'stale', current: head.version };
   };
 
-  const readStoredChange = async (
+  // An edit with its callers in their saved order, so the order alone never counts as a change.
+  const readOrderedChange = async (
     tx: ReadTx<RulesScope>,
-    input: ChangeInput,
+    input: StoredChange,
   ): Promise<StoredChange> => {
-    const callers = await deps.readCallers(tx.wired);
+    if (input.kind !== 'edit') {
+      return input;
+    }
 
-    return toStoredChange(input, callers).change;
+    const item = await readRuleRef(tx, input.rule);
+
+    const read = item === null ? null : await items.read(tx, item);
+
+    return read?.kind === 'found'
+      ? { ...input, body: keepCallerOrder(read.item.body, input.body) }
+      : input;
   };
 
   const writeChange = async (tx: WriteTx<RulesScope>, input: StoredChange) => {
@@ -116,15 +125,8 @@ export function buildChangeRule(
       return { kind: 'missing' } as const;
     }
 
-    const read = input.kind === 'edit' ? await items.read(tx, item) : null;
-
     return match(input)
-      .with({ kind: 'edit' }, (edit) => {
-        const body =
-          read?.kind === 'found' ? keepCallerOrder(read.item.body, edit.body) : edit.body;
-
-        return items.edit(tx, item, { base: edit.base, body });
-      })
+      .with({ kind: 'edit' }, (edit) => items.edit(tx, item, { base: edit.base, body: edit.body }))
       .with({ kind: 'retire' }, (retire) => items.retire(tx, item, retire.base))
       .with({ kind: 'restore' }, (restore) => items.restore(tx, item, restore.base))
       .exhaustive();
@@ -147,7 +149,8 @@ export function buildChangeRule(
       return refusal === null ? collectConditionIssues(input) : { kind: 'refused', refusal };
     },
     impact: async (input, tx) => {
-      const stored = await readStoredChange(tx, input);
+      const callers = await deps.readCallers(tx.wired);
+      const stored = await readOrderedChange(tx, toStoredChange(input, callers).change);
       const change = await readChange(tx, stored);
 
       const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
@@ -164,9 +167,7 @@ export function buildChangeRule(
     },
     describe: async (input, tx) => {
       const callers = await deps.readCallers(tx.wired);
-
-      const stored = toStoredChange(input, callers).change;
-
+      const stored = await readOrderedChange(tx, toStoredChange(input, callers).change);
       const change = await readChange(tx, stored);
 
       const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
@@ -204,7 +205,8 @@ export function buildChangeRule(
         return refuse(unnamed);
       }
 
-      const result = await writeChange(tx, stored.change);
+      const ordered = await readOrderedChange(tx, stored.change);
+      const result = await writeChange(tx, ordered);
 
       // A mandate ends with the last rule that is still as it wrote it.
       if (result.kind === 'applied' && (input.kind === 'edit' || input.kind === 'retire')) {
