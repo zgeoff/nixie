@@ -24,7 +24,6 @@ test.each([
       'adapters/computer-guest/src/main.ts',
       'adapters/draw-chromium/src/main.ts',
       'apps/nixie/src/main.ts',
-      'apps/nixie/src/test-utils/fixtures/threads-upgrade/store.db.gz',
       'bun.lock',
       'modules/book/package.json',
     ],
@@ -63,7 +62,9 @@ test.each([
     'apps/nixie/src/main.ts',
     'apps/nixie/src/test-utils/fixtures/imported/example.db.gz',
     'apps/nixie/src/test-utils/fixtures/imported/files/example',
-    'apps/nixie/src/test-utils/fixtures/threads-upgrade/store.db.gz',
+    ...(scenario.image === 'preview'
+      ? ['apps/nixie/src/test-utils/fixtures/threads-upgrade/store.db.gz']
+      : []),
     'bun.lock',
     'modules/book/package.json',
     'modules/book/.env.local',

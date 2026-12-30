@@ -2,9 +2,10 @@
 
 Run nixie on a cluster from your Pulumi program, with the component `@heynixie/pulumi-k8s`. You need
 Node 24 or Bun, Pulumi, a namespace for nixie, a storage class on a node's own disk, and an ingress
-that ends HTTPS. Run the pod on a Linux AMD64 node. nixie refuses a store on a network filesystem.
-It runs as one pod, because one process writes the store. To run nixie on one host without a
-cluster, follow [Run nixie with Compose](compose.md).
+that ends HTTPS. The install Job and the StatefulSet use the `linux/amd64` release image. Schedule
+both on nodes that can run that image. nixie refuses a store on a network filesystem. It runs as one
+pod, because one process writes the store. To run nixie on one host without a cluster, follow
+[Run nixie with Compose](compose.md).
 
 ## Install
 

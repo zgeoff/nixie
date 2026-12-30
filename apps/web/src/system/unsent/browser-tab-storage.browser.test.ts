@@ -62,6 +62,7 @@ test('it keeps a text and files over a reload, and gives them to another tab', a
   const second = await ctx.openTab();
 
   await first.run(`
+    Reflect.deleteProperty(Promise, 'withResolvers');
     storage.write('garden.bed', 'ferns');
     await storage.files.write('press-1', [new File(['a leaf'], 'leaf.png', { type: 'image/png' })]);
   `);
@@ -69,6 +70,7 @@ test('it keeps a text and files over a reload, and gives them to another tab', a
   await first.load();
 
   const read = `
+    Reflect.deleteProperty(Promise, 'withResolvers');
     const [file] = await storage.files.read('press-1');
     return [storage.read('garden.bed'), storage.listKeys('garden.'), file.name, file.type, await file.text()];
   `;

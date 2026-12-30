@@ -4,6 +4,7 @@ import type { SubjectRef } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useSubjectNames } from '../subjects/use-subject-names.ts';
+import { collectGroups } from '../utils/collect-groups.ts';
 import { formatSentenceStart } from '../utils/format-sentence-start.ts';
 import { pickQuestionGroup } from './pick-question-group.ts';
 import { pickQuestionSource } from './pick-question-source.ts';
@@ -18,7 +19,7 @@ const column = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 
 export function RoutineGroups(props: RoutineGroupsProps): ReactNode {
   const modules = useWebModules();
-  const groups = Map.groupBy(props.cards, (card) => pickQuestionGroup(modules, card.question));
+  const groups = collectGroups(props.cards, (card) => pickQuestionGroup(modules, card.question));
 
   return props.cards.length === 0 ? null : (
     <div aria-label="Routine" className={column} role="group">

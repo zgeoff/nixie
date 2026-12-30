@@ -1,4 +1,5 @@
 import type { TimelineNote } from '../modules/types.ts';
+import { sortValues } from '../utils/sort-values.ts';
 import type { TimelineMessage } from './types.ts';
 
 // A note shows at the end of the turn it happened in: after the replies that follow the last message
@@ -10,7 +11,7 @@ export function placeTimelineNotes(
 ): ReadonlyMap<string, readonly TimelineNote[]> {
   const placement = new Map<string, TimelineNote[]>();
 
-  for (const note of notes.toSorted((first, second) => first.atMs - second.atMs)) {
+  for (const note of sortValues(notes, (first, second) => first.atMs - second.atMs)) {
     const messageID = findTurnEnd(messages, note.atMs);
 
     if (messageID !== null) {

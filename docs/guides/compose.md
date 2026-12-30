@@ -1,6 +1,6 @@
 # Run nixie with Compose
 
-Run nixie on a Linux AMD64 host with Docker Compose, from the image of a release. You need Docker
+Run nixie with Docker Compose. The nixie release image is built for `linux/amd64`. You need Docker
 Engine 28 or later with the Compose plugin 2.30 or later, and a local disk, because nixie refuses a
 store on a network filesystem. nixie runs its assistant only once you connect a sandbox host. To run
 nixie on a cluster, follow [Run nixie on Kubernetes](kubernetes.md).
