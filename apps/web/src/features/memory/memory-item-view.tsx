@@ -126,7 +126,7 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
               isSystem,
             });
           } finally {
-            refresh();
+            await refresh();
           }
         }}
         isDisabled={isCatchingUp}

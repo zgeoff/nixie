@@ -57,12 +57,10 @@ export function buildForget(
     }),
     sources: () => [],
     check: async (input, tx) => {
-      if ('all' in input) {
-        return;
-      }
-
       const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
-      const refusal = await readForgetRefusal(tx, parts, { reach, items: input.items });
+
+      const refusal =
+        'all' in input ? null : await readForgetRefusal(tx, parts, { reach, items: input.items });
 
       return refusal === null ? undefined : refuse(refusal);
     },

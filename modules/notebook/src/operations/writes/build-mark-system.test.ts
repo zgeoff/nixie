@@ -24,7 +24,9 @@ test('it lists only the notes within reach, and says whose each is', async () =>
   const system = await ctx.asOwner('notebook.list', { whose: 'system' });
 
   expect([
-    listed.notes.map((note) => [note.title, note.agentID, note.isSystem]).toSorted(),
+    listed.notes
+      .toSorted((one, other) => one.title.localeCompare(other.title))
+      .map((note) => [note.title, note.agentID, note.isSystem]),
     system.notes.map((note) => note.title),
   ]).toStrictEqual([
     [

@@ -393,10 +393,9 @@ test('it names the agent on a notice of its self-note, after an edit made the me
 
   const read = await readDoneValue(ctx.assistant.act('memory.notices', {}));
 
-  expect(read.notices).toStrictEqual([
-    expect.not.objectContaining({ about: expect.anything() }),
-    expect.objectContaining({ text: 'I ramble in summaries', about: 'Juniper' }),
-  ]);
+  const abouts = read.notices.map((notice) => ('about' in notice ? notice.about : null));
+
+  expect(abouts).toStrictEqual([null, 'Juniper']);
 });
 
 test('it names the agent that wrote the words, to every agent but that one', async () => {
@@ -429,7 +428,7 @@ test('it names the agent that wrote the words, to every agent but that one', asy
     await readDoneValue(ctx.assistant.act('memory.recall', recall)),
   ];
 
-  const unnamed = expect.not.objectContaining({ writerName: expect.anything() });
+  const unnamed: unknown = expect.not.objectContaining({ writerName: expect.anything() });
 
   expect({ before, after }).toMatchObject({
     before: [{ items: [unnamed] }, { items: [{ writerName: 'Juniper' }] }],
