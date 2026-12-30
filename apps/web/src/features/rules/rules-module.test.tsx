@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
 import type { CardOutcome } from '../../system/questions/pick-question-cards.ts';
 import { QuestionCard } from '../../system/questions/question-card.tsx';
 import type { Question } from '../../system/questions/types.ts';
@@ -30,6 +32,49 @@ function setupTest() {
         <QuestionCard areNamesSettled onSettled={() => {}} outcome={outcome} question={question} />,
         { modules: [rulesModule], nixie: stub.nixie },
       ),
+
+    // A card that folds to one line, with a rule that nixie suggests.
+    renderFoldingSuggestion: () => {
+      const question = buildMockQuestion({
+        operation: 'rules.suggest',
+        choices: [{ choice: 'approve', label: 'Add the rule', takesEdits: true }],
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Add a rule',
+            fields: [
+              {
+                label: 'Rule',
+                value: 'Allow garden.water.',
+                edit: { kind: 'schema', path: ['body'], schema: {} },
+              },
+            ],
+          },
+          version: 'version-1',
+        },
+      });
+
+      const FoldingCard = (): ReactNode => {
+        const [isOpen, setOpen] = useState(true);
+
+        return (
+          <QuestionCard
+            areNamesSettled
+            fold={{
+              isOpen,
+              onToggle: () => {
+                setOpen(!isOpen);
+              },
+            }}
+            onSettled={() => {}}
+            outcome={null}
+            question={question}
+          />
+        );
+      };
+
+      return render(<FoldingCard />, { modules: [rulesModule], nixie: stub.nixie });
+    },
 
     readAnswers: () =>
       stub.calls.filter((call) => call.operation === 'kernel.answer').map((call) => call.input),
@@ -268,4 +313,52 @@ test('it shows the approval on an old task grant card', async () => {
   await expect(rendered.findByText('Approved. nixie ran it.')).resolves.toBeInTheDocument();
 
   expect(rendered.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
+test('it still shows your edit of a suggested rule after you fold the card and open it again', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    input: { kind: 'present', value: { body: { name: 'water', ruling: 'allow' } } },
+    result: { kind: 'asked', actionID: 'action-1', questionID: 'question-1', shortID: 'q1' },
+  });
+
+  const rendered = ctx.renderFoldingSuggestion();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const name = await rendered.findByLabelText('Name');
+
+  await ctx.user.clear(name);
+  await ctx.user.type(name, 'water early');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
+
+  await expect(rendered.findByLabelText('Name')).resolves.toHaveValue('water early');
+});
+
+test('it still says what is wrong with your edit of a suggested rule after you fold the card and open it again', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    input: { kind: 'present', value: { body: { name: 'water', ruling: 'allow' } } },
+    result: { kind: 'asked', actionID: 'action-1', questionID: 'question-1', shortID: 'q1' },
+  });
+
+  const rendered = ctx.renderFoldingSuggestion();
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const name = await rendered.findByLabelText('Name');
+
+  await ctx.user.clear(name);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
+
+  const reopened = await rendered.findByLabelText('Name');
+
+  expect({
+    name: reopened.getAttribute('value'),
+    said: rendered.getByRole('alert').textContent,
+  }).toStrictEqual({ name: '', said: 'Give the rule a name.' });
 });

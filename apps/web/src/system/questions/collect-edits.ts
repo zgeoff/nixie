@@ -15,8 +15,11 @@ export type SchemaDraft =
 
       // the value as the card says it once you approve, when the form can say it in a few words
       readonly words?: string;
+
+      // what the form holds, so it opens again as you left it
+      readonly form?: unknown;
     }
-  | { readonly kind: 'invalid'; readonly message: string };
+  | { readonly kind: 'invalid'; readonly message: string; readonly form?: unknown };
 
 // The fields the user wrote in, by the path each edit names. A draft equal to the card's own words is
 // no edit, and a form with no words of its own counts once the user writes something in it. The drafts

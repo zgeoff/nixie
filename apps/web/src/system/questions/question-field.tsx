@@ -90,6 +90,7 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
         {props.isEditing ? (
           <SchemaFieldEditor
             actionID={props.actionID}
+            draft={props.schemaDraft}
             isReadOnly={props.isReadOnly}
             isRule={props.isRule}
             label={field.label}

@@ -24,6 +24,9 @@ export interface SchemaFieldEditorProps {
   readonly isRule: boolean;
   readonly isReadOnly: boolean;
 
+  // what the form said before the card folded, or null while it says what the action already holds
+  readonly draft: SchemaDraft | null;
+
   // told null while the form says what the action already holds
   readonly onDraft: (draft: SchemaDraft | null) => void;
 }
@@ -57,6 +60,7 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
 
   return parts !== null && props.isRule && isRule(value) ? (
     <parts.RuleEditor
+      draft={props.draft}
       isReadOnly={props.isReadOnly}
       label={props.label}
       onDraft={props.onDraft}
@@ -90,7 +94,10 @@ const box = css({
 });
 
 function JSONValueForm(props: JSONValueFormProps): ReactNode {
-  const [text, setText] = useState(() => JSON.stringify(props.value, null, 2));
+  const [text, setText] = useState(() =>
+    typeof props.draft?.form === 'string' ? props.draft.form : JSON.stringify(props.value, null, 2),
+  );
+
   const draft = parseJSON(text);
 
   return (
@@ -101,7 +108,7 @@ function JSONValueForm(props: JSONValueFormProps): ReactNode {
         onChange={(event) => {
           const next = parseJSON(event.target.value);
           const isSame = next.kind === 'built' && isSameValue(next.value, props.value);
-          const draftNow = isSame ? null : next;
+          const draftNow = isSame ? null : { ...next, form: event.target.value };
 
           setText(event.target.value);
 
