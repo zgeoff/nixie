@@ -125,8 +125,8 @@ export function createThreadsService(
   const times = options.wakeLimit.times;
   const prepare = options.prepare;
 
-  if (typeof times === 'number' && (!Number.isInteger(times) || times < 1)) {
-    throw new Error(`wakeLimit.times is ${String(times)}; give a whole number of 1 or more`);
+  if (typeof times === 'number' && (!Number.isInteger(times) || times < 0)) {
+    throw new Error(`wakeLimit.times is ${String(times)}; give a whole number, or 0 for no limit`);
   }
 
   const homeZone = options.homeZone ?? 'UTC';

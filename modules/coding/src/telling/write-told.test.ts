@@ -442,10 +442,13 @@ test('it hears the end of a session that had ended before its start came back', 
   });
 });
 
-test('it counts a round for what a session says while a steer is still out', async () => {
+test.each([
+  { name: 'counts a round', limit: 1, isWaking: [true, false] },
+  { name: 'wakes the thread with no limit', limit: 0, isWaking: [true, true] },
+])('it $name for what a session says while a steer is still out', async (row) => {
   const ctx = await startCodingHost();
 
-  ctx.setWakeLimit(1);
+  ctx.setWakeLimit(row.limit);
 
   await ctx.connect();
 
@@ -472,7 +475,7 @@ test('it counts a round for what a session says while a steer is still out', asy
 
   const heard = await ctx.readHeard('home');
 
-  expect(heard.map((message) => message.isWaking)).toStrictEqual([true, false]);
+  expect(heard.map((message) => message.isWaking)).toStrictEqual([...row.isWaking]);
 });
 
 test('it hears the question of a session that first waited with none, and shows none once it is gone', async () => {

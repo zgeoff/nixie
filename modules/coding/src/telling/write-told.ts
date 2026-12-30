@@ -82,14 +82,12 @@ async function writeTelling(
 
   const value = await readValue(tx, session, row);
 
-  const limit = rounds === null ? 0 : await parts.wakeLimit(tx.wired);
-
   if (value !== null) {
     await parts.threads.deliver(tx.wired, hearer.threadID, 'happened', {
       key: row.event_id,
       value,
 
-      wake: rounds !== null && rounds.count <= limit,
+      wake: await readCanWake(tx, parts, rounds),
     });
   }
 
@@ -118,4 +116,18 @@ async function readValue(tx: WriteTx<CodingScope>, session: SessionRow, row: His
     what: row.kind,
     text: texts?.get(row.event_id) ?? null,
   };
+}
+
+async function readCanWake(
+  tx: WriteTx<CodingScope>,
+  parts: CodingParts,
+  rounds: { readonly count: number } | null,
+): Promise<boolean> {
+  if (rounds === null) {
+    return false;
+  }
+
+  const limit = await parts.wakeLimit(tx.wired);
+
+  return limit === 0 || rounds.count <= limit;
 }

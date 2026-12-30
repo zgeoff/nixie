@@ -23,6 +23,7 @@ export function EditAgent(props: EditAgentProps): ReactNode {
 
   return (
     <AgentForm
+      agentID={agent.agentID}
       availableTools={props.availableTools}
       base={{
         ...NEW_AGENT,

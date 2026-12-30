@@ -224,8 +224,8 @@ export interface CodingOptions {
   readonly service: CodingService;
   readonly settings?: Partial<CodingSettings>;
 
-  // After how many rounds a session's messages wait for the thread's next turn. It is read each time,
-  // because you can change it while nixie runs.
+  // After how many rounds a session's messages wait for the thread's next turn, or 0 for never. It is
+  // read each time, because you can change it while nixie runs.
   readonly wakeLimit: (wired: WiredRead) => Promise<number>;
 
   // Finds what last woke a thread.

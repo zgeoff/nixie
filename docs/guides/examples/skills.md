@@ -36,8 +36,8 @@ This skill has two files, so you can change what you always take without touchin
 
 4. Press "Add the skill".
 
-To use it, press "Start fresh" on the conversation page, then ask "What do I pack for Fernhaven from
-6 to 9 January?"
+To use it, open "Options" on the conversation page and press "Start fresh". Then ask "What do I pack
+for Fernhaven from 6 to 9 January?"
 
 ## Invitations the way you like them
 

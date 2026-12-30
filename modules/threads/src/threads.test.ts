@@ -3049,6 +3049,106 @@ test.each([
   }).toStrictEqual({ home: ['the wake limit', 'ok'], turns: row.turns });
 });
 
+test('it never stops two threads that keep waking each other under a wake limit of 0', async () => {
+  const ctx = await setupTest('manual', () => Promise.resolve(0));
+
+  const sent = { count: 0 };
+
+  ctx.script.turnEnded = async (tx, end) => {
+    if (end.threadID === 'home' || sent.count === 30) {
+      return;
+    }
+
+    const other = end.threadID === 'a' ? 'b' : 'a';
+
+    sent.count += 1;
+
+    await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
+      key: tx.newID(),
+      value: { text: 'and you?' },
+
+      wake: true,
+      from: { thread: end.threadID },
+    });
+  };
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.tell('a', 'say hello to b');
+  await ctx.runDesk();
+
+  const home = await ctx.readTranscript('home');
+  const first = await ctx.readTranscript('a');
+  const second = await ctx.readTranscript('b');
+
+  expect({
+    home,
+    turns: [...first, ...second].filter((line) => line === 'ok').length,
+  }).toStrictEqual({ home: [], turns: 31 });
+});
+
+test('it says a reply to a message past the limit can wake its sender once the limit is 0', async () => {
+  const limit = { times: 1 };
+
+  const ctx = await setupTest('manual', () => Promise.resolve(limit.times));
+
+  const next = new Map([
+    ['a', 'b'],
+    ['b', 'job'],
+  ]);
+
+  const replies: (boolean | undefined)[] = [];
+
+  ctx.script.turnEnded = async (tx, end) => {
+    const to = next.get(end.threadID);
+
+    if (to !== undefined) {
+      await ctx.parts().desk.messages.deliver(tx.wired, to, 'text', {
+        key: tx.newID(),
+        value: { text: 'and you?' },
+
+        wake: true,
+        from: { thread: end.threadID },
+      });
+    }
+  };
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    replies.push(...unread.map((message) => message.pastLimit?.canReplyWake));
+
+    await step.commit((tx) => tx.take(unread));
+  };
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.openBench('job');
+  await ctx.tell('a', 'say hello to b');
+  await ctx.runDesk();
+
+  limit.times = 0;
+
+  await ctx.tell('job', 'look at your messages');
+  await ctx.runBench();
+
+  expect(replies).toStrictEqual([true, undefined]);
+});
+
+test('it accepts a fixed wake limit of 0', () => {
+  expect(() =>
+    threads.create({
+      actorID: 'assistant',
+      userID: 'user',
+      operationsFor: () => [],
+      isKindNamed: () => true,
+      wakeLimit: { times: 0, tells: 'home' },
+    }),
+  ).not.toThrow();
+});
+
 test('it asks for a wake limit that can change only for a message from a thread', async () => {
   const asked = { count: 0 };
 
@@ -3071,7 +3171,7 @@ test('it asks for a wake limit that can change only for a message from a thread'
   expect({ others, thread: asked.count }).toStrictEqual({ others: 0, thread: 1 });
 });
 
-test.each([0, -1, 1.5])('it refuses a wake limit of %p', (times) => {
+test.each([-1, 1.5])('it refuses a wake limit of %p', (times) => {
   const creating = () =>
     threads.create({
       actorID: 'assistant',

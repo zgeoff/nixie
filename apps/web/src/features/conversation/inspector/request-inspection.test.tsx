@@ -85,6 +85,28 @@ test('it keeps the selected request as replies arrive and renders the full body 
   }).toStrictEqual({ source: 'Saved', body, html: null, downloads: ['request-copies/first'] });
 });
 
+test('it closes the options it stands in, so you can reach the replies', async () => {
+  const user = userEvent.setup();
+
+  const view = render(
+    <RequestInspection
+      threadID="station"
+      latestReplyID="reply"
+      turns={[]}
+      read={() => Promise.resolve(null)}
+    >
+      <details open>
+        <summary>Options</summary>
+        <InspectionSwitch />
+      </details>
+    </RequestInspection>,
+  );
+
+  await user.click(view.getByRole('button', { name: 'Show what the model was sent' }));
+
+  expect(view.getByText('Options').closest('details')).not.toHaveAttribute('open');
+});
+
 test('it discards a late authorized response after the selected reply is denied', async () => {
   const user = userEvent.setup();
   const late = Promise.withResolvers<InspectedInput>();

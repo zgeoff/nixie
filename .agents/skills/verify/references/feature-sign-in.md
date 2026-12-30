@@ -16,13 +16,13 @@ conversation.
   after nixie itself stopped and started again.
 - passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press
   that needs one, and nixie asks for it again before later ones.
-- sign-out: "Sign out" in the header ends the session, and the form comes back.
+- sign-out: "Sign out" ends the session, and the form comes back.
 
 ## How a user reaches it
 
 - Open `/` in a browser with no session.
 - On the host, run `nixie enrol-code` for a code.
-- Press "Sign out" on any page.
+- Press "Sign out" on any page. On a narrow screen, such as a phone, open "Menu" to find it.
 
 ## How to drive it
 

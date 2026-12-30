@@ -29,8 +29,8 @@ dollars. Press "Save" below the prices.
 
 ## Ask about a recording
 
-1. In the conversation, press "Recording" or "File" and pick one recording. You can send one
-   recording per message, up to 20 minutes and 50 MiB.
+1. In the conversation, press "+", then "Recording" or "File", and pick one recording. You can send
+   one recording per message, up to 20 minutes and 50 MiB.
 2. Write what you want to know, such as "What does the caller ask me to bring?", and press "Send".
 
 The assistant can ask again later about a recording that you sent before.
@@ -41,8 +41,8 @@ On a phone, the keyboard's own microphone types what you say, but only on a page
 microphone. nixie keeps no sound of it.
 
 1. Open nixie at its [HTTPS address](connect-services.md#before-you-connect-anything).
-2. In the conversation, press "Turn on voice typing", and allow the microphone. Expect: "Voice
-   typing on".
+2. In the conversation, press "+", then "Turn on voice typing", and allow the microphone. Expect:
+   "Voice typing on".
 3. Tap the message box, then the microphone on the keyboard.
 
 When you see "Voice typing blocked", press it for the steps that allow the microphone.

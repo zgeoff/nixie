@@ -26,7 +26,7 @@ const styles = {
     borderColor: 'borderStrong',
     borderWidth: '1px',
     maxWidth: 'full',
-    minHeight: '9',
+    minHeight: { base: '9', _touch: '11' },
     padding: '1',
   }),
 };

@@ -3,13 +3,13 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
+import { ThreadModelPicker } from '../../../system/modules/thread-model-picker.tsx';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { UnsentItem } from '../../../system/unsent/unsent-item.tsx';
 import { useUnsentMessages } from '../../../system/unsent/use-unsent-messages.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { Composer } from '../composer/composer.tsx';
 import { buildThreadPath } from './build-thread-path.ts';
-import { ThreadModelPicker } from './thread-model-picker.tsx';
 import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 

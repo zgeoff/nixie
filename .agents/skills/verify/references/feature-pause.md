@@ -5,7 +5,8 @@ banner.
 
 ## Sub-features
 
-- pause: while nixie is not paused, every page has a "Pause nixie" button.
+- pause: while nixie is not paused, every page has a "Pause nixie" button. On a narrow screen, such
+  as a phone, the button is in "Menu".
 - banner: while nixie is paused, every page shows the region "nixie is paused", with who paused it
   and since when, with a "Resume nixie" button.
 - resume: "Resume nixie" on the banner ends the pause, and the work that waited goes on.

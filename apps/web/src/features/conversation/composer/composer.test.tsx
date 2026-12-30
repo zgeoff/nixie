@@ -327,6 +327,23 @@ test('it attaches any file from the File picker and sends its original bytes', a
   expect(ctx.onSend).toHaveBeenCalledExactlyOnceWith({ text: '', pasted: [], files: [file] });
 });
 
+test('it closes the attachments once you pick a file, so the message shows again', async () => {
+  const ctx = setupTest();
+  const attach = ctx.rendered.getByLabelText('Attach or dictate');
+
+  await ctx.user.click(attach);
+
+  const before = attach.closest('details')?.open;
+
+  await ctx.user.upload(ctx.rendered.getByLabelText('File'), new File(['x'], 'plan.txt'));
+  await ctx.rendered.findByRole('button', { name: 'Take off plan.txt' });
+
+  expect({ before, after: attach.closest('details')?.open }).toStrictEqual({
+    before: true,
+    after: false,
+  });
+});
+
 test('it has the voice typing control beside the pickers, which sends no message when you press it', async () => {
   const microphone = buildStubMicrophone({ permission: 'prompt', answer: 'allow' });
   const onSend = mock<(message: ComposedMessage) => void>();

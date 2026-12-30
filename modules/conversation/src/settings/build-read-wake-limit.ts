@@ -15,6 +15,7 @@ export function buildReadWakeLimit(): Operation<
     toolName: 'threads_read_wake_limit',
     description: [
       'Returns how many times in a row agents may wake each other with messages.',
+      'When times is 0, there is no limit.',
       'Use it to check the current limit before explaining why a message woke nobody.',
       'When isDamaged is true, nixie uses the default until the limit is set again with threads_set_wake_limit.',
     ].join(' '),

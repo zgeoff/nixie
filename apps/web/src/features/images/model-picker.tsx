@@ -19,7 +19,7 @@ const field = css({
   borderWidth: '1px',
   borderColor: 'borderStrong',
   padding: '2',
-  minHeight: '9',
+  minHeight: { base: '9', _touch: '11' },
   maxWidth: 'full',
 });
 

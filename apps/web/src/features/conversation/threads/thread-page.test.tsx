@@ -220,6 +220,7 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
   });
 
   await ctx.rendered.findByText('Leave room for the rain barrel.');
+  await ctx.user.click(ctx.rendered.getByText('Options'));
 
   expect(ctx.rendered.getAllByText('Show what the model was sent')).toHaveLength(1);
   expect(ctx.rendered.getByRole('checkbox', { name: 'Show transcript records' })).toBeVisible();

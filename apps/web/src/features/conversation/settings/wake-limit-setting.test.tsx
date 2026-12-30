@@ -63,7 +63,7 @@ test('it sends the new count only when the text is a valid count', async () => {
   });
 
   await ctx.user.clear(input);
-  await ctx.user.type(input, '1001{Enter}');
+  await ctx.user.type(input, '1.5{Enter}');
 
   const invalid = rendered.getByRole('status').textContent;
 
@@ -72,7 +72,33 @@ test('it sends the new count only when the text is a valid count', async () => {
   await rendered.findByText('Saved.');
 
   expect({ invalid, writes: ctx.writes }).toStrictEqual({
-    invalid: 'Write a whole number from 1 to 1000.',
+    invalid: 'Write a whole number, or 0 for no limit.',
     writes: [42],
   });
+});
+
+test.each([
+  { name: 'no limit', text: '0', times: 0 },
+  { name: 'a very high limit', text: '250000', times: 250_000 },
+])('it saves $name', async (row) => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <WakeLimitSetting
+      isCatchingUp={false}
+      limit={{ times: 37, isDamaged: false }}
+      writeLimit={ctx.writeLimit}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  const input = rendered.getByRole('textbox', {
+    name: 'Times in a row agents may wake each other',
+  });
+
+  await ctx.user.clear(input);
+  await ctx.user.type(input, `${row.text}{Enter}`);
+  await rendered.findByText('Saved.');
+
+  expect(ctx.writes).toStrictEqual([row.times]);
 });

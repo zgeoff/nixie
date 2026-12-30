@@ -43,7 +43,7 @@ export interface ThreadsOptions {
   // Whether a row of the capabilities table names the kind.
   readonly isKindNamed: (kind: string) => boolean;
 
-  // How many wakes in a row threads may give each other, 1 or more, and the thread told once a
+  // How many wakes in a row threads may give each other, or 0 for no limit, and the thread told once a
   // message passes it. A message past it arrives without a wake.
   readonly wakeLimit: WakeLimit;
 

@@ -1,9 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { ThreadModelPickerProps } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+
+const name = css({ flexShrink: '0' });
+
+// A long model name shrinks to the row, so the page never scrolls sideways.
+const select = css({ minWidth: '0' });
 
 export function ThreadModelPicker(props: ThreadModelPickerProps): ReactNode {
   const nixie = useNixieClient();
@@ -14,14 +20,15 @@ export function ThreadModelPicker(props: ThreadModelPickerProps): ReactNode {
   return (
     <div>
       <label className={pageStyles.check}>
-        Model
+        <span className={name}>{props.label ?? 'Model'}</span>
         <select
+          className={select}
           value={props.model}
           onChange={(event) => {
             props.onChange(event.currentTarget.value);
           }}
         >
-          <option value="">Agent’s default</option>
+          <option value="">{props.emptyLabel ?? 'Agent’s default'}</option>
           {props.model === '' || choices.some((model) => model.name === props.model) ? null : (
             <option value={props.model}>{props.model}</option>
           )}

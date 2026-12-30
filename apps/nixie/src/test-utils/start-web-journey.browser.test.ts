@@ -402,6 +402,7 @@ test('it adds and removes an agent in an ordinary thread and refreshes another t
   await ctx.waitForText('New thread');
   await ctx.send('Plan the spring border');
   await ctx.waitForText('Plant the bulbs along the wall.');
+  await ctx.openSummary('Options');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', willow.agentID);
   await ctx.view.click('form[aria-label="Add agent"] summary');
@@ -431,6 +432,7 @@ test('it adds and removes an agent in an ordinary thread and refreshes another t
 
   const observer = await ctx.openThreadInAnotherTab(threadID);
 
+  await observer.openSummary('Options');
   await observer.waitForText('Add agent');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', willow.agentID);
@@ -481,6 +483,7 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
     (async () => {
       const tab = await ctx.openThreadInAnotherTab(threadID);
 
+      await tab.openSummary('Options');
       await tab.waitForText('Add agent');
       await tab.writeField('main textarea', draft);
 
@@ -509,6 +512,7 @@ test('it keeps a draft unsent when an agent joins from another tab until you sen
     })(),
   ]);
 
+  await ctx.openSummary('Options');
   await ctx.clickButton('Add agent');
   await ctx.updateLabelled('Agent', agentID);
   await ctx.clickButton('Add Alder');
@@ -557,6 +561,7 @@ test('it shows the fresh-start marker after returning to the original conversati
   await ctx.send('Count the seedlings.');
   await ctx.waitForText('I see three seedlings.');
   await ctx.waitForButton('Start fresh');
+  await ctx.openSummary('Options');
   await ctx.clickButton('Start fresh');
   await ctx.waitForText('Started fresh at');
   await ctx.openPageLink('Threads');

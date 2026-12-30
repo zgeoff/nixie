@@ -406,6 +406,7 @@ test('it offers only the resume of all of nixie in a restored store that was pau
 
   await page.signIn();
   await page.waitForText('nixie is paused by a restore');
+  await page.openSummary('Options');
 
   const shown = await page.waitForText('\nStop');
 
@@ -524,6 +525,7 @@ test('it shows the exact saved model request beside the reply in a served ordina
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
+  await page.openSummary('Options');
   await page.clickButton('Show what the model was sent');
   await page.waitForText('Choose a reply or a turn.');
   await page.send('Where is the wheelbarrow?');
@@ -2070,6 +2072,7 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   await page.view.navigate(`${served.url}/recordings`);
   await page.waitForText('nixie can’t listen to recordings yet.');
   await page.view.navigate(served.url);
+  await page.openSummary('Attach or dictate');
   await page.waitForText('Turn on voice typing');
 
   const picker: unknown = await page.view.evaluate(
@@ -2089,11 +2092,12 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
 
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'denied' });
   await page.waitForText('Voice typing blocked');
-  await page.view.click('form:has(textarea[aria-label="Message"]) summary');
+  await page.openSummary('Voice typing blocked');
   await page.waitForText('Set Microphone to Allow.');
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'granted' });
   await page.waitForText('Voice typing on');
   await page.view.navigate(served.url);
+  await page.openSummary('Attach or dictate');
 
   const after = await page.waitForText('Voice typing on');
 
@@ -2145,8 +2149,10 @@ test('it sends a recording picked again after removal and keeps it after disconn
   );
 
   await page.view.cdp('Page.setInterceptFileChooserDialog', { enabled: true, cancel: true });
+  await page.openSummary('Attach or dictate');
   await page.view.click(`label:has(${picker})`);
   await page.waitForSelector(`${picker}[data-cancelled]`);
+  await page.openSummary('Attach or dictate');
   await page.view.click('[aria-label="Take off robin.wav"]');
   await page.waitForSelector('body:not(:has([aria-label="Attached files"]))');
   await page.updateFileField(picker, robin);
@@ -2424,7 +2430,8 @@ test('it cancels a quiet timer from the original Conversation without stopping t
 
   invariant(quiet !== undefined, 'the quiet wait is active');
 
-  await page.view.click('details[aria-label="Queued sends and timers"] > summary');
+  await page.openSummary('Options');
+  await page.openSummary('Queued sends and timers');
   await page.clickButton('Cancel timer');
   await page.waitForText('Timer cancelled.');
   await page.waitForButton('Pause');

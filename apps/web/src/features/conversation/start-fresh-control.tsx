@@ -24,16 +24,14 @@ export interface StartFreshControlProps {
 }
 
 const row = css({
-  borderBottomWidth: '1px',
   fontSize: 'sm',
   paddingBlock: '1',
 
-  // The button stands at the right end, away from the one that pauses nixie, because a press of it
-  // can't be undone.
+  // The button stands last, because a press of it can't be undone.
   '& > p': {
     alignItems: 'center',
     display: 'flex',
-    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
     gap: '3',
     marginInline: 'auto',
     maxWidth: '3xl',
@@ -73,6 +71,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   return (
     <div className={row}>
       <p>
+        {props.children}
         <button
           className={button}
           disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
@@ -85,7 +84,6 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
         >
           Start fresh
         </button>
-        {props.children}
         {start.isError ? (
           <span role="status">
             {describePressError('The fresh start did not go through.', start.error)}

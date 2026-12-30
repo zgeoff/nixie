@@ -72,6 +72,7 @@ const bar = css({
   justifyContent: 'space-between',
   padding: '2',
   paddingInlineStart: '4',
+  '& > a': { _touch: { paddingBlock: '2.5' } },
 });
 
 // Turns off every button of a card at once, the undo of one that ended too.

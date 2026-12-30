@@ -6,7 +6,13 @@ export interface TranscriptSwitchProps {
   readonly onChange: (isOn: boolean) => void;
 }
 
-const label = css({ color: 'textMuted', cursor: 'pointer' });
+const label = css({
+  alignItems: 'center',
+  color: 'textMuted',
+  cursor: 'pointer',
+  display: 'inline-flex',
+  gap: '2',
+});
 
 export function TranscriptSwitch(props: TranscriptSwitchProps): ReactNode {
   return (
@@ -17,7 +23,7 @@ export function TranscriptSwitch(props: TranscriptSwitchProps): ReactNode {
           props.onChange(event.target.checked);
         }}
         type="checkbox"
-      />{' '}
+      />
       Show transcript records
     </label>
   );

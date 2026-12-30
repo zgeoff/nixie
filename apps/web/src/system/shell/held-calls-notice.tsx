@@ -17,7 +17,11 @@ const notice = css({
   width: 'full',
 });
 
-const link = css({ color: 'link', textDecoration: 'underline' });
+const link = css({
+  color: 'link',
+  textDecoration: 'underline',
+  _touch: { display: 'inline-block', paddingBlock: '2.5' },
+});
 
 // A question waits for the owner, so the page says so wherever the owner is reading. One put off
 // waits again once its time passes.

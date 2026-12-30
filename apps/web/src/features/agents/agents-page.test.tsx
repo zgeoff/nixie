@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
+import { modelsModule } from '../../modules/index.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { AgentsPage } from './agents-page.tsx';
@@ -395,4 +396,86 @@ test('it follows the saved default and keeps the default agent from being retire
   expect(ctx.collectPresses()).toStrictEqual([
     { operation: 'agents.choose-default', input: { agentID: 'agent-two' } },
   ]);
+});
+
+test('it offers the models nixie can use as choices when adding an agent', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', { agents: [], defaultAgentID: null });
+  ctx.stub.updateValue('agents.create', { agentID: 'agent-new', version: 1 });
+  ctx.stub.updateValue('models.list', { models: [{ name: 'study', about: 'Reads slowly.' }] });
+
+  const rendered = renderWithRouter(<AgentsPage />, {
+    modules: [modelsModule],
+    nixie: ctx.stub.nixie,
+  });
+
+  const add = await rendered.findByRole('button', { name: 'Add an agent' });
+
+  await ctx.user.click(add);
+  await rendered.findByRole('option', { name: 'study' });
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'Plover');
+
+  await ctx.user.selectOptions(
+    rendered.getByRole('combobox', { name: 'Preferred model' }),
+    'study',
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add agent' }));
+
+  await waitFor(() => {
+    expect(ctx.collectPresses()).toStrictEqual([
+      { operation: 'agents.create', input: { name: 'Plover', model: 'study' } },
+    ]);
+  });
+});
+
+test('it lists the models that the agent you edit can use, and goes back to the usual model', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    defaultAgentID: null,
+    agents: [
+      {
+        agentID: 'agent-two',
+        name: 'Plover',
+        state: 'active',
+        isOriginal: false,
+        model: 'study',
+        memory: false,
+        tools: [],
+      },
+    ],
+  });
+
+  ctx.stub.updateValue('agents.edit', { version: 2 });
+  ctx.stub.updateValue('models.list', { models: [{ name: 'study', about: 'Reads slowly.' }] });
+
+  const rendered = renderWithRouter(<AgentsPage />, {
+    modules: [modelsModule],
+    nixie: ctx.stub.nixie,
+  });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Plover' });
+
+  await ctx.user.click(edit);
+
+  await ctx.user.selectOptions(
+    rendered.getByRole('combobox', { name: 'Preferred model' }),
+    'The usual model',
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect({
+      presses: ctx.collectPresses(),
+      listedFor: ctx.stub.calls
+        .filter((call) => call.operation === 'models.list')
+        .map((call) => call.input),
+    }).toStrictEqual({
+      presses: [{ operation: 'agents.edit', input: { agentID: 'agent-two', model: null } }],
+      listedFor: [{ agentID: 'agent-two' }],
+    });
+  });
 });

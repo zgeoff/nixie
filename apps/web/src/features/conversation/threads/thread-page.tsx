@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { useActors } from '../../../system/actors/use-actors.ts';
@@ -22,6 +23,15 @@ import { useThreadAgents } from './use-thread-agents.ts';
 import { useThreadDraft } from './use-thread-draft.ts';
 import { useThreadHistory } from './use-thread-history.ts';
 import { useThreadPreviews } from './use-thread-previews.ts';
+
+const heading = css({
+  flex: '1',
+  fontWeight: 'bold',
+  lineClamp: '2',
+  lineHeight: 'tight',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+});
 
 const noParticipants: readonly Participant[] = [];
 
@@ -212,22 +222,24 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         },
       }}
       header={
-        <header className={pageStyles.page}>
+        <>
           <Link className={pageStyles.link} to="/threads">
             Threads
           </Link>
-          {thread === undefined ? null : <h1 className={pageStyles.heading}>{thread.subject}</h1>}
-          {thread === undefined ? null : (
-            <ThreadParticipantControls
-              agents={agents.agents}
-              hasAgentsError={agents.isError}
-              messages={visibleMessages.filter((message) => !erased.includes(message.messageID))}
-              onChanged={readMembership}
-              onRetryAgents={agents.refetch}
-              thread={thread}
-            />
-          )}
-        </header>
+          {thread === undefined ? null : <h1 className={heading}>{thread.subject}</h1>}
+        </>
+      }
+      participants={
+        thread === undefined ? undefined : (
+          <ThreadParticipantControls
+            agents={agents.agents}
+            hasAgentsError={agents.isError}
+            messages={visibleMessages.filter((message) => !erased.includes(message.messageID))}
+            onChanged={readMembership}
+            onRetryAgents={agents.refetch}
+            thread={thread}
+          />
+        )
       }
       inboxID={inboxID}
       isOrdinary

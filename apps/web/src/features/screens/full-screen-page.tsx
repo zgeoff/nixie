@@ -33,7 +33,7 @@ const controls = css({
     color: 'white',
     cursor: 'pointer',
     fontSize: 'sm',
-    minHeight: '9',
+    minHeight: { base: '9', _touch: '11' },
     paddingBlock: '1',
     paddingInline: '3',
   },

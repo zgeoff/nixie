@@ -85,9 +85,9 @@ bun verify browser snapshot --until-text 'I read the page in a program.'
 bun verify model input
 ```
 
-Then press "Start fresh" in the conversation, queue the same program with other words in `--text`,
-and send another message. Expect `No page stored for you has the ID given for page.txt.` in the
-result that `model input` prints.
+Then open "Options" in the conversation, press "Start fresh", queue the same program with other
+words in `--text`, and send another message. Expect
+`No page stored for you has the ID given for page.txt.` in the result that `model input` prints.
 
 To check a skill, save `kites` as the [skills map](feature-skills.md) says. Queue a program that
 reads it, and send a message:

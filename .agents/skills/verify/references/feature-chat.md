@@ -19,12 +19,15 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - cut-in: when you send a message while the assistant writes, that answer ends. It stays on the open
   page marked as unfinished. "Your message cut in." stands there, and the next turn answers. While a
   tool runs, the message waits for the tool to finish.
-- interrupt: while a turn runs, the button "Interrupt" stands beside "Send". A page that you open
-  partway through the turn shows it too. Press it, and the page shows "You interrupted this turn."
+- interrupt: while a turn runs, the button "Interrupt" stands above "Send". A page that you open
+  partway through the turn shows it too. Press it, and the page shows "This turn was interrupted."
   Your next message starts a turn.
-- pause: the button "Pause" stands under "Start fresh". Press it, and your messages wait until you
-  press "Resume". When all of nixie is paused, you can also press "Resume" here to let the
-  conversation through. After a restore, press "Resume nixie" on the banner.
+- options: open "Options" at the top of a thread for its agents and their models, "Start fresh",
+  "Show what the model was sent", "Show transcript records", "Pause", "Stop" and "Queued sends and
+  timers". Press "Options" again to close it.
+- pause: open "Options" and press "Pause", and your messages wait until you press "Resume". When all
+  of nixie is paused, you can also press "Resume" here to let the conversation through. After a
+  restore, press "Resume nixie" on the banner.
 - stop: the button "Stop" stands beside "Pause". Press it, and read what the stop cancels and what
   runs on. Then press "Stop the conversation", or "Keep it running" to change nothing. A stopped
   conversation offers only "Restart", also after a reload, and your messages wait until you press
@@ -49,16 +52,16 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
   yours at nixie’s request." Type the curved apostrophe when you wait for that text.
-- start-fresh: press "Start fresh" above the messages or ask the assistant to start fresh. After a
+- start-fresh: open "Options" and press "Start fresh", or ask the assistant to start fresh. After a
   press, the list shows the line "Started fresh at" with the time, and the model's next turn reads
   none of the messages before it. The button is off with no messages, right after a fresh start, and
   while "Interrupt" shows.
-- composer: the textbox "Message", the button "Send", and the buttons "Photos" and "Camera". What
-  you paste or drop reaches the model marked as pasted. Can't be driven: the commands can't paste or
-  pick a file.
-- switch: the checkbox "Show what the model was sent" shows each record of the model's transcript in
-  its place, and stays on after a reload. Under the record of a request that nixie kept a copy of,
-  the button "Download the copy of this request" saves the copy.
+- composer: the textbox "Message", the button "Send", and "+". Press "+" for "Photos", "Camera",
+  "Recording", "File" and voice typing. What you paste or drop reaches the model marked as pasted.
+  Can't be driven: the commands can't paste or pick a file.
+- switch: the checkbox "Show transcript records" in "Options" shows each record of the model's
+  transcript in its place, and stays on after a reload. Under the record of a request that nixie
+  kept a copy of, the button "Download the copy of this request" saves the copy.
 - link: open `/?message=` with a message's long ID, and the conversation opens at that message,
   however many earlier pages it has to load. When you open a dead link, the page says that the
   message isn't in the conversation.
@@ -140,14 +143,15 @@ bun verify browser type --role textbox --name Message --value 'Run the long prog
 bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'button "Interrupt"'
 bun verify browser click --role button --name Interrupt
-bun verify browser snapshot --until-text 'You interrupted this turn.'
+bun verify browser snapshot --until-text 'This turn was interrupted.'
 bun verify conversation turn
 ```
 
-To stop the conversation, press "Stop", then "Stop the conversation", and read the event that nixie
-stored:
+To stop the conversation, open "Options", press "Stop", then "Stop the conversation", and read the
+event that nixie stored:
 
 ```wringer
+bun verify browser click --text Options
 bun verify browser click --role button --name Stop
 bun verify browser click --role button --name 'Stop the conversation'
 bun verify browser snapshot --until-text 'button "Restart"'
@@ -175,7 +179,7 @@ mailbox as the [mail map](feature-mail.md) says, and run
 `action answer-sends --as taken-in-silence`. Queue one reply whose `--tool-calls` makes 5
 `mail_send` calls, each to a different unknown address, and send a message. Queue 5 plain replies
 for the turns that your approvals can start. Then approve all 5 cards with one press on
-`/approvals`, go to `/` and press "Stop".
+`/approvals`, go to `/`, open "Options" and press "Stop".
 
 You have about a minute before nixie gives up on the first mails and sends the fifth. Read which
 actions the page lists as queued and as started, then press "Stop the conversation". Run
@@ -197,11 +201,12 @@ once.
 
 To start fresh, send a message and wait for its reply. Read the conversation's newest message with
 `db query "select seq, type from threads_messages where thread_id = 'conversation' order by seq desc limit 1"`.
-Press "Start fresh", then run the query again until it gives a later `seq`, of the type
-`conversation.startedFresh`. That message is your "Started fresh at" line, which the page shows last
-in the list:
+Open "Options" and press "Start fresh", then run the query again until it gives a later `seq`, of
+the type `conversation.startedFresh`. That message is your "Started fresh at" line, which the page
+shows last in the list:
 
 ```wringer
+bun verify browser click --text Options
 bun verify browser click --role button --name 'Start fresh'
 bun verify browser snapshot
 ```
@@ -228,11 +233,12 @@ bun verify browser snapshot --until-text 'forgotten'
 ```
 
 First check that [request copies](feature-models.md) are available. To download a copy, press "Keep
-them for a day" at `/models`. Go back to `/`, queue a reply and send a message. Then turn on the
-switch and press the button under the request's record:
+them for a day" at `/models`. Go back to `/`, queue a reply and send a message. Then open "Options",
+turn on the switch and press the button under the request's record:
 
 ```wringer
-bun verify browser click --role checkbox --name 'Show what the model was sent'
+bun verify browser click --text Options
+bun verify browser click --role checkbox --name 'Show transcript records'
 bun verify browser snapshot --until-text 'Download the copy of this request'
 bun verify browser click --role button --name 'Download the copy of this request'
 bun verify db query "select operation, state from kernel_actions where operation = 'models.read-copy'"

@@ -8,6 +8,7 @@ import { AgentFields } from './agent-fields.tsx';
 import type { AgentValues } from './types.ts';
 
 interface AgentFormProps {
+  readonly agentID?: string;
   readonly availableTools?: readonly string[];
   readonly label: string;
   readonly submitLabel: string;
@@ -48,6 +49,7 @@ export function AgentForm(props: AgentFormProps): ReactNode {
     >
       <fieldset className={pageStyles.stack} disabled={saving.isPending || saving.waitsForApproval}>
         <AgentFields
+          agentID={props.agentID}
           availableTools={props.availableTools ?? []}
           base={props.base}
           fields={props.fields}

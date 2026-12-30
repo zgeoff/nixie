@@ -110,6 +110,11 @@ export interface ThreadAgentsRead {
 }
 
 export interface ThreadModelPickerProps {
+  // what the field is called, "Model" when left out
+  readonly label?: string;
+
+  // what no choice means, the agent's default when left out
+  readonly emptyLabel?: string;
   readonly agentID?: string | undefined;
   readonly model: string;
   readonly onChange: (model: string) => void;

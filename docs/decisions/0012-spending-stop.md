@@ -1,7 +1,7 @@
 # 0012: nixie shows what things cost, and stops nothing because of a price
 
 - Date: 2026-10-09
-- Updated: 2026-12-26
+- Updated: 2026-12-30
 - Decided by: the user
 - Status: decided
 
@@ -14,7 +14,7 @@ whose price nixie doesn't know shows its cost as unknown, and goes on. Caps at y
 your bank limit the money.
 
 A turn can make any number of model requests. By default, threads can wake each other at most 20
-times in a row. You can change the wake limit while nixie runs.
+times in a row. You can change the wake limit while nixie runs, to any number, or to 0 for no limit.
 
 A [rule](0004-rule-engine.md) that you write can still name a price, such as "allow this when it
 costs at most $5". It decides one action by that action's own price. The
