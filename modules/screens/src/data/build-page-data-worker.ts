@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { MINUTE_MS, PUBLISHED_KIND, SCREEN_KINDS } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import type { ScreensParts, ScreensScope } from '../types.ts';
+import { RETRY_MS } from './constants.ts';
 import { pickPauseMs } from './pick-pause-ms.ts';
 import { readSourceTargets } from './read-source-targets.ts';
 import { runSource } from './run-source.ts';
@@ -195,12 +196,15 @@ function writeRun(parts: ScreensParts, schedules: Schedules, finished: FinishedR
         fetchedAtMs: nowMs,
       });
 
-      return refreshAtMs;
+      // A source that is read once has not been read until its site gives an answer of its own.
+      return pauseMs === null && run.status < 500
+        ? refreshAtMs
+        : (refreshAtMs ?? nowMs + (pauseMs ?? RETRY_MS));
     })
     .with({ kind: 'failed' }, (run) => {
       writeError('FAILED', run.reason);
 
-      return refreshAtMs;
+      return refreshAtMs ?? nowMs + RETRY_MS;
     })
     .with({ kind: 'refused' }, (run) => {
       writeError('REFUSED', run.reason);
