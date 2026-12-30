@@ -324,6 +324,99 @@ test('it shows Interrupt after a reconnect only while the stream tells of a turn
   await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
 
+test('it stays idle when you return after an unanswered turn', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'msg-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
+
+  await user.click(away);
+
+  ctx.preview({
+    kind: 'turn-ended',
+    threadID: 'conversation',
+    turnID: 'turn-1',
+    outcome: 'finished',
+  });
+
+  stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({ messages: [buildMockThreadMessage({ text: 'Plant mint' })] }),
+  );
+
+  await user.click(away);
+  await ctx.rendered.findByText('Plant mint');
+
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});
+
+test('it leaves a sent message on its earlier page when you return to the conversation', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'msg-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
+
+  await user.click(away);
+
+  stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: Array.from({ length: 100 }, (_, index) =>
+        buildMockThreadMessage({ messageID: `later-${index}`, text: `Row ${index}` }),
+      ),
+      next: 'later-0',
+    }),
+  );
+
+  await user.click(away);
+  await ctx.rendered.findByText('Row 99');
+
+  expect(ctx.rendered.queryByText('Plant mint')).toBeNull();
+  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+});
+
 test('it drops only the forgotten sent copy while the read is behind', async () => {
   const user = userEvent.setup();
 

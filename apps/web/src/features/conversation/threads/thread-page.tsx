@@ -14,6 +14,7 @@ import { reverseValues } from '../../../system/utils/reverse-values.ts';
 import { mergeMessages } from '../merge-messages.ts';
 import { OpenTurnContext } from '../open-turn-context.ts';
 import { OutboxContext } from '../outbox-context.ts';
+import { pickPostedMessageID } from '../pick-posted-message-id.ts';
 import { RetryWaitContext } from '../retry-wait-context.ts';
 import { ThreadConversation } from '../thread-conversation.tsx';
 import { useOutbox } from '../use-outbox.ts';
@@ -259,6 +260,11 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       outbox={{
         ...outbox,
         entries: [...oldEntries, ...entries],
+
+        // The turns that nixie stored tell whether it still works on a message sent before this page opened.
+        sentMessageID: entries.some((entry) => pickPostedMessageID(entry) === outbox.sentMessageID)
+          ? outbox.sentMessageID
+          : null,
         send: (clientActionID) => {
           if (oldActionIDs.has(clientActionID)) {
             originalOutbox?.send(clientActionID);
