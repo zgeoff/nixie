@@ -1,4 +1,11 @@
+export { SYSTEM_FLAG } from './constants.ts';
 export { parseVersionsClear } from './projection/parse-versions-clear.ts';
+export { isOwnMaker } from './reach/is-own-maker.ts';
+export { pickMarkStep, type MarkedItem, type MarkStep } from './reach/pick-mark-step.ts';
+export { heldItemFields, isSystemInput, whoseInput } from './reach/constants.ts';
+export { readHeldItems, type HeldQuery } from './reach/read-held-items.ts';
+export { requireReach } from './reach/require-reach.ts';
+export type { AgentLookup, HeldItem, ItemOwner, Makers, Reach, Whose } from './reach/types.ts';
 export { versioned, type VersionedFactory } from './versioned.ts';
 
 export type {

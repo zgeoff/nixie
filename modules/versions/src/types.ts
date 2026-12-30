@@ -8,6 +8,7 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import type { z } from 'zod';
+import type { ItemOwner } from './reach/types.ts';
 
 export type ChangeKind = 'write' | 'edit' | 'retire' | 'restore' | 'flag';
 
@@ -256,6 +257,13 @@ export interface VersionedCore<
     tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
     item: SubjectRef,
   ) => Promise<readonly VersionHead[]>;
+
+  // Who made each item and whether it is system, by item ID, for the items given or for every item
+  // when none is given.
+  readonly readOwners: (
+    tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
+    itemIDs?: readonly string[],
+  ) => Promise<ReadonlyMap<string, ItemOwner>>;
 }
 
 export interface VersionedUndo<
