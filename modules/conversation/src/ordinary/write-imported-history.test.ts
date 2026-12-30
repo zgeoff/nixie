@@ -304,12 +304,15 @@ test('it forgets a message that only the inbox of a kept thread holds', async ()
   });
 
   expect({
-    forgotten: pickDoneValue(forgotten),
+    forgotten: pickDoneValue(forgotten).kind,
     again,
     message: pickDoneValue(read).messages.find((message) => message.messageID === messageID)?.text,
-  }).toMatchObject({
-    forgotten: { kind: 'forgotten' },
-    again: { kind: 'refused', refusal: { kind: 'already-forgotten' } },
+  }).toStrictEqual({
+    forgotten: 'forgotten',
+    again: expect.objectContaining({
+      kind: 'refused',
+      refusal: { kind: 'already-forgotten' },
+    }),
     message: null,
   });
 });
@@ -323,7 +326,12 @@ test('it reads the words of an imported message for the card that asks to forget
     ctx.ordinary.readForgetTarget(tx.wired, ctx.original.title.eventID),
   );
 
-  expect(target).toMatchObject({ erased: false, text: 'Shape the handle.' });
+  expect(target).toStrictEqual({
+    threadID: expect.any(String),
+    messageID: ctx.original.title.eventID,
+    erased: false,
+    text: 'Shape the handle.',
+  });
 });
 
 test('it finds a keyed legacy delivery after the recipient forgot the message', async () => {
