@@ -2055,14 +2055,20 @@ test('it takes a tap to loosen a rule in an edit that also puts its agents in an
 
   invariant(written.kind === 'done', 'a new deny needs no tap');
 
-  const edited = await desk.you.act('rules.change', {
-    kind: 'edit',
+  const loosen = {
+    kind: 'edit' as const,
     rule: written.value.rule,
     base: written.value.version,
-    body: { name: 'no runs', ruling: 'allow', agents: ['agent-tern', 'agent-aster'] },
-  });
+    body: { name: 'no runs', ruling: 'allow' as const, agents: ['agent-tern', 'agent-aster'] },
+  };
 
-  expect(edited.kind).toBe('denied');
+  const untapped = await desk.you.act('rules.change', loosen);
+
+  const tapped = await desk.testHost.host
+    .capability({ id: 'owner', label: 'you' }, ['rules.change'], { transport: 'push' })
+    .act('rules.change', loosen, { presence: { transport: 'push', evidence: 'recent' } });
+
+  expect([untapped.kind, tapped.kind]).toStrictEqual(['denied', 'done']);
 });
 
 test('it shows the rule as it stands in the description of a retire', async () => {
