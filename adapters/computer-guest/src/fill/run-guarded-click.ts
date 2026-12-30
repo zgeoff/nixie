@@ -29,7 +29,8 @@ const ARM_FUNCTION = `({ submit, identity, expected }) => {
   const isSame = () => submit.isConnected && !submit.disabled && identityOf(submit) === identity &&
     expected.every((one) => one.element.isConnected && textOf(one.element) === one.text);
   const listener = (event) => {
-    if (!(event.target instanceof Node) || !submit.contains(event.target)) return;
+    // a press inside a shadow root names only the root's host as its target
+    if (!event.composedPath().includes(submit)) return;
     window.removeEventListener('click', listener, true);
     if (isSame()) {
       state.outcome = 'passed';

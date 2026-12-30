@@ -8,6 +8,7 @@ import { buildShopPages } from '../test-utils/build-shop-pages.ts';
 import { buildTestCard } from '../test-utils/build-test-card.ts';
 import { buildControlAsk, findTestControl } from '../test-utils/find-test-control.ts';
 import type { TestBrowserOptions } from '../test-utils/start-test-browser.ts';
+import { readShownPage } from '../test-utils/start-test-browser.ts';
 import { startTestFill } from '../test-utils/start-test-fill.ts';
 import { readLanding } from './read-landing.ts';
 
@@ -369,6 +370,63 @@ test('it cancels the press when the page redraws its total as the press lands', 
 
   expect(reply).toMatchObject({ stoppedAt: { kind: 'expect' }, hasFilled: true });
   expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/checkout']);
+});
+
+test('it cancels the press on a submit inside a shadow root when the total changes as it lands', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/checkout': `<p id="total">Total €41.20</p><check-out><template shadowrootmode="open">
+        <form method="post" action="/paid"><input aria-label="Card number" autocomplete="cc-number">
+        <button disabled>Pay</button></form></template></check-out><script>
+        document.querySelector('check-out').addEventListener('input', (event) => {
+          event.currentTarget.shadowRoot.querySelector('button').disabled = false;
+        });</script>`,
+    },
+  });
+
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript(
+    "document.querySelector('check-out').shadowRoot.querySelector('button').addEventListener('mousedown', () => { document.querySelector('#total').textContent = 'Total €99.00'; })",
+  );
+
+  const reply = await ctx.fill(page, {
+    secrets: { 'Card number': '4242 4242 4242 4242' },
+    submit: 'Pay',
+    keepsTotal: true,
+  });
+
+  const left = await ctx.runScript(
+    "document.querySelector('check-out').shadowRoot.querySelector('input').value",
+  );
+
+  expect({ reply, left, lines: ctx.site.readLines() }).toStrictEqual({
+    reply: {
+      kind: 'typed-secrets',
+      stoppedAt: { kind: 'expect', control: page.total?.control },
+      hasFilled: true,
+      text: expect.stringContaining('Total €99.00'),
+    },
+    left: '',
+    lines: ['GET shop.example/checkout'],
+  });
+});
+
+test('it gives no picture while a field inside a shadow root holds a card', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/checkout': `<check-out><template shadowrootmode="open"><form onsubmit="return false">
+        <input aria-label="Card number" autocomplete="cc-number"><button>Pay</button></form></template></check-out>`,
+    },
+  });
+
+  const page = await ctx.open('/checkout');
+
+  await ctx.fill(page, { secrets: { 'Card number': '4242 4242 4242 4242' }, submit: 'Pay' });
+
+  const read = await ctx.answer({ kind: 'read', tab: 't1', withPicture: true });
+
+  expect(readShownPage(read).picture).toBeNull();
 });
 
 test.each([

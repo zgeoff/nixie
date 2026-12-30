@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CONTROL_ATTRIBUTE } from '../browser/constants.ts';
 import { IS_CARD_FIELD_SCRIPT } from '../browser/is-card-field-script.ts';
 import { readWithin } from '../screen/read-within.ts';
+import { FIND_ALL_SCRIPT } from './find-all-script.ts';
 import type { FrameFields } from './pick-field-roles.ts';
 import { toOrigin } from './to-origin.ts';
 
@@ -19,18 +20,23 @@ const FIELDS_SCRIPT = `(() => {
   const originOf = (url) => {
     try { return new URL(url, document.baseURI).origin; } catch { return 'null'; }
   };
-  const forms = [...document.forms];
+  const findAll = ${FIND_ALL_SCRIPT};
+  const forms = findAll('form');
   const isVisible = (el) => {
     const style = getComputedStyle(el);
     const box = el.getBoundingClientRect();
     return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
   };
+  const around = (el) => el.assignedSlot || el.parentElement ||
+    (el.parentNode instanceof ShadowRoot ? el.parentNode.host : null);
+  const isAriaHidden = (el) =>
+    el !== null && (el.getAttribute('aria-hidden') === 'true' || isAriaHidden(around(el)));
   const text = (value) => value === null || value === undefined ? null : String(value).trim().replace(/\\s+/g, ' ').slice(0, 80);
   const labelOf = (el) => {
     const labelled = el.labels && el.labels[0] ? el.labels[0].innerText : '';
     return text(el.getAttribute('aria-label') || labelled || el.getAttribute('placeholder') || '') || null;
   };
-  return JSON.stringify([...document.querySelectorAll('input, select, textarea')].map((el) => {
+  return JSON.stringify(findAll('input, select, textarea').map((el) => {
     const form = el.form || null;
     return {
       control: el.getAttribute('${CONTROL_ATTRIBUTE}') || '',
@@ -45,7 +51,7 @@ const FIELDS_SCRIPT = `(() => {
       form: form ? forms.indexOf(form) : -1,
       isVisible: isVisible(el),
       isDisabled: el.disabled === true || el.readOnly === true,
-      isAriaHidden: el.closest('[aria-hidden="true"]') !== null,
+      isAriaHidden: isAriaHidden(el),
       tabIndex: el.tabIndex,
     };
   }));

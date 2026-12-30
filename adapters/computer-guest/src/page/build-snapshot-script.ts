@@ -1,6 +1,7 @@
 import { CONTROL_CLOSE, CONTROL_OPEN } from '@heynixie/computer-wire';
 import { CONTROL_ATTRIBUTE, FRAME_ATTRIBUTE } from '../browser/constants.ts';
 import { ELEMENT_SCRIPT } from './element-script.ts';
+import { FIND_ALL_SCRIPT } from './find-all-script.ts';
 
 export interface ControlNames {
   // the number of the next new name
@@ -36,7 +37,7 @@ export function buildSnapshotScript(names: ControlNames): string {
     if (!isOwn) el.setAttribute('${CONTROL_ATTRIBUTE}', control);
     return control;
   };
-  const forms = [...document.forms];
+  const forms = (${FIND_ALL_SCRIPT})('form');
   const controls = [];
   const frames = [];
   const out = [];
@@ -71,7 +72,7 @@ export function buildSnapshotScript(names: ControlNames): string {
     if (role === null && skipped.has(tag)) return;
     const isBlock = blocks.has(tag);
     if (isBlock) out.push('\\n');
-    if (!skipped.has(tag)) for (const child of node.childNodes) walk(child);
+    if (!skipped.has(tag)) for (const child of childrenOf(node)) walk(child);
     if (role !== null && controls.length < ${String(names.limit)}) {
       const control = controlOf(node);
       controls.push({ control, ...readControl(node), postsTo: submitOriginOf(node), form: forms.indexOf(formOf(node)), box: boxOf(node) });
