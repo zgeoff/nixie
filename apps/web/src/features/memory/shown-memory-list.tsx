@@ -8,9 +8,13 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import type { ShownVersion } from './collect-shown-turns.ts';
 import { cutText } from './cut-text.ts';
 import { formatScore } from './format-score.ts';
+
+interface ShownVersion {
+  readonly itemID: string;
+  readonly version: number;
+}
 
 export interface ShownMemoryListProps {
   readonly threadID: string;

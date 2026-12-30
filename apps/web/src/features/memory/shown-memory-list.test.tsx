@@ -100,6 +100,29 @@ test('it opens a memory to its whole text', async () => {
   expect(rendered.getByText(/Every Monday/u)).toBeVisible();
 });
 
+test('it shows a score to two places, and neither the words nor the score of a forgotten memory', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('memory.read-versions', {
+    versions: [
+      { itemID: 'item-1', shortID: 'mem_1', version: 2, text: 'Keeps bees', score: 7.456 },
+      { itemID: 'item-2', shortID: 'mem_2', version: 1, text: null, score: null },
+    ],
+  });
+
+  const rendered = ctx.render([
+    { itemID: 'item-1', version: 2 },
+    { itemID: 'item-2', version: 1 },
+  ]);
+
+  await rendered.findByText('Keeps bees', { selector: 'summary' });
+
+  expect(rendered.getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual([
+    'mem_1 · 7.46 Keeps beesKeeps beesOpen in memory',
+    'mem_2 Forgotten',
+  ]);
+});
+
 test('it shows every memory of a turn that was shown more than one read takes', async () => {
   const ctx = setupTest();
 

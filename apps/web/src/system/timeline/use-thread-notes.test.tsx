@@ -19,7 +19,7 @@ function setupTest() {
   ];
 
   const Timeline = (props: TimelineProps): ReactNode => {
-    const notes = useThreadNotes(props.threadID, messages);
+    const notes = useThreadNotes({ threadID: props.threadID, inboxIDs: [] }, messages);
 
     return (
       <ol>
@@ -43,14 +43,14 @@ function setupTest() {
   };
 }
 
-test("it shows each module's notes of a task's thread at the end of the turn they came in", () => {
+test("it shows each module's notes of a thread at the end of the turn they came in", () => {
   const ctx = setupTest();
 
-  const rendered = ctx.renderTimeline('tasks/tsk-beans', [
+  const rendered = ctx.renderTimeline('orchard', [
     {
       name: 'moments',
-      useTimelineNotes: (threadID) => ({
-        notes: threadID === 'tasks/tsk-beans' ? [{ key: 'm1', atMs: 2000 }] : [],
+      useTimelineNotes: (thread) => ({
+        notes: thread.threadID === 'orchard' ? [{ key: 'm1', atMs: 2000 }] : [],
         isFailed: false,
         retry: () => {},
         render: (notes) => <p>Kept {notes.map((note) => note.key).join(' ')}.</p>,
@@ -83,7 +83,7 @@ test('it tells each module when the oldest message shown came', () => {
   const rendered = ctx.renderTimeline('conversation', [
     {
       name: 'moments',
-      useTimelineNotes: (_threadID, sinceMs) => ({
+      useTimelineNotes: (_thread, sinceMs) => ({
         notes: [{ key: 'm1', atMs: 2000 }],
         isFailed: false,
         retry: () => {},

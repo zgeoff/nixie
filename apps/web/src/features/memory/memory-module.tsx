@@ -22,7 +22,6 @@ export const memoryModule: WebModule<'memory'> = {
   ],
   watches: [
     { eventKindPrefix: 'memory.', operations: MEMORY_READS },
-    { eventKindPrefix: 'agent.turn-ended', operations: ['agent.turns'] },
 
     // A forget of a source changes what an item shows of it.
     // A cited source can belong to any feature.

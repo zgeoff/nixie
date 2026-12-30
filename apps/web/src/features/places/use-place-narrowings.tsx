@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import type { TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
+import type { ShownThread, TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectPlaceNarrowings } from './collect-place-narrowings.ts';
 import { formatPlaceNarrowing } from './format-place-narrowing.ts';
@@ -10,16 +10,16 @@ import { formatPlaceNarrowing } from './format-place-narrowing.ts';
 const actionLimit = 200;
 const quiet = css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' });
 
-// A line in the conversation for each place the assistant blocked or took off the list there, among
-// nixie's latest actions.
-export function usePlaceNarrowings(): TimelineNotes {
+// A line in the thread for each place its agents blocked or took off the list, among nixie's latest
+// actions.
+export function usePlaceNarrowings(thread: ShownThread): TimelineNotes {
   const nixie = useNixieClient();
 
   const activity = useQuery(
     buildOperationQuery(nixie, 'kernel.activity', { newestFirst: true, limit: actionLimit }),
   );
 
-  const narrowings = collectPlaceNarrowings(activity.data?.records ?? []);
+  const narrowings = collectPlaceNarrowings(activity.data?.records ?? [], thread.inboxIDs);
 
   return {
     notes: narrowings.map((narrowing) => ({ key: narrowing.key, atMs: narrowing.atMs })),

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Fragment } from 'react';
-import type { TimelineNotes } from '../modules/types.ts';
+import type { ShownThread, TimelineNotes } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { placeTimelineNotes } from './place-timeline-notes.ts';
 import type { TimelineMessage } from './types.ts';
@@ -14,11 +14,10 @@ export interface ThreadNotes {
   readonly retry: () => void;
 }
 
-// What every module adds to the timeline of a thread, for the page that shows it, the conversation's
-// or a task's. The module list never changes while the app runs, so each module's hook runs in the
-// same order on every render.
+// What every module adds to the timeline of a thread, for the page that shows it. The module list never
+// changes while the app runs, so each module's hook runs in the same order on every render.
 export function useThreadNotes(
-  threadID: string,
+  thread: ShownThread,
   messages: readonly TimelineMessage[],
 ): ThreadNotes {
   const modules = useWebModules();
@@ -27,7 +26,7 @@ export function useThreadNotes(
 
   for (const module of modules) {
     if (module.useTimelineNotes !== undefined) {
-      sets.push({ ...module.useTimelineNotes(threadID, sinceMs), module: module.name });
+      sets.push({ ...module.useTimelineNotes(thread, sinceMs), module: module.name });
     }
   }
 
