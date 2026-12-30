@@ -13,7 +13,13 @@ import { formatStoreState } from './format-store-state.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
 import { readCopiedFiles } from './read-copied-files.ts';
 import { removeRestoreStages } from './remove-restore-stages.ts';
-import type { BackupRestoreRequest, RefusedRestore, RestoreWork, RestoredBackup } from './types.ts';
+import type {
+  BackupFiles,
+  BackupRestoreRequest,
+  RefusedRestore,
+  RestoreWork,
+  RestoredBackup,
+} from './types.ts';
 
 // Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
 // the old store or the restored one, whole.
@@ -124,20 +130,10 @@ async function writeJoinedStore(
   }
 
   if (files.filesCopy !== null) {
-    const destination = files.filesCopy.to;
+    const blocked = await readAttachmentConflict(files.filesCopy, kept, 'allow-missing');
 
-    const blocked = kept.find((file) => {
-      const entry = lstatSync(join(destination, file.name), { throwIfNoEntry: false });
-
-      return entry !== undefined && (!entry.isFile() || entry.size !== file.sealedBytes);
-    });
-
-    if (blocked !== undefined) {
-      return {
-        kind: 'refused',
-        reason: 'files-missing',
-        detail: `${join(destination, blocked.name)} does not hold the required file. Move the entry aside, then run the restore again`,
-      };
+    if (blocked !== null) {
+      return blocked;
     }
 
     const counted = await steps.writeMissingFiles(files.filesCopy, kept, staging);
@@ -146,18 +142,10 @@ async function writeJoinedStore(
       return buildFilesRefusal(work, counted);
     }
 
-    const unavailable = kept.find((file) => {
-      const entry = lstatSync(join(destination, file.name), { throwIfNoEntry: false });
+    const unavailable = await readAttachmentConflict(files.filesCopy, kept, 'require-all');
 
-      return entry?.isFile() !== true || entry.size !== file.sealedBytes;
-    });
-
-    if (unavailable !== undefined) {
-      return {
-        kind: 'refused',
-        reason: 'files-missing',
-        detail: `${join(destination, unavailable.name)} is unavailable or incomplete after copying. Check that path, then run the restore again`,
-      };
+    if (unavailable !== null) {
+      return unavailable;
     }
   }
 
@@ -200,4 +188,62 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
         `a file appeared in the restore staging folder for ${request.dataPath}; run the restore again`,
     )
     .exhaustive();
+}
+
+async function readAttachmentConflict(
+  copy: NonNullable<BackupFiles['filesCopy']>,
+  kept: readonly KeptFile[],
+  missing: 'allow-missing' | 'require-all',
+): Promise<RefusedRestore | null> {
+  for (const file of kept) {
+    const path = join(copy.to, file.name);
+    const entry = lstatSync(path, { throwIfNoEntry: false });
+
+    if (entry === undefined && missing === 'allow-missing') {
+      continue;
+    }
+
+    if (
+      entry?.isFile() !== true ||
+      entry.size !== file.sealedBytes ||
+      !(await readMatchingBytes(path, join(copy.from, file.name), file.sealedBytes))
+    ) {
+      return {
+        kind: 'refused',
+        reason: 'files-missing',
+        detail:
+          entry === undefined
+            ? `${path} is missing after copying. Check that path, then run the restore again`
+            : `${path} does not match the required file in the backup. Move the entry aside, then run the restore again`,
+      };
+    }
+  }
+
+  return null;
+}
+
+const COMPARE_CHUNK_BYTES = 1024 * 1024;
+
+async function readMatchingBytes(
+  path: string,
+  backupPath: string,
+  sizeBytes: number,
+): Promise<boolean> {
+  const destination = Bun.file(path);
+  const backup = Bun.file(backupPath);
+
+  for (let start = 0; start < sizeBytes; start += COMPARE_CHUNK_BYTES) {
+    const end = Math.min(start + COMPARE_CHUNK_BYTES, sizeBytes);
+
+    const [kept, saved] = await Promise.all([
+      destination.slice(start, end).arrayBuffer(),
+      backup.slice(start, end).arrayBuffer(),
+    ]);
+
+    if (saved.byteLength !== end - start || !Bun.deepEquals(kept, saved)) {
+      return false;
+    }
+  }
+
+  return true;
 }

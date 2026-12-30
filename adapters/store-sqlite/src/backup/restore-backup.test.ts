@@ -23,6 +23,7 @@ import { basename, dirname, join } from 'node:path';
 import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { createFilesCheck } from '../checks/create-files-check.ts';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import { DatabaseError } from '../sqlite/database-error.ts';
@@ -1398,6 +1399,49 @@ test('it refuses an incomplete backup even when the destination already has its 
     databaseKept: true,
     destination: { beans: 'a picture already kept' },
     backup: { rain: 'a recording' },
+  });
+});
+
+test('it refuses a different attachment of the right size while file health reports it present', async () => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture', rain: 'a recording' });
+  const destination = ctx.writeFilesFolder('kept-files', { beans: 'a drawing' });
+
+  const kept = [
+    { name: 'beans', sealedBytes: 9 },
+    { name: 'rain', sealedBytes: 11 },
+  ];
+
+  const health = createFilesCheck({
+    filesDir: destination,
+    listKept: () => Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
+  });
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('complete', ctx.dataPath, source);
+
+  const before = ctx.readDataFile();
+
+  const fileHealth = await health.check(new AbortController().signal);
+
+  const ended = await ctx.restore('complete', openWriterLock, destination, () =>
+    Promise.resolve(kept),
+  );
+
+  expect({
+    fileHealth,
+    ended,
+    reason: ctx.lines.at(-1),
+    storeKept: ctx.readDataFile().equals(before),
+    destination: ctx.readTexts('kept-files'),
+    backup: ctx.readTexts(join('complete', 'files')),
+  }).toStrictEqual({
+    fileHealth: { isReady: true },
+    ended: 'refused',
+    reason: expect.stringMatching(/^refused files-missing: .*beans.*Move the entry aside/u),
+    storeKept: true,
+    destination: { beans: 'a drawing' },
+    backup: { beans: 'a picture', rain: 'a recording' },
   });
 });
 

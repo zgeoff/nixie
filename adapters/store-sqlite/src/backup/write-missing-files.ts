@@ -1,5 +1,5 @@
-import { lstatSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
-import { chmod, copyFile, mkdtemp, open, readdir, rm } from 'node:fs/promises';
+import { lstatSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmod, copyFile, link, mkdtemp, open, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { countMissingFiles } from '../files-folder/count-missing-files.ts';
 import type { KeptFile, MissingFiles } from '../files-folder/count-missing-files.ts';
@@ -107,10 +107,12 @@ async function writeStagedFiles(
     }
 
     for (const name of files.names) {
-      const target = join(destination, name);
-
-      if (lstatSync(target, { throwIfNoEntry: false }) === undefined) {
-        renameSync(join(staging, name), target);
+      try {
+        await link(join(staging, name), join(destination, name));
+      } catch (error) {
+        if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) {
+          throw error;
+        }
       }
     }
 

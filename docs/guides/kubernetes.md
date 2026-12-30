@@ -222,7 +222,9 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
      --output jsonpath='{.spec.template.spec.volumes[?(@.name=="data")].persistentVolumeClaim.claimName}{"\n"}{.spec.template.spec.volumes[?(@.name=="secrets")].secret.secretName}{"\n"}'
    ```
 
-3. Save this pod as `restore.yaml` with the image of your release.
+3. Save this pod as `restore.yaml` with the image of your release. Use the deployment's `data_path`
+   and `files_dir` for `<data_path>` and `<files_dir>`. For unset settings, use `/data/nixie.db` and
+   `/data/files`. Use paths inside the mounted claim.
 
    ```yaml
    apiVersion: v1
@@ -245,7 +247,8 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
          command: ['sleep', 'infinity']
          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
          env:
-           - { name: NIXIE_FILES_DIR, value: /data/files }
+           - { name: NIXIE_DATA_PATH, value: <data_path> }
+           - { name: NIXIE_FILES_DIR, value: <files_dir> }
          volumeMounts:
            - { name: data, mountPath: /data }
            - { name: root-key, mountPath: /run/secrets, readOnly: true }
@@ -282,16 +285,17 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
-     cd /data
-     test -f nixie.db
+     cd "$(dirname "$NIXIE_DATA_PATH")"
+     store=$(basename "$NIXIE_DATA_PATH")
+     test -f "$store"
      mkdir -m 700 aside
-     mv nixie.db* aside/
-     test -f aside/nixie.db
+     mv "$store"* aside/
+     test -f "aside/$store"
    '
    ```
 
    If the move fails or you lose the connection, leave nixie stopped. Inspect both folders. Continue
-   only when `aside` holds the entire empty store and no `nixie.db*` remains in `/data`.
+   only when `aside` holds the entire empty store and its files are gone from the store's folder.
 
 4. Preview the restore in the same pod.
 
@@ -299,8 +303,9 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
    kubectl --namespace nixie exec nixie-restore -c restore -- nixie restore --from /restore/<name>
    ```
 
-   Expect warnings followed by `refused unconfirmed:` and exit code 2. Stop on any other error.
-   Items you forgot after the backup can come back even on the same cluster. You choose
+   Expect warnings followed by `refused unconfirmed:` and exit code 2. Stop if the warnings name
+   different paths or the command reports another error. Items you forgot after the backup can come
+   back even on the same cluster. You choose
    [which older copies to delete](../runbooks/backup-and-restore.md#after-a-forget).
 
    To cancel a rollback or a backup restore on the original cluster before confirmation, go to
@@ -311,14 +316,15 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
 
    ```bash
    kubectl --namespace nixie exec nixie-restore -c restore -- sh -ec '
-     cd /data
-     test -f aside/nixie.db
-     for path in nixie.db*; do
+     cd "$(dirname "$NIXIE_DATA_PATH")"
+     store=$(basename "$NIXIE_DATA_PATH")
+     test -f "aside/$store"
+     for path in "$store"*; do
        test ! -e "$path" && test ! -L "$path" || exit 1
      done
-     mv -n aside/nixie.db* .
+     mv -n "aside/$store"* .
      rmdir aside
-     test -f nixie.db
+     test -f "$store"
      echo "Store back in place"
    '
    ```
@@ -333,8 +339,8 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
    ```
 
    Expect a successful exit and a last line starting with
-   `restored /data/nixie.db from /restore/<name>`. Otherwise leave nixie stopped and inspect the
-   store. Don't use the cancellation commands after confirmation.
+   `restored <data_path> from /restore/<name>`. Otherwise leave nixie stopped and inspect the store.
+   Don't use the cancellation commands after confirmation.
 
 6. Delete the pod, then start nixie only after deletion succeeds.
 

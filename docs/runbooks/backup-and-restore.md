@@ -97,6 +97,7 @@ lost keys, choose another backup.
 
 The backup must hold every file its store keeps outside the database, even when those files are
 already at the destination. Restore adds files the destination lacks and preserves the files there.
+If a required file at the destination differs from the backup, move it aside before retrying.
 
 1. Get the backup's folder back onto this machine, such as with
    `restic restore latest --target <empty_folder>`. Put your copy of the root key at
@@ -188,9 +189,9 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
    env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" nixie health
    ```
 
-   Check that the `files` part reports `"isReady":true`. Repeat the command if the check has yet to
-   run. If the check reports missing files or files of the wrong size, keep your older backups and
-   try a complete backup.
+   Check that the `files` part reports `"isReady":true`. This checks file presence and size. Repeat
+   the command if the check has yet to run. If the check reports missing files or files of the wrong
+   size, keep your older backups and try a complete backup.
 
 5. Press Ctrl+C to stop the trial.
 
