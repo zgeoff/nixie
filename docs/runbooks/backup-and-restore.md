@@ -97,7 +97,9 @@ lost keys, choose another backup.
 
 The backup must hold every file its store keeps outside the database, even when those files are
 already at the destination. Restore adds files the destination lacks and preserves the files there.
-If a required file at the destination differs from the backup, move it aside before retrying.
+If a required file at the destination differs from the backup, keep both copies. Restore the backup
+on a separate installation and open the file there. If the backup file opens, move the destination
+copy aside and retry.
 
 1. Get the backup's folder back onto this machine, such as with
    `restic restore latest --target <empty_folder>`. Put your copy of the root key at

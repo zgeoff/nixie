@@ -15,8 +15,8 @@ interface WriteMissingFilesOptions {
   readonly copyAttachment?: typeof copyFile;
 }
 
-// Adds each whole file of a backup's files that the files' folder lacks, and never replaces or
-// removes one there. Check that every kept file is available before writing any.
+// Adds the snapshot's files that are missing at the destination. Check that every kept file is
+// available before writing any.
 export async function writeMissingFiles(
   copy: NonNullable<BackupFiles['filesCopy']>,
   kept: readonly KeptFile[],
@@ -41,23 +41,14 @@ export async function writeMissingFiles(
     return counted;
   }
 
-  const missing = available.filter(
-    (name) => lstatSync(join(copy.to, name), { throwIfNoEntry: false }) === undefined,
+  const missing = kept.filter(
+    (file) => lstatSync(join(copy.to, file.name), { throwIfNoEntry: false }) === undefined,
   );
 
   await createFolderFlushed(copy.to, flushFolder);
 
   if (missing.length > 0) {
-    const names = new Set(missing);
-
-    const required = kept.filter((file) => names.has(file.name));
-
-    const incomplete = await writeStagedFiles(
-      copy,
-      { names: missing, required },
-      storeStage,
-      copyAttachment,
-    );
+    const incomplete = await writeStagedFiles(copy, missing, storeStage, copyAttachment);
 
     if (incomplete > 0) {
       return { missing: incomplete, kept: counted.kept };
@@ -69,14 +60,9 @@ export async function writeMissingFiles(
   return counted;
 }
 
-interface FilesToRestore {
-  readonly names: readonly string[];
-  readonly required: readonly KeptFile[];
-}
-
 async function writeStagedFiles(
   copy: NonNullable<BackupFiles['filesCopy']>,
-  files: FilesToRestore,
+  files: readonly KeptFile[],
   storeStage: string,
   copyAttachment: typeof copyFile,
 ): Promise<number> {
@@ -89,28 +75,28 @@ async function writeStagedFiles(
 
     writeFileSync(
       join(storeStage, RESTORE_FILES_MARK),
-      JSON.stringify({ folder: staging, identity, names: files.names }),
+      JSON.stringify({ folder: staging, identity, names: files.map((file) => file.name) }),
       { flag: 'wx', flush: true },
     );
 
-    for (const name of files.names) {
-      await writeStagedFile(join(copy.from, name), join(staging, name), copyAttachment);
+    for (const file of files) {
+      await writeStagedFile(join(copy.from, file.name), join(staging, file.name), copyAttachment);
     }
 
     const counted = await countMissingInFolder({
       filesDir: staging,
-      listKept: () => Promise.resolve(files.required),
+      listKept: () => Promise.resolve(files),
     });
 
     if (counted.missing > 0) {
       return counted.missing;
     }
 
-    for (const name of files.names) {
-      const target = join(destination, name);
+    for (const file of files) {
+      const target = join(destination, file.name);
 
       if (lstatSync(target, { throwIfNoEntry: false }) === undefined) {
-        renameSync(join(staging, name), target);
+        renameSync(join(staging, file.name), target);
       }
     }
 

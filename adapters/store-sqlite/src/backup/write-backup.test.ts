@@ -163,6 +163,27 @@ test('it writes a backup beside the files folder, under a name that starts with 
   expect(answer).toStrictEqual({ kind: 'written', copyID: expect.any(String), copyMs: 0 });
 });
 
+test('it copies only the files kept by the snapshot and leaves a completed upload in place', async () => {
+  const ctx = await setupTest();
+
+  const files = join(ctx.folder, 'files');
+  const rootKeyPath = join(ctx.folder, 'root.key');
+
+  mkdirSync(files);
+  writeFileSync(rootKeyPath, 'a key');
+  writeFileSync(join(files, 'beans'), 'sealed bytes');
+  writeFileSync(join(files, 'draft'), 'a completed upload');
+
+  ctx.inventory.listKeptFiles = () => Promise.resolve([{ name: 'beans', sealedBytes: 12 }]);
+
+  await ctx.write(files, rootKeyPath);
+
+  expect({
+    backup: readdirSync(join(ctx.folder, 'saved', 'files')),
+    source: readdirSync(files).toSorted(),
+  }).toStrictEqual({ backup: ['beans'], source: ['beans', 'draft'] });
+});
+
 test('it measures the backup through the attachment stage', async () => {
   const ctx = await setupTest();
 

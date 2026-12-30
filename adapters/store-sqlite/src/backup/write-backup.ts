@@ -10,7 +10,7 @@ import { COPY_FILES } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { copyStore } from './copy-store.ts';
 import { isInside } from './is-inside.ts';
-import { readCopiedFiles } from './read-copied-files.ts';
+import { readCopiedStore } from './read-copied-store.ts';
 import { readFileIdentity } from './read-file-identity.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { resolveRealPath } from './resolve-real-path.ts';
@@ -157,9 +157,9 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
       const kept =
         request.listKeptFiles === undefined
           ? []
-          : await readCopiedFiles(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
+          : await readCopiedStore(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
 
-      await writeFilesCopy(filesDir, copiedFiles, rootKey);
+      await writeFilesCopy(filesDir, copiedFiles, kept, rootKey);
 
       counted = await countMissingInFolder({
         filesDir: copiedFiles,

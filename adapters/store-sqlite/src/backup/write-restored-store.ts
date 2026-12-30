@@ -1,9 +1,11 @@
 import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KEY_TABLES } from '@heynixie/events';
+import { EVENTS_OWNER, KEY_TABLES, openEventLog } from '@heynixie/events';
+import { sql } from 'kysely';
 import { match } from 'ts-pattern';
 import type { KeptFile, MissingFiles } from '../files-folder/count-missing-files.ts';
 import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
+import { openRootKeyRing } from '../opening/open-root-key-ring.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { checkLiveStore } from './check-live-store.ts';
@@ -11,7 +13,7 @@ import { RESTORE_STAGE_MARK, RESTORE_STAGE_PREFIX } from './constants.ts';
 import { formatStageIdentity } from './format-stage-identity.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
-import { readCopiedFiles } from './read-copied-files.ts';
+import { readCopiedStore } from './read-copied-store.ts';
 import { removeRestoreStages } from './remove-restore-stages.ts';
 import type {
   BackupFiles,
@@ -52,7 +54,7 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   }
 
   const listKept = request.listKeptFiles;
-  const kept = listKept === undefined ? [] : await readCopiedFiles(files.backupData, listKept);
+  const kept = listKept === undefined ? [] : await readCopiedStore(files.backupData, listKept);
 
   const counted = await countMissingInFolder({
     filesDir: files.filesCopy?.from ?? null,
@@ -129,6 +131,17 @@ async function writeJoinedStore(
     };
   }
 
+  const keyMismatched = await readBackupKeyMismatch(restoring, request);
+
+  if (keyMismatched) {
+    return {
+      kind: 'refused',
+      reason: 'key',
+      detail:
+        'the configured root key does not open this backup. Put the root key saved with this backup at NIXIE_ROOT_KEY_PATH, then run the restore again',
+    };
+  }
+
   if (files.filesCopy !== null) {
     const destination = files.filesCopy.to;
 
@@ -200,6 +213,37 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
     .exhaustive();
 }
 
+function readBackupKeyMismatch(storePath: string, request: BackupRestoreRequest): Promise<boolean> {
+  const root = request.rootKeyPath === null ? null : openRootKeyRing(request.rootKeyPath);
+
+  if (root?.kind !== 'opened') {
+    return Promise.resolve(false);
+  }
+
+  const log = openEventLog({
+    keyRing: root.keyRing,
+    ids: request.ids,
+    projections: [],
+    inMemory: [],
+  });
+
+  return readCopiedStore(storePath, (store) =>
+    store.withReadTransaction(async (tx) => {
+      const found = await sql`SELECT 1 FROM sqlite_schema WHERE name = 'events_key_check'`.execute(
+        EVENTS_OWNER.toTables(tx),
+      );
+
+      if (found.rows.length === 0) {
+        return false;
+      }
+
+      const check = await log.checkKeyRing(tx);
+
+      return check.kind === 'mismatched';
+    }),
+  );
+}
+
 async function readAttachmentConflict(
   copy: NonNullable<BackupFiles['filesCopy']>,
   kept: readonly KeptFile[],
@@ -220,7 +264,7 @@ async function readAttachmentConflict(
       return {
         kind: 'refused',
         reason: 'files-missing',
-        detail: `${path} does not match the required file in the backup. Move the entry aside, then run the restore again`,
+        detail: `${path} does not match the required file in the backup. Keep both copies and verify the backup before retrying`,
       };
     }
   }

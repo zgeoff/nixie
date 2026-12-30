@@ -4,19 +4,23 @@ import { copyFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { RESTORE_STEPS, restoreBackup } from '../backup/restore-backup.ts';
 
+const keptFile = z.object({ name: z.string(), sealedBytes: z.number().nullable() });
+
 const argsSchema = z.object({
   from: z.string(),
   dataPath: z.string(),
   filesDir: z.string(),
   rootKeyPath: z.string(),
+  inventory: z.array(keptFile),
   step: z.enum(['restoreCopy', 'copyAttachment', 'writeMissingFiles', 'moveStore']),
 });
 
-const { step, ...paths } = argsSchema.parse(JSON.parse(process.argv[2] ?? ''));
+const { step, inventory, ...paths } = argsSchema.parse(JSON.parse(process.argv[2] ?? ''));
 
 await restoreBackup(
   {
     ...paths,
+    listKeptFiles: () => Promise.resolve(inventory),
     isConfirmed: true,
     warn: () => {},
     log: () => {},

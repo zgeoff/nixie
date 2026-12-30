@@ -223,8 +223,8 @@ In each command, write the name of a new volume for `<restore_volume>`.
 4. When you accept every warning, restore it, and start nixie:
 
    ```bash
-   docker compose run --rm --no-deps --volume <restore_volume>:/restore nixie restore --from /restore/backup/<name> --yes
-   docker compose up --detach --wait
+   docker compose run --rm --no-deps --volume <restore_volume>:/restore nixie restore --from /restore/backup/<name> --yes &&
+     docker compose up --detach --wait
    ```
 
    Expect: `restored /data/nixie.db from /restore/backup/<name>`.
