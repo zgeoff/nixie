@@ -86,9 +86,14 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
       )}
       {message.replyTo === undefined || message.state !== 'present' ? null : (
         <>
-          <a className={muted} href={`#${toMessageAnchor(message.replyTo)}`}>
+          <Link
+            className={muted}
+            hash={toMessageAnchor(message.replyTo)}
+            search={{ message: message.replyTo }}
+            to="."
+          >
             In reply
-          </a>{' '}
+          </Link>{' '}
         </>
       )}
       {match(message)
