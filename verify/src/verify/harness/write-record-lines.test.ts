@@ -8,7 +8,9 @@ function setupTest(events: readonly FollowedEvent[]) {
 
   const app = {
     followEvents: async function* followEvents() {
-      yield* events;
+      for (const event of events) {
+        yield await Promise.resolve(event);
+      }
     },
     readMessageText: (messageID: string) => Promise.resolve(`words of ${messageID}`),
   };
