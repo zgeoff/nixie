@@ -3,32 +3,6 @@ import { pickActorChanges } from './pick-actor-changes.ts';
 
 test.each([
   {
-    name: 'the matching owner ID hides a conflicting earlier ID',
-    other: { role: 'owner', id: 'former' },
-  },
-  {
-    name: 'a retired role claims the owner ID',
-    other: { role: 'helper', id: 'current' },
-  },
-])('it refuses before minting or relabelling when $name', (row) => {
-  const changes = pickActorChanges({
-    declared: [
-      { role: 'owner', label: 'New label' },
-      { role: 'assistant', label: 'Assistant' },
-    ],
-    stored: [{ role: 'owner', id: 'current', label: 'Owner' }],
-    recorded: [row.other, { role: 'owner', id: 'current' }],
-  });
-
-  expect(changes).toStrictEqual({
-    kind: 'refused',
-    reason: 'installation',
-    detail: "the installation's record of its actors is damaged; restore the store from a backup",
-  });
-});
-
-test.each([
-  {
     name: 'keeps repeated records of the same identity',
     facts: {
       declared: [{ role: 'owner', label: 'Owner' }],

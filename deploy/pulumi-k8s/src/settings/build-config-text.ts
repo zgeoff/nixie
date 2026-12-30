@@ -1,14 +1,8 @@
-import { BlockList, isIPv6 } from 'node:net';
 import { DATA_PATH, NIXIE_PORT, ROOT_KEY_FILE, SECRETS_PATH } from '../constants.ts';
 import type { NixieArgs, NixieSetting } from '../types.ts';
 import { buildSecretFileName } from './build-secret-file-name.ts';
 
 type Settings = Readonly<Record<string, NixieSetting | undefined>>;
-
-const LOOPBACK = new BlockList();
-
-LOOPBACK.addSubnet('127.0.0.0', 8, 'ipv4');
-LOOPBACK.addAddress('::1', 'ipv6');
 
 // The text of nixie's config.yaml, with one key on each line. Each value is JSON, which YAML reads as
 // the same value, so a text that looks like a number stays a text.
@@ -18,18 +12,6 @@ export function buildConfigText(
   deployment: Pick<NixieArgs, 'claimName'>,
 ): string {
   const paths: (readonly [string, string])[] = [];
-  const listen = settings['listen'];
-
-  if (typeof listen === 'string') {
-    const address = listen.trim();
-    const family = isIPv6(address) ? 'ipv6' : 'ipv4';
-
-    if (address === '' || LOOPBACK.check(address, family)) {
-      throw new Error(
-        "settings can't take a loopback or empty listen address because probes use the pod IP",
-      );
-    }
-  }
 
   const filled = Object.fromEntries(
     Object.entries(settings).filter(([, value]) => value !== undefined),

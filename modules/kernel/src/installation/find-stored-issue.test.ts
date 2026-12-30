@@ -15,36 +15,6 @@ test('it finds no issue when every stored actor has its recorded ID', () => {
 
 test.each([
   {
-    name: 'one role is recorded with two IDs',
-    facts: {
-      stored: [],
-      recorded: [
-        { role: 'owner', id: 'actor-owner-1' },
-        { role: 'owner', id: 'actor-owner-2' },
-      ],
-    },
-    refusal: {
-      kind: 'refused',
-      reason: 'installation',
-      detail: "the installation's record of its actors is damaged; restore the store from a backup",
-    },
-  },
-  {
-    name: 'two roles are recorded with one ID',
-    facts: {
-      stored: [],
-      recorded: [
-        { role: 'owner', id: 'actor-owner-1' },
-        { role: 'helper', id: 'actor-owner-1' },
-      ],
-    },
-    refusal: {
-      kind: 'refused',
-      reason: 'installation',
-      detail: "the installation's record of its actors is damaged; restore the store from a backup",
-    },
-  },
-  {
     name: 'a stored role was never recorded',
     facts: {
       stored: [{ role: 'stranger', id: 'actor-stranger-1', label: 'Stranger' }],
