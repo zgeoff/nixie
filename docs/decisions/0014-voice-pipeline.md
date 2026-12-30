@@ -8,11 +8,10 @@
 ## Decision
 
 Use a native speech model for both sides of the [call](../architecture/connections/calls.md). Keep
-each call on its own thread. Open the speech session with the memory index at the end of its
-instructions, for an agent with shared memory, and recent chat as background. The conversation can
-send a brief, and the speech model can ask for relevant history. Keep tools, approvals and the
-transcript on the host. Send longer jobs to the
-[loop](0060-one-harness-a-thin-loop-on-the-event-log.md).
+each call on its own thread. Open the speech session with recent chat as background. For an agent
+with shared memory, end the session's instructions with the memory index. The conversation can send
+a brief, and the speech model can ask for relevant history. Keep tools, approvals and the transcript
+on the host. Send longer jobs to the [loop](0060-one-harness-a-thin-loop-on-the-event-log.md).
 
 ## Why
 

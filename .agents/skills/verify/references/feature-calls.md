@@ -103,9 +103,9 @@ start a call, run `bun verify speech sessions` before you call any tools, and lo
 in the background.
 
 To check the memory index, save a memory from a chat turn, as the [memory map](feature-memory.md)
-says, with a short line that differs from its text. Then start a call and run
+says. Give it a short line that differs from its text. Then start a call and run
 `bun verify speech sessions`. Check that the latest session's instructions end with the index, and
-that the index holds the short line and leaves out the rest of the text.
+that the index holds the short line and leaves out the memory's full text.
 
 To see the call come back, take the speech service away for a few seconds. Then restart nixie with
 `advance-clock --off`:
