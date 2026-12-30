@@ -77,18 +77,22 @@ test('it loads the Kubernetes component from the tarball with both Pulumi peers'
   });
 });
 
-test.each(['deploy/pulumi-k8s', 'libs/contract'])('it packs the README of %s', async (folder) => {
-  const tarball = await packNpmPackage({
-    folder,
-    version: '1.2.3',
-    outputPath: createTempDir('nixie-pack').path,
-  });
+test.each(['deploy/pulumi-k8s', 'libs/contract'])(
+  'it packs the README of %s with public links',
+  async (folder) => {
+    const tarball = await packNpmPackage({
+      folder,
+      version: '1.2.3',
+      outputPath: createTempDir('nixie-pack').path,
+    });
 
-  const packed = await $`tar -xzOf ${tarball} package/README.md`.text();
-  const written = await Bun.file(join(import.meta.dir, '../..', folder, 'README.md')).text();
+    const packed = await $`tar -xzOf ${tarball} package/README.md`.text();
+    const written = await Bun.file(join(import.meta.dir, '../..', folder, 'README.md')).text();
 
-  expect(packed).toBe(written);
-});
+    expect(packed).toBe(written);
+    expect(packed).not.toMatch(/(?:href="|\]\()(?:\.\.\/|src\/)/u);
+  },
+);
 
 test('it packs the contract of the API, which needs nothing of the repository', async () => {
   const tarball = await packNpmPackage({

@@ -30,8 +30,6 @@ export function describeRequestError(error: unknown): string {
     return 'nixie could not be reached. Check the connection, then try again.';
   }
 
-  const data: unknown = error.data;
-
   return match(String(error.code))
     .with('STOPPED', () => 'nixie is stopping or has not started. Try again in a moment.')
     .with(
@@ -45,8 +43,6 @@ export function describeRequestError(error: unknown): string {
       () => 'That code is unknown, used or lapsed. Run nixie enrol-code on the host for a new one.',
     )
     .with('CLIENT_ACTION_ID_REUSED', () => 'nixie holds another action under this ID. Start again.')
-    .with('NOT_DONE', () => describeNotDone(data))
-    .with('NOT_A_FILE', () => 'nixie has no file for this.')
     .with('NOT_FOUND', () => 'nixie has no record of it. It may be gone already.')
     .otherwise(() => 'nixie failed to answer. Try again.');
 }
@@ -136,36 +132,6 @@ function describeTapEnd(end: TapEndError['end']): string {
 
 const stoppedPartway =
   'nixie stopped partway through, so part of it may have run. Check what it did; nixie will not run it again on its own.';
-
-function describeNotDone(data: unknown): string {
-  if (pickField(data, 'kind') === 'stopped') {
-    return pickField(data, 'hasBegun') === false
-      ? 'nixie is stopping or has not started. Try again in a moment.'
-      : stoppedPartway;
-  }
-
-  return isUnfinished(data) ? describeUnfinished(data) : 'nixie failed to answer. Try again.';
-}
-
-const unfinishedKinds = new Set<string>([
-  'asked',
-  'denied',
-  'invalid',
-  'refused',
-  'rejected',
-  'withdrawn',
-  'expired',
-  'unreachable',
-  'revoked',
-  'failed',
-]);
-
-// The download error carries the action's result as its data, which the contract types loosely.
-function isUnfinished(data: unknown): data is UnfinishedResult {
-  const kind = pickField(data, 'kind');
-
-  return typeof kind === 'string' && unfinishedKinds.has(kind);
-}
 
 function readText(text: string): string {
   return text === '' ? 'no reason given' : text.replace(/\.$/u, '');
