@@ -1,6 +1,6 @@
 import { versioned } from '@heynixie/versions';
 import { z } from 'zod';
-import { MEMORY_SUBJECTS, PINNED_FLAG } from '../constants.ts';
+import { MEMORY_SUBJECTS } from '../constants.ts';
 import type { MemoryTables } from '../types.ts';
 
 const subjectRef = z.object({
@@ -23,14 +23,13 @@ export const itemBodySchema = z.object({
 
 export type StoredBody = z.infer<typeof itemBodySchema>;
 
-// Memory items keep every version, a pin flag, and undo for the notices. Each call builds its own
+// Memory items keep every version, and undo for the notices. Each call builds its own
 // type, so every host installs a fresh one.
 export function buildMemoryItems() {
   return versioned<MemoryTables>()({
     owner: 'memory',
     type: 'item',
     body: itemBodySchema,
-    flags: [PINNED_FLAG],
     undo: true,
   });
 }

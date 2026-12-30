@@ -60,7 +60,7 @@ test('it folds, then drops the smallest topics, until the index fits its room', 
       ...buildMockLabelRows('Music', 3),
       ...buildMockLabelRows('Work', 2),
     ],
-    { tokens: 155, openTopicItems: 25, ownerName: 'Robin' },
+    { tokens: 150, openTopicItems: 25, ownerName: 'Robin' },
   );
 
   expect({

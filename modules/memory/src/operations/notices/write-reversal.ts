@@ -1,10 +1,7 @@
 import type { ApplyTx, NoIntent } from '@heynixie/kernel';
-import { match } from 'ts-pattern';
-import { PINNED_FLAG } from '../../constants.ts';
 import type { FoundItem } from '../../items/read-memory-items.ts';
-import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import { readWriter } from '../../items/read-writer.ts';
-import type { MemoryRefusal, MemoryScope } from '../../types.ts';
+import type { MemoryScope } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
 import { writeWithoutPassedEnd } from '../writes/build-change-state.ts';
 import { buildStateOptions } from '../writes/build-state-options.ts';
@@ -47,20 +44,6 @@ export async function writeReversal(
 
   if (change.kind === 'edit') {
     return writeEditReversal(tx, parts, reversed, change.version);
-  }
-
-  const isPinned = item.flags.includes(PINNED_FLAG);
-
-  const joinsCore = match(change.kind)
-    .with('retire', () => isPinned)
-    .with('flag', () => change.is_on !== 1 && item.state === 'active')
-    .with('write', 'restore', () => false)
-    .exhaustive();
-
-  const refusal = joinsCore ? await readCoreRefusal(tx, parts, found, item.body.text) : null;
-
-  if (refusal !== null) {
-    return { kind: 'refused', refusal };
   }
 
   const writer = await readWriter(tx, parts);
@@ -112,25 +95,6 @@ async function writeEditReversal(
   }
 
   const body = earlier.item.body;
-  const isPinned = item.flags.includes(PINNED_FLAG);
-
-  if (isPinned && body.subject !== item.body.subject) {
-    return {
-      kind: 'refused',
-      refusal: {
-        kind: 'pinned-subject-move',
-        message: `Item ${item.shortID} is pinned, so its subject can't change. Unpin it first.`,
-      },
-    };
-  }
-
-  const refusal =
-    isPinned && item.state === 'active' ? await readCoreRefusal(tx, parts, found, body.text) : null;
-
-  if (refusal !== null) {
-    return { kind: 'refused', refusal };
-  }
-
   const wordsVersion = pickWordsVersion(found, body);
 
   const options = buildVersionOptions({
@@ -147,19 +111,6 @@ async function writeEditReversal(
   const result = await parts.items.undo(tx, reversed.changeID, options);
 
   return toOutcome(parts, found, result, wordsVersion);
-}
-
-function readCoreRefusal(
-  tx: Tx,
-  parts: MemoryParts,
-  found: FoundItem,
-  text: string,
-): Promise<MemoryRefusal | null> {
-  return readPinnedCoreRefusal(tx, parts.items, {
-    budgetTokens: parts.pinnedCoreTokens,
-    itemID: found.item.item.id,
-    text,
-  });
 }
 
 function toOutcome(

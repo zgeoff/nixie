@@ -41,26 +41,6 @@ test('it retires an item the assistant wrote when the owner undoes its notice, a
   expect(readDone(notices).notices).toMatchObject([{ noticeID, state: 'retired', undo: 'undone' }]);
 });
 
-test('it retires an item when the owner undoes a remember that also pinned it', async () => {
-  const ctx = await setupTest();
-
-  const written = await readDoneValue(
-    ctx.assistant.act('memory.remember', {
-      ...ctx.labels,
-      text: 'Name is Robin',
-      subject: 'owner',
-      isPinned: true,
-    }),
-  );
-
-  const [noticeID = ''] = await ctx.readNoticeIDs();
-  const undone = await ctx.owner.act('memory.undo', { notice: noticeID });
-  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
-
-  expect(undone).toMatchObject({ kind: 'done', value: written });
-  expect(readRecalled(recalled).items.map((item) => item.state)).toStrictEqual(['retired']);
-});
-
 test('it answers a repeated undo with the first result and changes nothing more', async () => {
   const ctx = await setupTest();
 
@@ -182,7 +162,7 @@ test('it refuses an undo once the item lapsed after the notice', async () => {
   ]);
 });
 
-test('it restores an item the assistant retired, and unpins one it pinned, when the owner undoes each notice', async () => {
+test('it restores an item the assistant retired when the owner undoes the notice', async () => {
   const ctx = await setupTest();
 
   const retired = await readDoneValue(
@@ -193,29 +173,15 @@ test('it restores an item the assistant retired, and unpins one it pinned, when 
     }),
   );
 
-  const pinned = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      ...ctx.labels,
-      text: 'Books an aisle seat',
-      subject: 'owner',
-    }),
-  );
-
   await ctx.assistant.act('memory.retire', { itemID: retired.itemID, version: 1 });
-  await ctx.assistant.act('memory.pin', { itemID: pinned.itemID, version: 1, isPinned: true });
 
-  for (const noticeID of await ctx.readNoticeIDs()) {
-    await ctx.owner.act('memory.undo', { notice: noticeID });
-  }
+  const [noticeID = ''] = await ctx.readNoticeIDs();
 
-  const recalled = await ctx.owner.act('memory.recall', {
-    itemIDs: [retired.itemID, pinned.itemID],
-  });
+  await ctx.owner.act('memory.undo', { notice: noticeID });
 
-  expect(readRecalled(recalled).items).toMatchObject([
-    { itemID: retired.itemID, state: 'active' },
-    { itemID: pinned.itemID, state: 'active', isPinned: false },
-  ]);
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [retired.itemID] });
+
+  expect(readRecalled(recalled).items).toMatchObject([{ itemID: retired.itemID, state: 'active' }]);
 });
 
 test('it keeps an undo available across a restart', async () => {

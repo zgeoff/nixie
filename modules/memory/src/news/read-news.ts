@@ -10,9 +10,6 @@ import type { NewsItem } from './news-output.ts';
 export interface NewsQuery {
   readonly threadID: string;
   readonly toldSeq: number;
-
-  // the pinned items, which have a block of their own
-  readonly pinnedIDs: ReadonlySet<string>;
 }
 
 const threadIDField = field.id('threads.thread');
@@ -35,10 +32,7 @@ export async function readNews(
     .orderBy('made.seq')
     .execute();
 
-  const changes = collectNewsChanges(rows, query.threadID).filter(
-    (change) => !query.pinnedIDs.has(change.itemID),
-  );
-
+  const changes = collectNewsChanges(rows, query.threadID);
   const itemIDs = changes.map((change) => change.itemID);
 
   const lookups = await readMemoryItems(tx, parts.items, itemIDs);

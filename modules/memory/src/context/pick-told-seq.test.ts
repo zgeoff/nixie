@@ -6,5 +6,5 @@ test('it takes the newest shown item of the news', () => {
 });
 
 test('it returns null when no news was shown', () => {
-  expect(pickToldSeq(['memory:a@1', 'memory-pinned:all@0'])).toBeNull();
+  expect(pickToldSeq(['memory:a@1', 'memory:b@2'])).toBeNull();
 });

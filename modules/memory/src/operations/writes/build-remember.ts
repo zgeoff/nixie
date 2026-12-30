@@ -1,7 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import type { z } from 'zod';
-import { MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
+import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { rememberInput } from '../../inputs/remember-input.ts';
 import type { RememberInput } from '../../inputs/remember-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
@@ -22,7 +22,6 @@ import { readSourceFields } from './read-source-fields.ts';
 
 const NAME = 'memory.remember';
 
-// A pin set here goes in the write itself, so it gives no separate notice.
 export function buildRemember(
   parts: MemoryParts,
 ): Operation<
@@ -47,7 +46,7 @@ export function buildRemember(
       const refusal = await readRememberRefusal(
         tx,
         parts,
-        buildRemembered(parts, input),
+        buildRememberedBody(parts, input),
         tx.action,
       );
 
@@ -66,15 +65,13 @@ export function buildRemember(
     expiresAtMs: (input) => input.until ?? null,
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
-      const remembered = buildRemembered(parts, input);
+      const body = buildRememberedBody(parts, input);
 
-      const refusal = await readRememberRefusal(tx, parts, remembered, tx.action);
+      const refusal = await readRememberRefusal(tx, parts, body, tx.action);
 
       if (refusal !== null) {
         return refuse(refusal);
       }
-
-      const body = remembered.body;
 
       const writer = await readWriter(tx, parts);
 
@@ -88,9 +85,7 @@ export function buildRemember(
         maker: writer,
       });
 
-      const flags = remembered.isPinned ? ([PINNED_FLAG] as const) : ([] as const);
-
-      const result = await parts.items.write(tx, body, { ...options, flags });
+      const result = await parts.items.write(tx, body, options);
 
       const written = pickWriteOutcome(result, 'new', parts.ownerName);
 
@@ -101,34 +96,26 @@ export function buildRemember(
   };
 }
 
-interface Remembered {
-  readonly body: StoredBody;
-  readonly isPinned: boolean;
-}
-
 async function readRememberRefusal(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
-  remembered: Remembered,
+  body: StoredBody,
   action: ActionOrigin,
 ): Promise<MemoryRefusal | null> {
-  const body = remembered.body;
-
   const ownNotes = await readOwnNotesRefusal(tx, parts, action, [body.subject]);
 
   return (
     ownNotes ??
-    readContentRefusal(tx, parts.items, {
+    readContentRefusal(tx, {
       body,
       sources: body.sources,
-      core: remembered.isPinned ? { budgetTokens: parts.pinnedCoreTokens, itemID: null } : null,
       pointsToNote: !parts.isOwner(action.actor),
     })
   );
 }
 
-function buildRemembered(parts: MemoryParts, input: RememberInput): Remembered {
-  const body = {
+function buildRememberedBody(parts: MemoryParts, input: RememberInput): StoredBody {
+  return {
     text: input.text,
     gist: input.gist,
     topic: pickTopicSpelling(input.topic, parts.labels.listTopics()),
@@ -137,6 +124,4 @@ function buildRemembered(parts: MemoryParts, input: RememberInput): Remembered {
     untilMs: input.until ?? null,
     sources: collectUniqueSources(input.sourceIDs),
   };
-
-  return { body, isPinned: input.isPinned === true };
 }

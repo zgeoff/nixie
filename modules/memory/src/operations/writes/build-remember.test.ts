@@ -57,7 +57,6 @@ test('it remembers an item with its labels, cited source and owner provenance', 
       gist: 'library hours',
       topic: 'Town/Library',
       triggers: ['library'],
-      isPinned: false,
       untilMs: null,
       createdAtMs: 1_000_000,
       editedAtMs: 1_000_000,
@@ -198,21 +197,6 @@ test('it takes self text up to 6000 characters', async () => {
   });
 
   expect(written).toMatchObject({ kind: 'done', value: { kind: 'written', version: 1 } });
-});
-
-test('it pins an item it remembers with isPinned', async () => {
-  const ctx = await setupTest();
-
-  const written = await ctx.owner.act('memory.remember', {
-    ...ctx.labels,
-    text: 'Name is Robin',
-    subject: 'owner',
-    isPinned: true,
-  });
-
-  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [readDone(written).itemID] });
-
-  expect(readRecalled(recalled).items).toMatchObject([{ isPinned: true, version: 1 }]);
 });
 
 test('it refuses to remember an item that cites a record the log never held, and keeps nothing', async () => {

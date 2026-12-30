@@ -152,7 +152,6 @@ test('it gives when an item was retired, restored and ended by its end time, bes
   ctx.clock.advance(1000);
 
   await readDoneValue(ctx.owner.act('memory.restore', reference));
-  await readDoneValue(ctx.owner.act('memory.pin', { ...reference, isPinned: true }));
 
   ctx.clock.advance(58_000);
 

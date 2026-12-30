@@ -7,7 +7,6 @@ const SENTENCES: Readonly<Record<RefusalKind, string>> = {
   'text-too-long': 'The text is too long.',
   'invisible-character': 'It holds an invisible character.',
   'until-passed': 'The end time has passed.',
-  'pinned-full': 'The pinned core has no room for the item. Unpin another item first.',
   'not-active': 'The item is retired.',
   'not-retired': 'The item is not retired.',
   unchanged: 'The item is that way already.',
@@ -16,7 +15,6 @@ const SENTENCES: Readonly<Record<RefusalKind, string>> = {
   'empty-move': 'No item has that topic.',
   'same-topic': 'Every item is under that topic already.',
   'topic-too-long': 'An item would get a topic that is too long.',
-  'pinned-subject-move': 'A pinned item keeps its subject. Unpin it first.',
   'stale-items': 'Some items changed since the page showed them, so nothing was forgotten.',
 };
 

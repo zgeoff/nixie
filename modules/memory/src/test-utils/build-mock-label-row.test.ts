@@ -9,7 +9,6 @@ test('it builds an active item, with the overrides applied', () => {
     wordsVersion: 1,
     subject: 'owner',
     state: 'active',
-    isPinned: false,
     gist: 'a note',
     topic: 'Places/Library',
     createdAtMs: 1,

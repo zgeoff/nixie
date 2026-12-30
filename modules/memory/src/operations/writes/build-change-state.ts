@@ -2,7 +2,7 @@ import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
-import { MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
+import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { itemVersionInput } from '../../inputs/item-version-input.ts';
 import type { ItemVersionInput } from '../../inputs/item-version-input.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
@@ -11,7 +11,6 @@ import type { StateChange } from '../../items/pick-state-refusal.ts';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import type { FoundItem } from '../../items/read-memory-items.ts';
 import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
-import { readPinnedCoreRefusal } from '../../items/read-pinned-core-refusal.ts';
 import { readWriter } from '../../items/read-writer.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
@@ -35,13 +34,13 @@ const DESCRIPTIONS = {
     name: 'memory.restore',
     toolName: 'memory_restore',
     sentence: 'Restore a memory item',
-    text: 'Brings a retired memory item back into use, and returns its version. Use it when a retired fact holds again. An until that has passed is dropped, so set a new one with memory_edit when the fact ends again. It refuses a pinned item that no longer fits beside the other pinned ones.',
+    text: 'Brings a retired memory item back into use, and returns its version. Use it when a retired fact holds again. An until that has passed is dropped, so set a new one with memory_edit when the fact ends again.',
   },
 } as const;
 
 // Retiring keeps the item for history, out of search and turns; restoring brings it back. Neither
 // changes the version, unless a restored item's end time passed: the restore then drops it in a
-// version of its own. A restored pinned item rejoins the pinned core, so it must fit the budget.
+// version of its own.
 export function buildChangeState(
   change: StateChange,
   parts: MemoryParts,
@@ -147,16 +146,7 @@ async function readChangeable(
     return refuse(ownNotes);
   }
 
-  const refusal =
-    change === 'restore' && item.flags.includes(PINNED_FLAG)
-      ? await readPinnedCoreRefusal(tx, parts.items, {
-          budgetTokens: parts.pinnedCoreTokens,
-          itemID: item.item.id,
-          text: item.body.text,
-        })
-      : null;
-
-  return refusal === null ? { kind: 'found', found: lookup } : refuse(refusal);
+  return { kind: 'found', found: lookup };
 }
 
 type Tx = ApplyTx<MemoryScope, NoIntent>;

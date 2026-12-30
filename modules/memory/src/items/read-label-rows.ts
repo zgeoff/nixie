@@ -1,5 +1,4 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { PINNED_FLAG } from '../constants.ts';
 import type { MemoryLabels } from '../state/create-memory-labels.ts';
 import type { MemoryScope, MemorySubject } from '../types.ts';
 
@@ -12,7 +11,6 @@ export interface LabelRow {
 
   // An item whose end time passed reads as retired before the lapse worker gets to it.
   readonly state: 'active' | 'retired';
-  readonly isPinned: boolean;
   readonly gist: string;
   readonly topic: string;
 
@@ -35,9 +33,6 @@ export async function readLabelRows(
     .innerJoin('memory_item_changes as created', (join) =>
       join.onRef('created.item_id', '=', 'item.item_id').on('created.kind', '=', 'write'),
     )
-    .leftJoin('memory_item_flags as pin', (join) =>
-      join.onRef('pin.item_id', '=', 'item.item_id').on('pin.flag', '=', PINNED_FLAG),
-    )
     .select([
       'item.item_id',
       'item.short_id',
@@ -48,7 +43,6 @@ export async function readLabelRows(
       'facts.until_ms',
       'facts.words_version',
       'created.seq',
-      'pin.flag',
     ])
     .where('item.is_forgotten', '=', 0)
     .orderBy('created.seq', 'desc')
@@ -73,7 +67,6 @@ export async function readLabelRows(
         wordsVersion: row.words_version,
         subject: row.subject,
         state: row.is_retired === 1 || hasEnded ? 'retired' : 'active',
-        isPinned: row.flag !== null,
         gist: held.gist,
         topic: held.topic,
         createdAtMs: row.created_at_ms,

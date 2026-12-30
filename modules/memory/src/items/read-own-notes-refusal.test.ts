@@ -96,24 +96,6 @@ test.each([
     },
   },
   {
-    title: 'pins a fact',
-    prepare: async (ctx: TestContext) => {
-      const fact = await ctx.writeFact('self');
-
-      return () => ctx.task.act('memory.pin', { itemID: fact.itemID, version: 1, isPinned: true });
-    },
-  },
-  {
-    title: 'unpins a fact',
-    prepare: async (ctx: TestContext) => {
-      const fact = await ctx.writeFact('self');
-
-      await ctx.owner.act('memory.pin', { itemID: fact.itemID, version: 1, isPinned: true });
-
-      return () => ctx.task.act('memory.pin', { itemID: fact.itemID, version: 1, isPinned: false });
-    },
-  },
-  {
     title: 'undoes a new fact',
     prepare: async (ctx: TestContext) => {
       await ctx.assistant.act('memory.remember', ctx.note);
@@ -262,14 +244,6 @@ test.each([
       const fact = await ctx.writeFact('self');
 
       return ctx.task.act('memory.retire', { itemID: fact.itemID, version: 1 });
-    },
-  },
-  {
-    title: 'a pin',
-    ask: async (ctx: TestContext) => {
-      const fact = await ctx.writeFact('self');
-
-      return ctx.task.act('memory.pin', { itemID: fact.itemID, version: 1, isPinned: true });
     },
   },
 ])('it changes nothing when you approve $title of a task that lost the grant', async (row) => {

@@ -31,8 +31,7 @@ const listUnusedOutput = z.object({
   after: z.string().nullable(),
 });
 
-// The items in use that no search and no turn brought up lately. A pinned item is left out, because it
-// is in front of the assistant already.
+// The items in use that no search and no turn brought up lately.
 export function buildListUnused(
   parts: MemoryParts,
 ): Operation<MemoryScope, ListUnusedInput, z.infer<typeof listUnusedOutput>> {
@@ -47,7 +46,7 @@ export function buildListUnused(
     apply: async (tx, input) => {
       const rows = await readLabelRows(tx, parts.labels);
 
-      const listed = rows.filter((row) => row.state === 'active' && !row.isPinned);
+      const listed = rows.filter((row) => row.state === 'active');
 
       const usage = await readUsage(
         tx,

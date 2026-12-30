@@ -13,12 +13,6 @@ export const rememberInput = z.strictObject({
   gist: contentFields.gist,
   topic: contentFields.topic,
   triggers: contentFields.triggers.optional(),
-  isPinned: z
-    .boolean()
-    .optional()
-    .describe(
-      'true pins the item, so it is in front of you on every turn. Leave it out for most facts.',
-    ),
 });
 
 export type RememberInput = z.infer<typeof rememberInput>;

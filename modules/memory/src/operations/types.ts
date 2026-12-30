@@ -25,7 +25,6 @@ export interface MemoryParts extends Pick<
 
   // The user's configured name.
   readonly ownerName: string;
-  readonly pinnedCoreTokens: number;
   readonly index: IndexSettings;
   readonly triggers: TriggerSettings;
 }

@@ -30,7 +30,7 @@ const storedMemory = z.object({
 
 const storedVersion = z.object({ [MEMORY_CLEAR_KEY]: storedMemory });
 
-// Older pins and retirements can lack memory fields.
+// Older retirements can lack memory fields.
 const storedStateChange = z.object({ [MEMORY_CLEAR_KEY]: z.object(storedMaker).optional() });
 
 // Who made a change here, or null when the event names no maker.

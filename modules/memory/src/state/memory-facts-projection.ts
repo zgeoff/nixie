@@ -8,14 +8,11 @@ import { parseMemoryClear } from './parse-memory-clear.ts';
 import type { ParsedClear } from './parse-memory-clear.ts';
 import { toOwnTables } from './to-own-tables.ts';
 
-const FLAGGED_KIND = 'memory.item-flagged';
-
 const MEMORY_ITEM_KINDS = [
   WRITTEN_KIND,
   EDITED_KIND,
   'memory.item-retired',
   'memory.item-restored',
-  FLAGGED_KIND,
 ];
 
 // Reads only the envelope, never a payload or the clock, so a rebuild gives the same rows. Each
@@ -23,7 +20,7 @@ const MEMORY_ITEM_KINDS = [
 // already happened elsewhere, so it is no news and gives no notice.
 export const memoryFactsProjection: Projection<MemoryTables> = {
   name: 'facts',
-  version: 7,
+  version: 8,
   kinds: [...MEMORY_ITEM_KINDS, ERASED_KIND],
   reset: async (db) => {
     const own = toOwnTables(db);
@@ -60,10 +57,7 @@ export const memoryFactsProjection: Projection<MemoryTables> = {
     }
 
     if (event.origin === 'native' && clear.maker !== null) {
-      const isNews =
-        clear.kind === 'version'
-          ? clear.wordsVersion === clear.version
-          : event.kind !== FLAGGED_KIND;
+      const isNews = clear.kind !== 'version' || clear.wordsVersion === clear.version;
 
       await own
         .insertInto('memory_changes')

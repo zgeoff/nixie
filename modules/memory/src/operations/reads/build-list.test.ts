@@ -10,14 +10,11 @@ async function setupTest() {
 
   return {
     ...ctx,
-    remember: (
-      text: string,
-      extra: { readonly until?: number; readonly isPinned?: boolean } = {},
-    ) =>
+    remember: (text: string, extra: { readonly until?: number } = {}) =>
       readDoneValue(
         ctx.owner.act('memory.remember', { ...ctx.labels, text, subject: 'owner', ...extra }),
       ),
-    readTexts: async (state: 'active' | 'pinned' | 'retired' | 'new' | 'ending') => {
+    readTexts: async (state: 'active' | 'retired' | 'new' | 'ending') => {
       const listed = await readDoneValue(ctx.owner.act('memory.list', { state }));
 
       return listed.items.map((entry) => (entry.kind === 'item' ? entry.item.text : entry.kind));
@@ -33,7 +30,7 @@ test('it lists the items in each state', async () => {
   ctx.clock.advance(8 * DAY_MS);
 
   await ctx.remember('Ends next week', { until: ctx.clock.now() + 7 * DAY_MS });
-  await ctx.remember('Is pinned', { isPinned: true });
+  await ctx.remember('Is new');
 
   const gone = await ctx.remember('Is retired');
 
@@ -41,17 +38,15 @@ test('it lists the items in each state', async () => {
 
   const lists = {
     active: await ctx.readTexts('active'),
-    pinned: await ctx.readTexts('pinned'),
     retired: await ctx.readTexts('retired'),
     new: await ctx.readTexts('new'),
     ending: await ctx.readTexts('ending'),
   };
 
   expect(lists).toStrictEqual({
-    active: ['Is pinned', 'Ends next week', 'Ends in a month'],
-    pinned: ['Is pinned'],
+    active: ['Is new', 'Ends next week', 'Ends in a month'],
     retired: ['Is retired'],
-    new: ['Is pinned', 'Ends next week'],
+    new: ['Is new', 'Ends next week'],
     ending: ['Ends next week', 'Ends in a month'],
   });
 });
@@ -161,7 +156,6 @@ test('it resumes among items with the same end time after the cursor item is ret
       })),
       total: 51,
       after: null,
-      core: first.core,
     },
   });
 });
@@ -199,6 +193,5 @@ test('it returns the sole later-ending item when the previous page leaves the li
     ],
     total: 1,
     after: null,
-    core: first.core,
   });
 });

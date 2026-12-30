@@ -10,21 +10,10 @@ export const MESSAGE_SOURCE_TYPE = 'threads.message';
 
 // A cited action, which the assistant reads as the result of its tool.
 export const ACTION_SOURCE_TYPE = 'kernel.action';
-export const PINNED_FLAG = 'pinned';
 
 // The namespace of the items memory showed in context; the loop passes back shown items of every
 // namespace.
 export const SHOWN_MEMORY_NAMESPACE = 'memory';
-
-// The namespace of the shown items that say which items a thread was told are pinned. Version 0 says that the
-// item is pinned no more.
-export const SHOWN_PIN_NAMESPACE = 'memory-pinned';
-
-// The namespace of the shown items that say which pinned items a thread was told would not open.
-export const SHOWN_UNREAD_PIN_NAMESPACE = 'memory-pinned-unread';
-
-// The shown item of a block that told of every pinned item, so the shown items after it hold the changes since.
-export const ALL_PINS_SHOWN = 'memory-pinned:all@0';
 
 // The shown item that says how far in the log the thread was told of changes made elsewhere.
 export const SHOWN_NEWS_PREFIX = 'memory-news:all@';
@@ -66,7 +55,6 @@ export const ITEM_SEARCH_LIMIT = 10;
 export const MAX_RECALL_CHARACTERS = 46_000;
 export const MAX_QUERY_LENGTH = 2000;
 export const MAX_GIVEN_ITEMS = 1000;
-export const DEFAULT_PINNED_CORE_TOKENS = 2000;
 export const DEFAULT_INDEX_SETTINGS = { tokens: 3000, openTopicItems: 25, topicPage: 200 } as const;
 
 // A folded topic shows this many gists, and a topic with no more has nothing to fold.

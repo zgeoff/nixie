@@ -5,8 +5,7 @@ import { z } from 'zod';
 import { MAX_RELATED_ITEMS, READS_MEMORY, SURFACED_KIND } from '../../constants.ts';
 import { toShownMemory } from '../../context/to-shown-memory.ts';
 import { contextInput } from '../../inputs/context-input.ts';
-import type { ContextInput, ToldPin } from '../../inputs/context-input.ts';
-import { countTokens } from '../../items/count-tokens.ts';
+import type { ContextInput } from '../../inputs/context-input.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import { newsOutput } from '../../news/news-output.ts';
 import { readNewsSeq } from '../../news/read-news-seq.ts';
@@ -26,20 +25,10 @@ import type { MemoryParts } from '../types.ts';
 import { addLinkCounts } from './add-link-counts.ts';
 import { readHeld } from './read-held.ts';
 import { readHitItems } from './read-hit-items.ts';
-import { lostPin, readLostPins, readPinnedItems, unreadPin } from './read-pinned-items.ts';
 import { readVisibleItems } from './read-visible-items.ts';
 
 export const contextOutput = z.object({
-  pinned: z.array(recalledItemOutput),
-
-  // The told items that are pinned no more, apart from a forgotten one, which the news names.
-  unpinned: z.array(lostPin),
-
-  // The pinned items whose words would not open.
-  unread: z.array(unreadPin),
-  core: z.object({ items: z.int(), tokens: z.int(), budgetTokens: z.int() }),
-
-  // The topics of every other item, as a transcript opens.
+  // The topics of every item, as a transcript opens.
   index: z.array(indexTopicOutput),
   indexLeftOut: indexLeftOutOutput,
   news: z.array(newsOutput),
@@ -60,14 +49,13 @@ interface ContextVectors {
 }
 
 // Its match floors sit above recall's, so a loose match stays out of a turn that never asked for
-// memory. A pinned item told at its words is left out, so a pin comes once per window and again only
-// when its words change, or when they stop or start to open. So is a match whose words the thread holds.
+// memory. A match whose words the thread holds is left out.
 export function buildContext(
   parts: MemoryParts,
 ): Operation<MemoryScope, ContextInput, ContextOutput, never, ContextVectors> {
   return {
     description:
-      "Reads the memory a turn brings in: the pinned items, what changed since the thread was told, the index as a transcript opens, and the few items that match the turn's text or bear on what a step changed, leaving out each item the thread already holds.",
+      "Reads the memory a turn brings in: what changed since the thread was told, the index as a transcript opens, and the few items that match the turn's text or bear on what a step changed, leaving out each item the thread already holds.",
     input: contextInput,
     output: contextOutput,
     content: ['text', 'relatedTo'],
@@ -83,14 +71,6 @@ export function buildContext(
         input.relatedTo === undefined ? null : await parts.search.encodeQuery(input.relatedTo),
     }),
     apply: async (tx, input, vectors) => {
-      const told = new Map((input.told ?? []).map((pin) => [pin.itemID, pin]));
-
-      const pins = await readPinnedItems(tx, parts, tx.action);
-
-      const pinnedIDs = new Set<string>(
-        [...pins.pinned, ...pins.unread].map((item) => item.itemID),
-      );
-
       const index = input.opens
         ? await readIndex(tx, parts)
         : { topics: [], leftOut: { topics: 0, items: 0 } };
@@ -98,34 +78,16 @@ export function buildContext(
       const news =
         input.toldSeq === undefined
           ? []
-          : await readNews(tx, parts, {
-              threadID: input.threadID,
-              toldSeq: input.toldSeq,
-              pinnedIDs,
-            });
+          : await readNews(tx, parts, { threadID: input.threadID, toldSeq: input.toldSeq });
 
       // The thread reads these elsewhere in the same context.
-      const shownIDs = new Set([
-        ...pinnedIDs,
-        ...news.flatMap((item) => (item.text === null ? [] : [item.itemID])),
-      ]);
+      const shownIDs = new Set<string>(
+        news.flatMap((item) => (item.text === null ? [] : [item.itemID])),
+      );
 
       const matched = await readMatchedItems(tx, parts, { input, vectors, shownIDs });
 
       return done({
-        pinned: pins.pinned.filter(
-          (item) => !isTold(told.get(item.itemID), item.wordsVersion, false),
-        ),
-        unpinned: await readLostPins(
-          tx,
-          [...told.keys()].filter((itemID) => !pinnedIDs.has(itemID)),
-        ),
-        unread: pins.unread.filter((item) => !isTold(told.get(item.itemID), item.version, true)),
-        core: {
-          items: pinnedIDs.size,
-          tokens: pins.pinned.reduce((total, item) => total + countTokens(item.text), 0),
-          budgetTokens: parts.pinnedCoreTokens,
-        },
         index: [...index.topics],
         indexLeftOut: { ...index.leftOut },
         news: [...news],
@@ -144,7 +106,7 @@ async function readIndex(tx: ReadTx<MemoryScope>, parts: MemoryParts): Promise<M
   const rows = await readLabelRows(tx, parts.labels);
 
   return buildIndex(
-    rows.filter((row) => row.state === 'active' && !row.isPinned),
+    rows.filter((row) => row.state === 'active'),
     {
       tokens: parts.index.tokens,
       openTopicItems: parts.index.openTopicItems,
@@ -249,9 +211,4 @@ async function readHeldVersions(
   const transcript = await parts.readTranscript(tx.wired, action);
 
   return readHeld(tx, { threadID: input.threadID, afterSeq: transcript?.openedSeq ?? 0 });
-}
-
-// Whether the thread was told of the words as they read now: with the words, or that they won't open.
-function isTold(pin: ToldPin | undefined, version: number, isUnread: boolean): boolean {
-  return pin?.version === version && (pin.isUnread === true) === isUnread;
 }

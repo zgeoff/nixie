@@ -21,7 +21,6 @@ const THREAD_REACH = [
   'memory.edit',
   'memory.retire',
   'memory.restore',
-  'memory.pin',
   'memory.move-topic',
   'memory.undo',
   'memory.recall',
@@ -38,7 +37,6 @@ export interface MemoryHostOptions {
 
   // a keyword score per word in place of the stand-in index's 5, to place a match beside a floor
   readonly wordScores?: Readonly<Record<string, number>>;
-  readonly pinnedCoreTokens?: number;
   readonly index?: IndexSettings;
 
   // whether only the owner's messages came in as the asking turn began. Left out: they did
@@ -162,8 +160,6 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 
       return host.host.readPorts((wired) => built.ports.itemSearch.read(wired, query, encoded));
     },
-    readPinnedContext: (view: Parameters<typeof built.ports.readPinnedContext>[1]) =>
-      host.host.readPorts((wired) => built.ports.readPinnedContext(wired, view)),
 
     // A card asks with no action, and an action may or may not recall memory.
     readGist: (
@@ -262,9 +258,6 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     ownerName: 'Robin',
     scrubText: (text) =>
       [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
-    ...(options.pinnedCoreTokens === undefined
-      ? {}
-      : { pinnedCoreTokens: options.pinnedCoreTokens }),
     ...(options.index === undefined ? {} : { index: options.index }),
     readThreadModel: () => Promise.resolve({ model: 'scripted-1' }),
     readTranscript: () => Promise.resolve({ openedSeq: options.readOpenedSeq?.() ?? 0 }),
