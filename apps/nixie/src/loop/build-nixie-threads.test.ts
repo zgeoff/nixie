@@ -550,6 +550,48 @@ test('it stops the turn of every agent in the conversation, and wakes none until
   expect(requestsWhileStopped).toBe(2);
 });
 
+test.each([
+  { title: 'both parts of a pause', held: ['conversation.thread', 'threads.thread'] },
+  { title: 'the pause of its inbox alone', held: ['threads.thread'] },
+  { title: 'the pause of its thread alone', held: ['conversation.thread'] },
+  { title: 'a pause pressed twice', held: ['conversation.thread', 'conversation.thread'] },
+])('it wakes the original agent again when you resume after $title', async (row) => {
+  const ctx = await setupTest([]);
+
+  const you = ctx.readNixie().you;
+
+  for (const type of row.held) {
+    await you.act('kernel.pause', { only: { type, id: CONVERSATION_THREAD_ID } });
+  }
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal });
+
+  await ctx.send('Weigh the seed trays.', 1);
+
+  await waitForQuiet();
+
+  const requestsWhilePaused = ctx.scripted.requests.length;
+
+  // What the page does on Resume.
+  const thread = await you.act('kernel.resume', {
+    only: { type: 'conversation.thread', id: CONVERSATION_THREAD_ID },
+  });
+
+  const inbox = await you.act('kernel.resume', {
+    only: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
+  });
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(1);
+  });
+
+  expect({ thread: thread.kind, inbox: inbox.kind, requestsWhilePaused }).toStrictEqual({
+    thread: 'done',
+    inbox: 'done',
+    requestsWhilePaused: 0,
+  });
+});
+
 test('it delivers reminders once to current agents, leaves drafts running and avoids replay after restart', async () => {
   const ctx = await setupTest([]);
   const leaving = await ctx.addGuest();
