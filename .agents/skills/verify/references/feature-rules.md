@@ -63,8 +63,8 @@ page then name it:
 bun verify browser check --role checkbox --name 'the assistant'
 ```
 
-To check the refusal, queue a rule that names an agent ID no agent has, and send a message. The
-reply of the next turn holds the refusal:
+To check the refusal, queue a rule that names an ID no agent has, and send a message. In the
+conversation, open the line "rules change", then "rules.change → refused", to read why:
 
 ```wringer
 bun verify action script-reply --rule-write '{"name":"no mail","ruling":"deny","effects":["mail.send"],"agents":["agn_9kx3"]}' --text 'Refused.'
