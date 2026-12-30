@@ -75,8 +75,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       threading.stopTriggersForInbox(wired, participant.inboxID),
   });
 
-  const legacy = createLegacyTasks((wired, inboxID): Promise<unknown> =>
-    running.eraseTranscript(wired, 'tasks', inboxID),
+  const legacy = createLegacyTasks(
+    (wired, inboxID): Promise<unknown> => running.eraseTranscript(wired, 'tasks', inboxID),
+    parts.threadUpgrade === 'convert',
   );
 
   const timed = buildNixieTimedInput(
