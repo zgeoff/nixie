@@ -1321,6 +1321,29 @@ test('it keeps what a run printed once the user forgets a file it read, and keep
   });
 });
 
+test('it keeps the stream of a later code run, and the file it wrote, once the user forgets the run whose file it read', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
+
+  const later = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat greens.txt\nfill 40000\nwrite out/copy.txt copy',
+    files: [{ path: 'greens.txt', fileID: first.file }],
+  });
+
+  invariant(later.kind === 'done', `the run ended ${later.kind}`);
+
+  const stream = ctx.readKeptStream(later.value);
+  const [copy = ''] = ctx.readRanFiles(later.value);
+
+  await ctx.user.actByName('code.forget', { run: first.run });
+
+  const openedStream = await ctx.user.actByName('files.open', { file: stream });
+  const openedCopy = await ctx.user.actByName('files.open', { file: copy });
+
+  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['done', 'done']);
+});
+
 test('it removes a kept stream that outlasts the message whose file it read once you forget its code run', async () => {
   const ctx = await setupTest();
   const uploaded = await ctx.sendPhotoToTask('fence');
