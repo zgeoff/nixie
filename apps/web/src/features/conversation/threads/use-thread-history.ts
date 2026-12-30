@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import type { InfiniteData } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
@@ -23,10 +24,12 @@ export function useThreadHistory(threadID: string, onErased: (messageID: string)
       const pageParam = context.pageParam;
       const signal = context.signal;
 
-      const page = await runRead(nixie, 'conversation.read-thread', {
-        threadID,
-        ...(pageParam === null ? {} : { beforeMessageID: pageParam }),
-      });
+      const page = await runRead(
+        nixie,
+        'conversation.read-thread',
+        { threadID, ...(pageParam === null ? {} : { beforeMessageID: pageParam }) },
+        { signal },
+      );
 
       signal.throwIfAborted();
 
@@ -34,6 +37,7 @@ export function useThreadHistory(threadID: string, onErased: (messageID: string)
     },
     initialPageParam: firstPage,
     getNextPageParam: (page) => page.next ?? undefined,
+    meta: { hasLiveReader: true },
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
@@ -45,7 +49,14 @@ export function useThreadHistory(threadID: string, onErased: (messageID: string)
         shouldRead: (event) =>
           pickField(event.clear, 'threadID') === threadID ||
           event.subject.id === threadID ||
-          event.eventKind === 'threads.said' ||
+          (event.eventKind === 'threads.said' &&
+            isInboxOf(
+              queryClient.getQueryData<InfiniteData<ThreadRead>>([
+                ...buildOperationKey('conversation.read-thread'),
+                threadID,
+              ]),
+              pickField(event.clear, 'threadID'),
+            )) ||
           (event.eventKind === ERASED_EVENT_KIND &&
             (event.subject.type === 'conversation.message' ||
               event.subject.type === 'threads.message')),
@@ -73,4 +84,16 @@ export function useThreadHistory(threadID: string, onErased: (messageID: string)
   );
 
   return { history, queryKey };
+}
+
+// Until the first page names the thread's inboxes, any inbox may be one of them.
+function isInboxOf(history: InfiniteData<ThreadRead> | undefined, inboxID: unknown): boolean {
+  const page = history?.pages[0];
+
+  return (
+    page === undefined ||
+    [...page.thread.participants, ...(page.departedParticipants ?? [])].some(
+      (participant) => participant.inboxID === inboxID,
+    )
+  );
 }

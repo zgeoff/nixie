@@ -76,3 +76,45 @@ test('it opens the new thread after sending its chosen model and pasted first me
     });
   });
 });
+
+test('it says that the agents did not load, and offers them once you load them again', async () => {
+  const stub = buildStubNixie(
+    { 'models.list': { models: [] } },
+    { 'agents.list': { kind: 'failed', actionID: 'action-1', reason: 'the disk is full' } },
+  );
+
+  const streams = buildLiveStreams();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <ThreadDraftsProvider>
+          <NewThreadPage />
+        </ThreadDraftsProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      modules: [threadsModule, agentsModule, modelsModule],
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    },
+  );
+
+  const user = userEvent.setup();
+
+  const alert = await rendered.findByRole('alert');
+
+  const failure = alert.textContent;
+
+  stub.updateValue('agents.list', {
+    agents: [{ agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true }],
+    defaultAgentID: 'agent-larch',
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Load them again' }));
+  await rendered.findByRole('option', { name: 'Larch' });
+
+  expect({ failure, alerts: rendered.queryAllByRole('alert') }).toStrictEqual({
+    failure: 'The agents did not load. Load them again',
+    alerts: [],
+  });
+});

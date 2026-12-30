@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useEffect } from 'react';
@@ -97,6 +97,7 @@ function setupTest(onEvent: (event: LiveEvent) => void = () => {}) {
   });
 
   const streams = buildLiveStreams();
+  const act = spyOn(stub.nixie.client, 'act');
   const readInspection = mock<ReadInspectedInput>(() => Promise.resolve(null));
 
   const rendered = renderWithRouter(
@@ -124,7 +125,7 @@ function setupTest(onEvent: (event: LiveEvent) => void = () => {}) {
     },
   );
 
-  return { stub, streams, rendered, readInspection, user: userEvent.setup() };
+  return { stub, streams, act, rendered, readInspection, user: userEvent.setup() };
 }
 
 test('it opens the latest reply by its public ID and lets you see an earlier request', async () => {
@@ -434,6 +435,64 @@ test('it adds an available agent with the earlier message you select', async () 
       .filter((call) => call.operation === 'conversation.add-agent')
       .map((call) => call.input),
   ).toStrictEqual([{ threadID: 'orchard', agentID: 'agent-aspen', share: ['path-note'] }]);
+});
+
+test('it reads the thread again for a reply of its own agent and never for one in another thread', async () => {
+  const ctx = setupTest();
+
+  const countReads = () =>
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.read-thread').length;
+
+  const tellSaid = (inboxID: string, messageID: string) => {
+    ctx.streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({
+        eventKind: 'threads.said',
+        subject: { type: 'threads.message', id: messageID },
+        clear: { threadID: inboxID, sender: 'agent' },
+      }),
+    });
+  };
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await waitFor(() => {
+    expect(countReads()).toBe(2);
+  });
+
+  tellSaid('weather-inbox', 'weather-reply');
+  tellSaid('orchard-inbox', 'orchard-reply');
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(2);
+  });
+
+  expect(countReads()).toBe(3);
+});
+
+test('it gives up a read of the thread that is still going when you leave the page', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  ctx.stub.hold('conversation.read-thread');
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await waitFor(() => {
+    const reads = ctx.act.mock.calls.filter(([name]) => name === 'conversation.read-thread');
+
+    expect(reads).toHaveLength(2);
+  });
+
+  ctx.rendered.unmount();
+
+  const signals = ctx.act.mock.calls
+    .filter(([name]) => name === 'conversation.read-thread')
+    .map((call) => call[2]?.signal?.aborted);
+
+  expect(signals).toStrictEqual([false, true]);
 });
 
 test('it shows changed pending work before removing the displayed membership', async () => {
