@@ -34,19 +34,13 @@ export interface WorkingLineOptions {
   readonly writeLine: (line: SentLine) => void;
 }
 
-// Where the open turn began, in time and in the log.
-export interface TurnStart {
-  readonly atMs: number;
-  readonly seq: number;
-}
-
 // A turn that is open now. Only memory holds it, so a restart begins with none.
 export interface OpenTurn {
   readonly threadID: string;
   readonly turnID: string;
 
-  // null until a round has read it.
-  start: TurnStart | null;
+  // When it began, or null until a round has read it.
+  startedAtMs: number | null;
 
   // How many times a tool use began or ended, and that count at the last request.
   changes: number;

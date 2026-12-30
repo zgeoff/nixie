@@ -8,8 +8,8 @@ import { buildBalancedCondition } from './build-balanced-condition.ts';
 import { buildMockConditionInput } from './build-mock-condition-input.ts';
 
 // The parser counts 5 nodes in each term `operation.lowerAscii().lowerAscii().contains("m0")`.
-// Timing found it the costliest that the limits on work stop: lowerAscii copies the text, about 100
-// times as slowly when it is 2-byte. A loop body reads only its element, so the terms sit outside any macro.
+// Timing found it the costliest: lowerAscii copies the text, about 100 times as slowly when it is
+// 2-byte. A loop body reads only its element, so the terms sit outside any macro.
 const nodesPerTerm = 5;
 
 export interface CostliestConditionOptions {
@@ -25,7 +25,6 @@ export function buildCostliestCondition(options: CostliestConditionOptions = {})
   readonly cel: string;
   readonly call: ConditionInput;
   readonly result: ConditionResult;
-  readonly plainResult: ConditionResult;
 } {
   const termCount = Math.floor((maxConditionNodes + 1) / (nodesPerTerm + 1));
   const termNodes = termCount * (nodesPerTerm + 1) - 1;
@@ -49,16 +48,10 @@ export function buildCostliestCondition(options: CostliestConditionOptions = {})
   ).length;
 
   const baseUnits = maxInputStringUnits - otherUnits;
+  const operation = 'Ａ'.repeat(baseUnits + (options.extraUnits ?? 0));
 
-  // each `İ` lowercases to 2 units, so this many take the lowercased text to exactly the limit on a
-  // result, and the rest of the text stays 2-byte and keeps its length
-  const expandingUnits = maxInputStringUnits - baseUnits;
-  const operation = `${'İ'.repeat(expandingUnits)}${'Ａ'.repeat(baseUnits + (options.extraUnits ?? 0) - expandingUnits)}`;
+  // no term matches the text, so the terms end false, and each `!` turns it over
+  const result: ConditionResult = { kind: negations.length % 2 === 1 ? 'true' : 'false' };
 
-  // over plain text no term matches, so the terms end false, and each `!` turns
-  // it over
-  const plainResult: ConditionResult = { kind: negations.length % 2 === 1 ? 'true' : 'false' };
-  const result: ConditionResult = { kind: 'error', code: 'condition_too_costly' };
-
-  return { cel, call: { ...base, operation }, result, plainResult };
+  return { cel, call: { ...base, operation }, result };
 }

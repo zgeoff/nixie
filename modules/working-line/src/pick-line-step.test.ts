@@ -33,7 +33,7 @@ test.each<{ title: string; facts: Partial<LineFacts>; step: ReturnType<typeof pi
 ])('it $title', (row) => {
   const step = pickLineStep({
     nowMs: 100_000,
-    start: { atMs: 50_000, seq: 40 },
+    startedAtMs: 50_000,
     hasCard: false,
     turn: { changes: 2, askedChanges: 0, isAsking: false },
     askedAtMs: null,

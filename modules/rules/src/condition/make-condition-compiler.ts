@@ -9,7 +9,7 @@ import { normalizeConditionLiterals } from './normalize-condition-literals.ts';
 import { pickRefusedConstruct } from './pick-refused-construct.ts';
 import { rewriteHostMethods } from './rewrite-host-methods.ts';
 import type { CompiledCondition } from './types.ts';
-import { wrapRunOperands } from './wrap-run-operands.ts';
+import { wrapMacroReceivers } from './wrap-macro-receivers.ts';
 
 const ACTOR_REFUSAL =
   "a condition can't read actor. Use agents to say which agents the rule is for, or system for a caller that is no agent";
@@ -71,7 +71,7 @@ export function makeConditionCompiler(): ConditionCompiler {
       return readsActor ? refuse('condition_type', ACTOR_REFUSAL) : refused;
     }
 
-    const runnable = runEnvironment.parse(wrapRunOperands(text, parsed.ast));
+    const runnable = runEnvironment.parse(wrapMacroReceivers(text, parsed.ast));
 
     normalizeConditionLiterals(runnable.ast);
     rewriteHostMethods(runnable.ast);

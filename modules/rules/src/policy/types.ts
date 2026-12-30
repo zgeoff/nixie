@@ -62,8 +62,6 @@ export interface ConsentOptions {
   // Whether the evidence is good enough. The transport already checked what it covers.
   readonly isPresent: (presence: Presence, level: Exclude<Tap, 'none'>) => boolean;
 
-  // true: only a deny changed after an answer stops a later attempt; false: any matching deny does
-  readonly latestWordWins: boolean;
   readonly questionLimitMs: number;
 
   // how long a question about each named operation waits, in place of the limit above

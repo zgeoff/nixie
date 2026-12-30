@@ -58,7 +58,6 @@ export async function startLendingHost() {
       leftOutOfOfferedRules: [],
       tapLevels: {},
       isPresent: (presence, level) => presence.evidence === level,
-      latestWordWins: true,
       questionLimitMs: 86_400_000_000,
     },
     placeLists: {},

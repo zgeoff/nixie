@@ -6,20 +6,13 @@ export const maxConditionDepth = 12;
 export const maxConditionListElements = 50;
 export const maxConditionCallArguments = 3;
 
-// The library evaluates synchronously, so no timer can stop it. These bound the work instead.
+// The library evaluates synchronously, so no timer can stop it. These and the limits on the condition
+// bound the work instead: a loop body reads only its element, so the costliest condition over the
+// largest input takes tens of milliseconds.
 export const maxInputListElements = 1000;
 export const maxInputStringUnits = 262_144;
 export const maxInputDepth = 32;
-
-// A loop body reads only its element, so a condition does each costly step a bounded number of times
-// outside the loop. These 2 budgets are a backstop: each is about 4 full passes over the largest
-// legal input, which holds 8,192 values and 262,144 units of text.
 export const maxInputValues = 8192;
-export const maxConditionLoweredUnits = 2 ** 20;
-
-// Each operand of `==`, `!=` and `in` costs the values it holds. This covers a loop over the largest
-// list that looks each element up in the largest literal list: 1,000 times 51 values.
-export const maxConditionComparedValues = 2 ** 16;
 export const timeParts: readonly TimePart[] = ['hour', 'minute', 'weekday', 'day', 'month', 'year'];
 
 // The names of the functions that read each part of a timestamp in a zone, apart from the host.
@@ -45,9 +38,4 @@ export const localFunctionNames: Readonly<Record<TimePart, string>> = {
 
 // The function that a macro's receiver passes through, so a map receiver fails the evaluation
 // instead of looping over its keys.
-export const boundedLowerAsciiName = 'boundedLowerAscii';
 export const listReceiverFunctionName = 'listReceiver';
-
-// The function that each operand of `==`, `!=` and `in` passes through, so the evaluation counts the
-// values that a comparison visits.
-export const comparedOperandFunctionName = 'comparedOperand';

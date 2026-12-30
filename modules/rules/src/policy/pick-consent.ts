@@ -59,11 +59,9 @@ export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Rulin
             text: `${answerer} approved it`,
           });
     })
-    .with({ kind: 'attempt', answeredSeq: P.number }, (attempt) => {
-      const deniedAfterSeq = consent.latestWordWins ? attempt.answeredSeq : null;
-
-      return pickAfterAnswer(facts, deniedAfterSeq);
-    })
+    .with({ kind: 'attempt', answeredSeq: P.number }, (attempt) =>
+      pickAfterAnswer(facts, attempt.answeredSeq),
+    )
     .with({ kind: 'new' }, { kind: 'attempt', answeredSeq: null }, () =>
       pickByRules(consent, facts),
     )

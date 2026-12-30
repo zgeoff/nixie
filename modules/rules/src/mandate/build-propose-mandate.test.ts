@@ -40,7 +40,6 @@ async function setupTest() {
       leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
-      latestWordWins: true,
       questionLimitMs: 7 * 24 * 60 * 60 * 1000,
     },
   });

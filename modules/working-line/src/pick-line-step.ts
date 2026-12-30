@@ -1,9 +1,9 @@
 import { FIRST_AFTER_MS, NEXT_AFTER_MS } from './constants.ts';
-import type { OpenTurn, TurnStart } from './types.ts';
+import type { OpenTurn } from './types.ts';
 
 export interface LineFacts {
   readonly nowMs: number;
-  readonly start: TurnStart;
+  readonly startedAtMs: number;
 
   // Whether a card of the thread waits for the user.
   readonly hasCard: boolean;
@@ -33,7 +33,7 @@ export function pickLineStep(facts: LineFacts): LineStep {
   }
 
   const nextAtMs = facts.askedAtMs === null ? 0 : facts.askedAtMs + NEXT_AFTER_MS;
-  const dueAtMs = Math.max(facts.start.atMs + FIRST_AFTER_MS, nextAtMs);
+  const dueAtMs = Math.max(facts.startedAtMs + FIRST_AFTER_MS, nextAtMs);
 
   return facts.nowMs < dueAtMs ? { kind: 'wait', untilMs: dueAtMs } : { kind: 'ask' };
 }

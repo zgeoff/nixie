@@ -42,7 +42,6 @@ export function buildNixieConsent(
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     recentWithoutTap: [actors.host.id],
     isPresent: taps.isPresent,
-    latestWordWins: true,
     questionLimitMs: lapseDays.action * DAY_MS,
     questionLimitByOperationMs: Object.fromEntries(
       (['skill', 'ruleChange', 'prompt'] as const).flatMap((kind) =>

@@ -145,7 +145,6 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       tapLevels,
       isPresent: (presence, level) =>
         presence.evidence === 'every-time' || presence.evidence === level,
-      latestWordWins: true,
       questionLimitMs: 60_000,
     },
     placeLists: {

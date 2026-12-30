@@ -790,60 +790,6 @@ test('it refuses the costliest condition with one more node as too large', () =>
   });
 });
 
-test('it evaluates the costliest condition to its result over text that no term matches', () => {
-  const costliest = buildCostliestCondition();
-  const call = { ...costliest.call, operation: 'a' };
-
-  expect(evaluateCondition({ cel: costliest.cel, note: 'a note' }, call)).toStrictEqual(
-    costliest.plainResult,
-  );
-});
-
-test('it stops the costliest condition over the largest 2-byte text with condition_too_costly', () => {
-  const ctx = setupTest();
-  const costliest = buildCostliestCondition();
-
-  expect(ctx.evaluate(costliest.cel, costliest.call)).toStrictEqual({
-    kind: 'error',
-    code: 'condition_too_costly',
-  });
-});
-
-test('it stops a chain of lowerAscii over text of İ once the text outgrows an input', () => {
-  const ctx = setupTest();
-  const chain = `size(operation${'.lowerAscii()'.repeat(10)}) > 0`;
-
-  expect(ctx.evaluate(chain, { operation: 'İ'.repeat(200_000) })).toStrictEqual({
-    kind: 'error',
-    code: 'condition_too_costly',
-  });
-});
-
-test('it stops a single lowerAscii call whose result outgrows an input', () => {
-  const ctx = setupTest();
-
-  expect(
-    ctx.evaluate('size(operation.lowerAscii()) > 0', { operation: 'İ'.repeat(200_000) }),
-  ).toStrictEqual({
-    kind: 'error',
-    code: 'condition_too_costly',
-  });
-});
-
-test('it stops a condition that lowercases more text in total than the limit', () => {
-  const ctx = setupTest();
-
-  const terms = Array.from(
-    { length: 6 },
-    (_, index) => `operation.lowerAscii().startsWith("m${index}")`,
-  );
-
-  expect(ctx.evaluate(terms.join(' || '), { operation: 'a'.repeat(200_000) })).toStrictEqual({
-    kind: 'error',
-    code: 'condition_too_costly',
-  });
-});
-
 test('it refuses a loop body that lowercases the text with condition_invalid', () => {
   const ctx = setupTest();
 
@@ -852,27 +798,6 @@ test('it refuses a loop body that lowercases the text with condition_invalid', (
       args: { items: [1, 2] },
     }),
   ).toStrictEqual({ kind: 'error', code: 'condition_invalid' });
-});
-
-test.each([
-  ['a false term that settles an and', 'operation.lowerAscii().startsWith("m") && false'],
-  ['a true term that settles an or', 'operation.lowerAscii().startsWith("m") || true'],
-])('it stops with condition_too_costly even when %s', (_, cel) => {
-  const ctx = setupTest();
-
-  expect(ctx.evaluate(cel, { operation: 'İ'.repeat(200_000) })).toStrictEqual({
-    kind: 'error',
-    code: 'condition_too_costly',
-  });
-});
-
-test('it lowercases the text of the costliest input to exactly the limit on a result', () => {
-  const ctx = setupTest();
-  const costliest = buildCostliestCondition();
-
-  expect(ctx.evaluate('size(operation.lowerAscii()) > 0', costliest.call)).toStrictEqual({
-    kind: 'true',
-  });
 });
 
 test('it evaluates the values of an input up to 8,192 in total', () => {
@@ -894,51 +819,12 @@ test('it errors every condition with input_too_large on more than 8,192 values i
   });
 });
 
-test('it stops a condition that compares more values in total than the limit', () => {
-  const ctx = setupTest();
-  const items = Array.from({ length: 4 }, () => Array.from({ length: 1000 }, () => 1));
+test('it evaluates the costliest condition over the largest input to its result', () => {
+  const costliest = buildCostliestCondition();
 
-  const other = items.map((row, rowIndex) =>
-    row.map((value, index) => (rowIndex === 3 && index === 999 ? 2 : value)),
+  expect(evaluateCondition({ cel: costliest.cel, note: 'a note' }, costliest.call)).toStrictEqual(
+    costliest.result,
   );
-
-  const comparison = 'args.items == args.other';
-
-  expect(
-    ctx.evaluate(Array.from({ length: 9 }, () => comparison).join(' || '), {
-      args: { items, other },
-    }),
-  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
-});
-
-test('it stops a condition that looks up lists in a list of lists more than the limit', () => {
-  const ctx = setupTest();
-  const items = Array.from({ length: 1000 }, () => 1);
-  const rows = Array.from({ length: 7 }, () => items.map(() => 2));
-  const lookup = 'args.items in args.rows';
-
-  expect(
-    ctx.evaluate(Array.from({ length: 9 }, () => lookup).join(' || '), {
-      args: { items, rows },
-    }),
-  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
-});
-
-test('it stops with condition_too_costly even when a false term settles an and after a costly comparison', () => {
-  const ctx = setupTest();
-  const items = Array.from({ length: 4 }, () => Array.from({ length: 1000 }, () => 1));
-
-  const other = items.map((row, rowIndex) =>
-    row.map((value, index) => (rowIndex === 3 && index === 999 ? 2 : value)),
-  );
-
-  const comparison = 'args.items == args.other';
-
-  expect(
-    ctx.evaluate(`(${Array.from({ length: 9 }, () => comparison).join(' || ')}) && false`, {
-      args: { items, other },
-    }),
-  ).toStrictEqual({ kind: 'error', code: 'condition_too_costly' });
 });
 
 test('it evaluates a condition over the largest input that the limits allow', () => {
@@ -1005,18 +891,6 @@ test.each([
   const ctx = setupTest();
 
   expect(ctx.evaluate(cel, { destinations: [address] })).toStrictEqual({ kind });
-});
-
-test('it lowercases the receiver of a loop once, not once per element', () => {
-  const ctx = setupTest();
-  const key = 'k'.repeat(2000);
-
-  expect(
-    ctx.evaluate('args[operation.lowerAscii()].all(tag, tag == "ready")', {
-      operation: key,
-      args: { [key]: Array.from({ length: 1000 }, () => 'ready') },
-    }),
-  ).toStrictEqual({ kind: 'true' });
 });
 
 test('it reads each condition text of a call once', () => {
