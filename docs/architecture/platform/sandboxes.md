@@ -35,8 +35,10 @@ preserve.
 The persistent sandbox that reads a
 [model provider's reply](../assistant/agent.md#where-the-providers-reply-goes) can serve later
 requests with the same cache key. A thread can use several keys as its transcript changes. When
-nixie closes the thread or removes its transcript, it requests removal of the sandboxes for all
-those keys because their memory can hold the thread's words.
+nixie stops an agent's work in a thread during a turn, or removes the transcript, it requests
+removal of the sandboxes for all those keys because their memory can hold the thread's words. If the
+agent is idle when nixie stops it, nixie requests no removal. Those sandboxes stay asleep until the
+regular clean-up removes them, once they have gone unused for a day.
 
 ## After a crash
 
