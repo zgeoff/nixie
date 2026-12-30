@@ -16,6 +16,9 @@ const label = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 interface AgentAccessFieldProps {
   readonly hasSavedSelection: boolean;
   readonly instruction: string;
+
+  // What the agent gets while nothing is chosen.
+  readonly usual: string;
   readonly label: string;
   readonly value: string | undefined;
   readonly onChange: (value: string | undefined) => void;
@@ -43,7 +46,7 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
       )}
       {props.value === undefined ? (
         <p className={pageStyles.muted} id={hintID}>
-          Leave unchecked to keep the usual access.
+          {props.usual}
         </p>
       ) : (
         <>

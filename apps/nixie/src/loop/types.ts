@@ -27,7 +27,7 @@ type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
 
 export type OrdinaryPromptPorts = Pick<
   Ordinary,
-  'readParticipants' | 'readParticipation' | 'resolveParticipant' | 'readAgentThreads'
+  'readParticipation' | 'resolveParticipant' | 'readAgentThreads'
 >;
 
 export type MakePreviewCapability = (

@@ -78,3 +78,7 @@ A change of model, provider, prompt or tool definitions can also open a transcri
 carry over the last summary and recent messages that fit. If a turn has to move to another model,
 its own calls and results travel with it. The assistant can still
 [look up earlier results](asks-and-reads.md) from the same thread across transcript boundaries.
+
+When an agent joins a thread, leaves it or is renamed, the other agents keep their transcripts, and
+nixie tells each of them at the start of its next turn. A transcript also opens with who takes part.
+The prompt names no other agent, because a changed prompt opens a new transcript.

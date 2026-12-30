@@ -173,6 +173,7 @@ async function setupTest(
   return {
     scripted,
     original,
+    guestID,
     threadID,
     silent,
     isOriginal,
@@ -486,7 +487,12 @@ test('it interrupts overlapping drafts at the canonical human and peer posts and
   ]);
 
   expect(ctx.scripted.requests).toHaveLength(5);
-  expect(ctx.scripted.requests.find(ctx.isOriginal)?.system).toContain('You and Kestrel receive');
+
+  const opened = ctx.scripted.requests.find(ctx.isOriginal)?.messages.at(0);
+
+  expect(opened).toMatchObject({
+    text: expect.stringContaining('The other agent in this thread is Kestrel.'),
+  });
 });
 
 test('it delivers reminders once to current agents, leaves drafts running and avoids replay after restart', async () => {
@@ -1160,4 +1166,119 @@ test('it renders a model text block for a post from another thread and keeps the
   expect(rendered.log).toMatch(peerBlock);
   expect(rendered.history).not.toMatch(ownerBlock);
   expect(rendered.history).toContain('"source":"pasted"');
+});
+
+test('it keeps an agent’s transcript as other agents join, are renamed and leave, and tells it of each', async () => {
+  const ctx = await setupTest([]);
+
+  const work = {
+    toolUses: [{ name: 'notebook_write', input: { title: 'Kiln tally', body: 'Four tiles.' } }],
+    when: ctx.isOriginal,
+  };
+
+  const quietOriginal = { ...ctx.silent, when: ctx.isOriginal };
+  const quietGuest = { ...ctx.silent, when: ctx.isGuest };
+  const readKept = () => ctx.scripted.requests.filter(ctx.isOriginal);
+
+  const waitForRequests = (count: number) =>
+    waitFor(async () => {
+      const turns = await ctx.readTurns(ctx.original.inboxID);
+
+      expect(readKept()).toHaveLength(count);
+      expect(turns.every((turn) => turn.endedAtMs !== null)).toBe(true);
+    });
+
+  ctx.scripted.push(work, quietOriginal);
+
+  const alone = await ctx.readThread();
+
+  await ctx.send('Count the tiles.', alone.thread.membershipVersion);
+
+  await waitForRequests(2);
+
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push(quietOriginal, quietGuest);
+
+  await ctx.send('Kestrel is here to help.', joined.membershipVersion);
+
+  await waitForRequests(3);
+
+  const renamed = await ctx.readNixie().you.act('agents.edit', {
+    agentID: ctx.guestID,
+    name: 'Merlin',
+  });
+
+  invariant(renamed.kind === 'done', () => JSON.stringify(renamed));
+
+  const quietRenamed = {
+    ...ctx.silent,
+    when: (request: ModelRequest) => request.system.includes('You are Merlin.'),
+  };
+
+  ctx.scripted.push(
+    { ...ctx.silent, when: (request) => !quietRenamed.when(request) },
+    quietRenamed,
+  );
+
+  await ctx.send('Your helper has another name.', joined.membershipVersion);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests.filter(quietRenamed.when)).toHaveLength(1);
+  });
+
+  const removed = await ctx.removeGuest(joined.guest.membershipID);
+
+  invariant(removed.kind === 'done', () => JSON.stringify(removed));
+
+  ctx.scripted.push(ctx.silent);
+
+  await ctx.send('Carry on alone.', removed.value.membershipVersion);
+
+  const requests = await waitFor(() => {
+    const kept = readKept().filter((request) => !quietRenamed.when(request));
+
+    expect(kept).toHaveLength(5);
+
+    return kept;
+  });
+
+  const later = requests.slice(1);
+
+  // The part of each request that the one before it sent, which the provider's cache holds.
+  const starts = later.map((request, index) => ({
+    system: request.system,
+    tools: request.tools,
+    cacheKey: request.cacheKey,
+    messages: request.messages.slice(0, requests[index]?.messages.length),
+  }));
+
+  const told = requests.map((request) => {
+    const text = request.messages.flatMap((message) =>
+      message.role === 'user' ? [message.text] : [],
+    );
+
+    return [...text.join('\n').matchAll(/ · (?<line>[^\n]*(?:Kestrel|Merlin)[^\n]*)$/gmu)].map(
+      (match) => match.groups?.['line'],
+    );
+  });
+
+  const guestStart = ctx.scripted.requests.find(ctx.isGuest)?.messages.at(0);
+  const joinedLine = 'Kestrel joined this thread. The other agent in this thread is Kestrel.';
+  const renamedLine = 'Kestrel is now called Merlin.';
+  const leftLine = 'Merlin left this thread. No other agents are in this thread.';
+
+  expect({ starts, told, guestStart }).toStrictEqual({
+    starts: requests.slice(0, -1).map((request) => ({
+      system: request.system,
+      tools: request.tools,
+      cacheKey: request.cacheKey,
+      messages: [...request.messages],
+    })),
+    told: [[], [], [joinedLine], [joinedLine, renamedLine], [joinedLine, renamedLine, leftLine]],
+    guestStart: {
+      role: 'user',
+      text: expect.stringContaining('The other agent in this thread is the assistant.'),
+    },
+  });
 });

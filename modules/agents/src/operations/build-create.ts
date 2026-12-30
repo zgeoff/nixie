@@ -25,7 +25,8 @@ export function buildCreate(
     description: [
       'Creates a new agent, with an identity of its own, and returns its agentID.',
       'Use it when {{ owner.name }} wants another agent to work with them or for them.',
-      'For changes to an existing agent, use agents_edit. Ask only for tools you have and the new agent needs.',
+      'For changes to an existing agent, use agents_edit.',
+      'The agent gets every tool and shared memory unless you set them. Set them only when {{ owner.name }} wants the agent held to less.',
     ].join(' '),
     input: createInputSchema,
     output: registeredOutputSchema,
@@ -84,7 +85,11 @@ export function buildCreate(
           inherited ?? [],
         ),
         approveLabel: 'Create',
-        basis: JSON.stringify({ ...plan.settings, operations: grant.operations }),
+        basis: JSON.stringify({
+          ...plan.settings,
+          operations: grant.operations,
+          usesDefaultTools: draft.tools === undefined,
+        }),
       };
     },
     apply: async (tx, input) => {
@@ -107,8 +112,8 @@ function toDraft(input: CreateInput): AgentDraft {
     persona: input.persona ?? null,
     instructions: input.instructions ?? null,
     model: input.model ?? null,
-    memory: input.memory ?? false,
-    tools: input.tools ?? [],
+    memory: input.memory,
+    tools: input.tools,
     accounts: input.accounts,
     skills: input.skills,
     places: input.places,

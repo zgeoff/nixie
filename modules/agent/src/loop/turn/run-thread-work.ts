@@ -147,7 +147,7 @@ export async function runThreadWork(
     const waitsFor = found === null || found.kind === 'ready' ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
     const asked = { canLoad: model?.canLoadTools ?? true, carried: collectLoadedNames(records) };
-    const readDefinitions = makeDefinitionsReader(runtime, asked, turn);
+    const readDefinitions = makeDefinitionsReader(runtime, asked);
 
     const facts: StepFacts = {
       model: model?.model ?? null,
@@ -374,13 +374,11 @@ function buildStepRuntime(runtime: LoopRuntime, model: LoopModel | null): StepRu
 function makeDefinitionsReader(
   runtime: LoopRuntime,
   asked: Parameters<LoopRuntime['readDefinitions']>[0],
-  turn: OpenTurn | null,
 ): () => Promise<Definitions> {
   const held: { reading: Promise<Definitions> | null } = { reading: null };
-  const audience = turn?.records.find((record) => record.kind === 'input');
 
   return () => {
-    held.reading ??= runtime.readDefinitions(asked, audience?.audienceAgentIDs);
+    held.reading ??= runtime.readDefinitions(asked);
 
     return held.reading;
   };

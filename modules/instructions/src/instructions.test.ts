@@ -1571,7 +1571,7 @@ test('it previews upgrade differences and carries unchanged settings into their 
   const facts: ThreadPromptFacts = {
     owner: { name: 'Fern' },
     profile,
-    thread: { id: 'bed', otherAgents: [] },
+    thread: { id: 'bed' },
     memory: 'off',
     canSend: false,
     canEndSilently: true,
@@ -1649,7 +1649,7 @@ test('it renders the unsaved instructions byte for byte as the next turn sees th
   const facts: ThreadPromptFacts = {
     owner: { name: 'Fern' },
     profile,
-    thread: { id: 'bed', otherAgents: ['Ant'] },
+    thread: { id: 'bed' },
     memory: 'read',
     canSend: false,
     canEndSilently: true,
@@ -1920,7 +1920,7 @@ test('it warns before a draft layout leaves out safety and keeps the generated f
       leftOut: 'The layout leaves this part out.',
     },
     warnings: [
-      'Thread ID and participants are determined when a turn starts.',
+      'The thread ID is determined when a turn starts.',
       'With this change, the prompt leaves out the safety part.',
     ],
   });
@@ -1948,7 +1948,7 @@ test('it withholds a settled model preview after a rule denies reading the selec
       instructions: 'Catalog the packets with green labels.',
       usesLegacyPersona: false,
     },
-    thread: { id: 'bed', otherAgents: [] },
+    thread: { id: 'bed' },
     memory: 'off',
     canSend: false,
     canEndSilently: true,

@@ -14,8 +14,8 @@ import { pickRestore } from './pick-restore.ts';
 import type { Restore } from './pick-restore.ts';
 import { pickTurnRoom } from './pick-turn-room.ts';
 import { pickWords } from './pick-words.ts';
-import { readToldTools } from './read-told-tools.ts';
-import type { Definitions, StepRun, UnreadMessage } from './types.ts';
+import { readToldLists } from './read-told-lists.ts';
+import type { Definitions, StepRun, TurnAudience, UnreadMessage } from './types.ts';
 
 export interface NewTurn {
   readonly turnID: string;
@@ -24,6 +24,9 @@ export interface NewTurn {
   // Every message that waited as the turn took its own, those too. A hold is told once, at the first
   // turn after it, so it counts one that it kept back and that the turn had no room for.
   readonly unread: readonly UnreadMessage[];
+
+  // Who takes part as the turn takes its messages, or nothing for a thread whose feature names nobody.
+  readonly audience: TurnAudience | null | undefined;
 
   // When the turn opened, for one that a restore cut. Its model hears of that also on a thread that
   // works for a run.
@@ -45,8 +48,9 @@ export async function writeNews(
   const retried = step.isLasting ? await readRetried(tx, run.records) : [];
   const persona = definitions.persona === null ? null : tx.fingerprint(definitions.persona);
   const tools = collectOfferedNames(definitions);
+  const otherAgents = turn.audience?.otherAgents ?? null;
 
-  const toldTools = await readToldTools(tx, run.allRecords);
+  const toldLists = await readToldLists(tx, run.allRecords);
 
   const waited = collectWaited(run.allRecords, turn.unread);
   const dueAtMs = collectDueTimes(run.records, turn, waited);
@@ -62,7 +66,8 @@ export async function writeNews(
     start,
     persona,
     tools,
-    toldTools,
+    otherAgents,
+    toldLists,
     nowMs: tx.nowMs,
     events,
     dueAtMs,
@@ -94,7 +99,11 @@ export async function writeNews(
       ...(news.outageToMs === null ? {} : { outageToMs: news.outageToMs }),
       ...(news.restoredCopyID === null ? {} : { restoredCopyID: news.restoredCopyID }),
     },
-    payload: { tools, items: news.items },
+    payload: {
+      tools,
+      ...(otherAgents === null ? {} : { otherAgents }),
+      items: news.items,
+    },
   });
 }
 

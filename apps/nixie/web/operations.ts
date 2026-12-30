@@ -249,7 +249,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. For changes to an existing agent, use agents_edit. Ask only for tools you have and the new agent needs.
+    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. For changes to an existing agent, use agents_edit. The agent gets every tool and shared memory unless you set them. Set them only when {{ owner.name }} wants the agent held to less.
     // effects: agents.create
     readonly 'agents.create': {
       readonly input: {
@@ -344,7 +344,7 @@ declare module '@heynixie/contract' {
         readonly accounts?: readonly string[];
         readonly skills?: readonly string[];
         readonly places?: readonly string[];
-        readonly tools?: readonly string[];
+        readonly tools?: readonly string[] | null;
       };
       readonly output: {
         readonly version: number;
@@ -427,6 +427,7 @@ declare module '@heynixie/contract' {
           readonly model?: string | null;
           readonly memory?: boolean;
           readonly tools?: readonly string[];
+          readonly usesDefaultTools?: true;
           readonly accounts?: readonly string[];
           readonly skills?: readonly string[];
           readonly places?: readonly string[];

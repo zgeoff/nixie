@@ -33,7 +33,6 @@ interface PromptBinding {
 interface PromptContext {
   readonly tools: readonly ToolSpec[];
   readonly capability: ToolStep['capability'];
-  readonly audienceAgentIDs?: readonly string[] | undefined;
 }
 
 export function buildNixiePromptPorts(options: PromptPortsOptions) {
@@ -82,20 +81,6 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
   ): Promise<ThreadPromptFacts> => {
     const profile = binding.profile;
     const thread = binding.thread;
-    const captured = context.audienceAgentIDs;
-
-    const current =
-      captured === undefined && thread !== null
-        ? await ordinary()?.readParticipants(wired, thread.threadID)
-        : undefined;
-
-    const participants = captured ?? current?.map((member) => member.agentID) ?? [];
-
-    const peers = await Promise.all(
-      participants
-        .filter((agentID) => agentID !== profile.agentID)
-        .map((agentID) => registry().readAgent(wired, agentID)),
-    );
 
     const names = new Set(context.tools.map((tool) => tool.name));
 
@@ -107,17 +92,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
     return {
       owner: options.owner,
       profile,
-      thread:
-        thread === null
-          ? null
-          : {
-              id: thread.threadID,
-              otherAgents: peers.flatMap((peer) =>
-                peer.kind === 'missing'
-                  ? []
-                  : [peer.kind === 'active' ? peer.profile.name : peer.identity.actor.label],
-              ),
-            },
+      thread: thread === null ? null : { id: thread.threadID },
       memory: pickMemory(names.has('memory_recall'), names.has('memory_remember')),
       canSend: names.has('threads_send'),
       canEndSilently: true,

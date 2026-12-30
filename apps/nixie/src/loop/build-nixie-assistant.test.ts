@@ -866,6 +866,8 @@ To tell another thread something, send a message there.
 
 A due reminder posts one note to its thread for everyone currently taking part. You can finish the reply you are writing before you take up the note.
 
+Other agents can take part in this thread. You’re told who they are when your context starts, and again when one joins, leaves or is renamed. Everyone taking part receives the messages posted here and can reply at once. A message from another agent can interrupt you as your human’s can. The other agents see what you post, including words before tool calls, and do not see your tool results.
+
 - Store a fact in memory: something about your human, a deal between you, something that happened, or something about you. One fact per item.
 
 - Set a reminder for anything owed by a time, theirs or yours.
@@ -1900,6 +1902,7 @@ test('it opens the conversation with status, pins and the skill catalog before y
       '- Pinned memory: 1 item',
       '- Pinned memory tokens: 6 of 2000',
       '- Moments kept this week: 0.',
+      '- No other agents are in this thread.',
       expect.stringMatching(/^<\/system-message /u),
       '',
       expect.stringMatching(/^<system-message type="pinned-memory" /u),

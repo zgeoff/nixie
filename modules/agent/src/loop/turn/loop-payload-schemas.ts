@@ -52,6 +52,8 @@ const promptVersion = z.object({
   version: z.int(),
 });
 
+const otherAgents = z.array(z.object({ id: z.string(), name: z.string() }));
+
 const opened = z.object({
   system: z.string(),
   tools: z.array(toolSpec),
@@ -61,6 +63,7 @@ const opened = z.object({
   // The prompt and the tools stand when the status lines can't be read.
   status: z.union([statusLines, unreadable]),
   groups: readableItems(toolGroup),
+  otherAgents: otherAgents.exactOptional(),
 });
 
 const block = z.object({
@@ -147,7 +150,11 @@ export const LOOP_PAYLOAD_SCHEMAS = {
     // Only a renewal that carried news over keeps any. The messages stand when it can't be read.
     news: z.union([readableItems(newsItem), unreadable]).optional(),
   }),
-  [LOOP_KINDS.news]: z.object({ tools: z.array(z.string()), items: readableItems(newsItem) }),
+  [LOOP_KINDS.news]: z.object({
+    tools: z.array(z.string()),
+    otherAgents: otherAgents.exactOptional(),
+    items: readableItems(newsItem),
+  }),
   [LOOP_KINDS.taskState]: words,
 };
 

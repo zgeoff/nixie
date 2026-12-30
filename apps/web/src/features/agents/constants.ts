@@ -5,6 +5,5 @@ export const NEW_AGENT: AgentValues = {
   persona: '',
   instructions: '',
   model: '',
-  memory: false,
-  tools: '',
+  memory: true,
 };

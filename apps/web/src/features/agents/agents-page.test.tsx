@@ -64,10 +64,11 @@ test('it sends the requested persona, instructions, model, memory and tools when
   await ctx.user.type(form.getByRole('textbox', { name: 'Instructions' }), 'Use short examples.');
   await ctx.user.type(form.getByRole('textbox', { name: 'Preferred model' }), 'study');
   await ctx.user.click(form.getByRole('checkbox', { name: 'Shared memory' }));
+  await ctx.user.click(form.getByRole('checkbox', { name: 'Choose tools' }));
 
   await ctx.user.type(
     form.getByRole('textbox', { name: 'Tools' }),
-    'memory_recall, notebook_read, notebook_read',
+    'sketch_draw{Enter}notebook_read{Enter}notebook_read',
   );
 
   await ctx.user.click(form.getByRole('button', { name: 'Add agent' }));
@@ -81,10 +82,100 @@ test('it sends the requested persona, instructions, model, memory and tools when
           persona: 'A patient tutor.',
           instructions: 'Use short examples.',
           model: 'study',
-          memory: true,
-          tools: ['memory_recall', 'notebook_read'],
+          memory: false,
+          tools: ['sketch_draw', 'notebook_read'],
         },
       },
+    ]);
+  });
+});
+
+test('it asks for no limit on tools or memory when you leave both alone, and says what the agent gets', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', { agents: [], defaultAgentID: null });
+  ctx.stub.updateValue('agents.create', { agentID: 'agent-new', version: 1 });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add an agent' });
+
+  await ctx.user.click(add);
+
+  const form = within(rendered.getByRole('form', { name: 'Add an agent' }));
+
+  expect(form.getByRole('checkbox', { name: 'Shared memory' })).toBeChecked();
+
+  expect(form.getByRole('checkbox', { name: 'Choose tools' })).toHaveAccessibleDescription(
+    'This agent gets every tool, with each one nixie gains later.',
+  );
+
+  await ctx.user.type(form.getByRole('textbox', { name: 'Name' }), 'Plover');
+  await ctx.user.click(form.getByRole('button', { name: 'Add agent' }));
+
+  await waitFor(() => {
+    expect(ctx.collectPresses()).toStrictEqual([
+      { operation: 'agents.create', input: { name: 'Plover' } },
+    ]);
+  });
+});
+
+test('it asks for no tools when you choose tools and leave the list empty', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', { agents: [], defaultAgentID: null });
+  ctx.stub.updateValue('agents.create', { agentID: 'agent-new', version: 1 });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const add = await rendered.findByRole('button', { name: 'Add an agent' });
+
+  await ctx.user.click(add);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'Plover');
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Choose tools' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add agent' }));
+
+  await waitFor(() => {
+    expect(ctx.collectPresses()).toStrictEqual([
+      { operation: 'agents.create', input: { name: 'Plover', tools: [] } },
+    ]);
+  });
+});
+
+test.each([
+  {
+    title: 'every tool to a chosen list',
+    settings: { usesDefaultTools: true, tools: ['notebook_read'] },
+    sent: [],
+  },
+  { title: 'an empty list to every tool', settings: { tools: [] }, sent: null },
+] as const)('it changes $title when you save', async (row) => {
+  const ctx = setupTest();
+
+  const agent = {
+    agentID: 'agent-two',
+    name: 'Plover',
+    state: 'active',
+    isOriginal: false,
+    model: null,
+    memory: true,
+    ...row.settings,
+  } as const;
+
+  ctx.stub.updateValue('agents.list', { defaultAgentID: null, agents: [agent] });
+  ctx.stub.updateValue('agents.edit', { version: 2 });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Plover' });
+
+  await ctx.user.click(edit);
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Choose tools' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.collectPresses()).toStrictEqual([
+      { operation: 'agents.edit', input: { agentID: 'agent-two', tools: row.sent } },
     ]);
   });
 });
@@ -340,6 +431,31 @@ test.each([
       { operation: 'agents.clone', input: { agentID: 'agent-two', name: 'Tern' } },
     ]);
   });
+});
+
+test('it says that a clone gets every tool when the agent it copies has them', async () => {
+  const ctx = setupTest();
+
+  const agent = {
+    agentID: 'agent-two',
+    name: 'Plover',
+    state: 'active',
+    isOriginal: false,
+    model: null,
+    memory: true,
+    tools: ['notebook_read'],
+    usesDefaultTools: true,
+  } as const;
+
+  ctx.stub.updateValue('agents.list', { defaultAgentID: null, agents: [agent] });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const clone = await rendered.findByRole('button', { name: 'Clone Plover' });
+
+  await ctx.user.click(clone);
+
+  expect(rendered.getByText('Every tool')).toBeInTheDocument();
 });
 
 test('it follows the saved default and keeps the default agent from being retired', async () => {

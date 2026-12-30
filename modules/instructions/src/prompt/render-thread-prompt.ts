@@ -56,9 +56,7 @@ export function renderThreadPrompt(request: ThreadPromptRequest): RenderedThread
     parts,
     tools: facts.tools,
     warnings: [
-      ...(facts.thread === null
-        ? ['Thread ID and participants are determined when a turn starts.']
-        : []),
+      ...(facts.thread === null ? ['The thread ID is determined when a turn starts.'] : []),
       ...(sharedIsValid ? [] : ['The saved shared prompt uses a field that is unavailable.']),
       ...(warning === null ? [] : [warning]),
     ],
@@ -175,9 +173,6 @@ function collectThreadParts(
 ): readonly Part[] {
   const name = facts.owner.name;
   const thread = facts.thread;
-  const peers = thread?.otherAgents ?? [];
-
-  const peerNames = new Intl.ListFormat('en').format(peers);
 
   const end = facts.canEndSilently
     ? ' You can end any turn without more text by calling turn_end_silently last.'
@@ -193,15 +188,11 @@ function collectThreadParts(
   const interrupt = `A message from ${name} or another agent can interrupt a reply you’re writing. Check what you already posted before continuing. If an action needs approval, you can end your turn. The answer comes back to you here.${end}`;
   const location = thread === null ? null : `You are in thread ${thread.id}.`;
 
+  // The same words whoever takes part, because a changed prompt opens another transcript.
   const participants =
-    peers.length === 0
-      ? null
-      : `You and ${peerNames} receive messages posted here and can reply at once. A message from another participant can interrupt you as ${name}’s can. The other agents see what you post, including words before tool calls, and do not see your tool results.`;
-
-  const absent =
     thread === null
-      ? 'Participants are known when a thread is chosen.'
-      : 'No other agents take part.';
+      ? null
+      : `Other agents can take part in this thread. You’re told who they are when your context starts, and again when one joins, leaves or is renamed. Everyone taking part receives the messages posted here and can reply at once. A message from another agent can interrupt you as ${name}’s can. The other agents see what you post, including words before tool calls, and do not see your tool results.`;
 
   return [
     buildGeneratedPart('thread.id', location, 'The thread is chosen when a turn starts.'),
@@ -212,7 +203,11 @@ function collectThreadParts(
     ...(facts.idleWakeGuidance === undefined
       ? []
       : [buildGeneratedPart('thread.idle-clock', facts.idleWakeGuidance)]),
-    buildGeneratedPart('thread.participants', participants, absent),
+    buildGeneratedPart(
+      'thread.participants',
+      participants,
+      'The thread is chosen when a turn starts.',
+    ),
     ...Object.entries(placements).map(([id, part]) => buildFeaturePart(facts, id, part, values)),
   ];
 }

@@ -41,8 +41,7 @@ async function setupTest(asks: readonly string[] = []) {
         },
         listSelections: () => Promise.resolve({ defaultAgentID: profile.agentID, agents: [] }),
         readSelection: (_wired, _caller, selection) => {
-          const thread =
-            selection.threadID === null ? null : { id: selection.threadID, otherAgents: [] };
+          const thread = selection.threadID === null ? null : { id: selection.threadID };
 
           return Promise.resolve({
             owner: { name: 'Gardener' },

@@ -30,7 +30,7 @@ export function EditAgent(props: EditAgentProps): ReactNode {
         name,
         model: settings.model ?? '',
         memory: settings.memory,
-        tools: settings.tools.join(', '),
+        tools: settings.usesDefaultTools === true ? undefined : settings.tools.join('\n'),
         accounts: settings.accounts?.join('\n'),
         skills: settings.skills?.join('\n'),
         places: settings.places?.join('\n'),

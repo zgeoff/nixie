@@ -21,7 +21,8 @@ export function isNarrowerGrant(
   return (
     (current.sharedMemory && !next.sharedMemory) ||
     (current.usesDefaultTools === true && next.usesDefaultTools !== true) ||
-    current.operations.some((operation) => !kept.has(operation)) ||
+    (next.usesDefaultTools !== true &&
+      current.operations.some((operation) => !kept.has(operation))) ||
     (accounts !== undefined &&
       (current.accounts === undefined ||
         current.accounts.some(

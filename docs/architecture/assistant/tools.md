@@ -26,9 +26,10 @@ even if the model has already used the tool in this turn.
 ## Which work can use a tool
 
 nixie starts from a shared catalogue for ordinary threads and voice calls. Each agent can use the
-tools its profile gives it access to. Some tools are specific to the work, such as saying goodbye on
-a call. The user answers approval cards and manages passkeys. The assistant can ask the user to do
-something in the browser, such as answering a ring or choosing a file to upload.
+tools its profile gives it access to. A profile with no list of tools gives every tool, those that
+nixie gains later too. Some tools are specific to the work, such as saying goodbye on a call. The
+user answers approval cards and manages passkeys. The assistant can ask the user to do something in
+the browser, such as answering a ring or choosing a file to upload.
 
 ## How a tool reaches the model
 

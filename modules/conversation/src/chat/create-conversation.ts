@@ -61,6 +61,7 @@ import { quietMatch } from './quiet/quiet-match.ts';
 import type { QuietMatch } from './quiet/quiet-match.ts';
 import { QUIET_PROJECTION } from './quiet/quiet-projection.ts';
 import { readQuietRow } from './quiet/read-quiet-row.ts';
+import { readTurnAudience } from './read-turn-audience.ts';
 import { makePolicyGuard } from './stop/make-policy-guard.ts';
 import { STOPPED_PROJECTION } from './stop/stopped-projection.ts';
 import type { ChatScope, ChatTables, CreateConversationOptions } from './types.ts';
@@ -133,13 +134,11 @@ export function createConversation(options: CreateConversationOptions) {
 
             return audience === undefined || audience === null
               ? null
-              : {
-                  membershipVersion: audience.membershipVersion,
-                  membershipIDs: audience.participants.map(
-                    (participant) => participant.membershipID,
-                  ),
-                  agentIDs: audience.participants.map((participant) => participant.agentID),
-                };
+              : readTurnAudience(wired, {
+                  inboxID,
+                  audience,
+                  readAgentName: ordinaryOptions.readAgentName,
+                });
           },
         }),
     onReplied: async (tx, reply) => {

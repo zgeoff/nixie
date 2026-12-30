@@ -7,14 +7,15 @@ export interface AgentsParts {
   readonly options: AgentsOptions;
 }
 
-// A new agent as asked for, with every choice made. tools holds tool names.
+// A new agent as asked for. tools holds tool names. With tools or memory undefined, the agent gets every
+// tool, those that nixie gains later too, or the shared memory.
 export interface AgentDraft {
   readonly name: string;
   readonly persona: string | null;
   readonly instructions: string | null;
   readonly model: string | null;
-  readonly memory: boolean;
-  readonly tools: readonly string[];
+  readonly memory?: boolean | undefined;
+  readonly tools?: readonly string[] | undefined;
   readonly accounts?: readonly string[] | undefined;
   readonly skills?: readonly string[] | undefined;
   readonly places?: readonly string[] | undefined;

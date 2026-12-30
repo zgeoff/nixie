@@ -66,6 +66,7 @@ export function buildList(
             ? {
                 model: body.model,
                 memory: body.sharedMemory,
+                ...(body.usesDefaultTools === true ? { usesDefaultTools: true } : {}),
                 ...(body.accounts === undefined
                   ? {}
                   : {

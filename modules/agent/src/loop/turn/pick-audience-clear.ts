@@ -10,6 +10,5 @@ export function pickAudienceClear(audience: TurnAudience | null | undefined) {
     ...(audience.membershipVersion === undefined
       ? {}
       : { membershipVersion: audience.membershipVersion }),
-    ...(audience.agentIDs === undefined ? {} : { audienceAgentIDs: [...audience.agentIDs] }),
   };
 }

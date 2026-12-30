@@ -25,10 +25,11 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
 
     const id = tx.newID();
 
-    await writeNews(tx, run, { turnID: id, messages: [], unread: [] }, definitions);
+    const audience = await run.thread.readAudience?.(tx.wired);
+
+    await writeNews(tx, run, { turnID: id, messages: [], unread: [], audience }, definitions);
 
     const opened = await tx.readPayloads(wakes.map((wake) => wake.eventID));
-    const audience = await run.thread.readAudience?.(tx.wired);
 
     for (const wake of wakes) {
       const words = pickWords(LOOP_KINDS.wake, opened.get(wake.eventID));

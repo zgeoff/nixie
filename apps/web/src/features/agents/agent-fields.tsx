@@ -48,7 +48,6 @@ export interface AgentFieldsProps {
 export function AgentFields(props: AgentFieldsProps): ReactNode {
   const values = props.values;
   const memoryHintID = useId();
-  const toolsHintID = useId();
 
   const name = (
     <label className={label}>
@@ -95,23 +94,19 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
         Shared memory
       </label>
       <p className={pageStyles.muted} id={memoryHintID}>
-        Turn this off to keep this agent from reading or writing shared memory.
+        Turn this off to keep this agent from reading or writing shared memory, and from the tools
+        that need it.
       </p>
-      <label className={label}>
-        Tools
-        <input
-          aria-describedby={toolsHintID}
-          className={field}
-          onChange={(event) => {
-            props.onChange({ tools: event.target.value });
-          }}
-          type="text"
-          value={values.tools}
-        />
-      </label>
-      <p className={pageStyles.muted} id={toolsHintID}>
-        Enter tool names separated by commas, such as notebook_read. Leave this blank for no tools.
-      </p>
+      <AgentAccessField
+        hasSavedSelection={false}
+        instruction="Enter one tool name per line, such as notebook_read. Leave the list empty for no tools, or uncheck Choose tools for every tool."
+        label="Tools"
+        onChange={(tools) => {
+          props.onChange({ tools });
+        }}
+        usual="This agent gets every tool, with each one nixie gains later."
+        value={values.tools}
+      />
       {props.availableTools.length === 0 ? null : (
         <details>
           <summary>Tools on the first agent</summary>
@@ -127,6 +122,7 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
           onChange={(value) => {
             props.onChange({ [access.name]: value });
           }}
+          usual="Leave unchecked to keep the usual access."
           value={values[access.name]}
         />
       ))}

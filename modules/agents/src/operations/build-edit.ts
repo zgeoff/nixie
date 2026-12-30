@@ -16,6 +16,7 @@ import type { AgentRefusal, EditInput } from '../schema/constants.ts';
 import { readAgent } from '../state/read-agent.ts';
 import type { AgentsReadTx, AgentsScope } from '../state/types.ts';
 import type { AgentsOptions } from '../types.ts';
+import { EVERY_TOOL } from './constants.ts';
 import { describeAgentRefusal } from './describe-agent-refusal.ts';
 import type { AgentsParts } from './types.ts';
 
@@ -54,7 +55,11 @@ export function buildEdit(
         changesData: true,
         undoable: false,
         destinations: [],
-        widensAccess: input.memory === true || (input.tools?.length ?? 0) > 0 || widensSettings,
+        widensAccess:
+          input.memory === true ||
+          input.tools === null ||
+          (input.tools?.length ?? 0) > 0 ||
+          widensSettings,
         uses: [{ type: AGENT_SUBJECT_TYPE, id: input.agentID }],
       };
     },
@@ -187,15 +192,18 @@ async function readEditPlan(
     return adjusted;
   }
 
-  const { usesDefaultTools, ...settings } = current;
+  const { usesDefaultTools: hadDefaultTools, ...settings } = current;
+
+  const usesDefaultTools =
+    input.tools === null || (input.tools === undefined && hadDefaultTools === true);
 
   const body = {
     ...settings,
-    ...(input.tools === undefined && usesDefaultTools === true ? { usesDefaultTools } : {}),
+    ...(usesDefaultTools ? { usesDefaultTools } : {}),
     name: input.name ?? current.name,
     model: input.model === undefined ? current.model : input.model,
     sharedMemory: input.memory ?? current.sharedMemory,
-    operations: grant === null ? current.operations : grant.operations,
+    operations: pickOperations(input, current, grant),
     ...adjusted.settings,
   };
 
@@ -213,7 +221,7 @@ async function readEditPlan(
   };
 }
 
-// The tools that the edit asks for, or null when it leaves them as they are. Turning shared memory
+// The tools that the edit names, or null when it names none and leaves them as they are. Turning shared memory
 // off keeps those that work without it, so the user never has to name the ones that go. A tool that
 // isn't permitted now goes too, because nothing can tell whether it needs the memory.
 function pickEditedTools(
@@ -243,6 +251,19 @@ function pickEditedTools(
     .map((tool) => tool.toolName);
 }
 
+// The operations that the edited agent holds by name, which is none for one with every tool.
+function pickOperations(
+  input: EditInput,
+  current: AgentBody,
+  grant: { readonly operations: readonly string[] } | null,
+): readonly string[] {
+  if (input.tools === null) {
+    return [];
+  }
+
+  return grant === null ? current.operations : grant.operations;
+}
+
 function describeChanges(input: EditInput): DescriptionField[] {
   const words = [
     ['Name', input.name],
@@ -259,9 +280,7 @@ function describeChanges(input: EditInput): DescriptionField[] {
       : [{ label: 'Shared memory', value: input.memory ? 'On' : 'Off' }];
 
   const tools =
-    input.tools === undefined
-      ? []
-      : [{ label: 'Tools', value: input.tools.length === 0 ? 'None' : input.tools.join(', ') }];
+    input.tools === undefined ? [] : [{ label: 'Tools', value: describeTools(input.tools) }];
 
   const selections = (
     [
@@ -283,4 +302,12 @@ function describeChanges(input: EditInput): DescriptionField[] {
   );
 
   return [...settings, ...memory, ...tools, ...selections];
+}
+
+function describeTools(tools: readonly string[] | null): string {
+  if (tools === null) {
+    return EVERY_TOOL;
+  }
+
+  return tools.length === 0 ? 'None' : tools.join(', ');
 }

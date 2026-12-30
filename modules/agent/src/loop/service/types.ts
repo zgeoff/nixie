@@ -291,7 +291,6 @@ export interface SummaryTarget {
 interface PromptContext {
   readonly tools: Definitions['loaded'];
   readonly capability: ToolStep['capability'];
-  readonly audienceAgentIDs: readonly string[] | undefined;
 }
 
 // How a model runs a feature's threads. Each hook runs in the transaction that keeps what it tells
