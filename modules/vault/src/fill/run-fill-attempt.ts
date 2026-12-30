@@ -15,6 +15,7 @@ import type {
   VaultPlan,
   VaultScope,
 } from '../types.ts';
+import { hasLeftForm } from './fill-result.ts';
 import { readFillTarget } from './read-fill-target.ts';
 
 export interface FillParts<View extends PageView> extends Pick<VaultPlan, 'files' | 'secrets'> {
@@ -34,7 +35,7 @@ interface StoppedFill {
   readonly page: FailedPage | null;
 }
 
-interface PressedFill {
+export interface PressedFill {
   readonly kind: 'pressed';
   readonly hasMoved: boolean;
   readonly hasPasswordField: boolean;
@@ -44,7 +45,7 @@ interface PressedFill {
   // what became of each field
   readonly fields: readonly FilledField[];
 
-  // null when the page moved, or when nixie could make no copy of it
+  // null when the page left the form, or when nixie could make no copy of it
   readonly page: FailedPage | null;
 }
 
@@ -108,14 +109,18 @@ export async function runFillAttempt<View extends PageView>(
   const landing = await readLanding(parts.browser, view, intent.purpose, context.signal);
   const isDenied = await probeDenied(context, landing.address);
 
-  return {
-    kind: 'pressed',
+  const pressed = {
+    kind: 'pressed' as const,
     hasMoved: landing.hasMoved,
     hasPasswordField: landing.hasPasswordField,
     address: isDenied ? 'a site that a rule denies' : landing.address,
     text: isDenied ? '' : report.page.text,
     fields,
-    page: landing.hasMoved ? null : await readFailedPage(parts, view, fields, context),
+  };
+
+  return {
+    ...pressed,
+    page: hasLeftForm(pressed) ? null : await readFailedPage(parts, view, fields, context),
   };
 }
 
@@ -171,7 +176,8 @@ function buildFields(
 const UNSEEN: Readonly<Record<FillPurpose, string>> = {
   'sign-in': '',
   'sign-up': ' The entry stays pending in the vault until its first sign-in.',
-  'change-password': ' The entry keeps the password that it had.',
+  'change-password':
+    ' The vault keeps both the old password and the new one. Sign in with vault_sign_in to find out which one works.',
 };
 
 // The browser proves only that its look at the page did nothing. The fill before it may have.

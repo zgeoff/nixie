@@ -17,26 +17,30 @@ import type { FillInputs } from './build-fill-inputs.ts';
 import { buildFillSend } from './build-fill-send.ts';
 import { buildFillResult, fillResult, listResultSources } from './fill-result.ts';
 import { findBadRules } from './find-bad-rules.ts';
+import { isUnsent } from './is-unsent.ts';
 import { readFillTarget } from './read-fill-target.ts';
 import type { FillTarget } from './read-fill-target.ts';
 import { requireTarget } from './require-target.ts';
 import type { FillAttempt } from './run-fill-attempt.ts';
 import { writeChangeEnd } from './write-change-end.ts';
+import type { ChangeEnd } from './write-change-end.ts';
 import { writeFailedPage } from './write-failed-page.ts';
 
 const PURPOSE = { purpose: 'change-password' } as const;
 
-const STAYED =
-  'The page stayed after the submit, so the site did not change the password, and the account keeps the one it has. Read the page for the reason, then use vault_change_password again on the right page.';
+const UNSURE =
+  'nixie can’t tell whether the site changed the password, so the vault keeps both the old one and the new one. Read the page. If it says that the password changed, sign in with vault_sign_in, which finds out which one works. If it says that the site refused the new one, use vault_change_password again on the right page.';
 
-// Makes the new password before anything is typed, and keeps whichever of the two the site took.
+// Makes the new password before anything is typed. Once it was typed, the next sign-in settles which of
+// the two stays, because an erased password is gone for good.
 export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: FillPlan<View>) {
   return kit.operation({
     description: [
       "Changes the password of one of the accounts in the vault, on the site's page for that or on the page that a reset mail opens.",
       'nixie makes the new password, types it with the current one where the page asks for that, and submits the form in one step, so you never see either.',
-      'changed means that the page moved on, and the vault holds the new password.',
-      'stayed means that the vault keeps the old one, and message says what to do.',
+      'changed means that the page moved on and asks for no password, and nixie uses the new one from now on.',
+      'next-step means that the page moved on and still asks for a password, and stayed means that it did not move on.',
+      'After either one, nixie can’t tell whether the site took the new password, so the vault keeps both, and message says what to do.',
       'The page has to be on one of the sites of the account.',
     ].join(' '),
     input: plan.inputs.changePassword,
@@ -136,33 +140,54 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
       ...buildFillSend(plan),
       record: async (tx, intent, outcome) => {
         const sent = outcome.kind === 'done' ? outcome.sent : null;
-        const isTaken = sent?.kind === 'pressed' && sent.hasMoved;
+        const isTaken = sent?.kind === 'pressed' && sent.hasMoved && !sent.hasPasswordField;
 
         const entry = await readEntry(tx, intent.entryID);
 
         const isSame = entry !== null && entry.version === intent.version;
 
         if (entry !== null) {
-          await writeChangeEnd(tx, plan, entry, isTaken && isSame);
+          const known: ChangeEnd = isTaken && isSame ? 'taken' : 'unsure';
+          const end: ChangeEnd = isUnsent(outcome) ? 'unsent' : known;
+
+          await writeChangeEnd(tx, plan, entry, end);
         }
 
         const recordSent = async (attempt: FillAttempt) => {
           await writeFailedPage(tx, plan.files, attempt.page);
 
-          if (attempt.kind !== 'pressed') {
+          if (isUnsent(outcome) && attempt.kind !== 'pressed') {
             return attempt.refusal;
+          }
+
+          if (entry === null) {
+            return refuseVault(
+              'unknown-entry',
+              'That account was forgotten in the vault while its password was being changed, so the vault keeps no password for it. Reset the password through the site.',
+            );
+          }
+
+          if (attempt.kind !== 'pressed') {
+            return refuseVault(
+              attempt.refusal.refusal.kind,
+              `${attempt.refusal.refusal.message} ${UNSURE}`,
+            );
           }
 
           if (isTaken && !isSame) {
             return refuseVault(
               'entry-changed',
-              `That account changed in the vault while the site took a new password, so the vault may no longer hold the password that works. Reset the password through the site, then ask ${plan.ownerName} to put it in the vault.`,
+              'That account changed in the vault while the site took a new password, so the vault keeps the new one beside what it holds now. Sign in with vault_sign_in to find out which one works.',
             );
           }
 
+          if (isTaken) {
+            return done({ status: 'changed' as const, ...buildFillResult(attempt, null) });
+          }
+
           return done({
-            status: isTaken ? ('changed' as const) : ('stayed' as const),
-            ...buildFillResult(attempt, STAYED),
+            status: attempt.hasMoved ? ('next-step' as const) : ('stayed' as const),
+            ...buildFillResult(attempt, UNSURE),
           });
         };
 

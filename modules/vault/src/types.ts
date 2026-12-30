@@ -39,7 +39,8 @@ interface EntriesTable {
   is_forgotten: number;
   version: number;
 
-  // The secret it holds, as a JSON list: the password, or the whole card.
+  // The secret it holds, as a JSON list: the password, or the whole card. An account holds more than
+  // one password from a change until a sign-in shows which one works, and a fill types the first.
   refs: string;
 
   // The password that a change under way types into the page, until the entry keeps one of the two.

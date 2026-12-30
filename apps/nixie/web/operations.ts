@@ -10476,7 +10476,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Changes the password of one of the accounts in the vault, on the site's page for that or on the page that a reset mail opens. nixie makes the new password, types it with the current one where the page asks for that, and submits the form in one step, so you never see either. changed means that the page moved on, and the vault holds the new password. stayed means that the vault keeps the old one, and message says what to do. The page has to be on one of the sites of the account.
+    // Changes the password of one of the accounts in the vault, on the site's page for that or on the page that a reset mail opens. nixie makes the new password, types it with the current one where the page asks for that, and submits the form in one step, so you never see either. changed means that the page moved on and asks for no password, and nixie uses the new one from now on. next-step means that the page moved on and still asks for a password, and stayed means that it did not move on. After either one, nixie can’t tell whether the site took the new password, so the vault keeps both, and message says what to do. The page has to be on one of the sites of the account.
     // effects: vault.change-password, vault.change-yours, vault.open-locked
     readonly 'vault.change-password': {
       readonly input: {
@@ -10492,7 +10492,7 @@ declare module '@heynixie/contract' {
         };
       };
       readonly output: {
-        readonly status: 'changed' | 'stayed';
+        readonly status: 'changed' | 'next-step' | 'stayed';
         readonly filled: readonly string[];
         readonly page: {
           // field: outside-text
@@ -10867,7 +10867,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Signs in to one of the accounts in the vault on a page that shows the site's sign-in form. You never see the password: the username and the password are typed and the form is submitted in one step. signed-in means that the page moved on and asks for no password, even when it asks for a code. next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again. stayed means that the page did not move on, and message says what to do. The page has to be on one of the sites of the account.
+    // Signs in to one of the accounts in the vault on a page that shows the site's sign-in form. You never see the password: the username and the password are typed and the form is submitted in one step. signed-in means that the page no longer asks for a password, even when it asks for a code. next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again, after what message says when there is one. stayed means that the page did not move on, and message says what to do. The page has to be on one of the sites of the account.
     // effects: vault.sign-in, vault.open-locked
     readonly 'vault.sign-in': {
       readonly input: {
@@ -10918,7 +10918,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Signs you up for an account of your own on a page that shows a site's sign-up form. nixie makes the password, keeps it in the vault, types it with the username and submits the form in one step, so you never see it. Fill any other field, such as a name, first, and read the page again after that. signed-in and next-step both mean that the page moved on, and the account is ready, even when the page asks for a code. stayed means that the page did not move, so the account stays pending until its first sign-in, and message says what to do.
+    // Signs you up for an account of your own on a page that shows a site's sign-up form. nixie makes the password, keeps it in the vault, types it with the username and submits the form in one step, so you never see it. Fill any other field, such as a name, first, and read the page again after that. signed-in and next-step both mean that the page moved on or no longer asks for a password, and the account is ready, even when the page asks for a code. stayed means that the page did not move and still asks for a password, so the account stays pending until its first sign-in, and message says what to do.
     // effects: vault.sign-up
     readonly 'vault.sign-up': {
       readonly input: {

@@ -19,7 +19,8 @@ interface FakePage {
   // What the page reads once it is filled, with {E2} where the value of a control shows.
   readonly text?: string;
 
-  // Where the press leads: a page with no password field by default, or null when nixie can't see it.
+  // Where the press leads: another page with no password field by default, the same page with its
+  // field when only hasMoved is false, or null when nixie can't see it.
   // A function gives what it returns, over the default, after what it does.
   readonly landing?: Partial<FakeLanding> | null | (() => Promise<Partial<FakeLanding> | void>);
 
@@ -100,16 +101,15 @@ export function createFakePages(
         const moved = {
           address: `${view.origin}/home`,
           hasMoved: true,
-          hasPasswordField: false,
         };
 
         if (typeof landing === 'function') {
           const changed = await landing();
 
-          return { ...moved, ...changed };
+          return { ...moved, hasPasswordField: changed?.hasMoved === false, ...changed };
         }
 
-        return { ...moved, ...landing };
+        return { ...moved, hasPasswordField: landing?.hasMoved === false, ...landing };
       },
       viewType: 'safe.view',
       readPageCopy: (view) =>

@@ -10,12 +10,19 @@ import type { FillPlan, PageView, VaultKit } from '../types.ts';
 import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
 import { buildFillSend } from './build-fill-send.ts';
-import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
+import {
+  buildFillResult,
+  fillResult,
+  hasLeftForm,
+  listResultSources,
+  pickSignInStatus,
+} from './fill-result.ts';
 import { readFillTarget } from './read-fill-target.ts';
-import { readStayedAdvice } from './read-stayed-advice.ts';
+import { readSignInAdvice } from './read-sign-in-advice.ts';
 import { requireTarget } from './require-target.ts';
 import type { FillAttempt } from './run-fill-attempt.ts';
 import { writeFailedPage } from './write-failed-page.ts';
+import { writeSignInEnd } from './write-sign-in-end.ts';
 
 const PURPOSE = { purpose: 'sign-in' } as const;
 
@@ -24,8 +31,8 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
     description: [
       "Signs in to one of the accounts in the vault on a page that shows the site's sign-in form.",
       'You never see the password: the username and the password are typed and the form is submitted in one step.',
-      'signed-in means that the page moved on and asks for no password, even when it asks for a code.',
-      'next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again.',
+      'signed-in means that the page no longer asks for a password, even when it asks for a code.',
+      'next-step means that the page moved on and asks for a password, as a sign-in in two steps does, so read the new page and sign in on it again, after what message says when there is one.',
       'stayed means that the page did not move on, and message says what to do.',
       'The page has to be on one of the sites of the account.',
     ].join(' '),
@@ -106,18 +113,16 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
             return sent.refusal;
           }
 
-          if (sent.hasMoved && entry !== null) {
+          // An entry that changed meanwhile may hold another password than the one that was typed.
+          const typed = entry?.version === intent.version ? entry : null;
+
+          const advice = await readSignInAdvice(tx, plan, typed, sent);
+
+          if (typed !== null) {
+            await writeSignInEnd(tx, plan, typed, sent);
+          } else if (entry !== null && hasLeftForm(sent)) {
             await writeEntryReady(tx, plan, entry);
           }
-
-          const sentPassword = sent.fields.some(
-            (field) => field.isFilled && field.role === 'password',
-          );
-
-          const advice =
-            sentPassword && !sent.hasMoved
-              ? await readStayedAdvice(tx, plan, entry)
-              : 'Only the username was sent. Read the page again.';
 
           return done({ status: pickSignInStatus(sent), ...buildFillResult(sent, advice) });
         };
