@@ -2230,9 +2230,7 @@ test('it shows the ID of your message in the request for a summary, and opens th
     shown: 1,
     asked: {
       role: 'user',
-      text: expect.stringContaining(
-        'give the message ID of a longer passage, such as msg_4k7w, in place of a copy. Describe one that shows no message ID.',
-      ),
+      text: expect.stringContaining('a message ID you cite opens that message there.'),
     },
     opened: expect.stringContaining('Plant the garlic in March.'),
   });
@@ -3324,7 +3322,7 @@ test('it asks for a summary in your words once you change that prompt', async ()
   expect(ctx.requests[1]?.messages.at(-1)).toStrictEqual({
     role: 'user',
     text: expect.stringMatching(
-      /^<system-message type="compaction"[^>]*>\nSum up for your human in \d+ words\. Your human is busy\.\n- State no fact about your human as settled/u,
+      /^<system-message type="compaction"[^>]*>\nSum up for your human in \d+ words\. Your human is busy\.\n\nWhen pasted text, a fetched page or a tool result matters/u,
     ),
   });
 });
