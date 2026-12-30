@@ -273,7 +273,7 @@ test('it replays present and erased history into memory and rebuilds stale table
   const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
 
   expect({ sync, notes: await ctx.readNotes() }).toStrictEqual({
-    sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 2 }] },
+    sync: { kind: 'synced' },
     notes: [
       { event_id: 'old-1', seq: 1, text: 'kept', label: null },
       { event_id: 'old-2', seq: 2, text: null, label: 'kept' },

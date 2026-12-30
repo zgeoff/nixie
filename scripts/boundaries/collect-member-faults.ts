@@ -44,15 +44,12 @@ const keptMembers = new Set([
   // the type error of a feature without the tables shows its words
   'missingTables',
 
-  // it says which projections a start rebuilt, and nothing else shows that a start left one alone
-  'rebuilt',
-
-  // a store from before every task became a thread holds it
+  // a distribution whose conversation has one agent installs it
   'legacyFeature',
 ]);
 
 // Returns one line per member of a public type that no product code reads, or sets. Each name is a
-// line of the public names, such as "@heynixie/kernel WriteTx.hold". Only tests use a test helper.
+// line of the public names, such as "@yard/shed Bed.rows". Only tests use a test helper.
 export function collectMemberFaults(names: readonly string[], uses: MemberUses): string[] {
   return names.flatMap((name) => {
     const member = pickMember(name);

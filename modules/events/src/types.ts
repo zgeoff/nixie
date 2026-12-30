@@ -234,10 +234,7 @@ export type KeyRingCheck =
   | { readonly kind: 'unbound' };
 
 export type ProjectionSync =
-  | {
-      readonly kind: 'synced';
-      readonly rebuilt: readonly { owner: string; name: string; throughSeq: number }[];
-    }
+  | { readonly kind: 'synced' }
   | { readonly kind: 'duplicate-projection'; readonly owner: string; readonly name: string }
   | {
       readonly kind: 'failed';

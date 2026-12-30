@@ -46,21 +46,23 @@ function collectUses(node: unknown, uses: FoundUses): void {
     );
   } else if (type === 'MemberExpression') {
     addNames(uses.read, [pickMember(node)]);
-  } else if (type === 'TSIndexedAccessType') {
-    addNames(uses.read, [pickLiteral(pickNode(node, 'indexType')?.['literal'])]);
   } else if (type === 'BinaryExpression' && node['operator'] === 'in') {
     addNames(uses.read, [pickLiteral(node['left'])]);
   } else if (type === 'MethodDefinition' || type === 'PropertyDefinition') {
     addNames(uses.set, [pickKey(node)]);
-  } else if (type === 'AssignmentExpression') {
-    const target = pickNode(node, 'left');
+  } else if (type === 'UpdateExpression' || type === 'AssignmentExpression') {
+    const target = pickNode(node, 'left') ?? pickNode(node, 'argument');
 
     if (target?.['type'] === 'MemberExpression') {
       addNames(uses.set, [pickMember(target)]);
-      collectUses(target['object'], uses);
-      collectUses(node['right'], uses);
 
-      return;
+      // Any other operator reads the old value too.
+      if (node['operator'] === '=') {
+        collectUses(target['object'], uses);
+        collectUses(node['right'], uses);
+
+        return;
+      }
     }
   }
 

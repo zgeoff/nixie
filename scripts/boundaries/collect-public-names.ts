@@ -21,7 +21,7 @@ interface PublicNamesOptions {
 // member of each type that those names reach, such as "@heynixie/kernel WriteTx.hold", sorted.
 export function collectPublicNames(options: PublicNamesOptions): string[] {
   const exported = options.entries.flatMap((entry) =>
-    [...(options.modules.get(entry.file)?.exports.keys() ?? [])].map((name) => ({
+    [...collectExportedNames(options.modules, entry.file)].map((name) => ({
       importPath: join(options.packageName, entry.key),
       name,
       declared: findExport(options.modules, entry.file, name),
@@ -50,6 +50,21 @@ export function collectPublicNames(options: PublicNamesOptions): string[] {
   });
 
   return [...new Set(lines)].toSorted();
+}
+
+// Each name that a file exports, those that an export * passes on among them
+function collectExportedNames(modules: SourceModules, file: string): ReadonlySet<string> {
+  const sourceModule = modules.get(file);
+
+  const names = new Set(sourceModule?.exports.keys());
+
+  for (const star of sourceModule?.stars ?? []) {
+    for (const name of collectExportedNames(modules, star)) {
+      names.add(name);
+    }
+  }
+
+  return names;
 }
 
 // Where a name is declared, which can be another file than the one that exports it
