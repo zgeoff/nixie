@@ -16,13 +16,9 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'images_import',
   'images_name',
   'images_pin',
-  'memory_list_unused',
-  'memory_move_topic',
   'instructions_edit',
   'instructions_read',
   'moments_keep',
-  'moments_read',
-  'moments_reflect',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',
@@ -39,7 +35,6 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'skills_retire',
   'skills_write',
   'triggers_set',
-  'triggers_stop',
 ]);
 
 // The replies with a search before the first use of each tool that waits for one, or that the script

@@ -249,7 +249,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'restore-backup',
       summary:
-        'Stop nixie, put the backup in the folder --folder in place of its store with `nixie restore`, and start it again. Take the folder from `action backup`. Use --set-store-aside to simulate a fresh installation. It signs every browser out, so run `sign-in` next',
+        'Stop nixie, put the backup in the folder --folder in place of its store with `nixie restore`, and start it again. Take the folder from `action backup`. Use --set-store-aside to simulate a fresh installation: it deletes the store and its files first, so a failed restore leaves an empty nixie. A restore signs every browser out, so run `sign-in` next',
       effect: 'write',
       targets: ['local'],
       timeoutMs: 120_000,

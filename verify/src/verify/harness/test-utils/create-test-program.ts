@@ -9,14 +9,14 @@ export async function createTestProgram() {
   const cliPath = join(folder, 'program.js');
   const dataPath = join(folder, 'data', 'nixie.db');
   const filesPath = join(folder, 'data', 'files');
+  const requestCopiesPath = join(folder, 'data', 'request-copies');
   const lines: string[] = [];
 
   // A stand-in for nixie's program. Its restore adds only the files that the files folder lacks, as
-  // nixie's does. An entry in the backup named lost-store makes it remove the store set aside, and
-  // one named full-disk makes it fail at the end.
+  // nixie's does. An entry in the backup named full-disk makes it fail at the end.
   const program = `
-import { cpSync, existsSync, readdirSync, rmSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { cpSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 const path = process.env.NIXIE_DATA_PATH;
 const command = process.argv[2];
@@ -38,14 +38,6 @@ if (command === 'restore') {
 
   if (existsSync(files)) {
     cpSync(files, process.env.NIXIE_FILES_DIR, { recursive: true, force: false });
-  }
-
-  if (existsSync(join(backup, 'lost-store'))) {
-    for (const name of readdirSync(dirname(path))) {
-      if (name.startsWith(basename(path) + '.aside')) {
-        rmSync(join(dirname(path), name), { recursive: true });
-      }
-    }
   }
 
   if (existsSync(join(backup, 'full-disk'))) {
@@ -77,18 +69,20 @@ if (command !== 'start') {
     lines,
     dataPath,
     filesPath,
+    requestCopiesPath,
 
     // a folder for the test to write a backup in
     backupPath: join(folder, 'fetched'),
 
     // the runner that each start of the program makes
-    createRunner: async (filesDir = filesPath) => {
+    createRunner: async () => {
       const runner = await createNixieRunner({
         cliPath,
         env: {
           PATH: process.env['PATH'],
           NIXIE_DATA_PATH: dataPath,
-          NIXIE_FILES_DIR: filesDir,
+          NIXIE_FILES_DIR: filesPath,
+          NIXIE_REQUEST_COPIES_DIR: requestCopiesPath,
           NIXIE_ROOT_KEY_PATH: join(folder, 'data', 'root.key'),
           NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
         },

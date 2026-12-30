@@ -11,9 +11,6 @@ interface ScriptedMatch {
   // limits the reply to the requests it accepts; absent, it answers any request but one for the
   // working line
   readonly when?: (body: ScriptedBody) => boolean;
-
-  // how long the reply waits before it goes back, which keeps the turn open
-  readonly holdMs?: number;
 }
 
 export type ScriptedReply = ScriptedMatch &

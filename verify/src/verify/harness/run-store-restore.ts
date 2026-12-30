@@ -1,3 +1,4 @@
+import { toSettledResult } from '@zgeoff/std';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import type { ModelAPI } from './start-model-api.ts';
 
@@ -7,7 +8,14 @@ export async function runStoreRestore(
   folder: string,
   setsStoreAside: boolean,
 ): Promise<void> {
-  await nixie.restore(folder, { setsStoreAside });
+  const restored = await toSettledResult(nixie.restore(folder, { setsStoreAside }));
 
-  model.reset(nixie.readModel());
+  // A failed restore leaves the store as it was, unless the store went first.
+  if (restored.status === 'fulfilled' || setsStoreAside) {
+    model.reset(nixie.readModel());
+  }
+
+  if (restored.status === 'rejected') {
+    throw restored.reason;
+  }
 }

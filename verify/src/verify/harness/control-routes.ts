@@ -8,9 +8,9 @@ import { askRecordingFields, recordingControlRoutes } from './recording-control-
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
 
-// a value that the latest result of the tool `from`, or a page before it, holds: the `field` of the
-// item that matches `where`. Of several, it is the best match of a search or the newest of a list by
-// time. The call fails when the order says neither and the values differ.
+// a value that the latest result of the tool `from` holds: the `field` of the result itself, or else of
+// the item in it that matches `where`. When that result is of another item, it is the `field` that the
+// latest call whose input matches `where` returned.
 export const earlierResultSchema = z.strictObject({
   from: z.string().min(1),
   where: toolInputSchema.optional(),

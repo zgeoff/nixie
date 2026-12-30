@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ScriptedBody } from './types.ts';
 
-export interface ToolResult {
+interface ToolResult {
   readonly name: string;
   readonly input: Readonly<Record<string, unknown>>;
 
@@ -32,7 +32,7 @@ const toolResultSchema = z.looseObject({
   content: z.union([z.string(), textPartsSchema]).default(''),
 });
 
-// A named tool keeps its history for pagination. A pattern picks the latest call per matching tool.
+// A name picks every call of the tool. A pattern picks the latest call of each tool that it matches.
 export function collectToolResults(body: ScriptedBody, name: string | RegExp): ToolResult[] {
   const blocks = (body.messages ?? []).flatMap(
     (message) => z.array(z.unknown()).safeParse(message.content).data ?? [],
