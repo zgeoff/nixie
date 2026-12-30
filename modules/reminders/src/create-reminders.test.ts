@@ -1598,8 +1598,7 @@ test('it stops a restored repeat when its erased reminder would next come due', 
     when: { at: Date.parse('2026-12-17T23:00:00Z') },
   });
 
-  // A legacy copy joined with later keys can lack the reminder's keys while it still has the
-  // uncancelled timer.
+  // Goes round the operation that also cancels the timer, so the timer stays set.
   await ctx.kernel.write(ctx.readFeature(), (tx) =>
     tx.forget({ type: 'reminders.reminder', id: reminderID }),
   );

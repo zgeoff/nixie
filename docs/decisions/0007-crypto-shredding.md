@@ -1,7 +1,7 @@
 # 0007: Forget a memory item by destroying its keys
 
 - Date: 2026-10-08
-- Updated: 2026-12-28
+- Updated: 2026-12-30
 - Decided by: the user
 - Status: decided
 
@@ -14,9 +14,8 @@ Forget affects the live installation. Each [backup](../architecture/platform/bac
 data and keys together as a snapshot. Restoring it can bring back items forgotten since the copy,
 even over the same installation. Delete older backups yourself to remove those copies.
 
-Earlier releases replaced keys separately. A backup from one of them can still use compatible later
-keys from the same history. nixie can't recover missing keys. On the first start after a restore,
-nixie [erases content whose key is gone](../architecture/platform/event-log.md#key-ring) and
+nixie can't recover missing keys, so a restore refuses data and keys that come from different
+backups. On the first start after a restore, nixie
 [holds work until you resume it](0079-a-restored-store-starts-held.md).
 
 When you forget an item, you erase its own contents. Other records keep their words, as

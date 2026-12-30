@@ -95,7 +95,7 @@ export async function openLoggedStore(
 
   const copy = request.step === 'start' ? await plan.store.readCopyMark() : null;
 
-  const ready = await readyLog(plan.store, log, request, copy);
+  const ready = await readyLog(plan.store, log, request);
 
   if (ready.kind === 'refused') {
     return ready;
@@ -121,7 +121,6 @@ async function readyLog(
   store: Store,
   log: EventLog,
   request: InstallationRequest,
-  copy: CopyMark | null,
 ): Promise<ResolvedInstallation | Refusal> {
   try {
     return await store.withWriteTransaction(async (tx) => {
@@ -135,11 +134,6 @@ async function readyLog(
 
       if (installation.kind === 'refused') {
         throw new StartRefusedError(installation.reason, installation.detail);
-      }
-
-      // A legacy backup may have only later keys left. Erase unreadable rows before replay.
-      if (copy !== null) {
-        await log.eraseKeyless(tx, { actorID: 'kernel', atMs: request.nowMs });
       }
 
       const synced = await log.syncProjections(tx);

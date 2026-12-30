@@ -113,8 +113,7 @@ that won't open the rest of the store. Damage to an individual payload is differ
 still use the envelope to erase it.
 
 A [restore](backups.md) uses the snapshot's own keys, even over an existing store. This can bring
-forgotten content back. Some older backups have only later keys left. Before rebuilding the views,
-the server marks events whose keys have gone as forgotten.
+forgotten content back.
 
 ## Imported history
 

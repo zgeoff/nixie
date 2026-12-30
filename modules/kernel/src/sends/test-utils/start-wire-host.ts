@@ -209,7 +209,7 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
       await seedDamagedPayload(running.host.store, queued.envelope.eventID);
     },
 
-    // The later keys remove the action from the legacy copy, without its later shutdown events.
+    // Erases the action and leaves it unsettled, as a forget in an earlier release could.
     eraseCopiedAction: async (id: ActionID) => {
       const context = testKernelContexts.get(running.host);
 
