@@ -21,7 +21,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or the speech key is missing.
 - opening: nixie sends recent chat to the speech model as background. For an agent with shared
-  memory, the instructions end with the memory index.
+  memory, the instructions end with the memory index, unless there is no active memory or the index
+  is turned off.
 - brief: the conversation passes words to the call that goes on.
 - tools: the assistant can search the shared tool catalogue on a call. A card it raises waits on
   `/approvals`, and pops up on every other page of each open browser.

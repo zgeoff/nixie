@@ -25,8 +25,9 @@ When a speech session opens or reconnects, nixie sends recent chat and the call 
 background, so the caller can pick up where they left off.
 
 For an agent with shared memory, the instructions end with the
-[memory index](../assistant/memory.md), read afresh for each session. The speech model then knows
-what it can look up, and it fetches the whole text of a memory only when it asks for one.
+[memory index](../assistant/memory.md), read afresh for each session. They hold no index when there
+is no active memory or the index is turned off. A line of the index can hold the whole text of a
+short memory. The speech model gets text that the index leaves out only when it asks for it.
 
 ## Who has the call
 
