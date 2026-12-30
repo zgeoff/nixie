@@ -2,15 +2,7 @@ import { defineFeature, done } from '@heynixie/kernel';
 import { toExactOptional } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import type {
-  Change,
-  CheckRefusal,
-  ItemHead,
-  ItemRead,
-  VersionHead,
-  VersionsResult,
-  VersionsTables,
-} from '../types.ts';
+import type { ItemHead, ItemRead, VersionHead, VersionsResult, VersionsTables } from '../types.ts';
 import { versioned } from '../versioned.ts';
 
 export type GardenTables = VersionsTables<'garden', 'bed'>;
@@ -54,9 +46,8 @@ export interface BedRead {
 
 const NO_IMPACT = { changesData: false, undoable: false, destinations: [], widensAccess: false };
 
-// A synthetic feature with one versioned item type, a garden bed. Its check refuses a bed of more
-// than 3 plants, and a flag on a retired bed. Two operations reach every helper the way a real
-// feature's operations do, inside the kernel's own apply transaction.
+// A synthetic feature with one versioned item type, a garden bed. Its operations reach every helper
+// the way a real feature's operations do, inside the kernel's own apply transaction.
 export function buildGarden() {
   const beds = versioned<GardenTables>()({
     owner: 'garden',
@@ -64,7 +55,6 @@ export function buildGarden() {
     body: bedSchema,
     flags: ['watered', 'shaded'],
     undo: true,
-    check: (_tx, change) => Promise.resolve(pickGardenRefusal(change)),
   });
 
   const kit = defineFeature<GardenTables>()({
@@ -124,37 +114,6 @@ export function buildGarden() {
   });
 
   return { beds, feature, migrations: beds.migrations };
-}
-
-function pickGardenRefusal(change: Change<Bed>): CheckRefusal | null {
-  if (change.after !== null && change.after.plants.length > 3) {
-    return { code: 'too-many-plants', message: 'a bed holds at most 3 plants' };
-  }
-
-  if (change.kind === 'flag' && change.before?.state === 'retired') {
-    return { code: 'retired-bed', message: 'a retired bed takes no flags' };
-  }
-
-  return null;
-}
-
-// The same bed type with a check that refuses every undo.
-export function buildClosedUndoBeds() {
-  return versioned<GardenTables>()({
-    owner: 'garden',
-    type: 'bed',
-    body: bedSchema,
-    undo: true,
-    check: (_tx, change) => Promise.resolve(pickUndoRefusal(change)),
-  });
-}
-
-function pickUndoRefusal(change: Change<Bed>): CheckRefusal | null {
-  if (change.undoes === null) {
-    return null;
-  }
-
-  return { code: 'no-undo-today', message: 'undo is closed today' };
 }
 
 type Beds = ReturnType<typeof buildGarden>['beds'];

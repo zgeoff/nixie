@@ -142,17 +142,6 @@ export interface ListFilter<Flag extends string = string> {
   readonly flag?: Flag;
 }
 
-export interface Change<Body> {
-  readonly kind: ChangeKind;
-  readonly item: SubjectRef | null;
-  readonly before: Versioned<Body> | null;
-
-  // the body after an edit or a write, or null when the body stays
-  readonly after: Body | null;
-  readonly flag: { readonly name: string; readonly on: boolean } | null;
-  readonly undoes: string | null;
-}
-
 // base is the version the change was made from
 export interface EditRequest<Body> {
   readonly base: number;
@@ -163,11 +152,6 @@ export interface FlagRequest<Flag extends string> {
   readonly base: number;
   readonly name: Flag;
   readonly on: boolean;
-}
-
-export interface CheckRefusal {
-  readonly code: string;
-  readonly message: string;
 }
 
 export interface ChangeOptions {
@@ -182,7 +166,6 @@ export interface WriteOptions<Flag extends string> extends ChangeOptions {
 export interface VersionedSpec<
   Owner extends string,
   Type extends string,
-  Tables extends TableShape<Tables>,
   Body,
   Flag extends string,
   Undo extends boolean,
@@ -192,10 +175,6 @@ export interface VersionedSpec<
   readonly body: z.ZodType<Body>;
   readonly flags?: readonly Flag[];
   readonly undo: Undo;
-  readonly check?: (
-    tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
-    change: Change<Body>,
-  ) => Promise<CheckRefusal | null>;
 }
 
 export interface VersionedCore<

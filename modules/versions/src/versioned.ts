@@ -16,8 +16,6 @@ import { toVersionsReader } from './tx/to-versions-reader.ts';
 import { toVersionsWriter } from './tx/to-versions-writer.ts';
 import type { VersionsContext } from './tx/types.ts';
 import type {
-  Change,
-  CheckRefusal,
   TableShape,
   VersionedCore,
   VersionedSpec,
@@ -36,15 +34,15 @@ export type TablesCheck<Tables, Owner extends string, Type extends string> =
 
 export interface VersionedFactory<Tables extends TableShape<Tables>> {
   <const Owner extends string, const Type extends string, Body, const Flag extends string = never>(
-    spec: VersionedSpec<Owner, Type, Tables, Body, Flag, true> & TablesCheck<Tables, Owner, Type>,
+    spec: VersionedSpec<Owner, Type, Body, Flag, true> & TablesCheck<Tables, Owner, Type>,
   ): VersionedCore<Owner, Type, Tables, Body, Flag> & VersionedUndo<Owner, Type, Tables, Body>;
   <const Owner extends string, const Type extends string, Body, const Flag extends string = never>(
-    spec: VersionedSpec<Owner, Type, Tables, Body, Flag, false> & TablesCheck<Tables, Owner, Type>,
+    spec: VersionedSpec<Owner, Type, Body, Flag, false> & TablesCheck<Tables, Owner, Type>,
   ): VersionedCore<Owner, Type, Tables, Body, Flag>;
 }
 
 // A feature declares each versioned item type once, curried on its own tables like defineFeature,
-// so the projection and check are typed over them.
+// so the projection is typed over them.
 export function versioned<Tables extends TableShape<Tables>>(): VersionedFactory<Tables> {
   return buildVersionedType;
 }
@@ -56,7 +54,7 @@ function buildVersionedType<
   Body,
   Flag extends string,
 >(
-  spec: VersionedSpec<Owner, Type, Tables, Body, Flag, true>,
+  spec: VersionedSpec<Owner, Type, Body, Flag, true>,
 ): VersionedCore<Owner, Type, Tables, Body, Flag> & VersionedUndo<Owner, Type, Tables, Body>;
 
 function buildVersionedType<
@@ -66,7 +64,7 @@ function buildVersionedType<
   Body,
   Flag extends string,
 >(
-  spec: VersionedSpec<Owner, Type, Tables, Body, Flag, false>,
+  spec: VersionedSpec<Owner, Type, Body, Flag, false>,
 ): VersionedCore<Owner, Type, Tables, Body, Flag>;
 
 function buildVersionedType<
@@ -76,7 +74,7 @@ function buildVersionedType<
   Body,
   Flag extends string,
 >(
-  spec: VersionedSpec<Owner, Type, Tables, Body, Flag, boolean>,
+  spec: VersionedSpec<Owner, Type, Body, Flag, boolean>,
 ): VersionedCore<Owner, Type, Tables, Body, Flag> &
   Partial<VersionedUndo<Owner, Type, Tables, Body>> {
   const names = buildTableNames(spec.owner, spec.type);
@@ -88,12 +86,7 @@ function buildVersionedType<
   );
 
   const toWriter = (tx: VersionsWriteTx<VersionsScope<Owner, Type, Tables>>) =>
-    toVersionsWriter(tx, {
-      owner: spec.owner,
-      type: spec.type,
-      check: (checkTx, change: Change<Body>): Promise<CheckRefusal | null> =>
-        spec.check === undefined ? Promise.resolve(null) : spec.check(checkTx, change),
-    });
+    toVersionsWriter(tx, { owner: spec.owner, type: spec.type });
 
   const core: VersionedCore<Owner, Type, Tables, Body, Flag> = {
     subjectType,

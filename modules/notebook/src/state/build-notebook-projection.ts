@@ -71,7 +71,7 @@ async function writeVersion(db: Db, event: ProjectedEvent): Promise<void> {
 
   await db
     .insertInto('notebook_notes')
-    .values({ note_id: event.subject.id, ...fields, opened_at_ms: null, read_at_ms: null })
+    .values({ note_id: event.subject.id, ...fields, read_at_ms: null })
     .onConflict((conflict) => conflict.column('note_id').doUpdateSet(fields))
     .execute();
 

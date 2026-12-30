@@ -14,7 +14,7 @@ import { readApplied } from './read-applied.ts';
 import { readVersioned } from './read-versioned.ts';
 
 export async function writeUndo<Body>(
-  writer: VersionsWriter<Body>,
+  writer: VersionsWriter,
   context: VersionsContext<Body>,
   changeID: string,
   options: ChangeOptions,
@@ -87,7 +87,7 @@ type Reversal<Body> =
 type ReversalStep = Exclude<UndoStep, { kind: 'missing' | 'stale' | 'unchanged' }>;
 
 async function readReversal<Body>(
-  writer: VersionsWriter<Body>,
+  writer: VersionsWriter,
   context: VersionsContext<Body>,
   row: ItemRow,
   step: ReversalStep,
@@ -147,7 +147,7 @@ interface ReversalCall<Body> {
 }
 
 async function writeReversal<Body>(
-  writer: VersionsWriter<Body>,
+  writer: VersionsWriter,
   context: VersionsContext<Body>,
   call: ReversalCall<Body>,
 ): Promise<VersionsResult<Body>> {
@@ -155,19 +155,6 @@ async function writeReversal<Body>(
   const changeID = call.changeID;
   const reversal = call.reversal;
   const options = call.options;
-
-  const refusal = await writer.check({
-    kind: reversal.change,
-    item: current.item,
-    before: current,
-    after: reversal.body,
-    flag: reversal.flag,
-    undoes: changeID,
-  });
-
-  if (refusal !== null) {
-    return { kind: 'refused', ...refusal };
-  }
 
   const envelope = await writer.appendChange({
     change: reversal.change,

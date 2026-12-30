@@ -1,6 +1,5 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { z } from 'zod';
-import { buildClosedUndoBeds } from './test-utils/build-garden.ts';
 import { getApplied } from './test-utils/get-applied.ts';
 import { startGarden } from './test-utils/start-garden.ts';
 import type { VersionsTables } from './types.ts';
@@ -206,57 +205,6 @@ test('it answers missing for a change to an item that does not exist', async () 
   );
 
   expect(missing).toStrictEqual({ kind: 'missing' });
-});
-
-test('it refuses a write that the feature check refuses, and appends nothing', async () => {
-  const ctx = await setupTest();
-
-  const refused = await ctx.write((tx) =>
-    ctx.beds.write(tx, { name: 'crowded', plants: ['bean', 'pea', 'leek', 'kale'] }),
-  );
-
-  const listed = await ctx.read((tx) => ctx.beds.list(tx, { state: 'any' }));
-
-  expect({ refused, listed }).toStrictEqual({
-    refused: { kind: 'refused', code: 'too-many-plants', message: 'a bed holds at most 3 plants' },
-    listed: [],
-  });
-});
-
-test('it refuses an edit that the feature check refuses, and keeps the version', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.seed.bed({ name: 'herbs', plants: ['basil'] });
-
-  const refused = await ctx.write((tx) =>
-    ctx.beds.edit(tx, first.item.item, {
-      base: 1,
-      body: { name: 'herbs', plants: ['bean', 'pea', 'leek', 'kale'] },
-    }),
-  );
-
-  const current = await ctx.read((tx) => ctx.beds.read(tx, first.item.item));
-
-  expect({ refused, current }).toStrictEqual({
-    refused: { kind: 'refused', code: 'too-many-plants', message: 'a bed holds at most 3 plants' },
-    current: { kind: 'found', item: first.item },
-  });
-});
-
-test('it shows the feature check a retired item as retired, so the check can refuse a flag on it', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.seed.bed({ name: 'herbs', plants: ['basil'] });
-
-  await ctx.write((tx) => ctx.beds.retire(tx, first.item.item, 1));
-
-  const refused = await ctx.write((tx) =>
-    ctx.beds.flag(tx, first.item.item, { base: 1, name: 'watered', on: true }),
-  );
-
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    code: 'retired-bed',
-    message: 'a retired bed takes no flags',
-  });
 });
 
 test('it leaves a retired item out of the default list and lists it when asked for retired items', async () => {
@@ -517,26 +465,6 @@ test('it answers stale for an undo of a change that a later change followed', as
   const stale = await ctx.write((tx) => ctx.beds.undo(tx, first.changeID));
 
   expect(stale).toStrictEqual({ kind: 'stale', current: 2 });
-});
-
-test('it refuses an undo whose reversal the feature check refuses', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.seed.bed({ name: 'herbs', plants: ['basil'] });
-
-  const editResult = await ctx.write((tx) =>
-    ctx.beds.edit(tx, first.item.item, { base: 1, body: { name: 'herbs', plants: ['mint'] } }),
-  );
-
-  const edited = getApplied(editResult);
-  const closed = buildClosedUndoBeds();
-
-  const refused = await ctx.write((tx) => closed.undo(tx, edited.changeID));
-
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    code: 'no-undo-today',
-    message: 'undo is closed today',
-  });
 });
 
 test('it answers missing for an undo of a change it never made', async () => {

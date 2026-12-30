@@ -10,7 +10,7 @@ export interface ItemCall<Body> {
 }
 
 export async function writeItem<Body>(
-  writer: VersionsWriter<Body>,
+  writer: VersionsWriter,
   context: VersionsContext<Body>,
   call: ItemCall<Body>,
 ): Promise<VersionsResult<Body>> {
@@ -19,21 +19,6 @@ export async function writeItem<Body>(
 
   if (parsed.kind === 'refused') {
     return { kind: 'refused', code: parsed.code, message: parsed.message };
-  }
-
-  const body = parsed.body;
-
-  const refusal = await writer.check({
-    kind: 'write',
-    item: null,
-    before: null,
-    after: body,
-    flag: null,
-    undoes: null,
-  });
-
-  if (refusal !== null) {
-    return { kind: 'refused', ...refusal };
   }
 
   const envelope = await writer.appendChange({

@@ -17,7 +17,7 @@ export interface EditCall<Body> {
 }
 
 export async function writeEdit<Body>(
-  writer: VersionsWriter<Body>,
+  writer: VersionsWriter,
   context: VersionsContext<Body>,
   call: EditCall<Body>,
 ): Promise<VersionsResult<Body>> {
@@ -62,19 +62,6 @@ export async function writeEdit<Body>(
 
   if (settled !== null) {
     return settled;
-  }
-
-  const refusal = await writer.check({
-    kind: 'edit',
-    item,
-    before: current.item,
-    after: parsed.body,
-    flag: null,
-    undoes: null,
-  });
-
-  if (refusal !== null) {
-    return { kind: 'refused', ...refusal };
   }
 
   const envelope = await writer.appendChange({
