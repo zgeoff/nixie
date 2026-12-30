@@ -1130,6 +1130,7 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
   const all: unknown = JSON.parse(peerSession.results[5] ?? '');
 
   expect({
+    count: peerSession.results.length,
     search: peerSession.results[1],
     ownList,
     otherList,
@@ -1139,6 +1140,7 @@ test('it filters proposals by actor and tool on a call and withdraws only its ow
     own: ctx.readSession(1).results[0],
     waiting: remaining.value.map((card) => card.shortID),
   }).toStrictEqual({
+    count: 7,
     search: expect.stringContaining('proposals_list:'),
     ownList: [
       expect.objectContaining({

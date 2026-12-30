@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { ModelProvider } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature, done } from '@heynixie/kernel';
@@ -13,7 +13,8 @@ import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 export interface CallHostPlan {
-  readonly dataPath: string;
+  // Holds the store and its root key. The first start puts an installed store there.
+  readonly folder: string;
 
   // Where the probe tool asks; a service that never answers holds the tool use open.
   readonly serviceURL: string;
@@ -37,17 +38,15 @@ const DEPS = { clock: systemClock, ids: systemIDs, log: throwHookFailure };
 // that waits on a service, started on a SQLite file as the distribution starts it. A test stops the
 // host while the tool waits, and starts it again on the same file.
 export async function startCallHost(plan: CallHostPlan) {
-  const folder = dirname(plan.dataPath);
-
   const config = {
-    dataPath: plan.dataPath,
-    rootKeyPath: join(folder, 'root.key'),
+    dataPath: join(plan.folder, 'nixie.db'),
+    rootKeyPath: join(plan.folder, 'root.key'),
     homeZone: 'UTC',
     ownerName: 'Robin',
   };
 
-  if (!existsSync(plan.dataPath)) {
-    await writeInstalledStore(folder);
+  if (!existsSync(config.dataPath)) {
+    await writeInstalledStore(plan.folder);
   }
 
   const started = await startTestNixie({

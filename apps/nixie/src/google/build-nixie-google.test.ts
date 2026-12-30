@@ -577,7 +577,10 @@ test('it keeps the approval card of a calendar read through a later turn and a r
 
   const afterApproval = await readCards();
 
-  expect(afterApproval).toBeEmpty();
+  expect({
+    cards: afterApproval,
+    result: JSON.stringify(ctx.requests.at(-1)?.messages.at(-1)),
+  }).toStrictEqual({ cards: [], result: expect.stringContaining('Museum roof inspection') });
 });
 
 test('it delivers one ordinary cross-thread message to both inboxes and keeps both silent turns out of history', async () => {
