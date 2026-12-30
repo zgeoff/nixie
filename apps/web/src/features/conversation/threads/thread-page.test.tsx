@@ -1,5 +1,5 @@
-import { expect, mock, spyOn, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useEffect } from 'react';
 import invariant from 'tiny-invariant';
@@ -470,6 +470,107 @@ test('it reads the thread again for a reply of its own agent and never for one i
   });
 
   expect(countReads()).toBe(3);
+});
+
+test('it still loads the older messages you scrolled up for when the thread changes meanwhile', async () => {
+  const ctx = setupTest();
+
+  const thread = {
+    threadID: 'orchard',
+    subject: 'Orchard layout',
+    membershipVersion: 3,
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        membershipID: 'orchard-member',
+        agentID: 'agent-larch',
+        model: 'clear',
+      },
+    ],
+  };
+
+  const message = {
+    author: { kind: 'user' as const },
+    atMs: 2,
+    originThreadID: null,
+    scheduleID: null,
+    replyTo: null,
+    recipientMembershipIDs: [],
+    turnID: null,
+    sourceMessageID: null,
+  };
+
+  ctx.stub.updateValueByInput('conversation.read-thread', (input) =>
+    pickField(input, 'beforeMessageID') === undefined
+      ? {
+          thread,
+          messages: [{ ...message, messageID: 'path-note', text: 'Keep the path clear.' }],
+          next: 'path-note',
+        }
+      : {
+          thread,
+          messages: [{ ...message, atMs: 1, messageID: 'gate-note', text: 'Oil the gate.' }],
+          next: null,
+        },
+  );
+
+  // A view that shows part of a longer list, so the page opens at its end.
+  const height = spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
+  const view = spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+
+  onTestFinished(() => {
+    height.mockRestore();
+    view.mockRestore();
+  });
+
+  const list = await ctx.rendered.findByRole('list', { name: 'Conversation' });
+
+  await ctx.rendered.findByText('Keep the path clear.');
+
+  const scroller = list.parentElement;
+
+  invariant(scroller !== null, 'the list stands in the view that scrolls');
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  const countReads = () =>
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.read-thread').length;
+
+  await waitFor(() => {
+    expect(countReads()).toBe(2);
+  });
+
+  const gate = ctx.stub.hold('conversation.read-thread');
+
+  scroller.scrollTop = 100;
+
+  fireEvent.scroll(scroller);
+
+  await ctx.rendered.findByText('Loading earlier messages…');
+
+  // What loads above the message you read moves the view away from the start.
+  scroller.scrollTop = 300;
+
+  fireEvent.scroll(scroller);
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.message-posted',
+      subject: { type: 'conversation.message', id: 'path-note' },
+      clear: { threadID: 'orchard' },
+    }),
+  });
+
+  await waitFor(() => {
+    expect(countReads()).toBe(4);
+  });
+
+  gate.resolve();
+
+  const older = await ctx.rendered.findByText('Oil the gate.');
+
+  expect(older).toBeInTheDocument();
 });
 
 test('it gives up a read of the thread that is still going when you leave the page', async () => {
