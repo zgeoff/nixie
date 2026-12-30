@@ -9,7 +9,7 @@ import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { pickSendOutcome } from '../../system/unsent/pick-send-outcome.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { buildPostInput } from './build-post-input.ts';
-import { PUBLISHED_MESSAGE_TYPE } from './constants.ts';
+import { PUBLIC_THREAD_TYPE, PUBLISHED_MESSAGE_TYPE } from './constants.ts';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { describeConversationFile } from './describe-conversation-file.ts';
 import { nameConversationSubject } from './name-conversation-subject.ts';
@@ -32,7 +32,7 @@ export const conversationModule: WebModule<'conversation'> = {
     }),
   ],
   subjects: {
-    types: ['threads.thread', MESSAGE_SUBJECT_TYPE, PUBLISHED_MESSAGE_TYPE],
+    types: ['threads.thread', PUBLIC_THREAD_TYPE, MESSAGE_SUBJECT_TYPE, PUBLISHED_MESSAGE_TYPE],
     name: nameConversationSubject,
   },
   forgets: (subject) => ({ operation: 'conversation.forget', input: { messageID: subject.id } }),
