@@ -19,6 +19,8 @@ import type { ReadInspectedInput } from '../../../system/timeline/inspection/typ
 import type { LiveEvent } from '../../../system/types.ts';
 import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
 import { pickField } from '../../../system/utils/pick-field.ts';
+import { buildMockThreadMessage } from '../test-utils/build-mock-thread-message.ts';
+import { buildMockThreadRead } from '../test-utils/build-mock-thread-read.ts';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
 import { ThreadDraftsProvider } from './thread-drafts-provider.tsx';
 import { ThreadPage } from './thread-page.tsx';
@@ -710,6 +712,55 @@ test('it still loads the older messages you scrolled up for when the thread chan
   const older = await ctx.rendered.findByText('Oil the gate.');
 
   expect(older).toBeInTheDocument();
+});
+
+test('it keeps the line of a tool on the page when a message moves a full page on', async () => {
+  const ctx = setupTest();
+
+  const page = Array.from({ length: 50 }, (_, index) =>
+    buildMockThreadMessage({
+      messageID: `note-${index}`,
+      atMs: 1000 * (index + 1),
+      text: `Note ${index}`,
+    }),
+  );
+
+  const read = buildMockThreadRead({ messages: page, next: 'note-0' });
+
+  ctx.stub.updateValue('conversation.read-thread', read);
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      turnID: 'soil-turn',
+      startedAtMs: 45_500,
+      endedAtMs: 45_600,
+      replyID: null,
+      tools: [{ name: 'garden_soil', outcome: 'invalid', actionID: null }],
+    }),
+  ]);
+
+  await ctx.rendered.findByText(/garden soil/u);
+
+  const gate = ctx.stub.hold('agent.turns');
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    ...read,
+    messages: [
+      ...page.slice(1),
+      buildMockThreadMessage({ messageID: 'note-50', atMs: 51_000, text: 'Note 50' }),
+    ],
+    next: 'note-1',
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await ctx.rendered.findByText('Note 50');
+
+  const line = ctx.rendered.queryByText(/garden soil/u);
+
+  gate.resolve();
+
+  expect(line).toBeInTheDocument();
 });
 
 test('it says that a thread already on the page did not load again, and loads it on a press', async () => {
