@@ -2607,9 +2607,30 @@ test('it reads the ledger once for two owners with the same projection name', as
 
   await ctx.write((tx) => ctx.log.syncProjections(tx));
 
+  const keyed = buildKeyedProjection(1);
+  const resets: string[] = [];
+
   const log = ctx.openLog([
-    buildOwnedProjections(NOTES_OWNER, [ctx.notes]),
-    buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection(1)]),
+    buildOwnedProjections(NOTES_OWNER, [
+      {
+        ...ctx.notes,
+        reset: async (db) => {
+          resets.push('notes');
+
+          await ctx.notes.reset(db);
+        },
+      },
+    ]),
+    buildOwnedProjections(KEYED_OWNER, [
+      {
+        ...keyed,
+        reset: async (db) => {
+          resets.push('keyed');
+
+          await keyed.reset(db);
+        },
+      },
+    ]),
   ]);
 
   const statements = ctx.store.recordStatements();
@@ -2618,9 +2639,10 @@ test('it reads the ledger once for two owners with the same projection name', as
 
   const ledger = statements.filter((query) => query.sql.includes('from "events_projections"'));
 
-  expect({ reads: ledger.length, sync }).toStrictEqual({
+  expect({ reads: ledger.length, sync, resets }).toStrictEqual({
     reads: 1,
     sync: { kind: 'synced' },
+    resets: ['keyed'],
   });
 });
 
@@ -2733,11 +2755,24 @@ test('it recognizes the name SQLite stored for an unpaired surrogate on the next
 test('it skips the empty log probe for two names that bind to the same SQLite text', async () => {
   const ctx = await setupTest();
 
+  const resets: string[] = [];
+
   const log = ctx.openLog([
-    buildOwnedProjections(NOTES_OWNER, [
-      { ...ctx.notes, name: 'labels\uD800' },
-      { ...ctx.notes, name: 'labels\uFFFD' },
-    ]),
+    buildOwnedProjections(
+      NOTES_OWNER,
+      ['labels\uD800', 'labels\uFFFD'].map((name) => ({
+        version: 1,
+        kinds: ctx.notes.kinds,
+        apply: ctx.notes.apply,
+        forget: ctx.notes.forget,
+        name,
+        reset: async (db) => {
+          resets.push(name);
+
+          await ctx.notes.reset(db);
+        },
+      })),
+    ),
   ]);
 
   await ctx.write((tx) =>
@@ -2758,8 +2793,9 @@ test('it skips the empty log probe for two names that bind to the same SQLite te
 
   const reads = statements.filter((query) => query.sql.includes('select "seq" from "events_log"'));
 
-  expect({ reads: reads.length, sync }).toStrictEqual({
+  expect({ reads: reads.length, sync, resets }).toStrictEqual({
     reads: 0,
     sync: { kind: 'synced' },
+    resets: ['labels\uD800'],
   });
 });
