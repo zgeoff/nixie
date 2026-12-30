@@ -54,7 +54,7 @@ export function buildAsk(
 
   return {
     description:
-      'Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes.',
+      'Listens to a recording, such as a song or a voice memo, and answers your question about what it says or how it sounds. Use it when {{ owner.name }} asks about a recording, or when one holds what you need. Another model does the listening. It has no memory of your earlier questions, it can miss details, and the times it gives are worth checking. It takes a recording of up to 50 MiB and 20 minutes. An answer holds a few hundred words at most, so ask for the words of a longer recording one part at a time, with from and to.',
     input: ASK_INPUT,
     output: askOutput,
     refusal: ASK_REFUSAL,
