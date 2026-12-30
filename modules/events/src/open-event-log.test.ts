@@ -2673,3 +2673,24 @@ test('it forgets a projection that its owner no longer has, so an erasure report
 
   expect(marked).toStrictEqual([]);
 });
+
+test('it names the projection that cannot read the log on a first sync', async () => {
+  const ctx = await setupTest();
+
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [ctx.notes]),
+    buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection(1)]),
+  ]);
+
+  await ctx.write((tx) => EVENTS_OWNER.toTables(tx).schema.dropTable('events_log').execute());
+
+  const sync = await ctx.write((tx) => log.syncProjections(tx));
+
+  expect(sync).toStrictEqual({
+    kind: 'failed',
+    owner: 'notes',
+    name: 'items',
+    eventID: null,
+    detail: expect.stringContaining('events_log'),
+  });
+});
