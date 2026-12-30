@@ -212,40 +212,50 @@ async function readBackupKeyIssue(
   storePath: string,
   request: BackupRestoreRequest,
 ): Promise<RefusedRestore | null> {
-  if (request.rootKeyPath === null) {
-    return null;
-  }
+  const root = request.rootKeyPath === null ? null : openRootKeyRing(request.rootKeyPath);
 
-  const root = openRootKeyRing(request.rootKeyPath);
-
-  if (root.kind === 'refused') {
+  if (root?.kind === 'refused') {
     return { kind: 'refused', reason: 'key', detail: root.detail };
   }
 
-  const log = openEventLog({
-    keyRing: root.keyRing,
-    ids: request.ids,
-    projections: [],
-    inMemory: [],
-  });
-
   const check = await readCopiedStore(storePath, (store) =>
     store.withReadTransaction(async (tx) => {
+      const db = EVENTS_OWNER.toTables(tx);
+
       const found = await sql`SELECT 1 FROM sqlite_schema WHERE name = 'events_key_check'`.execute(
-        EVENTS_OWNER.toTables(tx),
+        db,
       );
 
       if (found.rows.length === 0) {
-        return { kind: 'unbound' } as const;
+        return 'unbound';
       }
 
-      return log.checkKeyRing(tx);
+      if (root === null) {
+        const row = await db
+          .selectFrom('events_key_check')
+          .select('id')
+          .where('id', '=', 1)
+          .executeTakeFirst();
+
+        return row === undefined ? 'unbound' : 'present';
+      }
+
+      const log = openEventLog({
+        keyRing: root.keyRing,
+        ids: request.ids,
+        projections: [],
+        inMemory: [],
+      });
+
+      const checked = await log.checkKeyRing(tx);
+
+      return checked.kind;
     }),
   );
 
-  return match(check.kind)
+  return match(check)
     .returnType<RefusedRestore | null>()
-    .with('matched', () => null)
+    .with('matched', 'present', () => null)
     .with('unbound', () => ({
       kind: 'refused',
       reason: 'key',

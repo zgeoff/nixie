@@ -1542,11 +1542,14 @@ test('it restores only the files kept by the snapshot and preserves other files 
 test('it restores an inline backup with no configured root key', async () => {
   const ctx = setupTest();
 
-  await ctx.writeBackupThenForget();
-
+  const notes = await ctx.writeBackupThenForget();
   const ended = await restoreBackup({ ...ctx.buildRequest('saved', null), rootKeyPath: null });
+  const restored = await ctx.start(3000);
 
-  expect(ended).toStrictEqual({ kind: 'restored' });
+  expect({ ended, isForgotten: await ctx.readIsErased(restored, notes.gone) }).toStrictEqual({
+    ended: { kind: 'restored' },
+    isForgotten: false,
+  });
 });
 
 test('it restores with a root key reached through a mounted symlink', async () => {
@@ -1564,35 +1567,42 @@ test('it restores with a root key reached through a mounted symlink', async () =
   expect(ended).toStrictEqual({ kind: 'restored' });
 });
 
-test('it keeps the store when the backup lacks a key check', async () => {
-  const ctx = setupTest();
-  const source = join(dirname(ctx.dataPath), 'before.db');
+test.each([true, false])(
+  'it keeps the store when the backup lacks a key check, configured key: %s',
+  async (hasKey) => {
+    const ctx = setupTest();
+    const source = join(dirname(ctx.dataPath), 'before.db');
 
-  const original = await ctx.start(1000, { path: source });
+    const original = await ctx.start(1000, { path: source });
 
-  await seedLostKeyCheck(original.store);
+    await seedLostKeyCheck(original.store);
 
-  await original.stop();
-  await ctx.backup('saved', source);
+    await original.stop();
+    await ctx.backup('saved', source);
 
-  const live = await ctx.start(2000);
+    const live = await ctx.start(2000);
 
-  await ctx.writeNote(live, 'buy seed');
-  await live.stop();
+    await ctx.writeNote(live, 'buy seed');
+    await live.stop();
 
-  const before = ctx.readDataFile();
+    const before = ctx.readDataFile();
+    const request = ctx.buildRequest('saved', null);
 
-  const ended = await restoreBackup(ctx.buildRequest('saved', null));
+    const ended = await restoreBackup({
+      ...request,
+      rootKeyPath: hasKey ? request.rootKeyPath : null,
+    });
 
-  expect({ ended, databaseKept: ctx.readDataFile().equals(before) }).toStrictEqual({
-    ended: {
-      kind: 'refused',
-      reason: 'key',
-      detail: expect.stringContaining('root key check'),
-    },
-    databaseKept: true,
-  });
-});
+    expect({ ended, databaseKept: ctx.readDataFile().equals(before) }).toStrictEqual({
+      ended: {
+        kind: 'refused',
+        reason: 'key',
+        detail: expect.stringContaining('root key check'),
+      },
+      databaseKept: true,
+    });
+  },
+);
 
 test('it refuses a different attachment of the right size while file health reports it present', async () => {
   const ctx = setupTest();
