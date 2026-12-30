@@ -1,6 +1,6 @@
-import { existsSync, mkdtempSync, renameSync, rmdirSync, writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { ignoreRejection, readOptionalText, toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -38,8 +38,7 @@ export interface NixieRunnerOptions {
 }
 
 interface RestoreOptions {
-  // moves the store and its files out of the way first, to simulate a restore onto a fresh
-  // installation
+  // removes the store and its files first, to simulate a restore onto a fresh installation
   readonly setsStoreAside: boolean;
 }
 
@@ -50,8 +49,8 @@ export interface NixieRunner {
   // Empties the store's folder and installs a new store, on the real time again. nixie must be down.
   readonly reset: (model: ModelKind) => Promise<void>;
 
-  // Puts the backup in the folder in place of the store. nixie must be down. A refused restore throws,
-  // and leaves the store as it was.
+  // Puts the backup in the folder in place of the store. nixie must be down. A refused restore throws.
+  // It leaves the store as it was, or a new, empty one when the store went first.
   readonly restore: (folder: string, options: RestoreOptions) => Promise<void>;
 
   // Starts nixie on its store and returns the address it names once it serves.
@@ -87,13 +86,6 @@ const keptSchema = z.object({
 interface RunningNixie extends z.infer<typeof keptSchema> {
   child: Bun.Subprocess | null;
   port: number;
-}
-
-interface SetAside {
-  readonly path: string;
-
-  // the new folder that holds what stood at the path, or null when nothing did
-  readonly asideFolder: string | null;
 }
 
 // Runs the test build of nixie as a child process on the store in its folder, and installs one when
@@ -180,6 +172,15 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     writeKept(0);
   };
 
+  // A restore keeps each file that is already there, so an old file would hide that the backup lacks it.
+  const removeStore = async () => {
+    await rm(env.NIXIE_DATA_PATH, { force: true });
+
+    if (env.NIXIE_FILES_DIR !== undefined) {
+      await rm(env.NIXIE_FILES_DIR, { recursive: true, force: true });
+    }
+  };
+
   const kept = await readOptionalText(keptPath);
 
   if (kept === undefined) {
@@ -193,59 +194,29 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
     readModel: () => running.model,
     reset,
     restore: async (from, restoring) => {
-      const moves: SetAside[] = [];
+      const runRestore = () => runCommand('restore', '--from', from, '--yes');
 
-      const runRestore = async () => {
-        if (restoring.setsStoreAside) {
-          moves.push(moveAside(env.NIXIE_DATA_PATH));
-
-          const filesDir = env.NIXIE_FILES_DIR;
-
-          // A restore keeps each file that is already there, so the old files would hide one that the
-          // backup lacks.
-          if (filesDir !== undefined) {
-            const move = existsSync(filesDir)
-              ? moveAside(filesDir)
-              : { path: filesDir, asideFolder: null };
-
-            moves.push(move);
-          }
-        }
-
-        await runCommand('restore', '--from', from, '--yes');
-      };
-
-      const restored = await toSettledResult(runRestore());
-
-      if (restored.status === 'fulfilled') {
-        for (const move of moves) {
-          if (move.asideFolder !== null) {
-            await rm(move.asideFolder, { recursive: true, force: true });
-          }
-        }
+      if (!restoring.setsStoreAside) {
+        await runRestore();
 
         return;
       }
 
-      const undone = await Promise.allSettled(moves.map((move) => writeBack(move)));
+      await removeStore();
 
-      const failures: unknown[] = [];
+      const restored = await toSettledResult(runRestore());
 
-      for (const result of undone) {
-        if (result.status === 'rejected') {
-          failures.push(result.reason);
-        }
+      if (restored.status === 'rejected') {
+        await removeStore();
+
+        // The harness ends when nixie can't start, and nixie can't start with no store.
+        await runCommand('install');
+
+        throw new Error(
+          `the restore failed, so nixie has a new, empty store: ${String(restored.reason)}`,
+          { cause: restored.reason },
+        );
       }
-
-      if (failures.length > 0) {
-        const errors = [restored.reason, ...failures];
-
-        throw new AggregateError(errors, errors.map(String).join('; '), {
-          cause: restored.reason,
-        });
-      }
-
-      throw restored.reason;
     },
     start: async () => {
       const child = spawn('start');
@@ -314,28 +285,5 @@ async function writeErrorLines(
 ): Promise<void> {
   for await (const line of readLines(stderr)) {
     onLine(line);
-  }
-}
-
-function moveAside(path: string): SetAside {
-  const asideFolder = mkdtempSync(`${path}.aside-`);
-
-  try {
-    renameSync(path, join(asideFolder, basename(path)));
-  } catch (error) {
-    rmdirSync(asideFolder);
-    throw error;
-  }
-
-  return { path, asideFolder };
-}
-
-async function writeBack(move: SetAside): Promise<void> {
-  // what the failed restore wrote there
-  await rm(move.path, { recursive: true, force: true });
-
-  if (move.asideFolder !== null) {
-    renameSync(join(move.asideFolder, basename(move.path)), move.path);
-    rmdirSync(move.asideFolder);
   }
 }

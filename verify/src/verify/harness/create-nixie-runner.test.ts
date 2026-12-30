@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { readOptionalText, toSettledResult } from '@zgeoff/std';
 import { createTestProgram } from './test-utils/create-test-program.ts';
 
 function setupTest() {
@@ -127,19 +126,15 @@ test('it keeps the store when nixie refuses the backup, and says why', async () 
   expect(store).toBe('empty');
 });
 
-test('it puts a backup in place of a store that it set aside', async () => {
+test('it puts a backup in place of the store', async () => {
   const ctx = await setupTest();
   const runner = await ctx.createRunner();
 
   await runner.restore('/fetched', { setsStoreAside: true });
 
-  const names = await readdir(join(ctx.dataPath, '..'));
   const store = await Bun.file(ctx.dataPath).text();
 
-  expect({ store, aside: names.filter((name) => name.includes('.aside')) }).toStrictEqual({
-    store: 'a backup',
-    aside: [],
-  });
+  expect(store).toBe('a backup');
 });
 
 test('it restores only the files of the backup when it sets the store aside', async () => {
@@ -160,37 +155,6 @@ test('it restores only the files of the backup when it sets the store aside', as
   });
 });
 
-test('it removes the store and the files that it set aside once the backup is in', async () => {
-  const ctx = await setupTest();
-  const runner = await ctx.createRunner();
-
-  await Bun.write(join(ctx.filesPath, 'pears.txt'), 'pears');
-  await Bun.write(join(ctx.backupPath, 'files', 'plums.txt'), 'plums');
-  await runner.restore(ctx.backupPath, { setsStoreAside: true });
-
-  const names = await readdir(join(ctx.dataPath, '..'));
-
-  expect(names.toSorted()).toStrictEqual(['files', 'kept.json', 'nixie.db', 'root.key']);
-});
-
-test('it leaves what it did not set aside itself, whatever its name', async () => {
-  const ctx = await setupTest();
-  const runner = await ctx.createRunner();
-
-  const earlierStorePath = `${ctx.dataPath}.aside`;
-  const earlierFilePath = join(`${ctx.filesPath}.aside-earlier`, 'figs.txt');
-
-  await Bun.write(earlierStorePath, 'an earlier store');
-  await Bun.write(earlierFilePath, 'figs');
-  await Bun.write(join(ctx.filesPath, 'pears.txt'), 'pears');
-  await runner.restore('/fetched', { setsStoreAside: true });
-
-  expect({
-    store: await readOptionalText(earlierStorePath),
-    file: await readOptionalText(earlierFilePath),
-  }).toStrictEqual({ store: 'an earlier store', file: 'figs' });
-});
-
 test('it leaves the files in place when it restores over the store', async () => {
   const ctx = await setupTest();
   const runner = await ctx.createRunner();
@@ -206,7 +170,7 @@ test('it leaves the files in place when it restores over the store', async () =>
   expect(names.toSorted()).toStrictEqual(['pears.txt', 'plums.txt']);
 });
 
-test('it puts the store and its files back when a restore fails part way', async () => {
+test('it installs an empty store and says so when a restore onto a fresh installation fails', async () => {
   const ctx = await setupTest();
   const runner = await ctx.createRunner();
 
@@ -216,29 +180,9 @@ test('it puts the store and its files back when a restore fails part way', async
 
   const restoring = runner.restore(ctx.backupPath, { setsStoreAside: true });
 
-  await expect(restoring).rejects.toThrow('refused restore-failed: the disk is full');
-
-  const names = await readdir(join(ctx.dataPath, '..'));
-  const files = await readdir(ctx.filesPath);
-  const store = await Bun.file(ctx.dataPath).text();
-
-  expect({ store, files, aside: names.filter((name) => name.includes('.aside')) }).toStrictEqual({
-    store: 'empty',
-    files: ['pears.txt'],
-    aside: [],
-  });
-});
-
-test('it removes the files that a failed restore wrote where no files folder was', async () => {
-  const ctx = await setupTest();
-  const runner = await ctx.createRunner();
-
-  await Bun.write(join(ctx.backupPath, 'files', 'plums.txt'), 'plums');
-  await Bun.write(join(ctx.backupPath, 'full-disk'), '');
-
-  const restoring = runner.restore(ctx.backupPath, { setsStoreAside: true });
-
-  await expect(restoring).rejects.toThrow('refused restore-failed: the disk is full');
+  await expect(restoring).rejects.toThrow(
+    /nixie has a new, empty store: .*refused restore-failed: the disk is full/u,
+  );
 
   const names = await readdir(join(ctx.dataPath, '..'));
   const store = await Bun.file(ctx.dataPath).text();
@@ -247,65 +191,6 @@ test('it removes the files that a failed restore wrote where no files folder was
     store: 'empty',
     names: ['kept.json', 'nixie.db', 'root.key'],
   });
-});
-
-test('it puts the files back when it cannot put the store back, and reports both failures', async () => {
-  const ctx = await setupTest();
-  const runner = await ctx.createRunner();
-
-  await Bun.write(join(ctx.filesPath, 'pears.txt'), 'pears');
-  await Bun.write(join(ctx.backupPath, 'files', 'plums.txt'), 'plums');
-  await Bun.write(join(ctx.backupPath, 'lost-store'), '');
-  await Bun.write(join(ctx.backupPath, 'full-disk'), '');
-
-  const restored = await toSettledResult(runner.restore(ctx.backupPath, { setsStoreAside: true }));
-  const files = await readdir(ctx.filesPath);
-
-  expect({ restored, files }).toMatchObject({
-    restored: {
-      status: 'rejected',
-      reason: {
-        message: expect.stringMatching(/the disk is full[^]*ENOENT/u),
-        errors: [{ message: expect.stringContaining('the disk is full') }, { code: 'ENOENT' }],
-      },
-    },
-    files: ['pears.txt'],
-  });
-});
-
-test('it leaves no folder behind when there is no store to set aside', async () => {
-  const ctx = await setupTest();
-  const runner = await ctx.createRunner();
-
-  await Bun.file(ctx.dataPath).delete();
-
-  const restoring = runner.restore('/fetched', { setsStoreAside: true });
-
-  await expect(restoring).rejects.toThrow('ENOENT');
-
-  const names = await readdir(join(ctx.dataPath, '..'));
-
-  expect(names.toSorted()).toStrictEqual(['kept.json', 'root.key']);
-});
-
-test('it puts the store back when it cannot set the files aside', async () => {
-  const ctx = await setupTest();
-
-  // the name of the folder leaves no room for a longer one beside it
-  const filesPath = join(ctx.dataPath, '..', 'f'.repeat(255));
-
-  const runner = await ctx.createRunner(filesPath);
-
-  await Bun.write(join(filesPath, 'pears.txt'), 'pears');
-
-  const restoring = runner.restore('/fetched', { setsStoreAside: true });
-
-  await expect(restoring).rejects.toThrow('ENAMETOOLONG');
-
-  const store = await Bun.file(ctx.dataPath).text();
-  const files = await readdir(filesPath);
-
-  expect({ store, files }).toStrictEqual({ store: 'empty', files: ['pears.txt'] });
 });
 
 test('it moves no clock, and keeps no move, after a signal ended nixie', async () => {

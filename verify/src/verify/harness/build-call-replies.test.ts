@@ -3,150 +3,46 @@ import { buildCallReplies } from './build-call-replies.ts';
 import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
-test('it takes the newest widget from a bare list', () => {
+test('it rejects two different matches, and says to match one item with where', () => {
   const body = buildScriptedBody([
     {
-      name: 'screens_list_widgets',
+      name: 'reminders_list',
       input: {},
-      result: '[{"name":"Tea","widgetID":"new"},{"name":"Tea","widgetID":"old"}]',
+      result: '{"reminders":[{"name":"Tea","reminderID":"1"},{"name":"Tea","reminderID":"2"}]}',
     },
   ]);
 
   const [reply] = buildCallReplies({
     calls: [
       {
-        name: 'open',
+        name: 'reminders_cancel',
         input: {
-          widgetID: { from: 'screens_list_widgets', where: { name: 'Tea' }, field: 'widgetID' },
+          reminderID: { from: 'reminders_list', where: { name: 'Tea' }, field: 'reminderID' },
         },
       },
     ],
   });
 
-  expect(getReplyContent(reply, body)).toStrictEqual({ name: 'open', input: { widgetID: 'new' } });
+  expect(() => getReplyContent(reply, body)).toThrow('so match one item with where');
 });
 
-test.each([
-  ['images_list', {}, 'images', [{ name: 'Tea' }, 'imageID', 'new', 'old', 'new']],
-  ['moments_find', {}, 'moments', [{ title: 'Tea' }, 'momentID', 'new', 'old', 'new']],
-  [
-    'moments_find',
-    { query: 'Tea' },
-    'moments',
-    [{ title: 'Tea' }, 'momentID', 'best', 'next', 'best'],
-  ],
-  ['calls_list', {}, 'calls', [{ startedBy: 'user' }, 'callID', 'new', 'old', 'new']],
-  ['notebook_versions', { noteID: 'note' }, 'versions', [{ actorID: 'you' }, 'version', 3, 2, 3]],
-  ['notebook_list', {}, 'notes', [{ title: 'Tea' }, 'noteID', 'new', 'old', 'new']],
-  [
-    'notebook_list',
-    { order: 'oldest' },
-    'notes',
-    [{ title: 'Tea' }, 'noteID', 'old', 'new', 'new'],
-  ],
-  [
-    'log_read',
-    { newestFirst: true },
-    'entries',
-    [{ who: 'user' }, 'messageID', 'new', 'old', 'new'],
-  ],
-  ['log_read', {}, 'entries', [{ who: 'user' }, 'messageID', 'old', 'new', 'new']],
-  ['log_read', { query: 'Tea' }, 'entries', [{ who: 'user' }, 'messageID', 'new', 'old', 'new']],
-  ['threads_list', {}, 'threads', [{ subject: 'Stone steps' }, 'threadID', 'new', 'old', 'new']],
-  ['coding_list', {}, 'sessions', [{ name: 'Tea' }, 'codingID', 'new', 'old', 'new']],
-  ['gmail_search', {}, 'messages', [{ subject: 'Tea' }, 'messageID', 'new', 'old', 'new']],
-  ['mail_list', {}, 'mails', [{ subject: 'Tea' }, 'mailID', 'new', 'old', 'new']],
-  ['results_read', {}, 'results', [{ name: 'Tea' }, 'actionID', 'new', 'old', 'new']],
-  [
-    'threads_read',
-    { threadID: 'th_steps' },
-    'messages',
-    [{ text: 'Wet' }, 'messageID', 'old', 'new', 'new'],
-  ],
-  ['texts_list', {}, 'texts', [{ from: 'Tea' }, 'textID', 'new', 'old', 'new']],
-  ['actions_list', {}, 'records', [{ tool: 'tea' }, 'actionID', 'old', 'new', 'new']],
-  [
-    'actions_list',
-    { newestFirst: true },
-    'records',
-    [{ tool: 'tea' }, 'actionID', 'new', 'old', 'new'],
-  ],
-  [
-    'drive_search',
-    { folderID: 'folder' },
-    'files',
-    [{ name: 'Tea' }, 'fileID', 'new', 'old', 'new'],
-  ],
-  [
-    'coding_read',
-    { codingID: 'cod_1', notes: {} },
-    'notes',
-    [{ label: 'progress' }, 'text', 'new', 'old', 'new'],
-  ],
-  ['log_read', { about: 'tea' }, 'entries', [{ who: 'user' }, 'messageID', 'best', 'next', 'best']],
-  ['memory_recall', {}, 'items', [{ topic: 'tea' }, 'itemID', 'new', 'old', 'new']],
-  [
-    'memory_recall',
-    { query: 'tea' },
-    'items',
-    [{ topic: 'tea' }, 'itemID', 'best', 'next', 'best'],
-  ],
-  [
-    'notebook_find',
-    { query: 'tea' },
-    'notes',
-    [{ title: 'Tea' }, 'noteID', 'best', 'next', 'best'],
-  ],
-  ['places_list', {}, 'places', [{ name: 'Tea' }, 'placeID', 'old', 'new', 'new']],
-  ['proposals_list', {}, 'proposals', [{ tool: 'tea' }, 'shortID', 'old', 'new', 'new']],
-  ['rules_list', {}, 'mandates', [{ title: 'Tea' }, 'mandate', 'new', 'old', 'new']],
-  ['rules_list', {}, 'rules', [{ name: 'Tea' }, 'rule', 'new', 'old', 'new']],
-  ['screens_list_widgets', {}, 'widgets', [{ name: 'Tea' }, 'widgetID', 'new', 'old', 'new']],
-  ['triggers_list', {}, 'triggers', [{ on: 'tea' }, 'triggerID', 'old', 'new', 'new']],
-  ['web_search', { query: 'tea' }, 'hits', [{ title: 'Tea' }, 'linkID', 'best', 'next', 'best']],
-] as const)('it takes the right match from %s with input %j', (from, input, key, values) => {
-  const [where, field, first, last, expected] = values;
+test('it rejects an item that only an earlier result of the same call lists', () => {
+  const body = buildScriptedBody([
+    { name: 'fields_list', input: {}, result: '[{"name":"East","fieldID":"fld_1"}]' },
+    { name: 'fields_list', input: {}, result: '[{"name":"West","fieldID":"fld_2"}]' },
+  ]);
 
-  const result = JSON.stringify({
-    [key]: [
-      { ...where, [field]: first },
-      { ...where, [field]: last },
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'kites_fly',
+        input: { fieldID: { from: 'fields_list', where: { name: 'East' }, field: 'fieldID' } },
+      },
     ],
   });
 
-  const body = buildScriptedBody([{ name: from, input, result }]);
-
-  const [reply] = buildCallReplies({
-    calls: [{ name: 'open', input: { value: { from, where, field } } }],
-  });
-
-  expect(getReplyContent(reply, body)).toStrictEqual({
-    name: 'open',
-    input: { value: expected },
-  });
+  expect(() => getReplyContent(reply, body)).toThrow('no result of fields_list holds fieldID');
 });
-
-test.each([
-  ['fields_list', {}],
-  ['drive_search', { query: 'tea' }],
-  ['drive_search', { query: 'tea', folderID: 'folder' }],
-  ['screens_list', {}],
-  ['memory_recall', { itemIDs: ['mem_2', 'mem_1'] }],
-  ['memory_recall', { topic: 'tea' }],
-])(
-  'it rejects two different matches from %s with input %j, whose order says nothing',
-  (from, input) => {
-    const body = buildScriptedBody([
-      { name: from, input, result: '{"items":[{"name":"Tea","id":"1"},{"name":"Tea","id":"2"}]}' },
-    ]);
-
-    const [reply] = buildCallReplies({
-      calls: [{ name: 'open', input: { id: { from, where: { name: 'Tea' }, field: 'id' } } }],
-    });
-
-    expect(() => getReplyContent(reply, body)).toThrow(`${from} holds more than one id`);
-  },
-);
 
 test('it takes a value that every match of an unordered list shares', () => {
   const body = buildScriptedBody([
@@ -212,251 +108,6 @@ test('it takes the ID of an opened note over the IDs of the notes it links to', 
   expect(getReplyContent(reply, body)).toStrictEqual({
     name: 'notebook_edit',
     input: { noteID: 'nte_1' },
-  });
-});
-
-test.each([
-  ['actions_list', { newestFirst: true }, [{ nextBeforeSeq: 7 }, { beforeSeq: 7 }, 'first']],
-  ['actions_list', {}, [{ nextAfterSeq: 7 }, { afterSeq: 7 }, 'second']],
-  ['calls_list', {}, [{ hasMore: true }, { before: 'first' }, 'first']],
-  [
-    'coding_read',
-    { codingID: 'cod_1', notes: {} },
-    [{ kind: 'notes', next: '7.1' }, { notes: { before: '7.1' } }, 'first'],
-  ],
-  [
-    'coding_read',
-    { codingID: 'cod_1', notes: { before: '9.1' } },
-    [{ kind: 'notes', next: '7.1' }, { notes: { before: '7.1' } }, 'first'],
-  ],
-  [
-    'drive_search',
-    { folderID: 'folder' },
-    [{ accountID: 'acc_1', next: 'p2' }, { accountID: 'acc_1', after: 'p2' }, 'first'],
-  ],
-  [
-    'gmail_search',
-    { query: 'tea' },
-    [{ accountID: 'acc_1', next: 'p2' }, { accountID: 'acc_1', after: 'p2' }, 'first'],
-  ],
-  ['log_read', { about: 'tea' }, [{ next: '7_7' }, { after: '7_7' }, 'first']],
-  ['memory_recall', {}, [{ after: '7' }, { after: '7' }, 'first']],
-  ['places_list', {}, [{ nextAfter: 'plc_7' }, { after: 'plc_7' }, 'second']],
-  ['threads_list', {}, [{ next: '7' }, { cursor: '7' }, 'first']],
-  ['wallet_read', {}, [{ next: 'pur_7' }, { before: 'pur_7' }, 'first']],
-] as const)('it takes the right match from two pages of %s with input %j', (from, input, page) => {
-  const [ending, cursor, expected] = page;
-
-  const body = buildScriptedBody([
-    {
-      name: from,
-      input,
-      result: JSON.stringify({ rows: [{ name: 'Tea', callID: 'first' }], ...ending }),
-    },
-    {
-      name: from,
-      input: { ...input, ...cursor },
-      result: '{"rows":[{"name":"Tea","callID":"second"}]}',
-    },
-  ]);
-
-  const [reply] = buildCallReplies({
-    calls: [{ name: 'open', input: { value: { from, where: { name: 'Tea' }, field: 'callID' } } }],
-  });
-
-  expect(getReplyContent(reply, body)).toStrictEqual({ name: 'open', input: { value: expected } });
-});
-
-test('it rejects different matches from two pages of a Drive search with words', () => {
-  const body = buildScriptedBody([
-    {
-      name: 'drive_search',
-      input: { query: 'tea' },
-      result: '{"accountID":"acc_1","files":[{"name":"Tea","fileID":"fil_1"}],"next":"p2"}',
-    },
-    {
-      name: 'drive_search',
-      input: { query: 'tea', accountID: 'acc_1', after: 'p2' },
-      result: '{"accountID":"acc_1","files":[{"name":"Tea","fileID":"fil_2"}],"next":null}',
-    },
-  ]);
-
-  const [reply] = buildCallReplies({
-    calls: [
-      {
-        name: 'drive_read',
-        input: { fileID: { from: 'drive_search', where: { name: 'Tea' }, field: 'fileID' } },
-      },
-    ],
-  });
-
-  expect(() => getReplyContent(reply, body)).toThrow('drive_search holds more than one fileID');
-});
-
-test('it takes the only match from two pages of a Drive search with words', () => {
-  const body = buildScriptedBody([
-    {
-      name: 'drive_search',
-      input: { query: 'tea' },
-      result:
-        '{"accountID":"acc_1","files":[{"name":"Cups","fileID":"fil_1"},{"name":"Tea","fileID":"fil_2"}],"next":"p2"}',
-    },
-    {
-      name: 'drive_search',
-      input: { query: 'tea', accountID: 'acc_1', after: 'p2' },
-      result: '{"accountID":"acc_1","files":[{"name":"Pots","fileID":"fil_3"}],"next":null}',
-    },
-  ]);
-
-  const [reply] = buildCallReplies({
-    calls: [
-      {
-        name: 'drive_read',
-        input: { fileID: { from: 'drive_search', where: { name: 'Tea' }, field: 'fileID' } },
-      },
-    ],
-  });
-
-  expect(getReplyContent(reply, body)).toStrictEqual({
-    name: 'drive_read',
-    input: { fileID: 'fil_2' },
-  });
-});
-
-test.each([
-  { codingID: 'cod_1', notes: {} },
-  { codingID: 'cod_1', notes: { before: '6.1' } },
-  { codingID: 'cod_2', notes: { before: '7.1' } },
-  { codingID: 'cod_1', notes: { before: '7.1', label: 'blocked' } },
-  { codingID: 'cod_1', before: '7.1', notes: {} },
-])('it discards the notes of an earlier page after an unrelated read with %j', (input) => {
-  const body = buildScriptedBody([
-    {
-      name: 'coding_read',
-      input: { codingID: 'cod_1', notes: {} },
-      result: '{"kind":"notes","notes":[{"label":"decision","text":"Use oak"}],"next":"7.1"}',
-    },
-    {
-      name: 'coding_read',
-      input,
-      result: '{"kind":"notes","notes":[{"label":"progress","text":"Sanded"}],"next":null}',
-    },
-  ]);
-
-  const [reply] = buildCallReplies({
-    calls: [
-      {
-        name: 'coding_steer',
-        input: { text: { from: 'coding_read', where: { label: 'decision' }, field: 'text' } },
-      },
-    ],
-  });
-
-  expect(() => getReplyContent(reply, body)).toThrow('no result of coding_read holds text');
-});
-
-test.each([
-  { input: {}, result: '[]' },
-  { input: {}, result: 'Refused' },
-  { input: {}, result: '[{"name":"West","fieldID":"fld_2"}]' },
-  { input: { after: 3 }, result: '{"fields":[]}' },
-  { input: { after: 2, tag: 'park' }, result: '{"fields":[]}' },
-  { input: { after: 2 }, result: 'Refused' },
-])('it discards a stale field after %j', (row) => {
-  const body = buildScriptedBody([
-    {
-      name: 'fields_list',
-      input: {},
-      result: '{"fields":[{"name":"East","fieldID":"fld_1"}],"next":2}',
-    },
-    { name: 'fields_list', input: row.input, result: row.result },
-  ]);
-
-  const [reply] = buildCallReplies({
-    calls: [
-      {
-        name: 'kites_fly',
-        input: { fieldID: { from: 'fields_list', where: { name: 'East' }, field: 'fieldID' } },
-      },
-    ],
-  });
-
-  expect(() => getReplyContent(reply, body)).toThrow('no result of fields_list holds fieldID');
-});
-
-test.each([
-  {
-    pages: [
-      {
-        input: {},
-        result:
-          '{"reminders":[{"name":"Tea","reminderID":"new"},{"name":"Tea","reminderID":"old"}],"next":null}',
-      },
-    ],
-    expected: 'new',
-  },
-  {
-    pages: [
-      { input: {}, result: '{"reminders":[{"name":"Tea","reminderID":"new"}],"next":7}' },
-      {
-        input: { after: 7 },
-        result: '{"reminders":[{"name":"Tea","reminderID":"old"}],"next":null}',
-      },
-    ],
-    expected: 'new',
-  },
-  {
-    pages: [
-      { input: {}, result: '{"reminders":[{"name":"Coffee","reminderID":"new"}],"next":7}' },
-      {
-        input: { after: 7 },
-        result: '{"reminders":[{"name":"Tea","reminderID":"old"}],"next":null}',
-      },
-    ],
-    expected: 'old',
-  },
-])('it takes the newest Tea reminder from %j', (row) => {
-  const body = buildScriptedBody(row.pages.map((page) => ({ name: 'reminders_list', ...page })));
-
-  const [reply] = buildCallReplies({
-    calls: [
-      {
-        name: 'reminders_cancel',
-        input: {
-          reminderID: { from: 'reminders_list', where: { name: 'Tea' }, field: 'reminderID' },
-        },
-      },
-    ],
-  });
-
-  expect(getReplyContent(reply, body)).toStrictEqual({
-    name: 'reminders_cancel',
-    input: { reminderID: row.expected },
-  });
-});
-
-test('it keeps an item from the preceding page of the same list', () => {
-  const body = buildScriptedBody([
-    {
-      name: 'fields_list',
-      input: {},
-      result: '{"fields":[{"name":"East","fieldID":"fld_1"}],"next":2}',
-    },
-    { name: 'fields_list', input: { after: 2 }, result: '{"fields":[],"next":null}' },
-  ]);
-
-  const [reply] = buildCallReplies({
-    calls: [
-      {
-        name: 'kites_fly',
-        input: { fieldID: { from: 'fields_list', where: { name: 'East' }, field: 'fieldID' } },
-      },
-    ],
-  });
-
-  expect(getReplyContent(reply, body)).toStrictEqual({
-    name: 'kites_fly',
-    input: { fieldID: 'fld_1' },
   });
 });
 
