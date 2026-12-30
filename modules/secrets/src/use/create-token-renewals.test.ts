@@ -216,7 +216,7 @@ test('it refreshes a token at least every 7 days', async () => {
   expect({ sentBefore, sentAfter: ctx.sent.length }).toStrictEqual({ sentBefore: 1, sentAfter: 2 });
 });
 
-test('it forgets a replaced token once its time has run out, and not before', async () => {
+test('it forgets a replaced token a day after its end, and not before', async () => {
   const answers = ['access-turnip-1', 'access-turnip-2', 'access-turnip-3'];
 
   const ctx = setupTest(() =>
@@ -225,13 +225,13 @@ test('it forgets a replaced token once its time has run out, and not before', as
 
   await ctx.read('https://login.test/token');
 
-  ctx.clock.advance(55 * 60_000);
+  ctx.clock.advance(25 * 60 * 60_000 - 1);
 
   await ctx.read('https://login.test/token');
 
   const before = ctx.scrub.scrubText('access-turnip-1 access-turnip-2');
 
-  ctx.clock.advance(55 * 60_000);
+  ctx.clock.advance(60 * 60_000);
 
   await ctx.read('https://login.test/token');
 
@@ -243,13 +243,25 @@ test('it forgets a replaced token once its time has run out, and not before', as
   });
 });
 
-test('it goes on scrubbing a replaced token whose end the provider never gave', async () => {
-  const answers = ['access-turnip-1', 'access-turnip-2'];
-  const ctx = setupTest(() => Promise.resolve(Response.json({ access_token: answers.shift() })));
+test.each([
+  { name: 'no end', first: {}, second: { expires_in: 60 } },
+  { name: 'a later end', first: { expires_in: 30 * 24 * 60 * 60 }, second: { expires_in: 60 } },
+])('it goes on scrubbing a token that an earlier answer gave $name', async (row) => {
+  const answers = [
+    { access_token: 'access-turnip-1', ...row.first },
+    { access_token: 'access-turnip-1', ...row.second },
+    { access_token: 'access-turnip-2' },
+  ];
+
+  const ctx = setupTest(() => Promise.resolve(Response.json(answers.shift())));
 
   await ctx.read('https://login.test/token');
 
-  ctx.clock.advance(24 * 60 * 60_000);
+  ctx.clock.advance(7 * 24 * 60 * 60_000);
+
+  await ctx.read('https://login.test/token');
+
+  ctx.clock.advance(2 * 24 * 60 * 60_000);
 
   await ctx.read('https://login.test/token');
 

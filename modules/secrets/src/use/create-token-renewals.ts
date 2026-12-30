@@ -56,6 +56,9 @@ interface CountedTrouble extends SignInTrouble {
 const FAILURES_TO_SAY = 3;
 const FAILURE_GAP_MS = 30_000;
 const DEFAULT_LASTS_SECONDS = 3600;
+
+// A token may work past the end that its provider gave, or past what a corrected clock says.
+const FORGET_AFTER_MS = 24 * 60 * 60_000;
 const ENDED_TEXT = 'the account must be signed in again';
 
 const tokenReplySchema = z.object({
@@ -74,13 +77,13 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
   const runs = new Map<string, symbol>();
   const troubles = new Map<string, CountedTrouble>();
 
-  // When each short-lived token that the scrub knows ends, for those whose provider says so.
+  // When each short-lived token that the scrub knows ends, or Infinity when no provider said.
   const endings = new Map<string, number>();
 
   // An ended token opens nothing, and the scrub's patterns for a long one take most of a megabyte.
   const dropEnded = (nowMs: number): void => {
     for (const [value, endsAtMs] of endings) {
-      if (endsAtMs <= nowMs) {
+      if (endsAtMs + FORGET_AFTER_MS <= nowMs) {
         endings.delete(value);
         plan.scrub.remove(value);
       }
@@ -147,11 +150,16 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
 
       plan.scrub.add(value, { sameAs: stored.value });
 
+      // two sign-ins may get one token, so the later end counts
+      const saidEndMs = lastsSeconds === undefined ? Infinity : endsAtMs;
+
+      endings.set(value, Math.max(endings.get(value) ?? 0, saidEndMs));
+
       // a provider may give one token as both, and the stored one stays known
-      if (lastsSeconds !== undefined && value !== stored.value && value !== next) {
-        endings.set(value, endsAtMs);
-      } else {
-        endings.delete(value);
+      endings.delete(stored.value);
+
+      if (next !== undefined) {
+        endings.delete(next);
       }
 
       dropEnded(gotAtMs);
