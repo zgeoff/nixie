@@ -13,6 +13,8 @@ function setupTest() {
   });
 
   return {
+    folder,
+
     // A store's file, with the folder that a cut restore leaves beside it.
     writeStoreWithStage: (name: string) => {
       const store = join(folder, name);
@@ -24,7 +26,8 @@ function setupTest() {
       rmSync(join(folder, name), { force: true });
       symlinkSync(join(folder, target), join(folder, name));
     },
-    createCleanup: (name: string) => createStageCleanup(join(folder, name), [], () => {}),
+    createCleanup: (name: string, protectedPaths: readonly string[] = []) =>
+      createStageCleanup(join(folder, name), protectedPaths, () => {}),
     readStages: () => readdirSync(folder).filter((name) => name.includes('.restoring-')),
   };
 }
@@ -35,6 +38,15 @@ test('it clears the stage beside the real file when the store is named through a
   ctx.writeStoreWithStage('nixie.db');
   ctx.linkStore('linked.db', 'nixie.db');
   ctx.createCleanup('linked.db')();
+
+  expect(ctx.readStages()).toStrictEqual([]);
+});
+
+test('it clears the stage of a store that sits in the files folder', () => {
+  const ctx = setupTest();
+
+  ctx.writeStoreWithStage('nixie.db');
+  ctx.createCleanup('nixie.db', [ctx.folder])();
 
   expect(ctx.readStages()).toStrictEqual([]);
 });

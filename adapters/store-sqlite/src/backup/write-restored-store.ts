@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES, openEventLog } from '@heynixie/events';
 import { sql } from 'kysely';
@@ -9,8 +9,7 @@ import { openRootKeyRing } from '../opening/open-root-key-ring.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { checkLiveStore } from './check-live-store.ts';
-import { RESTORE_STAGE_MARK, RESTORE_STAGE_PREFIX } from './constants.ts';
-import { formatStageIdentity } from './format-stage-identity.ts';
+import { RESTORE_STAGE_PREFIX } from './constants.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
 import { readCopiedStore } from './read-copied-store.ts';
@@ -68,10 +67,6 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   const staging = mkdtempSync(`${storePath}${RESTORE_STAGE_PREFIX}`);
 
   try {
-    const identity = formatStageIdentity(lstatSync(staging, { bigint: true }), staging);
-
-    writeFileSync(join(staging, RESTORE_STAGE_MARK), identity, { flag: 'wx', flush: true });
-
     return await writeJoinedStore(work, staging, kept);
   } finally {
     rmSync(staging, { recursive: true, force: true });
@@ -137,32 +132,16 @@ async function writeJoinedStore(
   }
 
   if (files.filesCopy !== null) {
-    const destination = files.filesCopy.to;
-
     const blocked = await readAttachmentConflict(files.filesCopy, kept);
 
     if (blocked !== null) {
       return blocked;
     }
 
-    const counted = await steps.writeMissingFiles(files.filesCopy, kept, staging);
+    const counted = await steps.writeMissingFiles(files.filesCopy, kept);
 
     if (counted.missing > 0) {
       return buildFilesRefusal(work, counted);
-    }
-
-    const unavailable = kept.find((file) => {
-      const entry = lstatSync(join(destination, file.name), { throwIfNoEntry: false });
-
-      return entry?.isFile() !== true || entry.size !== file.sealedBytes;
-    });
-
-    if (unavailable !== undefined) {
-      return {
-        kind: 'refused',
-        reason: 'files-missing',
-        detail: `${join(destination, unavailable.name)} is unavailable or incomplete after copying. Check that path, then run the restore again`,
-      };
     }
   }
 

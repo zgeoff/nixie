@@ -10,9 +10,6 @@ function setupTest() {
   const path = createTempDir('nixie-missing-files').path;
   const from = join(path, 'saved');
   const to = join(path, 'files');
-  const storeStage = join(path, 'store-stage');
-
-  mkdirSync(storeStage);
 
   // Each folder that the restore flushed, with what it held then.
   const flushed: { readonly folder: string; readonly names: readonly string[] }[] = [];
@@ -24,9 +21,9 @@ function setupTest() {
     flushed,
     writeMissing: (
       kept: readonly KeptFile[],
-      options: Parameters<typeof writeMissingFiles>[3] = {},
+      options: Parameters<typeof writeMissingFiles>[2] = {},
     ) =>
-      writeMissingFiles({ from, to }, kept, storeStage, {
+      writeMissingFiles({ from, to }, kept, {
         flushFolder: async (flushedPath) => {
           const names = readdirSync(flushedPath).toSorted();
 
@@ -49,7 +46,7 @@ test('it flushes the folder above, then the folder once the restored files have 
   await ctx.writeMissing([{ name: 'fle-1', sealedBytes: 22 }]);
 
   expect(ctx.flushed).toStrictEqual([
-    { folder: ctx.path, names: ['files', 'saved', 'store-stage'] },
+    { folder: ctx.path, names: ['files', 'saved'] },
     { folder: ctx.to, names: ['fle-1'] },
   ]);
 });
@@ -66,15 +63,15 @@ test('it lets no other user read a restored file when something opened the backu
   expect(statSync(join(ctx.to, 'fle-1')).mode & 0o777).toBe(0o600);
 });
 
-test('it publishes no attachment when a required staged copy is truncated', async () => {
+test('it gives an attachment no name when its copy is cut short', async () => {
   const ctx = setupTest();
 
   mkdirSync(ctx.from);
   writeFileSync(join(ctx.from, 'fle-1'), 'a picture');
 
   const counted = await ctx.writeMissing([{ name: 'fle-1', sealedBytes: 9 }], {
-    copyAttachment: (_source, staged) => {
-      writeFileSync(String(staged), 'a');
+    copyAttachment: (_source, partial) => {
+      writeFileSync(String(partial), 'a');
 
       return Promise.resolve();
     },
