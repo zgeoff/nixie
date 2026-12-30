@@ -991,7 +991,7 @@ test.each([
 
   const filesDir = join(dirname(ctx.dataPath), 'files-alias');
 
-  const ended = await ctx.restore('saved', openWriterLock, filesDir);
+  const ended = await ctx.restore('saved', openWriterLock, filesDir, () => Promise.resolve([]));
 
   expect({ ended, attachment: readFileSync(join(filesDir, 'attachment'), 'utf8') }).toStrictEqual({
     ended: 'restored',
@@ -1453,6 +1453,69 @@ test('it refuses the wrong configured root key before replacing the store', asyn
   });
 });
 
+test.each([
+  {
+    problem: 'missing',
+    replace: (path: string) => rmSync(path),
+    detail: /put the 32-byte root key/u,
+  },
+  {
+    problem: 'unreadable',
+    replace: (path: string) => {
+      rmSync(path);
+      mkdirSync(path);
+    },
+    detail: /put the 32-byte root key/u,
+  },
+  {
+    problem: 'the wrong length',
+    replace: (path: string) => writeFileSync(path, new Uint8Array(31)),
+    detail: /must hold exactly 32/u,
+  },
+])('it keeps the store when the configured root key is $problem', async (row) => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  row.replace(join(dirname(ctx.dataPath), 'root.key'));
+
+  const before = ctx.readDataFile();
+
+  const ended = await restoreBackup(ctx.buildRequest('saved', null));
+
+  expect({ ended, databaseKept: ctx.readDataFile().equals(before) }).toStrictEqual({
+    ended: { kind: 'refused', reason: 'key', detail: expect.stringMatching(row.detail) },
+    databaseKept: true,
+  });
+});
+
+test('it refuses a folder restore without an inventory before changing the store or files', async () => {
+  const ctx = setupTest();
+  const destination = ctx.writeFilesFolder('kept-files', { pending: 'a completed upload' });
+
+  await ctx.writeBackupThenForget();
+
+  ctx.writeFilesFolder('saved/files', { beans: 'a picture' });
+
+  const before = ctx.readDataFile();
+
+  const ended = await restoreBackup(ctx.buildRequest('saved', destination));
+
+  expect({
+    ended,
+    databaseKept: ctx.readDataFile().equals(before),
+    destination: ctx.readTexts('kept-files'),
+  }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: 'files-missing',
+      detail: expect.stringContaining('inventory'),
+    },
+    databaseKept: true,
+    destination: { pending: 'a completed upload' },
+  });
+});
+
 test('it restores only the files kept by the snapshot and preserves other files at the destination', async () => {
   const ctx = setupTest();
   const destination = ctx.writeFilesFolder('kept-files', { pending: 'a completed upload' });
@@ -1486,21 +1549,49 @@ test('it restores an inline backup with no configured root key', async () => {
   expect(ended).toStrictEqual({ kind: 'restored' });
 });
 
-test('it restores a backup with a cleared key check', async () => {
+test('it restores with a root key reached through a mounted symlink', async () => {
   const ctx = setupTest();
 
-  const original = await ctx.start(1000);
+  await ctx.writeBackupThenForget();
+
+  const request = ctx.buildRequest('saved', null);
+  const rootKeyPath = join(dirname(ctx.dataPath), 'mounted.key');
+
+  symlinkSync('root.key', rootKeyPath);
+
+  const ended = await restoreBackup({ ...request, rootKeyPath });
+
+  expect(ended).toStrictEqual({ kind: 'restored' });
+});
+
+test('it keeps the store when the backup lacks a key check', async () => {
+  const ctx = setupTest();
+  const source = join(dirname(ctx.dataPath), 'before.db');
+
+  const original = await ctx.start(1000, { path: source });
 
   await seedLostKeyCheck(original.store);
 
   await original.stop();
-  await ctx.backup('saved');
+  await ctx.backup('saved', source);
 
-  writeFileSync(join(dirname(ctx.dataPath), 'root.key'), new Uint8Array(32));
+  const live = await ctx.start(2000);
 
-  const ended = await ctx.restore('saved');
+  await ctx.writeNote(live, 'buy seed');
+  await live.stop();
 
-  expect(ended).toBe('restored');
+  const before = ctx.readDataFile();
+
+  const ended = await restoreBackup(ctx.buildRequest('saved', null));
+
+  expect({ ended, databaseKept: ctx.readDataFile().equals(before) }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: 'key',
+      detail: expect.stringContaining('root key check'),
+    },
+    databaseKept: true,
+  });
 });
 
 test('it refuses a different attachment of the right size while file health reports it present', async () => {
@@ -2249,7 +2340,7 @@ test.each([
 
     await after.stop();
 
-    const ended = await ctx.restore('saved', openWriterLock, filesDir);
+    const ended = await ctx.restore('saved', openWriterLock, filesDir, () => Promise.resolve([]));
     const rerun = await ctx.start(4000);
 
     expect({

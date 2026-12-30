@@ -158,9 +158,38 @@ test('it writes a backup beside the files folder, under a name that starts with 
   mkdirSync(files);
   writeFileSync(rootKeyPath, 'a key');
 
+  ctx.inventory.listKeptFiles = () => Promise.resolve([]);
+
   const answer = await ctx.write(files, rootKeyPath, 'files-saved');
 
   expect(answer).toStrictEqual({ kind: 'written', copyID: expect.any(String), copyMs: 0 });
+});
+
+test('it refuses a folder backup without an inventory before making a copy', async () => {
+  const ctx = await setupTest();
+
+  const files = join(ctx.folder, 'files');
+  const rootKeyPath = join(ctx.folder, 'root.key');
+
+  mkdirSync(files);
+  writeFileSync(rootKeyPath, new Uint8Array(32));
+  writeFileSync(join(files, 'beans'), 'sealed bytes');
+
+  const answer = await ctx.write(files, rootKeyPath);
+
+  expect({
+    answer,
+    isWritten: existsSync(join(ctx.folder, 'saved')),
+    isPartial: existsSync(join(ctx.folder, 'saved.partial')),
+  }).toStrictEqual({
+    answer: {
+      kind: 'refused',
+      reason: 'files-missing',
+      detail: expect.stringContaining('inventory'),
+    },
+    isWritten: false,
+    isPartial: false,
+  });
 });
 
 test('it copies only the files kept by the snapshot and leaves a completed upload in place', async () => {

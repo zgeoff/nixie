@@ -131,15 +131,10 @@ async function writeJoinedStore(
     };
   }
 
-  const keyMismatched = await readBackupKeyMismatch(restoring, request);
+  const keyIssue = await readBackupKeyIssue(restoring, request);
 
-  if (keyMismatched) {
-    return {
-      kind: 'refused',
-      reason: 'key',
-      detail:
-        'the configured root key does not open this backup. Put the root key saved with this backup at NIXIE_ROOT_KEY_PATH, then run the restore again',
-    };
+  if (keyIssue !== null) {
+    return keyIssue;
   }
 
   if (files.filesCopy !== null) {
@@ -213,11 +208,18 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
     .exhaustive();
 }
 
-function readBackupKeyMismatch(storePath: string, request: BackupRestoreRequest): Promise<boolean> {
-  const root = request.rootKeyPath === null ? null : openRootKeyRing(request.rootKeyPath);
+async function readBackupKeyIssue(
+  storePath: string,
+  request: BackupRestoreRequest,
+): Promise<RefusedRestore | null> {
+  if (request.rootKeyPath === null) {
+    return null;
+  }
 
-  if (root?.kind !== 'opened') {
-    return Promise.resolve(false);
+  const root = openRootKeyRing(request.rootKeyPath);
+
+  if (root.kind === 'refused') {
+    return { kind: 'refused', reason: 'key', detail: root.detail };
   }
 
   const log = openEventLog({
@@ -227,21 +229,35 @@ function readBackupKeyMismatch(storePath: string, request: BackupRestoreRequest)
     inMemory: [],
   });
 
-  return readCopiedStore(storePath, (store) =>
+  const check = await readCopiedStore(storePath, (store) =>
     store.withReadTransaction(async (tx) => {
       const found = await sql`SELECT 1 FROM sqlite_schema WHERE name = 'events_key_check'`.execute(
         EVENTS_OWNER.toTables(tx),
       );
 
       if (found.rows.length === 0) {
-        return false;
+        return { kind: 'unbound' } as const;
       }
 
-      const check = await log.checkKeyRing(tx);
-
-      return check.kind === 'mismatched';
+      return log.checkKeyRing(tx);
     }),
   );
+
+  return match(check.kind)
+    .returnType<RefusedRestore | null>()
+    .with('matched', () => null)
+    .with('unbound', () => ({
+      kind: 'refused',
+      reason: 'key',
+      detail: 'the backup is missing its root key check. Restore another backup',
+    }))
+    .with('mismatched', () => ({
+      kind: 'refused',
+      reason: 'key',
+      detail:
+        'the configured root key does not open this backup. Put the root key saved with this backup at NIXIE_ROOT_KEY_PATH, then run the restore again',
+    }))
+    .exhaustive();
 }
 
 async function readAttachmentConflict(

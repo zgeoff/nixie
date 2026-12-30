@@ -30,7 +30,7 @@ export interface BackupRequest {
   // without one.
   readonly rootKeyPath: string | null;
 
-  // Left out for a distribution that keeps no files.
+  // Required when filesDir is set.
   readonly listKeptFiles?: (store: Store) => Promise<readonly KeptFile[]>;
 }
 
@@ -122,8 +122,18 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
+  const listKeptFiles = request.listKeptFiles;
+
+  if (request.filesDir !== null && listKeptFiles === undefined) {
+    return {
+      kind: 'refused',
+      reason: 'files-missing',
+      detail: 'a folder backup needs a file inventory from the distribution',
+    };
+  }
+
   if (request.filesDir === null) {
-    const kept = request.listKeptFiles === undefined ? [] : await request.listKeptFiles(store);
+    const kept = listKeptFiles === undefined ? [] : await listKeptFiles(store);
 
     if (kept.length > 0) {
       return {
@@ -148,16 +158,14 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
   // After the store, so each file the copied store names was in the folder before the copy began.
   if (request.filesDir !== null) {
     invariant(rootKey !== null, 'a backup with files refuses with no root key');
+    invariant(listKeptFiles !== undefined, 'a folder backup needs a file inventory');
 
     const filesDir = request.filesDir;
     const copiedFiles = join(copyFolder, BACKUP_FILES_FOLDER);
     let counted: MissingFiles;
 
     try {
-      const kept =
-        request.listKeptFiles === undefined
-          ? []
-          : await readCopiedStore(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
+      const kept = await readCopiedStore(join(copyFolder, COPY_FILES.data), listKeptFiles);
 
       await writeFilesCopy(filesDir, copiedFiles, kept, rootKey);
 

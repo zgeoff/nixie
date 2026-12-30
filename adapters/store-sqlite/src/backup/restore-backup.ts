@@ -132,6 +132,14 @@ async function runRestoreSteps(
     return { kind: 'refused', ...foldersIssue };
   }
 
+  if (request.filesDir !== null && request.listKeptFiles === undefined) {
+    return {
+      kind: 'refused',
+      reason: 'files-missing',
+      detail: 'a folder restore needs a file inventory from the distribution',
+    };
+  }
+
   const filesCopy =
     hasFiles && request.filesDir !== null ? { from: backupFiles, to: request.filesDir } : null;
 
@@ -143,7 +151,7 @@ async function runRestoreSteps(
 
   if (filesCopy !== null) {
     request.warn(
-      `the restore adds each file in ${filesCopy.from} that ${filesCopy.to} lacks, and replaces or removes none there`,
+      `the restore copies files referenced by the snapshot from ${filesCopy.from} to ${filesCopy.to} where they are missing. It leaves existing files in place`,
     );
   }
 
