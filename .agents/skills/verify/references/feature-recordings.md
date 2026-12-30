@@ -9,8 +9,8 @@ composer, and needs no key.
 
 ## Sub-features
 
-- the key: with no key, the composer offers no recording. "Save" beside the key field turns
-  listening on, and "Disconnect" erases the key.
+- the key: you can attach a recording before you connect the listening service. "Save" beside the
+  key field turns listening on, and "Disconnect" erases the key.
 - model and prices: a price above 0 and up to 100 dollars is saved, and a question goes whatever it
   costs. The [spending page](feature-spending.md) shows the cost under "Listening to recordings".
   The cost of a question that wasn't billed, such as one with a wrong key, goes back.
@@ -38,9 +38,8 @@ bun verify browser type --role textbox --name Key --value pear-pear-pear-pear
 bun verify browser snapshot
 ```
 
-With a key saved, "Recording" shows beside "Photos" when the user presses "+" in the conversation.
-No browser command can pick a file there, so send one with `send-upload`. To make the file, write
-the bytes of `buildMP3Bytes(12)`, a sound of 12 seconds from
+Send a file with `send-upload` because the browser commands can't pick a file. To make it, write the
+bytes of `buildMP3Bytes(12)`, a sound of 12 seconds from
 [the files feature's test utils](../../../../modules/files/src/test-utils/index.ts), to
 `/tmp/greenhouse.mp3` with `bun -e`.
 
@@ -68,8 +67,5 @@ file. Read what the assistant got back with `model input`. To ask about a record
 - nixie keeps a key without trying it, so a wrong key shows only at the first question.
 - To clear what the stand-in heard, run `up --restart`, because `action reset-data` keeps it.
 - Name a recording with the ending of its format, such as `.wav` or `.m4a`, because `send-upload`
-  picks the type from the file's name. nixie refuses an MP4 that holds a video.
-- To check an upload of a file too large for one request, send `buildMP3Bytes(1190)`, a sound of
-  almost 20 minutes.
-- After a reload, press "+", then "Turn on voice typing" again, because the browser forgets that it
-  allowed the microphone.
+  picks the type from the file's name. An MP4 with video is a file the assistant can't listen to.
+- After a reload, open "+". If "Turn on voice typing" appears, press it again.

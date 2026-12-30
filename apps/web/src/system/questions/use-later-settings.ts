@@ -5,8 +5,7 @@ import { useWebModules } from '../modules/use-web-modules.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { LaterSettings } from './build-later-times.ts';
 
-// The times nixie is set to put a card off to. Until the module that reads them answers, or when none
-// does, the ones this app sets, or undefined for the usual ones.
+// The times nixie is set to put a card off to, or undefined for the defaults.
 export function useLaterSettings(): LaterSettings | undefined {
   const nixie = useNixieClient();
   const read: ReadAct = (name, input) => runRead(nixie, name, input);
@@ -20,5 +19,5 @@ export function useLaterSettings(): LaterSettings | undefined {
     queryFn: readLaterTimes === undefined ? skipToken : () => readLaterTimes(read),
   });
 
-  return settings.data ?? nixie.laterTimes;
+  return settings.data;
 }

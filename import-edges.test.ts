@@ -184,6 +184,7 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     names: ['feature-distribution', 'module'],
   },
   { from: 'apps/nixie/src/a.ts', specifier: '@heynixie/web', names: ['distribution'] },
+  { from: 'apps/small/web/a.ts', specifier: '@heynixie/web', names: ['distribution'] },
   { from: 'apps/nixie/web/a.ts', specifier: '@heynixie/web', names: [] },
   { from: 'apps/nixie/web/a.ts', specifier: './web-modules.ts', names: [] },
   { from: 'apps/nixie/web/a.ts', specifier: '@heynixie/rules', names: ['web-entry'] },

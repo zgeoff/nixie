@@ -85,7 +85,11 @@ test('it shows how to unblock the microphone when the user blocks the prompt', a
   await user.click(summary);
 
   expect(rendered.getByRole('list')).toHaveTextContent(
-    'In Chrome, tap the icon to the left of the address bar, then Permissions. In the installed app, long-press the nixie icon and tap Site settings.Set Microphone to Allow.If Chrome itself has no microphone access, allow it in Android Settings, under Apps, Chrome, Permissions.',
+    'Allow the microphone for this site in your browser or web app settings.',
+  );
+
+  expect(rendered.getByRole('list')).toHaveTextContent(
+    'If access is still blocked, allow the microphone for your browser or app in your device settings.',
   );
 });
 
@@ -101,7 +105,10 @@ test('it shows how to unblock the microphone without asking when the site is alr
 
   await rendered.findByText('Voice typing blocked');
 
-  expect(rendered.getByText('Set Microphone to Allow.')).toBeInTheDocument();
+  expect(
+    rendered.getByText('Allow the microphone for this site in your browser or web app settings.'),
+  ).toBeInTheDocument();
+
   expect(stub.readRequests()).toStrictEqual([]);
 });
 

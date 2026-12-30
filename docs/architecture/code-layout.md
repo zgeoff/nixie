@@ -147,7 +147,7 @@ tests included.
 | `tool-surface`  | `modules/tool-surface`                                                                   | kernel, threads, agent, lib                  |
 | `adapter`       | `adapters/`                                                                              | core, lib                                    |
 | `distribution`  | `apps/{nixie,small}`                                                                     | module, lib, adapter                         |
-| `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                  |
+| `web-entry`     | `apps/nixie/web/`                                                                        | client, lib                                  |
 | `verify`        | `verify`                                                                                 | core, lib, adapter, verify, stand-in-google  |
 | `deployment`    | `deploy/`                                                                                | deployment                                   |
 
