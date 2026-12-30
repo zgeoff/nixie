@@ -132,8 +132,11 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
+  // A transaction on the store takes the write lock, which another program may hold. A read-only
+  // connection takes none.
   if (request.filesDir === null) {
-    const kept = listKeptFiles === undefined ? [] : await listKeptFiles(store);
+    const kept =
+      listKeptFiles === undefined ? [] : await readCopiedStore(request.dataPath, listKeptFiles);
 
     if (kept.length > 0) {
       return {
