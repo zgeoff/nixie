@@ -302,11 +302,7 @@ export function buildNixieFeatures(
 
     // A tap on a due reminder's notice opens the thread it came to, and quiet hours hold it.
     notifyDue: (wired, name, threadID) =>
-      notifications.notify(wired, {
-        text: name,
-        isUrgent: false,
-        link: buildThreadLink(threadID),
-      }),
+      notifications.notify(wired, { text: name, isUrgent: false, link: buildThreadLink(threadID) }),
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
