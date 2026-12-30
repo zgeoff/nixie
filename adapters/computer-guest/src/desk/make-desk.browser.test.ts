@@ -20,6 +20,8 @@ function setupTest(firstTab = 1) {
           { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
         ),
       '/receipt': '<p>Paid in full</p><input value="4242">',
+      '/shadow':
+        '<!doctype html><title>Sign in</title><sign-in><template shadowrootmode="open"><label>Card number</label><input value="4242"><script>window.kept = 1</script><inner-part><template shadowrootmode="open"><p>Forgot it?</p><iframe src="/tools"></iframe></template></inner-part></template></sign-in>',
       '/notes': '<h1>Notes</h1><div contenteditable>draft</div>',
       '/account': '<input type="password" aria-label="Password">',
     },
@@ -335,6 +337,20 @@ test('it saves a page with its frames, and with no script and no value of an inp
 
   expect(held).toStrictEqual(['Order 41', 'Paid in full', '<!DOCTYPE html>']);
   expect(isUntouched).toBe('from the server');
+});
+
+test('it saves what a page keeps in shadow roots, each as part of the element that shows it', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/shadow');
+  const reply = await ctx.ask({ kind: 'save-page', tab: 't1', page: page.page });
+
+  const html = reply.kind === 'file' ? Buffer.from(reply.base64, 'base64').toString('utf8') : '';
+
+  expect(html).toMatch(
+    /<sign-in><template shadowrootmode="open"><label>Card number<\/label><input[^>]*><inner-part><template shadowrootmode="open"><p>Forgot it\?<\/p><iframe[^>]*Tools[^>]*><\/iframe><\/template><\/inner-part><\/template><\/sign-in>/u,
+  );
+
+  expect(html).not.toMatch(/4242|window\.kept/u);
 });
 
 test('it saves nothing of a page that the tab has left', async () => {
