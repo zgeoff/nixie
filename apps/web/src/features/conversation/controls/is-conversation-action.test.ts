@@ -3,6 +3,7 @@ import { isConversationAction } from './is-conversation-action.ts';
 
 test.each([
   ['the conversation asked for', [['threads.thread', 'conversation']], true],
+  ['another agent of the conversation asked for', [['threads.thread', 'second-inbox']], true],
   [
     'a script of the conversation asked for',
     [
@@ -21,5 +22,10 @@ test.each([
   ],
   ['no thread asked for', [['kernel.action', 'conversation']], false],
 ] as const)('it tells an action that %s', (_case, cause, expected) => {
-  expect(isConversationAction({ cause: cause.map(([type, id]) => ({ type, id })) })).toBe(expected);
+  const isAsked = isConversationAction({ cause: cause.map(([type, id]) => ({ type, id })) }, [
+    'conversation',
+    'second-inbox',
+  ]);
+
+  expect(isAsked).toBe(expected);
 });

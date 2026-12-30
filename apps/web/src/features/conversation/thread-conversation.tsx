@@ -124,14 +124,13 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     [members, inboxID],
   );
 
-  const readInboxes = inboxIDs.length === 0 ? inboxID : inboxIDs;
-
+  // The agents that take part come first, so the newest trouble shown is one of theirs.
   const historicalInboxes = useMemo(
-    () =>
-      departedMembers === undefined
-        ? readInboxes
-        : [...inboxIDs, ...departedMembers.map((member) => member.inboxID)],
-    [departedMembers, inboxIDs, readInboxes],
+    () => [
+      ...(inboxIDs.length === 0 ? [inboxID] : inboxIDs),
+      ...(departedMembers ?? []).map((member) => member.inboxID),
+    ],
+    [departedMembers, inboxID, inboxIDs],
   );
 
   const labels = new Map(
@@ -146,7 +145,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const records = useTurnRecords(
     transcript.isOn,
     conversation.pageStarts,
-    readInboxes,
+    historicalInboxes,
     props.isOrdinary,
   );
 
@@ -226,9 +225,10 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     youID: actors.youID,
   };
 
-  const lines = isGroup
-    ? placeInboxTurns(turnPlacement, labels, turns.inboxes, records.inboxes)
-    : placeTurns(turnPlacement);
+  const lines =
+    labels.size > 1
+      ? placeInboxTurns(turnPlacement, labels, turns.inboxes, records.inboxes)
+      : placeTurns(turnPlacement);
 
   const participantActivity = isGroup
     ? pickParticipantActivity({
@@ -343,7 +343,11 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
           <div className={switchRow}>{switches}</div>
         )}
         {threadID === CONVERSATION_THREAD_ID ? (
-          <ConversationControls hasTurn={hasTurn} isOrdinary={props.isOrdinary} />
+          <ConversationControls
+            hasTurn={hasTurn}
+            inboxIDs={historicalInboxes}
+            isOrdinary={props.isOrdinary}
+          />
         ) : null}
       </ThreadTopBar>
       {threadID === CONVERSATION_THREAD_ID ? <HeldLine hasTurn={hasTurn} /> : null}
