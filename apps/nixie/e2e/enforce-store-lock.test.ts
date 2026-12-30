@@ -1,9 +1,10 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { requestOperatorCode } from '@heynixie/local-server';
 import { openLockHolder } from '@heynixie/store-sqlite/test-utils';
 import { resolveProgram } from '@zgeoff/rig/e2e';
+import { registerTestCleanup } from '@zgeoff/testing';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { claimFreePorts, run, start } from '@zgeoff/testing/process';
 import { buildFaultEnv } from '../src/test-utils/recover/build-fault-env.ts';
@@ -64,7 +65,7 @@ async function setupTest() {
 
     // Locks the store's own file the way a database tool can, without nixie's writer lock.
     lockStore: (locks: 'whole-store' | 'writes') => {
-      onTestFinished(openLockHolder(store.dataPath, locks).close);
+      registerTestCleanup(openLockHolder(store.dataPath, locks).close);
     },
   };
 }

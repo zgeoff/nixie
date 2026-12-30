@@ -1,6 +1,5 @@
-import { expect, onTestFinished, test } from 'bun:test';
-import { existsSync, linkSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { expect, test } from 'bun:test';
+import { existsSync, linkSync } from 'node:fs';
 import { join } from 'node:path';
 import { hostContract } from '@heynixie/contract/host';
 import { listKeptInFolder } from '@heynixie/files';
@@ -9,16 +8,14 @@ import { checkDataFile, openSqliteStore, writeBackup } from '@heynixie/store-sql
 import { openLockHolder } from '@heynixie/store-sqlite/test-utils';
 import { implement } from '@orpc/server';
 import { RPCHandler } from '@orpc/server/fetch';
+import { registerTestCleanup } from '@zgeoff/testing';
+import { createTempDir } from '@zgeoff/testing/fs';
 import { systemIDs } from '../start/system-ids.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { runBackup } from './run-backup.ts';
 
 async function setupTest() {
-  const folder = mkdtempSync(join(tmpdir(), 'nixie-backup-'));
-
-  onTestFinished(() => {
-    rmSync(folder, { recursive: true, force: true });
-  });
+  const folder = createTempDir('nixie-backup').path;
 
   // A stopped store at the data path, which a backup that fell back would copy.
   const store = await writeInstalledStore(folder);
@@ -76,7 +73,7 @@ test('it refuses to back up a stopped store with a second hard link, and says to
 test('it refuses as store-locked while another program locks the store, and says what may hold it', async () => {
   const ctx = await setupTest();
 
-  onTestFinished(openLockHolder(ctx.dataPath, 'whole-store').close);
+  registerTestCleanup(openLockHolder(ctx.dataPath, 'whole-store').close);
 
   const code = await ctx.backup('saved', 50);
 
@@ -98,7 +95,7 @@ test('it refuses as store-locked while another program locks the store, and says
 test('it backs up while another program locks only the writes', async () => {
   const ctx = await setupTest();
 
-  onTestFinished(openLockHolder(ctx.dataPath, 'writes').close);
+  registerTestCleanup(openLockHolder(ctx.dataPath, 'writes').close);
 
   const code = await ctx.backup('saved', 50);
 
@@ -133,7 +130,7 @@ test('it refuses a backup that a running nixie took on and did not finish within
 
   const host = Bun.serve({ unix: ctx.socketPath, fetch: answerRequest });
 
-  onTestFinished(async () => {
+  registerTestCleanup(async () => {
     await host.stop(true);
   });
 
