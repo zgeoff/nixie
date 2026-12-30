@@ -15,7 +15,6 @@ function setupTest(inspectExit: number, failedPulls: number) {
 
   const logPath = join(folder, 'calls.log');
   const dockerPath = join(folder, 'docker');
-  const waitsMs: number[] = [];
 
   writeFileSync(logPath, '');
 
@@ -35,11 +34,11 @@ function setupTest(inspectExit: number, failedPulls: number) {
 
   return {
     dockerPath,
-    waitsMs,
-    sleep: (durationMs: number) => {
-      waitsMs.push(durationMs);
 
-      return Promise.resolve();
+    // a child process logs each wait, as the fake docker logs each call, so a pull that starts
+    // before the wait ends can land above it in the log
+    sleep: async (durationMs: number) => {
+      await Bun.spawn(['sh', '-c', `echo "wait ${String(durationMs)}" >> '${logPath}'`]).exited;
     },
     readCalls: () =>
       readFileSync(logPath, 'utf8')
@@ -53,10 +52,7 @@ test('it uses a local image as it is, with no pull', async () => {
 
   await runTestImagePull(ctx.dockerPath, 'garden/bun@sha256:abc', [10, 20], ctx.sleep);
 
-  expect({ calls: ctx.readCalls(), waitsMs: ctx.waitsMs }).toStrictEqual({
-    calls: ['image inspect'],
-    waitsMs: [],
-  });
+  expect(ctx.readCalls()).toStrictEqual(['image inspect']);
 });
 
 test('it pulls again after each wait until a pull succeeds', async () => {
@@ -64,10 +60,14 @@ test('it pulls again after each wait until a pull succeeds', async () => {
 
   await runTestImagePull(ctx.dockerPath, 'garden/bun@sha256:abc', [10, 20, 30], ctx.sleep);
 
-  expect({ calls: ctx.readCalls(), waitsMs: ctx.waitsMs }).toStrictEqual({
-    calls: ['image inspect', 'pull --quiet', 'pull --quiet', 'pull --quiet'],
-    waitsMs: [10, 20],
-  });
+  expect(ctx.readCalls()).toStrictEqual([
+    'image inspect',
+    'pull --quiet',
+    'wait 10',
+    'pull --quiet',
+    'wait 20',
+    'pull --quiet',
+  ]);
 });
 
 test('it fails with every pull error once the last wait has passed', async () => {

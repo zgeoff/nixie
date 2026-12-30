@@ -1,9 +1,9 @@
 import { probeImage } from '../docker/probe-image.ts';
-import { askDocker } from '../docker/run-docker.ts';
+import { runDocker } from '../docker/run-docker.ts';
 
-// Pulls the image when the host lacks it, and pulls again after each wait in waitsMs, so one failed
-// pull fails no CI job. Google's cache of Docker Hub can fail a pull for a while, such as when it
-// answers that a layer of the pinned digest is not found, and serves it on a later pull.
+// Google's cache of Docker Hub can fail a pull for a while, such as when it answers that a layer of
+// the pinned digest is not found, and serve it on a later pull. So one failed pull, even one with
+// no daemon answering, fails no CI job.
 export async function runTestImagePull(
   dockerPath: string,
   image: string,
@@ -25,7 +25,7 @@ export async function runTestImagePull(
       await sleep(waitMs);
     }
 
-    const pulled = await askDocker(dockerPath, ['pull', '--quiet', image]);
+    const pulled = await runDocker(dockerPath, ['pull', '--quiet', image]);
 
     if (pulled.code === 0) {
       return;
