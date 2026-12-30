@@ -73,14 +73,24 @@ test.each([
   {
     folder: 'deploy/pulumi-k8s',
     links: [
+      'https://www.npmjs.com/package/@heynixie/pulumi-k8s',
+      'https://github.com/zgeoff/nixie/blob/main/LICENSE',
+      'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+      'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md',
       'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#install',
       'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#back-up',
+      'https://github.com/zgeoff/nixie/blob/main/deploy/pulumi-k8s/src/types.ts',
       'https://github.com/zgeoff/nixie/releases',
     ],
   },
   {
     folder: 'libs/contract',
-    links: ['https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md'],
+    links: [
+      'https://www.npmjs.com/package/@heynixie/contract',
+      'https://github.com/zgeoff/nixie/blob/main/LICENSE',
+      'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+      'https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md',
+    ],
   },
 ])('it packs the README of $folder with the published links and anchors', async (example) => {
   const tarball = await packNpmPackage({
@@ -102,7 +112,7 @@ test.each([
 
   expect({
     readme: packed,
-    relativeLinks: packedLinks.filter((link) => link?.match(/^(?:\.\.?\/|src\/)/u)),
+    relativeLinks: packedLinks.filter((link) => !link?.match(/^(?:[a-z][a-z0-9+.-]*:|#)/iu)),
     missingLinks: example.links.filter((link) => !packedLinks.includes(link)),
   }).toStrictEqual({
     readme: written,
