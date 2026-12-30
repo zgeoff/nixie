@@ -37,15 +37,13 @@ New backups also record how many keys the store had when nixie copied it. A rest
 matching marks and checks the number of keys when the mark records it. That count detects a change
 in the number of rows. It can't identify which keys are missing.
 
-A local upgrade copy also needs its own `keys.db`. Only a verified, marked upgrade copy beside its
-store can use the existing files folder in place of attachments from the backup.
-
 ## Held work after a restore
 
 The server [holds work after a restore](../../decisions/0079-a-restored-store-starts-held.md). A
 message that was queued in the copy could have reached its recipient before the original server
 stopped. Resuming treats such a [send](../policy/sends.md) as an attempt with an unknown outcome.
 
-A failed upgrade leaves a mark naming the copy made just before it began. With the store locked, a
-rollback to that copy checks that the store still has the same history and no later events. Only
-then does the rollback keep the previous hold state and add no new hold.
+## Upgrades
+
+The server takes no copy of the store before an upgrade, so going back from an upgrade
+[can need a backup taken before it](../../decisions/0083-nixie-takes-no-copy-before-an-upgrade.md).

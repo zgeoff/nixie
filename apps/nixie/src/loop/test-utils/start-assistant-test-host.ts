@@ -207,8 +207,6 @@ async function startInMemory(options: NixiePlanOptions, deps: NixieHostDeps): Pr
     {
       keyRing: openLocalKeyRing(installed.rootKey),
       rootKeyTexts: [],
-      beforeUpgrade: null,
-      endUpgrade: null,
     },
     options,
     deps,

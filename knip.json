@@ -29,9 +29,9 @@
         "public/service-worker.js"
       ]
     },
-    // the kill tests of the restore and the upgrade copy start each child by its path
+    // the kill tests of the restore and of an upgrade start each child by its path
     "adapters/store-sqlite": {
-      "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-upgrade-child.ts"]
+      "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-killed-upgrade-child.ts"]
     },
     // the image build bundles the program by its path
     "adapters/draw-chromium": { "entry": ["src/main.ts!"] },

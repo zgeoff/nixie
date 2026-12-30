@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KEY_TABLES } from '@heynixie/events';
 import { match } from 'ts-pattern';
@@ -10,7 +10,6 @@ import { checkLiveStore } from './check-live-store.ts';
 import { RESTORE_STAGE_MARK, RESTORE_STAGE_PREFIX } from './constants.ts';
 import { formatStageIdentity } from './format-stage-identity.ts';
 import { formatStoreState } from './format-store-state.ts';
-import { probeUpgradeCopy } from './probe-upgrade-copy.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
 import { readCopiedFiles } from './read-copied-files.ts';
 import { removeRestoreStages } from './remove-restore-stages.ts';
@@ -46,13 +45,8 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
     return damaged;
   }
 
-  const isUpgradeCopy = files.isLocalUpgradePath && probeUpgradeCopy(realpathSync(files.from));
   const listKept = request.listKeptFiles;
-
-  const kept =
-    isUpgradeCopy || listKept === undefined
-      ? []
-      : await readCopiedFiles(files.backupData, listKept);
+  const kept = listKept === undefined ? [] : await readCopiedFiles(files.backupData, listKept);
 
   const counted = await countMissingInFolder({
     filesDir: files.filesCopy?.from ?? null,
@@ -70,7 +64,7 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
 
     writeFileSync(join(staging, RESTORE_STAGE_MARK), identity, { flag: 'wx', flush: true });
 
-    return await writeJoinedStore(work, staging, isUpgradeCopy, kept);
+    return await writeJoinedStore(work, staging, kept);
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
@@ -90,7 +84,6 @@ function buildFilesRefusal(work: RestoreWork, counted: MissingFiles): RefusedRes
 async function writeJoinedStore(
   work: RestoreWork,
   staging: string,
-  isUpgradeCopy: boolean,
   kept: readonly KeptFile[],
 ): Promise<RestoredBackup> {
   const request = work.request;
@@ -98,10 +91,10 @@ async function writeJoinedStore(
   const files = work.files;
   const storePath = work.lock.realPath;
   const restoring = join(staging, COPY_FILES.data);
-  const putsBack = files.hasLive ? await checkLiveStore(work, isUpgradeCopy) : false;
+  const refusal = files.hasLive ? await checkLiveStore(work) : null;
 
-  if (typeof putsBack !== 'boolean') {
-    return putsBack;
+  if (refusal !== null) {
+    return refusal;
   }
 
   // The last close removes the log, so a log left now belongs to another connection, and may
@@ -120,7 +113,6 @@ async function writeJoinedStore(
     apart: KEY_TABLES,
     storePath: restoring,
     lineID: request.ids.uuid(),
-    putsBack,
   });
 
   if (joined.kind === 'refused') {
@@ -130,8 +122,6 @@ async function writeJoinedStore(
       detail: formatJoinRefusal(request, joined),
     };
   }
-
-  const isHeld = joined.isCopy;
 
   if (files.filesCopy !== null) {
     const destination = files.filesCopy.to;
@@ -177,14 +167,9 @@ async function writeJoinedStore(
 
   steps.moveStore(restoring, storePath);
 
-  const restored: RestoredBackup = { kind: 'restored', isHeld };
+  const restored: RestoredBackup = { kind: 'restored' };
 
   work.progress.restored = restored;
-
-  // The mark names a copy of the old store and that store's line of history, so it stays in force
-  // for the old store until the swap. The restored store is on a new line, and its first upgrade
-  // ignores a mark that a kill here leaves.
-  rmSync(`${request.dataPath}.upgrading`, { force: true });
 
   return restored;
 }

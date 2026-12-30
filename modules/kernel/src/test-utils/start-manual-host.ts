@@ -40,7 +40,6 @@ export async function startManualHost<
     step: 'start',
     workers: 'manual',
     sends,
-    upgrade: held,
   });
 
   if (started.result.kind === 'refused') {

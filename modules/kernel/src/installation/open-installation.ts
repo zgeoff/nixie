@@ -17,29 +17,11 @@ export interface InstallationParts<Role extends string = string> {
   readonly roles: Readonly<Record<Role, string>>;
 }
 
-// Why an upgrade can't begin. Nothing has changed the store yet.
-export interface UpgradeRefusal {
-  readonly kind: 'refused';
-  readonly reason: 'no-room';
-  readonly detail: string;
-}
-
-// What keeps a store that holds data safe. None has a default, so a distribution that wants no copy
-// says null.
+// What keeps a store that holds data safe.
 export interface StoreGuards {
   // The root key in each form that a text writes it, as the store's adapter gives them. startHost
   // refuses a plan whose scrubText or scrubPayload leaves one in.
   readonly rootKeyTexts: readonly string[];
-
-  // Runs once before an upgrade changes a store, whether it migrates a table or only rebuilds a
-  // projection, such as to copy it. A refusal or a throw stops the start and leaves the store as it
-  // was.
-  readonly beforeUpgrade: (() => Promise<UpgradeRefusal | null>) | null;
-
-  // Ends any upgrade, this start's or one an earlier start left, such as a killed one. It runs on
-  // every start once the host is whole, whether or not the start migrated anything, and never after
-  // a failed start. A throw is reported, and the host still starts.
-  readonly endUpgrade: (() => Promise<void>) | null;
 }
 
 export interface Opening<Role extends string = string>

@@ -10,23 +10,14 @@ import { startInstalledHost } from '../test-utils/start-installed-host.ts';
 async function setupTest() {
   const store = await createTestStore([]);
 
-  const copies: string[] = [];
-
   const opening = {
     keyRing: openLocalKeyRing(new Uint8Array(32).fill(1)),
     clock: manualClock(0),
     ids: createTestIDs(),
     roles: { owner: 'Owner' },
-    beforeUpgrade: () => {
-      copies.push('copied');
-
-      return Promise.resolve(null);
-    },
   };
 
   return {
-    copies,
-
     // Starts a release whose garden has this version, this many migrations and this reset. A refused
     // start closes the store it was given, and the next start needs it open.
     start: (version: number, migrations: number, reset: () => Promise<void>, isNew = false) => {
@@ -65,7 +56,7 @@ async function setupTest() {
   };
 }
 
-test('#openLoggedStore refuses a store whose upgrade by a later release was cut short, and takes no copy', async () => {
+test('#openLoggedStore refuses a store whose upgrade by a later release was cut short', async () => {
   const ctx = await setupTest();
   const first = await ctx.start(1, 0, () => Promise.resolve(), true);
 
@@ -76,12 +67,11 @@ test('#openLoggedStore refuses a store whose upgrade by a later release was cut 
   // The later release's migration commits, and its rebuild doesn't.
   await ctx.start(3, 1, () => Promise.reject(new Error('the shed is flooded')));
 
-  ctx.copies.length = 0;
-
   const refused = await ctx.start(2, 0, () => Promise.resolve());
 
-  expect({ refused, copies: ctx.copies }).toStrictEqual({
-    refused: { kind: 'refused', reason: 'newer-store', detail: expect.any(String) },
-    copies: [],
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    reason: 'newer-store',
+    detail: expect.any(String),
   });
 });

@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, realpathSync, renameSync, statSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { toErrorFields } from '@heynixie/logger';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
@@ -10,10 +10,8 @@ import { buildUnreadableRefusal } from './build-unreadable-refusal.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { formatShellWord } from './format-shell-word.ts';
 import { isSystemError } from './is-system-error.ts';
-import { parseCopyName } from './parse-copy-name.ts';
 import { readEveryByte } from './read-every-byte.ts';
 import { readFoldersIssue } from './read-folders-issue.ts';
-import { resolveRealPath } from './resolve-real-path.ts';
 import type {
   BackupRestoreRequest,
   RestoreProgress,
@@ -94,8 +92,6 @@ async function runRestoreSteps(
       detail: `${from} holds no whole backup; name the folder that nixie backup wrote`,
     };
   }
-
-  const isLocalUpgradePath = probeLocalUpgradePath(request.dataPath, from);
 
   if (!existsSync(backupKeys)) {
     return {
@@ -181,7 +177,6 @@ async function runRestoreSteps(
         backupData,
         backupKeys,
         hasLive,
-        isLocalUpgradePath,
         filesCopy,
       },
     });
@@ -204,15 +199,6 @@ function readAccessIssue(path: string): string | null {
     // A path through a file leads to no backup, whoever reads it.
     return 'code' in error && error.code === 'ENOTDIR' ? null : error.message;
   }
-}
-
-function probeLocalUpgradePath(dataPath: string, from: string): boolean {
-  const folder = realpathSync(from);
-
-  return (
-    dirname(folder) === resolveRealPath(dirname(dataPath)) &&
-    parseCopyName(basename(dataPath), basename(folder)) !== null
-  );
 }
 
 // A missing folder is fine: the restore makes it.

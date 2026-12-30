@@ -21,11 +21,9 @@ export async function runRestore(command: RestoreCommand): Promise<number> {
     return restored.reason === 'unconfirmed' ? 2 : 1;
   }
 
-  const next = restored.isHeld
-    ? 'nixie starts held, and runs its work again once you resume it'
-    : 'the store is as it was before the upgrade, with no new hold';
-
-  print(`restored ${command.dataPath} from ${resolve(command.from)}; ${next}`);
+  print(
+    `restored ${command.dataPath} from ${resolve(command.from)}; nixie starts held, and runs its work again once you resume it`,
+  );
 
   return 0;
 }

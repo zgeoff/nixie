@@ -152,8 +152,6 @@ async function setupTest() {
       openInstallation(store, {
         ...opening,
         rootKeyTexts: [],
-        beforeUpgrade: null,
-        endUpgrade: null,
       }),
     start: (...additional: Feature[]) =>
       startInstalledHost(store, { ...opening, features: [orchard, ...additional] }),

@@ -15,10 +15,6 @@ export interface RestoreRequest {
 
   // A random ID for the line of history the restored store starts.
   readonly lineID: string;
-
-  // The data is the copy an upgrade took of the store that the rows apart come from, so the store
-  // comes back as it was when nothing has run on it since. Left out, the store comes back as a copy.
-  readonly putsBack?: boolean;
 }
 
 // Builds a store from a copy's data and keys beside where it goes, then moves it into place, so a
@@ -65,7 +61,6 @@ export async function restoreStoreCopy(
       apartPath: request.apartPath,
       tables: request.apart,
       lineID: request.lineID,
-      putsBack: request.putsBack ?? false,
     });
   } finally {
     await db.destroy();
