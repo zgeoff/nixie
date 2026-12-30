@@ -145,12 +145,12 @@ test('it lists the links of the navigation and the side panels after the article
 
 test('it lists the links of the page outside the main content it picked', () => {
   const html = `<header><a href="/account">Sign in</a></header>
-<main><article><p>The text.</p></article></main>
+<main><div><a href="/raw">Raw file</a></div><article><p>The text.</p></article></main>
 <footer><a href="/terms">Terms</a></footer>`;
 
   expect(buildReadableText(html, new URL('https://code.test/file'))).toStrictEqual({
-    text: 'The text.\n\nOther links on this page:\n- Sign in \u{E000}0\u{E001}\n- Terms \u{E000}1\u{E001}',
-    links: ['https://code.test/account', 'https://code.test/terms'],
+    text: 'Raw file \u{E000}0\u{E001}\n\nThe text.\n\nOther links on this page:\n- Sign in \u{E000}1\u{E001}\n- Terms \u{E000}2\u{E001}',
+    links: ['https://code.test/raw', 'https://code.test/account', 'https://code.test/terms'],
   });
 });
 
@@ -214,9 +214,9 @@ test('it returns the title and the main text of a page with a nav, a header and 
 });
 
 test.each([
-  ['the main element', '<main>', '</main>'],
-  ['a page with no main element', '<div>', '</div>'],
-])('it reads the text around an article in %s', (_where, open, close) => {
+  ['the main element holds both', '<main>', '</main>'],
+  ['the page has no main element', '<div>', '</div>'],
+])('it reads the text around an article when %s', (_where, open, close) => {
   const html = `<title>Lamp</title>
 ${open}<h1>Brass lamp</h1><p>Price: $49. In stock.</p><article><p>Great lamp.</p></article>${close}`;
 
