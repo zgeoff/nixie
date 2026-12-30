@@ -68,7 +68,7 @@ the `data.file` that `send-upload` printed as `<file>`:
 ```wringer
 bun verify action script-reply --text 'I have your fence.'
 bun verify action send-upload --path '<path>' --text 'My fence.'
-bun verify db query "select short_id from events_short_ids where subject_id = '<file>'"
+bun verify db query "select short_id from events_short_ids where subject_type = 'files.file' and subject_id = '<file>'"
 bun verify action script-reply --draw '{"file":"<short_id>","edit":"Make it a cartoon"}' --text 'Your cartoon is on the page.'
 ```
 
