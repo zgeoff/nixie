@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.207.1](https://github.com/zgeoff/nixie/compare/v0.207.0...v0.207.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **models:** remove unused grants and connection state ([#2968](https://github.com/zgeoff/nixie/issues/2968)) ([45d752f](https://github.com/zgeoff/nixie/commit/45d752fa18b0e89684effc479a4846eb0cc14d18))
+
 ## [0.207.0](https://github.com/zgeoff/nixie/compare/v0.206.1...v0.207.0) (2026-12-30)
 
 
