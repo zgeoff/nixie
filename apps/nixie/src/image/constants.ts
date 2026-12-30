@@ -3,5 +3,8 @@ export const SERVED_OPERATIONS = [
   'rules.list',
   'kernel.activity',
   'conversation.list',
+  'conversation.create-thread',
+  'conversation.read-thread',
+  'conversation.send',
   'conversation.read',
 ] as const;

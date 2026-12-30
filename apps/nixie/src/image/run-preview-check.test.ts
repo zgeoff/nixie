@@ -63,7 +63,7 @@ esac
       );
       if (path.endsWith('.css')) return new Response('body {}', { headers: { 'content-type': 'text/css' } });
       if (path.endsWith('/enrol')) return Response.json({ json: { token: 'fern' } });
-      const operations = ['devices.list', 'rules.list', 'kernel.activity', 'conversation.list', 'conversation.read'];
+      const operations = ['devices.list', 'rules.list', 'kernel.activity', 'conversation.list', 'conversation.create-thread', 'conversation.read-thread', 'conversation.send', 'conversation.read'];
       return Response.json({ json: { operations: operations.map(operation => ({ operation })) } });
     };`,
   );
