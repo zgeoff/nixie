@@ -13,6 +13,9 @@ export interface MemoryContextOptions {
   // Whether the thread hears what changed in memory outside it.
   readonly includesNews: (threadID: string) => boolean;
 
+  // Whether the thread can call memory_recall.
+  readonly canRecall: boolean;
+
   // The operations whose changes are worth a look for related items.
   readonly relatedAfter: readonly string[];
 
@@ -71,6 +74,7 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     const view = {
       includesNews,
       needsNewsStart,
+      canRecall: options.canRecall,
       threadID: query.threadID,
       conversationThreadID: options.conversationThreadID,
       formatDay: makeDayFormatter(query.zone, nowMs),

@@ -13,6 +13,7 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
   const readContext = makeMemoryContext({
     includesThread: (threadID) => threadID !== 'task-thread',
     includesNews: (threadID) => threadID === 'thread-1',
+    canRecall: true,
     relatedAfter: ['reminders.set'],
     conversationThreadID: 'thread-1',
     nowMs: () => ctx.clock.now(),

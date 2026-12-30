@@ -65,6 +65,7 @@ function setupTest() {
     view: {
       needsNewsStart: true,
       includesNews: false,
+      canRecall: true,
       threadID: 'thread-1',
       conversationThreadID: 'thread-1',
       formatDay: makeDayFormatter('Australia/Sydney', Date.parse('2027-05-10T00:00:00Z')),
@@ -203,4 +204,31 @@ test('it gives no block when nothing changed and nothing matches', () => {
   });
 
   expect(blocks).toStrictEqual([]);
+});
+
+test('it tells a thread that cannot call memory_recall nothing about it', () => {
+  const ctx = setupTest();
+
+  const blocks = collectContextBlocks(
+    {
+      ...ctx.none,
+      index: [
+        {
+          subject: 'owner',
+          topic: 'Pets',
+          count: 1,
+          isFolded: false,
+          gists: [{ itemID: toItemID('item-a'), shortID: 'iaaaa', gist: 'fish food' }],
+        },
+      ],
+      indexLeftOut: { topics: 1, items: 4 },
+      triggered: [ctx.other],
+    },
+    { ...ctx.view, canRecall: false },
+  );
+
+  expect({
+    count: blocks.length,
+    named: blocks.filter((block) => block.text.includes('memory_recall')),
+  }).toStrictEqual({ count: 2, named: [] });
 });

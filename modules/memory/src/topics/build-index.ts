@@ -30,7 +30,7 @@ export function buildIndex(rows: readonly LabelRow[], options: IndexOptions): Me
   let states = collectTopicRows(rows).map((row) => buildFirstState(row, options.openTopicItems));
   let index = toIndex(states);
 
-  while (countTokens(renderIndex(index, options.ownerName)) > options.tokens) {
+  while (countTokens(renderIndex(index, options.ownerName, true)) > options.tokens) {
     const next = pickShrink(states);
 
     if (next === null) {

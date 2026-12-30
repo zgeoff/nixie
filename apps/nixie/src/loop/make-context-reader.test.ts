@@ -33,6 +33,7 @@ async function setupTest(
   };
 
   return {
+    you,
     readTexts,
     script: testHost.scripted.push,
 
@@ -134,4 +135,50 @@ test('it brings a reminder while the conversation alone is paused', async () => 
       'Reminder: Call the plumber\nName: Errand\nIt was set for Tue 1 Jun, 02:00, Sydney.',
     ]);
   });
+});
+
+test('it tells an agent that has shared memory and no recall tool nothing about recall', async () => {
+  const ctx = await setupTest('2027-05-08T00:00:00Z');
+
+  await ctx.post('My name is Robin.', 'Australia/Sydney');
+
+  const messages = await ctx.you.act('conversation.read', {});
+
+  invariant(messages.kind === 'done', 'the conversation loaded');
+
+  const remembered = await ctx.you.act('memory.remember', {
+    text: 'Name is Robin',
+    gist: 'their name',
+    topic: 'people',
+    subject: 'owner',
+    sourceIDs: messages.value
+      .slice(0, 1)
+      .map((message) => ({ type: 'threads.message', id: message.messageID })),
+  });
+
+  const agent = await ctx.you.act('agents.create', { name: 'Juniper', tools: [], memory: true });
+
+  invariant(agent.kind === 'done' && remembered.kind === 'done', () =>
+    JSON.stringify([agent, remembered]),
+  );
+
+  await ctx.you.act('conversation.create-thread', {
+    agentID: agent.value.agentID,
+    message: 'Good morning.',
+  });
+
+  const index = await waitFor(() => {
+    const found = /type=\\"memory-index\\".*?<\/system-message/su.exec(
+      ctx.readInputOf('Juniper'),
+    )?.[0];
+
+    invariant(found !== undefined, 'no request carries the memory index yet');
+
+    return found;
+  });
+
+  expect({
+    hasItem: index.includes(`[${remembered.value.shortID}] their name`),
+    namesRecall: index.includes('memory_recall'),
+  }).toStrictEqual({ hasItem: true, namesRecall: false });
 });
