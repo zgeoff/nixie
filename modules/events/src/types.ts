@@ -299,9 +299,6 @@ export interface EventLog {
   // owner has no projection of.
   readIsWhole: (tx: ReadTransaction, owner: string, names: readonly string[]) => Promise<boolean>;
 
-  // Marks as forgotten each event whose key is gone, as in a legacy copy joined with later keys,
-  // and drops each key no event uses. Returns how many it erased.
-  eraseKeyless: (tx: WriteTransaction, by: Omit<Eraser, 'why'>) => Promise<number>;
   read: (tx: ReadTransaction, query: EventQuery) => Promise<readonly EventEnvelope[]>;
   readEnvelope: (tx: ReadTransaction, eventID: string) => Promise<EventEnvelope | null>;
 

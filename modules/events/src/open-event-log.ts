@@ -27,7 +27,6 @@ import { readLogRows } from './log/read-log-rows.ts';
 import { readPresent } from './log/read-present.ts';
 import { readQuotes } from './log/read-quotes.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
-import { removeKeylessContent } from './log/remove-keyless-content.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
 import { createForgetPass } from './projections/create-forget-pass.ts';
@@ -274,36 +273,6 @@ export function openEventLog(options: EventLogOptions): EventLog {
       invariant(missing === undefined, () => `${owner} has no projection named ${missing}`);
 
       return readIsWhole(tx, owner, names);
-    },
-
-    eraseKeyless: async (tx, by) => {
-      await refuseUnboundKeyRing(tx, 'erase');
-
-      const pass = createForgetPass(internals);
-
-      const keyless = await removeKeylessContent(tx, by.atMs);
-
-      for (const eventID of keyless) {
-        const envelope = await readEnvelope(tx, eventID);
-
-        if (envelope !== null) {
-          await pass.forget(tx, envelope);
-
-          memory.queueForget(tx, envelope);
-        }
-      }
-
-      if (keyless.length > 0) {
-        await writeErasedEvent(tx, internals, pass, {
-          target: { eventID: keyless[0] ?? '' },
-          erasedEventIDs: keyless,
-          by: { ...by, why: 'forget' },
-        });
-
-        await pass.finish(tx);
-      }
-
-      return keyless.length;
     },
 
     read: (tx, query) => {

@@ -87,8 +87,8 @@ export async function writeRestored(
   await withdrawForgottenQuestions(ktx, deps);
 }
 
-// A legacy backup joined with later keys can lack the keys of an action that is unsettled in the
-// backup. Replay needs a terminal state, but no readable result or new notice.
+// An earlier release could forget an action while its send was out and leave it unsettled. Replay
+// needs a terminal state, but no readable result or new notice.
 async function closeErasedActions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
   const unfinished = await ktx.db
     .selectFrom('kernel_actions')
@@ -152,7 +152,7 @@ async function writeRestoredSend(
   return isForgotten;
 }
 
-// A legacy backup can lack the keys for an action or card while the question is still open.
+// A store from an earlier release can hold an open question whose action or card was erased.
 async function withdrawForgottenQuestions(ktx: KernelWriteTx, deps: SendsDeps): Promise<void> {
   const open = await ktx.db
     .selectFrom('kernel_questions')
