@@ -5,8 +5,8 @@ import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { WordDiff } from '../../system/text/word-diff.tsx';
 import { collectHistoryEntries } from './collect-history-entries.ts';
-import { collectWordChanges } from './collect-word-changes.ts';
 import { MemorySources } from './memory-sources.tsx';
 import { MemoryWriter } from './memory-writer.tsx';
 import type { MemoryItem, MemoryStateChange, MemoryVersion } from './types.ts';
@@ -64,7 +64,7 @@ function VersionEntry(props: VersionEntryProps): ReactNode {
         {version.text === null ? (
           'No words kept.'
         ) : (
-          <ChangedWords after={version.text} before={before?.text ?? null} />
+          <WordDiff after={version.text} before={before?.text ?? version.text} />
         )}
       </span>
       {before === null || version.topic === before.topic ? null : (
@@ -76,30 +76,6 @@ function VersionEntry(props: VersionEntryProps): ReactNode {
       <MemorySources sources={version.sources} />
     </>
   );
-}
-
-interface ChangedWordsProps {
-  readonly before: string | null;
-  readonly after: string;
-}
-
-// The text, with what the version took out struck through and what it put in underlined.
-function ChangedWords(props: ChangedWordsProps): ReactNode {
-  if (props.before === null) {
-    return props.after;
-  }
-
-  return collectWordChanges(props.before, props.after).map((change, index) => {
-    if (change.kind === 'same') {
-      return <span key={index}>{change.text}</span>;
-    }
-
-    return change.kind === 'added' ? (
-      <ins key={index}>{change.text}</ins>
-    ) : (
-      <del key={index}>{change.text}</del>
-    );
-  });
 }
 
 interface StateChangeEntryProps {

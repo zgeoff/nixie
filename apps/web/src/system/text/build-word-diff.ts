@@ -5,7 +5,7 @@ export interface DiffPart {
 
 // The most cells the exact diff may fill: its table grows with the product of the 2 token counts,
 // so 2 long texts could otherwise freeze the page.
-const maxTableCells = 250_000;
+const maxTableCells = 1_000_000;
 
 export function buildWordDiff(before: string, after: string): readonly DiffPart[] {
   const left = splitTokens(before);

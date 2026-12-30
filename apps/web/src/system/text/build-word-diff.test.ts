@@ -46,6 +46,18 @@ test('it reads an empty earlier text as all added', () => {
   ]);
 });
 
+test('it keeps the words between two changes at the ends of a text of a few hundred words', () => {
+  const middle = Array.from({ length: 300 }, (_, index) => `word${index}`).join(' ');
+
+  expect(buildWordDiff(`Dig ${middle} deep`, `Rake ${middle} twice`)).toStrictEqual([
+    { kind: 'removed', text: 'Dig' },
+    { kind: 'added', text: 'Rake' },
+    { kind: 'same', text: ` ${middle} ` },
+    { kind: 'removed', text: 'deep' },
+    { kind: 'added', text: 'twice' },
+  ]);
+});
+
 test('it diffs two long texts that differ in one place, keeping the shared ends', () => {
   const words = Array.from({ length: 3000 }, (_, index) => `word${index}`);
   const head = words.slice(0, 1500).join(' ');
