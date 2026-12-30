@@ -1893,6 +1893,8 @@ test('it shows what each agent of the thread changed, and nothing from another t
     threadID: 'aspen-inbox',
     itemID: 'plum',
     shortID: 'm4',
+    agentID: 'agent-1',
+    isSystem: false,
     change: 'remembered' as const,
     version: 1,
     untilMs: null,

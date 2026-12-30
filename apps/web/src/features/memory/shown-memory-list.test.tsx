@@ -107,8 +107,24 @@ test('it shows a score to two places, and neither the words nor the score of a f
 
   ctx.stub.updateValue('memory.read-versions', {
     versions: [
-      { itemID: 'item-1', shortID: 'mem_1', version: 2, text: 'Keeps bees', score: 7.456 },
-      { itemID: 'item-2', shortID: 'mem_2', version: 1, text: null, score: null },
+      {
+        itemID: 'item-1',
+        shortID: 'mem_1',
+        agentID: 'agent-1',
+        isSystem: false,
+        version: 2,
+        text: 'Keeps bees',
+        score: 7.456,
+      },
+      {
+        itemID: 'item-2',
+        shortID: 'mem_2',
+        agentID: 'agent-1',
+        isSystem: false,
+        version: 1,
+        text: null,
+        score: null,
+      },
     ],
   });
 
