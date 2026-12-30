@@ -31,9 +31,10 @@ test.each([
     'café 100%25.pdf',
   ],
 ])('#parseContentType reads %s', (_name, header, expected) => {
-  const parsed = parseContentType(header);
-
-  expect(parsed.parameters.get('filename')).toBe(expected);
+  expect(parseContentType(header)).toStrictEqual({
+    type: 'attachment',
+    parameters: new Map([['filename', expected]]),
+  });
 });
 
 test('#parseContentType reads the type in lower case', () => {

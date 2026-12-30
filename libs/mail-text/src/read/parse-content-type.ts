@@ -5,7 +5,6 @@ export interface ContentType {
   readonly parameters: ReadonlyMap<string, string>;
 }
 
-// One numbered piece of a split parameter. Only an extended one is percent-encoded.
 interface Piece {
   readonly raw: string;
   readonly isExtended: boolean;
@@ -115,8 +114,7 @@ function decodePercents(encoded: string): string {
   );
 }
 
-// Joins the pieces from 0 up to the first one that is missing. The first piece names the charset, and
-// a letter can start in one piece and end in the next, so the bytes are joined before they are read.
+// A letter can start in one piece and end in the next, so the bytes are joined before they are read.
 function joinPieces(pieces: ReadonlyMap<number, Piece>): string {
   let charset: string | null = null;
   let joined = '';
