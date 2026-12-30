@@ -1,4 +1,4 @@
-import type { DevicesOptions, DevicesService } from '../types.ts';
+import type { DevicesService } from '../types.ts';
 
 // A lock pressed again calls off an unlock on its way, so a locked browser can still lock.
 const ALWAYS: ReadonlySet<string> = new Set([
@@ -8,12 +8,8 @@ const ALWAYS: ReadonlySet<string> = new Set([
 ]);
 
 export function makeCanRunLocked(
-  whileLocked: NonNullable<DevicesOptions['whileLocked']>,
+  whileIdleLocked: readonly string[],
 ): DevicesService['canRunLocked'] {
   return (operation, lockedBy) =>
-    ALWAYS.has(operation) ||
-    whileLocked.some(
-      (allowed) =>
-        allowed.operation === operation && (allowed.by === 'any' || allowed.by === lockedBy),
-    );
+    ALWAYS.has(operation) || (lockedBy === 'idle' && whileIdleLocked.includes(operation));
 }
