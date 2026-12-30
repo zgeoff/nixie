@@ -2181,3 +2181,54 @@ test.each([
     expect(report).toStrictEqual({ part: 'turns', isReady: true });
   });
 });
+
+test('it leaves the failing turn of the first agent in the conversation out of health once you retire it, a restart included', async () => {
+  const ctx = await setupTest([]);
+  const joined = await ctx.addGuest();
+
+  const busy = { fail: { error: 'overloaded', detail: 'busy' }, when: ctx.isOriginal } as const;
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isGuest }, busy, busy, busy);
+
+  await ctx.send('Who minds the gate?', joined.membershipVersion);
+
+  await waitFor(async () => {
+    ctx.advanceClock(60_000);
+
+    const report = await ctx.readTurnsHealth();
+
+    expect(report).toStrictEqual({
+      part: 'turns',
+      isReady: false,
+      reason: "The conversation's last 3 model requests failed, the last with overloaded.",
+    });
+  });
+
+  const chosen = await ctx.you.act('agents.choose-default', { agentID: ctx.guestID });
+
+  invariant(chosen.kind === 'done', () => JSON.stringify(chosen));
+
+  const retired = await ctx.you.act('agents.retire', {
+    agentID: field.id('agents.agent').parse(ctx.original.agentID),
+  });
+
+  invariant(retired.kind === 'done', () => JSON.stringify(retired));
+
+  await waitFor(async () => {
+    ctx.advanceClock(60_000);
+
+    const report = await ctx.readTurnsHealth();
+
+    expect(report).toStrictEqual({ part: 'turns', isReady: true });
+  });
+
+  await ctx.restart();
+
+  await waitFor(async () => {
+    ctx.advanceClock(60_000);
+
+    const report = await ctx.readTurnsHealth();
+
+    expect(report).toStrictEqual({ part: 'turns', isReady: true });
+  });
+});
