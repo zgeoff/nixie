@@ -27,7 +27,7 @@ const menu = css({ display: 'flex', flexBasis: '100%', flexDirection: 'column', 
 const options = css({ alignItems: 'flex-end', display: 'flex', flexWrap: 'wrap', gap: '2' });
 const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', gap: '1' });
 
-// Puts a question off until a time the user picks: in an hour, this evening, tomorrow morning or a
+// Puts a question off until a time the user picks: in an hour, the next evening, tomorrow morning or a
 // time of their own, on the clock of the zone nixie is set to.
 export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
