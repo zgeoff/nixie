@@ -1426,6 +1426,33 @@ test('it tells the others that an agent left and joined again between their turn
   );
 });
 
+test('it names the agent that wrote a reply to the other agents', async () => {
+  const ctx = await setupTest([]);
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push(
+    { ...ctx.silent, when: ctx.isOriginal },
+    { text: 'The egret stayed.', when: ctx.isGuest },
+    { ...ctx.silent, when: ctx.isOriginal },
+  );
+
+  await ctx.send('Which bird stayed?', joined.membershipVersion);
+
+  const heard = await waitFor(() => {
+    const words = ctx.scripted.requests
+      .filter(ctx.isOriginal)
+      .flatMap((request) => request.messages)
+      .flatMap((message) => (message.role === 'user' ? [message.text] : []))
+      .find((text) => text.includes('The egret stayed.'));
+
+    expect(words).toBeString();
+
+    return words;
+  });
+
+  expect(heard).toMatch(/From agent .*Kestrel.*The egret stayed\./su);
+});
+
 test('it tells the others that an agent left once you retire it', async () => {
   const ctx = await setupTest([]);
   const joined = await ctx.addGuest();

@@ -16,6 +16,7 @@ interface InboxMessage {
 
 interface PeerWords {
   readonly agentID: string;
+  readonly agentName: string | null;
   readonly originThreadID: string | null;
   readonly text: string;
 }
@@ -28,6 +29,7 @@ export function createInboxMessageTypes(
   const agentWords = schemas.messageWords.extend({
     text: field.modelText(),
     agentID: field.modelText(),
+    agentName: field.modelText().nullable(),
     originThreadID: field.modelText().nullable(),
   });
 
@@ -48,15 +50,24 @@ export function createInboxMessageTypes(
     value: agentWords,
     hasWords: true,
     pickShownAs: () => 'agent-message',
-    formatWords: (shown: PeerWords) =>
-      shown.originThreadID === null
-        ? `From agent ${shown.agentID}\n${shown.text}`
-        : `From agent ${shown.agentID} in thread ${shown.originThreadID}\n${shown.text}`,
+    formatWords: (shown: PeerWords) => {
+      const agent =
+        shown.agentName === null ? shown.agentID : `${shown.agentName} (${shown.agentID})`;
+
+      return shown.originThreadID === null
+        ? `From agent ${agent}\n${shown.text}`
+        : `From agent ${agent} in thread ${shown.originThreadID}\n${shown.text}`;
+    },
     readValue: async (wired: WiredRead, query: InboxReference) => {
       const post = await readInboxPost(wired, query, read);
 
       return post?.author.kind === 'agent' && post.words !== null
-        ? { ...post.words, agentID: post.author.agentID, originThreadID: post.originThreadID }
+        ? {
+            ...post.words,
+            agentID: post.author.agentID,
+            agentName: post.replyAuthor?.name ?? null,
+            originThreadID: post.originThreadID,
+          }
         : null;
     },
   } as const;
