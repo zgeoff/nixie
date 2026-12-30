@@ -199,6 +199,45 @@ test('it keeps the message and the start date that another tab saved when you ch
   ]);
 });
 
+test('it keeps the message that another tab saved after you typed in yours and put it back', async () => {
+  const item = {
+    scheduleID: 'sch_8642',
+    agentID: 'cataloguer',
+    author: { kind: 'user' },
+    setBy: { kind: 'user' },
+    originThreadID: null,
+    message: 'Check the index.',
+    timing: 'Once on Tuesday at 09:00 (UTC)',
+    when: { at: Date.parse('2032-04-20T09:00:00Z') },
+    state: 'scheduled',
+    reason: null,
+    nextAtMs: Date.parse('2032-04-20T09:00:00Z'),
+  } as const;
+
+  const ctx = setupTest([item]);
+
+  const edit = await ctx.rendered.findByRole('button', { name: 'Edit schedule' });
+
+  await ctx.user.click(edit);
+
+  const message = ctx.rendered.getByRole('textbox', { name: 'Opening message' });
+
+  await ctx.user.type(message, '!');
+  await ctx.user.type(message, '{Backspace}');
+  await ctx.updateItems([{ ...item, message: 'Check the returns desk.' }]);
+  await ctx.rendered.findByText('Check the returns desk.', { selector: 'p' });
+  await ctx.user.selectOptions(ctx.rendered.getByRole('combobox', { name: 'Timing' }), 'once');
+
+  fireEvent.change(ctx.rendered.getByLabelText('Date and time (UTC)'), {
+    target: { value: '2032-04-21T10:00' },
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save changes' }));
+  await ctx.rendered.findByRole('button', { name: 'Edit schedule' });
+
+  expect(ctx.edits).toStrictEqual([{ when: { at: Date.parse('2032-04-21T10:00:00Z') } }]);
+});
+
 test('it sends the start date for an hourly interval and keeps the saved recurrence choices', async () => {
   const schedule = {
     repeat: { frequency: 'hourly', byDay: ['tue'] },

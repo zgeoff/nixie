@@ -4,6 +4,7 @@ import { formatLocalTime } from '../../../system/questions/format-local-time.ts'
 import { parseLocalTime } from '../../../system/questions/parse-local-time.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { isSameValue } from '../../../system/utils/is-same-value.ts';
+import { pickField } from '../../../system/utils/pick-field.ts';
 import type { EditableRepeat, ScheduleEdit, ScheduleItem, ScheduleTiming } from './types.ts';
 
 interface Props<Repeat extends EditableRepeat> {
@@ -31,11 +32,27 @@ export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Rep
   // Holds only what you typed, so a field you left alone follows a change made in another tab.
   const [typed, setTyped] = useState<TypedFields>({});
   const [issue, setIssue] = useState<string | null>(null);
-  const message = typed.message ?? props.item.message;
-  const newTime = typed.newTime ?? oneTime;
-  const repeatTimes = typed.repeatTimes ?? (repeat?.repeat.at ?? []).join(', ');
-  const repeatInterval = typed.repeatInterval ?? String(repeat?.repeat.interval ?? 1);
-  const repeatStarts = typed.repeatStarts ?? repeat?.repeat.starts ?? '';
+
+  const saved = {
+    message: props.item.message,
+    newTime: oneTime,
+    repeatTimes: (repeat?.repeat.at ?? []).join(', '),
+    repeatInterval: String(repeat?.repeat.interval ?? 1),
+    repeatStarts: repeat?.repeat.starts ?? '',
+  };
+
+  const unsaved = omitSaved(typed, saved);
+
+  // Forgets a field that you put back, so it follows a later change made in another tab too.
+  if (!isSameValue(unsaved, typed)) {
+    setTyped(unsaved);
+  }
+
+  const message = typed.message ?? saved.message;
+  const newTime = typed.newTime ?? saved.newTime;
+  const repeatTimes = typed.repeatTimes ?? saved.repeatTimes;
+  const repeatInterval = typed.repeatInterval ?? saved.repeatInterval;
+  const repeatStarts = typed.repeatStarts ?? saved.repeatStarts;
 
   const updateTyped = (change: TypedFields) => {
     setTyped((current) => ({ ...current, ...change }));
@@ -186,6 +203,12 @@ export function ScheduleEditForm<Repeat extends EditableRepeat>(props: Props<Rep
         </button>
       </div>
     </form>
+  );
+}
+
+function omitSaved(typed: TypedFields, saved: Required<TypedFields>): TypedFields {
+  return Object.fromEntries(
+    Object.entries(typed).filter(([field, value]) => value !== pickField(saved, field)),
   );
 }
 
