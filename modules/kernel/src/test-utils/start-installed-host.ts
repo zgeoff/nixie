@@ -30,7 +30,7 @@ type InstalledStart<Result extends StartResult<never>> =
 
 // Opens the installation and starts a host on it as a distribution does, with the worker loops
 // running. Left out, the policy allows all, nothing is scrubbed and every late notice
-// is taken. The result carries the actor of each role too. A refusal closes the store.
+// is taken. A refusal closes the store.
 export async function startInstalledHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
