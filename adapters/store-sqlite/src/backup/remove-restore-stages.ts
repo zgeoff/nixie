@@ -1,4 +1,4 @@
-import { readdirSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { RESTORE_STAGE_PREFIX } from './constants.ts';
@@ -8,8 +8,8 @@ import { resolveRealPath } from './resolve-real-path.ts';
 // What mkdtemp adds to the prefix.
 const STAGE_SUFFIX = /^[A-Za-z0-9]{6}$/u;
 
-// A killed restore can leave data and keys joined here, and nothing else. Call under the store's
-// writer lock. It keeps a folder that holds anything else, such as a backup, or a protected path.
+// A killed restore can leave data and keys joined here, in one file. Call under the store's writer
+// lock. It keeps a folder that holds a protected path, or keys in a file of their own, as a backup does.
 export function removeRestoreStages(
   storePath: string,
   protectedPaths: readonly (string | null)[],
@@ -28,8 +28,8 @@ export function removeRestoreStages(
       entry.isDirectory() &&
       entry.name.startsWith(prefix) &&
       STAGE_SUFFIX.test(entry.name.slice(prefix.length)) &&
-      readdirSync(folder).every((name) => name.startsWith(COPY_FILES.data)) &&
-      !protectedRealPaths.some((path) => isInside(path, folder))
+      !protectedRealPaths.some((path) => isInside(path, folder)) &&
+      !existsSync(join(folder, COPY_FILES.apart))
     ) {
       rmSync(folder, { recursive: true, force: true });
     }
