@@ -73,7 +73,7 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
   if (isRecord(latest?.value) && Object.hasOwn(latest.value, earlier.field)) {
     const named = matches({ ...latest.input, ...latest.value })
       ? latest
-      : results.findLast((result) => matches(result.input));
+      : results.slice(0, -1).findLast((result) => matches(result.input));
 
     if (isRecord(named?.value) && Object.hasOwn(named.value, earlier.field)) {
       return named.value[earlier.field];

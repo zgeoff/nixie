@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTestProgram } from './test-utils/create-test-program.ts';
@@ -143,15 +144,17 @@ test('it restores only the files of the backup when it sets the store aside', as
 
   await Bun.write(join(ctx.filesPath, 'pears.txt'), 'a file the backup lacks');
   await Bun.write(join(ctx.filesPath, 'plums.txt'), 'the live plums');
+  await Bun.write(join(ctx.requestCopiesPath, 'request'), 'a copy that no backup holds');
   await Bun.write(join(ctx.backupPath, 'files', 'plums.txt'), 'the plums of the backup');
   await runner.restore(ctx.backupPath, { setsStoreAside: true });
 
   const names = await readdir(ctx.filesPath);
   const plums = await Bun.file(join(ctx.filesPath, 'plums.txt')).text();
 
-  expect({ names, plums }).toStrictEqual({
+  expect({ names, plums, hasCopies: existsSync(ctx.requestCopiesPath) }).toStrictEqual({
     names: ['plums.txt'],
     plums: 'the plums of the backup',
+    hasCopies: false,
   });
 });
 

@@ -14,6 +14,7 @@ const nixieEnvSchema = z
   .object({
     NIXIE_DATA_PATH: z.string(),
     NIXIE_FILES_DIR: z.string().optional(),
+    NIXIE_REQUEST_COPIES_DIR: z.string().optional(),
     NIXIE_ROOT_KEY_PATH: z.string(),
   })
   .catchall(z.string());
@@ -174,10 +175,10 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
 
   // A restore keeps each file that is already there, so an old file would hide that the backup lacks it.
   const removeStore = async () => {
-    await rm(env.NIXIE_DATA_PATH, { force: true });
-
-    if (env.NIXIE_FILES_DIR !== undefined) {
-      await rm(env.NIXIE_FILES_DIR, { recursive: true, force: true });
+    for (const path of [env.NIXIE_DATA_PATH, env.NIXIE_FILES_DIR, env.NIXIE_REQUEST_COPIES_DIR]) {
+      if (path !== undefined) {
+        await rm(path, { recursive: true, force: true });
+      }
     }
   };
 

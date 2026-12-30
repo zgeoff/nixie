@@ -9,6 +9,7 @@ export async function createTestProgram() {
   const cliPath = join(folder, 'program.js');
   const dataPath = join(folder, 'data', 'nixie.db');
   const filesPath = join(folder, 'data', 'files');
+  const requestCopiesPath = join(folder, 'data', 'request-copies');
   const lines: string[] = [];
 
   // A stand-in for nixie's program. Its restore adds only the files that the files folder lacks, as
@@ -68,6 +69,7 @@ if (command !== 'start') {
     lines,
     dataPath,
     filesPath,
+    requestCopiesPath,
 
     // a folder for the test to write a backup in
     backupPath: join(folder, 'fetched'),
@@ -80,6 +82,7 @@ if (command !== 'start') {
           PATH: process.env['PATH'],
           NIXIE_DATA_PATH: dataPath,
           NIXIE_FILES_DIR: filesPath,
+          NIXIE_REQUEST_COPIES_DIR: requestCopiesPath,
           NIXIE_ROOT_KEY_PATH: join(folder, 'data', 'root.key'),
           NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
         },

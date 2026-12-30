@@ -73,6 +73,23 @@ test('it takes the item that the latest search lists over one that an earlier ca
   });
 });
 
+test('it rejects a field whose value the result changed from the one that where names', () => {
+  const body = buildScriptedBody([
+    { name: 'notebook_read', input: { part: 'all' }, result: '{"noteID":"nte_1","part":1}' },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'notebook_read',
+        input: { part: { from: 'notebook_read', where: { part: 'all' }, field: 'part' } },
+      },
+    ],
+  });
+
+  expect(() => getReplyContent(reply, body)).toThrow('no result of notebook_read holds part');
+});
+
 test('it takes a value that every match of an unordered list shares', () => {
   const body = buildScriptedBody([
     {
