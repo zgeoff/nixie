@@ -5,6 +5,12 @@ Grok Voice, from xAI. During a call, your voice, the agent's persona and instruc
 tools give back go to that service. Each time the speech connection opens, including on a reconnect,
 nixie sends recent chat. xAI charges for each minute.
 
+For an agent with shared memory, nixie also sends xAI the memory index each time the call connects
+or reconnects. The index holds a short line for each memory, grouped by topic. When space runs
+short, some lines are left out or folded away. The full text of a memory goes to xAI only when the
+assistant looks it up on the call. A memory with no short line of its own is the exception: the
+index holds the start of its text, which can be all of it.
+
 ## Connect the speech service
 
 1. Sign up at the [xAI console](https://console.x.ai), and add credit.

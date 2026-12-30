@@ -639,8 +639,11 @@ test('it shows the key field and says what goes to the speech service before you
   const shown = {
     note: rendered.queryAllByText(
       'During a call, we send your voice, the agent’s persona and instructions, and tool results ' +
-        'to Lark Voice at https://speech.example. Each time the call connects, we send recent ' +
-        'chat.',
+        'to Lark Voice at https://speech.example. Each time the call connects or reconnects, we ' +
+        'send recent chat. For an agent with shared memory, we also send Lark Voice the memory ' +
+        'index: a short line for each memory (or the start of its text, if it has none), grouped ' +
+        'by topic, with some left out or folded when space runs short. A memory’s full text goes ' +
+        'only when the assistant looks it up on the call.',
     ).length,
     buttons: rendered.getAllByRole('button').map((button) => button.textContent),
   };

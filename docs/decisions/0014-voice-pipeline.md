@@ -1,16 +1,17 @@
 # 0014: Let the speech model answer calls directly
 
 - Date: 2026-10-25
-- Updated: 2026-12-29
+- Updated: 2026-12-30
 - Decided by: the user
 - Status: decided
 
 ## Decision
 
 Use a native speech model for both sides of the [call](../architecture/connections/calls.md). Keep
-each call on its own thread. Open the speech session with pinned memories as instructions and recent
-chat as background. The conversation can send a brief, and the speech model can ask for relevant
-history. Keep tools, approvals and the transcript on the host. Send longer jobs to the
+each call on its own thread. Open the speech session with the memory index at the end of its
+instructions, for an agent with shared memory, and recent chat as background. The conversation can
+send a brief, and the speech model can ask for relevant history. Keep tools, approvals and the
+transcript on the host. Send longer jobs to the
 [loop](0060-one-harness-a-thin-loop-on-the-event-log.md).
 
 ## Why
@@ -18,6 +19,8 @@ history. Keep tools, approvals and the transcript on the host. Send longer jobs 
 - Callers can hear an answer without waiting for a second model to interpret every request.
 - Callers can pick up a recent chat topic without explaining it again or waiting for the model to
   look it up.
+- The speech model knows what it can look up, and the agent can already recall those memories on a
+  call. The cost is that the index's short lines go to the speech service on every connection.
 - The host can enforce the same tool rules across providers.
 
 ## Rejected alternatives

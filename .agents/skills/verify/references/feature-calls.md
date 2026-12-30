@@ -20,12 +20,14 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - quiet hours: nixie still rings during quiet hours and flags the timing in the tool result.
 - refused ring: nixie refuses to ring if no browser has notices on, "Do not disturb" is on, a call
   is in progress, or the speech key is missing.
-- opening: nixie sends recent chat to the speech model as background.
+- opening: nixie sends recent chat to the speech model as background. For an agent with shared
+  memory, the instructions end with the memory index.
 - brief: the conversation passes words to the call that goes on.
 - tools: the assistant can search the shared tool catalogue on a call. A card it raises waits on
   `/approvals`, and pops up on every other page of each open browser.
 - reconnect: the call shows "Reconnecting" while nixie or the speech service is unavailable. When
-  the call resumes, nixie sends recent chat again, along with the call so far.
+  the call resumes, nixie sends recent chat again, along with the call so far, and reads the memory
+  index afresh.
 - forget: forget a spoken line during the call. You can keep speaking in the same session.
 - refused by a rule: a rule that denies the speech service ends the call within a minute.
 - locked: a browser that locks by itself keeps "Mute" and "Hang up" on its cover. "Lock now" asks
@@ -98,6 +100,11 @@ bun verify speech sessions
 To check what a call opens with, send a chat message, as the [chat map](feature-chat.md) says. Then
 start a call, run `bun verify speech sessions` before you call any tools, and look for the message
 in the background.
+
+To check the memory index, save a memory from a chat turn, as the [memory map](feature-memory.md)
+says, with a short line that differs from its text. Then start a call and run
+`bun verify speech sessions`. Check that the latest session's instructions end with the index, and
+that the index holds the short line and leaves out the rest of the text.
 
 To see the call come back, take the speech service away for a few seconds. Then restart nixie with
 `advance-clock --off`:

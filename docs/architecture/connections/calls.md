@@ -24,6 +24,10 @@ brief to the call without taking over its thread.
 When a speech session opens or reconnects, nixie sends recent chat and the call so far as
 background, so the caller can pick up where they left off.
 
+For an agent with shared memory, the instructions end with the
+[memory index](../assistant/memory.md), read afresh for each session. The speech model then knows
+what it can look up, and it fetches the whole text of a memory only when it asks for one.
+
 ## Who has the call
 
 Several browsers can receive the same ring. The server checks the deadline at the moment of the
