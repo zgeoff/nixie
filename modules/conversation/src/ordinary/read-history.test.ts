@@ -26,6 +26,7 @@ async function setupTest() {
       scrubText: (text) => text,
       giveWithoutRecipients: () => Promise.resolve(null),
       stopMembershipTriggers: () => Promise.resolve(),
+      handOnTriggers: () => Promise.resolve(),
     },
   });
 

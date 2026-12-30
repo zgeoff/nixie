@@ -71,14 +71,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     models: needs.modelChoice,
     files: needs.files,
     scrubText: needs.secretsService.scrubText,
-    stopMembershipTriggers: async (wired, participant, heir) => {
-      await threading.handOnTriggers(wired, participant.inboxID, {
+    stopMembershipTriggers: (wired, participant) =>
+      threading.stopTriggersForInbox(wired, participant.inboxID),
+    handOnTriggers: (wired, participant, heir) =>
+      threading.handOnTriggers(wired, participant.inboxID, {
         inboxID: heir.inboxID,
         triggers: CONVERSATION_TRIGGERS,
-      });
-
-      await threading.stopTriggersForInbox(wired, participant.inboxID);
-    },
+      }),
   });
 
   const legacy = createLegacyTasks(

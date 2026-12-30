@@ -10,3 +10,6 @@ export const OFFERS = {
     message: CHAT_MESSAGE_TYPES.wentQuiet,
   },
 } as const;
+
+// How often a wait for a quiet conversation looks at the zone again.
+export const LOOK_EVERY_MS = 60 * 60_000;

@@ -91,10 +91,10 @@ export interface OrdinaryOptions {
     wired: WiredTx,
     delivery: OrdinaryDelivery,
   ) => Promise<FileRefusal | null>;
+  readonly stopMembershipTriggers: (wired: WiredTx, participant: Participant) => Promise<void>;
 
-  // Ends the triggers of a participant that leaves. Those of the conversation itself go on to the heir,
-  // who stays.
-  readonly stopMembershipTriggers: (
+  // Gives the heir the participant's triggers that belong to the conversation.
+  readonly handOnTriggers: (
     wired: WiredTx,
     participant: Participant,
     heir: Participant,

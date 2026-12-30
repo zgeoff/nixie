@@ -56,7 +56,7 @@ import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
 import { buildChatStop } from './operations/build-chat-stop.ts';
 import type { ChatThread } from './operations/types.ts';
 import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
-import { OFFERS } from './quiet/constants.ts';
+import { LOOK_EVERY_MS, OFFERS } from './quiet/constants.ts';
 import { parseDuePayload } from './quiet/parse-due-payload.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
 import { quietMatch } from './quiet/quiet-match.ts';
@@ -68,9 +68,6 @@ import { readTurnAudience } from './read-turn-audience.ts';
 import { makePolicyGuard } from './stop/make-policy-guard.ts';
 import { STOPPED_PROJECTION } from './stop/stopped-projection.ts';
 import type { ChatScope, ChatTables, CreateConversationOptions } from './types.ts';
-
-// How often a wait for a quiet conversation looks at the zone again.
-const LOOK_EVERY_MS = 60 * 60_000;
 
 interface QuietWait {
   readonly waitID: string;
@@ -439,7 +436,8 @@ export function createConversation(options: CreateConversationOptions) {
       atMs: tx.nowMs,
       isMatch: (_match, candidateID) => candidateID === waitID,
       message: {
-        key: `${waitID}/${String(next.closesAtMs)}`,
+        // By what was asked for, so agents that wait for the same quiet bring one message.
+        key: JSON.stringify([match, next.closesAtMs]),
         value: lastMessageAtMs === null ? {} : { lastMessageAtMs },
       },
     });

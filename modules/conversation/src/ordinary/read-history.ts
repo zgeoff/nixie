@@ -7,6 +7,7 @@ import { parsePostedFiles } from '../chat/operations/parse-posted-files.ts';
 import { pickMessageAuthor } from '../chat/operations/pick-message-author.ts';
 import { pickMessageText } from '../chat/operations/pick-message-text.ts';
 import type { ChatScope, CreateConversationOptions } from '../chat/types.ts';
+import { dropRepeatedNotices } from './drop-repeated-notices.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readParticipation } from './read-participation.ts';
 import { schemas } from './schemas.ts';
@@ -74,6 +75,7 @@ export async function readHistory(
 
   const ordered = dropRepeatedNotices(
     [...canonical, ...records.flat()].toSorted((left, right) => left.seq - right.seq),
+    query.isNewest === true,
   );
 
   return query.isNewest === true ? ordered.slice(-limit) : ordered.slice(0, limit);
@@ -364,23 +366,4 @@ function pickLegacyAuthor(entry: RecordedMessage, agentID: string): OrdinaryMess
   }
 
   return { kind: 'feature', feature: entry.sender };
-}
-
-// A feature's notice that reached several agents at once stands in the inbox of each. The thread shows
-// the first.
-function dropRepeatedNotices(messages: readonly OrdinaryMessage[]): readonly OrdinaryMessage[] {
-  const shown = new Set<string>();
-
-  return messages.filter((message) => {
-    if (message.author.kind !== 'feature' || message.words === null) {
-      return true;
-    }
-
-    const notice = JSON.stringify([message.atMs, message.author.feature, message.words.text]);
-    const isRepeat = shown.has(notice);
-
-    shown.add(notice);
-
-    return !isRepeat;
-  });
 }

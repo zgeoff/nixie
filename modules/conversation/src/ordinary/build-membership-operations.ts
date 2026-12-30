@@ -251,11 +251,20 @@ async function writeAddition(
     messages.set(message.messageID, { ...message, words: message.words });
   }
 
+  const active = await readActiveParticipants(tx, threadID, deps.options.readAgentName);
+
   const participant = await writeMembershipOpened(
     tx,
     { threadID, agentID: agent.agentID, model: null },
     deps.chat.open,
   );
+
+  // With every other agent retired, nobody was there to take their triggers.
+  if (active.length === 0) {
+    for (const retired of audience.participants) {
+      await deps.options.handOnTriggers(tx.wired, retired, participant);
+    }
+  }
 
   for (const message of [...messages.values()].toSorted((left, right) => left.seq - right.seq)) {
     const canonical = await tx.db
@@ -397,7 +406,8 @@ async function writeRemoval(
 
   await tx.append({ kind: ORDINARY_KINDS.membershipClosed, subject, clear: { threadID } });
   await tx.stopCause(subject);
-  await deps.options.stopMembershipTriggers(tx.wired, participant, target.value.heir);
+  await deps.options.handOnTriggers(tx.wired, participant, target.value.heir);
+  await deps.options.stopMembershipTriggers(tx.wired, participant);
   await deps.chat.stopTurn(tx.wired, participant.inboxID);
 
   return done({
