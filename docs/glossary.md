@@ -58,6 +58,7 @@ as a saved model request, can remain.
 | Persona      | Who the assistant is and how it speaks, in your words. nixie comes with none. See the [example](guides/examples/instructions.md#a-persona).                                      |
 | Pinned       | Said of a picture that stays on the "Images" page.                                                                                                                               |
 | Prompt       | The instructions and context a model receives for a particular request. Preview the instructions on the **Instructions** page or inspect a past reply to see its model requests. |
+| System       | Said of a memory, note or moment that every agent sees. Without the mark, only the agent that made it and you see it.                                                            |
 | Retired      | Put away and no longer used, but still there to bring back. You can retire a fact, a skill or a rule.                                                                            |
 | Self-note    | A fact in memory that the assistant keeps about its own work.                                                                                                                    |
 | Skill        | A folder of instructions for one kind of work, which the assistant reads when the work matches. See [Bring in a skill](guides/bring-in-a-skill.md).                              |
