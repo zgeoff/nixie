@@ -5,22 +5,34 @@ import invariant from 'tiny-invariant';
 import { openBrowserPage } from './open-browser-page.ts';
 
 function setupTest() {
-  return {
-    openPage: async (html: string) => {
+  const site = {
+    // Serves html at every path but /worker.js, which answers an empty service worker.
+    serve: (html: string) => {
       const server = Bun.serve({
         hostname: '127.0.0.1',
         port: 0,
-        fetch: () => new Response(html, { headers: { 'content-type': 'text/html' } }),
+        fetch: (request) =>
+          new URL(request.url).pathname === '/worker.js'
+            ? new Response('', { headers: { 'content-type': 'text/javascript' } })
+            : new Response(html, { headers: { 'content-type': 'text/html' } }),
       });
 
       registerTestCleanup(() => server.stop(true));
 
-      const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
+      return server;
+    },
+    openOn: async (origin: string) => {
+      const page = await openBrowserPage(origin, () => Promise.resolve('unused-code'));
 
-      await page.view.navigate(server.url.origin);
+      await page.view.navigate(origin);
 
       return page;
     },
+  };
+
+  return {
+    ...site,
+    openPage: (html: string) => site.openOn(site.serve(html).url.origin),
   };
 }
 
@@ -40,6 +52,46 @@ test('it releases the Chrome tab when the test ends', async () => {
   });
 
   expect(view.deref()).toBeDefined();
+});
+
+test('it leaves nothing in the storage of its site for a later test that gets the same port', async () => {
+  const ctx = setupTest();
+  const server = ctx.serve('<p>Garden</p>');
+
+  // Registered before the page opens, so it runs after the page's own cleanups, while the server
+  // still answers, as a tab of the next test on this port would.
+  registerTestCleanup(async () => {
+    const later = new Bun.WebView({ backend: 'chrome', width: 400, height: 300 });
+
+    try {
+      await later.navigate('about:blank');
+      await later.navigate(server.url.origin);
+
+      const left: unknown = await later.evaluate(`(async () => ({
+        local: localStorage.getItem('seed'),
+        databases: (await indexedDB.databases()).map((database) => database.name),
+        caches: await caches.keys(),
+        workers: (await navigator.serviceWorker.getRegistrations()).length,
+      }))()`);
+
+      expect(left).toStrictEqual({ local: null, databases: [], caches: [], workers: 0 });
+    } finally {
+      later.close();
+    }
+  });
+
+  const page = await ctx.openOn(server.url.origin);
+
+  await page.view.evaluate(`(async () => {
+    localStorage.setItem('seed', 'peas');
+    await new Promise((resolve, reject) => {
+      const opening = indexedDB.open('shed');
+      opening.onsuccess = () => { opening.result.close(); resolve(null); };
+      opening.onerror = () => { reject(opening.error); };
+    });
+    await (await caches.open('shed')).put('/seed', new Response('peas'));
+    await navigator.serviceWorker.register('/worker.js');
+  })()`);
 });
 
 test('it clicks a button by its label as a person does and waits for the text it adds', async () => {
