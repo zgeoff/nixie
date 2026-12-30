@@ -11,6 +11,24 @@ const clickTryMs = 1000;
 export async function openBrowserPage(url: string, readCode: () => Promise<string>) {
   const view = new Bun.WebView({ backend: 'chrome', width: 1280, height: 860 });
 
+  // A test run's tabs share one Chrome profile, and a later test can get this port. A tab of its own
+  // clears the storage, as the test may close this one. Cookies stay: Chrome keys them by host
+  // alone, so clearing them would sign out a tab of another port.
+  registerTestCleanup(async () => {
+    const cleaner = new Bun.WebView({ backend: 'chrome', width: 400, height: 300 });
+
+    try {
+      await cleaner.navigate('about:blank');
+
+      await cleaner.cdp('Storage.clearDataForOrigin', {
+        origin: new URL(url).origin,
+        storageTypes: 'local_storage,indexeddb,cache_storage,service_workers,file_systems',
+      });
+    } finally {
+      cleaner.close();
+    }
+  });
+
   registerTestCleanup(() => {
     view.close();
   });
