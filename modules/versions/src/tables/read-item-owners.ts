@@ -32,11 +32,17 @@ export async function readItemOwners(
   const rows: readonly OwnerRow[] =
     itemIDs === null ? await select(null) : await readByChunk(itemIDs, select);
 
-  const flagged = await toTableReader<FlagRow>(db)
-    .selectFrom(names.flags)
-    .select('item_id')
-    .where('flag', '=', SYSTEM_FLAG)
-    .execute();
+  const selectFlagged = (chunk: readonly string[] | null) => {
+    const query = toTableReader<FlagRow>(db)
+      .selectFrom(names.flags)
+      .select('item_id')
+      .where('flag', '=', SYSTEM_FLAG);
+
+    return (chunk === null ? query : query.where('item_id', 'in', chunk)).execute();
+  };
+
+  const flagged =
+    itemIDs === null ? await selectFlagged(null) : await readByChunk(itemIDs, selectFlagged);
 
   const system = new Set(flagged.map((row) => row.item_id));
 

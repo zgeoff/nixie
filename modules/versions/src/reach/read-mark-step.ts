@@ -35,11 +35,11 @@ export async function readMarkStep<
     reach: request.reach,
   });
 
-  const heads = await versioned.list(tx, { state: 'any' });
+  const versions = await versioned.readCurrentVersions(tx, itemIDs);
 
   return pickMarkStep(request.items, {
     held,
-    versions: new Map(heads.map((head) => [head.item.id, head.version])),
+    versions,
     isSystem: request.isSystem,
   });
 }

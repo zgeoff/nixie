@@ -1,5 +1,6 @@
 import { done } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
+import { isWhose } from '@heynixie/versions';
 import { z } from 'zod';
 import { NOTES_PER_PAGE, READS_NOTES } from '../../constants.ts';
 import { listInput } from '../../inputs/list-input.ts';
@@ -41,11 +42,11 @@ export function buildList(parts: NotebookParts): Operation<NotebookScope, ListIn
 
       // links count from every note within reach, whatever the list is narrowed to
       const rows = await readNoteRows(tx, asker);
-      const narrowed = await readNoteRows(tx, { ...asker, whose: input.whose });
 
+      const narrowed = [...rows.values()].filter((row) => isWhose(row, input.whose));
       const compare = input.order === 'oldest' ? compareOldest : compareNewest;
 
-      const listed = [...narrowed.values()]
+      const listed = narrowed
         .filter(
           (row) =>
             (input.isPrivate === undefined || row.isPrivate === input.isPrivate) &&

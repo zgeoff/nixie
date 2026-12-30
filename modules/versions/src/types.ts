@@ -258,6 +258,12 @@ export interface VersionedCore<
     item: SubjectRef,
   ) => Promise<readonly VersionHead[]>;
 
+  // The current version of each item given that isn't forgotten, by item ID. It opens no body.
+  readonly readCurrentVersions: (
+    tx: ReadTx<VersionsScope<Owner, Type, Tables>>,
+    itemIDs: readonly string[],
+  ) => Promise<ReadonlyMap<string, number>>;
+
   // Who made each item and whether it is system, by item ID, for the items given or for every item
   // when none is given.
   readonly readOwners: (

@@ -45,7 +45,8 @@ export async function readHeldItems(
   return held;
 }
 
-function isWhose(item: HeldItem, whose: Whose | undefined): boolean {
+// Whether an item is one that a list or a search narrowed to this keeps.
+export function isWhose(item: HeldItem, whose: Whose | undefined): boolean {
   if (whose === undefined) {
     return true;
   }
