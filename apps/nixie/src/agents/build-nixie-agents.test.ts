@@ -261,6 +261,69 @@ test('it gives an agent what you chose alone, and everything again once you ask 
   });
 });
 
+test('it gives a limited agent the usual access again once you ask for it', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const created = await nixie.you.act('agents.create', {
+    name: 'Juniper',
+    accounts: [],
+    skills: [],
+    places: ['host kiln.example'],
+  });
+
+  invariant(created.kind === 'done', () => JSON.stringify(created));
+
+  const agentID = created.value.agentID;
+
+  const edited = await nixie.you.act('agents.edit', {
+    agentID,
+    accounts: null,
+    skills: null,
+    places: null,
+  });
+
+  invariant(edited.kind === 'done', () => JSON.stringify(edited));
+
+  const read = await nixie.host.readPorts((wired) =>
+    ctx.readRunning().built.built.assistant.agents.readAgent(wired, agentID),
+  );
+
+  expect(read).toMatchObject({ profile: { accounts: null, skills: null, places: null } });
+});
+
+test.each([
+  ['accounts', { label: 'Accounts', value: 'Connected accounts under the usual rules' }],
+  ['skills', { label: 'Skills', value: 'All enabled skills' }],
+  ['places', { label: 'Places', value: 'Usual place rules everywhere' }],
+] as const)(
+  'it asks you before an agent gets the usual %s again, and says so on the card',
+  async (limit, line) => {
+    const ctx = await setupTest();
+
+    const nixie = ctx.readRunning().nixie;
+
+    const agent = await ctx.createAgent({ tools: ['agents_edit'] });
+    const limited = await nixie.you.act('agents.edit', { agentID: agent.agentID, [limit]: [] });
+
+    invariant(limited.kind === 'done', () => JSON.stringify(limited));
+
+    const asked = await nixie.host
+      .capability(agent.actor, ['agents.edit'])
+      .act('agents.edit', { agentID: agent.agentID, [limit]: null });
+
+    const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done');
+
+    expect({ asked, cards: open.value }).toMatchObject({
+      asked: { kind: 'asked', reason: { text: 'it widens access, so it always asks' } },
+      cards: [{ description: { value: { fields: [line] } } }],
+    });
+  },
+);
+
 test('it says on the card that every tool leaves out those that need shared memory while it is off', async () => {
   const ctx = await setupTest();
 

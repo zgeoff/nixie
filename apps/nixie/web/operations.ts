@@ -341,9 +341,9 @@ declare module '@heynixie/contract' {
         readonly name?: string;
         readonly model?: string | null;
         readonly memory?: boolean;
-        readonly accounts?: readonly string[];
-        readonly skills?: readonly string[];
-        readonly places?: readonly string[];
+        readonly accounts?: readonly string[] | null;
+        readonly skills?: readonly string[] | null;
+        readonly places?: readonly string[] | null;
         readonly tools?: readonly string[] | null;
       };
       readonly output: {

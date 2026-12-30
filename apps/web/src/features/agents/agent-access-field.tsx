@@ -14,7 +14,6 @@ const field = css({
 const label = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', gap: '1' });
 
 interface AgentAccessFieldProps {
-  readonly hasSavedSelection: boolean;
   readonly instruction: string;
 
   // What the agent gets while nothing is chosen.
@@ -32,21 +31,19 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
 
   return (
     <>
-      {props.hasSavedSelection ? null : (
-        <label className={pageStyles.check}>
-          <input
-            aria-describedby={props.value === undefined ? hintID : undefined}
-            checked={props.value !== undefined}
-            onChange={(event) => {
-              const value = event.target.checked ? (props.saved ?? '') : undefined;
+      <label className={pageStyles.check}>
+        <input
+          aria-describedby={props.value === undefined ? hintID : undefined}
+          checked={props.value !== undefined}
+          onChange={(event) => {
+            const value = event.target.checked ? (props.saved ?? '') : undefined;
 
-              props.onChange(value);
-            }}
-            type="checkbox"
-          />
-          Choose {props.label.toLowerCase()}
-        </label>
-      )}
+            props.onChange(value);
+          }}
+          type="checkbox"
+        />
+        Choose {props.label.toLowerCase()}
+      </label>
       {props.value === undefined ? (
         <p className={pageStyles.muted} id={hintID}>
           {props.usual}
