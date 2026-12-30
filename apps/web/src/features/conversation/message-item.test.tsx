@@ -160,6 +160,29 @@ test('it keeps an opening message with its author and links to its schedule and 
   });
 });
 
+test('it links a reply to the message it answers, which may not have loaded yet', async () => {
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      isOrdinary
+      message={{
+        messageID: 'msg-9',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'assistant' },
+        replyTo: 'msg-1',
+        state: 'present',
+        text: 'The reef is clear.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  const link = await rendered.findByRole('link', { name: 'In reply' });
+
+  expect(link).toHaveAttribute('href', '/?message=msg-1#message-msg-1');
+});
+
 test.each(['mail', 'google', 'texts', 'coding', 'mcp', 'beehive'])(
   'it shows the words of a message from %s as they came',
   (sender) => {

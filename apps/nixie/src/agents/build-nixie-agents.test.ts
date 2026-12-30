@@ -187,6 +187,134 @@ test.each([
   },
 );
 
+test('it gives an agent every tool and shared memory when nobody chose, and its clone the same', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+  const registry = ctx.readRunning().built.built.assistant.agents;
+
+  const created = await nixie.you.act('agents.create', { name: 'Sedge' });
+
+  invariant(created.kind === 'done');
+
+  const cloned = await nixie.you.act('agents.clone', {
+    agentID: created.value.agentID,
+    name: 'Rush',
+  });
+
+  invariant(cloned.kind === 'done');
+
+  const agents = await ctx.listAgents();
+
+  const [original, ...added] = agents.map((agent) => ({
+    memory: agent.memory,
+    tools: agent.tools,
+    usesDefaultTools: agent.usesDefaultTools,
+  }));
+
+  const read = await nixie.host.readPorts((wired) =>
+    registry.readAgent(wired, created.value.agentID),
+  );
+
+  expect({ added, read }).toMatchObject({
+    added: [original, original],
+    read: { access: { kind: 'distribution' }, profile: { sharedMemory: true } },
+  });
+});
+
+test('it gives an agent what you chose alone, and everything again once you ask for it', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const agent = await ctx.createAgent({ tools: [] });
+
+  const readChosen = async () => {
+    const agents = await ctx.listAgents();
+
+    const found = agents.find((one) => one.agentID === agent.agentID);
+
+    return { memory: found?.memory, count: found?.tools?.length, every: found?.usesDefaultTools };
+  };
+
+  const chosen = await readChosen();
+
+  const agentID = inputField.id('agents.agent').parse(agent.agentID);
+
+  const widened = await nixie.you.act('agents.edit', { agentID, tools: null, memory: true });
+
+  invariant(widened.kind === 'done', () => JSON.stringify(widened));
+
+  const every = await readChosen();
+  const narrowed = await nixie.you.act('agents.edit', { agentID, tools: ['notebook_read'] });
+
+  invariant(narrowed.kind === 'done', () => JSON.stringify(narrowed));
+
+  const last = await readChosen();
+  const [original] = await ctx.listAgents();
+
+  expect({ chosen, every, last }).toStrictEqual({
+    chosen: { memory: false, count: 0, every: undefined },
+    every: { memory: true, count: original?.tools?.length, every: true },
+    last: { memory: true, count: 1, every: undefined },
+  });
+});
+
+test('it says on the card that every tool leaves out those that need shared memory while it is off', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const agent = await ctx.createAgent({ tools: [] });
+
+  const agentID = inputField.id('agents.agent').parse(agent.agentID);
+
+  await nixie.host
+    .capability(nixie.actors.assistant, ['agents.edit'])
+    .act('agents.edit', { agentID, tools: null });
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done');
+
+  expect(questions.value[0]?.description).toMatchObject({
+    kind: 'drawn',
+    value: {
+      fields: [
+        {
+          label: 'Tools',
+          value:
+            'Every tool, with each one nixie gains later. Those that need shared memory stay off',
+        },
+      ],
+    },
+  });
+});
+
+test('it keeps the waiting question of an agent that you give every tool', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const agent = await ctx.createAgent({ tools: ['agents_create'] });
+
+  await nixie.host
+    .capability(agent.actor, ['agents.create'])
+    .act('agents.create', { name: 'Rush' });
+
+  const agentID = inputField.id('agents.agent').parse(agent.agentID);
+
+  const widened = await nixie.you.act('agents.edit', { agentID, tools: null });
+
+  invariant(widened.kind === 'done', () => JSON.stringify(widened));
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done');
+
+  expect(questions.value).toHaveLength(1);
+});
+
 test("it shows your rules for the assistant on a new agent's card, as they bind it too", async () => {
   const ctx = await setupTest();
 
@@ -212,8 +340,8 @@ test("it shows your rules for the assistant on a new agent's card, as they bind 
   invariant(question?.description.kind === 'drawn', 'the card has its description');
 
   expect(question.description.value.fields).toStrictEqual([
-    { label: 'Shared memory', value: 'Off' },
-    { label: 'Tools', value: 'None' },
+    { label: 'Shared memory', value: 'On, and read as each of its turns begins' },
+    { label: 'Tools', value: 'Every tool, with each one nixie gains later' },
     { label: 'Accounts', value: 'None' },
     { label: 'Skills', value: 'None' },
     { label: 'Places', value: 'External places need approval or a rule' },

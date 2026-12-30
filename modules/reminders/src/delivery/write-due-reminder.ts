@@ -3,7 +3,6 @@ import type { Threads } from '@heynixie/threads';
 import type { DueTime, FeatureTimers } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
-import { pickReminderDestination } from '../state/pick-reminder-destination.ts';
 import { pickReminderZone } from '../state/pick-reminder-zone.ts';
 import { readReminderContent } from '../state/read-reminder-content.ts';
 import { readReminderRow } from '../state/read-reminder-row.ts';
@@ -63,7 +62,7 @@ export async function writeDueReminder(
     return;
   }
 
-  await ports.notify?.(tx.wired, delivered.name ?? 'A reminder is due.');
+  await ports.notify?.(tx.wired, delivered.name ?? 'A reminder is due.', delivered.threadID);
   await tx.append({ kind: 'reminders.delivered', subject: reminder });
 
   if (row.repeats === 0) {
@@ -72,7 +71,7 @@ export async function writeDueReminder(
 }
 
 type DeliveryResult =
-  | { readonly kind: 'delivered'; readonly name: string | null }
+  | { readonly kind: 'delivered'; readonly name: string | null; readonly threadID: string }
   | { readonly kind: 'unavailable'; readonly reason: string };
 
 async function writeDueNote(
@@ -97,28 +96,25 @@ async function writeDueNote(
   const addressing = ports.addressing;
 
   if (addressing !== undefined) {
-    const legacy = row.thread_id === null ? await addressing.readLegacyDestination(tx.wired) : null;
-    const target = pickReminderDestination(row, legacy);
+    const threadID = row.thread_id;
 
-    if (target === null) {
-      return { kind: 'unavailable', reason: 'The original reminder destination is unavailable.' };
-    }
+    invariant(threadID !== null, () => `the reminder ${due.key} has no thread`);
 
-    const reason = await addressing.readThreadUnavailable(tx.wired, target.threadID);
+    const reason = await addressing.readThreadUnavailable(tx.wired, threadID);
 
     if (reason !== null) {
       return { kind: 'unavailable', reason };
     }
 
     await addressing.deliver(tx.wired, {
-      ...target,
+      threadID,
       reminderID: due.key,
       dueAtMs: due.dueAtMs,
       key,
       value,
     });
 
-    return { kind: 'delivered', name: value.name };
+    return { kind: 'delivered', name: value.name, threadID };
   }
 
   const delivered = await ports.deliver(tx.wired, ports.threadID, 'due', {
@@ -133,5 +129,5 @@ async function writeDueNote(
     () => `the thread ${ports.threadID} took no reminder: ${delivered.kind}`,
   );
 
-  return { kind: 'delivered', name: value.name };
+  return { kind: 'delivered', name: value.name, threadID: ports.threadID };
 }

@@ -274,7 +274,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       await app.writeFirstPersona(options.realModelPersona);
     }
 
-    return { app, seen: { sequence: 0, events: [] } };
+    return { app, seen: { sequence: 0 } };
   };
 
   current.session = await openSession();

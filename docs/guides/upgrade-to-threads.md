@@ -21,18 +21,21 @@ backup.
    still want to submit and settle any resulting approvals or scripts on that release. For drafts
    you want to post later, save their text and attachments separately before selecting **Discard**
    on the unsent messages.
-4. Write down which tasks, reminders and triggers you expect to keep. Include the next times and
+4. Wait until each task you care about has finished what it is doing. The upgrade wakes no agent, so
+   a task that is still working, or that has a message it has not read, stops there.
+5. Write down which tasks, reminders and triggers you expect to keep. Include the next times and
    destinations. Once you settle the pending work, select **Pause nixie**. Keep the settings of the
    release you have.
-5. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) with
-   the release you have. Expect: `backed up <data_path> into <backup_folder>`. Don't switch releases
-   until you have that backup.
+6. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) with
+   the release you have. Expect: `backed up <data_path> into <backup_folder>`. Write down the
+   snapshot ID that restic prints, because a rollback needs it. Don't switch releases until you have
+   that backup.
 
 ## Switch releases and check the result
 
 1. Upgrade the existing installation using the [Compose upgrade steps](compose.md#upgrade) or the
-   [Kubernetes upgrade steps](kubernetes.md#upgrade). Nixie prepares history and future starts
-   before it dispatches work.
+   [Kubernetes upgrade steps](kubernetes.md#upgrade). Skip their backup step, because you have just
+   made that backup. Nixie prepares history and future starts before it dispatches work.
 2. If startup asks you to settle work or repair records on the previous release, follow
    [the rollback steps](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Settle the
    remaining work there. Pause nixie and take a fresh backup before retrying.
@@ -54,6 +57,8 @@ backup.
 | Opened a fresh thread at a time                                            | Find a scheduled thread. Each opening starts with its own first message, even if the previous thread is still working. |
 | Waited for an event in an existing thread                                  | Find the trigger in its ordinary thread.                                                                               |
 | Opened a fresh thread for an event, such as mail, a text or a quiet period | Find the one ordinary thread created for that task during upgrade. The trigger delivers each later event there.        |
+
+To continue work that stopped at the upgrade, send a message in its thread.
 
 Check the next time against your old settings. Existing reminders keep their destinations. Nixie
 uses the same calendar and time-zone rules. A start stays inactive if nixie cannot recover what it

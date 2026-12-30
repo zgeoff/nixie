@@ -73,7 +73,7 @@ const reported = named.extend({ taskID: field.id(TASK_SUBJECT_TYPE).exactOptiona
 // What a run came to, in its own last words.
 const report = threads.messages.type({
   pickShownAs,
-  value: reported.extend({ replyMessageID: z.string().exactOptional() }),
+  value: reported,
   formatWords: (shown) =>
     `Report from the task "${shown.name}"${formatTaskID(shown.taskID)}:\n\n${shown.text}`,
   formatUserWords: (shown) => `Report from the task "${shown.name}":\n\n${shown.text}`,

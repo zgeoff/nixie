@@ -53,6 +53,7 @@ export async function writeInboxDeliveries(
             value: {
               ...message.words,
               agentID: message.author.agentID,
+              agentName: message.replyAuthor?.name ?? null,
               originThreadID: message.originThreadID,
             },
           })

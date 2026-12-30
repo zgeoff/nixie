@@ -5,8 +5,8 @@ import { stopOutput } from '../schema/stop-output.ts';
 import type { ChatKit } from '../types.ts';
 import type { ChatThread } from './types.ts';
 
-// The ordinary conversation uses an empty list to stop its turn and a list of sends to cancel
-// those sends independently. The original bundled stop is retained for distributions without ordinary threads.
+// The ordinary conversation uses an empty list to stop the turn of each of its agents and a list of
+// sends to cancel those sends independently. The original bundled stop is retained for distributions without ordinary threads.
 export function buildChatStop(kit: ChatKit, chat: ChatThread, ordinary = false) {
   return kit.operation({
     description: ordinary

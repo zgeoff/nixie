@@ -19,7 +19,7 @@ export function describeAgentRefusal(refusal: AgentRefusal, ownerName: string): 
     .with({ kind: 'name-taken' }, () => 'That name is in use. Choose another.')
     .with({ kind: 'unknown-tools' }, (unknown) =>
       unknown.available.length === 0
-        ? `You can't give ${unknown.tools.join(', ')}, or any other tool. Ask for no tools.`
+        ? `You can't give ${unknown.tools.join(', ')}, or any other tool. Use an empty list.`
         : `You can't give ${unknown.tools.join(', ')}. Ask only for: ${unknown.available.join(', ')}.`,
     )
     .with(

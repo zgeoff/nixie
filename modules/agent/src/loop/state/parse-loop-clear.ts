@@ -296,7 +296,6 @@ const inputKind = z.object({ wake: z.boolean().optional() });
 
 const audience = {
   audienceMembershipIDs: z.array(z.string()).exactOptional(),
-  audienceAgentIDs: z.array(z.string()).exactOptional(),
   membershipVersion: z.number().exactOptional(),
 };
 

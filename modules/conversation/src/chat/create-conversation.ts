@@ -47,6 +47,7 @@ import { wakeLimitSettings } from '../settings/wake-limit-settings.ts';
 import { writeImportedWakeLimit } from '../settings/write-imported-wake-limit.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
+import { makeInterruptEveryone } from './make-interrupt-everyone.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
 import { buildChatPost } from './operations/build-chat-post.ts';
 import { buildChatRead } from './operations/build-chat-read.ts';
@@ -61,6 +62,7 @@ import { quietMatch } from './quiet/quiet-match.ts';
 import type { QuietMatch } from './quiet/quiet-match.ts';
 import { QUIET_PROJECTION } from './quiet/quiet-projection.ts';
 import { readQuietRow } from './quiet/read-quiet-row.ts';
+import { readTurnAudience } from './read-turn-audience.ts';
 import { makePolicyGuard } from './stop/make-policy-guard.ts';
 import { STOPPED_PROJECTION } from './stop/stopped-projection.ts';
 import type { ChatScope, ChatTables, CreateConversationOptions } from './types.ts';
@@ -133,13 +135,11 @@ export function createConversation(options: CreateConversationOptions) {
 
             return audience === undefined || audience === null
               ? null
-              : {
-                  membershipVersion: audience.membershipVersion,
-                  membershipIDs: audience.participants.map(
-                    (participant) => participant.membershipID,
-                  ),
-                  agentIDs: audience.participants.map((participant) => participant.agentID),
-                };
+              : readTurnAudience(wired, {
+                  inboxID,
+                  audience,
+                  readAgentName: ordinaryOptions.readAgentName,
+                });
           },
         }),
     onReplied: async (tx, reply) => {
@@ -442,9 +442,12 @@ export function createConversation(options: CreateConversationOptions) {
 
   const parts: ChatThread = {
     open,
+    readIsAgentGone: (wired) => ordinary?.readIsOriginalGone(wired) ?? Promise.resolve(false),
+    readTurnInboxIDs: (wired) =>
+      ordinary?.readTurnInboxIDs(wired) ?? Promise.resolve([CONVERSATION_THREAD_ID]),
     readMessages,
     deliver: kit.uses.messages.deliver,
-    startFresh: (wired: WiredTx) => chat.startFresh(wired, CONVERSATION_THREAD_ID),
+    startFresh: chat.startFresh,
     interrupt: async (wired, interrupt) => {
       await chat.interrupt(wired, CONVERSATION_THREAD_ID, interrupt);
     },
@@ -462,7 +465,11 @@ export function createConversation(options: CreateConversationOptions) {
       'conversation.forget': buildChatForget(kit, parts, options, ordinary),
       'conversation.retry': buildChatRetry(kit, parts, options),
       'conversation.start-fresh': buildChatStartFresh(kit, parts),
-      'conversation.stop': buildChatStop(kit, parts, ordinary !== undefined),
+      'conversation.stop': buildChatStop(
+        kit,
+        { ...parts, interrupt: makeInterruptEveryone(chat.interrupt, ordinary) },
+        ordinary !== undefined,
+      ),
     },
     projections: [
       kit.projection(QUIET_PROJECTION),
@@ -529,7 +536,6 @@ export function createConversation(options: CreateConversationOptions) {
     },
     readRecentChat,
     legacyFeature,
-    wakeLimitOperations,
     readWakeLimit: kit.readPort(async (tx) => {
       const limit = await readWakeLimit(tx);
 

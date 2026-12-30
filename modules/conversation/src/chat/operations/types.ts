@@ -13,13 +13,19 @@ import type { ChatScope } from '../types.ts';
 export interface ChatThread {
   readonly open: (wired: WiredTx) => Promise<void>;
 
+  // Whether the agent that reads it has left the conversation or was retired, so nobody would answer.
+  readonly readIsAgentGone: (wired: WiredRead) => Promise<boolean>;
+
+  // The inbox of each agent that can take a turn in the conversation now.
+  readonly readTurnInboxIDs: (wired: WiredRead) => Promise<readonly string[]>;
+
   // Nothing while no thread is open.
   readonly readMessages: (
     wired: WiredRead,
     query: RecordQuery,
   ) => Promise<readonly RecordedMessage[]>;
   readonly deliver: Threads<typeof CHAT_MESSAGE_TYPES>['deliver'];
-  readonly startFresh: (wired: WiredTx) => Promise<void>;
+  readonly startFresh: (wired: WiredTx, inboxID: string) => Promise<void>;
 
   // Ends the turn that runs, or nothing while none does.
   readonly interrupt: (

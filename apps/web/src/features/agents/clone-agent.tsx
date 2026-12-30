@@ -36,7 +36,9 @@ export function CloneAgent(props: CloneAgentProps): ReactNode {
         <dt>Shared memory</dt>
         <dd>{settings.memory ? 'On' : 'Off'}</dd>
         <dt>Tools</dt>
-        <dd>{settings.tools.join(', ') || 'None'}</dd>
+        <dd>
+          {settings.usesDefaultTools === true ? 'Every tool' : settings.tools.join(', ') || 'None'}
+        </dd>
         <dt>Connected accounts</dt>
         <dd>{formatSelection(settings.accounts)}</dd>
         <dt>Skills</dt>

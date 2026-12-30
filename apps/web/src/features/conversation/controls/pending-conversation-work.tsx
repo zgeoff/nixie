@@ -20,6 +20,9 @@ import { isConversationAction } from './is-conversation-action.ts';
 
 interface PendingConversationWorkProps {
   readonly disabled: boolean;
+
+  // the inbox of each agent whose sends may wait
+  readonly inboxIDs: readonly string[];
 }
 
 interface CancellationTarget {
@@ -33,8 +36,14 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
   const [isOpen, setOpen] = useState(false);
 
   const actions = useQuery({
-    queryKey: [...buildOperationKey('kernel.activity'), 'conversation-queued'],
-    queryFn: () => readThreadActions(nixie, { state: 'open' }),
+    queryKey: [...buildOperationKey('kernel.activity'), 'conversation-queued', props.inboxIDs],
+    queryFn: async () => {
+      const reads = await Promise.all(
+        props.inboxIDs.map((inboxID) => readThreadActions(nixie, { state: 'open' }, inboxID)),
+      );
+
+      return reads.flat();
+    },
     enabled: isOpen,
   });
 
@@ -66,14 +75,18 @@ export function PendingConversationWork(props: PendingConversationWorkProps): Re
     (wait) => wait.threadID === CONVERSATION_THREAD_ID && timerTriggers.has(wait.on),
   );
 
-  const sends = (actions.data ?? [])
-    .filter((record) => isConversationAction(record))
-    .flatMap((record) =>
-      collectQueuedSendIDs([record]).map((id) => ({
-        id,
-        label: record.summary?.sentence ?? record.operation,
-      })),
-    );
+  // Two agents can both have a part in one action, which then comes back from each of their reads.
+  const labels = new Map(
+    (actions.data ?? [])
+      .filter((record) => isConversationAction(record, props.inboxIDs))
+      .flatMap((record) =>
+        collectQueuedSendIDs([record]).map(
+          (id) => [id, record.summary?.sentence ?? record.operation] as const,
+        ),
+      ),
+  );
+
+  const sends = [...labels].map(([id, label]) => ({ id, label }));
 
   return (
     <details

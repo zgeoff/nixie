@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { WirePreview } from '@heynixie/contract';
 import { makePreviewWriter } from './make-preview-writer.ts';
 
-test("it writes the conversation's updates as previews, in order, and none of a task's", () => {
+test('it writes the updates of every thread as previews, in order', () => {
   const written: WirePreview[] = [];
 
   const writeUpdate = makePreviewWriter({
@@ -16,7 +16,7 @@ test("it writes the conversation's updates as previews, in order, and none of a 
   writeUpdate({
     kind: 'text-delta',
     messageID: 'message-1',
-    threadID: 'task-9',
+    threadID: 'second-inbox',
     turnID: 't-2',
     text: 'Kale',
   });
@@ -31,6 +31,13 @@ test("it writes the conversation's updates as previews, in order, and none of a 
 
   expect(written).toStrictEqual([
     { kind: 'turn-started', threadID: 'conversation', turnID: 't-1' },
+    {
+      kind: 'text-delta',
+      messageID: 'message-1',
+      threadID: 'second-inbox',
+      turnID: 't-2',
+      text: 'Kale',
+    },
     {
       kind: 'text-delta',
       messageID: 'message-1',

@@ -27,7 +27,7 @@ type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
 
 export type OrdinaryPromptPorts = Pick<
   Ordinary,
-  'readParticipants' | 'readParticipation' | 'resolveParticipant' | 'readAgentThreads'
+  'readParticipation' | 'resolveParticipant' | 'readAgentThreads'
 >;
 
 export type MakePreviewCapability = (
@@ -79,7 +79,7 @@ export interface NixieAssistantNeeds {
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
   readonly onRetireAgent: Parameters<typeof buildNixieAgents>[1]['onRetire'];
 
-  readonly notifyDue: (wired: WiredTx, name: string) => Promise<unknown>;
+  readonly notifyDue: (wired: WiredTx, name: string, threadID: string) => Promise<unknown>;
 
   // How the host of the model's sandbox is. While it isn't ready, each turn waits for it.
   readonly readSandboxHost: () => SandboxHost;

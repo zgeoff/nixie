@@ -29,6 +29,9 @@ export interface ConversationControlsProps {
   // a turn is open, which a pause waits for
   readonly hasTurn: boolean;
   readonly isOrdinary?: boolean | undefined;
+
+  // the inbox of each agent of the conversation, those that left included
+  readonly inboxIDs?: readonly string[] | undefined;
 }
 
 interface Asked {
@@ -60,6 +63,11 @@ const controlLabels: Readonly<Record<ConversationControl, string>> = {
 
 const only = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
 
+// Every agent of the conversation works for its thread, and the first agent's inbox may be older than
+// that. The hold the page shows comes last, so a press that ends between the two can be made again.
+const ordinaryHolds = [{ type: 'conversation.thread', id: CONVERSATION_THREAD_ID }, only];
+const originalInbox = [CONVERSATION_THREAD_ID];
+
 // Pauses, resumes, stops and restarts the conversation.
 export function ConversationControls(props: ConversationControlsProps): ReactNode {
   const nixie = useNixieClient();
@@ -73,15 +81,28 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
   const resume = usePress('kernel.resume', holds);
   const stop = usePress('conversation.stop', holds);
   const stopWait = usePress('threads.stop-wait', holds);
+  const holdSubjects = props.isOrdinary === true ? ordinaryHolds : [only];
+
+  const runPause = async (): Promise<void> => {
+    for (const subject of holdSubjects) {
+      await runOperation(pause, { only: subject });
+    }
+  };
+
+  const runResume = async (): Promise<void> => {
+    for (const subject of holdSubjects) {
+      await runOperation(resume, { only: subject });
+    }
+  };
 
   const sent = useMutation({
     mutationFn: async (asked: Asked): Promise<void> => {
       await match(asked.control)
-        .with('pause', () => runOperation(pause, { only }))
-        .with('resume', 'restart', () => runOperation(resume, { only }))
+        .with('pause', runPause)
+        .with('resume', 'restart', runResume)
         .with('stop', async () => {
           if (props.isOrdinary === true) {
-            await runOperation(pause, { only });
+            await runPause();
             await runOperation(stop, { sendIDs: [] });
 
             return;
@@ -143,7 +164,7 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
       ))}
       {isConfirming && props.isOrdinary === true ? (
         <div aria-label="Stop the conversation" className={pageStyles.actions} role="group">
-          <p>Stop interrupts the turn and pauses the conversation.</p>
+          <p>Stop interrupts any running turn and pauses the conversation.</p>
           <button
             className={pageStyles.button}
             disabled={isCatchingUp || sent.isPending}
@@ -177,7 +198,12 @@ export function ConversationControls(props: ConversationControlsProps): ReactNod
           }}
         />
       ) : null}
-      {props.isOrdinary === true ? <PendingConversationWork disabled={isCatchingUp} /> : null}
+      {props.isOrdinary === true ? (
+        <PendingConversationWork
+          disabled={isCatchingUp}
+          inboxIDs={props.inboxIDs ?? originalInbox}
+        />
+      ) : null}
       <PressWait press={pause} />
       <PressWait press={resume} />
       <PressWait press={stop} />

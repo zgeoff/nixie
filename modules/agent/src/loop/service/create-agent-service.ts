@@ -419,7 +419,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             }),
 
           // Read for each turn, since a step may run several, and the user may change either between them.
-          readDefinitions: async (asked, audienceAgentIDs) => {
+          readDefinitions: async (asked) => {
             const now = await read(async (wired) => {
               const tx = running.binding.enterRead(wired);
 
@@ -436,7 +436,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
                         : list
                       ).loaded,
                       capability: step.capability,
-                      audienceAgentIDs,
                     });
 
               const persona =

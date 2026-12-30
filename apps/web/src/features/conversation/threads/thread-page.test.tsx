@@ -1,5 +1,5 @@
-import { expect, mock, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useEffect } from 'react';
 import invariant from 'tiny-invariant';
@@ -97,6 +97,7 @@ function setupTest(onEvent: (event: LiveEvent) => void = () => {}) {
   });
 
   const streams = buildLiveStreams();
+  const act = spyOn(stub.nixie.client, 'act');
   const readInspection = mock<ReadInspectedInput>(() => Promise.resolve(null));
 
   const rendered = renderWithRouter(
@@ -124,7 +125,7 @@ function setupTest(onEvent: (event: LiveEvent) => void = () => {}) {
     },
   );
 
-  return { stub, streams, rendered, readInspection, user: userEvent.setup() };
+  return { stub, streams, act, rendered, readInspection, user: userEvent.setup() };
 }
 
 test('it opens the latest reply by its public ID and lets you see an earlier request', async () => {
@@ -434,6 +435,298 @@ test('it adds an available agent with the earlier message you select', async () 
       .filter((call) => call.operation === 'conversation.add-agent')
       .map((call) => call.input),
   ).toStrictEqual([{ threadID: 'orchard', agentID: 'agent-aspen', share: ['path-note'] }]);
+});
+
+test('it reads the thread again for a reply of its own agent and never for one in another thread', async () => {
+  const ctx = setupTest();
+
+  const countReads = () =>
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.read-thread').length;
+
+  const tellSaid = (inboxID: string, messageID: string) => {
+    ctx.streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({
+        eventKind: 'threads.said',
+        subject: { type: 'threads.message', id: messageID },
+        clear: { threadID: inboxID, sender: 'agent' },
+      }),
+    });
+  };
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await waitFor(() => {
+    expect(countReads()).toBe(2);
+  });
+
+  tellSaid('weather-inbox', 'weather-reply');
+  tellSaid('orchard-inbox', 'orchard-reply');
+
+  await waitFor(() => {
+    expect(countReads()).toBeGreaterThan(2);
+  });
+
+  expect(countReads()).toBe(3);
+});
+
+test('it shows the new model of an agent that another device changed', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByText('clear', { selector: 'span' });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'swift',
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.model-changed',
+      subject: { type: 'conversation.membership', id: 'orchard-member' },
+      clear: { model: 'swift' },
+    }),
+  });
+
+  await expect(ctx.rendered.findByText('swift', { selector: 'span' })).resolves.toBeInTheDocument();
+});
+
+test('it offers no model for a retired agent, and no removal of the only one that can answer', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+        {
+          threadID: 'orchard',
+          inboxID: 'birch-inbox',
+          agentID: 'agent-birch',
+          membershipID: 'birch-member',
+          model: null,
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  await ctx.rendered.findByRole('button', { name: 'Remove Birch' });
+
+  expect({
+    removesLarch: ctx.rendered.queryByRole('button', { name: 'Remove Larch' }),
+    changesBirch: ctx.rendered.queryByText('Change model for Birch'),
+    changesLarch: ctx.rendered.queryAllByText('Change model for Larch').length,
+  }).toStrictEqual({ removesLarch: null, changesBirch: null, changesLarch: 1 });
+});
+
+test('it leaves out of the messages you can share what nixie told only you', async () => {
+  const ctx = setupTest();
+
+  const message = {
+    atMs: 1,
+    originThreadID: null,
+    scheduleID: null,
+    replyTo: null,
+    recipientMembershipIDs: [],
+    turnID: null,
+    sourceMessageID: null,
+  };
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+      ],
+    },
+    messages: [
+      {
+        ...message,
+        messageID: 'path-note',
+        author: { kind: 'user' },
+        text: 'Keep the path clear.',
+      },
+      {
+        ...message,
+        messageID: 'limit-notice',
+        author: { kind: 'feature', feature: 'conversation' },
+        text: 'No agent woke for the post.',
+      },
+    ],
+    next: null,
+  });
+
+  const openAdd = await ctx.rendered.findByRole('button', { name: 'Add agent' });
+
+  await ctx.user.click(openAdd);
+  await ctx.user.click(ctx.rendered.getByText('Share earlier messages'));
+
+  const choices = ctx.rendered.getAllByRole('checkbox', { name: /path clear|No agent woke/u });
+
+  expect(choices.map((choice) => choice.closest('label')?.textContent)).toStrictEqual([
+    'You Keep the path clear.',
+  ]);
+});
+
+test('it still loads the older messages you scrolled up for when the thread changes meanwhile', async () => {
+  const ctx = setupTest();
+
+  const thread = {
+    threadID: 'orchard',
+    subject: 'Orchard layout',
+    membershipVersion: 3,
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        membershipID: 'orchard-member',
+        agentID: 'agent-larch',
+        model: 'clear',
+      },
+    ],
+  };
+
+  const message = {
+    author: { kind: 'user' as const },
+    atMs: 2,
+    originThreadID: null,
+    scheduleID: null,
+    replyTo: null,
+    recipientMembershipIDs: [],
+    turnID: null,
+    sourceMessageID: null,
+  };
+
+  ctx.stub.updateValueByInput('conversation.read-thread', (input) =>
+    pickField(input, 'beforeMessageID') === undefined
+      ? {
+          thread,
+          messages: [{ ...message, messageID: 'path-note', text: 'Keep the path clear.' }],
+          next: 'path-note',
+        }
+      : {
+          thread,
+          messages: [{ ...message, atMs: 1, messageID: 'gate-note', text: 'Oil the gate.' }],
+          next: null,
+        },
+  );
+
+  // A view that shows part of a longer list, so the page opens at its end.
+  const height = spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
+  const view = spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+
+  onTestFinished(() => {
+    height.mockRestore();
+    view.mockRestore();
+  });
+
+  const list = await ctx.rendered.findByRole('list', { name: 'Conversation' });
+
+  await ctx.rendered.findByText('Keep the path clear.');
+
+  const scroller = list.parentElement;
+
+  invariant(scroller !== null, 'the list stands in the view that scrolls');
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  const countReads = () =>
+    ctx.stub.calls.filter((call) => call.operation === 'conversation.read-thread').length;
+
+  await waitFor(() => {
+    expect(countReads()).toBe(2);
+  });
+
+  const gate = ctx.stub.hold('conversation.read-thread');
+
+  scroller.scrollTop = 100;
+
+  fireEvent.scroll(scroller);
+
+  await ctx.rendered.findByText('Loading earlier messages…');
+
+  // What loads above the message you read moves the view away from the start.
+  scroller.scrollTop = 300;
+
+  fireEvent.scroll(scroller);
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.message-posted',
+      subject: { type: 'conversation.message', id: 'path-note' },
+      clear: { threadID: 'orchard' },
+    }),
+  });
+
+  await waitFor(() => {
+    expect(countReads()).toBe(4);
+  });
+
+  gate.resolve();
+
+  const older = await ctx.rendered.findByText('Oil the gate.');
+
+  expect(older).toBeInTheDocument();
+});
+
+test('it gives up a read of the thread that is still going when you leave the page', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  ctx.stub.hold('conversation.read-thread');
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await waitFor(() => {
+    const reads = ctx.act.mock.calls.filter(([name]) => name === 'conversation.read-thread');
+
+    expect(reads).toHaveLength(2);
+  });
+
+  ctx.rendered.unmount();
+
+  const signals = ctx.act.mock.calls
+    .filter(([name]) => name === 'conversation.read-thread')
+    .map((call) => call[2]?.signal?.aborted);
+
+  expect(signals).toStrictEqual([false, true]);
 });
 
 test('it shows changed pending work before removing the displayed membership', async () => {

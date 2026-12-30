@@ -16,7 +16,8 @@ import { useThreadDraft } from './use-thread-draft.ts';
 export function NewThreadPage(): ReactNode {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const agents = useThreadAgents().agents ?? [];
+  const listed = useThreadAgents();
+  const agents = listed.agents ?? [];
   const unsent = useUnsentMessages();
   const draft = useThreadDraft('new-thread');
   const [agentID, setAgentID] = useState('');
@@ -73,6 +74,14 @@ export function NewThreadPage(): ReactNode {
             ))}
         </select>
       </label>
+      {listed.isError ? (
+        <p role="alert">
+          The agents did not load.{' '}
+          <button className={pageStyles.link} onClick={listed.refetch} type="button">
+            Load them again
+          </button>
+        </p>
+      ) : null}
       <ThreadModelPicker
         agentID={agentID === '' ? undefined : agentID}
         model={model}

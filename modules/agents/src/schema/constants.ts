@@ -32,14 +32,14 @@ const modelSchema = z
 const memorySchema = z
   .boolean()
   .describe(
-    'true lets the agent use shared memory, through the memory tools you name in tools and whatever its turns begin with. Left out, it is off.',
+    'Whether the agent can read and write shared memory. Pass false to keep it out. Leave it out to turn shared memory on.',
   );
 
 const toolsSchema = z
   .array(z.string().min(1))
   .max(MAX_TOOLS)
   .describe(
-    'The exact names of the tools the agent may use, such as notebook_read. Ask only for the ones it needs. Left out, it gets none.',
+    'The exact names of the only tools the agent may use, such as notebook_read. Name only tools you have. Use [] for none. Leave it out to give every tool, with each one added later.',
   );
 
 const accountNamesSchema = z.array(z.string().trim().min(1));
@@ -117,9 +117,10 @@ export const editInputSchema = z.strictObject({
       'The replacement places to consider under the usual rules, such as host nursery.example or address letters@example.org. Reaching any other external place needs approval or a rule that covers it. Use [] for no listed places. Leave it out to keep the setting.',
     ),
   tools: toolsSchema
+    .nullable()
     .exactOptional()
     .describe(
-      'The replacement set of tool names, such as notebook_read. Pass an empty list to remove them or leave this field out to keep the set.',
+      'The replacement set of tool names, such as notebook_read. Use [] for none, or null to give every tool, with each one added later. Leave it out to keep the set.',
     ),
 });
 
@@ -149,6 +150,9 @@ const listedAgentSchema = z.strictObject({
   model: z.string().nullable().optional(),
   memory: z.boolean().optional(),
   tools: z.array(z.string()).optional(),
+
+  // The agent has every tool, with each one that nixie gains later. Left out, tools is what was chosen.
+  usesDefaultTools: z.literal(true).optional(),
   accounts: z.array(z.string()).optional(),
   skills: z.array(z.string()).optional(),
   places: z.array(z.string()).optional(),

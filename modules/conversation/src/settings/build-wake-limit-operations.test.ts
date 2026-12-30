@@ -14,18 +14,21 @@ async function setupTest() {
       renderSystem: () => Promise.resolve('Help tend the garden.'),
       wordForUser: () => Promise.resolve(null),
       readToolUses: () => Promise.reject(new Error('the wake limit does not read tool uses')),
+      ordinary: {
+        userID: 'owner',
+        originalAgentID: 'shed-agent',
+        readAgentID: () => Promise.resolve('shed-agent'),
+        readAgentName: () => Promise.resolve('Forest'),
+        resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
+        scrubText: (text) => text,
+        giveWithoutRecipients: () => Promise.resolve(null),
+        stopMembershipTriggers: () => Promise.resolve(),
+      },
     });
 
     current.conversation = conversation;
 
-    return {
-      features: [
-        {
-          ...conversation.feature,
-          operations: { ...conversation.feature.operations, ...conversation.wakeLimitOperations },
-        },
-      ],
-    };
+    return { features: [conversation.feature] };
   });
 
   return {

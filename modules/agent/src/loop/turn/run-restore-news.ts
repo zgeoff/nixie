@@ -19,14 +19,16 @@ export async function runRestoreNews(run: StepRun, turn: OpenTurn): Promise<bool
 
   const definitions = await run.readDefinitions();
 
-  await run.ctx.write((tx) =>
-    writeNews(
+  await run.ctx.write(async (tx) => {
+    const audience = await run.thread.readAudience?.(tx.wired);
+
+    await writeNews(
       tx,
       run,
-      { turnID: turn.turnID, messages: [], unread: [], cutOpenedAtMs: openedAtMs },
+      { turnID: turn.turnID, messages: [], unread: [], audience, cutOpenedAtMs: openedAtMs },
       definitions,
-    ),
-  );
+    );
+  });
 
   return true;
 }

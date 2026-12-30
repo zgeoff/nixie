@@ -71,10 +71,6 @@ export async function writeThreadUpgrade(wired: WiredTx, ports: UpgradePorts): P
 
   const modelNames = new Set(models?.map((model) => model.name));
 
-  const subjectTypes = wired.readInstalled().subjectTypes;
-  const hasReminders = subjectTypes.has('reminders.reminder');
-  const hasTime = subjectTypes.has('time.timer');
-
   await ports.legacy.eraseUpgradeTranscripts(
     wired,
     new Set([...source.recoveredErasure, ...source.pendingErasure.map((entry) => entry.thread_id)]),
@@ -83,11 +79,9 @@ export async function writeThreadUpgrade(wired: WiredTx, ports: UpgradePorts): P
   await ports.conversation.open(wired);
   await ports.conversation.importWakeLimit(wired, source.wakeLimit);
 
-  if (hasReminders) {
-    await ports.reminding.bindLegacyReminders(wired, {
-      threadID: CONVERSATION_THREAD_ID,
-    });
-  }
+  await ports.reminding.bindLegacyReminders(wired, {
+    threadID: CONVERSATION_THREAD_ID,
+  });
 
   const waits = await ports.threading.readUpgradeWaits(
     wired,
@@ -108,7 +102,7 @@ export async function writeThreadUpgrade(wired: WiredTx, ports: UpgradePorts): P
     const mode = wait === undefined ? null : pickTimingMode(wait.on);
 
     const saved =
-      wait === undefined || mode === 'event' || !hasTime
+      wait === undefined || mode === 'event'
         ? null
         : await ports.telling.readUpgradeTiming(wired, wait.id);
 
@@ -200,9 +194,7 @@ export async function writeThreadUpgrade(wired: WiredTx, ports: UpgradePorts): P
     if (start.kind === 'reminder' && saved !== null) {
       const target = history.originals.get(start.inboxID);
 
-      if (!hasReminders) {
-        held.push({ waitID: start.waitID, reason: 'reminders-unavailable' });
-      } else if (target === undefined) {
+      if (target === undefined) {
         held.push({ waitID: start.waitID, reason: 'missing-original-inbox' });
       } else {
         await ports.reminding.importReminder(wired, {
@@ -216,7 +208,7 @@ export async function writeThreadUpgrade(wired: WiredTx, ports: UpgradePorts): P
     }
 
     if (wait !== undefined) {
-      if (hasTime && (mode === 'at' || mode === 'repeat')) {
+      if (mode === 'at' || mode === 'repeat') {
         await ports.telling.retireUpgradeTimer(wired, wait.id);
       }
 

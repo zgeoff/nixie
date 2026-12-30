@@ -49,7 +49,6 @@ async function setupTest() {
           ? {
               addressing: {
                 threadSubjectType: 'postbox.thread',
-                readLegacyDestination: () => Promise.resolve({ threadID: 'porch' }),
                 readThreadUnavailable: (_wired, threadID) => {
                   const reason =
                     threadID === 'porch' || (threadID === 'patio' && controls.patioAvailable)
@@ -305,7 +304,7 @@ test('it directs you to an available thread when you try to edit a held reminder
   });
 });
 
-test('it delivers installed reminders to their original destination while a legacy request creates nothing', async () => {
+test('it creates nothing for a request from before reminders named a thread', async () => {
   const ctx = await setupTest();
 
   ctx.controls.addressed = false;
@@ -313,12 +312,6 @@ test('it delivers installed reminders to their original destination while a lega
   await ctx.restart();
 
   const dueAtMs = Date.parse('2030-04-03T10:00:00Z');
-
-  await ctx.owner.act('reminders.set', {
-    name: 'Gauge',
-    note: 'Check the meter.',
-    when: { at: dueAtMs },
-  });
 
   ctx.hold('reminders.set');
 
@@ -341,12 +334,7 @@ test('it delivers installed reminders to their original destination while a lega
 
   const notes = await ctx.readNotes();
 
-  expect(notes).toStrictEqual({
-    porch: [
-      { name: 'Gauge', note: 'Check the meter.', dueAtMs, setFor: expect.any(String), late: null },
-    ],
-    patio: [],
-  });
+  expect(notes).toStrictEqual({ porch: [], patio: [] });
 });
 
 test('it rechecks the destination when a pending reminder is approved', async () => {

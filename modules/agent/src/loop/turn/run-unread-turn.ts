@@ -64,11 +64,16 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       (message) => message.text !== null && message.messageType !== EVENTS_TYPE,
     );
 
-    await writeNews(tx, run, { turnID: id, messages: batch.messages, unread }, definitions);
+    const audience = await run.thread.readAudience?.(tx.wired);
+
+    await writeNews(
+      tx,
+      run,
+      { turnID: id, messages: batch.messages, unread, audience },
+      definitions,
+    );
 
     const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
-
-    const audience = await run.thread.readAudience?.(tx.wired);
 
     await writeInputs(tx, run.thread, {
       ...(audience === undefined || audience === null ? {} : { audience }),

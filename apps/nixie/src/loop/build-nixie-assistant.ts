@@ -460,10 +460,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     agents: registry,
     readParticipation: inboxes.readParticipation,
     threads: threading,
-    timed: {
-      cancelSchedulesForAgent: chatting.cancelSchedulesForAgent,
-      stopTriggersForInbox: threading.stopTriggersForInbox,
-    },
     agent: running,
     readShortID: hostReads.readShortID,
     resolveShortID: hostReads.resolveShortID,
@@ -494,7 +490,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       await host.writePorts(chatting.open);
     },
 
-    legacy,
     conversation: chatting,
 
     // What keeps a send that the user stopped from going.

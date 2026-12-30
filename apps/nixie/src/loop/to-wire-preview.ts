@@ -1,17 +1,12 @@
 import type { LoopUpdate } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { TurnPreview } from '@heynixie/http-surface';
 import { match } from 'ts-pattern';
 
-// The web client follows the conversation's turns, so an update of another thread, such as a
-// task's, never goes on the wire.
-export function toWirePreview(update: LoopUpdate): TurnPreview | null {
-  if (update.threadID !== CONVERSATION_THREAD_ID) {
-    return null;
-  }
-
+// Each preview names the inbox whose turn it is about, and a page picks out those of the agents it
+// shows.
+export function toWirePreview(update: LoopUpdate): TurnPreview {
   return match(update)
-    .returnType<TurnPreview | null>()
+    .returnType<TurnPreview>()
     .with({ kind: 'turn-started' }, (started) => ({
       kind: 'turn-started',
       threadID: started.threadID,

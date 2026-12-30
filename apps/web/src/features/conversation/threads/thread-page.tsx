@@ -51,7 +51,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const originalWait = use(RetryWaitContext);
   const originalTurnID = use(OpenTurnContext);
   const isLiveUnavailable = useLiveUnavailable();
-  const [isEarlierWanted, setEarlierWanted] = useState(false);
+  const [wantedPages, setWantedPages] = useState(0);
   const [erased, setErased] = useState<readonly string[]>([]);
 
   const onErased = useCallback((messageID: string) => {
@@ -125,8 +125,21 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
             message.messageID === linkedMessageID || message.sourceMessageID === linkedMessageID,
         );
 
+  const pageCount = pages.length;
+
+  // A read of the thread again cancels the load of older messages, and what loads above the message
+  // you read can move the view away from the start. So the page still wants them until they load.
+  const updateEarlierWanted = useCallback(
+    (isWanted: boolean) => {
+      if (isWanted) {
+        setWantedPages(pageCount + 1);
+      }
+    },
+    [pageCount],
+  );
+
   const needsEarlier =
-    isEarlierWanted || (linkedMessageID !== undefined && linkedMessage === undefined);
+    pageCount < wantedPages || (linkedMessageID !== undefined && linkedMessage === undefined);
 
   const fetchNextPage = history.fetchNextPage;
   const hasNextPage = history.hasNextPage;
@@ -250,7 +263,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       previews={previews}
       erasedMessageIDs={erased}
       linkedMessageID={linkedMessage?.messageID ?? linkedMessageID}
-      onEarlierWanted={setEarlierWanted}
+      onEarlierWanted={updateEarlierWanted}
       outbox={{
         ...outbox,
         draft: draft.draft,

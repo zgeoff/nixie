@@ -3,6 +3,7 @@ import { match } from 'ts-pattern';
 import { TOOL_SEARCH_NAME } from '../../constants.ts';
 import type { ToolSpec } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
+import { renderOtherAgents } from '../render/render-agent-change.ts';
 import { readNewestOpening } from '../state/read-newest-opening.ts';
 import type { LoopRecord, OpeningReason } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -11,13 +12,15 @@ import { collectSummaryFailures } from './collect-summary-failures.ts';
 import { pickDefinitions } from './pick-definitions.ts';
 import { pickStartingDefinitions } from './pick-starting-definitions.ts';
 import { collectOpenTurn } from './pick-step.ts';
+import { readToldLists } from './read-told-lists.ts';
 import { readTurnContext } from './read-turn-context.ts';
 import { toStoredTool } from './to-stored-tool.ts';
 import type { Definitions, Moved, StepRun } from './types.ts';
 import { writeContext } from './write-context.ts';
 
 // Opens the transcript: keeps the prompt, the tools and the status lines that each of its requests
-// sends, with the turn's context, in one commit, so a crash leaves both or neither.
+// sends, one of which names the other agents, with the turn's context, in one commit, so a crash
+// leaves both or neither.
 export async function runOpening(
   run: StepRun,
   turnID: string,
@@ -48,6 +51,12 @@ export async function runOpening(
     const given = context.blocks.filter((block) => block.isStatus !== true);
 
     const ended = await readNewestOpening(tx, threadID);
+    const audience = await run.thread.readAudience?.(tx.wired);
+    const told = await readToldLists(tx, run.allRecords);
+
+    // The agents that the turn's reply goes to. One that joined during the turn is news to the next.
+    const otherAgents =
+      audience?.otherAgents === undefined ? undefined : (told?.otherAgents ?? audience.otherAgents);
 
     const opened = await appendLoopEvent(tx, threadID, LOOP_KINDS.opened, {
       clear: {
@@ -70,7 +79,12 @@ export async function runOpening(
         tools: [...starting.tools.slice(0, -1), ...carried, ...silentEnd].map((tool) =>
           toStoredTool(tool),
         ),
-        status: [...status.map((block) => block.text), ...renderRecovery(run, reason)],
+        status: [
+          ...status.map((block) => block.text),
+          ...(otherAgents === undefined ? [] : [renderOtherAgents(otherAgents)]),
+          ...renderRecovery(run, reason),
+        ],
+        ...(otherAgents === undefined ? {} : { otherAgents }),
         groups: definitions.groups.map((group) => ({
           name: group.name,
           about: group.about,

@@ -61,8 +61,9 @@ export async function readNewAgent(
       persona: draft.persona,
       instructions: draft.instructions,
       model: draft.model,
-      sharedMemory: draft.memory,
+      sharedMemory: draft.memory ?? true,
       operations: grant.operations,
+      ...(draft.tools === undefined ? { usesDefaultTools: true } : {}),
       ...settings.settings,
     },
   };

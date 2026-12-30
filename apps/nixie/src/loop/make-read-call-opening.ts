@@ -3,7 +3,6 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { createConversation } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
-import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import type { buildNixieMemory } from '../memory/build-nixie-memory.ts';
 
 interface CallOpeningReads {
@@ -17,10 +16,10 @@ interface CallOpeningReads {
 
 export function makeReadCallOpening(reads: CallOpeningReads): CallsOptions['readOpening'] {
   return async (wired, query) => {
-    const profile = readAgentsInstalled(wired) ? await reads.readAgent(wired, query.actorID) : null;
+    const profile = await reads.readAgent(wired, query.actorID);
 
     const pinned =
-      profile === null || (profile.kind === 'active' && profile.profile.sharedMemory)
+      profile.kind === 'active' && profile.profile.sharedMemory
         ? await reads.readPinned(wired, {
             threadID: query.threadID,
             conversationThreadID: CONVERSATION_THREAD_ID,
@@ -29,8 +28,7 @@ export function makeReadCallOpening(reads: CallOpeningReads): CallsOptions['read
           })
         : null;
 
-    const agentID =
-      profile === null || profile.kind === 'missing' ? null : profile.identity.agentID;
+    const agentID = profile.kind === 'missing' ? null : profile.identity.agentID;
 
     const chat = await reads.readChat(wired, query.limit, agentID);
 

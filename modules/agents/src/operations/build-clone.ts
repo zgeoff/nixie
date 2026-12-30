@@ -159,12 +159,9 @@ async function readCloneBody(
 }
 
 function toDraft(input: CloneInput, source: AgentBody | null, parts: AgentsParts): AgentDraft {
-  const tools = parts.options
+  const listed = parts.options
     .listPermitted()
-    .filter(
-      (tool) =>
-        source?.usesDefaultTools === true || source?.operations.includes(tool.operation) === true,
-    )
+    .filter((tool) => source?.operations.includes(tool.operation) === true)
     .filter(
       (tool) =>
         source?.sharedMemory === true || !isMemoryTool(tool, parts.options.memoryOperations),
@@ -177,7 +174,7 @@ function toDraft(input: CloneInput, source: AgentBody | null, parts: AgentsParts
     instructions: source?.instructions ?? null,
     model: source?.model ?? null,
     memory: source?.sharedMemory ?? false,
-    tools,
+    tools: source?.usesDefaultTools === true ? undefined : listed,
     accounts: source?.accounts?.map((account) => account.id),
     skills: source?.skills,
     places: source?.places,

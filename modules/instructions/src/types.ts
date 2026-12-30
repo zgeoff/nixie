@@ -140,10 +140,7 @@ export interface PromptProfile {
 export interface ThreadPromptFacts {
   readonly owner: PromptOwner;
   readonly profile: PromptProfile;
-  readonly thread: {
-    readonly id: string;
-    readonly otherAgents: readonly string[];
-  } | null;
+  readonly thread: { readonly id: string } | null;
   readonly memory: 'off' | 'read' | 'write' | 'read-write';
   readonly canSend: boolean;
   readonly canEndSilently: boolean;

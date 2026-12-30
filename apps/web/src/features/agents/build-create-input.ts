@@ -5,7 +5,6 @@ import type { AgentValues } from './types.ts';
 
 export function buildCreateInput(values: AgentValues): InputOf<'agents.create'> {
   const model = values.model.trim();
-  const tools = parseToolNames(values.tools);
 
   const selection = {
     ...(values.accounts === undefined ? {} : { accounts: parseAgentSelection(values.accounts) }),
@@ -18,8 +17,8 @@ export function buildCreateInput(values: AgentValues): InputOf<'agents.create'> 
     ...(values.persona.trim() === '' ? {} : { persona: values.persona }),
     ...(values.instructions.trim() === '' ? {} : { instructions: values.instructions }),
     ...(model === '' ? {} : { model }),
-    ...(values.memory ? { memory: true } : {}),
-    ...(tools.length === 0 ? {} : { tools }),
+    ...(values.memory ? {} : { memory: false }),
+    ...(values.tools === undefined ? {} : { tools: parseToolNames(values.tools) }),
     ...selection,
   };
 }

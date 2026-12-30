@@ -35,7 +35,10 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
 
   const agent = available.find((choice) => choice.agentID === agentID);
   const name = agent?.name;
-  const messages = props.messages.filter((message) => message.text !== null);
+
+  const messages = props.messages.filter(
+    (message) => message.text !== null && !isNoticeForYou(message),
+  );
 
   const names = new Map(props.agents.map((choice) => [choice.agentID, choice.name]));
 
@@ -166,5 +169,14 @@ export function AddThreadAgent(props: AddThreadAgentProps): ReactNode {
       ) : null}
       <PressWait press={press} />
     </form>
+  );
+}
+
+// Whether nixie wrote it to you alone, such as that the agents reached the wake limit.
+function isNoticeForYou(message: ThreadMessage): boolean {
+  return (
+    message.author.kind === 'feature' &&
+    message.author.feature === 'conversation' &&
+    message.recipientMembershipIDs.length === 0
   );
 }

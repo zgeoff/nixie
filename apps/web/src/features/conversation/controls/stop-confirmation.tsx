@@ -6,6 +6,7 @@ import { buildOperationKey } from '../../../system/act/build-operation-query.ts'
 import { runRead } from '../../../system/act/run-read.ts';
 import type { Question } from '../../../system/questions/types.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { NixieClient } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
@@ -39,7 +40,9 @@ export function StopConfirmation(props: StopConfirmationProps): ReactNode {
     queryFn: async () => {
       const open = await readThreadActions(nixie, { state: 'open' });
 
-      const records = open.filter((record) => isConversationAction(record));
+      const records = open.filter((record) =>
+        isConversationAction(record, [CONVERSATION_THREAD_ID]),
+      );
 
       const asked = new Set(
         records.filter((record) => record.result === 'asked').map((record) => record.id),

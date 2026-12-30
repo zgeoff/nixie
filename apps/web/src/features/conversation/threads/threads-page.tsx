@@ -51,8 +51,11 @@ export function ThreadsPage(): ReactNode {
     agents.flatMap((agent) => (agent.name === null ? [] : [[agent.agentID, agent.name] as const])),
   );
 
+  // The first row waits for the list, because a row that moves as the list loads loses your click.
   const showsOriginal =
-    query === '' && !rows.some((row) => row.threadID === CONVERSATION_THREAD_ID);
+    query === '' &&
+    !threads.isPending &&
+    !rows.some((row) => row.threadID === CONVERSATION_THREAD_ID);
 
   const visible = showsOriginal
     ? [{ threadID: CONVERSATION_THREAD_ID, subject: 'Conversation', participants: [] }, ...rows]

@@ -1,8 +1,10 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { AGENT_LEFT_TEXT } from '../schema/agent-left-refusal.ts';
 import { isPastedPlaced } from '../schema/is-pasted-placed.ts';
 import {
   FILES_ISSUE,
@@ -43,9 +45,18 @@ export function buildChatPost(
     output: postOutput,
     refusal: postRefusal,
     describeRefusal: (refusal) =>
-      refusal.kind === 'no-file'
-        ? 'The message holds a file you can no longer open. Post it without that file, or upload the file again.'
-        : 'The message holds more files of one kind than a message takes.',
+      match(refusal)
+        .with(
+          { kind: 'no-file' },
+          () =>
+            'The message holds a file you can no longer open. Post it without that file, or upload the file again.',
+        )
+        .with(
+          { kind: 'too-many-files' },
+          () => 'The message holds more files of one kind than a message takes.',
+        )
+        .with({ kind: 'agent-left' }, () => AGENT_LEFT_TEXT)
+        .exhaustive(),
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: (asked) => ({
       sentence: 'Post a message in the conversation',
@@ -59,6 +70,12 @@ export function buildChatPost(
       approveLabel: 'Post',
     }),
     apply: async (tx, asked) => {
+      const isAgentGone = await chat.readIsAgentGone(tx.wired);
+
+      if (isAgentGone) {
+        return refuse({ kind: 'agent-left' } as const);
+      }
+
       const fileIDs = asked.files ?? [];
       const pasted = asked.pasted ?? [];
 

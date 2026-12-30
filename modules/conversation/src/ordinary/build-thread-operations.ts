@@ -306,7 +306,7 @@ export function buildThreadOperations(kit: ChatKit, deps: Dependencies) {
 
         const shown = page.slice(-HISTORY_LIMIT);
 
-        const departedParticipants = await readParticipants(tx, input.threadID, 'departed');
+        const departedParticipants = await readParticipants(tx, threadID, 'departed');
 
         return done({
           thread,

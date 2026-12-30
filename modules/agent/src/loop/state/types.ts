@@ -148,7 +148,6 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly wake: false;
         readonly audienceMembershipIDs?: readonly string[];
-        readonly audienceAgentIDs?: readonly string[];
         readonly membershipVersion?: number;
         readonly messageID: string;
         readonly source: SubjectRef;
@@ -182,7 +181,6 @@ export type LoopRecord = RecordBase &
         readonly turnID: string;
         readonly wake: true;
         readonly audienceMembershipIDs?: readonly string[];
-        readonly audienceAgentIDs?: readonly string[];
         readonly membershipVersion?: number;
         readonly key: string;
         readonly scopeID?: string;

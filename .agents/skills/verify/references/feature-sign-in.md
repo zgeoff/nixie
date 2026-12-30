@@ -75,7 +75,8 @@ bun verify db query "select seq, kind, subject_id from events_log where seq > <b
 
 Expect `devices.passkey-added` followed by `devices.passkey-used` for the same `subject_id`.
 
-Sign out, and read that the form is back and the device has left the list:
+Sign out, and read that the form is back and the device has left the list. On a narrow screen, press
+"Menu" before "Sign out":
 
 ```wringer
 bun verify browser click --role button --name 'Sign out'

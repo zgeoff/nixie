@@ -673,9 +673,13 @@ test('it keeps the message you read in place on a phone while older ones load ab
 
   await you.act('conversation.post', { text: 'The first bed' });
 
+  // A message of one line takes the same height in whatever order they arrive, and a paused nixie
+  // starts no turn whose line would move the messages, so one scroll comes near enough to the start.
+  await you.act('kernel.pause', {});
+
   await Promise.all(
-    Array.from({ length: 110 }, (_, index) =>
-      you.act('conversation.post', { text: `Bed ${index} ${'x'.repeat(index)}` }),
+    Array.from({ length: 60 }, (_, index) =>
+      you.act('conversation.post', { text: `Bed ${index}` }),
     ),
   );
 
@@ -690,6 +694,7 @@ test('it keeps the message you read in place on a phone while older ones load ab
 
   await page.holdReplies('beforeMessageID');
   await page.signIn();
+  await page.waitForText('Resume nixie');
   await page.waitForSelector('ol[aria-label="Conversation"] li[id^=message-]:nth-of-type(3)');
 
   const before: unknown = await page.view.evaluate(`(() => {
@@ -1385,7 +1390,9 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   const listed = await page.waitForText('No files yet.');
 
-  await page.view.click('a[href="/"]');
+  await page.view.click('a[href="/threads"]');
+  await page.waitForSelector('main a[href="/"]');
+  await page.view.click('main a[href="/"]');
 
   const conversation = await page.waitForText('I sent you the plan.');
 
@@ -2960,7 +2967,9 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
 
   await waitForWatchers(0);
 
-  await first.view.click('a[href="/"]');
+  await first.view.click('a[href="/threads"]');
+  await first.waitForSelector('main a[href="/"]');
+  await first.view.click('main a[href="/"]');
 
   await waitForWatchers(1);
 

@@ -3,6 +3,7 @@ import type { OutputOf } from '@heynixie/contract';
 import { focusManager, onlineManager, useQueryClient } from '@tanstack/react-query';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import invariant from 'tiny-invariant';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import type { ActionRecord } from '../../../system/activity/types.ts';
@@ -46,11 +47,17 @@ function setupTest() {
     updateActivity,
     user: userEvent.setup(),
     conversation: { type: 'threads.thread', id: 'conversation' },
-    render: (hasTurn = false, isOrdinary = false) =>
-      render(<ConversationControls hasTurn={hasTurn} isOrdinary={isOrdinary} />, {
-        nixie: stub.nixie,
-        modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
-      }),
+
+    // what every agent of the conversation works for
+    wholeThread: { type: 'conversation.thread', id: 'conversation' },
+    render: (hasTurn = false, isOrdinary = false, inboxIDs?: readonly string[]) =>
+      render(
+        <ConversationControls hasTurn={hasTurn} inboxIDs={inboxIDs} isOrdinary={isOrdinary} />,
+        {
+          nixie: stub.nixie,
+          modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
+        },
+      ),
 
     waitForPreview: async (rendered: ReturnType<typeof render>, approvals: readonly string[]) => {
       const expected = formatStopPreview([], approvals);
@@ -120,6 +127,7 @@ test('it stops the ordinary turn and lets you cancel a queued send and a timer s
 
   await waitFor(() => {
     expect(ctx.readPresses()).toStrictEqual([
+      { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
       { operation: 'kernel.pause', input: { only: ctx.conversation } },
       { operation: 'conversation.stop', input: { sendIDs: [] } },
     ]);
@@ -135,10 +143,75 @@ test('it stops the ordinary turn and lets you cancel a queued send and a timer s
   await rendered.findByText('Timer cancelled.');
 
   expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
     { operation: 'kernel.pause', input: { only: ctx.conversation } },
     { operation: 'conversation.stop', input: { sendIDs: [] } },
     { operation: 'conversation.stop', input: { sendIDs: ['queued-post'] } },
     { operation: 'threads.stop-wait', input: { triggerID: 'morning-timer' } },
+  ]);
+});
+
+test('it lists the queued send of each agent once, and cancels the one you pick', async () => {
+  const ctx = setupTest();
+
+  ctx.updateActivity([
+    buildMockActionRecord({
+      id: 'first-action',
+      operation: 'mail.send',
+      cause: [ctx.conversation],
+      sends: [{ sendID: 'first-letter', outcome: 'pending', state: 'queued' }],
+    }),
+    buildMockActionRecord({
+      id: 'second-action',
+      operation: 'mail.send',
+      cause: [{ type: 'threads.thread', id: 'second-inbox' }],
+      sends: [{ sendID: 'second-letter', outcome: 'pending', state: 'queued' }],
+    }),
+  ]);
+
+  const rendered = ctx.render(false, true, ['conversation', 'second-inbox']);
+
+  const panel = await rendered.findByText('Queued sends and timers');
+
+  await ctx.user.click(panel);
+
+  const cancels = await rendered.findAllByRole('button', { name: 'Cancel queued send' });
+
+  const [, second] = cancels;
+
+  invariant(second !== undefined, 'the second agent’s send is listed');
+
+  await ctx.user.click(second);
+  await rendered.findByText('Send cancellation recorded.');
+
+  expect({ listed: cancels.length, presses: ctx.readPresses() }).toStrictEqual({
+    listed: 2,
+    presses: [{ operation: 'conversation.stop', input: { sendIDs: ['second-letter'] } }],
+  });
+});
+
+test('it pauses and resumes every agent of an ordinary conversation', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render(false, true);
+
+  const pause = await rendered.findByRole('button', { name: 'Pause' });
+
+  ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+
+  await ctx.user.click(pause);
+
+  const resume = await rendered.findByRole('button', { name: 'Resume' });
+
+  ctx.updateHolds([]);
+
+  await ctx.user.click(resume);
+  await rendered.findByRole('button', { name: 'Pause' });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
+    { operation: 'kernel.pause', input: { only: ctx.conversation } },
+    { operation: 'kernel.resume', input: { only: ctx.wholeThread } },
+    { operation: 'kernel.resume', input: { only: ctx.conversation } },
   ]);
 });
 

@@ -21,7 +21,7 @@ async function setupTest() {
       userID: 'owner',
       originalAgentID: 'first-agent',
       readAgentID: () => Promise.resolve('first-agent'),
-      readAgentName: () => Promise.resolve(null),
+      readAgentName: (_wired, agentID) => Promise.resolve(`The ${agentID}`),
       resolveAgent: () => Promise.resolve({ agentID: 'first-agent' }),
       scrubText: (text) => text,
       giveWithoutRecipients: () => Promise.resolve(null),

@@ -28,7 +28,6 @@ import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import { buildAgentModelAccess } from '../agents/build-agent-model-access.ts';
 import { readAgentPlaces } from '../agents/read-agent-places.ts';
-import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import { readCallAgent } from '../agents/read-call-agent.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
@@ -210,10 +209,7 @@ export function buildNixieFeatures(
       ruleSettings.lapseDays,
     ),
     readZone,
-    readCeiling: (wired, actorID) =>
-      readAgentsInstalled(wired)
-        ? assistant.agents.readCeiling(wired, actorID)
-        : Promise.resolve(null),
+    readCeiling: (wired, actorID) => assistant.agents.readCeiling(wired, actorID),
     readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
   });
 
@@ -290,9 +286,15 @@ export function buildNixieFeatures(
         assistant.threads.readCause,
       ),
 
-    // A tap on a due reminder's notice opens the conversation, and quiet hours hold it.
-    notifyDue: (wired, name) =>
-      notifications.notify(wired, { text: name, isUrgent: false, link: '/' }),
+    // A tap on a due reminder's notice opens the thread it came to, and quiet hours hold it. The web
+    // app shows the conversation on its first page.
+    notifyDue: (wired, name, threadID) =>
+      notifications.notify(wired, {
+        text: name,
+        isUrgent: false,
+        link:
+          threadID === CONVERSATION_THREAD_ID ? '/' : `/threads/${encodeURIComponent(threadID)}`,
+      }),
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,

@@ -16,8 +16,14 @@ const label = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 interface AgentAccessFieldProps {
   readonly hasSavedSelection: boolean;
   readonly instruction: string;
+
+  // What the agent gets while nothing is chosen.
+  readonly usual: string;
   readonly label: string;
   readonly value: string | undefined;
+
+  // The saved list, which comes back when you tick the box again.
+  readonly saved?: string | undefined;
   readonly onChange: (value: string | undefined) => void;
 }
 
@@ -32,7 +38,7 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
             aria-describedby={props.value === undefined ? hintID : undefined}
             checked={props.value !== undefined}
             onChange={(event) => {
-              const value = event.target.checked ? '' : undefined;
+              const value = event.target.checked ? (props.saved ?? '') : undefined;
 
               props.onChange(value);
             }}
@@ -43,7 +49,7 @@ export function AgentAccessField(props: AgentAccessFieldProps): ReactNode {
       )}
       {props.value === undefined ? (
         <p className={pageStyles.muted} id={hintID}>
-          Leave unchecked to keep the usual access.
+          {props.usual}
         </p>
       ) : (
         <>

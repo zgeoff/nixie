@@ -249,7 +249,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. For changes to an existing agent, use agents_edit. Ask only for tools you have and the new agent needs.
+    // Creates a new agent, with an identity of its own, and returns its agentID. Use it when {{ owner.name }} wants another agent to work with them or for them. For changes to an existing agent, use agents_edit. The agent gets every tool and shared memory unless you set them. Set them only when {{ owner.name }} wants the agent held to less.
     // effects: agents.create
     readonly 'agents.create': {
       readonly input: {
@@ -344,7 +344,7 @@ declare module '@heynixie/contract' {
         readonly accounts?: readonly string[];
         readonly skills?: readonly string[];
         readonly places?: readonly string[];
-        readonly tools?: readonly string[];
+        readonly tools?: readonly string[] | null;
       };
       readonly output: {
         readonly version: number;
@@ -427,6 +427,7 @@ declare module '@heynixie/contract' {
           readonly model?: string | null;
           readonly memory?: boolean;
           readonly tools?: readonly string[];
+          readonly usesDefaultTools?: true;
           readonly accounts?: readonly string[];
           readonly skills?: readonly string[];
           readonly places?: readonly string[];
@@ -1723,10 +1724,14 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly messageID: string;
       };
-      readonly refusal: {
-        readonly kind: 'no-file' | 'too-many-files';
-        readonly fileID: string;
-      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-file' | 'too-many-files';
+            readonly fileID: string;
+          }
+        | {
+            readonly kind: 'agent-left';
+          };
     };
 
     // Reads the conversation a page at a time, oldest first. Pass newest for the last page, then the first message ID of a page as beforeMessageID for the page before it.
@@ -2022,7 +2027,9 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly kind: 'retrying';
       };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'agent-left';
+      };
     };
 
     // Schedules a fresh thread with this message at one time or on a repeat, and returns its ID, timing and up to its next three times. Include the facts the agent needs, because each opening starts a fresh thread.
@@ -2165,7 +2172,9 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly kind: 'started';
       };
-      readonly refusal: never;
+      readonly refusal: {
+        readonly kind: 'agent-left';
+      };
     };
 
     // Stops the conversation when no send IDs are given, or cancels only the queued sends it names. A send that has begun finishes.

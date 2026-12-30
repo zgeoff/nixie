@@ -8,6 +8,9 @@ function setupTest() {
     'kernel.activity',
     'rules.list',
     'conversation.list',
+    'conversation.create-thread',
+    'conversation.read-thread',
+    'conversation.send',
     'conversation.read',
   ];
 

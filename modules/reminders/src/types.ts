@@ -34,7 +34,6 @@ export interface ReminderDelivery extends ReminderDestination {
 
 export interface ReminderAddressing {
   readonly threadSubjectType: `${string}.${string}`;
-  readonly readLegacyDestination: (wired: WiredRead) => Promise<ReminderDestination | null>;
   readonly readThreadUnavailable: (wired: WiredRead, threadID: string) => Promise<string | null>;
   readonly deliver: WiredPort<[delivery: ReminderDelivery], void>;
   readonly writeHeldNotice?: WiredPort<
@@ -51,9 +50,9 @@ export interface ReminderOptions {
   // The user's IANA zone now.
   readonly readZone: ReadZone;
 
-  // Sends the words to the user's phone, in the commit that delivers a reminder. Left out, a due
-  // reminder sends none.
-  readonly notify?: WiredPort<[text: string], unknown>;
+  // Sends the words to the user's phone, in the commit that delivers a reminder to the thread. Left
+  // out, a due reminder sends none.
+  readonly notify?: WiredPort<[text: string, threadID: string], unknown>;
 }
 
 export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'addressing' | 'notify'> {

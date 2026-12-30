@@ -51,7 +51,14 @@ export type OpenedPayloads = ReadonlyMap<string, Opened>;
 export interface TurnAudience {
   readonly membershipIDs: readonly string[];
   readonly membershipVersion?: number;
-  readonly agentIDs?: readonly string[];
+
+  // The agents that take part beside the thread's own.
+  readonly otherAgents?: readonly OtherAgent[];
+}
+
+export interface OtherAgent extends JsonObject {
+  readonly id: string;
+  readonly name: string;
 }
 
 // What every request of a transcript sends ahead of its messages.
@@ -88,10 +95,7 @@ export interface LoopRuntime {
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
 
   // The thread's prompt and tools now, read outside any transaction.
-  readonly readDefinitions: (
-    asked: Omit<ToolsAsk, 'wired'>,
-    audienceAgentIDs: readonly string[] | undefined,
-  ) => Promise<Definitions>;
+  readonly readDefinitions: (asked: Omit<ToolsAsk, 'wired'>) => Promise<Definitions>;
   readonly context: readonly ContextSource[];
 
   // null for a distribution that keeps no files, whose model sees markers alone.

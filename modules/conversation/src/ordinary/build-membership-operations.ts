@@ -6,6 +6,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { ChatKit, ChatScope } from '../chat/types.ts';
 import { ORDINARY_KINDS } from './ordinary-projection.ts';
+import { readActiveParticipants } from './read-active-participants.ts';
 import { readAudience } from './read-audience.ts';
 import { readAuthor } from './read-author.ts';
 import type { HistoryQuery } from './read-history.ts';
@@ -427,7 +428,11 @@ async function readRemoval(
     return refuse({ kind: 'stale-membership' } as const);
   }
 
-  if (audience.participants.length === 1) {
+  const active = await readActiveParticipants(tx, threadID, deps.options.readAgentName);
+
+  const [last, ...others] = active.length === 0 ? audience.participants : active;
+
+  if (others.length === 0 && last?.membershipID === participant.membershipID) {
     return refuse({ kind: 'last-participant' } as const);
   }
 

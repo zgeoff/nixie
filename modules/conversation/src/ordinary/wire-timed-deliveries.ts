@@ -1,7 +1,7 @@
 import invariant from 'tiny-invariant';
 import type { ChatKit } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
-import { readParticipants } from './read-participants.ts';
+import { readActiveParticipants } from './read-active-participants.ts';
 import { readReceipt } from './read-receipt.ts';
 import type { OrdinaryOptions } from './types.ts';
 import { writeMessage } from './write-message.ts';
@@ -23,6 +23,7 @@ interface TimedNotice {
 export function wireTimedDeliveries(
   kit: ChatKit,
   deliver: NonNullable<OrdinaryOptions['deliver']>,
+  readAgentName: OrdinaryOptions['readAgentName'],
 ) {
   return {
     readHasThread: kit.readPort(async (tx, threadID: string) => {
@@ -61,7 +62,7 @@ export function wireTimedDeliveries(
         return repeat;
       }
 
-      const recipients = await readParticipants(tx, input.threadID);
+      const recipients = await readActiveParticipants(tx, input.threadID, readAgentName);
 
       const written = await writeMessage(
         tx,

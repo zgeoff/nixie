@@ -119,9 +119,9 @@ export async function startTalkHost(
 
   return {
     you,
-    askInConversation: (to: string) =>
+    askInConversation: (to: string, inboxID = CONVERSATION_THREAD_ID) =>
       testHost.host
-        .capability(assistant, ['yard.mail'], { cause: [THREAD] })
+        .capability(assistant, ['yard.mail'], { cause: [{ ...THREAD, id: inboxID }] })
         .actByName('yard.mail', { to }),
     askForTask: () =>
       testHost.host

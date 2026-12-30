@@ -6,15 +6,8 @@ import { z } from 'zod';
 import { READS_REMINDERS } from '../constants.ts';
 import { listRemindersInput } from '../inputs/list-reminders-input.ts';
 import { parseRecentTimes } from '../state/parse-recent-times.ts';
-import { pickReminderDestination } from '../state/pick-reminder-destination.ts';
 import { readReminderContent } from '../state/read-reminder-content.ts';
-import type {
-  ReminderContent,
-  ReminderDestination,
-  ReminderPorts,
-  ReminderRow,
-  RemindersScope,
-} from '../types.ts';
+import type { ReminderContent, ReminderPorts, ReminderRow, RemindersScope } from '../types.ts';
 import { toReminderID } from './to-reminder-id.ts';
 
 const listedReminder = z.strictObject({
@@ -66,9 +59,6 @@ export function buildListReminders(
       const zone = await ports.readZone(tx.wired);
 
       const reminders: ListedReminder[] = [];
-
-      const legacy = await ports.addressing?.readLegacyDestination(tx.wired);
-
       let used = 0;
       let next: number | null = null;
 
@@ -78,12 +68,7 @@ export function buildListReminders(
             ? await ports.timers.readNext(tx.wired, reminder.row.reminder_id, 1)
             : [];
 
-        const destination =
-          ports.addressing === undefined
-            ? null
-            : pickReminderDestination(reminder.row, legacy ?? null);
-
-        const listed = buildListedReminder(reminder, { nextAtMs, zone, destination });
+        const listed = buildListedReminder(reminder, { nextAtMs, zone });
 
         used += Buffer.byteLength(JSON.stringify(listed)) + (reminders.length > 0 ? 1 : 0);
 
@@ -151,7 +136,6 @@ async function* readReadableReminders(
 
 interface ListedFacts {
   readonly nextAtMs: number | null;
-  readonly destination: ReminderDestination | null;
 
   // The user's IANA zone.
   readonly zone: string;
@@ -166,7 +150,7 @@ function buildListedReminder(reminder: ReadableReminder, facts: ListedFacts): Li
     note: reminder.content.note,
     timing: formatTiming(reminder.content.when, facts.zone),
     state: reminder.row.held_reason === null ? state : 'held',
-    ...(facts.destination === null ? {} : { ...facts.destination }),
+    ...(reminder.row.thread_id === null ? {} : { threadID: reminder.row.thread_id }),
     ...(reminder.row.held_reason === null ? {} : { heldReason: reminder.row.held_reason }),
     nextAtMs: facts.nextAtMs,
     cameAtMs: [...parseRecentTimes(reminder.row.recent_ms)],

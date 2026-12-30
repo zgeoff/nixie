@@ -26,7 +26,6 @@ import type { Store } from '@heynixie/storage';
 import { openInlineStore } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { readAgentsInstalled } from '../../agents/read-agents-installed.ts';
 import { closeUnstartedSearch } from '../../start/close-unstarted-search.ts';
 import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
@@ -239,10 +238,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   if (plan.purpose === 'write') {
     await host.writePorts(async (wired) => {
-      if (readAgentsInstalled(wired)) {
-        await nixie.built.assistant.agents.registerOriginal(wired);
-      }
-
+      await nixie.built.assistant.agents.registerOriginal(wired);
       await nixie.built.assistant.conversation.open(wired);
     });
   }

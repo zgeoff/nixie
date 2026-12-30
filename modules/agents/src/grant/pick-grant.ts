@@ -15,9 +15,11 @@ export type Requester =
   | { readonly kind: 'unknown' };
 
 interface GrantRequest {
-  // tool names
-  readonly tools: readonly string[];
-  readonly memory: boolean;
+  // Tool names, or undefined for every tool.
+  readonly tools?: readonly string[] | undefined;
+
+  // Left undefined, shared memory is on.
+  readonly memory?: boolean | undefined;
   readonly permitted: readonly PermittedTool[];
 
   // What reaches the shared memory, so a tool that runs one needs it.
@@ -37,7 +39,9 @@ export type PickedGrant =
   | { readonly kind: 'no-shared-memory' }
   | { readonly kind: 'needs-shared-memory'; readonly tools: readonly string[] };
 
-// The operations behind the tools asked for, each permitted and within what the requester holds.
+// The operations behind the tools asked for, each permitted and within what the requester holds. What
+// the request leaves undefined is the usual access, which the policy decides on, so it names no operation
+// and no limit of the requester refuses it.
 export function pickGrant(request: GrantRequest): PickedGrant {
   const requester = request.requester;
 
@@ -77,11 +81,11 @@ export function pickGrant(request: GrantRequest): PickedGrant {
     return { kind: 'beyond-your-access', tools: beyond.map((tool) => tool.toolName) };
   }
 
-  if (request.memory && requester.kind === 'agent' && !requester.hasSharedMemory) {
+  if (request.memory === true && requester.kind === 'agent' && !requester.hasSharedMemory) {
     return { kind: 'no-shared-memory' };
   }
 
-  const needing = request.memory ? [] : asked.filter((tool) => needsMemory(tool));
+  const needing = request.memory === false ? asked.filter((tool) => needsMemory(tool)) : [];
 
   if (needing.length > 0) {
     return { kind: 'needs-shared-memory', tools: needing.map((tool) => tool.toolName) };
