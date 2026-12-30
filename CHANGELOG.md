@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.206.1](https://github.com/zgeoff/nixie/compare/v0.206.0...v0.206.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** lock minimatch past its moderate advisory ([2b11fdb](https://github.com/zgeoff/nixie/commit/2b11fdb517a7fb8132c9b36d7454713abd0d936f))
+
 ## [0.206.0](https://github.com/zgeoff/nixie/compare/v0.205.0...v0.206.0) (2026-12-30)
 
 
