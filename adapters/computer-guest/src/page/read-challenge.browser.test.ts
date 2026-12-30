@@ -27,10 +27,29 @@ function setupTest() {
       '/recaptcha-inject': `<script>function solved(token) { document.getElementById('out').textContent = 'solved ' + token; }</script>
         <div class="g-recaptcha" data-sitekey="k" data-callback="solved"></div>
         <textarea id="g-recaptcha-response"></textarea><p id="out">waiting</p>`,
+      '/recaptcha-badge': buildFramePage(
+        (port) => `https://www.google.com:${port}/recaptcha/api2/anchor?k=site&size=invisible`,
+      ),
+      '/hidden-puzzle': (_, port) =>
+        new Response(
+          `Sign up<div style="visibility: hidden"><iframe src="https://www.google.com:${String(port)}/recaptcha/api2/bframe"></iframe></div>`,
+          { headers: { 'Content-Type': 'text/html' } },
+        ),
+      '/recaptcha-button':
+        '<form><button class="g-recaptcha" data-sitekey="k" data-callback="send">Send</button></form>',
+      '/recaptcha-invisible':
+        '<div class="g-recaptcha" data-sitekey="k" data-callback="send" data-size="invisible"></div>',
+      '/hcaptcha-button':
+        '<form><button class="h-captcha" data-sitekey="k" data-callback="send">Send</button></form>',
+      '/turnstile-beside-button': `<p id="out">waiting</p>
+        <script>function send() { document.getElementById('out').textContent = 'sent'; }</script>
+        <button class="g-recaptcha" data-sitekey="k" data-callback="send">Subscribe</button>
+        <div class="cf-turnstile" data-sitekey="t"></div><input type="hidden" name="cf-turnstile-response">`,
       '/arkose-frame': buildFramePage((port) => `https://client-api.arkoselabs.com:${port}/fc/gc/`),
       '/words-only':
         'Please complete the CAPTCHA to verify you are human. recaptcha hcaptcha turnstile',
       '/recaptcha/api2/anchor': 'anchor',
+      '/recaptcha/api2/bframe': 'puzzle',
       '/captcha/v1/frame': 'frame',
       '/fc/gc/': 'arkose',
     },
@@ -40,6 +59,8 @@ function setupTest() {
 test.each([
   ['https://www.google.com/recaptcha/api2/anchor?k=1', true],
   ['https://www.recaptcha.net/recaptcha/enterprise/anchor', true],
+  ['https://www.google.com/recaptcha/api2/anchor?k=1&size=normal', true],
+  ['https://www.google.com/recaptcha/api2/anchor?k=1&size=invisible', false],
   ['https://newassets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html', true],
   ['https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile', true],
   ['https://client-api.arkoselabs.com/fc/gc/', true],
@@ -56,6 +77,11 @@ test.each([
   ['a plain page', '/plain'],
   ['an ordinary form that is named like one', '/ordinary-form'],
   ['words that only talk about one', '/words-only'],
+  ['a reCAPTCHA badge', '/recaptcha-badge'],
+  ['a puzzle frame that stays hidden', '/hidden-puzzle'],
+  ['a button that reCAPTCHA checks on a press', '/recaptcha-button'],
+  ['an invisible reCAPTCHA', '/recaptcha-invisible'],
+  ['a button that hCaptcha checks on a press', '/hcaptcha-button'],
 ])('it finds no challenge in %s', async (_, path) => {
   const ctx = await setupTest();
   const page = await ctx.open(path);
@@ -79,6 +105,12 @@ test.each([
 test.each([
   { title: 'reCAPTCHA', path: '/recaptcha-widget', family: 'recaptcha_v2', siteKey: 'k' },
   { title: 'Turnstile', path: '/turnstile-widget', family: 'turnstile', siteKey: 't' },
+  {
+    title: 'Turnstile beside a button',
+    path: '/turnstile-beside-button',
+    family: 'turnstile',
+    siteKey: 't',
+  },
   { title: 'framed', path: '/own-frame-widget', family: 'recaptcha_v2', siteKey: 'k' },
 ])('it reports a $title widget with its family and sitekey', async (row) => {
   const ctx = await setupTest();
@@ -115,6 +147,26 @@ test('it injects a solved token into the response field and the page callback', 
   expect({ challenge: after.challenge, text: after.text }).toStrictEqual({
     challenge: null,
     text: expect.stringContaining('solved tok-9'),
+  });
+});
+
+test('it answers a widget without calling what a button beside it sends', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/turnstile-beside-button');
+
+  const reply = await ctx.answer({
+    kind: 'solve',
+    tab: page.tab,
+    page: page.page,
+    answer: 'tok-9',
+    withPicture: false,
+  });
+
+  const after = readShownPage(reply);
+
+  expect({ challenge: after.challenge, text: after.text }).toStrictEqual({
+    challenge: null,
+    text: expect.stringContaining('waiting'),
   });
 });
 

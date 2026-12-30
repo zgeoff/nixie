@@ -1,8 +1,9 @@
 import type { Page } from 'playwright-core';
+import { NOT_ON_PRESS } from './constants.ts';
 
 // Puts a solved widget's token into every frame the tab shows: each response field a form submits,
-// and the page's own callback when the widget names one in data-callback. The script is a string,
-// because the guest's own code cannot type the page.
+// and the page's own callback when the widget names one in data-callback. A callback that waits for a
+// press stays uncalled. The script is a string, because the guest's own code cannot type the page.
 export async function injectSolutionToken(page: Page, token: string): Promise<void> {
   for (const frame of page.frames()) {
     try {
@@ -30,7 +31,7 @@ function buildInjectionScript(token: string): string {
     const callback = globalThis[name];
     if (typeof callback === 'function') callback(answer);
   };
-  call(document.querySelector('.g-recaptcha'));
+  call(document.querySelector('.g-recaptcha${NOT_ON_PRESS}'));
   call(document.querySelector('.cf-turnstile'));
 })()`;
 }

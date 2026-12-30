@@ -1,5 +1,6 @@
 import type { PageChallenge } from '@heynixie/computer-wire';
 import type { Frame, Page } from 'playwright-core';
+import { NOT_ON_PRESS } from '../browser/constants.ts';
 import { readWithin } from '../screen/read-within.ts';
 
 // Hosts of the frames that a CAPTCHA or human check loads, each with the path its challenge frame
@@ -14,7 +15,8 @@ const CHALLENGE_FRAMES: readonly { readonly host: string; readonly pathPrefix: s
 ];
 
 // Whether the address of a frame is that of a known challenge: the host or a subdomain of it, and
-// a path under the host's challenge prefix.
+// a path under the host's challenge prefix. A reCAPTCHA that only shows its badge says that its size
+// is invisible.
 export function isChallengeFrameURL(address: string): boolean {
   if (!URL.canParse(address)) {
     return false;
@@ -25,7 +27,8 @@ export function isChallengeFrameURL(address: string): boolean {
   return CHALLENGE_FRAMES.some(
     (frame) =>
       (url.hostname === frame.host || url.hostname.endsWith(`.${frame.host}`)) &&
-      url.pathname.startsWith(frame.pathPrefix),
+      url.pathname.startsWith(frame.pathPrefix) &&
+      url.searchParams.get('size') !== 'invisible',
   );
 }
 
@@ -55,8 +58,15 @@ export async function readChallenge(
 
   // a widget that was answered keeps its provider's frame mounted, so the frames count as a
   // challenge only while no widget holds a token
-  if (widgets.length === 0 && page.frames().some((frame) => isChallengeFrameURL(frame.url()))) {
-    return { kind: 'other' };
+  if (widgets.length === 0) {
+    const frames = page.frames().filter((frame) => isChallengeFrameURL(frame.url()));
+
+    const shown = await Promise.all(frames.map((frame) => readWithin(readFrameShown(frame))));
+
+    // an open frame that can't be read counts as shown, so that no check goes unreported
+    if (frames.some((frame, index) => shown[index] !== false && !frame.isDetached())) {
+      return { kind: 'other' };
+    }
   }
 
   return looks.some((look) => look !== null && look.widget === null && look.hasMark)
@@ -85,8 +95,8 @@ interface FrameLook {
 // interstitial's form counts only with the Cloudflare token in its action: any site may name a form
 // challenge-form.
 const CHALLENGE_SELECTOR = [
-  '.g-recaptcha',
-  '.h-captcha',
+  `.g-recaptcha${NOT_ON_PRESS}`,
+  `.h-captcha${NOT_ON_PRESS}`,
   '.cf-turnstile',
   '#cf-challenge-running',
   '#cf-please-wait',
@@ -107,7 +117,7 @@ async function readFrameLook(frame: Frame): Promise<FrameLook> {
 // sits in the widget element's data-sitekey, and the response field is where a solved token lands.
 const WIDGET_SELECTORS = [
   {
-    selector: '.g-recaptcha',
+    selector: `.g-recaptcha${NOT_ON_PRESS}`,
     family: 'recaptcha_v2',
     response: '#g-recaptcha-response, [name="g-recaptcha-response"]',
   },
@@ -158,5 +168,16 @@ async function readResponseHeld(frame: Frame, response: string): Promise<boolean
     );
   } catch {
     return false;
+  }
+}
+
+// Whether the page shows a frame. A provider keeps the frame of its puzzle hidden until it asks one.
+async function readFrameShown(frame: Frame): Promise<boolean> {
+  const element = await frame.frameElement();
+
+  try {
+    return await element.isVisible();
+  } finally {
+    await element.dispose();
   }
 }
