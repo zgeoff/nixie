@@ -5,6 +5,7 @@ import { stopTransactionMemory } from '../log/find-transaction-memory.ts';
 import type { BoundProjection, KeyRing, MarkedProjection, ProjectionSync } from '../types.ts';
 import { parseRecordedVersion } from './parse-recorded-version.ts';
 import { rebuildProjection } from './rebuild-projection.ts';
+import { removeRetiredProjections } from './remove-retired-projections.ts';
 import { ReplayError } from './replay-error.ts';
 import type { ReplayLog } from './types.ts';
 
@@ -35,6 +36,8 @@ export async function syncAllProjections(
     .selectFrom('events_projections')
     .select(['owner', 'name', 'version', 'stale'])
     .execute();
+
+  await removeRetiredProjections(tx, rows, projections);
 
   const ledger = new Map(rows.map((row) => [JSON.stringify([row.owner, row.name]), row]));
 

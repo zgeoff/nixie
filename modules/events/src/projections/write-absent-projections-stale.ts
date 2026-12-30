@@ -5,9 +5,9 @@ import type { BoundProjection } from '../types.ts';
 import { readProjectionLedger } from './read-projection-ledger.ts';
 import type { LedgerEntry } from './types.ts';
 
-// A projection that is not installed now misses each new event of its kinds, and each erasure of one.
-// Marking its ledger row stale once makes the next sync that installs it rebuild it from the log.
-// Returns the projections it marked.
+// A projection the log once rebuilt but that is not installed now misses each new event of its
+// kinds, and each erasure of one. Marking its ledger row stale makes the next sync that installs it
+// rebuild it from the log. Returns the projections it marked.
 export async function writeAbsentProjectionsStale(
   tx: WriteTransaction,
   installed: readonly BoundProjection[],
@@ -17,7 +17,6 @@ export async function writeAbsentProjectionsStale(
 
   const absent = ledger.filter(
     (entry) =>
-      !entry.isStale &&
       entry.kinds.some((kind) => kinds.includes(kind)) &&
       !installed.some(
         (projection) => projection.owner === entry.owner && projection.name === entry.name,

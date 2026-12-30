@@ -25,6 +25,7 @@ import type {
   EventEnvelope,
   EventLog,
   EventsTables,
+  MarkedProjection,
   OwnedProjections,
   ProjectedEvent,
   Projection,
@@ -53,8 +54,16 @@ async function setupTest() {
     notes,
     write: <T>(work: (tx: WriteTransaction) => Promise<T>) => store.withWriteTransaction(work),
     read: <T>(work: (tx: ReadTransaction) => Promise<T>) => store.withReadTransaction(work),
-    openLog: (projections: readonly OwnedProjections[]) =>
-      openEventLog({ keyRing: openLocalKeyRing(rootKey), ids, projections, inMemory: [] }),
+    openLog: (projections: readonly OwnedProjections[], marked: MarkedProjection[] = []) =>
+      openEventLog({
+        keyRing: openLocalKeyRing(rootKey),
+        ids,
+        projections,
+        inMemory: [],
+        onProjectionMarked: (projection) => {
+          marked.push(projection);
+        },
+      }),
     openOtherLog: (projections: readonly OwnedProjections[]) =>
       openEventLog({
         keyRing: openLocalKeyRing(otherRootKey),
@@ -2604,33 +2613,33 @@ test('it reads the ledger once for two owners with the same projection name', as
   });
 });
 
-test('it marks a projection that is no longer installed stale once, and not again at each new event', async () => {
+test('it forgets a projection that its owner no longer has, so an erasure reports none that will come back', async () => {
   const ctx = await setupTest();
 
   await ctx.write((tx) => ctx.log.syncProjections(tx));
 
-  const log = ctx.openLog([
-    buildOwnedProjections(NOTES_OWNER, [{ ...ctx.notes, name: 'renamed' }]),
-  ]);
+  await ctx.write((tx) =>
+    ctx.log.append(tx, {
+      eventID: 'e-1',
+      atMs: 1,
+      actorID: 'actor-a',
+      kind: 'notes.written',
+      subject: { type: 'notes.note', id: 'n-1' },
+      payload: { text: 'feed the bees' },
+    }),
+  );
 
-  const statements = ctx.store.recordStatements();
+  const marked: MarkedProjection[] = [];
 
-  for (const eventID of ['e-1', 'e-2', 'e-3']) {
-    await ctx.write((tx) =>
-      log.append(tx, {
-        eventID,
-        atMs: 1,
-        actorID: 'actor-a',
-        kind: 'notes.written',
-        subject: { type: 'notes.note', id: 'n-1' },
-        payload: { text: eventID },
-      }),
-    );
-  }
+  const log = ctx.openLog(
+    [buildOwnedProjections(NOTES_OWNER, [{ ...ctx.notes, name: 'other-notes' }])],
+    marked,
+  );
 
-  const marks = statements.filter((query) => query.sql.startsWith('update "events_projections"'));
+  await ctx.write((tx) => log.syncProjections(tx));
+  await ctx.write((tx) => log.erase(tx, { eventID: 'e-1' }, { actorID: 'owner-1', atMs: 5 }));
 
-  expect(marks).toBeArrayOfSize(1);
+  expect(marked).toStrictEqual([]);
 });
 
 test('it checks an empty log once and still resets each new projection', async () => {
