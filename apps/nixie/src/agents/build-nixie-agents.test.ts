@@ -1086,3 +1086,95 @@ test('it gives an agent with memory off no memory from a search of what a moment
 
   expect(found).toMatchObject({ kind: 'done', value: { items: [] } });
 });
+
+test('it gives the original agent what you saved before agents had their own, retired too', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+  const yours = nixie.host.capability(nixie.actors.owner, ['memory.remember']);
+
+  const remembered = await yours.act('memory.remember', {
+    text: 'The shed key hangs by the door.',
+    gist: 'where the shed key is',
+    topic: 'Home',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  const itemID = remembered.value.itemID;
+
+  await nixie.you.act('memory.retire', { itemID, version: 1 });
+
+  const second = await ctx.createAgent({ tools: ['memory_recall'], memory: true });
+
+  const input = { itemIDs: [itemID], includeRetired: true };
+
+  const seen = await nixie.host
+    .capability(second.actor, ['memory.recall'])
+    .act('memory.recall', input);
+
+  const original = await nixie.host
+    .capability(nixie.actors.assistant, ['memory.recall'])
+    .act('memory.recall', input);
+
+  const listed = await ctx.listAgents();
+
+  expect({ seen, original }).toMatchObject({
+    seen: { value: { items: [], missing: [itemID] } },
+    original: {
+      value: {
+        items: [
+          { itemID, isSystem: false, agentID: listed.find((agent) => agent.isOriginal)?.agentID },
+        ],
+      },
+    },
+  });
+});
+
+test('it lets you read, mark and forget what a retired agent saved', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const second = await ctx.createAgent({ tools: ['memory_remember'], memory: true });
+
+  const remembered = await nixie.host
+    .capability(second.actor, ['memory.remember'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('memory.remember', {
+      text: 'The roses need shade.',
+      gist: 'where the roses go',
+      topic: 'Garden',
+      subject: 'owner',
+      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  const listed = await ctx.listAgents();
+
+  const itemID = remembered.value.itemID;
+
+  await nixie.you.act('agents.retire', { agentID: second.agentID });
+
+  const read = await nixie.you.act('memory.recall', { itemIDs: [itemID] });
+
+  const marked = await nixie.you.act('memory.mark-system', {
+    items: [{ itemID, version: 1 }],
+    isSystem: true,
+  });
+
+  const forgotten = await nixie.you.act('memory.forget', {
+    items: [{ itemID, version: 1, state: 'active' }],
+  });
+
+  expect({ listed: listed.length, read, marked, forgotten }).toMatchObject({
+    listed: 2,
+    read: { value: { items: [{ itemID, agentID: second.agentID }] } },
+    marked: { kind: 'done' },
+    forgotten: { kind: 'done' },
+  });
+});

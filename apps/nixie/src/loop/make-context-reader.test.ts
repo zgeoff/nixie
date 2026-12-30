@@ -113,6 +113,16 @@ test('it tells an agent that has memory and no recall tool nothing about recall'
     isSystem: true,
   });
 
+  const kept = await buildAssistantMemory(ctx).act('memory.remember', {
+    text: 'Likes green tea',
+    gist: 'their tea',
+    topic: 'people',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+  });
+
+  invariant(kept.kind === 'done', () => JSON.stringify(kept));
+
   const agent = await ctx.you.act('agents.create', { name: 'Juniper', tools: [], memory: true });
 
   invariant(agent.kind === 'done' && remembered.kind === 'done', () =>
@@ -136,6 +146,7 @@ test('it tells an agent that has memory and no recall tool nothing about recall'
 
   expect({
     hasItem: index.includes(`[${remembered.value.shortID}] their name`),
+    hasAssistantItem: index.includes('their tea'),
     namesRecall: index.includes('memory_recall'),
-  }).toStrictEqual({ hasItem: true, namesRecall: false });
+  }).toStrictEqual({ hasItem: true, hasAssistantItem: false, namesRecall: false });
 });
