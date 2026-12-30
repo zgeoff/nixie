@@ -4,8 +4,6 @@ import { buildOwner } from '../build-owner.ts';
 export interface DemoTables {
   readonly demo_items: { readonly id: string; readonly label: string | null };
   readonly demo_blobs: { readonly id: string; readonly body: Uint8Array };
-  readonly demo_lists: { readonly id: string };
-  readonly demo_entries: { readonly id: string; readonly list_id: string };
   readonly demo_counters: { readonly id: string; readonly total: number };
 }
 
@@ -24,17 +22,6 @@ export const demoOwner = buildOwner<DemoTables>('demo', [
         .createTable('demo_blobs')
         .addColumn('id', 'text', (column) => column.primaryKey())
         .addColumn('body', 'blob', (column) => column.notNull())
-        .execute();
-
-      await db.schema
-        .createTable('demo_lists')
-        .addColumn('id', 'text', (column) => column.primaryKey())
-        .execute();
-
-      await db.schema
-        .createTable('demo_entries')
-        .addColumn('id', 'text', (column) => column.primaryKey())
-        .addColumn('list_id', 'text', (column) => column.notNull().references('demo_lists.id'))
         .execute();
 
       await db.schema
@@ -76,10 +63,6 @@ export function seedMissingLabels(tables: Transaction<DemoTables>, label: string
     .set({ label })
     .where('label', 'is', null)
     .executeTakeFirst();
-}
-
-export function seedEntries(tables: Transaction<DemoTables>, entry: DemoRow<'demo_entries'>) {
-  return tables.insertInto('demo_entries').values(entry).execute();
 }
 
 // Writes the item with INSERT OR ROLLBACK, so a clash makes SQLite roll the whole transaction back

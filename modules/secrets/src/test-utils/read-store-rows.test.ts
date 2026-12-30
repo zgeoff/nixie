@@ -27,6 +27,6 @@ test('it returns the rows of each table under its name, with an empty table too'
         { id: 'i-2', label: null },
       ],
     },
-    { table: 'demo_lists', rows: [] },
+    { table: 'demo_counters', rows: [] },
   ]);
 });

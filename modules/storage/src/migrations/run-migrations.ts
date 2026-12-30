@@ -1,6 +1,5 @@
 import type { Kysely, Transaction } from 'kysely';
 import { sql } from 'kysely';
-import { readRowString } from '../rows/read-row-string.ts';
 import { toTypedTables } from '../to-typed-tables.ts';
 import type {
   CatalogEntry,
@@ -19,8 +18,7 @@ export interface LedgerTables {
   readonly storage_revisions: LedgerRow & { readonly applied_at_ms: number };
 }
 
-// Runs every owner's pending migrations as one transaction. Foreign keys are off around it, so a
-// table rebuild's drop can't cascade, and a foreign key check runs before the commit.
+// Runs every owner's pending migrations as one transaction.
 export async function runMigrations(
   db: Kysely<unknown>,
   owners: readonly OwnerSchema[],
@@ -31,8 +29,6 @@ export async function runMigrations(
   if (declared.kind === 'refused') {
     return declared;
   }
-
-  await sql`pragma foreign_keys = off`.execute(db);
 
   try {
     return await db.transaction().execute(async (transaction) => {
@@ -66,8 +62,6 @@ export async function runMigrations(
         catalog = await runStep(transaction, step, atMs, catalog);
       }
 
-      await ensureForeignKeys(transaction, plan.steps);
-
       return {
         kind: 'migrated',
         applied: plan.steps.map((step) => ({ owner: step.owner, name: step.migration.name })),
@@ -79,8 +73,6 @@ export async function runMigrations(
     }
 
     throw error;
-  } finally {
-    await sql`pragma foreign_keys = on`.execute(db);
   }
 }
 
@@ -138,24 +130,4 @@ async function runStep(
     .execute();
 
   return after;
-}
-
-// With foreign keys off, the engine checks no reference, deferred or not, so the runner checks
-// them all before the commit.
-async function ensureForeignKeys(
-  transaction: Transaction<unknown>,
-  steps: readonly MigrationStep[],
-): Promise<void> {
-  const violations = await sql`pragma foreign_key_check`.execute(transaction);
-
-  if (violations.rows.length === 0) {
-    return;
-  }
-
-  throw new MigrationRefusedError({
-    kind: 'refused',
-    reason: 'commit-failed',
-    owner: [...new Set(steps.map((step) => step.owner))].join(', '),
-    detail: `${String(violations.rows.length)} rows break a foreign key, in ${[...new Set(violations.rows.map((row) => readRowString(row, 'table') ?? 'an unnamed table'))].join(', ')}`,
-  });
 }

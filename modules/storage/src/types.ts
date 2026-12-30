@@ -93,8 +93,7 @@ export type MigrationRefusal =
   | 'database-ahead'
   | 'foreign-schema-change'
   | 'untracked-schema'
-  | 'revision-failed'
-  | 'commit-failed';
+  | 'revision-failed';
 
 export interface Refused {
   readonly kind: 'refused';
