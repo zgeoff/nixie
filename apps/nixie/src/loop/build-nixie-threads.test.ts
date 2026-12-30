@@ -1265,6 +1265,83 @@ test('it renders a model text block for a post from another thread and keeps the
   expect(rendered.history).toContain('"source":"pasted"');
 });
 
+test('it names each message by the same short ID when an agent reads a thread or the log', async () => {
+  const ctx = await setupTest([]);
+
+  ctx.scripted.push({ text: 'Two of them.' });
+
+  await ctx.send('How many oars are left?', 1);
+
+  const answered = await waitFor(async () => {
+    const read = await ctx.readThread();
+
+    expect(read.messages).toHaveLength(2);
+
+    return read;
+  });
+
+  const [question] = answered.messages;
+
+  invariant(question !== undefined);
+
+  ctx.scripted.push(
+    {
+      toolUses: [
+        { name: 'threads_read', input: { threadID: ctx.threadID } },
+        { name: 'log_read', input: { threadID: ctx.threadID, include: ['user'] } },
+      ],
+    },
+    { text: 'Quite sure.' },
+  );
+
+  await ctx.you.act('conversation.send', {
+    threadID: ctx.threadID,
+    membershipVersion: 1,
+    message: 'Are you sure?',
+    replyTo: field.id('conversation.message').parse(question.messageID),
+  });
+
+  const shown = await waitFor(() => {
+    const messages = ctx.scripted.requests.flatMap((request) => request.messages);
+
+    // Marked words follow the JSON on lines of their own.
+    const readResult = (tool: string): unknown => {
+      const result = messages.findLast((one) => one.role === 'result' && one.name === tool);
+
+      invariant(result?.role === 'result', `the model received a result for ${tool}`);
+
+      return JSON.parse(result.text.split('\n')[0] ?? '');
+    };
+
+    return { thread: readResult('threads_read'), log: readResult('log_read') };
+  });
+
+  const asked = await ctx.readNixie().host.shortIDs.readShortID({
+    type: 'conversation.message',
+    id: question.messageID,
+  });
+
+  expect(shown).toStrictEqual({
+    thread: {
+      items: [
+        expect.objectContaining({ messageID: asked, text: 'How many oars are left?' }),
+        expect.objectContaining({
+          messageID: expect.stringMatching(/^cvm_/u),
+          sourceMessageID: expect.stringMatching(/^msg_/u),
+        }),
+        expect.objectContaining({ replyTo: asked, text: 'Are you sure?' }),
+      ],
+      next: null,
+    },
+    log: {
+      entries: expect.arrayContaining([
+        expect.objectContaining({ messageID: asked, text: 'How many oars are left?' }),
+      ]),
+      next: null,
+    },
+  });
+});
+
 test('it keeps an agent’s transcript as other agents join, are renamed and leave, and tells it of each', async () => {
   const ctx = await setupTest([]);
 
