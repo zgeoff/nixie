@@ -77,22 +77,56 @@ test('it loads the Kubernetes component from the tarball with both Pulumi peers'
   });
 });
 
-test.each(['deploy/pulumi-k8s', 'libs/contract'])(
-  'it packs the README of %s with public links',
-  async (folder) => {
-    const tarball = await packNpmPackage({
-      folder,
-      version: '1.2.3',
-      outputPath: createTempDir('nixie-pack').path,
-    });
-
-    const packed = await $`tar -xzOf ${tarball} package/README.md`.text();
-    const written = await Bun.file(join(import.meta.dir, '../..', folder, 'README.md')).text();
-
-    expect(packed).toBe(written);
-    expect(packed).not.toMatch(/(?:href="|\]\()(?:\.\.\/|src\/)/u);
+test.each([
+  {
+    folder: 'deploy/pulumi-k8s',
+    links: [
+      'https://www.npmjs.com/package/@heynixie/pulumi-k8s',
+      'https://github.com/zgeoff/nixie/blob/main/LICENSE',
+      'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+      'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md',
+      'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md',
+      'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#install',
+      'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#back-up',
+      'https://github.com/zgeoff/nixie/blob/main/deploy/pulumi-k8s/src/types.ts',
+      'https://github.com/zgeoff/nixie/releases',
+      'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+    ],
   },
-);
+  {
+    folder: 'libs/contract',
+    links: [
+      'https://www.npmjs.com/package/@heynixie/contract',
+      'https://github.com/zgeoff/nixie/blob/main/LICENSE',
+      'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+      'https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md',
+      'https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md',
+      'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+    ],
+  },
+])('it packs the README of $folder with the published links and anchors', async (example) => {
+  const tarball = await packNpmPackage({
+    folder: example.folder,
+    version: '1.2.3',
+    outputPath: createTempDir('nixie-pack').path,
+  });
+
+  const packed = await $`tar -xzOf ${tarball} package/README.md`.text();
+
+  const written = await Bun.file(
+    join(import.meta.dir, '../..', example.folder, 'README.md'),
+  ).text();
+
+  const packedLinks: readonly (string | undefined)[] = Array.from(
+    packed.matchAll(/href=["'](?<html>[^"']+)["']|\]\((?<markdown>[^)]+)\)/gu),
+    (link) => link.groups?.['html'] ?? link.groups?.['markdown'],
+  );
+
+  expect({ readme: packed, links: packedLinks }).toStrictEqual({
+    readme: written,
+    links: example.links,
+  });
+});
 
 test('it packs the contract of the API, which needs nothing of the repository', async () => {
   const tarball = await packNpmPackage({

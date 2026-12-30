@@ -54,9 +54,9 @@ export const backend = { service: nixie.service.metadata.name, port: NIXIE_PORT 
 
 Pass the values of your deployment in the second argument, with the types in
 [`types.ts`](https://github.com/zgeoff/nixie/blob/main/deploy/pulumi-k8s/src/types.ts), and your
-Kubernetes provider in the third. Set the keys of nixie's
-[`config.yaml`](https://github.com/zgeoff/nixie/blob/main/apps/nixie/config.schema.json) in
-`settings`.
+Kubernetes provider in the third. Set the keys of nixie's `config.yaml` in `settings`. Download
+`config.schema.json` from the [nixie release](https://github.com/zgeoff/nixie/releases) that matches
+your image version.
 
 ## Documentation
 
