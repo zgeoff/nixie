@@ -63,7 +63,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   const timers = new Map<string, () => void>();
   const listeners = new Set<() => void>();
 
-  const state = { isOpen: false, asks: 0, rechecks: 0, entries: new Array<UnsentEntry>() };
+  const state = { isOpen: false, rechecks: 0, entries: new Array<UnsentEntry>() };
   const pickView = () => ({ sessionID: options.sessionID, nowMs: nixie.now(), looked });
 
   const addPosted = (message: UnsentMessage, post: UnsentPost): void => {
@@ -195,10 +195,6 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       removeMessage(message);
     } else if (found === null) {
       looked.add(message.clientActionID);
-
-      if (message.refusal?.kind === 'asked' && message.failures > 0) {
-        update(message, { failures: 0, retryAtMs: null });
-      }
     } else if (rechecksSoFar === state.rechecks) {
       // otherwise it may be forgotten since, and the round asks again
       settlePost(message, { value: found.value, isEarlier: !sending.has(message.clientActionID) });
@@ -308,7 +304,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         refuse(message, { kind: 'maybe-sent', reason: unknown.reason });
       })
       .with({ status: 'refused' }, (refused) => {
-        refuse(message, { kind: refused.isHeld ? 'asked' : 'refused', reason: refused.reason });
+        refuse(message, { kind: 'refused', reason: refused.reason });
       })
       .exhaustive();
   };
@@ -335,7 +331,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
       refresh();
     }
 
-    const asksSoFar = state.asks;
+    const rechecksSoFar = state.rechecks;
 
     try {
       await match(step.kind)
@@ -348,18 +344,14 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         looked.add(message.clientActionID);
       }
 
-      if (
-        message.refusal === null ||
-        message.refusal.kind === 'asked' ||
-        pickSendOutcome(error).status !== 'unanswered'
-      ) {
+      if (message.refusal === null || pickSendOutcome(error).status !== 'unanswered') {
         settleFailure(message, error);
       }
     } finally {
       sending.delete(message.clientActionID);
 
-      // an answer from before something ended or was forgotten may be out of date
-      if (asksSoFar !== state.asks) {
+      // an answer from before something was forgotten may be out of date
+      if (rechecksSoFar !== state.rechecks) {
         looked.delete(message.clientActionID);
       }
 
@@ -526,7 +518,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
 
         rename(message, { isChosen: true, hasUploadedAgain: false, ...updated });
       })
-      .with('asked', 'maybe-sent', 'files-missing', () => {})
+      .with('maybe-sent', 'files-missing', () => {})
       .exhaustive();
 
     refresh();
@@ -547,16 +539,6 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     refresh();
   };
 
-  const retry = (messages: readonly UnsentMessage[]): void => {
-    for (const message of messages) {
-      if (message.retryAtMs !== null) {
-        store.update(message.clientActionID, { retryAtMs: null });
-      }
-    }
-
-    runAll();
-  };
-
   return {
     readFiles,
     list: () => state.entries,
@@ -569,20 +551,16 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
     send,
     discard,
     wake: () => {
-      retry(store.list());
-    },
-    lookAtAsked: () => {
-      state.asks += 1;
+      for (const message of store.list()) {
+        if (message.retryAtMs !== null) {
+          store.update(message.clientActionID, { retryAtMs: null });
+        }
+      }
 
-      const asked = store.list().filter((message) => message.refusal?.kind === 'asked');
-
-      asked.forEach((message) => void looked.delete(message.clientActionID));
-
-      retry(asked);
+      runAll();
     },
     lookAgain: (messageID) => {
       state.rechecks += 1;
-      state.asks += 1;
 
       if (typeof messageID === 'string') {
         forgotten.add(messageID);
