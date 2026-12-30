@@ -232,7 +232,7 @@ export function createGoogle(options: GoogleOptions) {
       return accounts.map((account) => ({ place: account.address, sinceSeq: account.sinceSeq }));
     }),
 
-    // The accounts that are on, which a new task is held to.
+    // The accounts that are on, which an agent can be held to.
     readAccounts: kit.readPort(async (tx) => {
       const accounts = await readAccounts(tx);
 

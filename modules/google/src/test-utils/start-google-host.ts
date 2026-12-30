@@ -395,7 +395,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
       return readAccountID(account.address);
     },
 
-    // The accounts that a new task is held to.
+    // The accounts that an agent can be held to.
     readUsable: () => now.host.host.readPorts((wired) => now.parts.feature.readAccounts(wired)),
     readOwnPlaces: () => now.host.host.readPorts((wired) => now.parts.feature.readOwnPlaces(wired)),
 

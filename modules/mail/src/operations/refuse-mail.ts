@@ -9,7 +9,7 @@ const WORDS = {
   'no-part': 'The mail has no such part. parts says how many it has.',
   unreadable:
     "nixie couldn't read this mail: it has no plain text, and its HTML could not be read. It stays unread.",
-  'no-conversation': 'A mail can only be read from a conversation or a task.',
+  'no-conversation': 'A mail can only be read from a thread.',
   'no-attachment': 'The mail has no attachment with this number.',
   'not-kept':
     'nixie keeps the first 25 MiB of attachments of each mail that arrives, and this one is past that.',
