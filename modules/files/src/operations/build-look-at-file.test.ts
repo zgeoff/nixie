@@ -91,6 +91,15 @@ test('it shows an attached photo from any thread', async () => {
   });
 });
 
+test('it opens a picture made by a task from the conversation', async () => {
+  const host = await startFilesHost();
+  const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
+  const file = await host.writeFile('task', { mediaType: 'image/png', bytes: picture });
+  const looked = await host.actInThread('home', 'files.look', { fileID: file });
+
+  expect(looked.kind).toBe('done');
+});
+
 test('it opens a user upload from another ordinary inbox', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');

@@ -18,8 +18,6 @@ const storedClear = z.object({
   ruleType: z.string(),
   bytes: z.int(),
   threadIDs: z.array(z.string()),
-
-  // Absent unless the save set it.
   isListed: z.boolean().optional(),
 });
 

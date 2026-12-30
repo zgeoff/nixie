@@ -317,6 +317,16 @@ test('it cuts a secret from a page that a feature stages as a picture', async ()
   expect(read).toMatchObject({ kind: 'read', bytes: Uint8Array.from(Buffer.from('<p>[cut]</p>')) });
 });
 
+test('it refuses an upload of a type that no rule takes, and names the types it takes', async () => {
+  const host = await startFilesHost({ uploads: [{ types: ['image/png'], maxBytes: 100 }] });
+  const refused = await host.act('files.upload', { mediaType: 'audio/mpeg', bytes: 10 });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'wrong-type', types: ['image/png'] },
+  });
+});
+
 test("it gives a saved file's facts inside checks from different threads and reports damage", async () => {
   const host = await startFilesHost();
   const file = await host.writeFile('home', {});

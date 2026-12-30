@@ -162,18 +162,15 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
       return { file, message: message.id };
     },
 
-    // Gives a saved file on to a thread, as a feature or as an agent posting from an inbox.
-    giveFile: (file: string, threadID: string, fromThreadID?: string) =>
+    // Gives a saved file on to a thread, as a feature.
+    giveFile: (file: string, threadID: string) =>
       running.host.host.writePorts((wired) =>
         current.parts.service.give(wired, {
           schema: GIVEN,
           value: { files: [file] },
           threadID,
           message: { type: 'shed.sitting', id: `given-${file}` },
-          from:
-            fromThreadID === undefined
-              ? { kind: 'feature', name: 'shed' }
-              : { kind: 'action', action: { actor: ASSISTANT, cause: [toThread(fromThreadID)] } },
+          from: { kind: 'feature', name: 'shed' },
         }),
       ),
     forgetFile: (fileID: string) =>
@@ -216,7 +213,6 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
       return holding.toSorted();
     },
 
-    // Every row the projection holds of a file.
     readRows: () =>
       running.host.store.withReadTransaction((tx) => {
         const tables = buildOwner<FilesTables>(FILES_SERVICE, FILES_MIGRATIONS).toTables(tx);
