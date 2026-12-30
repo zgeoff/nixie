@@ -119,7 +119,7 @@ test('it previews the same original conversation prompt the model receives with 
   expect({
     actual: system,
     explainsClock: preview.value.system.includes(
-      'The clock occasionally wakes you when nothing else has.',
+      'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.',
     ),
   }).toStrictEqual({ actual: preview.value.system, explainsClock: true });
 });
