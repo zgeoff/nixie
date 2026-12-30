@@ -56,7 +56,7 @@ as a saved model request, can remain.
 | Memory       | The facts that the assistant keeps, also after a fresh start. The "Memory" page shows each one, with the messages it came from.                                                  |
 | Notebook     | The notes and checklists that the assistant writes and you read.                                                                                                                 |
 | Persona      | Who the assistant is and how it speaks, in your words. nixie comes with none. See the [example](guides/examples/instructions.md#a-persona).                                      |
-| Pinned       | Said of a fact that the assistant has before it in every turn, or of a picture that stays on the "Images" page.                                                                  |
+| Pinned       | Said of a picture that stays on the "Images" page.                                                                                                                               |
 | Prompt       | The instructions and context a model receives for a particular request. Preview the instructions on the **Instructions** page or inspect a past reply to see its model requests. |
 | Retired      | Put away and no longer used, but still there to bring back. You can retire a fact, a skill or a rule.                                                                            |
 | Self-note    | A fact in memory that the assistant keeps about its own work.                                                                                                                    |
