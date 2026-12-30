@@ -3,9 +3,6 @@ import type { FollowedEvent } from './types.ts';
 
 export interface SeenRecords {
   sequence: number;
-
-  // every event but the kernel's own, oldest first
-  readonly events: FollowedEvent[];
 }
 
 // Each event on the conversation's thread, in the order nixie wrote them, after the last one seen.
@@ -17,11 +14,6 @@ export async function writeRecordLines(
   onLine: (line: string) => void,
 ): Promise<void> {
   for await (const event of app.followEvents(seen.sequence, signal)) {
-    // every read of a page writes kernel events, which would bury the turn
-    if (!event.kind.startsWith('kernel.')) {
-      seen.events.push(event);
-    }
-
     if (event.threadID === 'conversation') {
       const text = isMessage(event) ? await app.readMessageText(event.subject.id) : event.note;
 
