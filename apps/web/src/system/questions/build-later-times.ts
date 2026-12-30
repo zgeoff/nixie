@@ -37,6 +37,7 @@ export function buildLaterTimes(
 
   const eveningAt = parseClock(settings.eveningAt);
   const evening = buildZonedInstant({ ...today, ...eveningAt }, zone);
+  const isEveningAhead = evening > nowMs;
 
   return [
     {
@@ -44,8 +45,8 @@ export function buildLaterTimes(
       atMs: nowMs + settings.afterMinutes * MINUTE_MS,
     },
     {
-      label: 'This evening',
-      atMs: evening > nowMs ? evening : buildZonedInstant({ ...tomorrow, ...eveningAt }, zone),
+      label: isEveningAhead ? 'This evening' : 'Tomorrow evening',
+      atMs: isEveningAhead ? evening : buildZonedInstant({ ...tomorrow, ...eveningAt }, zone),
     },
     {
       label: 'Tomorrow morning',
