@@ -294,7 +294,7 @@ test('it drops a flag that the item type does not declare as the change lands', 
 
   const item = getApplied(written).item.item;
 
-  await testHost.clock.advance(1000);
+  testHost.clock.advance(1000);
 
   await testHost.write(feature, (tx) =>
     writer.flag(tx, item, { base: 1, name: 'frosted', on: true }),
