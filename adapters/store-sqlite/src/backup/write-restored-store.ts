@@ -130,7 +130,9 @@ async function writeJoinedStore(
   }
 
   if (files.filesCopy !== null) {
-    const blocked = await readAttachmentConflict(files.filesCopy, kept, 'allow-missing');
+    const destination = files.filesCopy.to;
+
+    const blocked = await readAttachmentConflict(files.filesCopy, kept);
 
     if (blocked !== null) {
       return blocked;
@@ -142,10 +144,18 @@ async function writeJoinedStore(
       return buildFilesRefusal(work, counted);
     }
 
-    const unavailable = await readAttachmentConflict(files.filesCopy, kept, 'require-all');
+    const unavailable = kept.find((file) => {
+      const entry = lstatSync(join(destination, file.name), { throwIfNoEntry: false });
 
-    if (unavailable !== null) {
-      return unavailable;
+      return entry?.isFile() !== true || entry.size !== file.sealedBytes;
+    });
+
+    if (unavailable !== undefined) {
+      return {
+        kind: 'refused',
+        reason: 'files-missing',
+        detail: `${join(destination, unavailable.name)} is unavailable or incomplete after copying. Check that path, then run the restore again`,
+      };
     }
   }
 
@@ -193,28 +203,24 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
 async function readAttachmentConflict(
   copy: NonNullable<BackupFiles['filesCopy']>,
   kept: readonly KeptFile[],
-  missing: 'allow-missing' | 'require-all',
 ): Promise<RefusedRestore | null> {
   for (const file of kept) {
     const path = join(copy.to, file.name);
     const entry = lstatSync(path, { throwIfNoEntry: false });
 
-    if (entry === undefined && missing === 'allow-missing') {
+    if (entry === undefined) {
       continue;
     }
 
     if (
-      entry?.isFile() !== true ||
+      !entry.isFile() ||
       entry.size !== file.sealedBytes ||
       !(await readMatchingBytes(path, join(copy.from, file.name), file.sealedBytes))
     ) {
       return {
         kind: 'refused',
         reason: 'files-missing',
-        detail:
-          entry === undefined
-            ? `${path} is missing after copying. Check that path, then run the restore again`
-            : `${path} does not match the required file in the backup. Move the entry aside, then run the restore again`,
+        detail: `${path} does not match the required file in the backup. Move the entry aside, then run the restore again`,
       };
     }
   }
