@@ -124,13 +124,9 @@ function startLimit(limitMs: number, signal: AbortSignal | undefined): AbortSign
   return signal === undefined ? limit : AbortSignal.any([limit, signal]);
 }
 
-// The service refuses at start a kind that needs a network the runtime lacks, or public network
-// with an answer, so only a caller that skipped it reaches a throw here.
+// The service refuses at start a kind with public network and an answer, so only a caller that
+// skipped it reaches the throw here.
 function refuseUnheld(spec: RuntimeSpec, hasAnswer: boolean): void {
-  if (typeof spec.network === 'object') {
-    throw new TypeError('impd holds no imp to the network access hosts');
-  }
-
   if (spec.network === 'public' && hasAnswer) {
     throw new Error('a sandbox with public network gets no answer from the host');
   }

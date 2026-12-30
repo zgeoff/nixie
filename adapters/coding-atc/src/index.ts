@@ -1,1 +1,1 @@
-export { createATCCoding, type ATCCodingOptions } from './create-atc-coding.ts';
+export { createATCCoding } from './create-atc-coding.ts';

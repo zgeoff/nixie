@@ -11,10 +11,7 @@ export interface OpenedNote {
 
 // Notes that the action opened the desktop by its own right. Forgetting the action ends the right and
 // leaves the note. Forgetting its thread leaves both.
-export async function writeOpened(
-  tx: WriteTx<ComputerScope>,
-  note: OpenedNote,
-): Promise<{ readonly type: 'computer.desktop'; readonly id: string }> {
+export async function writeOpened(tx: WriteTx<ComputerScope>, note: OpenedNote): Promise<void> {
   const control = await readControl(tx);
 
   const desktop =
@@ -28,6 +25,4 @@ export async function writeOpened(
 
     clear: { action: note.actionID, isNewDisk: note.isNewDisk },
   });
-
-  return desktop;
 }
