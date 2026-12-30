@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.208.0](https://github.com/zgeoff/nixie/compare/v0.207.2...v0.208.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **rules:** rules operations take agents and system in place of actors, a condition can no longer read actor, and rules.test takes askedBy in place of actorID.
+
+### Features
+
+* **agent:** reword the default compaction prompt ([#2978](https://github.com/zgeoff/nixie/issues/2978)) ([bc9d110](https://github.com/zgeoff/nixie/commit/bc9d110c14d8c2754ff45794166ed1f0cba8c0ec))
+* **rules:** name agents in rules by their agent id ([#2981](https://github.com/zgeoff/nixie/issues/2981)) ([c9467d7](https://github.com/zgeoff/nixie/commit/c9467d7822aaf08788ff9ede4babe5b4797e58c2))
+
+
+### Bug Fixes
+
+* **kubernetes:** restart nixie when settings change ([#2983](https://github.com/zgeoff/nixie/issues/2983)) ([a796de0](https://github.com/zgeoff/nixie/commit/a796de0734adc8e3ab46afbb133080d1d61deb87))
+* **web:** clarify recording recovery and checks ([#2984](https://github.com/zgeoff/nixie/issues/2984)) ([170d607](https://github.com/zgeoff/nixie/commit/170d607b6b4c3f9b003b5d68ec87e8e3101b7f06))
+* **web:** support the documented browser baseline ([#2977](https://github.com/zgeoff/nixie/issues/2977)) ([9deec20](https://github.com/zgeoff/nixie/commit/9deec20993e34dcf1c566fa5ef85fd09e979a3c9))
+
 ## [0.207.2](https://github.com/zgeoff/nixie/compare/v0.207.1...v0.207.2) (2026-12-30)
 
 
