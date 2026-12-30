@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { Reach } from '../reach/types.ts';
 import { buildAgentLookup } from './build-agent-lookup.ts';
 import { startGarden } from './start-garden.ts';
 
@@ -14,7 +15,7 @@ async function setupTest() {
   };
 }
 
-test.each([
+test.each<[string, Reach | null]>([
   ['user', { kind: 'every' }],
   ['fern', { kind: 'agent', agentID: 'fern', makers: { except: ['moss'] } }],
   ['moss', { kind: 'agent', agentID: 'moss', makers: { only: 'moss' } }],

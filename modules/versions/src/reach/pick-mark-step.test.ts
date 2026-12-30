@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { pickMarkStep } from './pick-mark-step.ts';
+import type { HeldItem } from './types.ts';
 
 test.each([
   [
@@ -34,7 +35,7 @@ test.each([
   ],
 ] as const)('it picks a step for %s', (_name, facts, version, expected) => {
   const step = pickMarkStep([{ itemID: 'bed-1', version: 1 }], {
-    held: new Map(facts.held),
+    held: new Map<string, HeldItem>(facts.held),
     versions: new Map([['bed-1', version]]),
     isSystem: facts.isSystem,
   });

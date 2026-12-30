@@ -27,7 +27,7 @@ test('it keeps the maker of a forgotten item', async () => {
   const ctx = await setupTest();
   const bed = await ctx.seed.bed({ name: 'herbs', plants: [] });
 
-  await ctx.write((tx) => tx.forget(bed.item.item));
+  await ctx.write((tx) => tx.forget({ type: 'garden.bed', id: bed.item.item.id }));
 
   const owners = await ctx.read((tx) => ctx.beds.readOwners(tx, [bed.item.item.id]));
 
