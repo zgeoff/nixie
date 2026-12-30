@@ -397,18 +397,24 @@ test('it keeps a stream kept whole once the user forgets the note it repeats, an
 
   const [chart] = ran.value.files;
 
-  await ctx.forget({ type: 'desk.note', id: noteID });
-
+  const forgotten = await ctx.forget({ type: 'desk.note', id: noteID });
   const stream = await ctx.openFile(ran.value.stdout.fileID ?? '');
   const file = await ctx.openFile(chart?.fileID ?? '');
   const payloads = await ctx.readActionPayloads(ran.actionID);
 
   expect({
+    forgotten: forgotten.kind,
     stream: stream.kind,
     file: file.kind,
     program: payloads.started?.kind,
     result: payloads.settled?.kind,
-  }).toStrictEqual({ stream: 'done', file: 'done', program: 'present', result: 'present' });
+  }).toStrictEqual({
+    forgotten: 'done',
+    stream: 'done',
+    file: 'done',
+    program: 'present',
+    result: 'present',
+  });
 });
 
 test('it shows you why it refused a code run', async () => {

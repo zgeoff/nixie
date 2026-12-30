@@ -1336,12 +1336,15 @@ test('it keeps the stream of a later code run, and the file it wrote, once the u
   const stream = ctx.readKeptStream(later.value);
   const [copy = ''] = ctx.readRanFiles(later.value);
 
-  await ctx.user.actByName('code.forget', { run: first.run });
-
+  const forgotten = await ctx.user.actByName('code.forget', { run: first.run });
   const openedStream = await ctx.user.actByName('files.open', { file: stream });
   const openedCopy = await ctx.user.actByName('files.open', { file: copy });
 
-  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['done', 'done']);
+  expect([forgotten.kind, openedStream.kind, openedCopy.kind]).toStrictEqual([
+    'done',
+    'done',
+    'done',
+  ]);
 });
 
 test('it removes a kept stream that outlasts the message whose file it read once you forget its code run', async () => {
