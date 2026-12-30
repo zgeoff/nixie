@@ -196,28 +196,21 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
           return null;
         }
 
-        const report = pickLegacyReportReply(recorded);
-
-        const reply =
-          report === null ? recorded : await options.readRecordedMessage(wired, report.messageID);
-
         if (
-          reply?.state !== 'present' ||
-          reply.type !== 'threads.text' ||
-          reply.from.kind !== 'thread' ||
-          reply.from.threadID !== reply.threadID ||
-          (report !== null &&
-            (report.inboxID !== reply.threadID ||
-              !(await mayReadRecordedMessage(wired, caller, reply)))) ||
-          (await readTurn(wired, caller, reply.threadID)) === null
+          recorded.type !== 'threads.text' ||
+          recorded.from.kind !== 'thread' ||
+          recorded.from.threadID !== recorded.threadID ||
+          (await readTurn(wired, caller, recorded.threadID)) === null
         ) {
           return null;
         }
 
         return {
-          inboxID: reply.threadID,
-          reference: { kind: 'message', messageID: reply.id },
-          ...(reply.sender === 'tasks' ? { replyAuthorName: options.actors.assistant.label } : {}),
+          inboxID: recorded.threadID,
+          reference: { kind: 'message', messageID: recorded.id },
+          ...(recorded.sender === 'tasks'
+            ? { replyAuthorName: options.actors.assistant.label }
+            : {}),
         };
       }
 
@@ -442,19 +435,6 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
 
 function canReadOwnerTurn(caller: ActionOrigin, inboxID: string): boolean {
   return caller.mayUse('agent.turns', [{ type: 'threads.thread', id: inboxID }]);
-}
-
-function pickLegacyReportReply(message: RecordedMessage) {
-  const value = message.value;
-
-  return message.type === 'tasks.report' &&
-    message.from.kind === 'thread' &&
-    typeof value === 'object' &&
-    value !== null &&
-    'replyMessageID' in value &&
-    typeof value.replyMessageID === 'string'
-    ? { inboxID: message.from.threadID, messageID: value.replyMessageID }
-    : null;
 }
 
 function pickReplyReference(message: OrdinaryMessage): ReplyReference | null {
