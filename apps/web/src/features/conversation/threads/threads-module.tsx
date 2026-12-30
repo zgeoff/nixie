@@ -55,8 +55,8 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
     },
     {
       eventKindPrefix: 'events.erased',
-      subjectPrefixes: ['conversation.message'],
-      operations: ['conversation.list', 'conversation.find'],
+      subjectPrefixes: ['conversation.message', 'threads.message'],
+      operations: ['conversation.list', 'conversation.find', 'conversation.read-thread'],
     },
   ],
   sends: [
