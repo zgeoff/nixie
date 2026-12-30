@@ -126,7 +126,6 @@ export function ImagesPage(props: ImagesPageProps): ReactNode {
           onClose={() => {
             props.onSearch(closed);
           }}
-          onForgotten={() => {}}
           search={props.search}
         />
       )}

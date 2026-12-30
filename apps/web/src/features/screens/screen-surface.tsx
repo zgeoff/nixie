@@ -51,7 +51,6 @@ export function ScreenSurface(props: ScreenSurfaceProps): ReactNode {
                 }}
                 onTouch={props.onTouch ?? ignoreTouch}
                 page={page}
-                region={region}
               />
             )}
           />

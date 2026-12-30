@@ -2,6 +2,7 @@ import type { InputOf } from '@heynixie/contract';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
@@ -12,7 +13,6 @@ import { NoteForgetControl } from './note-forget-control.tsx';
 import { NoteHistory } from './note-history.tsx';
 import { NoteLinks } from './note-links.tsx';
 import { NoteText } from './note-text.tsx';
-import { readNoteRefusal } from './read-note-refusal.ts';
 import type { LinkedRecord, NoteSearch, ReadNote } from './types.ts';
 
 export interface NotePageProps {
@@ -56,7 +56,7 @@ export function NotePage(props: NotePageProps): ReactNode {
 
   const found = read.isError ? null : (read.data ?? null);
   const isGone = read.data === null;
-  const hasNoVersion = readNoteRefusal(read.error) === 'no-version';
+  const hasNoVersion = readRefusalKind(read.error) === 'no-version';
 
   const forget = (
     <NoteForgetControl

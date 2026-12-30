@@ -19,7 +19,6 @@ import type { ImageList, ImagesSearch, ShownImage } from './types.ts';
 export interface ImageDetailsProps {
   readonly image: ShownImage;
   readonly search: ImagesSearch;
-  readonly onForgotten: () => void;
 }
 
 const words = css({ whiteSpace: 'pre-wrap' });
@@ -55,8 +54,6 @@ export function ImageDetails(props: ImageDetailsProps): ReactNode {
             setForgetting(false);
           }}
           onForgotten={() => {
-            props.onForgotten();
-
             // The words go at once, because the reads after the forget can be slow or fail.
             void queryClient.resetQueries({ queryKey: buildOperationKey('images.read') });
 

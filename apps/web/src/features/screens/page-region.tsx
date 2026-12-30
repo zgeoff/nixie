@@ -8,7 +8,6 @@ import { css } from '../../styled-system/css';
 import type { PageNotice, ScreenFeed } from './types.ts';
 
 export interface PageRegionProps {
-  readonly region: string;
   readonly page: ScenePage;
   readonly feed: ScreenFeed;
   readonly onSend: (event: Extract<FrameMessage, { readonly type: 'event' }>) => void;
