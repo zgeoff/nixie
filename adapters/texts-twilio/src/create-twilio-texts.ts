@@ -25,8 +25,8 @@ interface Account {
   readonly keyID: string;
 }
 
-const PAGE_SIZE = '100';
 const createdSchema = z.object({ sid: z.string().min(1) });
+const PAGE_SIZE = '100';
 
 // Twilio stamps each message to the second.
 const CLOCK_STEP_MS = 1000;

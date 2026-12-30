@@ -130,7 +130,12 @@ test('it lists each text that arrived at or after a time, oldest first, over eve
 
   const listed = await ctx.texts.listArrived(ctx.out, { number: '+15550100002', sinceMs });
 
-  expect({ bodies: listed.map((text) => text.body), first: listed[0] }).toStrictEqual({
+  expect({
+    pages: ctx.twilio.requests.filter((request) => request.startsWith('GET')).length,
+    bodies: listed.map((text) => text.body),
+    first: listed[0],
+  }).toStrictEqual({
+    pages: 3,
     bodies: ['Text 0', 'Text 1', 'Text 2', 'Text 3'],
     first: {
       providerID: ctx.twilio.messages[1]?.sid ?? '',
@@ -159,7 +164,10 @@ test('it reads on past pages of old texts that the carrier sent on late', async 
 
   const listed = await ctx.texts.listArrived(ctx.out, { number: '+15550100002', sinceMs });
 
-  expect(listed.map((text) => text.body)).toStrictEqual(['New']);
+  expect({
+    pages: ctx.twilio.requests.length,
+    bodies: listed.map((text) => text.body),
+  }).toStrictEqual({ pages: 3, bodies: ['New'] });
 });
 
 test('it stops at a page that was sent wholly before the time it wants', async () => {
@@ -174,11 +182,12 @@ test('it stops at a page that was sent wholly before the time it wants', async (
     });
   }
 
-  await ctx.texts.listArrived(ctx.out, { number: '+15550100002', sinceMs });
+  const listed = await ctx.texts.listArrived(ctx.out, { number: '+15550100002', sinceMs });
 
-  expect(ctx.twilio.requests).toStrictEqual([
-    'GET ?To=%2B15550100002&PageSize=100&DateSent%3E%3D=2026-12-20',
-  ]);
+  expect({ requests: ctx.twilio.requests, listed }).toStrictEqual({
+    requests: ['GET ?To=%2B15550100002&PageSize=100&DateSent%3E%3D=2026-12-20'],
+    listed: [],
+  });
 });
 
 test('it finds the texts with the same words to the same number since a time, a queued one too', async () => {

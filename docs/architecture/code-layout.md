@@ -195,9 +195,9 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - a package named unlike its folder, a wildcard export, or a package with no `description`;
 - a workspace in `bun.lock` whose folder is gone, which `bun install --frozen-lockfile` lets
   through;
-- a name that a kernel entry exports and no product code uses, apart from `allowAll` and
-  `AttemptContext`. A use in a test or a test helper counts only for the names of `./test-utils`, so
-  a type that only other packages' tests use goes there;
+- a name that a kernel entry exports and no product code uses, apart from `allowAll`. A use in a
+  test or a test helper counts only for the names of `./test-utils`, so a type that only other
+  packages' tests use goes there;
 - an `export *` in a kernel entry;
 - a list of the kernel's public names,
   [`modules/kernel/public-names.txt`](../../modules/kernel/public-names.txt), that differs from what

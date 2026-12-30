@@ -412,7 +412,7 @@
     {
       // Programs of their own: an app's entry, CI's image checks, and test code.
       "files": [
-        "apps/{nixie,small}/src/main.ts",
+        "apps/nixie/src/main.ts",
         "apps/nixie/src/image/run-{image,preview,recipe}-check.ts",
         "**/*.test.ts",
         "**/test-utils/**"
