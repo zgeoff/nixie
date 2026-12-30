@@ -157,22 +157,38 @@ test('it refuses a start as store-locked while another program locks the store',
   });
 });
 
-test.each([{ locks: 'whole-store' }, { locks: 'writes' }] as const)(
-  'it refuses a backup while another program locks the $locks, says what may hold it and leaves no folder',
-  async (row) => {
-    const ctx = await setupTest();
+test('it refuses a backup while another program locks the whole store, says what may hold it and leaves no folder', async () => {
+  const ctx = await setupTest();
 
-    ctx.lockStore(row.locks);
+  ctx.lockStore('whole-store');
 
-    const backedUp = await ctx.runBackup(ctx.backupFolder);
+  const backedUp = await ctx.runBackup(ctx.backupFolder);
 
-    expect({ backedUp, left: await ctx.listBackups() }).toStrictEqual({
-      backedUp: {
-        exitCode: 1,
-        stdout: `refused store-locked: ${ctx.dataPath} is locked by a nixie that did not answer at ${ctx.dataPath}.host.sock, by a restore, or by another program, such as a database tool; try again once it has ended\n`,
-        stderr: '',
-      },
-      left: [],
-    });
-  },
-);
+  expect({ backedUp, left: await ctx.listBackups() }).toStrictEqual({
+    backedUp: {
+      exitCode: 1,
+      stdout: `refused store-locked: ${ctx.dataPath} is locked by a nixie that did not answer at ${ctx.dataPath}.host.sock, by a restore, or by another program, such as a database tool; try again once it has ended\n`,
+      stderr: '',
+    },
+    left: [],
+  });
+});
+
+test('it backs up a stopped store while another program locks its writes', async () => {
+  const ctx = await setupTest();
+
+  ctx.lockStore('writes');
+
+  const backedUp = await ctx.runBackup(ctx.backupFolder);
+
+  expect({ backedUp, left: await ctx.listBackups() }).toStrictEqual({
+    backedUp: {
+      exitCode: 0,
+      stdout: expect.stringMatching(
+        /^backed up [^\n]* into [^\n]*saved; the copy took \d+ ms\nthe backup holds no root key[^\n]*\n$/u,
+      ),
+      stderr: '',
+    },
+    left: ['saved'],
+  });
+});
