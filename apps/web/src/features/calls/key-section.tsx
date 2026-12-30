@@ -36,8 +36,7 @@ export function KeySection(props: KeySectionProps): ReactNode {
       <h2 className={pageStyles.subheading}>{read.service}</h2>
       <p className={pageStyles.muted}>
         During a call, we send your voice, the agent’s persona and instructions, and tool results to{' '}
-        {read.service} at {read.origin}. Each time the call connects, we send recent chat and
-        include pinned memories if the agent has access to shared memory.
+        {read.service} at {read.origin}. Each time the call connects, we send recent chat.
       </p>
       <form
         aria-label={`Connect ${read.service}`}

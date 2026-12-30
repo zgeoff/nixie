@@ -33,13 +33,12 @@ test.each([
     buildMockMemoryItem({
       state: 'retired',
       subject: 'self',
-      isPinned: true,
       sources: [
         { source: { type: 'threads.message', id: 'message-1' }, isForgotten: true, words: null },
         { source: { type: 'threads.message', id: 'message-2' }, isForgotten: false, words: null },
       ],
     }),
-    "m-7 · Retired · Pinned · nixie's self-note · you wrote it · 2 sources, 1 forgotten · never came up · version 2",
+    "m-7 · Retired · nixie's self-note · you wrote it · 2 sources, 1 forgotten · never came up · version 2",
   ],
 ])('it describes %s', (_case, item, expected) => {
   expect(formatMemoryMeta(item)).toBe(expected);

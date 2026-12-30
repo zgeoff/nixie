@@ -21,7 +21,7 @@ test('it lists the memories that each turn was shown, and leaves out a turn that
         ...turn,
         shownItems: ['memory:item-1@2', 'memory:item-1@2', 'memory-news:all@90', 'skills:tidy@1'],
       },
-      { ...turn, turnID: 'turn-2', shownItems: ['memory-pinned:item-1@2'] },
+      { ...turn, turnID: 'turn-2', shownItems: ['skills:tidy@1'] },
     ]),
   ).toStrictEqual([
     {

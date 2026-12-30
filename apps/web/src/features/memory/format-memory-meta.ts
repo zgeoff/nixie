@@ -21,7 +21,6 @@ export function formatMemoryMeta(item: Omit<MemoryItem, 'history'>): string {
   return [
     item.shortID,
     item.state === 'retired' ? 'Retired' : null,
-    item.isPinned ? 'Pinned' : null,
     subject,
     formatOrigin(item),
     sources,

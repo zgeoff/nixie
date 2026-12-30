@@ -44,7 +44,6 @@ export function useMemoryPages(source: MemoryListSource) {
     error: pages.error,
     rows: (pages.data?.pages ?? []).flatMap((page) => page.rows),
     sinceMs: pages.data?.pages[0]?.sinceMs ?? null,
-    core: pages.data?.pages[0]?.core ?? null,
     hasMore: pages.hasNextPage,
     isLoadingMore: pages.isFetchingNextPage,
     loadMore: () => {
@@ -59,9 +58,6 @@ interface RowPage {
 
   // when the counts of the unused list start
   readonly sinceMs?: number | null;
-
-  // how full the space for the pinned items is
-  readonly core?: OutputOf<'memory.list'>['core'];
 }
 
 function readRowPage(
@@ -78,7 +74,6 @@ function readRowPage(
       return {
         rows: page.items.map((listed) => toMemoryRow(listed)),
         after: page.after,
-        ...(from.state === 'pinned' ? { core: page.core } : {}),
       };
     })
     .with({ kind: 'unused' }, async () => {
@@ -129,7 +124,7 @@ function toRecalledPage(page: OutputOf<'memory.recall'>): RowPage {
         itemID: line.itemID,
         shortID: line.shortID,
         title: line.gist,
-        meta: `${line.shortID} · ${line.topic}${line.isPinned ? ' · Pinned' : ''}`,
+        meta: `${line.shortID} · ${line.topic}`,
         subject: line.subject,
         held: { version: line.version, state: 'active' as const },
       })),

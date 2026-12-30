@@ -54,7 +54,6 @@ test('it keeps Close when a bulk forget removes the open item', async () => {
       items: [],
       total: 1,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
     'memory.recall': {
       kind: 'recalled',
@@ -87,13 +86,12 @@ test('it keeps Close when a bulk forget removes the open item', async () => {
   }).toStrictEqual({ words: null, searches: [[{ view: 'retired' }]] });
 });
 
-test('it opens with the pinned items, how full their space is, and the topics', async () => {
+test('it opens with what is new this week, and the topics', async () => {
   const stub = buildStubNixie({
     'memory.list': {
-      items: [{ kind: 'item', item: buildMockMemoryItem({ isPinned: true }) }],
+      items: [{ kind: 'item', item: buildMockMemoryItem() }],
       total: 1,
       after: null,
-      core: { items: 1, tokens: 12, budgetTokens: 2000 },
     },
     'memory.recall': {
       kind: 'topics',
@@ -108,34 +106,32 @@ test('it opens with the pinned items, how full their space is, and the topics', 
   });
 
   const topic = await rendered.findByRole('link', { name: 'Garden' });
-  const pinned = await rendered.findByRole('list', { name: 'Pinned' });
+  const fresh = await rendered.findByRole('list', { name: 'New this week' });
 
   expect({
     topic: topic.closest('li')?.textContent,
-    pinned: within(pinned).getByRole('link').textContent,
-    space: rendered.getByRole('meter').closest('p')?.textContent.trim(),
-  }).toStrictEqual({ topic: 'Garden 4', pinned: 'fern watering', space: '12 of 2000 tokens used' });
+    fresh: within(fresh).getByRole('link').textContent,
+    sections: rendered.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
+  }).toStrictEqual({
+    topic: 'Garden 4',
+    fresh: 'fern watering',
+    sections: ['New this week', 'Topics'],
+  });
 });
 
-test('it shows more pinned items than one page holds', async () => {
+test('it shows more new items than one page holds', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
   });
 
-  const core = { items: 2, tokens: 12, budgetTokens: 2000 };
-
   stub.updateValueByInput('memory.list', (input) => {
-    if (pickField(input, 'state') !== 'pinned') {
-      return { items: [], total: 0, after: null, core };
-    }
-
     const isFirst = pickField(input, 'after') === undefined;
     const gist = isFirst ? 'fern watering' : 'kettle line';
-    const item = buildMockMemoryItem({ itemID: gist, gist, isPinned: true });
+    const item = buildMockMemoryItem({ itemID: gist, gist });
 
-    return { items: [{ kind: 'item', item }], total: 2, after: isFirst ? 'page-2' : null, core };
+    return { items: [{ kind: 'item', item }], total: 2, after: isFirst ? 'page-2' : null };
   });
 
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
@@ -148,10 +144,10 @@ test('it shows more pinned items than one page holds', async () => {
 
   const second = await rendered.findByRole('link', { name: 'kettle line' });
 
-  const pinned = rendered.getByRole('list', { name: 'Pinned' });
+  const fresh = rendered.getByRole('list', { name: 'New this week' });
 
-  expect(pinned.contains(second)).toBe(true);
-  expect(within(pinned).getAllByRole('link')).toHaveLength(2);
+  expect(fresh.contains(second)).toBe(true);
+  expect(within(fresh).getAllByRole('link')).toHaveLength(2);
 });
 
 test('it moves the items you tick in one action', async () => {
@@ -166,7 +162,6 @@ test('it moves the items you tick in one action', async () => {
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
-        isPinned: false,
         version: 1,
       })),
       total: 3,
@@ -205,7 +200,6 @@ test('it forgets everything only on a second press, which says how many items go
       items: [],
       total: 7,
       after: null,
-      core: { items: 1, tokens: 12, budgetTokens: 2000 },
     },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
     'memory.forget': {
@@ -254,7 +248,6 @@ test('it says how many items went and how many are left when a forget of everyth
       items: [],
       total: 2,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
   });
@@ -294,7 +287,6 @@ test('it says how far a forget of everything got while it goes on', async () => 
       items: [],
       total: 2,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
   });
@@ -330,7 +322,6 @@ test('it stops a forget of everything when you leave the page', async () => {
       items: [],
       total: 2,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
   });
@@ -389,7 +380,6 @@ test('it holds the ticks still while it forgets the items you ticked', async () 
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
-        isPinned: false,
         version: 1,
       })),
       total: 2,
@@ -434,7 +424,6 @@ test('it reads each list again once, only after a forget of everything ends', as
     ],
     total: 2,
     after: null,
-    core: { items: 0, tokens: 0, budgetTokens: 2000 },
   });
 
   ctx.stub.updateValue('memory.recall', { kind: 'topics', topics: [], total: 0, after: null });
@@ -506,12 +495,11 @@ test('it reads each list again once, only after a forget of everything ends', as
       during,
       after: collectReads().slice(before),
     }).toStrictEqual({
-      visibleBefore: 2,
+      visibleBefore: 1,
       visibleDuring: 0,
-      others: 2,
+      others: 1,
       during: [],
       after: [
-        { operation: 'memory.list', input: { state: 'pinned' } },
         { operation: 'memory.list', input: { state: 'new' } },
         {
           operation: 'memory.recall',
@@ -524,7 +512,6 @@ test('it reads each list again once, only after a forget of everything ends', as
 
 test('it takes an item off its lists once it is forgotten elsewhere', async () => {
   const ctx = setupTest();
-  const core = { items: 0, tokens: 0, budgetTokens: 2000 };
 
   const kept = {
     kind: 'item' as const,
@@ -535,7 +522,6 @@ test('it takes an item off its lists once it is forgotten elsewhere', async () =
     items: [{ kind: 'item', item: buildMockMemoryItem() }, kept],
     total: 2,
     after: null,
-    core,
   });
 
   ctx.stub.updateValue('memory.recall', { kind: 'topics', topics: [], total: 0, after: null });
@@ -548,10 +534,10 @@ test('it takes an item off its lists once it is forgotten elsewhere', async () =
   );
 
   await waitFor(() => {
-    expect(rendered.getAllByText('fern watering')).toHaveLength(2);
+    expect(rendered.getByText('fern watering')).toBeInTheDocument();
   });
 
-  ctx.stub.updateValue('memory.list', { items: [kept], total: 1, after: null, core });
+  ctx.stub.updateValue('memory.list', { items: [kept], total: 1, after: null });
   ctx.pushErasedEvent('item-1');
 
   await waitFor(() => {
@@ -562,7 +548,7 @@ test('it takes an item off its lists once it is forgotten elsewhere', async () =
     expect(rendered.queryByText('fern watering')).toBeNull();
   });
 
-  expect(rendered.getAllByText('orchids')).toHaveLength(2);
+  expect(rendered.getByText('orchids')).toBeInTheDocument();
 });
 
 test('it forgets the items you ticked one by one, and names those a stop left', async () => {
@@ -577,7 +563,6 @@ test('it forgets the items you ticked one by one, and names those a stop left', 
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
-        isPinned: false,
         version: 1,
       })),
       total: 3,
@@ -646,7 +631,6 @@ test('it goes on to the next item you ticked when one changed since', async () =
           gist: `bean row ${String(index + 1)}`,
           topic: 'Garden',
           subject: 'owner',
-          isPinned: false,
           version: 1,
         })),
         total: 2,
@@ -712,7 +696,6 @@ test('it still names the item a forget left once that item is off the list', asy
             gist: 'the bean row',
             topic: 'Garden',
             subject: 'owner',
-            isPinned: false,
             version: 1,
           },
         ],
@@ -767,7 +750,6 @@ test('it warns of older backups after you forget everything, and not before', as
       items: [],
       total: 1,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
     'memory.forget': {
@@ -813,7 +795,6 @@ test('it warns of older backups after you forget the items you ticked, and not b
           gist: 'bean row',
           topic: 'Garden',
           subject: 'owner',
-          isPinned: false,
           version: 1,
         },
       ],
@@ -869,7 +850,7 @@ test('it says of an empty list of unused items only what holds for a store of an
   );
 
   const empty = await rendered.findByText(
-    'No unpinned item in use has gone more than 60 days without coming up.',
+    'No item in use has gone more than 60 days without coming up.',
   );
 
   expect(empty).toBeInTheDocument();
@@ -887,7 +868,6 @@ test('it asks whose the items are before it moves items of more than one kind', 
         gist: 'bean row',
         topic: 'Garden',
         subject,
-        isPinned: false,
         version: 1,
       })),
       total: 2,
@@ -938,7 +918,6 @@ test('it forgets the versions that the list showed when you opened the confirmat
     gist: 'bean row',
     topic: 'Garden',
     subject: 'owner' as const,
-    isPinned: false,
     version: 1,
   };
 
@@ -1006,7 +985,6 @@ test('it lists an item whose words are damaged to tick, and opens nothing for it
       ],
       total: 1,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
   });
 
@@ -1032,7 +1010,6 @@ test('it saves no export once this browser is locked', async () => {
       items: [],
       total: 0,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
     'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
   });
@@ -1075,7 +1052,6 @@ test('it saves the export under the day, with what nixie remembers in it', async
     items: pickField(input, 'state') === 'active' ? [{ kind: 'item', item }] : [],
     total: 1,
     after: null,
-    core: { items: 0, tokens: 0, budgetTokens: 2000 },
   }));
 
   const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
@@ -1219,7 +1195,6 @@ test.each<[string, MemorySearch, string]>([
       items: [],
       total: 0,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
   });
 
@@ -1267,7 +1242,6 @@ test('it shows a forgotten item as a gap with its date, with nothing to open or 
       ],
       total: 1,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
   });
 
@@ -1296,7 +1270,6 @@ test('it shows the item that a link opens above the lists, and closes it onto th
       items: [],
       total: 0,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
     'memory.recall': {
       kind: 'recalled',
@@ -1354,7 +1327,6 @@ test('it closes an open confirmation when you untick an item, so the item stays'
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
-        isPinned: false,
         version: 1,
       })),
       total: 2,

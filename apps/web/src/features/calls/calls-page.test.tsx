@@ -640,7 +640,7 @@ test('it shows the key field and says what goes to the speech service before you
     note: rendered.queryAllByText(
       'During a call, we send your voice, the agent’s persona and instructions, and tool results ' +
         'to Lark Voice at https://speech.example. Each time the call connects, we send recent ' +
-        'chat and include pinned memories if the agent has access to shared memory.',
+        'chat.',
     ).length,
     buttons: rendered.getAllByRole('button').map((button) => button.textContent),
   };

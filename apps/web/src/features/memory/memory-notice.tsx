@@ -166,7 +166,6 @@ const refusals: Readonly<Record<string, string>> = {
   stale: 'Nothing changed: this item changed after the notice.',
   'not-active': 'Nothing changed: this item moved to another state after the notice.',
   'not-retired': 'Nothing changed: this item moved to another state after the notice.',
-  'pinned-full': 'Nothing changed: the pinned space has no room for the text this brings back.',
 };
 
 function describeRefusal(error: unknown): string {

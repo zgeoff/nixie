@@ -26,14 +26,14 @@ test('it lets you open no change of an item while the page catches up', async ()
     { nixie: stub.nixie },
   );
 
-  await rendered.findByRole('button', { name: 'Pin' });
+  await rendered.findByRole('button', { name: 'Retire' });
 
   const off = rendered
     .getAllByRole('button')
     .filter((button) => button.hasAttribute('disabled'))
     .map((button) => button.textContent);
 
-  expect(off).toStrictEqual(['Pin', 'Retire', 'Forget', 'Save']);
+  expect(off).toStrictEqual(['Retire', 'Forget', 'Save']);
 });
 
 test('it confirms the selected item was forgotten', async () => {
@@ -222,7 +222,7 @@ test('it keeps what you typed, and saves nothing, when the item changes under yo
       missing: [],
       after: null,
     },
-    'memory.pin': {
+    'memory.retire': {
       kind: 'written',
       itemID: 'item-1',
       shortID: 'm-7',
@@ -242,13 +242,13 @@ test('it keeps what you typed, and saves nothing, when the item changes under yo
 
   stub.updateValue('memory.recall', {
     kind: 'recalled',
-    items: [buildMockMemoryItem({ version: 3, isPinned: true })],
+    items: [buildMockMemoryItem({ version: 3 })],
     missing: [],
     after: null,
   });
 
-  await user.click(rendered.getByRole('button', { name: 'Pin' }));
-  await user.click(rendered.getByRole('button', { name: 'Pin this item' }));
+  await user.click(rendered.getByRole('button', { name: 'Retire' }));
+  await user.click(rendered.getByRole('button', { name: 'Retire this item' }));
   await rendered.findByText(/This item changed since you began/u);
 
   const field = rendered.getByRole('textbox', { name: 'Topic' });
@@ -264,8 +264,6 @@ test('it keeps what you typed, and saves nothing, when the item changes under yo
 });
 
 test.each<[string, Partial<MemoryItem>, string, object]>([
-  ['Pin', {}, 'memory.pin', { itemID: 'item-1', version: 2, isPinned: true }],
-  ['Unpin', { isPinned: true }, 'memory.pin', { itemID: 'item-1', version: 2, isPinned: false }],
   ['Retire', {}, 'memory.retire', { itemID: 'item-1', version: 2 }],
   ['Restore', { state: 'retired' }, 'memory.restore', { itemID: 'item-1', version: 2 }],
   [

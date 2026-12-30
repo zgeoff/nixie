@@ -88,8 +88,6 @@ interface OpenedChange {
 }
 
 const changeLabels = {
-  pin: 'Pin',
-  unpin: 'Unpin',
   retire: 'Retire',
   restore: 'Restore',
   forget: 'Forget',
@@ -102,12 +100,7 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
   // the change the owner opened, with the version shown then, so a read that lands while the
   // confirmation is open can't move the change onto a version the owner never saw
   const [openedChange, setOpenedChange] = useState<OpenedChange | null>(null);
-
-  const changes: MemoryChange[] = [
-    item.isPinned ? 'unpin' : 'pin',
-    item.state === 'active' ? 'retire' : 'restore',
-    'forget',
-  ];
+  const changes: MemoryChange[] = [item.state === 'active' ? 'retire' : 'restore', 'forget'];
 
   return (
     <>
