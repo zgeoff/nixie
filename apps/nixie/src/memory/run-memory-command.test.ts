@@ -98,7 +98,7 @@ function setupTest() {
   };
 }
 
-test('it edits, retires, restores and pins a fact, and shows its history as yours', async () => {
+test('it edits, retires and restores a fact, and shows its history as yours', async () => {
   const ctx = await setupTest().startNixie();
   const item = await ctx.remember('Likes jazz');
 

@@ -72,7 +72,7 @@ test('it gives a context source the shown items it gave on the transcript, after
 
     return Promise.resolve([
       {
-        title: 'Pinned',
+        title: 'Memory',
         text: 'Robin likes tea.',
         shownItems: ['memory:k3f9@1'],
       },
