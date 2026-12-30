@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.210.1](https://github.com/zgeoff/nixie/compare/v0.210.0...v0.210.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **moments:** count the week's moments without naming tasks ([#3063](https://github.com/zgeoff/nixie/issues/3063)) ([535fff7](https://github.com/zgeoff/nixie/commit/535fff7f7b0d43a3d52b9ef79649ee354f516c0d))
+
 ## [0.210.0](https://github.com/zgeoff/nixie/compare/v0.209.5...v0.210.0) (2026-12-30)
 
 
