@@ -345,14 +345,6 @@ function setupTest() {
       ),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
 
-    // each file in a folder of the test's folder, with its text
-    readTexts: (name: string) =>
-      Object.fromEntries(
-        readdirSync(join(folder, name))
-          .toSorted()
-          .map((file) => [file, readFileSync(join(folder, name, file), 'utf8')]),
-      ),
-
     // a folder of the test's folder holding these files, as the folder storage keeps files
     writeFilesFolder: (name: string, files: Readonly<Record<string, string>>) => {
       mkdirSync(join(folder, name), { recursive: true });
@@ -1228,16 +1220,17 @@ test('it starts with the backup settings of an earlier release, warns first that
   });
 });
 
-test("it copies a stopped nixie's files folder into the backup beside the store, and skips each .partial file", async () => {
+test('it backs up the attachments referenced by a stopped store', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
   const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
-    'c4d2f9e1-file': 'a recording of rain',
+    'c4d2f9e1-file': 'an upload without a reference',
     'd5a8b6c3-file.partial': 'half a picture',
   });
+
+  const kept = await ctx.writeKeptFile(filesDir);
 
   const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
     NIXIE_FILES_DIR: filesDir,
@@ -1246,23 +1239,27 @@ test("it copies a stopped nixie's files folder into the backup beside the store,
   expect({
     code,
     files: ctx.readFiles('saved'),
-    copied: ctx.readTexts(join('saved', 'files')),
+    copied: ctx.readFiles(join('saved', 'files')),
+    bytes: readFileSync(join(ctx.folder, 'saved', 'files', kept.fileID)),
   }).toStrictEqual({
     code: 0,
     files: ['files', 'keys.db', 'nixie.db'],
-    copied: { 'b7e3c1a0-file': 'a picture of the beans', 'c4d2f9e1-file': 'a recording of rain' },
+    copied: [kept.fileID],
+    bytes: readFileSync(join(filesDir, kept.fileID)),
   });
 });
 
-test("it copies a running nixie's files folder into the backup its host writes, and skips each .partial file", async () => {
+test('it backs up the attachments referenced by a running store through its host', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
   const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
+    'b7e3c1a0-file': 'an upload without a reference',
     'd5a8b6c3-file.partial': 'half a picture',
   });
+
+  const kept = await ctx.writeKeptFile(filesDir);
 
   await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
 
@@ -1271,7 +1268,8 @@ test("it copies a running nixie's files folder into the backup its host writes, 
   expect({
     code,
     line: ctx.readLog().at(1),
-    copied: ctx.readTexts(join('saved', 'files')),
+    copied: ctx.readFiles(join('saved', 'files')),
+    bytes: readFileSync(join(ctx.folder, 'saved', 'files', kept.fileID)),
   }).toStrictEqual({
     code: 0,
     line: {
@@ -1279,7 +1277,8 @@ test("it copies a running nixie's files folder into the backup its host writes, 
       copyID: expect.any(String),
       copyMs: expect.any(Number),
     },
-    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+    copied: [kept.fileID],
+    bytes: readFileSync(join(filesDir, kept.fileID)),
   });
 });
 
@@ -1308,9 +1307,9 @@ test('it leaves a hard link to the root key out of the backup of a stopped nixie
 
   await ctx.writeInstalledStore();
 
-  const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
-  });
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(filesDir);
 
   linkSync(ctx.rootKeyPath, join(filesDir, 'spare.key'));
 
@@ -1318,9 +1317,9 @@ test('it leaves a hard link to the root key out of the backup of a stopped nixie
     NIXIE_FILES_DIR: filesDir,
   });
 
-  expect({ code, copied: ctx.readTexts(join('saved', 'files')) }).toStrictEqual({
+  expect({ code, copied: ctx.readFiles(join('saved', 'files')) }).toStrictEqual({
     code: 0,
-    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+    copied: [kept.fileID],
   });
 });
 
@@ -1650,33 +1649,56 @@ test('it says that no store is there to replace and that what you forgot can com
   });
 });
 
-test("it adds each of the backup's files that the files folder lacks, and leaves a file already there as it was", async () => {
+test('it previews and restores referenced attachments and preserves files already there', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
-  const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
-    'c4d2f9e1-file': 'a recording of rain',
-  });
+  const filesDir = join(ctx.folder, 'kept-files');
 
-  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
+  const present = await ctx.writeKeptFile(filesDir);
+  const missing = await ctx.writeKeptFile(filesDir);
 
-  rmSync(join(filesDir, 'c4d2f9e1-file'));
-  writeFileSync(join(filesDir, 'b7e3c1a0-file'), 'the live picture of the beans');
+  const presentPath = join(filesDir, present.fileID);
+  const missingPath = join(filesDir, missing.fileID);
+  const presentInode = statSync(presentPath).ino;
+  const missingBytes = readFileSync(missingPath);
+  const saved = join(ctx.folder, 'saved');
+
+  const backedUp = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: filesDir });
+
+  invariant(backedUp === 0, 'the backup did not complete');
+  rmSync(missingPath);
   writeFileSync(join(filesDir, 'e9f0a2b4-file'), 'a picture taken since');
 
-  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+  const preview = await ctx.run(['restore', '--from', saved], { NIXIE_FILES_DIR: filesDir });
+
+  expect({
+    preview,
+    warning: ctx.lines.at(-2),
+    stillMissing: !existsSync(missingPath),
+  }).toStrictEqual({
+    preview: 2,
+    warning: expect.stringContaining('the restore copies files referenced by the snapshot'),
+    stillMissing: true,
+  });
+
+  const code = await ctx.run(['restore', '--from', saved, '--yes'], {
     NIXIE_FILES_DIR: filesDir,
   });
 
-  expect({ code, files: ctx.readTexts('kept-files') }).toStrictEqual({
+  expect({
+    code,
+    files: ctx.readFiles('kept-files'),
+    presentInode: statSync(presentPath).ino,
+    restored: readFileSync(missingPath),
+    other: readFileSync(join(filesDir, 'e9f0a2b4-file'), 'utf8'),
+  }).toStrictEqual({
     code: 0,
-    files: {
-      'b7e3c1a0-file': 'the live picture of the beans',
-      'c4d2f9e1-file': 'a recording of rain',
-      'e9f0a2b4-file': 'a picture taken since',
-    },
+    files: [present.fileID, missing.fileID, 'e9f0a2b4-file'].toSorted(),
+    presentInode,
+    restored: missingBytes,
+    other: 'a picture taken since',
   });
 });
 
@@ -1685,7 +1707,10 @@ test('it preserves an existing files folder at the old restore staging path', as
 
   await ctx.writeInstalledStore();
 
-  const source = ctx.writeFilesFolder('kept-files', { 'fle-saved': 'a saved picture' });
+  const source = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(source);
+
   const destination = ctx.writeFilesFolder('nixie.db.restoring', { sentinel: 'keep this file' });
   const saved = join(ctx.folder, 'saved');
 
@@ -1697,9 +1722,16 @@ test('it preserves an existing files folder at the old restore staging path', as
     NIXIE_FILES_DIR: destination,
   });
 
-  expect({ code, files: ctx.readTexts('nixie.db.restoring') }).toStrictEqual({
+  expect({
+    code,
+    files: ctx.readFiles('nixie.db.restoring'),
+    restored: readFileSync(join(destination, kept.fileID)),
+    sentinel: readFileSync(join(destination, 'sentinel'), 'utf8'),
+  }).toStrictEqual({
     code: 0,
-    files: { 'fle-saved': 'a saved picture', sentinel: 'keep this file' },
+    files: [kept.fileID, 'sentinel'].toSorted(),
+    restored: readFileSync(join(source, kept.fileID)),
+    sentinel: 'keep this file',
   });
 });
 

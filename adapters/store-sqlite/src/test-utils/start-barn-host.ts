@@ -41,7 +41,7 @@ export interface BarnPlan {
 }
 
 // One key for every start, so each opens the same log.
-const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
+export const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
 
 // The kernel on a SQLite file, with one feature that posts letters and keeps notes it can forget.
 // Time stands still at the plan's time, so a test sets the time of each start.

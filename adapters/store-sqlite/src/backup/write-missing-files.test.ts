@@ -23,7 +23,7 @@ function setupTest() {
     to,
     flushed,
     writeMissing: (
-      kept: readonly KeptFile[] = [],
+      kept: readonly KeptFile[],
       options: Parameters<typeof writeMissingFiles>[3] = {},
     ) =>
       writeMissingFiles({ from, to }, kept, storeStage, {
@@ -46,7 +46,7 @@ test('it flushes the folder above, then the folder once the restored files have 
   mkdirSync(ctx.to);
   writeFileSync(join(ctx.from, 'fle-1'), 'a picture of the beans');
 
-  await ctx.writeMissing();
+  await ctx.writeMissing([{ name: 'fle-1', sealedBytes: 22 }]);
 
   expect(ctx.flushed).toStrictEqual([
     { folder: ctx.path, names: ['files', 'saved', 'store-stage'] },
@@ -61,7 +61,7 @@ test('it lets no other user read a restored file when something opened the backu
   writeFileSync(join(ctx.from, 'fle-1'), 'a picture of the beans');
   chmodSync(join(ctx.from, 'fle-1'), 0o644);
 
-  await ctx.writeMissing();
+  await ctx.writeMissing([{ name: 'fle-1', sealedBytes: 22 }]);
 
   expect(statSync(join(ctx.to, 'fle-1')).mode & 0o777).toBe(0o600);
 });

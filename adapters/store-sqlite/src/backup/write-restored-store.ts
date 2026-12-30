@@ -1,9 +1,11 @@
 import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KEY_TABLES } from '@heynixie/events';
+import { EVENTS_OWNER, KEY_TABLES, openEventLog } from '@heynixie/events';
+import { sql } from 'kysely';
 import { match } from 'ts-pattern';
 import type { KeptFile, MissingFiles } from '../files-folder/count-missing-files.ts';
 import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
+import { openRootKeyRing } from '../opening/open-root-key-ring.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { checkLiveStore } from './check-live-store.ts';
@@ -11,9 +13,15 @@ import { RESTORE_STAGE_MARK, RESTORE_STAGE_PREFIX } from './constants.ts';
 import { formatStageIdentity } from './format-stage-identity.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { readBackupDamage } from './read-backup-damage.ts';
-import { readCopiedFiles } from './read-copied-files.ts';
+import { readCopiedStore } from './read-copied-store.ts';
 import { removeRestoreStages } from './remove-restore-stages.ts';
-import type { BackupRestoreRequest, RefusedRestore, RestoreWork, RestoredBackup } from './types.ts';
+import type {
+  BackupFiles,
+  BackupRestoreRequest,
+  RefusedRestore,
+  RestoreWork,
+  RestoredBackup,
+} from './types.ts';
 
 // Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
 // the old store or the restored one, whole.
@@ -46,7 +54,7 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   }
 
   const listKept = request.listKeptFiles;
-  const kept = listKept === undefined ? [] : await readCopiedFiles(files.backupData, listKept);
+  const kept = listKept === undefined ? [] : await readCopiedStore(files.backupData, listKept);
 
   const counted = await countMissingInFolder({
     filesDir: files.filesCopy?.from ?? null,
@@ -123,21 +131,19 @@ async function writeJoinedStore(
     };
   }
 
+  const keyIssue = await readBackupKeyIssue(restoring, request);
+
+  if (keyIssue !== null) {
+    return keyIssue;
+  }
+
   if (files.filesCopy !== null) {
     const destination = files.filesCopy.to;
 
-    const blocked = kept.find((file) => {
-      const entry = lstatSync(join(destination, file.name), { throwIfNoEntry: false });
+    const blocked = await readAttachmentConflict(files.filesCopy, kept);
 
-      return entry !== undefined && (!entry.isFile() || entry.size !== file.sealedBytes);
-    });
-
-    if (blocked !== undefined) {
-      return {
-        kind: 'refused',
-        reason: 'files-missing',
-        detail: `${join(destination, blocked.name)} does not hold the required file. Move the entry aside, then run the restore again`,
-      };
+    if (blocked !== null) {
+      return blocked;
     }
 
     const counted = await steps.writeMissingFiles(files.filesCopy, kept, staging);
@@ -200,4 +206,120 @@ function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal
         `a file appeared in the restore staging folder for ${request.dataPath}; run the restore again`,
     )
     .exhaustive();
+}
+
+async function readBackupKeyIssue(
+  storePath: string,
+  request: BackupRestoreRequest,
+): Promise<RefusedRestore | null> {
+  const root = request.rootKeyPath === null ? null : openRootKeyRing(request.rootKeyPath);
+
+  if (root?.kind === 'refused') {
+    return { kind: 'refused', reason: 'key', detail: root.detail };
+  }
+
+  const check = await readCopiedStore(storePath, (store) =>
+    store.withReadTransaction(async (tx) => {
+      const db = EVENTS_OWNER.toTables(tx);
+
+      const found = await sql`SELECT 1 FROM sqlite_schema WHERE name = 'events_key_check'`.execute(
+        db,
+      );
+
+      if (found.rows.length === 0) {
+        return 'unbound';
+      }
+
+      if (root === null) {
+        const row = await db
+          .selectFrom('events_key_check')
+          .select('id')
+          .where('id', '=', 1)
+          .executeTakeFirst();
+
+        return row === undefined ? 'unbound' : 'present';
+      }
+
+      const log = openEventLog({
+        keyRing: root.keyRing,
+        ids: request.ids,
+        projections: [],
+        inMemory: [],
+      });
+
+      const checked = await log.checkKeyRing(tx);
+
+      return checked.kind;
+    }),
+  );
+
+  return match(check)
+    .returnType<RefusedRestore | null>()
+    .with('matched', 'present', () => null)
+    .with('unbound', () => ({
+      kind: 'refused',
+      reason: 'key',
+      detail: 'the backup is missing its root key check. Restore another backup',
+    }))
+    .with('mismatched', () => ({
+      kind: 'refused',
+      reason: 'key',
+      detail:
+        'the configured root key does not open this backup. Put the root key saved with this backup at NIXIE_ROOT_KEY_PATH, then run the restore again',
+    }))
+    .exhaustive();
+}
+
+async function readAttachmentConflict(
+  copy: NonNullable<BackupFiles['filesCopy']>,
+  kept: readonly KeptFile[],
+): Promise<RefusedRestore | null> {
+  for (const file of kept) {
+    const path = join(copy.to, file.name);
+    const entry = lstatSync(path, { throwIfNoEntry: false });
+
+    if (entry === undefined) {
+      continue;
+    }
+
+    if (
+      !entry.isFile() ||
+      entry.size !== file.sealedBytes ||
+      !(await readMatchingBytes(path, join(copy.from, file.name), file.sealedBytes))
+    ) {
+      return {
+        kind: 'refused',
+        reason: 'files-missing',
+        detail: `${path} does not match the required file in the backup. Keep both copies and verify the backup before retrying`,
+      };
+    }
+  }
+
+  return null;
+}
+
+const COMPARE_CHUNK_BYTES = 1024 * 1024;
+
+async function readMatchingBytes(
+  path: string,
+  backupPath: string,
+  sizeBytes: number,
+): Promise<boolean> {
+  const destination = Bun.file(path);
+  const backup = Bun.file(backupPath);
+
+  for (let start = 0; start < sizeBytes; start += COMPARE_CHUNK_BYTES) {
+    const end = Math.min(start + COMPARE_CHUNK_BYTES, sizeBytes);
+
+    const [kept, saved] = await Promise.all([
+      destination.slice(start, end).arrayBuffer(),
+      backup.slice(start, end).arrayBuffer(),
+    ]);
+
+    if (saved.byteLength !== end - start || !Bun.deepEquals(kept, saved)) {
+      return false;
+    }
+  }
+
+  return true;
 }

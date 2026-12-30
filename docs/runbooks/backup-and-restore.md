@@ -36,17 +36,16 @@ When `nixie start` refuses, look for the cause in its output:
 3. Encrypt the folder before you put it in storage. nixie seals the contents of each record, but
    someone without the root key can still read other parts of the database.
 
-When nixie is running, it makes the copy itself, and keeps working meanwhile. A running nixie copies
-the files folder that `nixie start` has in `NIXIE_FILES_DIR`, and ignores the command's own
-`NIXIE_FILES_DIR`. When nixie is stopped, the command copies the store, and copies the files folder
-only when you set `NIXIE_FILES_DIR`. When nixie keeps files in a folder and you leave the setting
-out, the command refuses.
+When nixie is running, it makes the copy and keeps working. It reads attachments from the
+`NIXIE_FILES_DIR` that `nixie start` uses. When nixie is stopped, set the command's
+`NIXIE_FILES_DIR` to the folder that holds its attachments. If the store keeps attachments in a
+folder and you leave the setting out, the command refuses.
 
 The backup folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it.
-Keep the two files together. When the backup copies the files folder, the backup folder also holds
-`files`, with each whole file from the files folder. The backup leaves out each half-written file,
-whose name ends in `.partial`. The backup refuses when a kept file is missing or the wrong size. Put
-the folder back, fix `NIXIE_FILES_DIR`, or recover the affected files from an older backup.
+Keep the two files together. For attachments stored outside SQLite, the backup has a `files` folder
+with the files referenced by the snapshot. The backup refuses when one of those files is missing or
+the wrong size. Put the folder back, fix `NIXIE_FILES_DIR`, or recover the affected files from an
+older backup.
 
 ## Back up on a schedule
 
@@ -97,6 +96,9 @@ lost keys, choose another backup.
 
 The backup must hold every file its store keeps outside the database, even when those files are
 already at the destination. Restore adds files the destination lacks and preserves the files there.
+If a required file at the destination differs from the backup, keep both copies. Restore the backup
+in a [trial](#test-a-restore) and [open the attachment there](#open-an-attachment-in-the-trial). If
+the backup file opens, move the destination copy aside and retry.
 
 1. Get the backup's folder back onto this machine, such as with
    `restic restore latest --target <empty_folder>`. Put your copy of the root key at
@@ -155,9 +157,9 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
    ```
 
    Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
-   When the backup holds files, a line between them says that the restore adds the files to
-   `<trial_folder>/files`. If either line names your live store or files folder, stop, and fix the
-   path.
+   When the backup holds files, check that the destination for those files is
+   `<trial_folder>/files`. If you see your live store or files folder in the preview, fix the path
+   before continuing.
 
 2. Run the same restore with `--yes`:
 
@@ -188,15 +190,41 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
    env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" nixie health
    ```
 
-   Check that the `files` part reports `"isReady":true`. Repeat the command if the check has yet to
-   run. If the check reports missing files or files of the wrong size, keep your older backups and
-   try a complete backup.
+   Check that the `files` part reports `"isReady":true`. This checks file presence and size. Repeat
+   the command if the check has yet to run. If the check reports missing files or files of the wrong
+   size, keep your older backups and try a complete backup.
 
 5. Press Ctrl+C to stop the trial.
 
    Expect: a log line with `"event":"nixie.stopped"`.
 
-   Then delete `<trial_folder>`, which holds a full copy of your store and its keys.
+   To check an attachment, [open it in the trial](#open-an-attachment-in-the-trial) before deleting
+   `<trial_folder>`. Otherwise, delete `<trial_folder>` now. It holds a full copy of your store and
+   its keys.
+
+### Open an attachment in the trial
+
+1. After stopping the trial, start it again from the same Bash shell. Choose an unused local port.
+   Set `<web_client_folder>` to the web client directory from the trial's nixie build (`/app/web`
+   inside the release image).
+
+   ```bash
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
+     NIXIE_PORT="<trial_port>" NIXIE_WEB_DIR="<web_client_folder>" nixie start
+   ```
+
+2. From another terminal, get a sign-in code for the trial:
+
+   ```bash
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     nixie enrol-code
+   ```
+
+3. In a separate browser profile, open `http://localhost:<trial_port>` and sign in with that code.
+   Leave nixie held. Find the message or item that references the attachment. Download and open the
+   file. If it does not open, keep both copies and try another backup.
+4. Stop the trial with Ctrl+C. Delete `<trial_folder>` when you finish checking the backup.
 
 ## Go forward to a later backup
 

@@ -21,7 +21,15 @@ test("it leaves out a hard link to the root key after the key's own path is gone
   invariant(rootKey !== null, 'the key file is there');
   rmSync(key);
 
-  await writeFilesCopy(files, join(folder, 'copy'), rootKey);
+  await writeFilesCopy(
+    files,
+    join(folder, 'copy'),
+    [
+      { name: 'linked', sealedBytes: 10 },
+      { name: 'photo', sealedBytes: 12 },
+    ],
+    rootKey,
+  );
 
   expect(readdirSync(join(folder, 'copy'))).toStrictEqual(['photo']);
 });
