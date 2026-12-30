@@ -118,12 +118,11 @@ test('it keeps an instance from being retired while a timed page covers it in a 
 
   const after = await ctx.conversation.act('screens.retire', { instanceID: tides.instanceID });
 
+  const inUse = { kind: 'in-use', places: ['in the saved layout Morning of Desk browser'] };
+
   expect([during, after]).toMatchObject([
-    {
-      kind: 'refused',
-      refusal: { kind: 'in-use', places: ['in the saved layout Morning of Desk browser'] },
-    },
-    { kind: 'done' },
+    { kind: 'refused', refusal: inUse },
+    { kind: 'refused', refusal: inUse },
   ]);
 });
 
@@ -210,6 +209,39 @@ test('it brings back a timed page for the rest of its minutes, then what the pag
 
   expect([during, after].map((scene) => scene.layout?.regions[0]?.page?.name)).toStrictEqual([
     'Moon one',
+    'Tides one',
+  ]);
+});
+
+test('it brings back what a timed page covered when the minutes of that page ran out', async () => {
+  const ctx = await setupTest();
+  const tides = await ctx.addWidget({ name: 'Tides' });
+  const moon = await ctx.addWidget({ name: 'Moon' });
+
+  const screenID = ctx.deskTab.screenID;
+
+  await ctx.fillScreen(screenID, tides.instanceID);
+
+  await ctx.conversation.run('screens.place', {
+    screenID,
+    region: 'main',
+    instanceID: moon.instanceID,
+    minutes: 5,
+    atEnd: 'previous',
+  });
+
+  const layoutID = await ctx.writeLayout('Morning');
+
+  await ctx.conversation.run('screens.set-layout', { screenID, clear: true });
+  await ctx.deskTab.waitForScene((scene) => scene.layout === null);
+
+  ctx.advance(5 * 60_000);
+
+  const restored = await ctx.restore(layoutID);
+  const scene = await ctx.deskTab.waitForScene((one) => one.layout !== null);
+
+  expect([restored, scene.layout?.regions[0]?.page?.name]).toStrictEqual([
+    { emptied: [] },
     'Tides one',
   ]);
 });
