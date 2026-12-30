@@ -3,12 +3,13 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
+import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildMemoryEdit, toMemoryDraft } from './build-memory-edit.ts';
+import type { MemoryDraft } from './build-memory-edit.ts';
 import { MAX_GIST_LENGTH, MAX_TOPIC_LENGTH } from './constants.ts';
 import { cutText } from './cut-text.ts';
 import type { MemoryItem } from './types.ts';
@@ -43,25 +44,35 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
   const edit = buildMemoryEdit(item, draft);
   const isStale = props.item.version !== item.version;
 
+  const save = useMutation({
+    mutationFn: (typed: MemoryDraft) => {
+      const change = buildMemoryEdit(item, typed);
+
+      return change === null ? Promise.resolve(null) : runForValue(press, change);
+    },
+    onSettled: refresh,
+  });
+
+  // nixie can save other words than yours, such as a topic in the spelling that other items have.
+  const isOwnSave = save.data?.version === props.item.version;
+
   const readAgain = (): void => {
     setItem(props.item);
     setDraft(toMemoryDraft(props.item));
   };
 
-  // A newer version replaces a form you haven't typed in, or one that already says the same. Your own
-  // words stay otherwise, on the version you typed over.
-  if (isStale && (edit === null || buildMemoryEdit(props.item, draft) === null)) {
+  // A newer version replaces a form you haven't typed in since it opened or since your save, or one
+  // that already says the same. Your own words stay otherwise, on the version you typed over.
+  if (
+    isStale &&
+    (edit === null ||
+      buildMemoryEdit(props.item, draft) === null ||
+      (isOwnSave && save.variables === draft))
+  ) {
     readAgain();
+  } else if (isStale && isOwnSave) {
+    setItem(props.item);
   }
-
-  const save = useMutation({
-    mutationFn: async () => {
-      if (edit !== null) {
-        await runOperation(press, edit);
-      }
-    },
-    onSettled: refresh,
-  });
 
   return (
     <form
@@ -69,7 +80,7 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate();
+        save.mutate(draft);
       }}
     >
       <label className={field}>

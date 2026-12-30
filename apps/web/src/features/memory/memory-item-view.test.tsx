@@ -513,3 +513,102 @@ test('it opens each source to its words, and a forgotten one to none', async () 
     'a source that you forgot',
   ]);
 });
+
+test('it shows the item as nixie saved it when nixie files your topic under another spelling', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.recall': {
+      kind: 'recalled',
+      items: [buildMockMemoryItem()],
+      missing: [],
+      after: null,
+    },
+    'memory.edit': {
+      kind: 'written',
+      itemID: 'item-1',
+      shortID: 'm-7',
+      version: 3,
+      wordsVersion: 2,
+    },
+  });
+
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+  });
+
+  const topic = await rendered.findByRole('textbox', { name: 'Topic' });
+
+  await user.clear(topic);
+  await user.type(topic, 'balcony');
+
+  stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem({ version: 3, topic: 'Balcony' })],
+    missing: [],
+    after: null,
+  });
+
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText(/^Topic Balcony/u);
+
+  expect({
+    topic: rendered.queryByDisplayValue('Balcony'),
+    warning: rendered.queryByText(/This item changed since you began/u),
+  }).toStrictEqual({ topic, warning: null });
+});
+
+test('it keeps what you typed during your own save, and lets you save it next', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.recall': {
+      kind: 'recalled',
+      items: [buildMockMemoryItem()],
+      missing: [],
+      after: null,
+    },
+    'memory.edit': {
+      kind: 'written',
+      itemID: 'item-1',
+      shortID: 'm-7',
+      version: 3,
+      wordsVersion: 3,
+    },
+  });
+
+  const rendered = renderWithRouter(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+  });
+
+  const gist = await rendered.findByRole('textbox', { name: 'In one line' });
+
+  const gate = stub.hold('memory.edit');
+
+  await user.clear(gist);
+  await user.type(gist, 'fern');
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+  await user.type(gist, ' care');
+
+  stub.updateValue('memory.recall', {
+    kind: 'recalled',
+    items: [buildMockMemoryItem({ version: 3, gist: 'fern', topic: 'Balcony' })],
+    missing: [],
+    after: null,
+  });
+
+  gate.resolve();
+
+  await rendered.findByText(/^Topic Balcony/u);
+
+  await waitFor(() => {
+    expect(rendered.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  expect({
+    gist: rendered.queryByDisplayValue('fern care'),
+    warning: rendered.queryByText(/This item changed since you began/u),
+  }).toStrictEqual({ gist, warning: null });
+});
