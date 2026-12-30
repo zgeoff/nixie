@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.209.1](https://github.com/zgeoff/nixie/compare/v0.209.0...v0.209.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **agents:** lift a limit on an agent's accounts, skills or places ([e4e5d68](https://github.com/zgeoff/nixie/commit/e4e5d684828b11d9d5665e348087a71b8b9f38b2))
+* **agents:** lift a saved limit on what an agent can use ([#2994](https://github.com/zgeoff/nixie/issues/2994)) ([e4e5d68](https://github.com/zgeoff/nixie/commit/e4e5d684828b11d9d5665e348087a71b8b9f38b2))
+* **rules:** count an agent's places when you test a rule ([#2993](https://github.com/zgeoff/nixie/issues/2993)) ([f303a0d](https://github.com/zgeoff/nixie/commit/f303a0d549795619c96b885a3f947296f3002666))
+
 ## [0.209.0](https://github.com/zgeoff/nixie/compare/v0.208.0...v0.209.0) (2026-12-30)
 
 
