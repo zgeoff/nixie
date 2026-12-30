@@ -1200,6 +1200,78 @@ test('it still shows the time you picked after you fold the card and open it aga
   expect(reopened.getAttribute('value')).toBe('2031-05-10T18:30');
 });
 
+test('it still shows the JSON you wrote after you fold the card and open it again', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { bed: { row: 1 } } },
+  });
+
+  const question = buildMockQuestion({
+    choices: [{ choice: 'approve', label: 'Plant', takesEdits: true }],
+    description: {
+      kind: 'drawn',
+      value: {
+        sentence: 'Plant the bed',
+        fields: [
+          { label: 'Bed', value: 'Row 1', edit: { path: ['bed'], kind: 'schema', schema: {} } },
+        ],
+      },
+      version: 'version-1',
+    },
+  });
+
+  const FoldingCard = (): ReactNode => {
+    const [isOpen, setOpen] = useState(true);
+
+    return (
+      <QuestionCard
+        areNamesSettled
+        fold={{
+          isOpen,
+          onToggle: () => {
+            setOpen(!isOpen);
+          },
+        }}
+        onSettled={() => {}}
+        outcome={null}
+        question={question}
+      />
+    );
+  };
+
+  const rendered = render(<FoldingCard />, { nixie: ctx.nixie });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const written = await rendered.findByLabelText('Bed, as JSON');
+
+  fireEvent.change(written, { target: { value: '{ "row": 2 }' } });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Plant the bed' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Plant the bed' }));
+
+  const reopened = await rendered.findByLabelText('Bed, as JSON');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Plant' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  expect(reopened).toHaveValue('{\n  "row": 2\n}');
+
+  expect(ctx.readAnswers()).toStrictEqual([
+    {
+      questionID: 'question-1',
+      choice: 'approve',
+      seenDescriptionVersion: 'version-1',
+      edits: [{ path: ['bed'], value: { row: 2 } }],
+    },
+  ]);
+});
+
 test('it names the browser in which you answered a card that left the list', async () => {
   const ctx = setupTest();
 
