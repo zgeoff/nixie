@@ -4,13 +4,12 @@ import invariant from 'tiny-invariant';
 import { readRowNumber } from '../rows/read-row-number.ts';
 import { readRowString } from '../rows/read-row-string.ts';
 import type { CopyMark, CopyRequest } from '../types.ts';
-import { COPY_MARK_TABLE, EARLIER_MARK_TABLE, LINES_TABLE } from './constants.ts';
+import { COPY_MARK_TABLE, LINES_TABLE } from './constants.ts';
 import { countRows } from './count-rows.ts';
 import { readMarkRow } from './read-mark-row.ts';
 
 // Moves the rows of the tables kept apart out of a copied database file and into a file of their
-// own. Each file carries the copy's mark, with the store's lines of history, and the data keeps any
-// mark the store itself still carried. db is a connection with neither file open.
+// own. Each file carries the copy's mark, with the store's lines of history. db is a connection with neither file open.
 export async function splitCopy(db: Kysely<unknown>, request: CopyRequest): Promise<CopyMark> {
   await sql`attach ${request.dataPath} as copied`.execute(db);
 
@@ -45,18 +44,8 @@ export async function splitCopy(db: Kysely<unknown>, request: CopyRequest): Prom
         await sql`delete from ${source}`.execute(db);
       }
 
-      const earlier =
-        await sql`select name from copied.sqlite_schema where name = ${COPY_MARK_TABLE}`.execute(
-          db,
-        );
-
-      await sql`drop table if exists ${sql.id('copied', EARLIER_MARK_TABLE)}`.execute(db);
-
-      if (earlier.rows.length > 0) {
-        await sql`alter table ${sql.id('copied', COPY_MARK_TABLE)} rename to ${sql.id(EARLIER_MARK_TABLE)}`.execute(
-          db,
-        );
-      }
+      // A restored store still carries the mark of the backup it came from.
+      await sql`drop table if exists ${sql.id('copied', COPY_MARK_TABLE)}`.execute(db);
 
       const apartRows = await countRows(db, 'apart', request.apart);
 

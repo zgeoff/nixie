@@ -1,4 +1,4 @@
-export { createUpgradeCopy, type UpgradeCopy } from './backup/create-upgrade-copy.ts';
+export { createStageCleanup } from './backup/create-stage-cleanup.ts';
 
 export {
   readFoldersIssue,
@@ -6,11 +6,9 @@ export {
   type GuardedFolders,
 } from './backup/read-folders-issue.ts';
 
-export { readWayBack, type RefusedStart } from './backup/read-way-back.ts';
 export { restoreBackup } from './backup/restore-backup.ts';
 export type { BackupRestoreRequest, RestoredBackup } from './backup/types.ts';
 export { writeBackup, type BackupRequest } from './backup/write-backup.ts';
-export type { UpgradeCopyRequest } from './backup/types.ts';
 export { createFilesFolder } from './files-folder/create-files-folder.ts';
 export { openNodeFolder } from './files-folder/open-node-folder.ts';
 export { readOutage } from './heartbeat/read-outage.ts';

@@ -1,9 +1,7 @@
 import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
-import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { defineFeature } from '../feature-kit/define-feature.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startHost } from '../host/start-host.ts';
 import { buildMarket } from '../test-utils/build-market.ts';
@@ -11,7 +9,7 @@ import { buildTestCapabilities } from '../test-utils/build-test-capabilities.ts'
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { buildTestPlan } from '../test-utils/start-installed-host.ts';
-import type { Feature, LogFields, TableFacts } from '../types.ts';
+import type { Feature, TableFacts } from '../types.ts';
 import { createInstallation, createInstallationAt } from './create-installation.ts';
 import { openInstallation } from './open-installation.ts';
 import type { OpenedInstallation, Opening } from './open-installation.ts';
@@ -31,8 +29,6 @@ async function setupTest() {
     ids,
     keyRing: openLocalKeyRing(new Uint8Array(32).fill(1)),
     rootKeyTexts: [],
-    beforeUpgrade: null,
-    endUpgrade: null,
   };
 
   const orchard = buildTestOrchard({ calls: { attempts: 0, probes: 0 }, failsReset: false });
@@ -42,19 +38,6 @@ async function setupTest() {
     roles,
     platform,
 
-    // Records the copy as it is made, and the end of the upgrade as it ends.
-    buildUpgrade: (steps: string[]) => ({
-      beforeUpgrade: () => {
-        steps.push('copied');
-
-        return Promise.resolve(null);
-      },
-      endUpgrade: () => {
-        steps.push('ended');
-
-        return Promise.resolve();
-      },
-    }),
     create: (wanted: Record<string, string> = roles) =>
       createInstallation(store, {
         ...platform,
@@ -67,46 +50,6 @@ async function setupTest() {
       store.withReadTransaction((tx) =>
         EVENTS_OWNER.toTables(tx).selectFrom('events_projections').selectAll().execute(),
       ),
-
-    // Starts a feature that is new to the store, so the start upgrades it, whose worker records
-    // each round it begins. Each line of the host's log goes to lines.
-    startWithWorker: async (
-      installation: OpenedInstallation,
-      steps: string[],
-      lines: LogFields[],
-    ) => {
-      const kit = defineFeature()({ name: 'shed', subjects: {}, migrations: [] });
-
-      const shed = kit.feature({
-        operations: {},
-        workers: [
-          kit.worker({
-            name: 'sweeper',
-            everyMs: 60_000,
-            work: () => {
-              steps.push('worker');
-
-              return Promise.resolve();
-            },
-          }),
-        ],
-      });
-
-      const plan = buildTestPlan({
-        features: [orchard, shed],
-        log: (event, fields) => {
-          lines.push({ event, ...fields });
-        },
-      });
-
-      const started = await startHost(installation, plan);
-
-      if (started.kind === 'started') {
-        onTestFinished(() => started.host.stop({ graceMs: 0 }));
-      }
-
-      return started;
-    },
 
     // An orchard built after its installation, as a distribution builds its features.
     startOrchard: async (installation: OpenedInstallation) => {
@@ -258,11 +201,8 @@ test('#openInstallation leaves the older store readable when its root key does n
   const olderInstallation = await ctx.createOlderInstallation();
   const pending = await ctx.store.readMigrations(olderInstallation.schemas);
 
-  const steps: string[] = [];
-
   const refused = await openInstallation(ctx.store, {
     ...ctx.platform,
-    ...ctx.buildUpgrade(steps),
     roles: ctx.roles,
     keyRing: openLocalKeyRing(new Uint8Array(32).fill(9)),
   });
@@ -277,7 +217,6 @@ test('#openInstallation leaves the older store readable when its root key does n
   expect({
     refused,
     after,
-    steps,
     older: older.kind === 'refused' ? older.reason : older.kind,
   }).toStrictEqual({
     refused: {
@@ -286,7 +225,6 @@ test('#openInstallation leaves the older store readable when its root key does n
       detail: 'the root key is not the one this log was made with',
     },
     after: { ...pending, pending: 2 },
-    steps: [],
     older: 'opened',
   });
 });
@@ -316,182 +254,12 @@ test('#openInstallation refuses a store whose installation never finished', asyn
   });
 });
 
-test('#openInstallation copies the store once before an upgrade, whether the kernel or a feature changes it, and ends the upgrade once the host is whole', async () => {
-  const ctx = await setupTest();
-  const olderInstallation = await ctx.createOlderInstallation();
-
-  const steps: string[] = [];
-  const copiedPending: number[] = [];
-  const upgrade = ctx.buildUpgrade(steps);
-
-  const installation = await openInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    ...upgrade,
-    beforeUpgrade: async () => {
-      const migrations = await ctx.store.readMigrations(olderInstallation.schemas);
-
-      copiedPending.push(migrations.pending);
-
-      return upgrade.beforeUpgrade();
-    },
-  });
-
-  if (installation.kind !== 'opened') {
-    throw new Error(installation.detail);
-  }
-
-  const whileOpen = [...steps];
-
-  const afterOpen = await ctx.store.readMigrations(olderInstallation.schemas);
-
-  await ctx.startOrchard(installation);
-
-  expect({
-    copiedPending,
-    pendingAfterOpen: afterOpen.pending,
-    whileOpen,
-    afterStart: steps,
-  }).toStrictEqual({
-    copiedPending: [2],
-    pendingAfterOpen: 0,
-    whileOpen: ['copied'],
-    afterStart: ['copied', 'ended'],
-  });
-});
-
-test('#openInstallation passes on the refusal of an upgrade that has no room, and migrates nothing', async () => {
-  const ctx = await setupTest();
-
-  await ctx.create();
-
-  const refusal = { kind: 'refused', reason: 'no-room', detail: 'the shed is full' } as const;
-  const migrated: string[] = [];
-
-  const installation = await openInstallation(
-    {
-      ...ctx.store,
-      readMigrations: () => Promise.resolve({ ran: 1, pending: 1, refusal: null }),
-      runMigrations: (...given) => {
-        migrated.push('migrated');
-
-        return ctx.store.runMigrations(...given);
-      },
-    },
-    { ...ctx.platform, roles: ctx.roles, beforeUpgrade: () => Promise.resolve(refusal) },
-  );
-
-  expect({ installation, migrated }).toStrictEqual({ installation: refusal, migrated: [] });
-});
-
-test('#startHost passes on the refusal of a rebuild that has no room, and rebuilds nothing', async () => {
-  const ctx = await setupTest();
-
-  const refusal = { kind: 'refused', reason: 'no-room', detail: 'the shed is full' } as const;
-
-  await ctx.create();
-
-  // Only the features' migrations are left to run, so the installation opens.
-  const installation = await openInstallation(
-    {
-      ...ctx.store,
-      readMigrations: (schemas) =>
-        Promise.resolve({
-          ran: 1,
-          pending: schemas.some((schema) => schema.name === 'shed') ? 1 : 0,
-          refusal: null,
-        }),
-    },
-    { ...ctx.platform, roles: ctx.roles, beforeUpgrade: () => Promise.resolve(refusal) },
-  );
-
-  invariant(installation.kind === 'opened', 'the store needs no upgrade for the kernel');
-
-  const before = await ctx.readProjections();
-  const refused = await ctx.startWithWorker(installation, [], []);
-  const after = await ctx.readProjections();
-
-  expect({ refused, after }).toStrictEqual({ refused: refusal, after: before });
-});
-
-test('#startHost never ends the upgrade when the start fails', async () => {
-  const ctx = await setupTest();
-
-  const steps: string[] = [];
-
-  await ctx.create();
-
-  const installation = await openInstallation(
-    { ...ctx.store, readMigrations: () => Promise.resolve({ ran: 1, pending: 1, refusal: null }) },
-    {
-      ...ctx.platform,
-      roles: ctx.roles,
-      ...ctx.buildUpgrade(steps),
-    },
-  );
-
-  if (installation.kind !== 'opened') {
-    throw new Error(installation.detail);
-  }
-
-  const gate = {
-    key: 'gate',
-    start: () => {
-      throw new Error('the gate is locked');
-    },
-  };
-
-  await Promise.allSettled([
-    startHost(installation, buildTestPlan({ features: [], services: [gate] })),
-  ]);
-
-  expect(steps).toStrictEqual(['copied']);
-});
-
-test('#openInstallation leaves the copy to the start when only a feature changes the store', async () => {
-  const ctx = await setupTest();
-
-  const steps: string[] = [];
-
-  await createInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }) }),
-  });
-
-  const installation = await openInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    ...ctx.buildUpgrade(steps),
-  });
-
-  if (installation.kind !== 'opened') {
-    throw new Error(installation.detail);
-  }
-
-  const beforeStart = [...steps];
-
-  // The orchard's tables are new to this store, so the start upgrades it.
-  await ctx.startOrchard(installation);
-
-  expect({ beforeStart, afterStart: steps }).toStrictEqual({
-    beforeStart: [],
-    afterStart: ['copied', 'ended'],
-  });
-});
-
 test('#startHost refuses a table with no row for an installed operation, names it, and changes nothing in the store', async () => {
   const ctx = await setupTest();
 
-  const steps: string[] = [];
-
   await ctx.installEmpty();
 
-  const installation = await openInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    ...ctx.buildUpgrade(steps),
-  });
+  const installation = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
 
   if (installation.kind !== 'opened') {
     throw new Error(installation.detail);
@@ -499,24 +267,24 @@ test('#startHost refuses a table with no row for an installed operation, names i
 
   const table = buildTestCapabilities([ctx.orchard]);
 
+  const before = await ctx.readProjections();
+
   const refused = await ctx.startWithTable(installation, [ctx.orchard], {
     ...table,
     rows: table.rows.filter((row) => row !== 'orchard.post'),
   });
 
-  const whileRefused = [...steps];
-
+  const whileRefused = await ctx.readProjections();
   const fixed = await ctx.startWithTable(installation, [ctx.orchard], table);
 
-  expect({ refused, whileRefused, fixed: fixed.kind, afterStart: steps }).toStrictEqual({
+  expect({ refused, whileRefused, fixed: fixed.kind }).toStrictEqual({
     refused: {
       kind: 'refused',
       reason: 'capabilities',
       detail: 'the capabilities table has no row for orchard.post',
     },
-    whileRefused: [],
+    whileRefused: before,
     fixed: 'started',
-    afterStart: ['copied', 'ended'],
   });
 });
 
@@ -595,122 +363,8 @@ test('#startHost refuses a table made without a feature that brings others', asy
   });
 });
 
-test('#startHost ends the upgrade before the first worker does its work', async () => {
-  const ctx = await setupTest();
-
-  const steps: string[] = [];
-
-  await createInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }) }),
-  });
-
-  const installation = await openInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    ...ctx.buildUpgrade(steps),
-  });
-
-  if (installation.kind !== 'opened') {
-    throw new Error(installation.detail);
-  }
-
-  await ctx.startWithWorker(installation, steps, []);
-
-  await waitFor(() => {
-    expect(steps).toContain('worker');
-  });
-
-  expect(steps).toStrictEqual(['copied', 'ended', 'worker']);
-});
-
-test('#startHost reports an upgrade whose end step throws, and still starts and runs the host', async () => {
-  const ctx = await setupTest();
-
-  const steps: string[] = [];
-  const lines: LogFields[] = [];
-
-  await createInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    build: () => ({ plan: buildTestPlan({ features: [] }) }),
-  });
-
-  const installation = await openInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    endUpgrade: () => Promise.reject(new Error('the copy folder is read-only')),
-  });
-
-  if (installation.kind !== 'opened') {
-    throw new Error(installation.detail);
-  }
-
-  const started = await ctx.startWithWorker(installation, steps, lines);
-
-  await waitFor(() => {
-    expect(steps).toContain('worker');
-  });
-
-  expect({ started: started.kind, lines }).toStrictEqual({
-    started: 'started',
-    lines: [{ event: 'kernel.upgrade_end_failed', error: 'Error' }],
-  });
-});
-
-test('#openInstallation makes no copy on a start with nothing to migrate, and the start still ends any upgrade an earlier start left', async () => {
-  const ctx = await setupTest();
-
-  const steps: string[] = [];
-
-  await ctx.create();
-
-  const installation = await openInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    ...ctx.buildUpgrade(steps),
-  });
-
-  if (installation.kind !== 'opened') {
-    throw new Error(installation.detail);
-  }
-
-  await ctx.startOrchard(installation);
-
-  expect(steps).toStrictEqual(['ended']);
-});
-
-test('#startHost ends an earlier upgrade before the first worker does its work on a start with nothing to migrate', async () => {
-  const ctx = await setupTest();
-
-  const steps: string[] = [];
-
-  await ctx.create();
-
-  const installation = await openInstallation(ctx.store, {
-    ...ctx.platform,
-    roles: ctx.roles,
-    ...ctx.buildUpgrade(steps),
-  });
-
-  if (installation.kind !== 'opened') {
-    throw new Error(installation.detail);
-  }
-
-  await ctx.startWithWorker(installation, steps, []);
-
-  await waitFor(() => {
-    expect(steps).toContain('worker');
-  });
-
-  expect(steps).toStrictEqual(['ended', 'worker']);
-});
-
-test('#openInstallation takes no opening that leaves out the root key, or what happens around an upgrade', () => {
+test('#openInstallation takes no opening that leaves out the root key', () => {
   expectTypeOf<Omit<Opening, 'rootKeyTexts'>>().not.toExtend<Opening>();
-  expectTypeOf<Omit<Opening, 'beforeUpgrade'>>().not.toExtend<Opening>();
-  expectTypeOf<Omit<Opening, 'endUpgrade'>>().not.toExtend<Opening>();
 });
 
 test.each([

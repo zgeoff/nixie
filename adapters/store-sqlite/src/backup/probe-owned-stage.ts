@@ -6,7 +6,6 @@ export function probeOwnedStage(
   folder: string,
   marker: string,
   files: ReadonlySet<string>,
-  stagedPath?: string,
 ): boolean {
   try {
     const identity = lstatSync(folder, { bigint: true, throwIfNoEntry: false });
@@ -15,8 +14,7 @@ export function probeOwnedStage(
     return (
       identity?.isDirectory() === true &&
       lstatSync(mark, { throwIfNoEntry: false })?.isFile() === true &&
-      readFileSync(mark, 'utf8') ===
-        formatStageIdentity(identity, stagedPath ?? realpathSync(folder)) &&
+      readFileSync(mark, 'utf8') === formatStageIdentity(identity, realpathSync(folder)) &&
       readdirSync(folder, { withFileTypes: true }).every(
         (entry) => entry.isFile() && (entry.name === marker || files.has(entry.name)),
       )

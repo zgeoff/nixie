@@ -28,15 +28,9 @@ function setupTest() {
 test.each([
   {
     name: 'a restored store that starts held',
-    restored: { kind: 'restored', isHeld: true },
+    restored: { kind: 'restored' },
     code: 0,
     line: 'restored /data/nixie.db from /backups/saved; nixie starts held, and runs its work again once you resume it',
-  },
-  {
-    name: 'a failed upgrade put back',
-    restored: { kind: 'restored', isHeld: false },
-    code: 0,
-    line: 'restored /data/nixie.db from /backups/saved; the store is as it was before the upgrade, with no new hold',
   },
   {
     name: 'a restore that is not confirmed',

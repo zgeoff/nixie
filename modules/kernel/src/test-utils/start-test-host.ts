@@ -13,7 +13,6 @@ import { buildPortScope } from '../host/bind-kits.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost, toKernelPlan } from '../host/start-host.ts';
 import { createInstallation } from '../installation/create-installation.ts';
-import { installationKey } from '../installation/installation-key.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
@@ -321,8 +320,6 @@ async function startOnStore<
     ids: shared.ids,
     roles: Object.fromEntries(actors.map((actor) => [actor.role ?? actor.id, actor.label])),
     rootKeyTexts: [],
-    beforeUpgrade: null,
-    endUpgrade: null,
   };
 
   if (step === 'create') {
@@ -355,7 +352,6 @@ async function startOnStore<
   const started = await startKernelHost(toKernelPlan(installation, plan), {
     step: 'start',
     workers: options.workers ?? 'manual',
-    upgrade: installation[installationKey],
   });
 
   if (started.result.kind === 'refused' || started.opened === null) {

@@ -130,17 +130,18 @@ When the repository is a folder of this host, mount it in both `docker run` comm
    service, first [replace the backup job](#replace-the-backup-job-of-an-older-release). If nixie
    read a key file for a supported model provider,
    [move its setup to Models](models.md#move-model-setup-to-models).
-2. In `compose.yaml`, set each `image` to the new release's, by version and digest. When the
+2. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) by
+   running the script from [Back up](#back-up), and write down the snapshot ID that restic prints.
+3. In `compose.yaml`, set each `image` to the new release's, by version and digest. When the
    repository's `deploy/compose/compose.yaml` changed between the two releases, make the same change
    in yours.
-3. Start the new release:
+4. Start the new release:
 
    ```bash
    docker compose up --detach --wait
    ```
 
-   Expect: nixie healthy, with your browser still signed in. An upgrade that changes the store first
-   copies it to `/data/nixie.db.schema-<n>`, and needs
+   Expect: nixie healthy, with your browser still signed in. An upgrade that changes the store needs
    [room for the upgrade](../runbooks/backup-and-restore.md#make-room-for-an-upgrade).
 
 ### Replace the backup job of an older release
@@ -171,22 +172,11 @@ Do these steps while the old release still runs, before you change its images:
 
 ### Roll back an upgrade
 
-Before rolling back, even if the upgrade failed, stop nixie and copy every complete
-`/data/nixie.db.schema-*` folder to private storage outside the data volume. Check each copy
-includes `keys.db`, because older releases remove it from the originals on startup. Leave the
-originals in place for the restore. Then follow
-[Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Run each
-`nixie` command there as `docker compose run --rm nixie <command>`. Restore the old images in
-`compose.yaml`, the previous deployment settings and any mounts the providers need. Leave out the
-`backup` service of an older recipe, because that job can delete keys that your older backups need.
-
-To list the copies, newest first, run this command in place of the `ls` there. If the displayed
-times match, use the runbook's `test … -nt …` comparison in the container. For tied modification
-times, take the higher schema number, then the higher copy number within that schema.
-
-```bash
-docker compose run --rm --no-deps --entrypoint sh nixie -c 'ls -lt /data/nixie.db.schema-*[0-9]/nixie.db'
-```
+Follow [Go back after an upgrade](../runbooks/backup-and-restore.md#go-back-after-an-upgrade).
+Restore the old images in `compose.yaml`, the previous deployment settings and any mounts the
+providers need. Leave out the `backup` service of an older recipe, because that job can delete keys
+that your older backups need. When you need the backup, follow [Restore a backup](#restore-a-backup)
+with the old images and the snapshot you wrote down.
 
 ## Restore a backup
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.205.0](https://github.com/zgeoff/nixie/compare/v0.204.1...v0.205.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* an upgrade no longer copies the store beside itself or checks for room first. Run nixie backup before you upgrade, and restore it to go back when the earlier release refuses the store. The kernel's openInstallation no longer takes beforeUpgrade or endUpgrade, and the no-room refusal and UpgradeRefusal type are gone. Folders named nixie.db.schema-<n> that earlier releases left are no longer read or removed.
+
+### Features
+
+* stop copying the store before an upgrade ([#2962](https://github.com/zgeoff/nixie/issues/2962)) ([5ccf3d8](https://github.com/zgeoff/nixie/commit/5ccf3d8420862a0f73e6084e87d3b001807ab2e3))
+
 ## [0.204.1](https://github.com/zgeoff/nixie/compare/v0.204.0...v0.204.1) (2026-12-29)
 
 

@@ -34,8 +34,7 @@ export interface BackupRequest {
   readonly listKeptFiles?: (store: Store) => Promise<readonly KeptFile[]>;
 }
 
-// Copies the store with its keys in a file apart, as an upgrade copy does, so a backup never holds
-// the keys of an upgrade copy beside the store.
+// Copies the store with its keys in a file apart.
 export async function writeBackup(store: Store, request: BackupRequest): Promise<BackupAnswer> {
   if (!isAbsolute(request.folder)) {
     return {
@@ -188,7 +187,7 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
 }
 
 // A restore refuses a folder that ends in .partial, and nixie removes or reuses what sits beside the
-// store under the store's own name, such as an upgrade copy or what a restore leaves.
+// store under the store's own name, such as what a restore leaves.
 function isReservedFolder(folder: string, storeNames: readonly string[]): boolean {
   return folder.endsWith('.partial') || storeNames.some((store) => folder.startsWith(`${store}.`));
 }

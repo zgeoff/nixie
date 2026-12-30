@@ -2,8 +2,7 @@
 // migrations, so a store opened from a copy can tell until its first start removes it.
 export const COPY_MARK_TABLE = 'storage_copy';
 
-// Holds, in a copy's data, the mark that the copied store itself still carried, because nothing had
-// started on it since its own restore. Putting the copy back brings that mark back.
+// A table that a backup from an earlier release can hold, with an older mark. A restore drops it.
 export const EARLIER_MARK_TABLE = 'storage_earlier_copy';
 
 // Holds the lines of history a store was on. A restore starts a new line at the seq after the copy,
