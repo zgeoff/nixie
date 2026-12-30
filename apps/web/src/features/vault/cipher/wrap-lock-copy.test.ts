@@ -11,7 +11,6 @@ async function setupTest() {
   const key = await deriveWrapKey(new Uint8Array(32).fill(7), salt, 'copy');
 
   return {
-    salt,
     privateKey,
     key,
     wrapped: await wrapLockCopy(privateKey, key, 'cred-desk'),

@@ -409,11 +409,6 @@
       "rules": { "nixie/used-setup": "error" }
     },
     {
-      // Some of the web client's tests still return a member that no test reads.
-      "files": ["apps/web/**"],
-      "rules": { "nixie/used-setup": "off" }
-    },
-    {
       // A package writes each line to the log it is given, which holds no words and no secret.
       "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testing/**"],
       "rules": { "no-console": "error" }

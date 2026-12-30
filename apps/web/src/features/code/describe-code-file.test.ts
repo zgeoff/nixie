@@ -1,7 +1,5 @@
 import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
-import { runRead } from '../../system/act/run-read.ts';
-import type { ReadAct } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { describeCodeFile } from './describe-code-file.ts';
 
@@ -24,9 +22,7 @@ function setupTest() {
     'files.list': { files: [buildFile('plan'), buildFile('costs')], next: null },
   });
 
-  const read: ReadAct = (name, input) => runRead(stub.nixie, name, input);
-
-  return { ...stub, read, plan: buildFile('plan') };
+  return { ...stub, plan: buildFile('plan') };
 }
 
 test('it says that a code run wrote the file without listing its siblings', async () => {
