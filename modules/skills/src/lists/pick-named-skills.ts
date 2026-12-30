@@ -1,7 +1,7 @@
 import type { AnySkill, NamedSkills, SkillAsker } from '../types.ts';
 import { pickAskedSkills } from './pick-asked-skills.ts';
 
-// Checks the names that the asker gives something else, such as a task. The assistant can give only a
+// Checks the names that the asker gives something else, such as an agent. The assistant can give only a
 // skill that is on, even when its own list reaches one that is off.
 export function pickNamedSkills(
   skills: readonly AnySkill[],

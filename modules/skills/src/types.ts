@@ -120,7 +120,7 @@ export interface AskingTx {
   readonly action: Pick<ActionOrigin, 'actor' | 'cause'>;
 }
 
-// What a caller that names skills gets back, such as a new task: the names nobody can give, beside
+// What a caller that names skills gets back, such as an agent: the names nobody can give, beside
 // those that the caller could have given.
 export type NamedSkills =
   | { readonly kind: 'found' }
