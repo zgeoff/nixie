@@ -92,39 +92,41 @@ test('it keeps an instance from being retired while a saved layout holds it', as
   ]);
 });
 
-test('it keeps an instance from being retired while a timed page covers it in a saved layout', async () => {
-  const ctx = await setupTest();
-  const tides = await ctx.addWidget({ name: 'Tides' });
-  const moon = await ctx.addWidget({ name: 'Moon' });
+test.each([
+  ['covers it', 0],
+  ['covered it and has ended', 5],
+])(
+  'it keeps an instance from being retired when a timed page in a saved layout %s',
+  async (_when, minutes) => {
+    const ctx = await setupTest();
+    const tides = await ctx.addWidget({ name: 'Tides' });
+    const moon = await ctx.addWidget({ name: 'Moon' });
 
-  const screenID = ctx.deskTab.screenID;
+    const screenID = ctx.deskTab.screenID;
 
-  await ctx.fillScreen(screenID, tides.instanceID);
+    await ctx.fillScreen(screenID, tides.instanceID);
 
-  await ctx.conversation.run('screens.place', {
-    screenID,
-    region: 'main',
-    instanceID: moon.instanceID,
-    minutes: 5,
-    atEnd: 'previous',
-  });
+    await ctx.conversation.run('screens.place', {
+      screenID,
+      region: 'main',
+      instanceID: moon.instanceID,
+      minutes: 5,
+      atEnd: 'previous',
+    });
 
-  await ctx.writeLayout('Morning');
-  await ctx.conversation.run('screens.set-layout', { screenID, clear: true });
+    await ctx.writeLayout('Morning');
+    await ctx.conversation.run('screens.set-layout', { screenID, clear: true });
 
-  const during = await ctx.conversation.act('screens.retire', { instanceID: tides.instanceID });
+    ctx.advance(minutes * 60_000);
 
-  ctx.advance(5 * 60_000);
+    const result = await ctx.conversation.act('screens.retire', { instanceID: tides.instanceID });
 
-  const after = await ctx.conversation.act('screens.retire', { instanceID: tides.instanceID });
-
-  const inUse = { kind: 'in-use', places: ['in the saved layout Morning of Desk browser'] };
-
-  expect([during, after]).toMatchObject([
-    { kind: 'refused', refusal: inUse },
-    { kind: 'refused', refusal: inUse },
-  ]);
-});
+    expect(result).toMatchObject({
+      kind: 'refused',
+      refusal: { kind: 'in-use', places: ['in the saved layout Morning of Desk browser'] },
+    });
+  },
+);
 
 test('it replaces a layout that was saved under the same name', async () => {
   const ctx = await setupTest();
