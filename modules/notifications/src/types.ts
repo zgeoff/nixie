@@ -71,6 +71,9 @@ export interface NotificationsOptions {
 
   // The session that asks, from the cause of its action.
   readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;
+
+  // The path of nixie that a tap on a message opens, by what caused the action that sends it.
+  readonly readLink: WiredReadPort<[cause: readonly SubjectRef[]], string>;
   readonly isSessionLive: WiredReadPort<[sessionID: string], boolean>;
 
   // When a page of nixie last said that it is on screen.
