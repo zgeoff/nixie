@@ -28,6 +28,11 @@ export function collectSentOrder(records: readonly LoopRecord[]): readonly LoopR
       );
     }
 
+    if (record.kind === 'tool-use-ended') {
+      ordered.splice(pickResultIndex(ordered, record.toolUseID), 0, record);
+      continue;
+    }
+
     if (record.kind !== 'context') {
       ordered.push(record);
       continue;
@@ -42,4 +47,22 @@ export function collectSentOrder(records: readonly LoopRecord[]): readonly LoopR
   }
 
   return ordered;
+}
+
+// A message can join the turn while a call waits for your approval, and a provider refuses a call whose
+// result doesn't come straight after it.
+function pickResultIndex(ordered: readonly LoopRecord[], toolUseID: string): number {
+  const askedAt = ordered.findLastIndex(
+    (record) => record.kind === 'message' && record.toolUses.some((use) => use.id === toolUseID),
+  );
+
+  if (askedAt === -1) {
+    return ordered.length;
+  }
+
+  const results = ordered
+    .slice(askedAt + 1)
+    .findIndex((record) => record.kind !== 'tool-use-ended');
+
+  return results === -1 ? ordered.length : askedAt + 1 + results;
 }

@@ -229,9 +229,19 @@ test('it reopens an approved inspection on the same turn after restarting', asyn
   await ctx.approve();
   await ctx.settle();
 
-  const result = ctx.requests[2]?.messages.find((message) => message.role === 'result');
+  const messages = ctx.requests[2]?.messages ?? [];
 
-  expect(result).toMatchObject({ text: expect.stringContaining(marker), isError: false });
+  const callIndex = messages.findLastIndex(
+    (message) =>
+      message.role === 'assistant' && message.content.some((block) => block.type === 'tool-use'),
+  );
+
+  // The message that says what the action came to joins the turn before the result is kept.
+  expect(messages[callIndex + 1]).toMatchObject({
+    role: 'result',
+    text: expect.stringContaining(marker),
+    isError: false,
+  });
 
   const [, asked, continuation] = await ctx.readRequests();
 
