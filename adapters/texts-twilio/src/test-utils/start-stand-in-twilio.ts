@@ -50,6 +50,9 @@ export interface StandInTwilio {
 
 interface StandInOptions {
   readonly nowMs?: () => number;
+
+  // The most messages it puts on one page, 1000 when left out, as Twilio does.
+  readonly maxPageSize?: number;
 }
 
 const NUMBER = '+15550100002';
@@ -59,6 +62,7 @@ const PHONE_NUMBER = /^\+[1-9]\d{6,14}$/u;
 // a list with the newest sent time first, times in whole seconds, and each next page by its path.
 export function startStandInTwilio(options: StandInOptions = {}): StandInTwilio {
   const nowMs = options.nowMs ?? Date.now;
+  const maxPageSize = options.maxPageSize ?? 1000;
   const messages: HeldMessage[] = [];
   const requests: string[] = [];
   const answers: StandInTwilio['answers'] = { sends: 'taken' };
@@ -128,7 +132,7 @@ export function startStandInTwilio(options: StandInOptions = {}): StandInTwilio 
 
     requests.push(`GET ${url.search}`);
 
-    return answerList(url, messages);
+    return answerList(url, messages, maxPageSize);
   };
 
   const site = Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: answerRequest });
@@ -178,10 +182,10 @@ function toWireTime(atMs: number): string {
   return new Date(atMs).toUTCString().replace('GMT', '+0000');
 }
 
-function answerList(url: URL, messages: readonly HeldMessage[]): Response {
+function answerList(url: URL, messages: readonly HeldMessage[], maxPageSize: number): Response {
   const query = url.searchParams;
   const day = query.get('DateSent>=');
-  const pageSize = Math.min(Number(query.get('PageSize') ?? 50), 1000);
+  const pageSize = Math.min(Number(query.get('PageSize') ?? 50), maxPageSize);
   const page = Number(query.get('Page') ?? 0);
 
   // A message with no sent time comes first, and a filter on the sent time leaves it out.

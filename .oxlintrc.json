@@ -452,7 +452,6 @@
           {
             "allow": [
               "apps/nixie/src/main.ts",
-              "apps/small/src/main.ts",
               "apps/nixie/src/release/",
               "apps/nixie/src/operation-types/",
               "apps/nixie/src/schema/print-revision-lines.ts",
@@ -475,19 +474,13 @@
       "rules": { "nixie/assemble-once": "error" }
     },
     {
-      // The small distribution's entry point chooses its clock and ID source, its install and start
-      // open the store, and its commands open and call the host socket.
+      // The small distribution's install and start open the store.
       "files": ["apps/small/src/**"],
       "rules": {
         "nixie/choose-in-start": [
           "error",
           {
-            "allow": [
-              "apps/small/src/main.ts",
-              "apps/small/src/run-small-command.ts",
-              "apps/small/src/install-small.ts",
-              "apps/small/src/start-small.ts"
-            ]
+            "allow": ["apps/small/src/install-small.ts", "apps/small/src/start-small.ts"]
           }
         ]
       }

@@ -7,9 +7,6 @@ import type { Outside } from './types.ts';
 interface TwilioOptions {
   // Such as https://api.twilio.com.
   readonly origin: string;
-
-  // 100 when left out.
-  readonly pageSize?: number;
 }
 
 interface Text {
@@ -28,6 +25,7 @@ interface Account {
   readonly keyID: string;
 }
 
+const PAGE_SIZE = '100';
 const createdSchema = z.object({ sid: z.string().min(1) });
 
 // Twilio stamps each message to the second.
@@ -43,8 +41,6 @@ const NO_TIME = Number.POSITIVE_INFINITY;
 // The texts of a phone number at Twilio, over its Messages API. nixie asks for what arrived, so it needs
 // no address that the internet can reach.
 export function createTwilioTexts(options: TwilioOptions) {
-  const pageSize = String(options.pageSize ?? 100);
-
   const buildListURL = (out: Outside) =>
     `${options.origin}${buildAccountPath(out.accountID)}Messages.json`;
 
@@ -98,7 +94,7 @@ export function createTwilioTexts(options: TwilioOptions) {
       // A filter on the sent time would miss a message that Twilio still queues.
       const messages = await readMessages(out, {
         url: buildListURL(out),
-        search: new URLSearchParams({ From: text.from, To: text.to, PageSize: pageSize }),
+        search: new URLSearchParams({ From: text.from, To: text.to, PageSize: PAGE_SIZE }),
         isLast: (page) =>
           page.length > 0 &&
           page.every((message) => toCreatedAtMs(message) < sinceMs - ORDER_SLACK_MS),
@@ -121,7 +117,7 @@ export function createTwilioTexts(options: TwilioOptions) {
         url: buildListURL(out),
         search: new URLSearchParams({
           To: query.number,
-          PageSize: pageSize,
+          PageSize: PAGE_SIZE,
 
           // Twilio takes a day here, in GMT.
           'DateSent>=': new Date(query.sinceMs).toISOString().slice(0, 10),

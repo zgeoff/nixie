@@ -5,7 +5,7 @@ import { startStandInTwilio } from './test-utils/start-stand-in-twilio.ts';
 
 function setupTest() {
   const clock = { nowMs: Date.UTC(2026, 11, 20, 9) };
-  const twilio = startStandInTwilio({ nowMs: () => clock.nowMs });
+  const twilio = startStandInTwilio({ nowMs: () => clock.nowMs, maxPageSize: 2 });
 
   onTestFinished(() => twilio.stop());
 
@@ -18,7 +18,7 @@ function setupTest() {
     twilio,
     key,
     over,
-    texts: createTwilioTexts({ origin: twilio.origin, pageSize: 2 }),
+    texts: createTwilioTexts({ origin: twilio.origin }),
     out: {
       // As nixie's own network does, it puts the key on the request in place of the sealed secret.
       network: {
@@ -177,7 +177,7 @@ test('it stops at a page that was sent wholly before the time it wants', async (
   await ctx.texts.listArrived(ctx.out, { number: '+15550100002', sinceMs });
 
   expect(ctx.twilio.requests).toStrictEqual([
-    'GET ?To=%2B15550100002&PageSize=2&DateSent%3E%3D=2026-12-20',
+    'GET ?To=%2B15550100002&PageSize=100&DateSent%3E%3D=2026-12-20',
   ]);
 });
 
