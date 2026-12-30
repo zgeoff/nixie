@@ -39,7 +39,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
   const makeMemory = (canRecall: boolean): ContextSource =>
     makeMemoryContext({
       includesThread: () => true,
-      includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
+      includesNews: () => true,
       canRecall,
       relatedAfter: [
         'reminders.set',

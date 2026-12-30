@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
+import { field } from '@heynixie/kernel';
 import type { SubjectRef } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -135,6 +136,59 @@ test('it brings a reminder while the conversation alone is paused', async () => 
       'Reminder: Call the plumber\nName: Errand\nIt was set for Tue 1 Jun, 02:00, Sydney.',
     ]);
   });
+});
+
+test('it tells the agent of a newer thread what you changed in memory meanwhile', async () => {
+  const ctx = await setupTest('2027-05-08T00:00:00Z');
+
+  await ctx.post('The gate code is 4417.', 'Australia/Sydney');
+
+  const said = await ctx.you.act('conversation.read', {});
+
+  invariant(said.kind === 'done', 'the conversation loaded');
+
+  const remembered = await ctx.you.act('memory.remember', {
+    text: 'The gate code is 4417',
+    gist: 'gate code',
+    topic: 'garden',
+    subject: 'owner',
+    sourceIDs: said.value
+      .slice(0, 1)
+      .map((message) => ({ type: 'threads.message', id: message.messageID })),
+  });
+
+  const opened = await ctx.you.act('conversation.create-thread', { message: 'Plan the orchard.' });
+
+  invariant(remembered.kind === 'done' && opened.kind === 'done', () =>
+    JSON.stringify([remembered, opened]),
+  );
+
+  const readRequestWith = (words: string) =>
+    waitFor(() => {
+      const request = ctx.readRequests().find((messages) => messages.join('').includes(words));
+
+      invariant(request !== undefined, `no request says "${words}" yet`);
+
+      return request.join('');
+    });
+
+  await readRequestWith('Plan the orchard.');
+
+  await ctx.you.act('memory.edit', {
+    itemID: remembered.value.itemID,
+    version: 1,
+    text: 'The gate code is 9052',
+  });
+
+  await ctx.you.act('conversation.send', {
+    threadID: field.id('conversation.thread').parse(opened.value.threadID),
+    membershipVersion: 1,
+    message: 'Now the hedge.',
+  });
+
+  const request = await readRequestWith('Now the hedge.');
+
+  expect(request).toMatch(/Changed in memory.*The gate code is 9052/su);
 });
 
 test('it tells an agent that has shared memory and no recall tool nothing about recall', async () => {
