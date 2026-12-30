@@ -313,23 +313,26 @@ test('it tells an agent that was added to the conversation what changed in memor
   });
 });
 
-test('it tells an agent with memory off and no tool that reads memory that it can write it', async () => {
-  const ctx = await setupTest('2027-05-08T00:00:00Z');
-  const listed = await ctx.you.act('agents.list', {});
+test.each(['memory_remember', 'memory_retire'])(
+  'it tells an agent with memory off and %s alone that it can write memory',
+  async (tool) => {
+    const ctx = await setupTest('2027-05-08T00:00:00Z');
+    const listed = await ctx.you.act('agents.list', {});
 
-  invariant(listed.kind === 'done', 'the agents were listed');
+    invariant(listed.kind === 'done', 'the agents were listed');
 
-  const original = listed.value.agents.find((agent) => agent.isOriginal);
+    const original = listed.value.agents.find((agent) => agent.isOriginal);
 
-  invariant(original !== undefined, 'the original agent is registered');
+    invariant(original !== undefined, 'the original agent is registered');
 
-  await ctx.you.act('agents.edit', {
-    agentID: original.agentID,
-    memory: false,
-    tools: ['memory_remember'],
-  });
+    await ctx.you.act('agents.edit', {
+      agentID: original.agentID,
+      memory: false,
+      tools: [tool],
+    });
 
-  await ctx.post('Good morning.', 'Australia/Sydney');
+    await ctx.post('Good morning.', 'Australia/Sydney');
 
-  expect(ctx.readSystem()).toContain('You can write memory.');
-});
+    expect(ctx.readSystem()).toContain('You can write memory.');
+  },
+);
