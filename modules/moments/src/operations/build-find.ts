@@ -66,7 +66,6 @@ const foundMoment = z.strictObject({
   state: z.enum(['active', 'retired']),
   keptAtMs: field.time(),
 
-  // The thread it is from.
   threadID: field.id(THREAD_SUBJECT_TYPE),
   editedAtMs: field.time().nullable(),
   reflectionCount: z.int(),
