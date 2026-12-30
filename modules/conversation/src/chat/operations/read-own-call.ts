@@ -3,8 +3,7 @@ import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import type { CreateConversationOptions } from '../types.ts';
 
-// The tool call that began the action, when the agent that asks made it in the same inbox. null for
-// any other action, such as one that a script made, and for anyone who asks from outside an inbox.
+// null for a call of another agent, and for one that a script made, which no agent's transcript holds.
 export async function readOwnCall(
   wired: WiredRead,
   options: Pick<CreateConversationOptions, 'readToolUses'>,

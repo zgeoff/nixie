@@ -4,10 +4,12 @@ import type { ModelRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
+import type { ActionID } from '@heynixie/kernel';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { openTestProcess } from '@heynixie/script-replay/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { toTagged } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { systemIDs } from '../start/system-ids.ts';
@@ -104,6 +106,25 @@ async function setupTest(
     return result.value;
   };
 
+  // The action of the only time_now call that the agent of the inbox made.
+  const readTimeCall = (inboxID: string) =>
+    waitFor(async () => {
+      const turns = await readTurns(inboxID);
+
+      const call = turns.flatMap((turn) => turn.tools).find((tool) => tool.name === 'time_now');
+
+      invariant(typeof call?.actionID === 'string', 'the call has yet to end');
+
+      return toTagged<ActionID>(call.actionID);
+    });
+
+  const askToForget = (inboxID: string, actionID: string) =>
+    nixie.host
+      .capability(nixie.actors.assistant, ['conversation.forget'], {
+        cause: [{ type: 'threads.thread', id: inboxID }],
+      })
+      .actByName('conversation.forget', { actionID });
+
   const restart = async () => {
     await nixie.stop({ graceMs: 0 });
 
@@ -192,6 +213,8 @@ async function setupTest(
     send,
     readThread,
     readTurns,
+    readTimeCall,
+    askToForget,
     readOpenQuestions,
     restart,
     clock: host.clock,
@@ -2007,60 +2030,68 @@ test('it gives the quiet trigger to the agent that joins after the only one is r
   });
 });
 
-test('it lets an agent forget its own tool call from any inbox, and never a call of another agent', async () => {
+test('it lets an agent forget its own tool call from any inbox, once you approve', async () => {
   const ctx = await setupTest(['time_now', 'conversation_forget']);
   const joined = await ctx.addGuest();
 
-  const readTime = { toolUses: [{ name: 'time_now', input: {} }] };
-
   ctx.scripted.push(
-    { ...readTime, when: ctx.isOriginal },
-    { ...readTime, when: ctx.isGuest },
+    { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isOriginal },
+    { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isGuest },
     { ...ctx.silent, when: ctx.isOriginal },
     { ...ctx.silent, when: ctx.isGuest },
   );
 
   await ctx.send('What time is it?', joined.membershipVersion);
 
-  const readActionID = async (inboxID: string) => {
-    const turns = await ctx.readTurns(inboxID);
-
-    return turns.flatMap((turn) => turn.tools).find((tool) => tool.name === 'time_now')?.actionID;
-  };
-
-  const [own, other] = await waitFor(async () => {
-    const ids = [
-      await readActionID(joined.guest.inboxID),
-      await readActionID(ctx.original.inboxID),
-    ];
-
+  await waitFor(() => {
     expect(ctx.scripted.requests).toHaveLength(4);
-    expect(ids).toSatisfyAll((id) => typeof id === 'string');
-
-    return ids;
   });
 
-  const asGuest = ctx
-    .readNixie()
-    .host.capability(ctx.readNixie().actors.assistant, ['conversation.forget'], {
-      cause: [{ type: 'threads.thread', id: joined.guest.inboxID }],
-    });
-
-  const refused = await asGuest.actByName('conversation.forget', { actionID: other });
-  const asked = await asGuest.actByName('conversation.forget', { actionID: own });
+  const actionID = await ctx.readTimeCall(joined.guest.inboxID);
+  const asked = await ctx.askToForget(joined.guest.inboxID, actionID);
   const [card] = await ctx.readOpenQuestions();
 
   invariant(asked.kind === 'asked' && card?.description.kind === 'drawn', JSON.stringify(asked));
 
-  const answered = await ctx.you.act('kernel.answer', {
+  await ctx.you.act('kernel.answer', {
     questionID: card.id,
     choice: 'approve',
     seenDescriptionVersion: card.description.version,
   });
 
-  expect({ refused, fields: card.description.value.fields, answered }).toMatchObject({
-    refused: { kind: 'refused', refusal: { kind: 'not-found' } },
-    fields: [{ label: 'Tool', value: 'time_now' }, { label: 'Used' }, { label: 'Stays' }],
-    answered: { kind: 'done', value: { result: { kind: 'done' } } },
+  const kept = await ctx.you.act('kernel.result', { actionID });
+
+  invariant(kept.kind === 'done', () => `the result read returned ${JSON.stringify(kept)}`);
+
+  expect({ fields: card.description.value.fields, input: kept.value.input }).toStrictEqual({
+    fields: [
+      { label: 'Tool', value: 'time_now' },
+      { label: 'Used', value: expect.any(String) },
+      { label: 'Stays', value: expect.any(String) },
+    ],
+    input: { kind: 'forgotten' },
   });
+});
+
+test('it refuses to let an agent forget a tool call of another agent', async () => {
+  const ctx = await setupTest(['time_now', 'conversation_forget']);
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push(
+    { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isOriginal },
+    { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isGuest },
+    { ...ctx.silent, when: ctx.isOriginal },
+    { ...ctx.silent, when: ctx.isGuest },
+  );
+
+  await ctx.send('What time is it?', joined.membershipVersion);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(4);
+  });
+
+  const actionID = await ctx.readTimeCall(ctx.original.inboxID);
+  const asked = await ctx.askToForget(joined.guest.inboxID, actionID);
+
+  expect(asked).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
 });

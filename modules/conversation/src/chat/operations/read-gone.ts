@@ -34,7 +34,6 @@ async function readMessageGone(
   return message.state === 'forgotten' ? { kind: 'already-forgotten' } : null;
 }
 
-// Only the agent that made the call shares its inbox with it, which is what lets the kernel erase it.
 async function readCallGone(
   options: Pick<CreateConversationOptions, 'readToolUses'>,
   tx: AskedTx,
