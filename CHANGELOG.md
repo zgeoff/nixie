@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.210.0](https://github.com/zgeoff/nixie/compare/v0.209.5...v0.210.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **agents:** give agents their own memories, notes and moments ([#3028](https://github.com/zgeoff/nixie/issues/3028))
+
+### Features
+
+* **agents:** give agents their own memories, notes and moments ([#3028](https://github.com/zgeoff/nixie/issues/3028)) ([c3ad4ac](https://github.com/zgeoff/nixie/commit/c3ad4acc34779c2f3c91c92c234d61291382d4c2))
+
 ## [0.209.5](https://github.com/zgeoff/nixie/compare/v0.209.4...v0.209.5) (2026-12-30)
 
 
