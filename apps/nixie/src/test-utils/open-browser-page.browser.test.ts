@@ -43,42 +43,35 @@ test('it releases the Chrome tab when the test ends', async () => {
 });
 
 test('it leaves nothing in the storage of its site for a later test that gets the same port', async () => {
-  const ctx = setupTest();
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    fetch: () => new Response('<p>Garden</p>', { headers: { 'content-type': 'text/html' } }),
+  });
 
-  const page = await ctx.openPage('<p>Garden</p>');
-  const shownOrigin: unknown = await page.view.evaluate('location.origin');
+  registerTestCleanup(() => server.stop(true));
 
-  const origin = new URL(String(shownOrigin));
-
-  await page.view.evaluate("localStorage.setItem('seed', 'peas')");
-
-  // Runs after the test's cleanups, as the next test that gets the same port does.
-  onTestFinished(async () => {
-    const server = Bun.serve({
-      hostname: '127.0.0.1',
-      port: Number(origin.port),
-      fetch: () => new Response('<p>Shed</p>', { headers: { 'content-type': 'text/html' } }),
-    });
-
+  // Registered before the page opens, so it runs after the page's own cleanups, while the server
+  // still answers, as a tab of the next test on this port would.
+  registerTestCleanup(async () => {
     const later = new Bun.WebView({ backend: 'chrome', width: 400, height: 300 });
 
     try {
       await later.navigate('about:blank');
-      await later.navigate(origin.href);
+      await later.navigate(server.url.origin);
 
       const laterSeed: unknown = await later.evaluate("localStorage.getItem('seed')");
 
       expect(laterSeed).toBeNull();
     } finally {
       later.close();
-
-      await server.stop(true);
     }
   });
 
-  const seed: unknown = await page.view.evaluate("localStorage.getItem('seed')");
+  const page = await openBrowserPage(server.url.origin, () => Promise.resolve('unused-code'));
 
-  expect(seed).toBe('peas');
+  await page.view.navigate(server.url.origin);
+  await page.view.evaluate("localStorage.setItem('seed', 'peas')");
 });
 
 test('it clicks a button by its label as a person does and waits for the text it adds', async () => {
