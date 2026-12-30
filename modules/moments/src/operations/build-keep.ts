@@ -132,10 +132,7 @@ async function writeMoment(tx: ApplyTx<MomentScope, never>, parts: MomentParts, 
 
   await writeToolUses(tx, parts.options, written.item.item, calls);
 
-  const week = await readWeekCount(tx, parts, {
-    conversationThreadID: parts.options.conversationThreadID,
-    asker: keeping.asker,
-  });
+  const week = await readWeekCount(tx, parts, keeping.asker);
 
   return { momentID, version: written.item.version, keptThisWeek: week.total };
 }

@@ -66,7 +66,6 @@ const foundMoment = z.strictObject({
   state: z.enum(['active', 'retired']),
   keptAtMs: field.time(),
 
-  // The thread it is from, whose model kept it, and the name of the task it works for.
   threadID: field.id(THREAD_SUBJECT_TYPE),
   editedAtMs: field.time().nullable(),
   reflectionCount: z.int(),

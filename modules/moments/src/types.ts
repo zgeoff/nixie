@@ -117,8 +117,6 @@ export interface MomentOptions {
   readonly readToolUses: AgentReads['readToolUses'];
   readonly readThreadModel: AgentReads['readThreadModel'];
 
-  // The task whose thread it is and its name, or null for any other thread.
-
   // A stored message in words, as the user's own page shows it, or null when nothing is left to read.
   readonly wordForUser: (
     wired: WiredRead,
