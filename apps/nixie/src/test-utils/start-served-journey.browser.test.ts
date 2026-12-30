@@ -2104,7 +2104,7 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'denied' });
   await page.waitForText('Voice typing blocked');
   await page.openSummary('Voice typing blocked');
-  await page.waitForText('Set Microphone to Allow.');
+  await page.waitForText('Allow the microphone for this site in your browser or web app settings.');
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'granted' });
   await page.waitForText('Voice typing on');
   await page.view.navigate(served.url);

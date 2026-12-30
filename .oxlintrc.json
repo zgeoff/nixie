@@ -81,7 +81,7 @@
           "client": ["apps/web{,/**}"],
           "distribution": ["apps/{nixie,small}{,/**}"],
           // the entry that a distribution's web client starts from, with the list of its pages
-          "web-entry": ["apps/{nixie,small}/web/**"],
+          "web-entry": ["apps/nixie/web/**"],
           "verify": ["verify{,/**}"],
           // the entry with the servers that stand in for Google, and none of the feature's own names
           "stand-in-google": ["modules/google/test-utils/stand-in-google"],
@@ -228,7 +228,7 @@
             "from": ["distribution"],
             "allow": ["module", "lib", "adapter"],
             "allowWithin": "*/*",
-            "ignore": ["apps/*/web/**"],
+            "ignore": ["apps/nixie/web/**"],
             "reason": "a distribution wires modules and adapters together, and only its web entry imports the client; it never depends on another distribution, so move what two distributions need to a package"
           },
           {
