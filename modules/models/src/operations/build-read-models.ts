@@ -225,7 +225,7 @@ async function readProviders<Profile>(
       fingerprint: isConnected ? (connection.row?.fingerprint ?? null) : null,
       lastDay: isConnected ? (connection.row?.last_day ?? null) : null,
       asks: pickAsks(provider),
-      pricesFrom: provider.pricesFrom ?? null,
+      pricesFrom: provider.pricesFrom,
       models: listOffered(provider, read.added).map((model) => toModelOutput(provider, model)),
     });
   }

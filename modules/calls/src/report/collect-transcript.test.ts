@@ -22,10 +22,7 @@ test('it keeps the last 32,000 characters, oldest line first', () => {
     third,
   ]);
 
-  expect(transcript).toStrictEqual({
-    text: expect.stringMatching(/^a+end"\}\n\{"who":"caller","text":"Bye\."\}$/u),
-    lines: [second, third],
-  });
+  expect(transcript).toMatch(/^a+end"\}\n\{"who":"caller","text":"Bye\."\}$/u);
 });
 
 test('it leaves out a tool result that passes the limit, and all before it', () => {
@@ -38,18 +35,18 @@ test('it leaves out a tool result that passes the limit, and all before it', () 
     last,
   ]);
 
-  expect(transcript).toStrictEqual({ text: '{"who":"caller","text":"Bye."}', lines: [last] });
+  expect(transcript).toBe('{"who":"caller","text":"Bye."}');
 });
 
 test('it marks a line that was cut short', () => {
   const ctx = setupTest();
   const line = { ...ctx.buildLine({ who: 'you', text: 'In Nov' }), isCutShort: true };
 
-  expect(collectTranscript([line]).text).toBe(
+  expect(collectTranscript([line])).toBe(
     '{"who":"you (interrupted, playback unknown)","text":"In Nov"}',
   );
 });
 
 test('it gives nothing for a call on which nothing was said', () => {
-  expect(collectTranscript([])).toStrictEqual({ text: '', lines: [] });
+  expect(collectTranscript([])).toBe('');
 });

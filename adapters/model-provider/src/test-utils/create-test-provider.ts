@@ -17,7 +17,7 @@ export function createTestProvider(
 ): ModelSource<{ readonly kind: 'none' }> {
   const profile = options.profile;
 
-  return buildProvider({
+  const provider = buildProvider<{ readonly kind: 'none' }>({
     id: options.id ?? 'home',
     name: options.name ?? 'Test model',
     connect: { kind: 'none' },
@@ -31,6 +31,15 @@ export function createTestProvider(
       },
     ],
     route: { api: profile.api, baseURL: profile.baseURL, credential: profile.credential },
-    unlisted: { contextWindow: options.contextWindow },
+    pricesFrom: '2027-03-01',
   });
+
+  // The provider package lists no test model, so the guest is told how much this one holds.
+  return {
+    ...provider,
+    buildProfile: (choice, added) => ({
+      ...provider.buildProfile(choice, added),
+      unlisted: { contextWindow: added?.contextWindow ?? options.contextWindow },
+    }),
+  };
 }

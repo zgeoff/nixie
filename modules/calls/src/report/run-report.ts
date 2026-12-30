@@ -41,14 +41,14 @@ const MOST_SUMMARY_TOKENS = 2000;
 async function askForSummary(parts: CallParts, step: CallStep): Promise<string | null> {
   const transcript = await readTranscript(parts, step);
 
-  if (transcript === null || transcript.text === '') {
+  if (transcript === null || transcript === '') {
     return null;
   }
 
   const answered = await parts.asks.ask({
     role: SUMMARY_ROLE,
     system: SYSTEM,
-    prompt: transcript.text,
+    prompt: transcript,
     maxTokens: MOST_SUMMARY_TOKENS,
     signal: step.stopped,
   });

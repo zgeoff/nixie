@@ -8,22 +8,20 @@ import type {
   ProviderProfile,
   ToolSpec,
 } from '../types.ts';
+import { isCount } from './is-count.ts';
 import { isJsonObject } from './is-json-object.ts';
-import { isRequestNumber } from './is-request-number.ts';
 import { parseAnswerMessage } from './parse-answer-message.ts';
 import type { HostFrame } from './types.ts';
 
 // The guest's check on each frame from the host. A frame it can't read ends the guest, which the
 // host sees as a closed channel.
 export function parseHostFrame(frame: unknown): HostFrame | null {
-  if (!isRecord(frame) || !isRequestNumber(frame['request'])) {
+  if (!isRecord(frame)) {
     return null;
   }
 
-  const request = frame['request'];
-
   if (frame['type'] === 'abort') {
-    return { type: 'abort', request };
+    return { type: 'abort' };
   }
 
   const profile = parseProfile(frame['profile']);
@@ -33,7 +31,7 @@ export function parseHostFrame(frame: unknown): HostFrame | null {
     return null;
   }
 
-  return { type: 'request', request, profile, body };
+  return { type: 'request', profile, body };
 }
 
 const APIS = ['anthropic-messages', 'openai-responses'] as const;
@@ -68,7 +66,7 @@ function parseProfile(value: unknown): ProviderProfile | null {
   const unlisted = value['unlisted'];
   const contextWindow = isRecord(unlisted) ? unlisted['contextWindow'] : undefined;
 
-  if (unlisted !== undefined && !isRequestNumber(contextWindow)) {
+  if (unlisted !== undefined && !isCount(contextWindow)) {
     return null;
   }
 
@@ -79,7 +77,7 @@ function parseProfile(value: unknown): ProviderProfile | null {
     credential,
     effort,
     cacheLifetime,
-    ...(isRequestNumber(contextWindow) ? { unlisted: { contextWindow } } : {}),
+    ...(isCount(contextWindow) ? { unlisted: { contextWindow } } : {}),
   };
 }
 
@@ -123,7 +121,7 @@ function parseBody(value: unknown): ModelRequest | null {
     typeof system !== 'string' ||
     tools === null ||
     !messages.every((message) => message !== null) ||
-    (maxTokens !== undefined && !isRequestNumber(maxTokens))
+    (maxTokens !== undefined && !isCount(maxTokens))
   ) {
     return null;
   }
@@ -189,7 +187,7 @@ function parseMessage(value: unknown): ModelMessage | null {
       return message;
     }
 
-    return isRequestNumber(contextTokens) ? { ...message, contextTokens } : null;
+    return isCount(contextTokens) ? { ...message, contextTokens } : null;
   }
 
   const toolUseID = value['toolUseID'];

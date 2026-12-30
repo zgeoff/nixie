@@ -102,7 +102,7 @@ export function buildNixieFeatures(
       : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
 
     // You can still end the call that a browser carries once that browser has locked itself.
-    whileLocked: [{ operation: 'calls.hang-up', by: 'idle' }],
+    whileIdleLocked: ['calls.hang-up'],
     onSessionEnd: [
       (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
       (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),

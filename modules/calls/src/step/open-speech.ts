@@ -119,7 +119,7 @@ async function tryOpenSpeech(
     return {
       kind: 'opened',
       session: opened.session,
-      context: context.text,
+      context,
       given: {
         items: [],
       },

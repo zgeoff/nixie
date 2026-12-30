@@ -9,7 +9,7 @@ import { collectTranscript } from './collect-transcript.ts';
 export async function readTranscript(
   parts: Pick<CallParts, 'options'>,
   step: CallStep,
-): Promise<ReturnType<typeof collectTranscript> | null> {
+): Promise<string | null> {
   const lines = await readCallLines(parts, step);
 
   if (lines.every((line) => line.who === 'news')) {

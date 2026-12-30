@@ -169,12 +169,6 @@ export type UnlockEnd =
   // The lock changed since the tap was asked for, and this is how it stands.
   | { readonly kind: 'refused'; readonly why: 'newer-lock'; readonly lock: LockView };
 
-// What a locked session may still run: after an idle lock alone, or after a lock you press too.
-interface AllowedWhileLocked {
-  readonly operation: string;
-  readonly by: 'idle' | 'any';
-}
-
 export interface FixedToken {
   readonly sessionKind: string;
 
@@ -189,8 +183,9 @@ export interface DevicesOptions {
   // Tokens that the settings hold. Each reaches what its kind reaches, and has no session.
   readonly fixedTokens?: readonly FixedToken[];
 
-  // Beside signing out, and reading and pressing the lock, which every locked session may run.
-  readonly whileLocked?: readonly AllowedWhileLocked[];
+  // Operations that a session may still run after an idle lock, and never after a lock you press.
+  // Every locked session may sign out, and read and press the lock.
+  readonly whileIdleLocked?: readonly string[];
 
   // Where browsers reach nixie, such as https://nixie.example, or null for a nixie that serves none. A
   // passkey belongs to this address, and one with no host name takes none.

@@ -1,16 +1,10 @@
-import type { WireActionResult } from '@heynixie/contract';
+import type { WireActionResult, WireListing } from '@heynixie/contract';
 import type { ActionID } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
-import type {
-  DigestResult,
-  EventEnvelope,
-  Listing,
-  OperationCapability,
-  Presence,
-} from '../types.ts';
+import type { DigestResult, EventEnvelope, OperationCapability, Presence } from '../types.ts';
 
 export interface StandInOperation {
-  readonly listing: Omit<Listing, 'operation' | 'toolName' | 'effects'>;
+  readonly listing: Omit<WireListing, 'operation' | 'effects'>;
   readonly run: (input: unknown, presence: Presence | null) => WireActionResult;
 
   // How the operation reads its input. Left out for one that takes none.
@@ -33,7 +27,7 @@ export interface CapabilityStandIn extends OperationCapability {
   readonly readHeadSeq: () => Promise<number>;
 
   // Every operation, as a session's client is shown them.
-  readonly listOffered: () => readonly Listing[];
+  readonly listOffered: () => readonly WireListing[];
 
   // How many events the capability's follow has handed out, across every follower.
   readonly readFollowedCount: () => number;
@@ -56,14 +50,13 @@ export function createCapabilityStandIn(
 
   let followedCount = 0;
 
-  const findListing = (name: string): Listing | null => {
+  const findListing = (name: string): WireListing | null => {
     const item = operations[name];
 
     return item === undefined
       ? null
       : {
           operation: name,
-          toolName: name.replaceAll('.', '_'),
           description: item.listing.description,
           input: item.listing.input,
           output: item.listing.output,

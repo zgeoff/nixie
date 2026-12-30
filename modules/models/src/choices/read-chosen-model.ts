@@ -11,7 +11,6 @@ import type {
   ModelsScope,
   ProviderState,
   ReadModel,
-  WaitReason,
   WaitingModel,
 } from '../types.ts';
 import { findAdded } from './find-added.ts';
@@ -39,13 +38,12 @@ export async function readChosenModel<Profile>(
     .returnType<Promise<ReadModel<Profile> | null>>()
     .with({ kind: 'off' }, () => Promise.resolve(null))
     .with({ kind: 'none-chosen' }, () =>
-      Promise.resolve(buildWait(null, 'none-chosen', 'No model is chosen yet.')),
+      Promise.resolve(buildWait(null, 'No model is chosen yet.')),
     )
     .with({ kind: 'name-gone' }, (gone) =>
       Promise.resolve(
         buildWait(
           null,
-          'model-gone',
           `The model named ${gone.name} was removed. Choose a model that is still available.`,
         ),
       ),
@@ -60,8 +58,8 @@ export async function readChosenModel<Profile>(
     .exhaustive();
 }
 
-function buildWait(provider: string | null, reason: WaitReason, text: string): WaitingModel {
-  return { kind: 'waiting', provider, reason, text };
+function buildWait(provider: string | null, text: string): WaitingModel {
+  return { kind: 'waiting', provider, text };
 }
 
 interface ReadyFacts extends Pick<ReadChoices, 'added'> {
@@ -78,18 +76,14 @@ async function readReady<Profile>(
   const provider = deps.providers.find((candidate) => candidate.id === choice.provider);
 
   if (provider === undefined) {
-    return buildWait(
-      choice.provider,
-      'provider-gone',
-      `This nixie has no provider ${choice.provider}.`,
-    );
+    return buildWait(choice.provider, `This nixie has no provider ${choice.provider}.`);
   }
 
   const offered = listOffered(provider, facts.added);
   const model = offered.find((candidate) => candidate.id === choice.model);
 
   if (model === undefined) {
-    return buildWait(provider.id, 'model-gone', `${provider.name} doesn't offer ${choice.model}.`);
+    return buildWait(provider.id, `${provider.name} doesn't offer ${choice.model}.`);
   }
 
   const connection = await readConnection(tx, provider, deps.credentials);
@@ -132,9 +126,9 @@ function buildConnectionWait(
   state: Exclude<ProviderState, 'connected'>,
 ): WaitingModel {
   return match(state)
-    .with('not-connected', () => buildWait(provider, 'not-connected', `${name} isn't connected.`))
-    .with('ended', () => buildWait(provider, 'sign-in-ended', `${name} ended its sign-in.`))
-    .with('key-refused', () => buildWait(provider, 'key-refused', `${name} refused its key.`))
+    .with('not-connected', () => buildWait(provider, `${name} isn't connected.`))
+    .with('ended', () => buildWait(provider, `${name} ended its sign-in.`))
+    .with('key-refused', () => buildWait(provider, `${name} refused its key.`))
     .exhaustive();
 }
 

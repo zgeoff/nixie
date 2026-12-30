@@ -11,7 +11,8 @@ interface PlacedLine {
   readonly line: CallLine;
 }
 
-// Everything that the call took in so far, oldest first: what was said, what came for it, such as what
+// Everything that the call took in so far, oldest first: what was said, what came for it, and what
+// came of its tools.
 export async function readCallLines(
   parts: Pick<CallParts, 'options'>,
   step: Pick<CallStep, 'commit' | 'readPast' | 'thread'>,
