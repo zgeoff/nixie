@@ -33,6 +33,7 @@ export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
 
   // It reads the password as it sends, so none sits in the page's state or in a cache.
   const save = useMutation({
+    gcTime: 0,
     mutationFn: async () => {
       const password = passwordInput.current?.value ?? '';
 

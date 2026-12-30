@@ -20,7 +20,6 @@ export interface ServerFormProps {
   readonly onClose: (() => void) | null;
 }
 
-// What the form holds, besides the key.
 type TypedDraft = Omit<ServerDraft, 'key'>;
 
 // Connects a server, or changes one that is connected, from what nixie holds of it.

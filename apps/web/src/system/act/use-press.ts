@@ -1,5 +1,6 @@
 import type { InputOf, OperationName } from '@heynixie/contract';
 import { useEffect, useRef, useState } from 'react';
+import { P, match } from 'ts-pattern';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { openPresses } from './open-presses.ts';
@@ -149,12 +150,31 @@ export function usePress<Name extends OperationName>(
 
 // No answer came, no tap allowed it, or nixie stopped before the action began.
 function isStillOpen(ended: PressEnd<OperationName>): boolean {
-  return (
-    ended.kind === 'no-answer' ||
-    ended.kind === 'tap-cancelled' ||
-    ended.kind === 'no-passkey' ||
-    ended.kind === 'tap-refused' ||
-    ended.kind === 'lock-closed' ||
-    (ended.kind === 'stopped' && !ended.hasBegun)
-  );
+  return match(ended)
+    .with(
+      { kind: P.union('no-answer', 'tap-cancelled', 'no-passkey', 'tap-refused', 'lock-closed') },
+      () => true,
+    )
+    .with({ kind: 'stopped' }, (stopped) => !stopped.hasBegun)
+    .with(
+      {
+        kind: P.union(
+          'done',
+          'sending',
+          'sent',
+          'asked',
+          'denied',
+          'invalid',
+          'refused',
+          'rejected',
+          'withdrawn',
+          'expired',
+          'unreachable',
+          'revoked',
+          'failed',
+        ),
+      },
+      () => false,
+    )
+    .exhaustive();
 }

@@ -160,6 +160,13 @@ test('it keeps a key that you typed while the server connected', async () => {
   await ctx.page.findByRole('button', { name: 'Connect it' });
 
   expect(key).toHaveValue('plum-plum-plum');
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'mcp.connect',
+      input: { server: 'orchard', url: 'https://orchard.example/mcp', key: 'pear-pear-pear' },
+    },
+  ]);
 });
 
 test('it shows that a server uses a key and gives it no sign-in button', async () => {

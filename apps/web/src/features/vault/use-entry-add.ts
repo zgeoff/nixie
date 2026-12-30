@@ -29,6 +29,7 @@ export function useEntryAdd(
   const form = useRef<HTMLFormElement>(null);
 
   const add = useMutation({
+    gcTime: 0,
     mutationFn: () => {
       const input = readInput(form.current);
 

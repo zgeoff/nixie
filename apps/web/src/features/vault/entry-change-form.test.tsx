@@ -1,9 +1,56 @@
 import { expect, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { EntryChangeForm } from './entry-change-form.tsx';
+
+test('it leaves no copy of a password that got no answer once the form is gone', async () => {
+  const stub = buildStubNixie({});
+
+  stub.updateResult('vault.edit', { kind: 'stopped', hasBegun: false });
+
+  const user = userEvent.setup();
+
+  const queryClient = new QueryClient();
+
+  const page = render(
+    <QueryClientProvider client={queryClient}>
+      <EntryChangeForm
+        entry={{
+          entryID: 'entry-1',
+          shortID: 'acc_h4k2',
+          kind: 'password',
+          groupID: 'home',
+          label: 'Cedar',
+          username: null,
+          sites: [],
+          isAssistantOwned: false,
+          isPending: false,
+          isLocked: false,
+          isForgotten: false,
+          refs: [],
+          warning: null,
+        }}
+        groups={[{ groupID: 'home', name: 'Home', isDefault: true }]}
+        onChanged={() => {}}
+      />
+    </QueryClientProvider>,
+    { nixie: stub.nixie },
+  );
+
+  await user.type(page.getByLabelText('New password'), 'inert text');
+  await user.click(page.getByRole('button', { name: 'Save changes' }));
+  await page.findByRole('alert');
+
+  page.unmount();
+
+  await waitFor(() => {
+    expect(queryClient.getMutationCache().getAll()).toStrictEqual([]);
+  });
+});
 
 test('it starts a new press after a group edit even when you restore the selection', async () => {
   const timer = buildStubTimer();

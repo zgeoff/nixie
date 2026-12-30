@@ -33,6 +33,16 @@ test('it asks for a new code when you press again after no answer', async () => 
   await user.click(button);
   await page.findByText('The code did not come. Ask again.');
 
-  expect(stub.calls).toHaveLength(2);
+  expect(stub.calls).toStrictEqual([
+    {
+      operation: 'devices.issue-code',
+      input: { clientActionID: expect.toBeString(), sessionKind: 'screen' },
+    },
+    {
+      operation: 'devices.issue-code',
+      input: { clientActionID: expect.toBeString(), sessionKind: 'screen' },
+    },
+  ]);
+
   expect(stub.calls[1]?.input).not.toStrictEqual(stub.calls[0]?.input);
 });

@@ -94,6 +94,22 @@ test('it empties the field once nixie has the secret, also one typed with spaces
   expect(ctx.hook.result.current.secret).toBe('');
 });
 
+test('it empties the field when you only added a space during the save', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('web.connect');
+
+  ctx.type('pear-pear-pear');
+  ctx.press('pear-pear-pear');
+  ctx.type('pear-pear-pear ');
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(ctx.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  expect(ctx.hook.result.current.secret).toBe('');
+});
+
 test('it keeps a secret you typed during a save, and tells the form nothing', async () => {
   const ctx = setupTest();
   const gate = ctx.stub.hold('web.connect');

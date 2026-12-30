@@ -18,8 +18,6 @@ export interface SecretSaveOptions<Name extends OperationName> {
 
 interface SecretSave<Name extends OperationName> {
   readonly input: InputOf<Name>;
-
-  // what the secret's field held when you pressed
   readonly typed: string;
 }
 
@@ -40,7 +38,7 @@ export function useSecretSave<Name extends OperationName>(
     gcTime: 0,
     mutationFn: (started: SecretSave<Name>) => runOperation(press, started.input),
     onSuccess: (_, saved) => {
-      if (secret === saved.typed) {
+      if (secret.trim() === saved.typed.trim()) {
         setSecret('');
         options.onSaved?.(saved.input);
       }
