@@ -2,7 +2,7 @@ import type { ActionOrigin, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { readAsker } from '../reads/read-asker.ts';
 import { readLinksAt } from '../reads/read-links.ts';
 import { readNoteRows } from '../reads/read-note-row.ts';
-import type { LinkCounts, LinkType, NotebookOptions, NotebookScope } from '../types.ts';
+import type { LinkCounts, LinkType, LinksTable, NotebookOptions, NotebookScope } from '../types.ts';
 
 export interface CountRequest {
   readonly action: ActionOrigin;
@@ -19,17 +19,28 @@ export async function countLinksTo(
 ): Promise<ReadonlyMap<string, LinkCounts>> {
   const found = new Map<string, LinkCounts>();
 
-  if (request.items.length === 0) {
+  const linked: { readonly itemID: string; readonly links: readonly LinksTable[] }[] = [];
+
+  for (const item of request.items) {
+    const links = await readLinksAt(tx, item);
+
+    if (links.length > 0) {
+      linked.push({ itemID: item.id, links });
+    }
+  }
+
+  if (linked.length === 0) {
     return found;
   }
 
   const asker = await readAsker(tx, options, request.action.actor);
-  const rows = await readNoteRows(tx, asker);
 
-  for (const item of request.items) {
-    const all = await readLinksAt(tx, item);
+  const fromIDs = linked.flatMap((entry) => entry.links.map((link) => link.from_id));
 
-    const links = all.filter((link) => rows.has(link.from_id));
+  const rows = await readNoteRows(tx, asker, [...new Set(fromIDs)]);
+
+  for (const entry of linked) {
+    const links = entry.links.filter((link) => rows.has(link.from_id));
 
     // Each item of a checklist can link too, so one note can have several links.
     const countNotes = (type: LinkType): number =>
@@ -39,7 +50,7 @@ export async function countLinksTo(
     const supersedes = countNotes('supersedes');
 
     if (disputes + supersedes > 0) {
-      found.set(item.id, { disputes, supersedes });
+      found.set(entry.itemID, { disputes, supersedes });
     }
   }
 

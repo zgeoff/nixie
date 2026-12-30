@@ -26,13 +26,20 @@ export async function readNoteRow(
   return item === undefined ? null : toNoteRow(row, item);
 }
 
-// Every note within reach that isn't forgotten, retired ones too, by its ID.
+// Every note within reach that isn't forgotten, retired ones too, by its ID. With noteIDs, only those
+// among them.
 export async function readNoteRows(
   tx: Tx,
   asker: HeldQuery,
+  noteIDs?: readonly string[],
 ): Promise<ReadonlyMap<string, NoteRow>> {
-  const rows = await selectNoteRows(tx).execute();
-  const owners = await NOTEBOOK_NOTES.readOwners(tx);
+  const select = selectNoteRows(tx);
+
+  const rows = await (
+    noteIDs === undefined ? select : select.where('items.item_id', 'in', noteIDs)
+  ).execute();
+
+  const owners = await NOTEBOOK_NOTES.readOwners(tx, noteIDs);
   const held = await readHeldItems(tx.wired, owners, asker);
 
   return new Map(

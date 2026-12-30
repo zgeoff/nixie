@@ -17,20 +17,32 @@ export async function readLinksTo(
     return new Map();
   }
 
+  const linked = new Map<string, LinksTable[]>();
+
+  for (const item of items) {
+    const links = await readLinksAt(tx, item);
+
+    linked.set(item.id, links);
+  }
+
+  const fromIDs = [...linked.values()].flatMap((links) => links.map((link) => link.from_id));
+
+  if (fromIDs.length === 0) {
+    return new Map();
+  }
+
   const asker = await readAsker(tx, options, action.actor);
-  const rows = await readNoteRows(tx, asker);
+  const rows = await readNoteRows(tx, asker, [...new Set(fromIDs)]);
 
   const found = new Map<string, LinksTo>();
   const byItem = new Map<string, LinksTable[]>();
   const noteIDs = new Set<string>();
 
-  for (const item of items) {
-    const all = await readLinksAt(tx, item);
-
+  for (const [itemID, all] of linked) {
     const links = all.filter((link) => rows.has(link.from_id));
 
     if (links.length > 0) {
-      byItem.set(item.id, links);
+      byItem.set(itemID, links);
 
       for (const link of links.slice(0, LINKS_SHOWN)) {
         noteIDs.add(link.from_id);
