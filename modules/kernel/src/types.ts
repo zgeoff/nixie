@@ -188,11 +188,11 @@ export interface ReadTx<S extends Scope> {
   readonly wired: WiredRead;
 
   // The open questions on actions whose cause names the subject, or that use the subject, oldest
-  // first, each with when a client first showed its card, or null. The subject is one of this
-  // feature's own, and a cause may also be one in the cause of the action that reads.
+  // first. The subject is one of this feature's own, and a cause may also be one in the cause of
+  // the action that reads.
   readonly readOpenQuestions: (
     about: SubjectRef | { readonly uses: SubjectRef },
-  ) => Promise<readonly (Question & { readonly seenAtMs: number | null })[]>;
+  ) => Promise<readonly Question[]>;
 
   // The newest actions of one of this feature's own operations first, at most limit of them, each
   // with what its record holds. Another owner's operation throws.

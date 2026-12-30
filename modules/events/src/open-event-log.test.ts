@@ -1519,7 +1519,7 @@ test('it rebuilds a projection whose version changed to the rows the live path l
   const sync = await ctx.write((tx) => nextLog.syncProjections(tx));
 
   expect({ sync, rows: await ctx.readNotes() }).toStrictEqual({
-    sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 3 }] },
+    sync: { kind: 'synced' },
     rows: live,
   });
 });
@@ -1563,14 +1563,25 @@ test.each([
 test('it skips a projection whose recorded version matches', async () => {
   const ctx = await setupTest();
 
-  await ctx.write((tx) => ctx.log.syncProjections(tx));
+  const resets: string[] = [];
 
-  const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
+  const log = ctx.openLog([
+    buildOwnedProjections(NOTES_OWNER, [
+      {
+        ...ctx.notes,
+        reset: async (db) => {
+          resets.push('reset');
 
-  expect(sync).toStrictEqual({
-    kind: 'synced',
-    rebuilt: [],
-  });
+          await ctx.notes.reset(db);
+        },
+      },
+    ]),
+  ]);
+
+  await ctx.write((tx) => log.syncProjections(tx));
+  await ctx.write((tx) => log.syncProjections(tx));
+
+  expect(resets).toStrictEqual(['reset']);
 });
 
 test('it reports a failed rebuild and leaves that projection as it was', async () => {
@@ -1647,7 +1658,7 @@ test('it rebuilds every projection at the next sync once the ledger is seeded st
   const sync = await ctx.write((tx) => ctx.log.syncProjections(tx));
 
   expect({ sync, rows: await ctx.readNotes() }).toStrictEqual({
-    sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 1 }] },
+    sync: { kind: 'synced' },
     rows: [{ event_id: 'e-1', seq: 1, text: 'rebuilt', label: null }],
   });
 });
@@ -1683,7 +1694,7 @@ test('it erases past a projection that is left out, and rebuilds its rows once i
 
   expect({ erased, synced, notes: await ctx.readNotes() }).toStrictEqual({
     erased: { erasedEventIDs: ['e-1'], erasedSubjectTypes: ['notes.note'] },
-    synced: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'items', throughSeq: 1 }] },
+    synced: { kind: 'synced' },
     notes: [{ event_id: 'e-1', seq: 1, text: null, label: 'kept' }],
   });
 });
@@ -2596,9 +2607,30 @@ test('it reads the ledger once for two owners with the same projection name', as
 
   await ctx.write((tx) => ctx.log.syncProjections(tx));
 
+  const keyed = buildKeyedProjection(1);
+  const resets: string[] = [];
+
   const log = ctx.openLog([
-    buildOwnedProjections(NOTES_OWNER, [ctx.notes]),
-    buildOwnedProjections(KEYED_OWNER, [buildKeyedProjection(1)]),
+    buildOwnedProjections(NOTES_OWNER, [
+      {
+        ...ctx.notes,
+        reset: async (db) => {
+          resets.push('notes');
+
+          await ctx.notes.reset(db);
+        },
+      },
+    ]),
+    buildOwnedProjections(KEYED_OWNER, [
+      {
+        ...keyed,
+        reset: async (db) => {
+          resets.push('keyed');
+
+          await keyed.reset(db);
+        },
+      },
+    ]),
   ]);
 
   const statements = ctx.store.recordStatements();
@@ -2607,9 +2639,10 @@ test('it reads the ledger once for two owners with the same projection name', as
 
   const ledger = statements.filter((query) => query.sql.includes('from "events_projections"'));
 
-  expect({ reads: ledger.length, sync }).toStrictEqual({
+  expect({ reads: ledger.length, sync, resets }).toStrictEqual({
     reads: 1,
-    sync: { kind: 'synced', rebuilt: [{ owner: 'keyed', name: 'items', throughSeq: 0 }] },
+    sync: { kind: 'synced' },
+    resets: ['keyed'],
   });
 });
 
@@ -2697,25 +2730,49 @@ test('it names the projection that cannot read the log on a first sync', async (
 test('it recognizes the name SQLite stored for an unpaired surrogate on the next sync', async () => {
   const ctx = await setupTest();
 
+  const resets: string[] = [];
+
   const log = ctx.openLog([
-    buildOwnedProjections(NOTES_OWNER, [{ ...ctx.notes, name: 'labels\uD800' }]),
+    buildOwnedProjections(NOTES_OWNER, [
+      {
+        ...ctx.notes,
+        name: 'labels\uD800',
+        reset: async (db) => {
+          resets.push('reset');
+
+          await ctx.notes.reset(db);
+        },
+      },
+    ]),
   ]);
 
   await ctx.write((tx) => log.syncProjections(tx));
+  await ctx.write((tx) => log.syncProjections(tx));
 
-  const sync = await ctx.write((tx) => log.syncProjections(tx));
-
-  expect(sync).toStrictEqual({ kind: 'synced', rebuilt: [] });
+  expect(resets).toStrictEqual(['reset']);
 });
 
 test('it skips the empty log probe for two names that bind to the same SQLite text', async () => {
   const ctx = await setupTest();
 
+  const resets: string[] = [];
+
   const log = ctx.openLog([
-    buildOwnedProjections(NOTES_OWNER, [
-      { ...ctx.notes, name: 'labels\uD800' },
-      { ...ctx.notes, name: 'labels\uFFFD' },
-    ]),
+    buildOwnedProjections(
+      NOTES_OWNER,
+      ['labels\uD800', 'labels\uFFFD'].map((name) => ({
+        version: 1,
+        kinds: ctx.notes.kinds,
+        apply: ctx.notes.apply,
+        forget: ctx.notes.forget,
+        name,
+        reset: async (db) => {
+          resets.push(name);
+
+          await ctx.notes.reset(db);
+        },
+      })),
+    ),
   ]);
 
   await ctx.write((tx) =>
@@ -2736,8 +2793,9 @@ test('it skips the empty log probe for two names that bind to the same SQLite te
 
   const reads = statements.filter((query) => query.sql.includes('select "seq" from "events_log"'));
 
-  expect({ reads: reads.length, sync }).toStrictEqual({
+  expect({ reads: reads.length, sync, resets }).toStrictEqual({
     reads: 0,
-    sync: { kind: 'synced', rebuilt: [{ owner: 'notes', name: 'labels\uD800', throughSeq: 1 }] },
+    sync: { kind: 'synced' },
+    resets: ['labels\uD800'],
   });
 });

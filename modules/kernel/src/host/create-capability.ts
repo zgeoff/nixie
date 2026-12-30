@@ -232,7 +232,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
         const isOffered = await readIsOffered(deps, wired, entry);
 
         if (isOffered) {
-          offered.push(buildListing(entry, grant.marksSecretOutput));
+          offered.push(buildListing(entry));
         }
       }
 
@@ -248,7 +248,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
           .flatMap((by) => listBrought(by))
           .find((entry) => buildToolName(entry.name, entry.operation.toolName) === name);
 
-      return found === undefined ? null : buildListing(found, grant.marksSecretOutput);
+      return found === undefined ? null : buildListing(found);
     },
     isResultKept: (name) => {
       const entry = findReached(name);

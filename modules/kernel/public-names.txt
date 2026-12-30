@@ -376,7 +376,6 @@
 @heynixie/kernel KernelPorts.readWaitingQuestions.operation
 @heynixie/kernel KernelPorts.readWaitingQuestions.questionID
 @heynixie/kernel KernelPorts.readWaitingQuestions.raisedAtMs
-@heynixie/kernel KernelPorts.readWaitingQuestions.seenAtMs
 @heynixie/kernel KernelPorts.readWaitingQuestions.sentence
 @heynixie/kernel KernelPorts.readWaitingQuestions.shortID
 @heynixie/kernel KernelPorts.readWaitingQuestions.stop
@@ -415,7 +414,6 @@
 @heynixie/kernel Listing.group.name
 @heynixie/kernel Listing.input
 @heynixie/kernel Listing.isFromOutside
-@heynixie/kernel Listing.keepsResult
 @heynixie/kernel Listing.operation
 @heynixie/kernel Listing.output
 @heynixie/kernel Listing.pins
@@ -891,7 +889,6 @@
 @heynixie/kernel ReadTx.readOpenQuestions.reason.reason
 @heynixie/kernel ReadTx.readOpenQuestions.reason.sendID
 @heynixie/kernel ReadTx.readOpenQuestions.reason.why
-@heynixie/kernel ReadTx.readOpenQuestions.seenAtMs
 @heynixie/kernel ReadTx.readOpenQuestions.shortID
 @heynixie/kernel ReadTx.readOpenQuestions.state
 @heynixie/kernel ReadTx.readOpenQuestions.state.answeredFrom

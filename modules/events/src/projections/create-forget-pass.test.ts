@@ -190,14 +190,24 @@ test('it rebuilds a marked projection whole at the next sync once its forget wor
 
   ctx.marked.length = 0;
 
-  await ctx.store.withWriteTransaction((tx) => ctx.log.syncProjections(tx));
+  const resets: string[] = [];
 
-  const again = await ctx.store.withWriteTransaction((tx) => ctx.log.syncProjections(tx));
+  const fixed = ctx.openLog({
+    ...ctx.notes,
+    reset: async (db) => {
+      resets.push(ctx.notes.name);
 
-  expect({ texts: await ctx.readTexts(), marked: ctx.marked, again }).toStrictEqual({
+      await ctx.notes.reset(db);
+    },
+  });
+
+  await ctx.store.withWriteTransaction((tx) => fixed.syncProjections(tx));
+  await ctx.store.withWriteTransaction((tx) => fixed.syncProjections(tx));
+
+  expect({ texts: await ctx.readTexts(), marked: ctx.marked, resets }).toStrictEqual({
     texts: [null, 'e-2', 'e-3'],
     marked: [],
-    again: { kind: 'synced', rebuilt: [] },
+    resets: ['items'],
   });
 });
 

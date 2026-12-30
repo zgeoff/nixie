@@ -108,7 +108,6 @@ export interface WaitingQuestion {
   // can hold words of the card, so a reader takes what it needs and stores none of it.
   readonly detail: RulingReason['detail'] | null;
   readonly raisedAtMs: number;
-  readonly seenAtMs: number | null;
 
   // No event says that a question put off is back, so look again then.
   readonly laterUntilMs: number | null;

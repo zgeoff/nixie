@@ -79,12 +79,12 @@ export function createForgetPass(deps: ForgetPassDeps): ForgetPass {
       const marked: MarkedProjection[] = [];
 
       for (const projection of broken) {
-        const rebuilt = await rebuildProjection(tx, deps.keyRing, projection, 'skipping');
+        const skipped = await rebuildProjection(tx, deps.keyRing, projection, 'skipping');
 
-        if (rebuilt.skipped !== null) {
+        if (skipped !== null) {
           marked.push({
             name: `${projection.owner}.${projection.name}`,
-            reason: rebuilt.skipped,
+            reason: skipped,
           });
         }
       }

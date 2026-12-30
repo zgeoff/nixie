@@ -292,10 +292,6 @@ export interface Listing {
   // How a rule offered on a card pins each argument. One it leaves out is pinned exactly. any: the rule
   // names the operation alone.
   readonly pins: Readonly<Partial<Record<string, Pin>>> | 'any';
-
-  // False when a repeat under the same key can't give the result again, such as a secret one. A
-  // caller that may have to repeat its work refuses such an operation before it acts.
-  readonly keepsResult: boolean;
 }
 
 export type OperationMap = Readonly<Record<string, AnyOperation>>;
@@ -331,8 +327,9 @@ export interface UntypedCapability {
   // One operation the caller may ask for, by its name or its tool name, shown or hidden, or null.
   readonly findListing: (name: string) => Listing | null;
 
-  // The listing's keepsResult for one operation, read without building any listing. An operation
-  // outside the capability counts as kept, so acting on it answers that it is unreachable.
+  // False when a repeat under the same key can't give the result again, such as a secret one, so a
+  // caller that may repeat its work refuses it first. An operation outside the capability counts as
+  // kept, so acting on it answers that it is unreachable.
   readonly isResultKept: (name: string) => boolean;
 
   // Whether an action of the operation may do something outside the store: it sends, prepares or starts

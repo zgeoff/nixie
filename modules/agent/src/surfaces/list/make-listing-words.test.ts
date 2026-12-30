@@ -12,7 +12,6 @@ function setupTest() {
     effects: [],
     content: null,
     pins: {},
-    keepsResult: true,
   };
 
   const buildListing = (operation: string): Listing => ({

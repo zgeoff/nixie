@@ -51,7 +51,6 @@ test.each<[string, Partial<Question>, Expected]>([
     sentence: 'Sow the beans',
     detail: { answerTakes: 'recent' },
     raisedAtMs: 100,
-    seenAtMs: null,
     laterUntilMs: null,
     expiresAtMs: null,
     ...overrides,
@@ -82,7 +81,6 @@ test('it says that a card needs an answer when its sentence cannot be read', () 
     sentence: null,
     detail: null,
     raisedAtMs: 100,
-    seenAtMs: null,
     laterUntilMs: null,
     expiresAtMs: null,
   };
@@ -104,7 +102,6 @@ test('it gives the return that comes first', () => {
     sentence: 'Sow the beans',
     detail: null,
     raisedAtMs: 100,
-    seenAtMs: null,
     laterUntilMs: 900,
     expiresAtMs: null,
   };

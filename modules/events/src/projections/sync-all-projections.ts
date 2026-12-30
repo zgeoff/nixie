@@ -25,10 +25,8 @@ export async function syncAllProjections(
 
   stopTransactionMemory(tx);
 
-  const rebuilt: { owner: string; name: string; throughSeq: number }[] = [];
-
   if (projections.length === 0) {
-    return { kind: 'synced', rebuilt };
+    return { kind: 'synced' };
   }
 
   const rows = await EVENTS_OWNER.toTables(tx)
@@ -54,17 +52,9 @@ export async function syncAllProjections(
       try {
         const mode = isSameVersion && !projection.mustForget ? 'skipping' : whole;
 
-        const replayed = await tx.withSavepoint((inner) =>
+        const skipped = await tx.withSavepoint((inner) =>
           rebuildProjection(inner, keyRing, projection, mode),
         );
-
-        rebuilt.push({
-          owner: projection.owner,
-          name: projection.name,
-          throughSeq: replayed.throughSeq,
-        });
-
-        const skipped = replayed.skipped;
 
         ledger.set(key, {
           owner: projection.owner,
@@ -91,7 +81,7 @@ export async function syncAllProjections(
     }
   }
 
-  return { kind: 'synced', rebuilt };
+  return { kind: 'synced' };
 }
 
 function findDuplicateProjection(

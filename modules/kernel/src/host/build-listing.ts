@@ -6,15 +6,14 @@ import type { InstalledOperation } from '../kernel-parts.ts';
 import type { Listing } from '../types.ts';
 import { buildToolName } from './build-tool-name.ts';
 
-export function buildListing(entry: InstalledOperation, acceptsMarkedOutput = false): Listing {
-  return { ...buildLazyListing(entry, {}, acceptsMarkedOutput) };
+export function buildListing(entry: InstalledOperation): Listing {
+  return { ...buildLazyListing(entry, {}) };
 }
 
 // A listing whose schemas are worked out when they are first read.
 export function buildLazyListing<Extra extends object>(
   entry: InstalledOperation,
   extra: Extra,
-  acceptsMarkedOutput = false,
 ): Listing & Extra {
   const operation = entry.operation;
 
@@ -39,7 +38,6 @@ export function buildLazyListing<Extra extends object>(
     effects: entry.effects,
     content: operation.content ?? null,
     pins: operation.pins ?? {},
-    keepsResult: isEntryResultKept(entry, acceptsMarkedOutput),
   };
 }
 

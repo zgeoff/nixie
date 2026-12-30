@@ -139,7 +139,6 @@ function buildGoneListing(operation: string): Listing {
     effects: [],
     content: null,
     pins: {},
-    keepsResult: true,
   };
 }
 
