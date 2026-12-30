@@ -60,6 +60,10 @@ export async function readRecordMessages(
     select = select.where('type', 'in', query.types);
   }
 
+  if (query.isForgotten === true) {
+    select = select.where('is_forgotten', '=', 1);
+  }
+
   if (query.isFromUser === true) {
     select = select.where('from_kind', 'in', ['user', 'heard']);
   }
