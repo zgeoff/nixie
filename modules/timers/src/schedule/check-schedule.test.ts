@@ -23,7 +23,7 @@ test.each([
   [
     'an hourly schedule with times',
     { repeat: { frequency: 'hourly', at: ['09:00'] } },
-    /so drop repeat\.at\./u,
+    /so drop repeat\.at\. To limit it to a part of the day, set hours/u,
     'repeat.at',
   ],
   [
@@ -41,43 +41,43 @@ test.each([
   [
     'an interval above 1 with no start date',
     { repeat: { frequency: 'weekly', interval: 2, byDay: ['mon'], at: ['09:00'] } },
-    /^An interval above 1 counts from a start date: add repeat\.starts, such as/u,
+    /^An interval above 1 counts from a start date: add repeat\.starts, such as 2026-11-23\.$/u,
     'repeat.starts',
   ],
   [
     'a weekly schedule with no day and no start date',
     { repeat: { frequency: 'weekly', at: ['09:00'] } },
-    /comes on the weekday of its start date: add repeat\.starts, such as/u,
+    /comes on the weekday of its start date: add repeat\.starts, such as 2026-11-23\.$/u,
     'repeat.starts',
   ],
   [
     'a monthly schedule with no day and no start date',
     { repeat: { frequency: 'monthly', at: ['09:00'] } },
-    /comes on the day of its start date: add repeat\.starts, such as/u,
+    /comes on the day of its start date: add repeat\.starts, such as 2026-11-23\.$/u,
     'repeat.starts',
   ],
   [
     'a day that no month has',
     { repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [30], at: ['09:00'] } },
-    /^No time of this repeat comes in the next 400 days/u,
+    /^No time of this repeat comes in the next 400 days\. Check that its days, months and hours leave a time that exists/u,
     'repeat',
   ],
   [
     'a time outside the hours',
     { repeat: { frequency: 'daily', at: ['03:00'] }, hours: { from: '09:00', until: '17:00' } },
-    /^No time of this repeat comes in the next 400 days/u,
+    /^No time of this repeat comes in the next 400 days\. Check that its days, months and hours leave a time that exists/u,
     'repeat',
   ],
   [
     'a minute schedule closer than the minimum gap',
     { repeat: { frequency: 'minutely', interval: 5, starts: '2026-11-21' } },
-    /^Times must come at least 15 minutes apart/u,
+    /^Times must come at least 15 minutes apart, and 2 of these are closer\. Widen the interval, or drop a time from at\.$/u,
     'repeat',
   ],
   [
     'two times a day closer than the minimum gap',
     { repeat: { frequency: 'daily', at: ['09:00', '09:10'] } },
-    /^Times must come at least 15 minutes apart/u,
+    /^Times must come at least 15 minutes apart, and 2 of these are closer\. Widen the interval, or drop a time from at\.$/u,
     'repeat',
   ],
 ])('it refuses %s', (_name, schedule, sentence, path) => {
