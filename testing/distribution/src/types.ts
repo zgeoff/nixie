@@ -1,17 +1,6 @@
-import type { AgentService } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
-import type { DevicesService } from '@heynixie/devices';
-import type {
-  Actor,
-  Description,
-  Feature,
-  Log,
-  OperationsOf,
-  PassNetwork,
-  WiredReadPort,
-} from '@heynixie/kernel';
+import type { Actor, Description, Feature, Log, OperationsOf, PassNetwork } from '@heynixie/kernel';
 import type { InputOf, OutputOf, ResultOf, TestHost } from '@heynixie/kernel/test-utils';
-import type { SecretsService } from '@heynixie/secrets';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
 
@@ -21,17 +10,7 @@ export interface Given {
   readonly threadID: string;
   readonly readZone: ReadZone;
   readonly owner: Actor;
-  readonly assistant: Actor;
-  readonly threads: Pick<ThreadsService, 'readRecord' | 'wasTyped'>;
-  readonly devices: Pick<
-    DevicesService,
-    'isSessionOpen' | 'isSessionLive' | 'isPresent' | 'readDeviceName'
-  > & {
-    readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
-    readonly hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>;
-  };
-  readonly secrets: Pick<SecretsService, 'scanText' | 'scrubText' | 'unsealing'>;
-  readonly agent: Pick<AgentService, 'openTools' | 'wordForUser'>;
+  readonly threads: Pick<ThreadsService, 'readRecord'>;
 }
 
 export interface TestDistributionOptions {
@@ -91,7 +70,6 @@ interface OpenCard {
 interface CardAnswer {
   // Such as approve or reject.
   readonly choice: string;
-  readonly note?: string;
   readonly edits?: NonNullable<InputOf<OperationsOf<[]>['kernel.answer']>['edits']>;
 }
 

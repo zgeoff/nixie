@@ -1,4 +1,3 @@
-export { readInstallation } from './read-installation.ts';
 export { buildMarket } from './build-market.ts';
 export { capabilityAllExcept } from './capability-all-except.ts';
 export { listAllReach } from './list-all-reach.ts';

@@ -58,11 +58,7 @@ export async function startTestDistribution<const Features extends readonly Feat
       threadID: THREAD_ID,
       readZone: services.readZone,
       owner: OWNER,
-      assistant: ASSISTANT,
       threads: services.threads,
-      devices: services.devices,
-      secrets: services.secrets,
-      agent: services.agent,
     });
 
     searches.push(services.search);

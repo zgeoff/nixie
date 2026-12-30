@@ -468,7 +468,7 @@
       // The files that build a distribution. Each part is made once, and nothing is filled in later.
       "files": [
         "apps/nixie/src/start/{assemble-nixie,build-listed-nixie,build-nixie,build-nixie-*,make-nixie-reach}.ts",
-        "apps/nixie/src/{code,files,loop,notebook,sandboxes,tasks}/**",
+        "apps/nixie/src/{code,files,loop,notebook,sandboxes}/**",
         "apps/small/src/build-small.ts"
       ],
       "rules": { "nixie/assemble-once": "error" }

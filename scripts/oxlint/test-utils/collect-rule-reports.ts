@@ -22,10 +22,6 @@ export function collectRuleReports(
     physicalFilename: input.path,
     options: input.options === undefined ? [] : [input.options],
 
-    // A parse of its own, because a parse that this function held on to would keep its memory over
-    // every file a test reads.
-    sourceCode: { getAllComments: () => parser.parseSync(input.path, input.source).comments },
-
     report: (report) => {
       reports.push({
         messageId: report.messageId,

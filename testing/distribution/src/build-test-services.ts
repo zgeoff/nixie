@@ -40,13 +40,6 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
     sessionKinds: [{ name: 'app', actor: options.owner, hasFeed: true }],
     origin: null,
     transport: 'http',
-
-    // With hooks, devices also reads whether a passkey is live. No feature here hears of one.
-    passkeyHooks: {
-      onAdded: () => Promise.resolve(),
-      onEnd: () => Promise.resolve(),
-      readNeeds: () => Promise.resolve([]),
-    },
   });
 
   const secretsService = secrets.create({
@@ -127,11 +120,9 @@ export function buildTestServices(outside: TestOutside, options: TestServiceOpti
   });
 
   return {
-    devices,
     secrets: secretsService,
     files: filing,
     threads: threading,
-    agent: running,
     search: searching,
     readZone,
     all: [devices, secretsService, timing, filing, searching, boxes, threading, running] as const,
