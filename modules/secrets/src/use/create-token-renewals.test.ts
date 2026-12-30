@@ -179,11 +179,13 @@ test.each([
 
   await Promise.allSettled([ctx.read('https://login.test/token')]);
 
+  const early = [...ctx.failing];
+
   ctx.clock.advance(60_000);
 
   await Promise.allSettled([ctx.read('https://login.test/token')]);
 
-  expect(ctx.failing).toStrictEqual([row.reason]);
+  expect({ early, failing: ctx.failing }).toStrictEqual({ early: [], failing: [row.reason] });
 });
 
 test('it gives up on a provider that holds the renewal for 30 seconds', async () => {
