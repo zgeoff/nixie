@@ -2,7 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
-import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { createTestIDs } from '../test-utils/create-test-ids.ts';
 import { manualClock } from '../test-utils/manual-clock.ts';
 import { readInstallation } from '../test-utils/read-installation.ts';
@@ -67,15 +66,6 @@ async function setupTest() {
     activate: (actors: readonly ActorRole[] = roles) =>
       activateInstallation({ store, clock, actors }, {}),
     readInstallation: () => readInstallation(store),
-    seed: {
-      damagedRecord: (actors: string) =>
-        store.withWriteTransaction(async (tx) => {
-          await KERNEL_OWNER.toTables(tx)
-            .updateTable('kernel_installation')
-            .set({ actors })
-            .execute();
-        }),
-    },
   };
 }
 
@@ -96,25 +86,6 @@ test('#activateInstallation refuses while a declared role has no actor, and leav
       kind: 'refused',
       reason: 'actors',
       detail: 'the installation has no actor for the role sign-in',
-    },
-    state: 'staged',
-  });
-});
-
-test('#activateInstallation leaves conflicting historical roles staged', async () => {
-  const ctx = await setupTest();
-
-  await ctx.stage();
-  await ctx.seed.damagedRecord('[{"role":"helper","id":"a"},{"role":"reader","id":"a"}]');
-
-  const activated = await ctx.activate();
-  const installation = await ctx.readInstallation();
-
-  expect({ activated, state: installation?.state }).toStrictEqual({
-    activated: {
-      kind: 'refused',
-      reason: 'installation',
-      detail: "the installation's record of its actors is damaged; restore the store from a backup",
     },
     state: 'staged',
   });

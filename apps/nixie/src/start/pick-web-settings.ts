@@ -48,13 +48,7 @@ export function pickWebSettings(
 }
 
 function toSearchAddress(apiURL: string): string {
-  // The URL parser keeps spaces before a query or fragment and strips spaces at the end.
-  const addressWithSpaces = /[?#]/u.test(apiURL)
-    ? apiURL
-    : apiURL.replace(/ +$/u, (spaces) => '%20'.repeat(spaces.length));
-
-  // Encoded spaces after the host fail to parse.
-  const address = URL.parse(addressWithSpaces) ?? new URL(apiURL);
+  const address = new URL(apiURL);
 
   address.pathname = `${address.pathname.replace(/\/+$/u, '')}/search`;
 

@@ -1,8 +1,5 @@
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import type { Feature, KernelPlan } from '../types.ts';
-import { DAMAGED_DETAIL } from './constants.ts';
-import { findStoredIssue } from './find-stored-issue.ts';
-import { parseRecordedActors } from './parse-recorded-actors.ts';
 import type { InstallationRefusal } from './types.ts';
 
 export type ActivationPlan = Pick<KernelPlan<readonly Feature[]>, 'store' | 'clock' | 'actors'>;
@@ -25,7 +22,7 @@ export function activateInstallation(
 
     const row = await db
       .selectFrom('kernel_installation')
-      .select(['installation_id', 'state', 'actors'])
+      .select(['installation_id', 'state'])
       .executeTakeFirst();
 
     if (row === undefined) {
@@ -36,17 +33,7 @@ export function activateInstallation(
       return refuse('not-staged', 'the installation is active. Start it instead');
     }
 
-    const recorded = parseRecordedActors(row.actors);
-
-    if (recorded === null) {
-      return refuse('installation', DAMAGED_DETAIL);
-    }
-
-    const stored = await db
-      .selectFrom('kernel_actors')
-      .select(['role', 'actor_id as id', 'label'])
-      .orderBy('role')
-      .execute();
+    const stored = await db.selectFrom('kernel_actors').select('role').execute();
 
     const roles = new Set(stored.map((actor) => actor.role));
 
@@ -54,12 +41,6 @@ export function activateInstallation(
 
     if (missing !== undefined) {
       return refuse('actors', `the installation has no actor for the role ${missing.role}`);
-    }
-
-    const issue = findStoredIssue({ stored, recorded });
-
-    if (issue !== null) {
-      return issue;
     }
 
     await db

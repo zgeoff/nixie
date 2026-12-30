@@ -1,24 +1,10 @@
-import { DAMAGED_DETAIL } from './constants.ts';
 import type { ActorFacts, InstallationRefusal } from './types.ts';
 
 // Every stored row must be one the installation recorded, with the ID it recorded.
 export function findStoredIssue(
   facts: Pick<ActorFacts, 'stored' | 'recorded'>,
 ): InstallationRefusal | null {
-  const recorded = new Map<string, string>();
-  const roles = new Map<string, string>();
-
-  for (const actor of facts.recorded) {
-    const id = recorded.get(actor.role);
-    const role = roles.get(actor.id);
-
-    if ((id !== undefined && id !== actor.id) || (role !== undefined && role !== actor.role)) {
-      return { kind: 'refused', reason: 'installation', detail: DAMAGED_DETAIL };
-    }
-
-    recorded.set(actor.role, actor.id);
-    roles.set(actor.id, actor.role);
-  }
+  const recorded = new Map(facts.recorded.map((actor) => [actor.role, actor.id]));
 
   const unrecorded = facts.stored.find((actor) => !recorded.has(actor.role));
 
