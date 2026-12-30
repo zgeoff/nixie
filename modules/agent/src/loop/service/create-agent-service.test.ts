@@ -2284,6 +2284,46 @@ test('#healthCheck is not ready from the third failure in a row of a turn that s
   });
 });
 
+test('#healthCheck is not ready while the provider refuses the credential in another thread', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'auth', detail: 'the reply was a 401' } }, { text: 'Read.' });
+
+  await ctx.plant('prices');
+  await ctx.sayTo('prices', 'Read the price list.');
+  await ctx.settle();
+
+  const refused = await ctx.checkHealth();
+
+  await ctx.restart();
+
+  // A restarted turn looks for its model again within a minute.
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const restarted = await ctx.checkHealth();
+
+  await ctx.connect('greenhouse');
+  await ctx.settle();
+
+  ctx.clock.advance(60_000);
+
+  await ctx.settle();
+
+  const notReady = {
+    isReady: false,
+    reason:
+      "Another thread's last model request failed, the last because the provider refused the credential.",
+  };
+
+  expect({ refused, restarted, after: await ctx.checkHealth() }).toStrictEqual({
+    refused: notReady,
+    restarted: notReady,
+    after: { isReady: true },
+  });
+});
+
 test('#healthCheck stays ready when a turn of another thread gives up after its failures', async () => {
   const ctx = await setupTest();
 

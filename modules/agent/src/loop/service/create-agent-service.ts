@@ -19,7 +19,7 @@ import type { LoopRecord } from '../state/types.ts';
 import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
 import { pickRetry } from '../turn/pick-retry.ts';
 import { collectOpenTurn } from '../turn/pick-step.ts';
-import { pickTurnsReport } from '../turn/pick-turns-report.ts';
+import { readTurnsReport } from '../turn/read-turns-report.ts';
 import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { KnownTurn, LoopRuntime, ProcessStart, WorkContext } from '../turn/types.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
@@ -232,15 +232,13 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           ),
         readTurnsReport: () =>
           context.read((tx) =>
-            loop.readPort(tx.wired, async (ltx) => {
-              const records = await readRecordsSince(
-                ltx,
-                options.watchedThreadID,
-                LOOP_KINDS.message,
-              );
-
-              return pickTurnsReport(records, settings.unansweredLimit);
-            }),
+            loop.readPort(tx.wired, (ltx) =>
+              readTurnsReport(ltx, {
+                watchedThreadID: options.watchedThreadID,
+                openThreadIDs: knownTurns.keys(),
+                failureLimit: settings.unansweredLimit,
+              }),
+            ),
           ),
         wordForUser: (wired, message, threadID) =>
           wordOnce(wired, message, { threadID, isForUser: true }),
