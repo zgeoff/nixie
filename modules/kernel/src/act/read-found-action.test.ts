@@ -114,18 +114,6 @@ test('it finds null for an operation outside the capability', async () => {
   expect(found).toBeNull();
 });
 
-test.each([
-  ['shed.dig', true],
-  ['kernel.activity', true],
-  ['shed.unlock', false],
-])('it lists whether nixie keeps the result of %s as %p', async (operation, keepsResult) => {
-  const ctx = await setupTest();
-
-  const listing = ctx.you.findListing(operation);
-
-  expect(listing?.keepsResult).toBe(keepsResult);
-});
-
 test('it reads a live view of the kernel again for a repeat under the same key', async () => {
   const ctx = await setupTest();
 

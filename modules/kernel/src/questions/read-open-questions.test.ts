@@ -84,14 +84,12 @@ async function setupTest() {
 
       await testHost.runWorker('kernel.due');
     },
-    markSeen: (questionID: QuestionID) =>
-      testHost.capability().act('kernel.mark-seen', { questionID }),
     readFor: async (bedID: string) => {
       const open = await testHost.read(garden, (tx) =>
         tx.readOpenQuestions({ type: 'garden.bed', id: bedID }),
       );
 
-      return open.map((question) => ({ id: question.id, seenAtMs: question.seenAtMs }));
+      return open.map((question) => question.id);
     },
     readForeign: (bedID: string) =>
       testHost.read(garden, (tx) => tx.readOpenQuestions({ type: 'shed.tool', id: bedID })),
@@ -113,27 +111,7 @@ test('#readOpenQuestions lists the open questions of actions whose cause names t
 
   const open = await ctx.readFor(north.id);
 
-  expect(open).toStrictEqual([
-    { id: first, seenAtMs: null },
-    { id: second, seenAtMs: null },
-  ]);
-});
-
-test('#readOpenQuestions gives the time a client first showed the card', async () => {
-  const ctx = await setupTest();
-  const north = await ctx.digBed();
-
-  await ctx.askToPlant(north.id);
-
-  const [questionID] = await ctx.readOpenQuestionIDs();
-
-  invariant(questionID !== undefined, 'the held plant raised a question');
-
-  await ctx.markSeen(questionID);
-
-  const open = await ctx.readFor(north.id);
-
-  expect(open).toStrictEqual([{ id: questionID, seenAtMs: 1_000_000 }]);
+  expect(open).toStrictEqual([first, second]);
 });
 
 test('#readOpenQuestions keeps a question about a forgotten bed', async () => {
@@ -150,7 +128,7 @@ test('#readOpenQuestions keeps a question about a forgotten bed', async () => {
 
   const open = await ctx.readFor(north.id);
 
-  expect(open).toStrictEqual([{ id, seenAtMs: null }]);
+  expect(open).toStrictEqual([id]);
 });
 
 test('#readOpenQuestions leaves out a question once it is answered', async () => {

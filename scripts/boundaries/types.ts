@@ -117,6 +117,15 @@ export interface ExportsMapEntry {
   readonly file: string;
 }
 
+// How product code uses the members of objects, by name alone, whatever object each is on
+export interface MemberUses {
+  // the members that some code reads
+  readonly read: ReadonlySet<string>;
+
+  // the members that some code gives a value
+  readonly set: ReadonlySet<string>;
+}
+
 // The checked-in list of a package's public names, beside what the code has
 export interface PublicNames {
   // the lines of the list, none while it doesn't exist
