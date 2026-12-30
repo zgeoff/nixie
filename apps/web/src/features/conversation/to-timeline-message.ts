@@ -3,15 +3,10 @@ import type { Message } from './types.ts';
 
 type PlacedMessage = Pick<Message, 'messageID' | 'atMs' | 'author' | 'state'>;
 
-// A reply from another thread can start the next turn. A notice about a thread stays with the turn that caused it.
+// A reply from another thread can start the next turn.
 export function toTimelineMessage(message: PlacedMessage, youID: string): TimelineMessage {
   const isYours = message.author.kind === 'actor' && message.author.actorID === youID;
-
-  const isFromThread =
-    message.author.kind === 'sender' &&
-    message.author.threadID !== undefined &&
-    message.author.isAbout !== true;
-
+  const isFromThread = message.author.kind === 'sender' && message.author.threadID !== undefined;
   const place = isYours ? 'opens-turn' : 'in-turn';
   const position = isFromThread ? 'incoming' : place;
 

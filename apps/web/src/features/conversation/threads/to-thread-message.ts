@@ -46,7 +46,6 @@ export function toThreadMessage(
     state: 'present' as const,
     text: message.text,
     ...(message.fileIDs === undefined ? {} : { files: message.fileIDs }),
-    ...(message.pasted === undefined ? {} : { pasted: message.pasted }),
   };
 
   if (actor.kind === 'actor') {

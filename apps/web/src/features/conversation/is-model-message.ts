@@ -6,7 +6,7 @@ import type { Message } from './types.ts';
 export function isModelMessage(message: Extract<Message, { state: 'present' }>): boolean {
   const author = message.author;
 
-  if (author.kind !== 'sender' || author.isAbout === true) {
+  if (author.kind !== 'sender') {
     return false;
   }
 

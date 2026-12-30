@@ -39,7 +39,6 @@ test('it builds the preview of a turn from its text and tool uses', () => {
     turnID: 'turn-1',
     messageID: 'msg-2',
     text: 'check.',
-    calls: [{ name: 'garden_water', outcome: 'asked' }],
   });
 });
 
@@ -51,7 +50,7 @@ test('it starts a preview from its text when the stream opened in the middle of 
     text: 'and so',
   });
 
-  expect(state.turn).toStrictEqual({ turnID: 'turn-9', text: 'and so', calls: [] });
+  expect(state.turn).toStrictEqual({ turnID: 'turn-9', text: 'and so' });
 });
 
 test('it ends an interrupted turn, and keeps the words of the reply it was writing', () => {
@@ -78,30 +77,6 @@ test('it ends an interrupted turn, and keeps the words of the reply it was writi
     endedTurnIDs: ['turn-1'],
     cutReplies: [{ turnID: 'turn-1', messageID: 'unfinished', text: 'The ferns need' }],
   });
-});
-
-test('it ends two uses of the same tool in the order they started', () => {
-  const previews = [
-    { kind: 'tool-use', threadID: 'conversation', turnID: 'turn-1', name: 'garden_water' },
-    { kind: 'tool-use', threadID: 'conversation', turnID: 'turn-1', name: 'garden_water' },
-    {
-      kind: 'tool-use-ended',
-      threadID: 'conversation',
-      turnID: 'turn-1',
-      name: 'garden_water',
-      outcome: 'done',
-    },
-  ] as const;
-
-  const state = previews.reduce(
-    (current, preview) => applyTurnPreview(current, preview),
-    emptyLiveConversation,
-  );
-
-  expect(state.turn?.calls).toStrictEqual([
-    { name: 'garden_water', outcome: 'done' },
-    { name: 'garden_water', outcome: null },
-  ]);
 });
 
 test.each([
