@@ -1,7 +1,7 @@
 import { runRead } from '../../../system/act/run-read.ts';
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
-import type { NixieClient } from '../../../system/types.ts';
+import type { InboxID, NixieClient } from '../../../system/types.ts';
 import type { ActionRange } from './pick-action-range.ts';
 
 const pageSize = 200;
@@ -10,7 +10,7 @@ const pageSize = 200;
 export async function readThreadActions(
   nixie: NixieClient,
   picked: ActionRange | { readonly state: 'open' },
-  threadID = CONVERSATION_THREAD_ID,
+  threadID: InboxID = CONVERSATION_THREAD_ID,
 ): Promise<readonly ActionRecord[]> {
   const records = new Map<string, ActionRecord>();
 

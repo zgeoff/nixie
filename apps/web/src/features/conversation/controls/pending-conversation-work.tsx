@@ -13,6 +13,7 @@ import { describePressError } from '../../../system/errors/describe-press-error.
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import type { InboxID } from '../../../system/types.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { readThreadActions } from '../turns/read-thread-actions.ts';
 import { collectQueuedSendIDs } from './collect-queued-send-ids.ts';
@@ -22,7 +23,7 @@ interface PendingConversationWorkProps {
   readonly disabled: boolean;
 
   // the inbox of each agent whose sends may wait
-  readonly inboxIDs: readonly string[];
+  readonly inboxIDs: readonly InboxID[];
 }
 
 interface CancellationTarget {

@@ -5,13 +5,13 @@ import { css } from '../../../styled-system/css';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
 import { buildThreadPath } from '../threads/build-thread-path.ts';
 import { toMessageAnchor } from '../to-message-anchor.ts';
-import type { Message } from '../types.ts';
+import type { Message, ThreadID } from '../types.ts';
 import type { InspectedInput, InspectionSelection, ReadInspectedInput } from './types.ts';
 
 interface RequestInputPaneProps {
   readonly selection: InspectionSelection;
   readonly read: ReadInspectedInput;
-  readonly threadID: string;
+  readonly threadID: ThreadID;
   readonly messages: readonly Message[] | undefined;
   readonly onPick: (turnID: string, requestID: string) => void;
   readonly turnOutcome?: string | undefined;

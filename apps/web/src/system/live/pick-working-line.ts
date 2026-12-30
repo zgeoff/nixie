@@ -1,4 +1,4 @@
-import type { LiveEvent } from '../types.ts';
+import type { InboxID, LiveEvent } from '../types.ts';
 
 const WORKING_LINE_NAME = 'workingline';
 
@@ -7,7 +7,7 @@ const WORKING_LINE_NAME = 'workingline';
 export function pickWorkingLine(
   current: string | null,
   event: LiveEvent,
-  threadID: string,
+  threadID: InboxID | null,
 ): string | null {
   if (event.kind === 'opened') {
     return null;

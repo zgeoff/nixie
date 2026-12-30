@@ -1,6 +1,7 @@
 import { use, useEffect, useState } from 'react';
 import { pickWorkingLine } from '../../../system/live/pick-working-line.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
+import type { InboxID } from '../../../system/types.ts';
 import { applyReopening, applyTurnPreview, emptyLiveConversation } from '../apply-turn-preview.ts';
 import type { LiveConversation } from '../apply-turn-preview.ts';
 import { LiveTurnsContext } from '../live-turns-context.ts';
@@ -17,10 +18,12 @@ export interface InboxPreview extends StreamedPreview {
 
 const emptyInbox: StreamedPreview = { live: emptyLiveConversation, line: null };
 
-export function useThreadPreviews(inboxIDs: readonly string[]): ReadonlyMap<string, InboxPreview> {
+export function useThreadPreviews(
+  inboxIDs: readonly InboxID[],
+): ReadonlyMap<InboxID, InboxPreview> {
   const feed = useLiveFeed();
   const liveTurns = use(LiveTurnsContext);
-  const [previews, setPreviews] = useState<ReadonlyMap<string, StreamedPreview>>(new Map());
+  const [previews, setPreviews] = useState<ReadonlyMap<InboxID, StreamedPreview>>(new Map());
 
   useEffect(() => {
     const ids = new Set(inboxIDs);

@@ -11,7 +11,7 @@ import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
 import { createReadBatcher } from '../../../system/live/create-read-batcher.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
-import type { NixieClient, WireEvent } from '../../../system/types.ts';
+import type { InboxID, NixieClient, WireEvent } from '../../../system/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { sortValues } from '../../../system/utils/sort-values.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
@@ -52,7 +52,7 @@ const batchDelayMs = 1000;
 export function useTurns(
   windows: readonly TurnWindow[],
   isReady: boolean,
-  thread: string | readonly string[] = CONVERSATION_THREAD_ID,
+  thread: InboxID | readonly InboxID[] = CONVERSATION_THREAD_ID,
 ): TurnsView {
   const threadIDs = useMemo(() => (typeof thread === 'string' ? [thread] : thread), [thread]);
   const isOriginal = threadIDs.includes(CONVERSATION_THREAD_ID);

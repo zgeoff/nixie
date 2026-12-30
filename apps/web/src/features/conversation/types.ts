@@ -1,6 +1,8 @@
 import type { OutputOf, WirePreview } from '@heynixie/contract';
 import type { PastedSpan } from '../../system/unsent/types.ts';
 
+export type ThreadID = string & { readonly subjectType?: 'conversation.thread' };
+
 export type Message = OutputOf<'conversation.read'>[number] & {
   readonly agentLabel?: string;
   readonly agentName?: string;

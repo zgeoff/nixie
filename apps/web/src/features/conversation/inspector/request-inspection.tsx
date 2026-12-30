@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../../styled-system/css';
-import type { Message } from '../types.ts';
+import type { Message, ThreadID } from '../types.ts';
 import { InspectionContext } from './inspection-context.ts';
 import { RequestInputPane } from './request-input-pane.tsx';
 import type { InspectableTurn, InspectionSelection, ReadInspectedInput } from './types.ts';
 
 interface RequestInspectionProps {
-  readonly threadID: string;
+  readonly threadID: ThreadID;
   readonly latestReplyID: string | null;
   readonly messages?: readonly Message[];
   readonly turns: readonly InspectableTurn[];

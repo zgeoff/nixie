@@ -1,3 +1,4 @@
+import type { InboxID } from '../../../system/types.ts';
 import { pickWaitIdentity } from '../pick-wait-identity.ts';
 import type { TurnsView } from '../turns/use-turns.ts';
 import type { TurnRecords } from '../use-turn-records.ts';
@@ -7,7 +8,7 @@ import type { InboxPreview } from './use-thread-previews.ts';
 interface ParticipantActivityInput {
   readonly members: readonly Participant[];
   readonly labels: ReadonlyMap<string, string>;
-  readonly previews: ReadonlyMap<string, InboxPreview>;
+  readonly previews: ReadonlyMap<InboxID, InboxPreview>;
   readonly turns: TurnsView;
   readonly records: TurnRecords;
 }

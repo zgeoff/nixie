@@ -15,6 +15,7 @@ import { mergeMessages } from '../merge-messages.ts';
 import { OutboxContext } from '../outbox-context.ts';
 import { pickPostedMessageID } from '../pick-posted-message-id.ts';
 import { ThreadConversation } from '../thread-conversation.tsx';
+import type { ThreadID } from '../types.ts';
 import { useOutbox } from '../use-outbox.ts';
 import { ThreadParticipantControls } from './thread-participant-controls.tsx';
 import { toThreadMessage } from './to-thread-message.ts';
@@ -36,7 +37,7 @@ const heading = css({
 const noParticipants: readonly Participant[] = [];
 
 export interface ThreadPageProps {
-  readonly threadID: string;
+  readonly threadID: ThreadID;
   readonly linkedMessageID?: string | undefined;
 }
 
@@ -62,7 +63,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const participants = thread?.participants ?? noParticipants;
   const [member] = participants;
   const membershipVersion = thread?.membershipVersion;
-  const inboxID = member?.inboxID ?? threadID;
+  const inboxID = member?.inboxID ?? (isOriginal ? CONVERSATION_THREAD_ID : null);
   const draft = useThreadDraft(threadID, membershipVersion);
   const draftMembershipVersion = draft.draftMembershipVersion;
   const currentFields = membershipVersion === undefined ? undefined : { membershipVersion };
@@ -102,13 +103,16 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   );
 
   // The main conversation tells of its turn while its participants load.
-  const inboxIDs = useMemo(
-    () => (thread === undefined ? [inboxID] : participants.map((each) => each.inboxID)),
-    [inboxID, participants, thread],
-  );
+  const inboxIDs = useMemo(() => {
+    if (thread !== undefined) {
+      return participants.map((each) => each.inboxID);
+    }
+
+    return inboxID === null ? [] : [inboxID];
+  }, [inboxID, participants, thread]);
 
   const previews = useThreadPreviews(inboxIDs);
-  const live = previews.get(inboxID);
+  const live = inboxID === null ? undefined : previews.get(inboxID);
 
   const linkedMessage =
     linkedMessageID === undefined
@@ -246,7 +250,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       }
       inboxID={inboxID}
       isSendDisabled={membershipVersion === undefined}
-      members={participants}
+      members={thread === undefined ? undefined : participants}
       departedMembers={history.data?.pages[0]?.departedParticipants}
       names={names}
       previews={previews}

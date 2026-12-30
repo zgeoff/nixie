@@ -1,13 +1,13 @@
 import { match } from 'ts-pattern';
-import type { LiveEvent } from '../../system/types.ts';
+import type { InboxID, LiveEvent } from '../../system/types.ts';
 import type { LiveTurn } from './types.ts';
 
 // The open turn of each inbox after the event. The stream tells of each turn that is still open, and
 // of its wait, right after it opens.
 export function pickLiveTurns(
-  current: ReadonlyMap<string, LiveTurn>,
+  current: ReadonlyMap<InboxID, LiveTurn>,
   event: LiveEvent,
-): ReadonlyMap<string, LiveTurn> {
+): ReadonlyMap<InboxID, LiveTurn> {
   if (event.kind === 'opened') {
     return new Map();
   }
@@ -21,7 +21,7 @@ export function pickLiveTurns(
   const toUpdated = (turn: LiveTurn) => new Map(current).set(inboxID, turn);
 
   return match(event.preview)
-    .returnType<ReadonlyMap<string, LiveTurn>>()
+    .returnType<ReadonlyMap<InboxID, LiveTurn>>()
     .with({ kind: 'turn-started' }, (started) =>
       toUpdated({ turnID: started.turnID, retryWait: null }),
     )

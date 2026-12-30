@@ -39,7 +39,6 @@ test('it shows the changes that each agent of the thread made to memory, and no 
   }));
 
   const rendered = ctx.renderKeys({
-    threadID: 'orchard',
     inboxIDs: ['larch-inbox', 'aspen-inbox'],
   });
 

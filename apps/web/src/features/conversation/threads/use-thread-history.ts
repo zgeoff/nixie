@@ -8,11 +8,12 @@ import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
+import type { ThreadID } from '../types.ts';
 import type { ThreadRead } from './types.ts';
 
 const firstPage: string | null = null;
 
-export function useThreadHistory(threadID: string, onErased: (messageID: string) => void) {
+export function useThreadHistory(threadID: ThreadID, onErased: (messageID: string) => void) {
   const nixie = useNixieClient();
   const feed = useLiveFeed();
   const queryClient = useQueryClient();

@@ -16,6 +16,7 @@ import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import type { HoldState } from '../../../system/timeline/types.ts';
 import { useHoldState } from '../../../system/timeline/use-hold-state.ts';
+import type { InboxID } from '../../../system/types.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { collectOfferedControls } from './collect-offered-controls.ts';
@@ -27,7 +28,7 @@ export interface ConversationControlsProps {
   readonly hasTurn: boolean;
 
   // the inbox of each agent of the conversation, those that left included
-  readonly inboxIDs: readonly string[];
+  readonly inboxIDs: readonly InboxID[];
 }
 
 const row = css({

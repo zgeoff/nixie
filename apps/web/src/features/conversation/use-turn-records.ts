@@ -6,7 +6,7 @@ import { readAgain } from '../../system/act/read-again.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
-import type { WireEvent } from '../../system/types.ts';
+import type { InboxID, WireEvent } from '../../system/types.ts';
 import { sortValues } from '../../system/utils/sort-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
@@ -37,7 +37,7 @@ const firstLimit = 200;
 export function useTurnRecords(
   showsRecords: boolean,
   pageStarts: readonly number[],
-  thread: string | readonly string[] = CONVERSATION_THREAD_ID,
+  thread: InboxID | readonly InboxID[] = CONVERSATION_THREAD_ID,
 ): TurnRecords {
   const threadIDs = useMemo(() => (typeof thread === 'string' ? [thread] : thread), [thread]);
   const nixie = useNixieClient();
@@ -144,7 +144,7 @@ export function useTurnRecords(
 }
 
 // Whether a summary or a rebuild opened a new context, whose line on the page needs the record.
-function hasReopened(event: WireEvent, threadID: string): boolean {
+function hasReopened(event: WireEvent, threadID: InboxID): boolean {
   return (
     event.subject.id === threadID &&
     (event.eventKind === 'agent.compacted' || event.eventKind === 'agent.renewed')

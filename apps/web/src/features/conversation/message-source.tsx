@@ -2,9 +2,10 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
+import type { ThreadID } from './types.ts';
 
 export interface MessageSourceProps {
-  readonly threadID: string;
+  readonly threadID: ThreadID;
   readonly atMs: number;
 }
 

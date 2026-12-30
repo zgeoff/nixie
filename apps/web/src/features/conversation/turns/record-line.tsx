@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import type { InboxID } from '../../../system/types.ts';
 import type { TranscriptRecord } from '../types.ts';
 
 export interface RecordLineProps {
   readonly record: TranscriptRecord;
-  readonly threadID?: string | undefined;
+  readonly threadID?: InboxID | undefined;
 }
 
 const words = css({

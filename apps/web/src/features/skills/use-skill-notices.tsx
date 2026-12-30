@@ -12,7 +12,7 @@ const noticeLimit = 50;
 // in. They show in the conversation alone, because a notice says nothing of the thread it came from.
 export function useSkillNotices(thread: ShownThread): TimelineNotes {
   const nixie = useNixieClient();
-  const isShown = thread.threadID === CONVERSATION_THREAD_ID;
+  const isShown = thread.inboxIDs.includes(CONVERSATION_THREAD_ID);
 
   const notices = useQuery({
     ...buildOperationQuery(nixie, 'skills.notices', { limit: noticeLimit }),

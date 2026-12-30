@@ -11,6 +11,10 @@ import type { StartTimer } from './utils/start-platform-timer.ts';
 
 export type { OperationName, WireEvent } from '@heynixie/contract';
 
+// The ID of one agent's inbox in a conversation, which nixie also calls a thread. The first inbox of the
+// main conversation shares the conversation's ID, so a mix-up there goes unseen.
+export type InboxID = string & { readonly subjectType?: 'threads.thread' };
+
 // Whether the page is on screen. It is not while its tab is in the background or its window is
 // minimized, nor once the user left it for another page and the browser keeps it for Back.
 export interface PageView {
