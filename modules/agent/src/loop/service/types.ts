@@ -169,10 +169,6 @@ export interface LoopServiceOptions<Profile> {
 
   readonly pickLiveToolResults?: () => LiveToolResults | undefined;
 
-  // The pictures that one request of a feature's threads carries, by the feature's name, where that is
-  // fewer than the model takes.
-  readonly pictureLimits?: Readonly<Record<string, PictureLimit>>;
-
   // The context sources one of the feature's threads reads, such as memory.
   readonly readContext: (
     wired: WiredRead,

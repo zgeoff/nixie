@@ -46,9 +46,8 @@ export interface GardenOptions extends Partial<GardenStart> {
   readonly log?: Log;
   readonly contextWindow?: number;
 
-  // The pictures one request to the model carries, and the fewer that the garden's threads take.
+  // The pictures one request to the model carries.
   readonly pictures?: PictureLimit | null;
-  readonly threadPictures?: PictureLimit;
   readonly slots?: number;
   readonly wakeLimit?: number;
   readonly readAudience?: (inboxID: string) => readonly string[];

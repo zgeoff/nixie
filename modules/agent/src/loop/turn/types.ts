@@ -116,9 +116,6 @@ export interface LoopRuntime {
   };
   readonly readShortID: ShortIDs['readShortID'];
 
-  // The limit of the thread's kind on the pictures of one request, or null for none beside the model's.
-  readonly threadPictureLimit: PictureLimit | null;
-
   // How a context source acts for the thread, through a capability of its own.
   readonly actForContext: (signal: AbortSignal) => ContextQuery['act'];
   readonly onUpdate: WriteUpdate;

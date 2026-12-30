@@ -186,9 +186,6 @@ export async function startGarden(options: GardenOptions = {}) {
         }),
       files: buildFakeFiles(hooks.files),
       pickLiveToolResults: () => extra?.liveToolResults,
-      ...(options.threadPictures === undefined
-        ? {}
-        : { pictureLimits: { garden: options.threadPictures } }),
       readContext: () => Promise.resolve(options.readContext?.() ?? []),
       listContextOperations: (): readonly string[] => contextOperations,
       words: createModelWords({ readZone: () => Promise.resolve(zone.name), files: null }),
