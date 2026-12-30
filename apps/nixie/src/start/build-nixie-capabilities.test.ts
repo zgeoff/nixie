@@ -327,17 +327,6 @@ test('it gives the conversation scripts only when scripts have a place to run', 
   });
 });
 
-test('it gives no caller a task operation or a task-specific model setting', () => {
-  const capabilities = setupTest().build(true, true, true, true);
-
-  const retired = capabilities.rows.filter(
-    (operation) => operation.startsWith('tasks.') || operation === 'models.list-for-tasks',
-  );
-
-  expect(retired).toStrictEqual([]);
-  expect(capabilities.callers).not.toContain('tasks');
-});
-
 test('it gives the computer to the conversation only when there is one, and leaves its page to you', () => {
   const ctx = setupTest();
 

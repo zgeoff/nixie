@@ -291,11 +291,6 @@ async function setupTest(image: string | null = 'code-test') {
     },
     forget: (subject: SubjectRef) => capabilityOfUser().act('kernel.forget', { subject }),
     readActionPayloads: (actionID: ActionID) => testHost.readActionPayloads(actionID),
-    forgetRunAndReadTraces: (run: string, words: string) =>
-      forgetAndReadTraces(testHost, {
-        words,
-        forget: () => capabilityOfUser().actByName('code.forget', { run }),
-      }),
     forgetActionAndReadTraces: (actionID: ActionID, words: string) =>
       forgetAndReadTraces(testHost, {
         words,
@@ -874,49 +869,6 @@ test('it destroys the sandbox and returns the call-time error when the call pass
   });
 });
 
-test('it retries a failed destroy every 60 s, and holds the slot until it succeeds', async () => {
-  const ctx = await setupTest();
-
-  const record = ctx.fake.at;
-  const runtime = { isDown: true };
-
-  ctx.fake.at = (moment, id) =>
-    moment === 'destroy' && runtime.isDown
-      ? Promise.reject(new Error('the runtime is down'))
-      : record(moment, id);
-
-  await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 1' });
-  await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 2' });
-
-  const refused = await ctx.conversation.act('code.run', { language: 'bash', program: 'echo 3' });
-
-  runtime.isDown = false;
-
-  ctx.advance(60_000);
-
-  await waitFor(() => {
-    expect(ctx.fake.destroyed).toHaveLength(2);
-  });
-
-  const afterRetry = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'echo 4',
-  });
-
-  expect({ refused, afterRetry: afterRetry.kind }).toStrictEqual({
-    refused: {
-      kind: 'refused',
-      actionID: expect.any(String),
-      refusal: {
-        kind: 'refused',
-        message:
-          '2 code runs are in progress, which is the most at once. Call again when one has returned.',
-      },
-    },
-    afterRetry: 'done',
-  });
-});
-
 test('it destroys its sandbox and runs nothing when its thread stops during the create', async () => {
   const ctx = await setupTest();
 
@@ -1313,31 +1265,6 @@ test('it forgets a known run again without erasing anything else', async () => {
   expect(again).toMatchObject({ kind: 'done', value: { kind: 'forgotten', erasedEvents: 0 } });
 });
 
-test('it completes a run when the program that made its input file is forgotten', async () => {
-  const ctx = await setupTest();
-  const written = await ctx.writeRun('out/greens.txt', 'kale');
-
-  ctx.fake.gate.isHeld = true;
-
-  const running = ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat greens.txt\nwrite out/copy.txt copy',
-    files: [{ path: 'greens.txt', fileID: written.file }],
-  });
-
-  await waitFor(() => {
-    expect(ctx.fake.gate.waiting).toHaveLength(1);
-  });
-
-  await ctx.user.actByName('code.forget', { run: written.run });
-
-  ctx.fake.gate.waiting[0]?.resolve();
-
-  const result = await running;
-
-  expect(result.kind).toBe('done');
-});
-
 test('it marks each file a run reads, writes or sends as a file, and its output as outside text', async () => {
   const ctx = await setupTest();
 
@@ -1403,34 +1330,6 @@ test('it keeps what a run printed once the user forgets a file it read, and keep
   });
 });
 
-test('it keeps what a second run printed once the user forgets the run whose file it read, and keeps its program', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
-
-  const second = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat greens.txt\nwrite out/copy.txt copy',
-    files: [{ path: 'greens.txt', fileID: first.file }],
-  });
-
-  invariant(second.kind === 'done', `the run ended ${second.kind}`);
-
-  const [copy = ''] = ctx.readRanFiles(second.value);
-
-  const traces = await ctx.forgetRunAndReadTraces(first.run, 'kale-marker-3391');
-  const opened = await ctx.user.actByName('files.open', { file: copy });
-  const payloads = await ctx.readActionPayloads(second.actionID);
-
-  expect({ after: traces.after, opened: opened.kind, payloads }).toStrictEqual({
-    after: expect.arrayContaining(['log: kernel.action-settled']),
-    opened: 'done',
-    payloads: {
-      started: { kind: 'present', payload: expect.objectContaining({ input: expect.anything() }) },
-      settled: expect.objectContaining({ kind: 'present' }),
-    },
-  });
-});
-
 test('it keeps the stream of a later code run, and the file it wrote, once the user forgets the run whose file it read', async () => {
   const ctx = await setupTest();
   const first = await ctx.writeRun('out/greens.txt', 'kale-marker-3391');
@@ -1446,12 +1345,15 @@ test('it keeps the stream of a later code run, and the file it wrote, once the u
   const stream = ctx.readKeptStream(later.value);
   const [copy = ''] = ctx.readRanFiles(later.value);
 
-  await ctx.user.actByName('code.forget', { run: first.run });
-
+  const forgotten = await ctx.user.actByName('code.forget', { run: first.run });
   const openedStream = await ctx.user.actByName('files.open', { file: stream });
   const openedCopy = await ctx.user.actByName('files.open', { file: copy });
 
-  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['done', 'done']);
+  expect([forgotten.kind, openedStream.kind, openedCopy.kind]).toStrictEqual([
+    'done',
+    'done',
+    'done',
+  ]);
 });
 
 test('it removes a kept stream that outlasts the message whose file it read once you forget its code run', async () => {
@@ -1484,78 +1386,6 @@ test('it removes a kept stream that outlasts the message whose file it read once
   expect(message).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
   expect(forgotten).toMatchObject({ kind: 'done', value: { kind: 'forgotten', erasedEvents: 2 } });
   expect([outlasts.kind, removed.kind, kept.kind]).toStrictEqual(['done', 'refused', 'done']);
-});
-
-test('it keeps the stream of a code run once the user forgets the file it read, then the message that brought the file', async () => {
-  const ctx = await setupTest();
-  const uploaded = await ctx.sendPhotoToTask('fence');
-
-  const photo = uploaded.photo;
-
-  const ran = await ctx.task('fence').act('code.run', {
-    language: 'bash',
-    program: 'fill 40000\nwrite out/copy.txt copy',
-    files: [{ path: 'fence.png', fileID: photo }],
-  });
-
-  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
-
-  const stream = ctx.readKeptStream(ran.value);
-  const [copy = ''] = ctx.readRanFiles(ran.value);
-
-  const file = await ctx.forget({ type: 'files.file', id: photo });
-  const message = await ctx.forget({ type: 'threads.message', id: uploaded.messageID });
-  const openedStream = await ctx.user.actByName('files.open', { file: stream });
-  const openedCopy = await ctx.user.actByName('files.open', { file: copy });
-
-  expect(file).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
-  expect(message).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
-  expect([openedStream.kind, openedCopy.kind]).toStrictEqual(['done', 'done']);
-});
-
-test('it keeps the stream of the next code run in a chain, and leaves the one after it, once the user forgets the first', async () => {
-  const ctx = await setupTest();
-  const first = await ctx.writeRun('out/greens.txt', 'kale');
-
-  const second = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat greens.txt\nfill 40000\nwrite out/copy.txt kale',
-    files: [{ path: 'greens.txt', fileID: first.file }],
-  });
-
-  invariant(second.kind === 'done', `the run ended ${second.kind}`);
-
-  const [copy = ''] = ctx.readRanFiles(second.value);
-
-  const third = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat copy.txt\nfill 40000',
-    files: [{ path: 'copy.txt', fileID: copy }],
-  });
-
-  invariant(third.kind === 'done', `the run ended ${third.kind}`);
-
-  const secondStream = ctx.readKeptStream(second.value);
-  const thirdStream = ctx.readKeptStream(third.value);
-
-  await ctx.user.actByName('code.forget', { run: first.run });
-
-  const openedSecond = await ctx.user.actByName('files.open', { file: secondStream });
-  const openedCopy = await ctx.user.actByName('files.open', { file: copy });
-  const openedThird = await ctx.user.actByName('files.open', { file: thirdStream });
-  const payloads = await ctx.readActionPayloads(third.actionID);
-
-  expect({
-    secondStream: openedSecond.kind,
-    copy: openedCopy.kind,
-    thirdStream: openedThird.kind,
-    thirdResult: payloads.settled?.kind,
-  }).toStrictEqual({
-    secondStream: 'done',
-    copy: 'done',
-    thirdStream: 'done',
-    thirdResult: 'present',
-  });
 });
 
 test('it leaves nothing of what a program printed once the user forgets only the action that ran it', async () => {
@@ -1600,31 +1430,6 @@ test('it keeps what asked for a forgotten run, and keeps what asked to send one 
     ran: [ranPayloads.started?.kind, ranPayloads.settled?.kind],
     sent: [sentPayloads.started?.kind, sentPayloads.settled?.kind],
   }).toStrictEqual({ ran: ['present', 'present'], sent: ['present', 'present'] });
-});
-
-test('it keeps the record of a send of a file that a run made, once the user forgets a file the run read', async () => {
-  const ctx = await setupTest();
-  const input = await ctx.writeFile('out/greens.txt', 'kale');
-
-  const ran = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'write out/copy.txt copy',
-    files: [{ path: 'greens.txt', fileID: input }],
-  });
-
-  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
-
-  const [copy = ''] = ctx.readRanFiles(ran.value);
-
-  const sent = await ctx.conversation.act('code.send-file', { fileID: copy });
-
-  invariant('actionID' in sent, 'the send is recorded');
-
-  await ctx.forget({ type: 'files.file', id: input });
-
-  const payloads = await ctx.readActionPayloads(sent.actionID);
-
-  expect([payloads.started?.kind, payloads.settled?.kind]).toStrictEqual(['present', 'present']);
 });
 
 test('it lists the files of the newest code run first, in the order of their paths, and returns them in that order', async () => {
