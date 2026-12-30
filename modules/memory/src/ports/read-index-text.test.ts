@@ -113,6 +113,12 @@ test.each([
     topic: 'garden',
   },
   {
+    name: 'was typed with a double space that the value lacks',
+    secret: 'amber lantern',
+    gist: 'shed code amber  lantern',
+    topic: 'garden',
+  },
+  {
     name: 'is in a topic name',
     secret: 'amber  lantern',
     gist: 'shed code',

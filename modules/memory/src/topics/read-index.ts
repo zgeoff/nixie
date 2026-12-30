@@ -3,6 +3,7 @@ import { readLabelRows } from '../items/read-label-rows.ts';
 import type { LabelRow } from '../items/read-label-rows.ts';
 import type { MemoryParts } from '../operations/types.ts';
 import type { MemoryScope } from '../types.ts';
+import { flattenText } from '../utils/flatten-text.ts';
 import { buildIndex } from './build-index.ts';
 import type { MemoryIndex } from './build-index.ts';
 
@@ -24,8 +25,10 @@ export async function readIndex(tx: ReadTx<MemoryScope>, parts: MemoryParts): Pr
   );
 }
 
-// Scrubbed before the layout, which wraps, cuts and collapses spaces, so a value found only in the
-// laid-out words would pass.
+// Scrubbed before the layout, which wraps, cuts and collapses spaces. A value can match the words as
+// typed or only with their spaces collapsed, so both forms are scrubbed.
 function toScrubbedRow(row: LabelRow, scrubText: (text: string) => string): LabelRow {
-  return { ...row, gist: scrubText(row.gist), topic: scrubText(row.topic) };
+  const scrubBothForms = (text: string): string => scrubText(flattenText(scrubText(text)));
+
+  return { ...row, gist: scrubBothForms(row.gist), topic: scrubBothForms(row.topic) };
 }

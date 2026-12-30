@@ -1,4 +1,5 @@
 import { MEMORY_SUBJECTS } from '../constants.ts';
+import { flattenText } from '../utils/flatten-text.ts';
 import type { MemoryIndex } from './build-index.ts';
 import { formatSubjectHeading } from './format-subject-heading.ts';
 import type { IndexTopic } from './index-topic-output.ts';
@@ -48,10 +49,6 @@ function formatLabel(topic: IndexTopic): string {
   const name = topic.topic === '' ? 'no topic' : topic.topic;
 
   return `${flattenText(name)} (${topic.count})`;
-}
-
-function flattenText(text: string): string {
-  return text.replaceAll(/\s+/gu, ' ').trim();
 }
 
 function formatContent(topic: IndexTopic): string {
