@@ -25,6 +25,7 @@ import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
 import { ORDINARY_SHARES_MIGRATION } from '../ordinary/ordinary-shares-migration.ts';
 import { readHeldLegacyStarts } from '../ordinary/read-held-legacy-starts.ts';
 import { readLastUserPost } from '../ordinary/read-last-user-post.ts';
+import { stopTurnsForAgent } from '../ordinary/stop-turns-for-agent.ts';
 import type { HeldLegacyStart, OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
 import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
 import { buildSchedulePorts } from '../schedule/build-schedule-ports.ts';
@@ -524,6 +525,7 @@ export function createConversation(options: CreateConversationOptions) {
     cancelSchedulesForAgent: kit.port((tx, agentID: string) =>
       writeRetiredAgentSchedules(tx, kit.uses.due, agentID),
     ),
+    stopTurnsForAgent: kit.port((tx, agentID: string) => stopTurnsForAgent(tx, chat, agentID)),
     readSchedulesForAgent: kit.readPort(async (tx, agentID: string) => {
       const rows = await readAgentSchedules(tx, agentID);
 

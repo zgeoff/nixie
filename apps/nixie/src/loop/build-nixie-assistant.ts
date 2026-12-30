@@ -357,6 +357,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
           triggers: CONVERSATION_TRIGGERS,
         });
       }
+
+      await chatting.stopTurnsForAgent(wired, agentID);
     },
     readCloneTexts: (wired, source) =>
       instructing.readAgentTexts(wired, {

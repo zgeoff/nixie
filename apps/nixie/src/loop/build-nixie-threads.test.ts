@@ -98,6 +98,15 @@ async function setupTest(
     return result.value;
   };
 
+  // The part of the health report that tells of failing turns.
+  const readTurnsHealth = async () => {
+    const result = await nixie.you.act('health.read', {});
+
+    invariant(result.kind === 'done', () => `health read returned ${JSON.stringify(result)}`);
+
+    return result.value.parts.find((part) => part.part === 'turns');
+  };
+
   const readOpenQuestions = async () => {
     const result = await nixie.you.act('kernel.questions', { state: 'open' });
 
@@ -216,6 +225,7 @@ async function setupTest(
     readTimeCall,
     askToForget,
     readOpenQuestions,
+    readTurnsHealth,
     restart,
     clock: host.clock,
     advanceClock: host.advanceClock,
@@ -2119,5 +2129,57 @@ test('it tells a client that connects why each agent waits for its model, whatev
         nextAtMs: expect.any(Number),
       },
     ]);
+  });
+});
+
+test.each([
+  {
+    how: 'leaves its thread',
+    end: (ctx: Awaited<ReturnType<typeof setupTest>>, membershipID: string) =>
+      ctx.removeGuest(membershipID),
+  },
+  {
+    how: 'is retired',
+    end: (ctx: Awaited<ReturnType<typeof setupTest>>) =>
+      ctx.readNixie().you.act('agents.retire', { agentID: ctx.guestID }),
+  },
+])('it reports the failing turn of an agent in health until the agent $how', async (row) => {
+  const ctx = await setupTest([]);
+  const joined = await ctx.addGuest();
+
+  const busy = { fail: { error: 'overloaded', detail: 'busy' }, when: ctx.isGuest } as const;
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, busy, busy, busy);
+
+  await ctx.send('Who minds the gate?', joined.membershipVersion);
+
+  const failing = await waitFor(async () => {
+    ctx.advanceClock(60_000);
+
+    const report = await ctx.readTurnsHealth();
+
+    invariant(report?.isReady === false, 'the turn has yet to fail often enough');
+
+    return report;
+  });
+
+  const ended = await row.end(ctx, joined.guest.membershipID);
+
+  expect({ failing, ended: ended.kind }).toStrictEqual({
+    failing: {
+      part: 'turns',
+      isReady: false,
+      reason: "Another thread's last 3 model requests failed, the last with overloaded.",
+    },
+    ended: 'done',
+  });
+
+  // Health answers from its last check until the next one.
+  await waitFor(async () => {
+    ctx.advanceClock(60_000);
+
+    const report = await ctx.readTurnsHealth();
+
+    expect(report).toStrictEqual({ part: 'turns', isReady: true });
   });
 });

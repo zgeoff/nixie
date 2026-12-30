@@ -37,9 +37,9 @@ The persistent sandbox that reads a
 requests for the same transcript, which share a cache key. A thread can use several keys as its
 transcript changes. When nixie removes the transcript, it requests removal of the sandboxes for all
 those keys because their memory can hold the thread's words. It does the same when an agent is
-removed from the thread with a turn under way or its next check scheduled. When the agent has
-neither, nixie doesn't request removal of its sandboxes. It leaves them to the regular clean-up,
-which removes a sandbox that has gone unused for a day.
+retired, or removed from the thread, with a turn under way or its next check scheduled. When the
+agent has neither, nixie doesn't request removal of its sandboxes. It leaves them to the regular
+clean-up, which removes a sandbox that has gone unused for a day.
 
 ## After a crash
 
