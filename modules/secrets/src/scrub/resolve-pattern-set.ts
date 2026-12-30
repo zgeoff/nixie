@@ -59,9 +59,11 @@ export function resolvePatternSet(forms: readonly ValueForm[]): PatternSet {
 
   for (const [bucket, listed] of added) {
     // the last group may have room, so it is built again with the new forms
-    const kept = bucket.groups.splice(-1).flatMap((group) => group.forms);
+    const kept = bucket.groups.slice(-1).flatMap((group) => group.forms);
+    const groups = collectGroups(bucket, [...kept, ...listed]);
 
-    bucket.groups.push(...collectGroups(bucket, [...kept, ...listed]));
+    // replaced only once the new groups are built, so a failure to build one loses no form
+    bucket.groups.splice(-1, 1, ...groups);
   }
 
   known.formCount = forms.length;
@@ -75,18 +77,31 @@ export function resolvePatternSet(forms: readonly ValueForm[]): PatternSet {
 // Measured with 3,000 forms: a group of 64 scans 4 KB fastest, and a larger one compiles slower.
 const GROUP_SIZE = 64;
 
+// Bun 1.5 refuses a pattern of about 1,200,000 characters. A token of 2,000 characters takes 180,000
+// in its escaped form.
+const GROUP_LENGTH = 300_000;
+
 function collectGroups(bucket: Bucket, forms: readonly ValueForm[]): readonly FormGroup[] {
-  const groups: FormGroup[] = [];
+  const runs: ValueForm[][] = [];
+  let length = 0;
 
-  for (let start = 0; start < forms.length; start += GROUP_SIZE) {
-    const run = forms.slice(start, start + GROUP_SIZE);
+  for (const form of forms) {
+    const run = runs.at(-1);
 
-    groups.push({
-      any: new RegExp(run.map((form) => `(?:${form.pattern.source})`).join('|'), bucket.flags),
-      forms: run,
-      isEncoded: bucket.isEncoded,
-    });
+    length += form.pattern.source.length;
+
+    if (run === undefined || run.length === GROUP_SIZE || length > GROUP_LENGTH) {
+      runs.push([form]);
+
+      length = form.pattern.source.length;
+    } else {
+      run.push(form);
+    }
   }
 
-  return groups;
+  return runs.map((run) => ({
+    any: new RegExp(run.map((form) => `(?:${form.pattern.source})`).join('|'), bucket.flags),
+    forms: run,
+    isEncoded: bucket.isEncoded,
+  }));
 }
