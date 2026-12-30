@@ -66,15 +66,21 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
     wanted.every(([key, value]) => item[key] === value);
 
   const results = collectToolResults(body, earlier.from);
-  const result = results.findLast((one) => matches(one.input)) ?? results.at(-1);
-  const output = result?.value;
-  const own = isRecord(output) ? { ...result?.input, ...output } : {};
+  const latest = results.at(-1);
 
-  // A result that holds the field itself names it better than the items it lists.
-  if (isRecord(output) && Object.hasOwn(output, earlier.field) && matches(own)) {
-    return own[earlier.field];
+  // A result that holds the field itself names it better than the items it lists. When the latest one
+  // is of another item, the call that made the wanted item names it in its input.
+  if (isRecord(latest?.value) && Object.hasOwn(latest.value, earlier.field)) {
+    const named = matches({ ...latest.input, ...latest.value })
+      ? latest
+      : results.findLast((result) => matches(result.input));
+
+    if (isRecord(named?.value) && Object.hasOwn(named.value, earlier.field)) {
+      return named.value[earlier.field];
+    }
   }
 
+  const output = latest?.value;
   const lists: readonly unknown[] = isRecord(output) ? Object.values(output) : [output];
 
   const values = lists

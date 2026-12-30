@@ -8,9 +8,9 @@ import { askRecordingFields, recordingControlRoutes } from './recording-control-
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
 
-// a value that a result of the tool `from` holds: the `field` of the result or of the item in it that
-// matches `where`. The result is of the latest call whose input matches `where`, or else of the latest
-// call. The scripted call fails when no value matches, or when several do and differ.
+// a value that the latest result of the tool `from` holds: the `field` of the result itself, or else of
+// the item in it that matches `where`. When that result is of another item, it is the `field` that the
+// latest call whose input matches `where` returned.
 export const earlierResultSchema = z.strictObject({
   from: z.string().min(1),
   where: toolInputSchema.optional(),

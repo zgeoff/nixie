@@ -44,6 +44,35 @@ test('it rejects an item that only an earlier result of the same call lists', ()
   expect(() => getReplyContent(reply, body)).toThrow('no result of fields_list holds fieldID');
 });
 
+test('it takes the item that the latest search lists over one that an earlier call found by the same words', () => {
+  const body = buildScriptedBody([
+    {
+      name: 'memory_recall',
+      input: { topic: 'Garden' },
+      result: '{"lines":[{"itemID":"mem_1","topic":"Garden"}]}',
+    },
+    {
+      name: 'memory_recall',
+      input: { query: 'greenhouse' },
+      result: '{"items":[{"itemID":"mem_2","topic":"Garden"}]}',
+    },
+  ]);
+
+  const [reply] = buildCallReplies({
+    calls: [
+      {
+        name: 'memory_edit',
+        input: { itemID: { from: 'memory_recall', where: { topic: 'Garden' }, field: 'itemID' } },
+      },
+    ],
+  });
+
+  expect(getReplyContent(reply, body)).toStrictEqual({
+    name: 'memory_edit',
+    input: { itemID: 'mem_2' },
+  });
+});
+
 test('it takes a value that every match of an unordered list shares', () => {
   const body = buildScriptedBody([
     {

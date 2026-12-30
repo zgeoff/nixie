@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ScriptedBody } from './types.ts';
 
-export interface ToolResult {
+interface ToolResult {
   readonly name: string;
   readonly input: Readonly<Record<string, unknown>>;
 
