@@ -243,6 +243,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     settings: parts.memory ?? {},
     scrubText: needs.secretsService.scrubText,
     readRecord: threading.readRecord,
+    ordinary: chatting.ordinary,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
       running.readThreadModel(wired, threadID),

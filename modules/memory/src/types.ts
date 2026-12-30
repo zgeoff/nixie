@@ -219,11 +219,11 @@ export interface MemoryOptions {
     items: readonly SubjectRef[],
   ) => Promise<ReadonlyMap<string, LinkedMoments>>;
 
-  // Whether a message is the owner's own, for an action that cites it.
+  // Whether a source is a message of the owner's own, for an action that cites it.
   readonly probeOwnMessage: (
     wired: WiredRead,
     action: Pick<ActionOrigin, 'cause'>,
-    messageID: string,
+    source: SubjectRef,
   ) => Promise<boolean>;
 
   // Whether only the owner's messages came in as the asking turn began.

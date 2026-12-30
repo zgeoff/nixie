@@ -5,9 +5,6 @@ export const WRITTEN_KIND = 'memory.item-written';
 export const EDITED_KIND = 'memory.item-edited';
 export const SURFACED_KIND = 'memory.surfaced';
 
-// What a cited subject must be to count as the user's own words.
-export const MESSAGE_SOURCE_TYPE = 'threads.message';
-
 // A cited action, which the assistant reads as the result of its tool.
 export const ACTION_SOURCE_TYPE = 'kernel.action';
 export const PINNED_FLAG = 'pinned';

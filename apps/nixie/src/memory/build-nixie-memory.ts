@@ -1,5 +1,6 @@
 import { isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { createConversation } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { MemoryOptions } from '@heynixie/memory';
@@ -7,6 +8,7 @@ import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
 import type { CountLinksTo, ReadLinksTo } from '@heynixie/notebook';
 import { findAskingThread } from '@heynixie/threads';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
+import { match } from 'ts-pattern';
 import type { NixieMemorySettings } from '../start/types.ts';
 import { isFromUser } from './is-from-user.ts';
 import { probeOwnTurn } from './probe-own-turn.ts';
@@ -25,6 +27,7 @@ export interface NixieMemoryNeeds
     >,
     OwnTurnReads {
   readonly readRecord: ThreadsService['readRecord'];
+  readonly ordinary: ReturnType<typeof createConversation>['ordinary'];
   readonly readLinksTo: ReadLinksTo;
   readonly countLinksTo: CountLinksTo;
   readonly readMomentsOf: ReadMomentsOf;
@@ -34,8 +37,7 @@ export interface NixieMemoryNeeds
   readonly readOrdinaryOwnNotes: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
-// Memory as the standard distribution wires it. A message has no thread in its ID, so nixie looks for
-// a cited one in the conversation and in the thread that asks.
+// Memory as the standard distribution wires it.
 export function buildNixieMemory(needs: NixieMemoryNeeds) {
   return memory({
     ...needs.settings,
@@ -80,11 +82,29 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
         ]),
       );
     },
-    probeOwnMessage: async (wired, action, messageID) => {
-      const message = await readNearMessage(needs, wired, messageID, action);
+    probeOwnMessage: (wired, action, source) =>
+      match(source.type)
+        .with('threads.message', async () => {
+          const message = await readNearMessage(needs, wired, source.id, action);
 
-      return message !== null && isFromUser(message);
-    },
+          return message !== null && isFromUser(message);
+        })
+        .with('conversation.message', async () => {
+          const inboxID = findAskingThread(action.cause);
+
+          if (inboxID === null) {
+            return false;
+          }
+
+          // An agent that joined later got an earlier message only once it is shared.
+          const message = await needs.ordinary?.readMessage(wired, {
+            inboxID,
+            messageID: source.id,
+          });
+
+          return message?.author.kind === 'user';
+        })
+        .otherwise(() => Promise.resolve(false)),
     probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
 
     readOwnNotesGrant: (wired, threadID) =>
@@ -94,7 +114,8 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
   });
 }
 
-// Looks in the conversation, then in the thread that asks when it is another one.
+// A message has no thread in its ID. Looks in the conversation, then in the thread that asks when it
+// is another one.
 async function readNearMessage(
   needs: Pick<NixieMemoryNeeds, 'readRecord'>,
   wired: WiredRead,

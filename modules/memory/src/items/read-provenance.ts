@@ -1,5 +1,4 @@
 import type { WiredRead } from '@heynixie/kernel';
-import { MESSAGE_SOURCE_TYPE } from '../constants.ts';
 import type { MemoryParts } from '../operations/types.ts';
 import type { AskingAction, Provenance, VersionWriter } from '../types.ts';
 import type { StoredBody } from './build-memory-items.ts';
@@ -26,10 +25,7 @@ export async function readProvenance(
   }
 
   for (const source of sources) {
-    const isOwn =
-      source.type === MESSAGE_SOURCE_TYPE
-        ? await parts.probeOwnMessage(tx.wired, tx.action, source.id)
-        : false;
+    const isOwn = await parts.probeOwnMessage(tx.wired, tx.action, source);
 
     if (!isOwn) {
       return 'untrusted';
