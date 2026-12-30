@@ -17,15 +17,9 @@ export interface KeySectionProps {
 export function KeySection(props: KeySectionProps): ReactNode {
   const read = props.read;
   const queryClient = useQueryClient();
-  const [key, setKey] = useState('');
   const [isAsking, setAsking] = useState(false);
 
   const connect = useSecretSave('calls.connect', read, {
-    onSaved: (saved) => {
-      if (key === saved.key) {
-        setKey('');
-      }
-    },
     refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('calls.read') }),
   });
 
@@ -48,21 +42,21 @@ export function KeySection(props: KeySectionProps): ReactNode {
         className={pageStyles.form}
         onSubmit={(event) => {
           event.preventDefault();
-          connect.mutate({ key });
+          connect.mutate({ key: connect.secret });
         }}
       >
         <input
           aria-label="Key"
           autoComplete="off"
           onChange={(event) => {
-            setKey(event.target.value);
+            connect.setSecret(event.target.value);
           }}
           type="password"
-          value={key}
+          value={connect.secret}
         />
         <button
           className={pageStyles.button}
-          disabled={connect.isPending || key.trim() === ''}
+          disabled={connect.isPending || connect.secret.trim() === ''}
           type="submit"
         >
           {read.isConnected ? 'Replace the key' : 'Save the key'}
