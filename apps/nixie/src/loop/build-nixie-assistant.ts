@@ -467,6 +467,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readCallOpening: makeReadCallOpening({
       readAgent: registry.readByActor,
       readChat: chatting.readRecentChat,
+      readMemoryIndex: remembering.readIndexText,
       scrubText: needs.secretsService.scrubText,
     }),
     liveToolResults,

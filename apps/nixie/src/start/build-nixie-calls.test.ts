@@ -668,6 +668,77 @@ test('it gives a call the selected agent’s tools and prompt', async () => {
   expect(session.tools).not.toContain('spending_read');
 });
 
+test('it opens a call with the memory index, and leaves the whole text of each memory out', async () => {
+  const ctx = await setupTest();
+
+  const remembered = await ctx.desk.act('memory.remember', {
+    text: 'Set the oven to 220 degrees for rolls, with a tray of water below them.',
+    gist: 'Oven settings for rolls',
+    topic: 'Baking',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
+
+  invariant(remembered.kind === 'done', `the memory ended ${remembered.kind}`);
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect({
+    index: session.instructions.includes('Your memory index:'),
+    gist: session.instructions.includes('Oven settings for rolls'),
+    recall: session.instructions.includes('Read an item in full with memory_recall'),
+    text: session.instructions.includes('a tray of water'),
+  }).toStrictEqual({ index: true, gist: true, recall: true, text: false });
+});
+
+test.each([
+  {
+    name: 'gives no memory index to a call by an agent without shared memory',
+    memory: false,
+    tools: ['notebook_read'],
+    expected: { gist: false, recall: false },
+  },
+  {
+    name: 'names no memory_recall in the index of a call by an agent that lacks it',
+    memory: true,
+    tools: ['notebook_read'],
+    expected: { gist: true, recall: false },
+  },
+])('it $name', async (row) => {
+  const ctx = await setupTest();
+
+  const remembered = await ctx.desk.act('memory.remember', {
+    text: 'Keep the blue bowl on the lower shelf.',
+    gist: 'The blue bowl goes on the lower shelf',
+    topic: 'Kitchen',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
+
+  const added = await ctx.desk.act('agents.create', {
+    name: 'Fern',
+    memory: row.memory,
+    tools: [...row.tools],
+  });
+
+  invariant(remembered.kind === 'done' && added.kind === 'done', 'the agent was added');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done', 'the added agent is the default');
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect({
+    gist: session.instructions.includes('The blue bowl goes on the lower shelf'),
+    recall: session.instructions.includes('memory_recall'),
+  }).toStrictEqual(row.expected);
+});
+
 test('it lists the configured named models from a call', async () => {
   const ctx = await setupTest();
 

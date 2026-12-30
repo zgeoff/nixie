@@ -173,7 +173,16 @@ export interface CallsOptions {
     tools: readonly SpeechTool[],
   ) => Promise<string>;
   readonly readOpening: WiredReadPort<
-    [query: { readonly threadID: string; readonly actorID: string; readonly limit: number }],
+    [
+      query: {
+        readonly threadID: string;
+        readonly actorID: string;
+        readonly limit: number;
+
+        // The tools that the session opens with.
+        readonly tools: readonly SpeechTool[];
+      },
+    ],
     CallOpening
   >;
 
@@ -197,6 +206,8 @@ export interface CallsOptions {
 }
 
 interface CallOpening {
+  // Goes at the end of the speech model's instructions, or null when nothing does.
+  readonly addedInstructions: string | null;
   readonly chat: readonly ChatLine[];
 }
 

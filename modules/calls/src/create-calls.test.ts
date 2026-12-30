@@ -395,6 +395,27 @@ test('it rereads recent chat before call history on reconnect', async () => {
   });
 });
 
+test('it ends the instructions with what the opening adds, and reads it again on a reconnect', async () => {
+  const ctx = await setupTest();
+
+  ctx.world.addedInstructions = 'The beds: peas, leeks.';
+
+  const live = await ctx.startLive();
+
+  ctx.world.addedInstructions = 'The beds: peas, leeks, chard.';
+
+  live.session.drop();
+
+  await ctx.settle();
+
+  expect([live.session.opening.instructions, ctx.readSession().opening.instructions]).toStrictEqual(
+    [
+      'Talk like a gardener.\n\nThe beds: peas, leeks.',
+      'Talk like a gardener.\n\nThe beds: peas, leeks, chard.',
+    ],
+  );
+});
+
 test.each([
   ['the speech service stays away for 30 seconds', 'speech'],
   ['the browser stays away for 30 seconds', 'browser'],
