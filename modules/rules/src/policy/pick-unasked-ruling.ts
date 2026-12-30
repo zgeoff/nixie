@@ -3,7 +3,7 @@ import type { RuledAction, StoredRule } from '../types.ts';
 import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import type { ConsentOptions } from './types.ts';
 
-interface JudgedRead {
+export interface JudgedRead {
   readonly operation: string;
   readonly impact: Pick<RuledAction['impact'], 'changesData' | 'widensAccess'>;
 }

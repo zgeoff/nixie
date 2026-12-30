@@ -404,6 +404,8 @@ export function createRules(options: RulesOptions) {
     'rules.test': kit.operation(
       buildTestRules({
         consent,
+        readPlaceScope: options.readPlaceScope,
+        starterRules,
         placeLists,
         readZone,
         readUseNames,

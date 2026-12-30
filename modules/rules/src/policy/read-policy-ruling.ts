@@ -1,10 +1,6 @@
-import { isDeepStrictEqual } from 'node:util';
 import type { PolicyInput, ReadTx, Ruling, SubjectRef } from '@heynixie/kernel';
 import { readCallers } from '../callers/read-callers.ts';
 import type { RulesOptions } from '../create-rules.ts';
-import { joinPlaceEntries } from '../grant/join-place-entries.ts';
-import { toPlaceEntry } from '../grant/to-place-entry.ts';
-import { isPlacesMatch } from '../match/is-places-match.ts';
 import { matchRule } from '../match/match-rule.ts';
 import { pickRuling } from '../match/pick-ruling.ts';
 import { collectNamedUses } from '../propose/collect-named-uses.ts';
@@ -13,11 +9,14 @@ import { readOperationArguments } from '../tables/read-operation-arguments.ts';
 import type { ListedRule, RuleBody } from '../types.ts';
 import { buildOfferedAsk } from './build-offered-ask.ts';
 import { collectRulesSince } from './collect-rules-since.ts';
+import { collectScopedRules } from './collect-scoped-rules.ts';
+import { isPlaceAllow } from './is-place-allow.ts';
 import { pickConsent } from './pick-consent.ts';
 import { readCardOffers } from './read-card-offers.ts';
 import { readConditionZone } from './read-condition-zone.ts';
 import { readContacts } from './read-contacts.ts';
 import { readNamesByShortID } from './read-names-by-short-id.ts';
+import { readOutsidePlaces } from './read-outside-places.ts';
 import { readPlaces } from './read-places.ts';
 import { readUses } from './read-uses.ts';
 import { toConditionInput, toRuledAction } from './to-ruled-action.ts';
@@ -46,11 +45,6 @@ export async function readPolicyRuling(
   const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
   const contacts = await readContacts(tx.wired, input.impact.contacts, placeLists);
 
-  const scope =
-    isRuled && !isPlacesMatch('none', { destinations: places, contacts }, true)
-      ? await options.readPlaceScope?.(tx.wired, input.actor.id)
-      : null;
-
   const subjects = input.impact.uses ?? [];
 
   const uses = await readUses(subjects, tx.readShortID);
@@ -68,14 +62,7 @@ export async function readPolicyRuling(
   const action = toRuledAction(input, zone, { places, contacts, uses });
   const condition = toConditionInput(action);
 
-  const scopeEntries =
-    scope === null || scope === undefined
-      ? null
-      : joinPlaceEntries(scope.map((line) => toPlaceEntry(line)));
-
-  const outsidePlaces =
-    scopeEntries !== null &&
-    !isPlacesMatch(scopeEntries, action.impact, true, { includePaymentFrames: true });
+  const outsidePlaces = await readOutsidePlaces(options, tx.wired, action);
 
   const ruling = pickConsent(consent, {
     names,
@@ -86,11 +73,7 @@ export async function readPolicyRuling(
       const rules = collectRulesSince(stored, action, latestAfterSeq);
 
       const applicable = outsidePlaces
-        ? rules.filter((rule) => {
-            const body = rule.body;
-
-            return body?.ruling !== 'allow' || isPlaceAllow(body, action.effects, starterRules);
-          })
+        ? collectScopedRules(rules, action.effects, starterRules)
         : rules;
 
       return pickRuling(applicable, action, () => ({ condition }));
@@ -111,28 +94,4 @@ export async function readPolicyRuling(
   const cardOffers = await readCardOffers(options.cardOffers, tx.wired, input);
 
   return buildOfferedAsk(ruling, cardOffers);
-}
-
-function isPlaceAllow(
-  rule: RuleBody,
-  effects: readonly string[],
-  starterRules: readonly RuleBody[],
-): boolean {
-  const coversReach =
-    Array.isArray(rule.impact?.destinations) ||
-    effects.every((effect) => rule.effects?.includes(effect) === true);
-
-  if (!coversReach) {
-    return false;
-  }
-
-  const terms = toRuleTerms(rule);
-
-  return !starterRules.some((starter) => isDeepStrictEqual(terms, toRuleTerms(starter)));
-}
-
-function toRuleTerms(rule: RuleBody): Omit<RuleBody, 'name' | 'note'> {
-  const { name: _name, note: _note, ...terms } = rule;
-
-  return terms;
 }
