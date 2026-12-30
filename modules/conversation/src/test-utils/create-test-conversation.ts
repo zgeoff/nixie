@@ -29,7 +29,6 @@ export interface TestConversationOptions {
   // The user's zone. Left out, UTC.
   readonly zone?: string;
 
-  // How often in a row agents may wake each other. Left out, 20 times.
   readonly wakeLimit?: { readonly times: number };
 
   // Gives a message's files to the thread it goes to. Left out, each is given.

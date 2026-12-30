@@ -22,9 +22,9 @@ async function setupTest() {
     [guest.id, 'second-agent'],
   ]);
 
-  const files: { refusal: FileRefusal | null; refusalWithoutRecipients: FileRefusal | null } = {
+  const files: { refusal: FileRefusal | null; missingWithoutRecipients: string | null } = {
     refusal: null,
-    refusalWithoutRecipients: null,
+    missingWithoutRecipients: null,
   };
 
   const stopped: Participant[] = [];
@@ -51,7 +51,15 @@ async function setupTest() {
         return Promise.resolve(agent);
       },
       scrubText: (text) => text.replaceAll('sample-credential', '[redacted]'),
-      giveWithoutRecipients: () => Promise.resolve(files.refusalWithoutRecipients),
+      giveWithoutRecipients: (_wired, delivery) => {
+        const fileID = delivery.message.words.fileIDs?.find(
+          (id) => id === files.missingWithoutRecipients,
+        );
+
+        const refusal = fileID === undefined ? null : ({ kind: 'no-file', fileID } as const);
+
+        return Promise.resolve(refusal);
+      },
       handOnTriggers: () => Promise.resolve(),
       stopMembershipTriggers: (_wired, participant) => {
         stopped.push(participant);
@@ -137,7 +145,6 @@ async function setupTest() {
     reopen: () => host.write(feature, (tx) => built.open(tx.wired)),
     files,
 
-    // What each inbox got, in order: the ordinary message, and whether it woke the inbox.
     readDeliveries: async () => {
       const events = await host.readOpenedLog();
 
@@ -739,7 +746,7 @@ test('it stores a capped cross-thread post and only the intended inbox can hydra
 test('it checks files without recipients and rolls back a refused post', async () => {
   const ctx = await setupTest();
 
-  ctx.files.refusalWithoutRecipients = { kind: 'no-file', fileID: 'missing-file' };
+  ctx.files.missingWithoutRecipients = 'missing-file';
 
   const post = await ctx.asAssistant(CONVERSATION_THREAD_ID).actByName('conversation.post-thread', {
     threadID: CONVERSATION_THREAD_ID,
