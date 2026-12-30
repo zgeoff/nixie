@@ -18,6 +18,7 @@ import { buildForget } from './operations/writes/build-forget.ts';
 import { buildMoveTopic } from './operations/writes/build-move-topic.ts';
 import { buildRemember } from './operations/writes/build-remember.ts';
 import { readFoundItems } from './ports/read-found-items.ts';
+import { readIndexText } from './ports/read-index-text.ts';
 import { readIsItemRetired } from './ports/read-is-item-retired.ts';
 import { readItemGist } from './ports/read-item-gist.ts';
 import { readItemText } from './ports/read-item-text.ts';
@@ -85,6 +86,14 @@ export function memory(options: MemoryOptions) {
 
   return {
     feature,
+
+    // The memory index as words, for a feature that opens a model's session outside a thread's
+    // context. It records no use of any item.
+    readIndexText: kit.readPort(async (tx, canRecall: boolean) => {
+      const text = await readIndexText(tx, parts, canRecall);
+
+      return text === null ? null : options.scrubText(text);
+    }),
 
     // An item's whole text, for a feature that shows its own link to it to the owner.
     describeItem: kit.readPort((tx, action: Pick<ActionOrigin, 'actor'>, item: SubjectRef) =>

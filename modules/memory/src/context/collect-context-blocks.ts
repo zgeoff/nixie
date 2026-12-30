@@ -1,5 +1,6 @@
 import { SHOWN_NEWS_PREFIX } from '../constants.ts';
 import type { ContextOutput } from '../operations/reads/build-context.ts';
+import { isIndexEmpty } from '../topics/is-index-empty.ts';
 import { renderIndex } from '../topics/render-index.ts';
 import type { MemoryView } from './render-memory-item.ts';
 import { renderNews } from './render-news.ts';
@@ -66,7 +67,7 @@ export function collectRelatedBlocks(
 // the block that says so has no text, which the model never reads.
 function buildIndexBlock(output: ContextItems, view: ContextView): readonly MemoryContextBlock[] {
   const index = { topics: output.index, leftOut: output.indexLeftOut };
-  const isIndexed = output.index.length > 0 || output.indexLeftOut.topics > 0;
+  const isIndexed = !isIndexEmpty(index);
   const saysHowFar = view.includesNews && view.needsNewsStart;
 
   return isIndexed || saysHowFar

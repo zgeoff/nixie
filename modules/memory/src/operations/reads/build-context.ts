@@ -6,14 +6,12 @@ import { MAX_RELATED_ITEMS, READS_MEMORY, SURFACED_KIND } from '../../constants.
 import { toShownMemory } from '../../context/to-shown-memory.ts';
 import { contextInput } from '../../inputs/context-input.ts';
 import type { ContextInput } from '../../inputs/context-input.ts';
-import { readLabelRows } from '../../items/read-label-rows.ts';
 import { newsOutput } from '../../news/news-output.ts';
 import { readNewsSeq } from '../../news/read-news-seq.ts';
 import { readNews } from '../../news/read-news.ts';
-import { buildIndex } from '../../topics/build-index.ts';
-import type { MemoryIndex } from '../../topics/build-index.ts';
 import { indexLeftOutOutput } from '../../topics/index-left-out-output.ts';
 import { indexTopicOutput } from '../../topics/index-topic-output.ts';
+import { readIndex } from '../../topics/read-index.ts';
 import type { MemoryScope } from '../../types.ts';
 import { writeSurfaced } from '../../usage/write-surfaced.ts';
 import {
@@ -96,23 +94,6 @@ export function buildContext(
       });
     },
   };
-}
-
-async function readIndex(tx: ReadTx<MemoryScope>, parts: MemoryParts): Promise<MemoryIndex> {
-  if (parts.index.tokens === 0) {
-    return { topics: [], leftOut: { topics: 0, items: 0 } };
-  }
-
-  const rows = await readLabelRows(tx, parts.labels);
-
-  return buildIndex(
-    rows.filter((row) => row.state === 'active'),
-    {
-      tokens: parts.index.tokens,
-      openTopicItems: parts.index.openTopicItems,
-      ownerName: parts.ownerName,
-    },
-  );
 }
 
 type MatchedItems = Pick<ContextOutput, 'triggered' | 'related' | 'searchMode' | 'fallback'>;

@@ -161,6 +161,10 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
       return host.host.readPorts((wired) => built.ports.itemSearch.read(wired, query, encoded));
     },
 
+    // The index as a session outside a thread's context opens with it.
+    readIndexText: (canRecall = true) =>
+      host.host.readPorts((wired) => built.ports.readIndexText(wired, canRecall)),
+
     // A card asks with no action, and an action may or may not recall memory.
     readGist: (
       reader: 'card' | 'may-recall' | 'may-not-recall',
