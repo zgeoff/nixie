@@ -17,7 +17,10 @@ export function useModelsChange<Name extends OperationName>(
   const change = useMutation({
     mutationFn: (input: InputOf<Name>) => runOperation(press, input),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
+        queryClient.invalidateQueries({ queryKey: buildOperationKey('models.list') }),
+      ]);
 
       onDone();
     },

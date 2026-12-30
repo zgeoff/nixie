@@ -7,12 +7,14 @@ export interface SavedPayload {
   readonly name: string;
   readonly key: string;
   readonly durationMs: number | null;
+  readonly makerActorID?: string | undefined;
 }
 
 const storedPayload = z.object({
   name: z.string(),
   key: z.base64(),
   durationMs: z.int().nullable(),
+  makerActorID: z.string().optional(),
 });
 
 // The one reader of the sealed part of a saved file's event.

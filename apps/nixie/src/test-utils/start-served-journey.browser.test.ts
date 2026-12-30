@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
+import { field } from '@heynixie/kernel';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import { createTestCertificate } from '@heynixie/network/test-utils';
 import {
@@ -20,9 +21,12 @@ import { z } from 'zod';
 import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { RESULTS_KEPT_MS } from '../start/constants.ts';
+import { systemIDs } from '../start/system-ids.ts';
 import { startModelHost } from '../start/test-utils/start-model-host.ts';
+import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { createJourneyResponder } from './create-journey-responder.ts';
 import { openBrowserPage } from './open-browser-page.ts';
 import { readModelRequestTexts } from './read-model-request-texts.ts';
 import { setupProcessSandboxes } from './setup-process-sandboxes.ts';
@@ -63,6 +67,7 @@ async function setupTest() {
 
   return {
     clock,
+    store,
     runtime,
     writeModel: (turns: readonly JourneyTurn[]) => writeJourneyModel(folder, turns, running),
 
@@ -127,7 +132,7 @@ async function setupTest() {
       invariant(activity.kind === 'done', 'nixie lists what it did');
 
       const post = activity.value.records.find(
-        (record) => record.operation === 'conversation.post',
+        (record) => record.operation === 'conversation.send',
       );
 
       invariant(post !== undefined, 'nixie recorded the post');
@@ -1694,14 +1699,35 @@ test('it lets you press an old approval or forget old words only after a tab you
     body: { name: 'ask me', ruling: 'ask', effects: ['notebook.write'] },
   });
 
-  await laptop.act('conversation.post', { text: 'The key is under the blue pot.' });
-  await chat.signIn();
-  await chat.waitForText('One note waits.');
+  const threadID = 'conversation';
+  const text = 'The key is under the blue pot.';
 
-  const approvals = await ctx.openHTTP2Page(served, '/approvals');
+  const history = await laptop.act('conversation.read-thread', { threadID });
+
+  invariant(history.kind === 'done', 'the laptop can read the conversation');
+
+  const sent = await laptop.act('conversation.send', {
+    threadID,
+    membershipVersion: history.value.thread.membershipVersion,
+    message: text,
+  });
+
+  invariant(sent.kind === 'done', 'the laptop sent the message');
+
+  await chat.signIn();
+
+  const [approvals] = await Promise.all([
+    ctx.openHTTP2Page(served, '/approvals'),
+    chat.waitForText('One note waits.'),
+    chat.waitForText(text),
+    chat.waitForSelector(
+      'ol[aria-label="Conversation"] li[id^="message-"] ~ li[id^="message-"] button:enabled',
+    ),
+  ]);
 
   // The HTTPS proxy shares the session cookie with chat but has its own local storage.
   await approvals.clickButton('Continue');
+  await approvals.waitForSelector('main section button[aria-expanded=false]');
   await approvals.openCards();
   await approvals.waitForSelector('button[name=approve]:enabled');
 
@@ -1710,19 +1736,17 @@ test('it lets you press an old approval or forget old words only after a tab you
   );
 
   await chat.hide();
-  await chat.holdReplies('conversation.read');
+  await chat.holdReplies('conversation.read-thread');
   await approvals.holdReplies('kernel.questions');
   await chat.watchPressable('Forget');
 
-  const messages = await laptop.act('conversation.read', { newest: true, limit: 10 });
   const questions = await laptop.act('kernel.questions', { state: 'open' });
 
-  invariant(messages.kind === 'done' && questions.kind === 'done', 'the reads did not run');
+  invariant(questions.kind === 'done', 'the laptop can read the approvals');
 
-  const [message] = messages.value;
   const [question] = questions.value;
 
-  invariant(message !== undefined && question?.description.kind === 'drawn', 'nothing waits');
+  invariant(question?.description.kind === 'drawn', 'no approval waits');
 
   await laptop.act('kernel.answer', {
     questionID: question.id,
@@ -1734,21 +1758,24 @@ test('it lets you press an old approval or forget old words only after a tab you
   await approvals.hide();
   await approvals.watchPressable(label);
   await approvals.show();
-  await approvals.waitForPaint();
   await approvals.waitForSelector('button[name=approve]:disabled');
-  await laptop.act('conversation.forget', { messageID: message.messageID });
+
+  const erased = await laptop.act('conversation.forget', { messageID: sent.value.messageID });
+
+  invariant(erased.kind === 'done', 'the laptop forgot the message');
+
   await chat.show();
-  await chat.waitForPaint();
-  await chat.waitForText('Catching up…');
-  await approvals.waitForText('Catching up…');
+  await chat.waitForHeldReply();
+
+  // the erase in the stream drops the words while the read stays held
+  const dropped = await chat.waitForText('— forgotten');
+
+  await chat.waitForSelector('ol[aria-label="Conversation"] li[id^="message-"] button:disabled');
 
   const early = {
     canForget: await chat.readPressable(),
     canApprove: await approvals.readPressable(),
   };
-
-  // the erase in the stream drops the words while the read stays held
-  const dropped = await chat.waitForText('— forgotten');
 
   await chat.releaseReplies();
   await approvals.releaseReplies();
@@ -1762,10 +1789,10 @@ test('it lets you press an old approval or forget old words only after a tab you
   const forgotten = await chat.waitForText('— forgotten');
 
   expect({
-    hadWords: dropped.includes('The key is under the blue pot.'),
+    hadWords: dropped.includes(text),
     canForget: early.canForget,
     canApprove: early.canApprove,
-    hasWords: forgotten.includes('The key is under the blue pot.'),
+    hasWords: forgotten.includes(text),
     couldApprove: await approvals.readPressable(),
   }).toStrictEqual({
     hadWords: false,
@@ -1798,7 +1825,7 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
   await page.waitForText('Interrupt');
   await page.hide();
   await page.watchPressable('Interrupt');
-  await page.holdReplies('conversation.read');
+  await page.holdReplies('conversation.read-thread');
 
   answer.resolve();
 
@@ -1807,7 +1834,7 @@ test('it never lets you press Interrupt for a turn that ended while the tab was 
   const laptop = served.client(enrolled.token);
 
   await waitFor(async () => {
-    const read = await laptop.act('conversation.read', { newest: true, limit: 10 });
+    const read = await laptop.act('conversation.read-thread', { threadID: 'conversation' });
 
     expect(JSON.stringify(read)).toInclude('The beans need water.');
   });
@@ -2002,7 +2029,7 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
   await page.signIn();
   await page.view.navigate(`${served.url}/recordings`);
   await page.waitForText('nixie can’t listen to recordings yet.');
-  await page.view.click('nav a[href="/"]');
+  await page.view.navigate(served.url);
   await page.waitForText('Turn on voice typing');
 
   const picker: unknown = await page.view.evaluate(
@@ -2022,7 +2049,7 @@ test('it follows Chrome’s microphone permission for voice typing with no recor
 
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'denied' });
   await page.waitForText('Voice typing blocked');
-  await page.view.click('main summary');
+  await page.view.click('form:has(textarea[aria-label="Message"]) summary');
   await page.waitForText('Set Microphone to Allow.');
   await page.view.cdp('Browser.setPermission', { ...permission, setting: 'granted' });
   await page.waitForText('Voice typing on');
@@ -2053,16 +2080,21 @@ test('it sends a recording picked again after removal and keeps it after disconn
   const settings = await openBrowserPage(served.url, served.issueCode);
 
   await settings.signInWithPasskey();
-  await settings.view.navigate(`${served.url}/recordings`);
-  await settings.waitForText('nixie can’t listen to recordings yet.');
-  await page.view.navigate(served.url);
-  await page.waitForText('No messages yet.');
-  await page.waitForSelector(picker);
+
+  await Promise.all([
+    settings.view.navigate(`${served.url}/recordings`),
+    page.view.navigate(served.url),
+  ]);
+
+  await Promise.all([
+    settings.waitForText('nixie can’t listen to recordings yet.'),
+    page.waitForText('No messages yet.'),
+  ]);
+
   await settings.view.click('input[aria-label="Key"]');
   await settings.view.type('pear-pear-pear-pear');
   await settings.clickButton('Save');
-  await settings.waitForText('nixie has the key.');
-  await page.waitForSelector(picker);
+  await Promise.all([settings.waitForText('nixie has the key.'), page.waitForSelector(picker)]);
   await page.updateFileField(picker, robin);
   await page.waitForSelector('[aria-label="Take off robin.wav"]');
 
@@ -2092,17 +2124,15 @@ test('it sends a recording picked again after removal and keeps it after disconn
 
   const client = served.client(laptop.token);
 
-  const messages = await client.act('conversation.read', {});
+  const messages = await client.act('conversation.read-thread', { threadID: 'conversation' });
 
   invariant(messages.kind === 'done', `the read ended ${messages.kind}`);
 
-  const sent = messages.value.find(
-    (message) => message.state === 'present' && message.files !== undefined,
-  );
+  const sent = messages.value.messages.find((message) => message.fileIDs !== undefined);
 
-  invariant(sent?.state === 'present' && sent.files !== undefined, 'the message has a file');
+  invariant(sent?.fileIDs !== undefined, 'the message has a file');
 
-  const opened = await client.openFile(sent.files[0] ?? '');
+  const opened = await client.openFile(sent.fileIDs[0] ?? '');
 
   const bytes = opened.kind === 'opened' ? await opened.file.bytes() : null;
   const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
@@ -2168,7 +2198,142 @@ test('it keeps a recording Chrome cannot play until you remove it and attach a p
   await page.waitForSelector('[aria-label="Take off robin.wav"]');
 });
 
-test('it ends the wait for a quiet conversation when you stop the conversation', async () => {
+test('it shows the recorded reply author, peer origin and wake limit on the original Conversation', async () => {
+  const ctx = await setupTest();
+
+  const provider = createJourneyResponder([
+    () => ({
+      blocks: [{ type: 'text', text: 'The west gate is open.' }],
+      stopReason: 'end_turn',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I read the survey.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const seeded = await startTestNixie({
+    config: { ...ctx.store, homeZone: 'UTC' },
+    deps: {
+      clock: ctx.clock,
+      ids: systemIDs,
+      log: throwHookFailure,
+      model: provider.buildDirect(),
+    },
+  });
+
+  invariant(seeded.kind === 'started');
+
+  const nixie = seeded.nixie;
+  const you = nixie.you;
+  const threadIDField = field.id('conversation.thread');
+  const original = threadIDField.parse('conversation');
+
+  const readThread = async (threadID: typeof original) => {
+    const read = await you.act('conversation.read-thread', { threadID });
+
+    invariant(read.kind === 'done');
+
+    return read.value;
+  };
+
+  let sourceID: string;
+
+  try {
+    const rules = await you.act('rules.change', {
+      kind: 'write',
+      body: {
+        name: 'Allow the path survey',
+        ruling: 'allow',
+        effects: ['conversation.create', 'conversation.post-thread'],
+      },
+    });
+
+    const agents = await you.act('agents.list', {});
+
+    invariant(agents.kind === 'done' && agents.value.defaultAgentID !== null);
+
+    const agentID = agents.value.defaultAgentID;
+
+    const named = await you.act('agents.edit', { agentID, name: 'Cedar' });
+    const limit = await you.act('conversation.set-wake-limit', { times: 1 });
+    const posted = await you.act('conversation.post', { text: 'Which gate is open?' });
+
+    invariant(rules.kind === 'done' && named.kind === 'done' && limit.kind === 'done');
+    invariant(posted.kind === 'done');
+
+    await waitFor(async () => {
+      const history = await readThread(original);
+
+      expect(history.messages.at(-1)?.text).toBe('The west gate is open.');
+    });
+
+    const renamed = await you.act('agents.edit', { agentID, name: 'Juniper' });
+
+    const fromRoot = nixie.host.capability(nixie.actors.assistant, ['conversation.create'], {
+      cause: [{ type: 'threads.thread', id: original }],
+    });
+
+    const opened = await fromRoot.act('conversation.create', { message: 'Tide path survey' });
+
+    invariant(renamed.kind === 'done' && opened.kind === 'done', () => JSON.stringify(opened));
+
+    sourceID = opened.value.threadID;
+
+    const source = threadIDField.parse(sourceID);
+
+    const inboxID = await waitFor(async () => {
+      const history = await readThread(source);
+
+      const [member] = history.thread.participants;
+
+      invariant(member !== undefined);
+
+      expect(history.messages.at(-1)?.text).toBe('I read the survey.');
+
+      return member.inboxID;
+    });
+
+    const peer = nixie.host.capability(nixie.actors.assistant, ['conversation.post-thread'], {
+      cause: [{ type: 'threads.thread', id: inboxID }],
+    });
+
+    const capped = await peer.act('conversation.post-thread', {
+      threadID: original,
+      message: 'The path by the pond is clear.',
+    });
+
+    invariant(capped.kind === 'done' && capped.value.wakeLimitReached, () =>
+      JSON.stringify(capped),
+    );
+  } finally {
+    await nixie.stop({ graceMs: 0 });
+  }
+
+  const served = await ctx.start(null);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.waitForText('The path by the pond is clear.');
+  await page.waitForText('No agent woke for the post.');
+  await page.waitForText('Tide path survey');
+
+  const source = await page.view.evaluate(`(() => {
+    const row = [...document.querySelectorAll('main li')].find((item) =>
+      item.textContent.includes('The path by the pond is clear.'));
+    const link = row?.querySelector('a');
+    return { href: link?.getAttribute('href'), title: link?.textContent };
+  })()`);
+
+  const history = await page.waitForText('Cedar · claude-haiku-5-5');
+
+  expect({ source, history }).toStrictEqual({
+    source: { href: `/threads/${sourceID}`, title: 'Tide path survey' },
+    history: expect.stringContaining('Which gate is open?'),
+  });
+});
+
+test('it cancels a quiet timer from the original Conversation without stopping the thread', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -2204,7 +2369,9 @@ test('it ends the wait for a quiet conversation when you stop the conversation',
   const readWaits = async () => {
     const read = await laptop.act('threads.list-waits', {});
 
-    return read.kind === 'done' ? read.value.map((wait) => wait.on) : [];
+    invariant(read.kind === 'done', 'nixie listed its waits');
+
+    return read.value;
   };
 
   await page.signIn();
@@ -2213,10 +2380,14 @@ test('it ends the wait for a quiet conversation when you stop the conversation',
 
   const before = await readWaits();
 
-  await page.clickButton('Stop');
-  await page.waitForButton('Stop the conversation');
-  await page.clickButton('Stop the conversation');
-  await page.waitForText('Restart');
+  const quiet = before.find((wait) => wait.on === 'conversation.quiet');
+
+  invariant(quiet !== undefined, 'the quiet wait is active');
+
+  await page.view.click('details[aria-label="Queued sends and timers"] > summary');
+  await page.clickButton('Cancel timer');
+  await page.waitForText('Timer cancelled.');
+  await page.waitForButton('Pause');
 
   await waitFor(async () => {
     const after = await readWaits();
@@ -2224,7 +2395,7 @@ test('it ends the wait for a quiet conversation when you stop the conversation',
     expect(after).toStrictEqual([]);
   });
 
-  expect(before).toStrictEqual(['conversation.quiet']);
+  expect(before.map((wait) => wait.on)).toStrictEqual(['conversation.quiet']);
 });
 
 test('it posts once a message whose answer was lost, after nixie restarted and the page reloaded', async () => {
@@ -2239,7 +2410,7 @@ test('it posts once a message whose answer was lost, after nixie restarted and t
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
-  await page.loseReplies('conversation.post');
+  await page.loseReplies('conversation.send');
   await page.send('I watered the ferns.');
   await page.waitForButton('Discard');
 
@@ -2258,12 +2429,15 @@ test('it posts once a message whose answer was lost, after nixie restarted and t
 
   const shown = await page.waitForText('I watered the ferns.');
   const laptop = await restarted.enrol('Laptop');
-  const read = await restarted.client(laptop.token).act('conversation.read', {});
+
+  const read = await restarted.client(laptop.token).act('conversation.read-thread', {
+    threadID: 'conversation',
+  });
 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
   expect({
-    messages: read.value.length,
+    messages: read.value.messages.length,
     requests: model.requests.length,
     timesShown: shown.split('I watered the ferns.').length - 1,
     offersDiscard: shown.includes('Discard'),
@@ -2276,7 +2450,7 @@ test('it drops the copy of a message whose answer was lost, once you had nixie f
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
-  await page.loseReplies('conversation.post');
+  await page.loseReplies('conversation.send');
   await page.send('The shears need oil.');
   await page.waitForText('No answer yet');
 
@@ -2311,7 +2485,7 @@ test('it says that a message may have been sent, and offers no second send, once
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
-  await page.loseReplies('conversation.post');
+  await page.loseReplies('conversation.send');
   await page.send('The shears need oil.');
   await page.waitForText('No answer yet');
   await ctx.advanceSignedIn(page, RESULTS_KEPT_MS);
@@ -2374,13 +2548,16 @@ test('it posts once a message you wrote while nixie was stopped, with two tabs o
   await other.waitForText('The ferns thank you.');
 
   const laptop = await restarted.enrol('Laptop');
-  const read = await restarted.client(laptop.token).act('conversation.read', {});
+
+  const read = await restarted.client(laptop.token).act('conversation.read-thread', {
+    threadID: 'conversation',
+  });
 
   invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
   expect({
     offersDiscard: heard.includes('Discard'),
-    messages: read.value.length,
+    messages: read.value.messages.length,
     requests: model.requests.length,
   }).toStrictEqual({ offersDiscard: true, messages: 2, requests: 1 });
 });

@@ -1,0 +1,247 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
+import { readAgain } from '../../../system/act/read-again.ts';
+import { useActors } from '../../../system/actors/use-actors.ts';
+import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
+import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import { pickField } from '../../../system/utils/pick-field.ts';
+import { mergeMessages } from '../merge-messages.ts';
+import { OpenTurnContext } from '../open-turn-context.ts';
+import { OutboxContext } from '../outbox-context.ts';
+import { RetryWaitContext } from '../retry-wait-context.ts';
+import { ThreadConversation } from '../thread-conversation.tsx';
+import { useOutbox } from '../use-outbox.ts';
+import { ThreadModelControl } from './thread-model-control.tsx';
+import { ThreadParticipants } from './thread-participants.tsx';
+import { toThreadMessage } from './to-thread-message.ts';
+import { useThreadAgents } from './use-thread-agents.ts';
+import { useThreadDraft } from './use-thread-draft.ts';
+import { useThreadHistory } from './use-thread-history.ts';
+import { useThreadPreviews } from './use-thread-previews.ts';
+
+export interface ThreadPageProps {
+  readonly threadID: string;
+  readonly linkedMessageID?: string | undefined;
+}
+
+export function ThreadPage(props: ThreadPageProps): ReactNode {
+  const threadID = props.threadID;
+  const isOriginal = threadID === CONVERSATION_THREAD_ID;
+  const linkedMessageID = props.linkedMessageID;
+  const queryClient = useQueryClient();
+  const actors = useActors();
+  const agents = useThreadAgents();
+  const draft = useThreadDraft(threadID);
+  const originalOutbox = use(OutboxContext);
+  const originalWait = use(RetryWaitContext);
+  const originalTurnID = use(OpenTurnContext);
+  const isLiveUnavailable = useLiveUnavailable();
+  const [isEarlierWanted, setEarlierWanted] = useState(false);
+  const [erased, setErased] = useState<readonly string[]>([]);
+
+  const onErased = useCallback((messageID: string) => {
+    setErased((current) => (current.includes(messageID) ? current : [...current, messageID]));
+  }, []);
+
+  const read = useThreadHistory(threadID, onErased);
+  const history = read.history;
+  const thread = history.data?.pages[0]?.thread;
+  const member = thread?.participants[0];
+  const membershipVersion = thread?.membershipVersion;
+  const inboxID = member?.inboxID ?? threadID;
+  const fields = membershipVersion === undefined ? undefined : { membershipVersion };
+
+  const outbox = useOutbox(
+    {
+      about: { type: 'conversation.thread', id: threadID },
+      operation: 'conversation.send',
+      ...(fields === undefined ? {} : { fields }),
+    },
+    inboxID,
+  );
+
+  const isShown = outbox.isShown;
+
+  const [previousPosts] = useState(
+    () =>
+      new Set(
+        outbox.entries.flatMap((entry) =>
+          entry.state === 'sent' ? [entry.message.clientActionID] : [],
+        ),
+      ),
+  );
+
+  useEffect(() => {
+    isShown.current = true;
+
+    return () => {
+      isShown.current = false;
+    };
+  }, [isShown]);
+
+  const names = new Map(
+    agents.flatMap((agent) => (agent.name === null ? [] : [[agent.agentID, agent.name] as const])),
+  );
+
+  const pages = (history.data?.pages ?? []).toReversed();
+
+  const messages = mergeMessages(
+    pages.flatMap((page) =>
+      page.messages.map((message) => toThreadMessage(message, actors.youID, names)),
+    ),
+    [],
+    erased,
+  );
+
+  const previews = useThreadPreviews(member?.inboxID ?? null, messages.at(-1)?.messageID ?? null);
+  const live = previews.live;
+
+  const savedSources = new Set(messages.flatMap((message) => message.sourceMessageID ?? []));
+
+  const linkedMessage =
+    linkedMessageID === undefined
+      ? undefined
+      : messages.find(
+          (message) =>
+            message.messageID === linkedMessageID || message.sourceMessageID === linkedMessageID,
+        );
+
+  const needsEarlier =
+    isEarlierWanted || (linkedMessageID !== undefined && linkedMessage === undefined);
+
+  const liveMessageID = live.turn?.messageID;
+  let turn = live.turn;
+
+  if (turn !== null && liveMessageID !== undefined) {
+    if (erased.includes(liveMessageID)) {
+      turn = null;
+    } else if (savedSources.has(liveMessageID)) {
+      turn = { ...turn, text: '' };
+    }
+  }
+
+  const fetchNextPage = history.fetchNextPage;
+  const hasNextPage = history.hasNextPage;
+  const isFetching = history.isFetching;
+  const isFetchNextPageError = history.isFetchNextPageError;
+
+  useEffect(() => {
+    if (needsEarlier && hasNextPage && !isFetching && !isFetchNextPageError) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError, needsEarlier]);
+
+  const refreshed = useRef(new Set<string>());
+  const pendingEntries = outbox.entries;
+
+  useEffect(() => {
+    const settled = pendingEntries.filter(
+      (entry) =>
+        (entry.state === 'sent' || entry.state === 'refused') &&
+        !refreshed.current.has(entry.message.clientActionID),
+    );
+
+    if (settled.length > 0) {
+      for (const entry of settled) {
+        refreshed.current.add(entry.message.clientActionID);
+      }
+
+      void readAgain(queryClient, [...buildOperationKey('conversation.read-thread'), threadID]);
+    }
+  }, [pendingEntries, queryClient, threadID]);
+
+  const entries = outbox.entries.filter(
+    (entry) =>
+      entry.state !== 'sent' ||
+      (entry.isEarlier !== true &&
+        !previousPosts.has(entry.message.clientActionID) &&
+        !erased.includes(String(pickField(entry.value, 'messageID')))),
+  );
+
+  const oldEntries = isOriginal
+    ? (originalOutbox?.entries.filter((entry) => entry.state !== 'sent') ?? [])
+    : [];
+
+  const oldActionIDs = new Set(oldEntries.map((entry) => entry.message.clientActionID));
+
+  const agentLabel = member === undefined ? undefined : names.get(member.agentID);
+
+  const readOn = async () => {
+    await readAgain(queryClient, read.queryKey);
+  };
+
+  const missingStatus = history.isError ? 'failed' : 'pending';
+  const status = thread === undefined ? missingStatus : 'ready';
+
+  return (
+    <ThreadConversation
+      agentLabel={agentLabel}
+      conversation={{
+        status,
+        messages,
+        replies: live.replies.filter(
+          (reply) => !erased.includes(reply.messageID) && !savedSources.has(reply.messageID),
+        ),
+        turn:
+          turn ??
+          (isOriginal && originalTurnID !== null
+            ? { turnID: originalTurnID, text: '', calls: [] }
+            : null),
+        endedTurns: live.endedTurns,
+        isLiveUnavailable,
+        hasEarlier: hasNextPage,
+        pageStarts: pages.flatMap((page) =>
+          page.messages.slice(0, 1).map((message) => message.atMs),
+        ),
+        isEarlierLoading: history.isFetchingNextPage,
+        isEarlierFailed: isFetchNextPageError,
+        onEarlierRetry: () => {
+          void fetchNextPage({ cancelRefetch: false });
+        },
+        onReloadRetry: () => {
+          void readOn();
+        },
+        onReadOn: readOn,
+        onForgotten: (messageID) => {
+          onErased(messageID);
+          void readOn();
+        },
+      }}
+      header={
+        <header className={pageStyles.page}>
+          <Link className={pageStyles.link} to="/threads">
+            Threads
+          </Link>
+          {thread === undefined ? null : <h1 className={pageStyles.heading}>{thread.subject}</h1>}
+          <ThreadParticipants names={names} participants={thread?.participants ?? []} />
+          {member === undefined ? null : (
+            <ThreadModelControl key={member.membershipID} participant={member} />
+          )}
+        </header>
+      }
+      inboxID={inboxID}
+      isOrdinary
+      isSendDisabled={membershipVersion === undefined}
+      linkedMessageID={linkedMessage?.messageID ?? linkedMessageID}
+      onEarlierWanted={setEarlierWanted}
+      outbox={{
+        ...outbox,
+        ...draft,
+        entries: [...oldEntries, ...entries],
+        send: (clientActionID) => {
+          if (oldActionIDs.has(clientActionID)) {
+            originalOutbox?.send(clientActionID);
+          } else {
+            outbox.send(clientActionID, fields);
+          }
+        },
+      }}
+      shownWait={previews.retryWait ?? (isOriginal ? originalWait : null)}
+      threadID={threadID}
+    />
+  );
+}

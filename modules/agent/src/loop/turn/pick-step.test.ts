@@ -26,7 +26,6 @@ function setupTest(hasContext = false) {
     hasContext,
     isLasting: false,
     newMessageID: null,
-    requestLimit: 3,
     scopeID: null,
     nowMs: 1_000_000,
     model: null,
@@ -162,29 +161,24 @@ test('it waits for new messages on a thread with no open turn', () => {
   ]);
 });
 
-test.each([
-  { limit: 1, step: { kind: 'end-turn', turnID: 't-1', end: { outcome: 'limit' } } },
-  { limit: 2, step: { kind: 'compact', turnID: 't-1', contextTokens: 900 } },
-  { limit: null, step: { kind: 'compact', turnID: 't-1', contextTokens: 900 } },
-])(
-  'it counts summary calls under the existing request limit of $limit and keeps the starting size',
-  (row) => {
-    const ctx = setupTest();
+test('it keeps the starting context size after a summary tool call', () => {
+  const ctx = setupTest();
 
-    const records = ctx.build(
-      ctx.answer('r-0', 900, 't-0'),
-      ctx.turnEnded('t-0'),
-      ctx.input(),
-      ctx.compacting('r-1'),
-      ctx.toolUses('r-1', ['c-1']),
-      ctx.ended('c-1'),
-    );
+  const records = ctx.build(
+    ctx.answer('r-0', 900, 't-0'),
+    ctx.turnEnded('t-0'),
+    ctx.input(),
+    ctx.compacting('r-1'),
+    ctx.toolUses('r-1', ['c-1']),
+    ctx.ended('c-1'),
+  );
 
-    expect(
-      pickStep(records, { ...ctx.facts, requestLimit: row.limit, isLasting: row.limit === null }),
-    ).toStrictEqual(row.step);
-  },
-);
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
+    kind: 'compact',
+    turnID: 't-1',
+    contextTokens: 900,
+  });
+});
 
 test('it sends the first request of a turn that holds a new message', () => {
   const ctx = setupTest();
@@ -562,7 +556,6 @@ test.each([
     const step = pickStep(ctx.build(ctx.input(), ...cuts), {
       ...ctx.facts,
       isLasting: row.isLasting,
-      requestLimit: null,
     });
 
     expect(step.kind).toBe(row.kind);
@@ -583,7 +576,7 @@ test('it counts the failed requests of a thread with a run from the last answer'
     ctx.failed('r-3', 'rate_limit'),
   );
 
-  expect(pickStep(records, { ...ctx.facts, requestLimit: null })).toStrictEqual({
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
@@ -674,7 +667,6 @@ test.each([
 
   const facts = {
     ...ctx.facts,
-    requestLimit: null,
     settings: { ...ctx.facts.settings, unansweredLimit: 3 },
   };
 
@@ -702,7 +694,7 @@ test.each([
       ...requestIDs.flatMap((requestID) => [ctx.started(requestID), ctx.cut(requestID)]),
     );
 
-    expect(pickStep(records, { ...ctx.facts, requestLimit: null })).toStrictEqual(row.step);
+    expect(pickStep(records, ctx.facts)).toStrictEqual(row.step);
   },
 );
 
@@ -754,7 +746,7 @@ test('it reads the context and rebuilds the transcript before a request that a m
   ]);
 });
 
-test('it rebuilds the transcript once for a request refused for its size, and fails the turn when the next one is refused too, at the request limit or not', () => {
+test('it rebuilds the transcript once for a request refused for its size, and fails the turn when the next one is refused too', () => {
   const ctx = setupTest();
   const first = ctx.build(ctx.input(), ctx.started(), ctx.failed('r-1', 'overflow'));
 
@@ -767,17 +759,8 @@ test('it rebuilds the transcript once for a request refused for its size, and fa
     ctx.failed('r-2', 'overflow'),
   );
 
-  expect([
-    pickStep(first, ctx.facts),
-    pickStep(again, ctx.facts),
-    pickStep(again, { ...ctx.facts, requestLimit: 2 }),
-  ]).toStrictEqual([
+  expect([pickStep(first, ctx.facts), pickStep(again, ctx.facts)]).toStrictEqual([
     { kind: 'renew', turnID: 't-1', reason: 'overflow' },
-    {
-      kind: 'end-turn',
-      turnID: 't-1',
-      end: { outcome: 'failed', reason: { kind: 'overflow-after-rebuild', contextWindow: 1000 } },
-    },
     {
       kind: 'end-turn',
       turnID: 't-1',
@@ -801,7 +784,7 @@ test('it fails the turn when a cut came between the rebuild and the refusal for 
       ctx.failed('r-3', 'overflow'),
     );
 
-  const facts = { ...ctx.facts, isLasting: true, requestLimit: null };
+  const facts = { ...ctx.facts, isLasting: true };
   const cut = build(ctx.cut('r-2'));
   const failed = build(ctx.failed('r-2', 'rate_limit'));
 
@@ -964,12 +947,12 @@ test('it compacts at a turn start from the newest answer that reported usage', (
   });
 });
 
-test('it ends the turn at the request limit', () => {
+test('it keeps requesting after more than one hundred successful requests', () => {
   const ctx = setupTest();
 
   const records = ctx.build(
     ctx.input(),
-    ...['r-1', 'r-2', 'r-3'].flatMap((requestID) => [
+    ...Array.from({ length: 101 }, (_, index) => `r-${String(index + 1)}`).flatMap((requestID) => [
       ctx.started(requestID),
       ctx.toolUses(requestID, [`c-${requestID}`]),
       ctx.ended(`c-${requestID}`),
@@ -977,25 +960,6 @@ test('it ends the turn at the request limit', () => {
   );
 
   expect(pickStep(records, ctx.facts)).toStrictEqual({
-    kind: 'end-turn',
-    turnID: 't-1',
-    end: { outcome: 'limit' },
-  });
-});
-
-test('it sends past the request limit on a thread with no request limit', () => {
-  const ctx = setupTest();
-
-  const records = ctx.build(
-    ctx.input(),
-    ...['r-1', 'r-2', 'r-3'].flatMap((requestID) => [
-      ctx.started(requestID),
-      ctx.toolUses(requestID, [`c-${requestID}`]),
-      ctx.ended(`c-${requestID}`),
-    ]),
-  );
-
-  expect(pickStep(records, { ...ctx.facts, requestLimit: null })).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
@@ -1200,7 +1164,7 @@ test('it gets a fresh retry after the model made progress since the last output 
     capped('r-3'),
   );
 
-  expect(pickStep(records, { ...ctx.facts, requestLimit: null })).toStrictEqual({
+  expect(pickStep(records, ctx.facts)).toStrictEqual({
     kind: 'renew',
     turnID: 't-1',
     reason: 'output-cap',
@@ -1220,7 +1184,6 @@ test('it asks for the summary again after a refused key, and counts no try', () 
 
   const facts = {
     ...ctx.facts,
-    requestLimit: 1,
     settings: { ...ctx.facts.settings, unansweredLimit: 1 },
   };
 
@@ -1322,7 +1285,7 @@ test('it retries a passing failure past the unanswered limit on a thread that is
     ctx.failed('r-3', 'rate_limit'),
   );
 
-  expect(pickStep(records, { ...ctx.facts, isLasting: true, requestLimit: null })).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
@@ -1342,7 +1305,7 @@ test.each([{ error: 'sandbox' }, { error: 'out_of_memory' }] as const)(
       ctx.failed('r-2', row.error),
     );
 
-    expect(pickStep(records, { ...ctx.facts, isLasting: true, requestLimit: null })).toStrictEqual({
+    expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
       kind: 'end-turn',
       turnID: 't-1',
       end: { outcome: 'failed', reason: { kind: 'unanswered', count: 2 } },
@@ -1363,7 +1326,7 @@ test('it counts cut requests anew after a passing failure on a thread that is th
     ctx.cut('r-3'),
   );
 
-  expect(pickStep(records, { ...ctx.facts, isLasting: true, requestLimit: null })).toStrictEqual({
+  expect(pickStep(records, { ...ctx.facts, isLasting: true })).toStrictEqual({
     kind: 'request',
     turnID: 't-1',
     cutBy: null,
@@ -1768,7 +1731,6 @@ test.each([
     const facts = {
       ...ctx.facts,
       isLasting: true,
-      requestLimit: null,
       settings: { ...ctx.facts.settings, unansweredLimit: 3 },
       newMessageID: row.newMessageID,
       nowMs: atMs + 1,

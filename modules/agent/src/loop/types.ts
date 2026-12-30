@@ -119,7 +119,6 @@ export interface LoopSettings {
   // How many tokens of the recent messages a rebuilt transcript opens with, such as after an
   // old result expires.
   readonly rebuildTokens: number;
-  readonly maxRequestsPerTurn: number;
 
   // How many failed or interrupted requests in a row end the turn as failed. A thread that is there
   // for good counts only the interrupted ones and those its sandbox failed. The health check tells of
@@ -144,7 +143,6 @@ export type LoopOptions = Partial<
     | 'headsUp'
     | 'summaryTokens'
     | 'recentTokens'
-    | 'maxRequestsPerTurn'
     | 'unansweredLimit'
   >
 >;

@@ -79,7 +79,7 @@ export async function writeDelivery(
 
   const repeat = await tx.db
     .selectFrom('threads_messages')
-    .select(['message_id', 'wakes'])
+    .select(['message_id', 'delivered_wake', 'wake_limit_reached'])
     .where('thread_id', '=', request.threadID)
     .where('sender', '=', request.sender)
     .where('sender_key', '=', keyDigest)
@@ -89,8 +89,9 @@ export async function writeDelivery(
     return {
       kind: 'accepted',
       messageID: repeat.message_id,
-      wakes: repeat.wakes === 1,
+      wakes: repeat.delivered_wake === 1,
       isRepeat: true,
+      ...(repeat.wake_limit_reached === 1 ? { wakeLimitReached: true } : {}),
     };
   }
 
@@ -108,6 +109,7 @@ export async function writeDelivery(
   const isForUser = facts.isForUser(request.type);
   const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
   const isWakeRefused = delivery.wake !== false && isPastLimit && !isForUser;
+  const isPeer = delivery.wakeChain?.kind === 'peer';
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
   const schema = facts.findFileSchema(request.type);
 
@@ -119,7 +121,7 @@ export async function writeDelivery(
           schema,
           value: delivery.value,
           threadID: request.threadID,
-          message,
+          message: delivery.reference ?? message,
           from: toGiver(request),
         });
 
@@ -131,10 +133,12 @@ export async function writeDelivery(
     kind: THREAD_KINDS.delivered,
     subject: message,
 
-    references:
-      request.actionID === undefined
+    references: [
+      ...(request.actionID === undefined
         ? []
-        : [{ role: 'quotes', target: { type: 'kernel.action', id: request.actionID } }],
+        : [{ role: 'quotes', target: { type: 'kernel.action', id: request.actionID } }]),
+      ...(delivery.reference === undefined ? [] : [{ role: 'quotes', target: delivery.reference }]),
+    ],
     clear: {
       threadID: request.threadID,
       type: request.type,
@@ -142,6 +146,8 @@ export async function writeDelivery(
       keyDigest,
       from: { ...toStoredFrom(request, facts.userID) },
       wakes,
+      ...(delivery.wakeChain === undefined ? {} : { wakeChain: delivery.wakeChain.kind }),
+      ...(isPeer && isWakeRefused ? { wakeLimitReached: true } : {}),
       wakesAtMs: typeof delivery.wake === 'object' ? delivery.wake.atMs : 0,
       wakesInRow,
       actionID: request.actionID ?? null,
@@ -154,10 +160,11 @@ export async function writeDelivery(
     // says it holds them, and never from a typed value that has a text field.
     payload: {
       type: request.type,
-      value: delivery.value,
+      value: delivery.reference === undefined ? delivery.value : null,
+      ...(delivery.reference === undefined ? {} : { reference: { ...delivery.reference } }),
       ...(facts.hasWords(request.type) ? { hasWords: true } : {}),
       ...(delivery.dueAtMs === undefined ? {} : { dueAtMs: delivery.dueAtMs }),
-      ...(isWakeRefused ? { isPastLimit: true } : {}),
+      ...(isWakeRefused && !isPeer ? { isPastLimit: true } : {}),
     },
   });
 
@@ -168,11 +175,16 @@ export async function writeDelivery(
     'thread' in delivery.from &&
     delivery.from.thread === facts.wakeLimit.tells;
 
-  if (times !== null && isWakeRefused && !isTold) {
+  if (times !== null && isWakeRefused && !isTold && !isPeer) {
     await writeWakeLimitReached(tx, facts, request, { times, from: count.from });
   }
 
-  return { kind: 'accepted', messageID: message.id, wakes };
+  return {
+    kind: 'accepted',
+    messageID: message.id,
+    wakes,
+    ...(isPeer && isWakeRefused ? { wakeLimitReached: true } : {}),
+  };
 }
 
 interface Count {
@@ -193,12 +205,17 @@ async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): P
   }
 
   const from = request.delivery.from;
+  const wakeChain = request.delivery.wakeChain;
 
-  const sender =
-    from !== undefined && 'thread' in from ? await readThreadRow(tx, from.thread) : null;
+  if (wakeChain?.kind === 'reset') {
+    return { wakesInRow: 0, wokenBy: null, from: null };
+  }
+
+  const source = wakeChain?.from ?? (from !== undefined && 'thread' in from ? from.thread : null);
+  const sender = source === null ? null : await readThreadRow(tx, source);
 
   if (sender === null) {
-    return { wakesInRow: 0, wokenBy: null, from: null };
+    return { wakesInRow: wakeChain?.kind === 'peer' ? 1 : 0, wokenBy: null, from: null };
   }
 
   return {

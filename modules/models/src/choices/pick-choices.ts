@@ -8,6 +8,7 @@ export function pickChoices(values: ModelsValues, first: FirstModel | null): Cho
       task: null,
       small: null,
       taskModels: {},
+      agentModels: {},
     }
   );
 }

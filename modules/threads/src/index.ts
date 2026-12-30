@@ -21,6 +21,7 @@ export type * from './types.ts';
 export type {
   ForgetMessage,
   ForgottenMessage,
+  OrdinaryRecordLookup,
   ReadRecord,
   RecordQuery,
   RecordedMessage,

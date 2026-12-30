@@ -507,7 +507,7 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
   const findMessage = (clientActionID: string): UnsentMessage | undefined =>
     store.list().find((message) => message.clientActionID === clientActionID);
 
-  const send = (clientActionID: string): void => {
+  const send: UnsentSender['send'] = (clientActionID, fields) => {
     const message = findMessage(clientActionID);
 
     if (message === undefined) {
@@ -523,7 +523,9 @@ export function createUnsentSender(options: UnsentSenderOptions): UnsentSender {
         }
       })
       .with('refused', () => {
-        rename(message, { isChosen: true, hasUploadedAgain: false });
+        const updated = fields === undefined ? {} : { fields };
+
+        rename(message, { isChosen: true, hasUploadedAgain: false, ...updated });
       })
       .with('asked', 'maybe-sent', 'files-missing', () => {})
       .exhaustive();

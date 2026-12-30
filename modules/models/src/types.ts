@@ -1,5 +1,5 @@
 import type { ChosenModel, ModelChoice, ModelUsage } from '@heynixie/agent';
-import type { FeatureNetwork } from '@heynixie/kernel';
+import type { Actor, FeatureNetwork, WiredRead } from '@heynixie/kernel';
 import type { DefaultSignIn, SecretHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { z } from 'zod';
@@ -137,19 +137,31 @@ export interface FirstModel {
   readonly choice: ModelChoice;
 }
 
-export interface TaskModel {
+export interface NamedModel {
   readonly choice: ModelChoice;
 
-  // When to pick it, for whoever starts a task.
+  // When to pick it.
   readonly about: string;
 }
+
+export interface ModelAgentTarget {
+  readonly actor: Actor;
+  readonly agentID?: string | undefined;
+}
+
+export type ReadAgentModelAccess = (
+  wired: WiredRead,
+  target: ModelAgentTarget,
+  models: Readonly<Record<string, NamedModel>>,
+) => Promise<ReadonlySet<string> | null>;
 
 // null for the task role: whatever the conversation runs on. null for small: it is off.
 export interface Choices {
   readonly conversation: ModelChoice | null;
   readonly task: ModelChoice | null;
   readonly small: ModelChoice | null;
-  readonly taskModels: Readonly<Record<string, TaskModel>>;
+  readonly taskModels: Readonly<Record<string, NamedModel>>;
+  readonly agentModels: Readonly<Record<string, NamedModel>>;
 }
 
 // The most tokens a request of each may hold. null: the whole window of its model.
@@ -160,7 +172,10 @@ export interface ContextWindows {
 
 // What a request is for: a role, or a task model by its name. null in place of the name is the task
 // role.
-export type AskedFor = { readonly role: ModelRole } | { readonly taskModel: string | null };
+export type AskedFor =
+  | { readonly role: ModelRole }
+  | { readonly taskModel: string | null }
+  | { readonly agentModel: string };
 
 export type WaitReason =
   | 'none-chosen'

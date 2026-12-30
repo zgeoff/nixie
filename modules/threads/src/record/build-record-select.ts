@@ -1,9 +1,10 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { sql } from 'kysely';
 import type { ThreadsScope } from '../types.ts';
 import type { Speaker } from './types.ts';
 
 export interface RecordFilter {
-  readonly threadID: string;
+  readonly threadID: string | readonly string[];
   readonly include: readonly Speaker[];
 
   // The types that hold words.
@@ -18,7 +19,6 @@ export interface RecordFilter {
 export function buildRecordSelect(tx: ReadTx<ThreadsScope>, filter: RecordFilter) {
   let select = tx.db
     .selectFrom('threads_messages')
-    .where('thread_id', '=', filter.threadID)
     .where('type', 'in', filter.types)
     .where('state', 'in', ['unread', 'taken', 'shown'])
     .where((eb) =>
@@ -34,6 +34,19 @@ export function buildRecordSelect(tx: ReadTx<ThreadsScope>, filter: RecordFilter
         }),
       ),
     );
+
+  const threadID = filter.threadID;
+
+  select =
+    typeof threadID === 'string'
+      ? select.where('thread_id', '=', threadID)
+      : select.where((eb) =>
+          eb(
+            sql`${eb.ref('thread_id')} in (select value from json_each(${JSON.stringify(threadID)}))`,
+            '=',
+            1,
+          ),
+        );
 
   if (filter.fromMs !== undefined) {
     select = select.where('at_ms', '>=', filter.fromMs);

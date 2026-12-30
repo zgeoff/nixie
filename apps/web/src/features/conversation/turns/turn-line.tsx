@@ -15,6 +15,7 @@ export interface TurnLineProps {
   readonly entry: TurnEntry;
   readonly messages: readonly Message[];
   readonly youID: string;
+  readonly threadID?: string | undefined;
 }
 
 const item = css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' });
@@ -29,7 +30,7 @@ export function TurnLine(props: TurnLineProps): ReactNode {
     ))
     .with({ kind: 'tools' }, (entry) => (
       <li className={item}>
-        <ToolsLine entry={entry} />
+        <ToolsLine entry={entry} threadID={props.threadID} />
       </li>
     ))
     .with({ kind: 'cut' }, (entry) => (
@@ -52,7 +53,7 @@ export function TurnLine(props: TurnLineProps): ReactNode {
     ))
     .with({ kind: 'record' }, (entry) => (
       <li className={item}>
-        <RecordLine record={entry.record} />
+        <RecordLine record={entry.record} threadID={props.threadID} />
       </li>
     ))
     .exhaustive();

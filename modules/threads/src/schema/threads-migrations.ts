@@ -219,4 +219,22 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await db.schema.alterTable('threads_waits').dropColumn('set_seq').execute();
     },
   },
+  {
+    name: 'keep-inbox-wakes',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_threads ADD COLUMN has_user_input INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+
+      await sql`ALTER TABLE threads_messages ADD COLUMN delivered_wake INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+
+      await sql`ALTER TABLE threads_messages ADD COLUMN wake_limit_reached INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+
+      await sql`ALTER TABLE threads_messages ADD COLUMN wake_chain TEXT`.execute(db);
+    },
+  },
 ];

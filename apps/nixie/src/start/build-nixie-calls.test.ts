@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -36,8 +37,8 @@ async function setupTest() {
 
   const installed = await writeInstalledStore(folder);
 
-  const noted = Array.from({ length: 8 }, () => ({ text: 'Noted.' }));
-  const scripted = buildScriptedProvider(noted);
+  const noted = buildScriptedProvider(Array.from({ length: 8 }, () => ({ text: 'Noted.' })));
+  const scripted = buildScriptedProvider();
 
   // The summary asks the conversation's model too, with no tools, and at no fixed time beside its turns.
   const summaries = buildScriptedProvider([]);
@@ -53,7 +54,8 @@ async function setupTest() {
         ...buildScriptedModels(),
         harness: () => ({
           stream: (request, signal) => {
-            const asked = request.tools.length === 0 ? summaries : scripted;
+            const chat = scripted.countLeft() > 0 ? scripted : noted;
+            const asked = request.tools.length === 0 ? summaries : chat;
 
             return asked.provider.stream(request, signal);
           },
@@ -97,6 +99,7 @@ async function setupTest() {
     nixie,
     desk,
     speech,
+    scripted,
     summaries,
     clock,
     readSession,
@@ -110,7 +113,7 @@ async function setupTest() {
 
       return page.parse(read.value).entries.map((entry) => [entry.who, entry.text]);
     },
-    readLastRequest: () => JSON.stringify(scripted.requests.at(-1)?.messages ?? []),
+    readLastRequest: () => JSON.stringify(noted.requests.at(-1)?.messages ?? []),
 
     // Opens the screen page of the browser that calls, and of a second one.
     openScreens: async () => {
@@ -162,6 +165,9 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'skills_read',
       'tasks_list',
       'tasks_message',
+      'threads_find',
+      'threads_list',
+      'threads_send',
       'time_now',
       'tool_call',
       'tool_search',
@@ -236,20 +242,31 @@ test('it gives a new speech session pinned instructions and the recent chat as b
 
   invariant(pinned.kind === 'done', `the pin ended ${pinned.kind}`);
 
-  await ctx.desk.act('conversation.post', {
-    text: 'We are baking rolls on Saturday. Compare plum-plum-plum-plum with sample-mint-lantern.',
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const thread = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(thread.kind === 'done', 'the ordinary conversation is available');
+
+  const sent = await ctx.desk.act('conversation.send', {
+    threadID,
+    membershipVersion: thread.value.thread.membershipVersion,
+    message:
+      'We are baking rolls on Saturday. Compare plum-plum-plum-plum with sample-mint-lantern.',
   });
+
+  invariant(sent.kind === 'done', 'the ordinary message was sent');
 
   await waitFor(() => {
     expect(ctx.readLastRequest()).toContain('We are baking rolls on Saturday.');
   });
 
   await waitFor(async () => {
-    const conversation = await ctx.desk.act('conversation.read', {});
+    const conversation = await ctx.desk.act('conversation.read-thread', { threadID });
 
     invariant(conversation.kind === 'done', `the conversation read ended ${conversation.kind}`);
 
-    expect(conversation.value).toContainEqual(expect.objectContaining({ text: 'Noted.' }));
+    expect(conversation.value.messages).toContainEqual(expect.objectContaining({ text: 'Noted.' }));
   });
 
   await ctx.startCall();
@@ -271,6 +288,141 @@ test('it gives a new speech session pinned instructions and the recent chat as b
       '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
       '{"who":"assistant","text":"Noted."}',
   });
+});
+
+test('it keeps failed turns out of speech and attributes another agent’s cross-thread post', async () => {
+  const ctx = await setupTest();
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  ctx.scripted.push({ text: 'The brushes are drying by the sink.' });
+
+  const first = await ctx.desk.act('conversation.send', {
+    threadID,
+    membershipVersion: 1,
+    message: 'Where are the brushes?',
+  });
+
+  invariant(first.kind === 'done');
+
+  await waitFor(async () => {
+    const history = await ctx.desk.act('conversation.read-thread', { threadID });
+
+    invariant(history.kind === 'done');
+
+    invariant(
+      history.value.messages.some(
+        (message) => message.text === 'The brushes are drying by the sink.',
+      ),
+      'the first agent’s reply is visible in thread history',
+    );
+  });
+
+  ctx.scripted.push({
+    fail: { error: 'invalid_request', detail: 'The model refused this draft.' },
+  });
+
+  const sent = await ctx.desk.act('conversation.send', {
+    threadID,
+    membershipVersion: 1,
+    message: 'Which brushes are still wet?',
+  });
+
+  invariant(sent.kind === 'done');
+
+  const failure = await waitFor(async () => {
+    const history = await ctx.desk.act('conversation.read-thread', { threadID });
+
+    invariant(history.kind === 'done');
+
+    const failureText = history.value.messages.find((message) => message.turnID !== null)?.text;
+
+    invariant(
+      typeof failureText === 'string' && failureText !== '',
+      'the failed turn is visible in thread history',
+    );
+
+    return failureText;
+  });
+
+  const origin = await ctx.desk.act('conversation.create-thread', { message: 'Brush inventory' });
+
+  invariant(origin.kind === 'done');
+
+  const originThreadID = field.id('conversation.thread').parse(origin.value.threadID);
+
+  const history = await ctx.desk.act('conversation.read-thread', { threadID: originThreadID });
+
+  invariant(history.kind === 'done');
+
+  const [sender] = history.value.thread.participants;
+
+  invariant(sender !== undefined);
+
+  const assistant = ctx.nixie.host.capability(
+    ctx.nixie.actors.assistant,
+    ['conversation.post-thread'],
+    { cause: [{ type: 'threads.thread', id: sender.inboxID }] },
+  );
+
+  const post = await assistant.actByName('conversation.post-thread', {
+    threadID,
+    message: 'The flat brush is dry.',
+  });
+
+  invariant(post.kind === 'asked', () => JSON.stringify(post));
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done');
+
+  const approval = waiting.value.find((question) => question.id === post.questionID);
+
+  invariant(approval?.description.kind === 'drawn');
+
+  const approved = await ctx.desk.act('kernel.answer', {
+    questionID: approval.id,
+    choice: 'approve',
+    seenDescriptionVersion: approval.description.version,
+  });
+
+  invariant(approved.kind === 'done');
+
+  const added = await ctx.desk.act('agents.create', { name: 'Alder' });
+
+  invariant(added.kind === 'done');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  await ctx.startCall();
+
+  const told = await waitFor(() => {
+    const [background] = ctx.readSession(0).told;
+
+    invariant(background !== undefined, 'the new session has no background yet');
+
+    return background;
+  });
+
+  expect({
+    includesFailure: told.includes(failure),
+    includesPeerReply: told.includes(
+      JSON.stringify({
+        who: 'others',
+        text: 'The brushes are drying by the sink.',
+        sentBy: { agentID: sender.agentID },
+      }),
+    ),
+    includesPeer: told.includes(
+      JSON.stringify({
+        who: 'others',
+        text: 'The flat brush is dry.',
+        sentBy: { agentID: sender.agentID, thread: originThreadID },
+      }),
+    ),
+  }).toStrictEqual({ includesFailure: false, includesPeerReply: true, includesPeer: true });
 });
 
 test('it gives a call the selected agent’s tools and omits pins when shared memory is off', async () => {
@@ -306,6 +458,76 @@ test('it gives a call the selected agent’s tools and omits pins when shared me
   expect(session.tools).toIncludeAllMembers(['calls_goodbye', 'notebook_read']);
   expect(session.tools).not.toContain('spending_read');
   expect(session.instructions).not.toContain('Keep the blue bowl on the lower shelf.');
+});
+
+test('it lists the configured named models from a call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('models.choose', {
+    agentModels: {
+      quick: {
+        choice: { provider: 'shed', model: 'orchard-small' },
+        about: 'For short questions',
+      },
+    },
+  });
+
+  ctx.speech.script({ use: [{ name: 'tool_call', input: { name: 'models_list' } }] });
+
+  await ctx.startCall();
+
+  ctx.speech.hear('Which models can you choose?');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(1);
+  });
+
+  expect(ctx.readSession(0).results[0]).toContain(
+    '{"models":[{"name":"quick","about":"For short questions"}]}',
+  );
+});
+
+test('it reads the words of the current call through log_read', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script({ use: [{ name: 'log_read', input: {} }] });
+
+  await ctx.startCall();
+
+  ctx.speech.hear('The seed trays are on the porch.');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(1);
+  });
+
+  expect(ctx.readSession(0).results[0]).toContain('"text":"The seed trays are on the porch."');
+});
+
+test('it leaves call words out of a log read filtered by ordinary thread membership', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.desk.act('agents.list', {});
+
+  invariant(listed.kind === 'done' && listed.value.defaultAgentID !== null);
+
+  const call = await ctx.startCall();
+
+  ctx.speech.script({ say: 'Understood.' });
+  ctx.speech.hear('The seedlings need water.');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(lines).toContainEqual(['user', 'The seedlings need water.']);
+  });
+
+  const read = await ctx.desk.actByName('threads.read', {
+    threadID: call.threadID,
+    agentID: listed.value.defaultAgentID,
+  });
+
+  invariant(read.kind === 'refused');
+
+  expect(read.refusal).toStrictEqual({ kind: 'unknown-thread' });
 });
 
 test('it starts a call with no price set, and asks nobody because of it', async () => {
@@ -439,6 +661,61 @@ test('it does what you ask on a call, charges the minute, and sums the call up f
     ],
     notes: ['"title":"Beds"'],
     used: 0.08,
+  });
+});
+
+test('it withdraws the assistant’s waiting proposal during a call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about shelf notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  ctx.speech.script(
+    { use: [{ name: 'notebook_write', input: { title: 'Shelf', body: 'Two blue jars.' } }] },
+    { say: 'A card waits for you.' },
+  );
+
+  const call = await ctx.startCall();
+
+  ctx.speech.hear('Make a note that the shelf holds two blue jars.');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(lines).toHaveLength(2);
+  });
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done', 'the questions were read');
+
+  const [proposal] = waiting.value;
+
+  invariant(proposal !== undefined, 'the proposal waits');
+
+  ctx.speech.script({
+    use: [
+      {
+        name: 'tool_call',
+        input: { name: 'proposals_withdraw', input: { proposalID: proposal.shortID } },
+      },
+    ],
+  });
+
+  ctx.speech.hear('Take back that proposal.');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(2);
+  });
+
+  expect({
+    result: ctx.readSession(0).results.at(-1),
+    waiting: await ctx.desk.act('kernel.questions', { state: 'open' }),
+  }).toStrictEqual({
+    result: expect.stringContaining('{"status":"withdrawn"}'),
+    waiting: { kind: 'done', value: [], actionID: expect.any(String), sources: [] },
   });
 });
 

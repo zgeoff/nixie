@@ -1876,13 +1876,13 @@ test("it refuses the conversation's code a skill that you switched off", async (
   });
 });
 
-test("it lets the conversation send a saved file that a task's code wrote", async () => {
+test('it sends a file from the ordinary conversation when its agent made it in another inbox', async () => {
   const ctx = await setupTest([]);
   const fileID = await ctx.writeCodeFile('tasks/gardenrun1', 'out/beet.txt', 'beet');
   const sent = await ctx.sendCodeFile('conversation', fileID, 'The beet count');
   const texts = await ctx.readTexts();
 
-  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent' } });
+  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID, name: 'beet.txt' } });
   expect(texts).toContain('The beet count');
 });
 
@@ -2678,7 +2678,12 @@ test('it keeps the words of a message and of its answer out of every data file w
 });
 
 test.each([
-  { name: 'log_read', input: {}, shows: /"text":null.*"text":"Noted\."/u },
+  {
+    name: 'log_read',
+    input: {},
+    shows:
+      /"text":null.*"text":"\(text from a model,[^"]+\)".*\n<model-text [^>]+>Noted\.<\/model-text/u,
+  },
   {
     name: 'actions_list',
     input: { newestFirst: true, limit: 10 },

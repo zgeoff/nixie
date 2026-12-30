@@ -2,11 +2,189 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { signInDevice } from '../../start/test-utils/sign-in-device.ts';
 import { startAssistantTestHost } from './start-assistant-test-host.ts';
+
+function setupTest() {
+  return startAssistantTestHost([], {
+    isClockStill: true,
+    isStoreInMemory: true,
+    wakeAfterMs: 60_000,
+  });
+}
+
+test('it wakes only the original Conversation and explains the clock only there', async () => {
+  const ctx = await setupTest();
+
+  ctx.scripted.push(
+    { text: 'The trail opens tomorrow.' },
+    { text: 'I have the map.' },
+    { text: 'Nothing is due.' },
+  );
+
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    message: 'Trail conditions',
+  });
+
+  invariant(opened.kind === 'done', 'the ordinary thread opened');
+
+  const read = await ctx.nixie.you.act('conversation.read-thread', {
+    threadID: field.id('conversation.thread').parse(opened.value.threadID),
+  });
+
+  invariant(read.kind === 'done', 'the ordinary thread was read');
+
+  const [inbox] = read.value.thread.participants;
+
+  invariant(inbox, 'the ordinary thread has a participant');
+
+  const waitForTurns = (threadID: string, count: number) =>
+    waitFor(async () => {
+      const turns = await ctx.nixie.you.act('agent.turns', { threadID, sinceMs: 0 });
+
+      invariant(turns.kind === 'done', 'the turns were read');
+
+      expect(turns.value.map((turn) => turn.outcome)).toStrictEqual(
+        Array.from({ length: count }, () => 'finished'),
+      );
+    });
+
+  await waitForTurns(inbox.inboxID, 1);
+
+  ctx.advanceClock(30_000);
+
+  const sent = await ctx.nixie.you.act('conversation.post', { text: 'Bring the map.' });
+
+  invariant(sent.kind === 'done', 'the Conversation message was posted');
+
+  await waitForTurns(CONVERSATION_THREAD_ID, 1);
+
+  ctx.advanceClock(60_000);
+
+  await waitForTurns(CONVERSATION_THREAD_ID, 2);
+  await waitForTurns(inbox.inboxID, 1);
+
+  expect(
+    ctx.scripted.requests.map((request) =>
+      request.system.includes(
+        'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.',
+      ),
+    ),
+  ).toStrictEqual([false, true, true]);
+
+  expect(ctx.scripted.requests[2]?.messages.at(-1)).toStrictEqual({
+    role: 'user',
+    text: expect.stringMatching(
+      /^<system-message type="heartbeat" [^>]+>\n1 minute has passed\.\n<\/system-message [^>]+>$/u,
+    ),
+  });
+});
+
+test('it starts ordinary chat with thread list, find and send and returns the signed pages to the model', async () => {
+  const ctx = await setupTest();
+
+  const models = await ctx.nixie.you.act('models.choose', {
+    agentModels: {
+      quick: {
+        choice: { provider: 'shed', model: 'orchard-small' },
+        about: 'Short questions',
+      },
+    },
+  });
+
+  invariant(models.kind === 'done', 'the model with tool search is available');
+
+  ctx.scripted.push({ text: 'The bridge is open.' });
+
+  const opening = 'Canal crossings';
+
+  const opened = await ctx.nixie.you.act('conversation.create-thread', {
+    message: opening,
+    model: 'quick',
+  });
+
+  invariant(opened.kind === 'done', 'the ordinary thread opened');
+
+  const threadID = opened.value.threadID;
+  const messageID = opened.value.messageID;
+
+  const latest = await waitFor(async () => {
+    const read = await ctx.nixie.you.act('conversation.read-thread', {
+      threadID: field.id('conversation.thread').parse(threadID),
+    });
+
+    invariant(read.kind === 'done', 'the ordinary thread was read');
+
+    const reply = read.value.messages.at(-1);
+
+    invariant(reply, 'the thread has a message');
+
+    expect(reply.text).toBe('The bridge is open.');
+
+    return reply.messageID;
+  });
+
+  expect(ctx.scripted.requests[0]?.tools.map((tool) => tool.name)).toIncludeAllMembers([
+    'threads_list',
+    'threads_find',
+    'threads_send',
+    'turn_end_silently',
+  ]);
+
+  expect(ctx.usedModels).toStrictEqual(['orchard-small']);
+
+  ctx.scripted.push(
+    {
+      toolUses: [
+        { name: 'threads_list', input: {} },
+        { name: 'threads_find', input: { query: 'canal' } },
+        { name: 'threads_read', input: { threadID, messageID } },
+      ],
+    },
+    { text: 'I found the crossing notes.' },
+  );
+
+  const sent = await ctx.nixie.you.act('conversation.post', { text: 'Find my canal notes.' });
+
+  invariant(sent.kind === 'done', 'the Conversation message was posted');
+
+  const answered = await waitFor(() => {
+    const request = ctx.scripted.requests.at(2);
+
+    invariant(request, 'the provider received a follow-up request');
+
+    return request;
+  });
+
+  const readResult = (tool: string): unknown => {
+    const result = answered.messages.find((one) => one.role === 'result' && one.name === tool);
+
+    invariant(result?.role === 'result', `the provider received a result for ${tool}`);
+
+    expect(result.isError).toBe(false);
+
+    return JSON.parse(result.text);
+  };
+
+  const summary = expect.objectContaining({ threadID, subject: opening, messageID: latest });
+
+  expect(readResult('threads_list')).toStrictEqual({
+    items: expect.arrayContaining([summary]),
+    next: null,
+  });
+
+  expect(readResult('threads_find')).toStrictEqual({ items: [summary], next: null });
+
+  expect(readResult('threads_read')).toStrictEqual({
+    items: [expect.objectContaining({ text: opening, messageID, author: { kind: 'user' } })],
+    next: null,
+  });
+});
 
 test('it starts an installed host whose store sits in the test folder', async () => {
   const testHost = await startAssistantTestHost();

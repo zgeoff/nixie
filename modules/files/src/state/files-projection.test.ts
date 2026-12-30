@@ -67,11 +67,21 @@ test('it recovers which saves named an owner when upgrading a store with older c
           mediaType: 'image/png',
           ruleType: 'image/png',
           bytes: 8,
-          threadIDs: [],
+          threadIDs: role === 'made-with' ? ['pond'] : [],
           isListed: false,
         },
         references: [{ role, target: { type: 'shed.picture', id: 'pond' } }],
         payload: { name: 'pond.png', key: '', durationMs: null },
+      });
+
+      await older.append(tx, {
+        eventID: ids.uuid(),
+        actorID: 'owner',
+        atMs: 1000,
+        kind: FILE_KINDS.opened,
+        subject: { type: 'files.bytes', id },
+        clear: { threadID: 'garden' },
+        payload: {},
       });
     }
   });
@@ -83,13 +93,13 @@ test('it recovers which saves named an owner when upgrading a store with older c
     owner
       .toTables(tx)
       .selectFrom('files_files')
-      .select(['made_with_id', 'has_legacy_reference'])
+      .select(['made_with_id', 'has_legacy_reference', 'thread_id', 'made_in_thread_id'])
       .orderBy('saved_seq')
       .execute(),
   );
 
   expect(rows).toStrictEqual([
-    { made_with_id: 'pond', has_legacy_reference: 1 },
-    { made_with_id: 'pond', has_legacy_reference: 0 },
+    { made_with_id: 'pond', has_legacy_reference: 1, thread_id: 'garden', made_in_thread_id: null },
+    { made_with_id: 'pond', has_legacy_reference: 0, thread_id: 'pond', made_in_thread_id: 'pond' },
   ]);
 });

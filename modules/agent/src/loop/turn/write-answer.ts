@@ -58,7 +58,13 @@ export async function writeAnswer(
     const messageID =
       text === ''
         ? null
-        : await run.thread.say(tx.wired, { key: requestID, text, isFinal, reservation });
+        : await run.thread.say(tx.wired, {
+            key: requestID,
+            text,
+            isFinal,
+            reservation,
+            model: answer.sentTo.model,
+          });
 
     const reply = messageID === null ? null : { type: 'threads.message', id: messageID };
 

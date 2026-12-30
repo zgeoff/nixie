@@ -244,6 +244,7 @@ export type LoopRecord = RecordBase &
         readonly kind: 'turn-ended';
         readonly turnID: string;
         readonly outcome: TurnOutcome;
+        readonly reason?: string;
         readonly silent: boolean;
 
         // The turn leaves the model's transcript: it only woke, and ended silently with no word.

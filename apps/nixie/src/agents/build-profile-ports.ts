@@ -1,5 +1,6 @@
 import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import { SUMMARY_ROLE } from '@heynixie/calls';
+import type { Participant } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import type { createModels } from '@heynixie/models';
 import { TASKS_FEATURE } from '../start/constants.ts';
@@ -12,6 +13,7 @@ type ModelChoice<Profile> = ReturnType<typeof createModels<Profile>>;
 interface ProfileNeeds<Profile> {
   readonly registry: ReturnType<typeof buildNixieAgents>;
   readonly originalActorID: string;
+  readonly readParticipation: (wired: WiredRead, inboxID: string) => Promise<Participant | null>;
   readonly modelChoice: ModelChoice<Profile>;
   readonly modelOptions: Pick<
     Parameters<ModelChoice<Profile>['buildAgentModel']>[0],
@@ -28,7 +30,18 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
     ...needs.modelOptions,
     tasks: { feature: TASKS_FEATURE, readTaskModel: needs.readTaskModel },
     askRoles: { [SUMMARY_ROLE]: 'conversation' },
-    alsoWakesOn: ['rules.rule', AGENT_SUBJECT_TYPE],
+    alsoWakesOn: ['rules.rule', AGENT_SUBJECT_TYPE, 'conversation.membership'],
+    readAgentModels: async (wired, inboxID) => {
+      const member = await needs.readParticipation(wired, inboxID);
+
+      if (member === null) {
+        return null;
+      }
+
+      const worker = await needs.registry.resolveWorker(wired, member.agentID);
+
+      return worker.kind === 'active' ? { override: member.model, preference: worker.model } : null;
+    },
   });
 
   const reader = {
@@ -41,10 +54,20 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
   return {
     model: {
       ...model,
-      readModel: (wired: WiredRead, asked: Parameters<typeof model.readModel>[1]) =>
-        readProfileModel(reader, wired, asked),
+      readModel: async (wired: WiredRead, asked: Parameters<typeof model.readModel>[1]) =>
+        (await needs.readParticipation(wired, asked.threadID)) === null
+          ? readProfileModel(reader, wired, asked)
+          : model.readModel(wired, asked),
     },
     readSharedMemory: async (wired: WiredRead, threadID: string) => {
+      const member = await needs.readParticipation(wired, threadID);
+
+      if (member !== null) {
+        const worker = await needs.registry.resolveWorker(wired, member.agentID);
+
+        return worker.kind === 'active' && worker.memory;
+      }
+
       const profile = await readProfile(wired, threadID);
 
       return profile === null || (profile.kind === 'active' && profile.profile.sharedMemory);

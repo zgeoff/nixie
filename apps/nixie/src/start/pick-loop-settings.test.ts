@@ -21,7 +21,6 @@ test('it passes on each loop setting', () => {
     NIXIE_COMPACTION_HEADS_UP: 0.6,
     NIXIE_COMPACTION_SUMMARY_TOKENS: 1500,
     NIXIE_COMPACTION_RECENT_TOKENS: 0,
-    NIXIE_MODEL_CALLS_PER_TURN: 40,
     NIXIE_UNANSWERED_REQUESTS: 5,
   });
 
@@ -33,7 +32,6 @@ test('it passes on each loop setting', () => {
       headsUp: 0.6,
       summaryTokens: 1500,
       recentTokens: 0,
-      maxRequestsPerTurn: 40,
       unansweredLimit: 5,
     },
   });

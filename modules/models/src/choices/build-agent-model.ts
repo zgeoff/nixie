@@ -16,6 +16,11 @@ export interface AgentModelOptions extends NotePricedOptions {
     readonly readTaskModel?: (wired: WiredRead, threadID: string) => Promise<string | null>;
   };
 
+  readonly readAgentModels?: (
+    wired: WiredRead,
+    inboxID: string,
+  ) => Promise<{ readonly override: string | null; readonly preference: string | null } | null>;
+
   // The model that an ask of a role runs on. Any other role runs on the one for small requests.
   readonly askRoles?: Readonly<Record<string, 'conversation' | 'task'>>;
 
@@ -51,15 +56,11 @@ export function buildAgentModel<Profile>(
 
       const isTask = asked.feature === options.tasks.feature;
 
-      const taskModel = isTask
-        ? await options.tasks.readTaskModel?.(wired, asked.threadID)
-        : undefined;
+      const choice = isTask
+        ? await readTaskChoice(wired, options, asked.threadID)
+        : await readConversationChoice(wired, options, asked.threadID);
 
-      const askedFor = isTask
-        ? { taskModel: taskModel ?? null }
-        : ({ role: 'conversation' } as const);
-
-      const read = await ports.readModel(wired, { ...askedFor, inTurn: asked.inTurn });
+      const read = await ports.readModel(wired, { ...choice, inTurn: asked.inTurn });
 
       invariant(read !== null, 'only small requests can have no model');
 
@@ -91,4 +92,26 @@ export function buildAgentModel<Profile>(
       },
     },
   };
+}
+
+async function readTaskChoice(
+  wired: WiredRead,
+  options: AgentModelOptions,
+  threadID: string,
+): Promise<AskedFor> {
+  const name = await options.tasks.readTaskModel?.(wired, threadID);
+
+  return { taskModel: name ?? null };
+}
+
+async function readConversationChoice(
+  wired: WiredRead,
+  options: AgentModelOptions,
+  inboxID: string,
+): Promise<AskedFor> {
+  const models = await options.readAgentModels?.(wired, inboxID);
+
+  const name = models?.override ?? models?.preference ?? null;
+
+  return name === null ? { role: 'conversation' } : { agentModel: name };
 }

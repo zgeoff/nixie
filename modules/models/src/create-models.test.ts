@@ -754,6 +754,7 @@ test('it shows no last day for a key that you connected without one', async () =
     task: { choice: null, waiting: null },
     small: null,
     taskModels: {},
+    agentModels: {},
     contextWindows: { conversation: null, task: null },
     copies: null,
     issues: [],
@@ -883,6 +884,7 @@ test("it holds a request to the smaller of the window you set and the model's ow
     conversation: choice,
     small: choice,
     taskModels: { careful: { choice, about: 'For long research.' } },
+    agentModels: { swift: { choice, about: 'For short replies.' } },
     contextWindows: { conversation: 300_000, task: 60_000 },
   });
 
@@ -890,12 +892,46 @@ test("it holds a request to the smaller of the window you set and the model's ow
     await ctx.readModel({ role: 'conversation' }),
     await ctx.readModel({ role: 'task' }),
     await ctx.readModel({ taskModel: 'careful' }),
+    await ctx.readModel({ agentModel: 'swift' }),
     await ctx.readModel({ role: 'small' }),
   ];
 
   expect(
     models.map((model) => (model?.kind === 'ready' ? model.contextWindow : model)),
-  ).toStrictEqual([100_000, 60_000, 60_000, 100_000]);
+  ).toStrictEqual([100_000, 60_000, 60_000, 100_000, 100_000]);
+});
+
+test('it keeps the concrete model for a turn after you remove its named agent choice', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+
+  const choice = { provider: 'orchard', model: 'pear-1', effort: 'high' };
+  const agentModel = 'steady';
+
+  await ctx.act('models.choose', {
+    agentModels: { [agentModel]: { choice, about: 'For detailed checks.' } },
+  });
+
+  const started = await ctx.readModel({ agentModel });
+
+  invariant(started?.kind === 'ready', 'the turn has a model');
+
+  await ctx.act('models.choose', { agentModels: { [agentModel]: null } });
+  await ctx.restart({});
+
+  const continued = await ctx.readModel({ agentModel, inTurn: started.choice });
+  const next = await ctx.readModel({ agentModel });
+
+  expect([continued?.kind === 'ready' ? continued.choice : continued, next]).toStrictEqual([
+    choice,
+    {
+      kind: 'waiting',
+      provider: null,
+      reason: 'model-gone',
+      text: 'The model named steady was removed. Choose a model that is still available.',
+    },
+  ]);
 });
 
 test('it reads a changed window for a turn that has begun, and gives the whole one back', async () => {

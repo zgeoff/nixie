@@ -88,3 +88,26 @@ test('it shows a message nixie reported forgotten with no text, in its place', (
     },
   ]);
 });
+
+test('it clears a canonical reply as soon as its native source is erased', () => {
+  const merged = mergeMessages(
+    [
+      {
+        ...buildMockMessage({ messageID: 'public-reply', text: 'The shed door is open.' }),
+        sourceMessageID: 'inbox-reply',
+      },
+    ],
+    [],
+    ['inbox-reply'],
+  );
+
+  expect(merged).toStrictEqual([
+    {
+      messageID: 'public-reply',
+      sourceMessageID: 'inbox-reply',
+      atMs: 1_800_000_000_000,
+      author: { kind: 'actor', actorID: 'actor-owner' },
+      state: 'forgotten',
+    },
+  ]);
+});

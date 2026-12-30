@@ -46,8 +46,8 @@ function setupTest() {
     updateActivity,
     user: userEvent.setup(),
     conversation: { type: 'threads.thread', id: 'conversation' },
-    render: (hasTurn = false) =>
-      render(<ConversationControls hasTurn={hasTurn} />, {
+    render: (hasTurn = false, isOrdinary = false) =>
+      render(<ConversationControls hasTurn={hasTurn} isOrdinary={isOrdinary} />, {
         nixie: stub.nixie,
         modules: [{ name: 'garden', timerTriggers: ['garden.dawn', 'garden.dusk'] }],
       }),
@@ -73,6 +73,74 @@ function setupTest() {
         .map((call) => ({ operation: call.operation, input: call.input })),
   };
 }
+
+test('it stops the ordinary turn and lets you cancel a queued send and a timer separately', async () => {
+  const ctx = setupTest();
+
+  ctx.updateActivity([
+    buildMockActionRecord({
+      id: 'queued-action',
+      operation: 'mail.send',
+      cause: [ctx.conversation],
+      sends: [{ sendID: 'queued-post', outcome: 'pending', state: 'queued' }],
+    }),
+    buildMockActionRecord({
+      id: 'waiting-action',
+      operation: 'calendar.create',
+      cause: [ctx.conversation],
+      result: 'asked',
+    }),
+  ]);
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ actionID: 'waiting-action', operation: 'calendar.create' }),
+  ]);
+
+  ctx.stub.updateValue('threads.list-waits', [
+    {
+      triggerID: 'morning-timer',
+      threadID: 'conversation',
+      on: 'garden.dawn',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 1000,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+    },
+  ]);
+
+  const rendered = ctx.render(true, true);
+
+  const stop = await rendered.findByRole('button', { name: 'Stop' });
+
+  await ctx.user.click(stop);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Stop the conversation' }));
+
+  await waitFor(() => {
+    expect(ctx.readPresses()).toStrictEqual([
+      { operation: 'kernel.pause', input: { only: ctx.conversation } },
+      { operation: 'conversation.stop', input: { sendIDs: [] } },
+    ]);
+  });
+
+  await ctx.user.click(rendered.getByText('Queued sends and timers'));
+
+  const cancelSend = await rendered.findByRole('button', { name: 'Cancel queued send' });
+
+  await ctx.user.click(cancelSend);
+  await rendered.findByText('Send cancellation recorded.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Cancel timer' }));
+  await rendered.findByText('Timer cancelled.');
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.pause', input: { only: ctx.conversation } },
+    { operation: 'conversation.stop', input: { sendIDs: [] } },
+    { operation: 'conversation.stop', input: { sendIDs: ['queued-post'] } },
+    { operation: 'threads.stop-wait', input: { triggerID: 'morning-timer' } },
+  ]);
+});
 
 test('it offers Pause and Stop while nothing holds the conversation', async () => {
   const ctx = setupTest();

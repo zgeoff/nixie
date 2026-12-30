@@ -2,14 +2,15 @@ import type { WriteTx } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { Message, ThreadsScope } from '../types.ts';
+import { pickInboxWaker } from './pick-inbox-waker.ts';
 
 export interface Taking {
   readonly threadID: string;
   readonly messages: readonly Message[];
 }
 
-// Marks messages as read. It leaves the count of wakes in a row alone, which the step fixed as it
-// began. From here until the step ends, a restart runs the thread again.
+// Marks messages as read and updates the wake count for newly joined inbox input. From here
+// until the step ends, a restart runs the thread again.
 export async function writeTaken(tx: WriteTx<ThreadsScope>, taking: Taking): Promise<void> {
   const threadID = taking.threadID;
   const messageIDs = taking.messages.map((message) => message.id);
@@ -22,7 +23,16 @@ export async function writeTaken(tx: WriteTx<ThreadsScope>, taking: Taking): Pro
 
   const rows = await tx.db
     .selectFrom('threads_messages')
-    .select(['message_id', 'state', 'is_forgotten'])
+    .select([
+      'message_id',
+      'state',
+      'is_forgotten',
+      'wakes',
+      'wake_chain',
+      'type',
+      'wakes_in_row',
+      'from_kind',
+    ])
     .where('message_id', 'in', messageIDs)
     .where('thread_id', '=', threadID)
     .orderBy('seq')
@@ -56,4 +66,29 @@ export async function writeTaken(tx: WriteTx<ThreadsScope>, taking: Taking): Pro
       ...(skipped.length === 0 ? {} : { skipped }),
     },
   });
+
+  const waking = unread.filter((row) => row.wakes === 1);
+
+  const previous =
+    thread.wakes_in_row_from === null
+      ? undefined
+      : await tx.db
+          .selectFrom('threads_messages')
+          .select(['message_id', 'wake_chain', 'type', 'wakes_in_row', 'from_kind'])
+          .where('message_id', '=', thread.wakes_in_row_from)
+          .executeTakeFirst();
+
+  if (previous?.wake_chain !== 'peer' && !waking.some((row) => row.wake_chain === 'peer')) {
+    return;
+  }
+
+  const woken = pickInboxWaker(previous ?? null, waking);
+
+  if (woken !== null && woken.message_id !== previous?.message_id) {
+    await tx.append({
+      kind: THREAD_KINDS.stepWoken,
+      subject: { type: THREAD_SUBJECT_TYPE, id: threadID },
+      clear: { messageID: woken.message_id, type: woken.type, wakesInRow: woken.wakes_in_row },
+    });
+  }
 }

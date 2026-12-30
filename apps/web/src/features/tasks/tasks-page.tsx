@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { css, cx } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { pickPause } from '../../system/shell/pick-pause.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
@@ -36,6 +37,7 @@ export interface TasksPageProps {
 // page, so this one opens with it.
 export function TasksPage(props: TasksPageProps): ReactNode {
   const nixie = useNixieClient();
+  const hasThreads = useWebModules().some((module) => module.name === 'threads');
   const shown = props.state;
   const listed = useQuery(buildOperationQuery(nixie, 'tasks.list', { include: 'open' }));
   const open = listed.data?.tasks ?? [];
@@ -91,7 +93,7 @@ export function TasksPage(props: TasksPageProps): ReactNode {
         tasks={tasks.filter((task) => task.state !== 'running')}
         title="Waiting or held"
       />
-      <WakeLimitSetting />
+      {hasThreads ? null : <WakeLimitSetting />}
     </main>
   );
 }

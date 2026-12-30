@@ -2,11 +2,24 @@ import type { ActionOrigin, ReadTx, WiredRead } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import type { BuiltLoop } from '../build-loop-feature.ts';
 import { readThreadToolUses } from '../reads/read-thread-tool-uses.ts';
-import type { ThreadToolUses, ToolUseQuery, TranscriptRef } from '../reads/types.ts';
+import { readTurnFailures } from '../reads/read-turn-failures.ts';
+import type {
+  ThreadToolUses,
+  ToolUseQuery,
+  TranscriptRef,
+  TurnFailureEntry,
+  TurnFailureQuery,
+} from '../reads/types.ts';
 import { readNewestOpening } from '../state/read-newest-opening.ts';
 import type { LoopScope } from '../types.ts';
 
 export interface AgentReads {
+  // Failed turns of an inbox, bounded by the log page. The caller authorizes the inbox first.
+  readonly readTurnFailures: (
+    wired: WiredRead,
+    query: TurnFailureQuery,
+  ) => Promise<readonly TurnFailureEntry[]>;
+
   // What a model did on any thread, a task's too, past its summaries and fresh starts.
   readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
 
@@ -33,6 +46,7 @@ export function createAgentReads(
     loop.readPort(wired, work);
 
   return {
+    readTurnFailures: (wired, query) => read(wired, (tx) => readTurnFailures(tx, query)),
     readToolUses: (wired, query) => read(wired, (tx) => readThreadToolUses(tx, query, scrubText)),
     readTranscript: async (wired, action) => {
       const threadID = findAskingThread(action.cause);

@@ -10,6 +10,7 @@ function setupTest() {
     task: { choice: null, waiting: null },
     small: null,
     taskModels: {},
+    agentModels: {},
     contextWindows: { conversation: null, task: null },
     copies: null,
     issues: [],

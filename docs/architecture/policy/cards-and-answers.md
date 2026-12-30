@@ -41,10 +41,11 @@ moves the time the user will see it again, but can't move the action's own deadl
 ## Which cards are waiting
 
 The assistant can check `proposals_list` before asking again. Omitting `by` lists every waiting
-card, including questions from tasks and cards the user has already seen. With `by: me`, the
-assistant sees its own proposals in the current work. It can filter either list by tool. Each card
-carries its short ID, whether the user saw it and who asked when that information is available. The
-assistant can withdraw its own proposals by short ID. The user answers the cards.
+card, including questions from tasks and cards the user has already seen. The assistant can use
+`by: me` for its own proposals across threads and calls, or `by: others` for proposals from other
+actors. It can filter any of these lists by tool. Each card carries its short ID, whether the user
+saw it and who asked when that information is available. The assistant can withdraw its own
+proposals by short ID. The user answers the cards.
 
 ## What the user approved
 
@@ -79,6 +80,9 @@ changed, the passkey has been revoked or a later rule forbids the action, nixie 
 happened after it made the copy.
 
 ## Which questions disappear
+
+An agent can withdraw a waiting approval request from any thread. Before closing the card, nixie
+checks that the agent asked for the action.
 
 Forgetting a picture on a card leaves the question open. The server still checks what the user would
 approve, so a missing picture can change whether the action can go ahead.

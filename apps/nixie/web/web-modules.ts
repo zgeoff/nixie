@@ -29,6 +29,7 @@ import {
   spendingModule,
   tasksModule,
   textsModule,
+  threadsModule,
   timeModule,
   vaultModule,
   webPagesModule,
@@ -89,7 +90,8 @@ const walletCards: WebModule<string> = {
 
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule<string>[] = [
-  conversationModule,
+  { ...conversationModule, nav: [] },
+  threadsModule,
   callsModule,
   devicesModule,
   filesModule,

@@ -3,7 +3,9 @@ import { createRoute, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { readDone } from '../../system/act/read-done.ts';
 import type { WebModule } from '../../system/modules/types.ts';
+import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { pickSendOutcome } from '../../system/unsent/pick-send-outcome.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
@@ -13,6 +15,7 @@ import { Conversation } from './conversation.tsx';
 import { describeConversationFile } from './describe-conversation-file.ts';
 import { nameConversationSubject } from './name-conversation-subject.ts';
 import { readConversationSearch } from './read-conversation-search.ts';
+import { ThreadPage } from './threads/thread-page.tsx';
 
 const post = buildMessageSend('conversation.post', buildPostInput);
 
@@ -84,6 +87,11 @@ export const conversationModule: WebModule<'conversation'> = {
 
 function ConversationRoute(): ReactNode {
   const search = readConversationSearch(useSearch({ strict: false }));
+  const hasThreads = useWebModules().some((module) => module.name === 'threads');
 
-  return <Conversation linkedMessageID={search.message} />;
+  return hasThreads ? (
+    <ThreadPage linkedMessageID={search.message} threadID={CONVERSATION_THREAD_ID} />
+  ) : (
+    <Conversation linkedMessageID={search.message} />
+  );
 }

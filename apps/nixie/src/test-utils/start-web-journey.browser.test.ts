@@ -101,7 +101,8 @@ test('it asks you as the rule that you saved says, writes the note once you appr
 
   // the page of the rule that the save made
   await ctx.waitForSelector('section[aria-label="Edit the rule"]');
-  await ctx.openPage('Conversation');
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Conversation');
 
   // the rule's form has text areas too, and stays on screen until the conversation replaces it
   await ctx.waitForSelector('textarea[aria-label=Message]');
@@ -154,13 +155,101 @@ test('it sets the reminder that you ask for, and brings it to the conversation w
 
   const came = await ctx.waitForText('came at');
 
-  await ctx.openPage('Conversation');
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Conversation');
   await ctx.waitForText('The beans are dry.');
 
   expect({
     waits: waiting.includes('next at'),
     waitsAfter: came.includes('next at'),
   }).toStrictEqual({ waits: true, waitsAfter: false });
+});
+
+test('it opens an ordinary thread from Threads and forgets its opening by message ID', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({
+        blocks: [{ type: 'text', text: 'Use the large pot.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  });
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('New thread');
+  await ctx.waitForText('New thread');
+  await ctx.send('Repot the basil');
+  await ctx.waitForText('Use the large pot.');
+  await ctx.openPageLink('Threads');
+  await ctx.openPageLink('Repot the basil');
+  await ctx.waitForText('Use the large pot.');
+  await ctx.view.click('ol[aria-label="Conversation"] li[id^="message-"]:first-of-type button');
+  await ctx.clickButton('Forget for good');
+
+  const shown = await ctx.waitForText('— forgotten');
+
+  const messages: unknown = await ctx.view.evaluate(
+    'document.querySelector(\'ol[aria-label="Conversation"]\')?.textContent',
+  );
+
+  expect(messages).not.toInclude('Repot the basil');
+  expect(shown).toInclude('Use the large pot.');
+
+  const threadID = await ctx.view.evaluate<string>(
+    'decodeURIComponent(location.pathname.split("/").at(-1))',
+  );
+
+  const other = await ctx.openDevice();
+  const history = await other.act('conversation.read-thread', { threadID });
+
+  invariant(history.kind === 'done', 'the second device can read the thread');
+
+  const reply = history.value.messages.find((message) => message.text === 'Use the large pot.');
+
+  invariant(reply !== undefined, 'the reply was saved');
+
+  await ctx.hide();
+
+  const forgotten = await other.act('conversation.forget', { messageID: reply.messageID });
+
+  invariant(forgotten.kind === 'done', 'the second device forgot the reply');
+
+  await ctx.show();
+
+  await waitFor(async () => {
+    const historyText = await ctx.view.evaluate<string>(
+      'document.querySelector(\'ol[aria-label="Conversation"]\')?.textContent',
+    );
+
+    expect({
+      forgotten: historyText.match(/— forgotten/gu)?.length,
+      hasReply: historyText.includes('Use the large pot.'),
+    }).toStrictEqual({ forgotten: 2, hasReply: false });
+  });
+});
+
+test('it shows the fresh-start marker after returning to the original conversation', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({
+        blocks: [{ type: 'text', text: 'I see three seedlings.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  });
+
+  await ctx.send('Count the seedlings.');
+  await ctx.waitForText('I see three seedlings.');
+  await ctx.waitForButton('Start fresh');
+  await ctx.clickButton('Start fresh');
+  await ctx.waitForText('Started fresh at');
+  await ctx.openPageLink('Threads');
+  await ctx.waitForSelector('main ul[aria-label="Threads"] li:has(a[href="/"]) span');
+  await ctx.openPageLink('Conversation');
+
+  const shown = await ctx.waitForText('Started fresh at');
+
+  expect(shown).toInclude('I see three seedlings.');
 });
 
 test('it starts the task that you ask for, and shows you its report on the page of its past runs', async () => {
@@ -264,10 +353,37 @@ test('it shows the picture that you sent from another device, and opens it in fu
 
   invariant(uploaded.kind === 'uploaded', `the upload ended ${uploaded.kind}`);
 
-  await laptop.act('conversation.post', { text: 'Look at this.', files: [uploaded.fileID] });
+  const threadID = 'conversation';
+
+  const history = await laptop.act('conversation.read-thread', { threadID });
+
+  invariant(history.kind === 'done', 'the browser can read the original conversation');
+
+  const sent = await laptop.act('conversation.send', {
+    threadID,
+    membershipVersion: history.value.thread.membershipVersion,
+    message: 'Look at this.',
+    files: [uploaded.fileID],
+  });
+
+  invariant(sent.kind === 'done', 'the picture was attached to the message');
+
   await ctx.waitForText('A fine marrow.');
-  await ctx.waitForSelector('main button[aria-label="Open marrow.png full size"]');
-  await ctx.view.click('main button[aria-label="Open marrow.png full size"]');
+
+  const openPicture = 'main button[aria-label="Open marrow.png full size"]';
+
+  await ctx.waitForSelector(openPicture);
+
+  await waitFor(
+    async () => {
+      await ctx.view.evaluate(
+        `document.querySelector(${JSON.stringify(openPicture)})?.scrollIntoView({ block: 'center' })`,
+      );
+
+      await ctx.view.click(openPicture, { timeout: 1000 });
+    },
+    { label: 'the button that opens the picture' },
+  );
 
   const width = await waitFor(
     async () => {

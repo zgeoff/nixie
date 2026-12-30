@@ -5,12 +5,16 @@ import type { RetryWait } from './types.ts';
 
 // The conversation's wait for its model after the event, or null for none. The stream tells of a wait
 // that is still on right after it opens.
-export function pickRetryWait(current: RetryWait | null, event: LiveEvent): RetryWait | null {
+export function pickRetryWait(
+  current: RetryWait | null,
+  event: LiveEvent,
+  threadID = CONVERSATION_THREAD_ID,
+): RetryWait | null {
   if (event.kind === 'opened') {
     return null;
   }
 
-  if (event.kind !== 'preview' || event.preview.threadID !== CONVERSATION_THREAD_ID) {
+  if (event.kind !== 'preview' || event.preview.threadID !== threadID) {
     return current;
   }
 

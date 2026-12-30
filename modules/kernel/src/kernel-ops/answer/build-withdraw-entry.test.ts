@@ -28,6 +28,10 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [garden],
+    actors: [
+      { id: 'owner', label: 'Owner' },
+      { id: 'gardener', label: 'Gardener' },
+    ],
     services: [buildSubjectsService('agent', ['thread'])],
     policy: (_wired, input) => {
       const ruling: Ruling =
@@ -54,6 +58,12 @@ async function setupTest() {
     },
     withdraw: (threadID: string, proposalID: string) =>
       inThread(threadID).act('kernel.withdraw', { proposalID }),
+    withdrawAsGardener: (threadID: string, proposalID: string) =>
+      testHost.host
+        .capability({ id: 'gardener', label: 'Gardener' }, ['kernel.withdraw'], {
+          cause: [{ type: 'agent.thread', id: threadID }],
+        })
+        .act('kernel.withdraw', { proposalID }),
     reject: (questionID: QuestionID) =>
       testHost.capability().act('kernel.answer', {
         questionID,
@@ -72,10 +82,10 @@ async function setupTest() {
   };
 }
 
-test('it withdraws a question its own thread asked, and sends no notice back', async () => {
+test('it withdraws a question the same actor asked from another thread, and sends no notice back', async () => {
   const ctx = await setupTest();
   const asked = await ctx.askToPlant([{ type: 'agent.thread', id: 'conversation' }]);
-  const withdrawn = await ctx.withdraw('conversation', asked.shortID);
+  const withdrawn = await ctx.withdraw('greenhouse', asked.shortID);
 
   await ctx.deliverDue();
 
@@ -113,10 +123,10 @@ test('it answers closed for a question already answered', async () => {
   });
 });
 
-test('it refuses a question another thread asked', async () => {
+test('it refuses a question another actor asked, even from the same thread', async () => {
   const ctx = await setupTest();
-  const asked = await ctx.askToPlant([{ type: 'agent.thread', id: 'tasks/weeding' }]);
-  const withdrawn = await ctx.withdraw('conversation', asked.shortID);
+  const asked = await ctx.askToPlant([{ type: 'agent.thread', id: 'conversation' }]);
+  const withdrawn = await ctx.withdrawAsGardener('conversation', asked.shortID);
 
   expect(withdrawn).toStrictEqual({
     kind: 'refused',

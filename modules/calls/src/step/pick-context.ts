@@ -35,14 +35,18 @@ export function pickContext(
   };
 }
 
-function collectLines<Line extends Pick<CallLine | ChatLine, 'who' | 'text'>>(
+function collectLines<Line extends CallLine | ChatLine>(
   lines: readonly Line[],
 ): readonly { readonly line: Line; readonly text: string }[] {
   const picked: { readonly line: Line; readonly text: string }[] = [];
   let left = CONTEXT_CHARS;
 
   for (const line of lines.slice(-CONTEXT_LINES).toReversed()) {
-    const written = JSON.stringify({ who: line.who, text: line.text });
+    const written = JSON.stringify({
+      who: line.who,
+      text: line.text,
+      ...('sentBy' in line ? { sentBy: line.sentBy } : {}),
+    });
 
     if (written.length <= left) {
       picked.unshift({ line, text: written });

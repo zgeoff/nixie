@@ -1182,27 +1182,27 @@ test("it ends a turn silently that only a feature's message opened, on a thread 
   });
 });
 
-test('it refuses a silent end in a turn that holds a message from the owner, and the model replies', async () => {
-  const ctx = await setupTest({
-    idleWake: { afterMs: 900_000, renderText: () => 'The clock.' },
-  });
+test('it ends a turn silently after a message from the owner and keeps their message for the next turn', async () => {
+  const ctx = await setupTest();
 
   ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] }, { text: 'Here.' });
 
-  await ctx.say('Are you there?');
+  await ctx.say('Ring the bell.');
+  await ctx.settle();
+  await ctx.say('Did you hear it?');
   await ctx.settle();
 
-  const log = await ctx.readLog();
-
-  expect({ log, result: ctx.requests[1]?.messages.at(-1) }).toStrictEqual({
-    log: ['said: Here.', 'turn finished'],
-    result: {
-      role: 'result',
-      toolUseID: 'call-1',
-      name: 'turn_end_silently',
-      isError: true,
-      text: 'This turn holds a message from Robin, so reply to it.',
-    },
+  expect({
+    log: await ctx.readLog(),
+    requests: ctx.requests.length,
+    next: ctx.requests[1]?.messages,
+  }).toStrictEqual({
+    log: ['turn finished', 'said: Here.', 'turn finished'],
+    requests: 2,
+    next: expect.arrayContaining([
+      { role: 'user', text: expect.stringContaining('Ring the bell.') },
+      { role: 'user', text: expect.stringContaining('Did you hear it?') },
+    ]),
   });
 });
 

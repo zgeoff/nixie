@@ -1,5 +1,5 @@
 import { parseStored } from '@heynixie/kernel';
-import type { JsonValue } from '@heynixie/kernel';
+import type { JsonValue, SubjectRef } from '@heynixie/kernel';
 import { z } from 'zod';
 import { TEXT_TYPE, THREAD_KINDS } from '../constants.ts';
 import { text } from './own-types.ts';
@@ -15,12 +15,14 @@ const storedDelivered = z.object({
   hasWords: z.boolean().optional(),
   dueAtMs: z.number().optional(),
   isPastLimit: z.boolean().optional(),
+  reference: z.object({ type: z.string(), id: z.string() }).optional(),
 });
 
 type MessageKind = (typeof THREAD_KINDS)['delivered' | 'said' | 'heard'];
 
 export interface MessagePayload {
   readonly type: string;
+  readonly reference?: SubjectRef;
   readonly value: unknown;
 
   // The type held words when the message came, as text's does.
@@ -54,6 +56,7 @@ export function parseMessagePayload(kind: MessageKind, payload: unknown): Messag
   return {
     type,
     value: type === TEXT_TYPE ? parseStored(kind, storedText, payload).value : stored.value,
+    ...(stored.reference === undefined ? {} : { reference: stored.reference }),
     hasWords: stored.hasWords === true,
     dueAtMs: stored.dueAtMs ?? null,
     isPastLimit: stored.isPastLimit === true,

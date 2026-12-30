@@ -16,6 +16,7 @@ function setupTest(read: Partial<ModelsRead>) {
     task: { choice: null, waiting: null },
     small: null,
     taskModels: {},
+    agentModels: {},
     contextWindows: { conversation: null, task: null },
     copies: null,
     issues: [],
@@ -415,6 +416,36 @@ test('it adds a model for tasks', async () => {
           careful: {
             choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
             about: 'For a plan.',
+          },
+        },
+      },
+    },
+  ]);
+});
+
+test('it saves a model that agents can choose', async () => {
+  const ctx = setupTest({});
+
+  const add = await ctx.page.findByRole('button', { name: 'Add a model for agents' });
+
+  await ctx.user.click(add);
+
+  const form = within(ctx.page.getByRole('form', { name: 'Add a model for agents' }));
+
+  await ctx.user.type(form.getByLabelText(/^Name/u), 'swift');
+  await ctx.user.selectOptions(form.getByLabelText('Model'), 'Pear 1');
+  await ctx.user.type(form.getByLabelText(/^What it is for/u), 'For short replies.');
+  await ctx.user.click(form.getByRole('button', { name: 'Save it' }));
+  await ctx.page.findByRole('button', { name: 'Add a model for agents' });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'models.choose',
+      input: {
+        agentModels: {
+          swift: {
+            choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+            about: 'For short replies.',
           },
         },
       },

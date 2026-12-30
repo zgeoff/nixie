@@ -17,7 +17,7 @@ const MESSAGE_KINDS: ReadonlySet<string> = new Set([
 // still knows that it came, but a message with nothing to say starts no step.
 export const THREADS_PROJECTION: Projection<ThreadsTables> = {
   name: 'threads',
-  version: 7,
+  version: 8,
   kinds: Object.values(THREAD_KINDS),
   reset: async (db) => {
     await db.deleteFrom('threads_awaited').execute();
@@ -75,6 +75,7 @@ async function writeThreadEvent(
           is_interrupted: 0,
           next_at_ms: null,
           is_turn_open: 0,
+          has_user_input: 0,
           is_turn_full: 0,
           wakes_in_row: 0,
           wakes_in_row_from: null,
@@ -99,6 +100,7 @@ async function writeThreadEvent(
           is_interrupted: 0,
           next_at_ms: null,
           is_turn_open: 0,
+          has_user_input: 0,
           is_turn_full: 0,
           woken_by: null,
         }))
@@ -124,6 +126,7 @@ async function writeThreadEvent(
           is_interrupted: 0,
           next_at_ms: null,
           is_turn_open: 0,
+          has_user_input: 0,
           is_turn_full: 0,
           woken_by: null,
         }))
@@ -235,7 +238,25 @@ async function writeThreadEvent(
 
       await db
         .updateTable('threads_threads')
-        .set({ is_stepping: 1, next_at_ms: null })
+        .set((eb) => ({
+          is_stepping: 1,
+          next_at_ms: null,
+          has_user_input: eb
+            .case()
+            .when(
+              eb.exists(
+                eb
+                  .selectFrom('threads_messages')
+                  .select('message_id')
+                  .where('message_id', 'in', clear.messageIDs)
+                  .where('from_kind', '=', 'user')
+                  .where('state', '=', 'taken'),
+              ),
+            )
+            .then(1 as const)
+            .else(eb.ref('has_user_input'))
+            .end(),
+        }))
         .where('thread_id', '=', id)
         .execute();
     })
@@ -267,6 +288,7 @@ async function writeThreadEvent(
           next_at_ms: clear.nextAtMs,
           woken_by: null,
           is_turn_open: isTurnOpen ? 1 : 0,
+          ...(isTurnOpen ? {} : { has_user_input: 0 }),
           is_turn_full: isTurnOpen && clear.isTurnFull === true ? 1 : 0,
           ...(clear.heardInterrupt ? { is_interrupted: 0 } : {}),
         })
@@ -401,6 +423,9 @@ async function writeMessageRow(
       from_action_id: facts.from.actionID,
       about_thread_id: facts.about ?? null,
       wakes: facts.wakes ? 1 : 0,
+      delivered_wake: facts.wakes ? 1 : 0,
+      wake_limit_reached: facts.wakeLimitReached === true ? 1 : 0,
+      wake_chain: facts.wakeChain ?? null,
       wakes_at_ms: facts.wakesAtMs,
       wakes_in_row: facts.wakesInRow,
       state: facts.state,

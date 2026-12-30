@@ -44,7 +44,13 @@ export function buildStepThread<S extends Scope>(
 ): { readonly thread: LoopThread; readonly tools: ToolSurface } {
   const threadID = step.thread.id;
   const run = step.thread.run;
-  const idleWake = options.idleWake;
+  const configuredWake = options.idleWake;
+
+  const idleWake =
+    configuredWake?.threadID === undefined || configuredWake.threadID === threadID
+      ? configuredWake
+      : undefined;
+
   const onTurnEnded = options.onTurnEnded;
   const onRequestEnded = options.onRequestEnded;
 
@@ -219,7 +225,9 @@ export function buildStepThread<S extends Scope>(
       step.within(wired, async (tx) => {
         await options.onReplied?.(tx, {
           threadID,
+          messageID: reply.reservation.messageID,
           run,
+          model: reply.model,
           key: reply.key,
           text: reply.text,
           isFinal: reply.isFinal,
@@ -299,6 +307,7 @@ export function buildStepThread<S extends Scope>(
                 {
                   ...message,
                   wakesAtMs: read.wakesAtMs,
+                  ...(read.wakeLimitReached === true ? { wakeLimitReached: true } : {}),
                   seq: read.seq,
                   isFromUser: read.from.kind === 'user',
                   endsBatch: findMessageType(read)?.endsBatch === true,

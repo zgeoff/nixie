@@ -66,6 +66,7 @@ export async function writeFiring(
       delivery: {
         key: firing.message.key,
         value,
+        wakeChain: { kind: 'reset' },
 
         ...(firing.message.dueAtMs === undefined ? {} : { dueAtMs: firing.message.dueAtMs }),
         wake: hearing.wakeAtMs <= tx.nowMs ? true : { atMs: hearing.wakeAtMs },

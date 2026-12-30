@@ -21,7 +21,7 @@ export function makePolicyGuard(kit: ChatKit): (policy: Policy) => Policy {
         if (stopped !== undefined) {
           return {
             kind: 'deny',
-            reason: { text: 'The conversation was stopped.', credits: [] },
+            reason: { text: 'The queued send was cancelled.', credits: [] },
           };
         }
       }

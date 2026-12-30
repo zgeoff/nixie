@@ -27,6 +27,8 @@ import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
+import { buildAgentModelAccess } from '../agents/build-agent-model-access.ts';
+import { readAgentPlaces } from '../agents/read-agent-places.ts';
 import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import { readCallAgent } from '../agents/read-call-agent.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
@@ -215,15 +217,7 @@ export function buildNixieFeatures(
       readAgentsInstalled(wired)
         ? assistant.agents.readCeiling(wired, actorID)
         : Promise.resolve(null),
-    readPlaceScope: async (wired, actorID) => {
-      if (!readAgentsInstalled(wired)) {
-        return null;
-      }
-
-      const agent = await assistant.agents.readByActor(wired, actorID);
-
-      return agent.kind === 'active' ? agent.profile.places : null;
-    },
+    readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
 
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {
@@ -243,7 +237,13 @@ export function buildNixieFeatures(
           ownerActorID: actors.owner.id,
         });
 
-  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
+  const modelChoice = buildNixieModels(
+    parts.model ?? null,
+    requestCopies,
+    parts.keyWarnDays,
+    buildAgentModelAccess(() => ({ ownerID: actors.owner.id, registry: assistant.agents })),
+  );
+
   const rates = createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL });
 
   const mcp = createMCP({

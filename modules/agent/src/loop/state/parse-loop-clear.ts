@@ -170,6 +170,7 @@ const requestEnded = z.object({
 const turnEnded = z.object({
   turnID: z.string(),
   outcome: z.enum(TURN_OUTCOMES),
+  reason: z.string().exactOptional(),
   silent: z.boolean().default(false),
   omitted: z.boolean().default(false),
 });

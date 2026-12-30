@@ -6,11 +6,12 @@ import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 
 const DESCRIPTION = [
   'Takes back a proposal of yours that still waits, and returns withdrawn, or closed when it was already answered, lapsed or withdrawn.',
-  "You can't withdraw a proposal that you didn't make.",
+  'Use it when you no longer need the action you proposed, from any thread or during a call.',
+  'You can withdraw only your own proposals for actions that have yet to run.',
 ].join(' ');
 
 const NOT_YOURS = 'You have no proposal with that ID.';
-const NOT_WITHDRAWABLE = "That proposal can't be withdrawn.";
+const NOT_WITHDRAWABLE = 'Ask the user to answer whether the send happened on its card.';
 
 // Taking back a question stops an action that never ran, and the asker can act again, so it counts
 // as undoable.
@@ -30,7 +31,7 @@ export function buildWithdrawEntry(kit: KernelOpsKit): KernelOperationEntry {
     apply: async (tx, request) => {
       const withdrawn = await kit
         .parts()
-        .questions.withdrawAsked(kit.enter(tx), request.proposalID, tx.action);
+        .questions.withdrawAsked(kit.enter(tx), request.proposalID, tx.action.actor);
 
       return match(withdrawn)
         .with('withdrawn', 'closed', (status) => ({ kind: 'done', value: { status } }) as const)

@@ -27,7 +27,6 @@ export function pickRetry(
     hasContext: false,
     isLasting: scopeID === null,
     newMessageID: null,
-    requestLimit: null,
     scopeID,
     nowMs,
 

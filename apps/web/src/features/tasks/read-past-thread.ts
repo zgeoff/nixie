@@ -101,7 +101,7 @@ async function readAt(
       ...(after === undefined ? {} : { after }),
     });
 
-    entries.push(...page.entries);
+    entries.push(...page.entries.filter((entry) => 'messageID' in entry));
 
     after = page.next;
   }

@@ -990,9 +990,15 @@ test('it lists all waiting proposals, and can filter by asker or tool', async ()
   await ctx.post({ text: 'Sow peas.' });
   await ctx.pass(1000);
   await ctx.act('tasks.create', { name: 'Beans', brief: 'Sow beans.' }, conversation);
+  await ctx.pass(1000);
+
+  const userAsked = await ctx.attempt('yard.plant', { seed: 'radishes' }, conversation);
+
+  invariant(userAsked.kind === 'asked', 'the user has a waiting proposal');
 
   const listed = await ctx.listProposals({}, conversation);
   const own = await ctx.listProposals({ by: 'me' }, conversation);
+  const others = await ctx.listProposals({ by: 'others' }, conversation);
   const skills = await ctx.listProposals({ tool: 'skills_write' }, conversation);
   const elsewhere = await ctx.listProposals({}, [{ type: 'threads.thread', id: 'tasks/kale' }]);
 
@@ -1003,14 +1009,31 @@ test('it lists all waiting proposals, and can filter by asker or tool', async ()
     seenAtMs: null,
   };
 
-  const peas = { ...waiting, description: { value: { sentence: 'Plant peas' } } };
-  const beans = { ...waiting, description: { value: { sentence: 'Plant beans' } } };
+  const peas = {
+    ...waiting,
+    actorID: 'assistant',
+    description: { value: { sentence: 'Plant peas' } },
+  };
 
-  expect({ listed, own, skills, elsewhere }).toMatchObject({
-    listed: [peas, beans],
-    own: [peas],
+  const beans = {
+    ...waiting,
+    actorID: 'assistant',
+    description: { value: { sentence: 'Plant beans' } },
+  };
+
+  const radishes = {
+    ...waiting,
+    actorID: 'user',
+    shortID: userAsked.shortID,
+    description: { value: { sentence: 'Plant radishes' } },
+  };
+
+  expect({ listed, own, others, skills, elsewhere }).toMatchObject({
+    listed: [peas, beans, radishes],
+    own: [peas, beans],
+    others: [radishes],
     skills: [],
-    elsewhere: [peas, beans],
+    elsewhere: [peas, beans, radishes],
   });
 });
 

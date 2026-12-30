@@ -2,11 +2,24 @@ import { agent } from '@heynixie/agent';
 import type { ModelTurnEnd } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
+import { search } from '@heynixie/search';
 import { text, threads } from '@heynixie/threads';
 import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { createInboxMessageTypes } from '../ordinary/create-inbox-message-types.ts';
+import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
+import { ORDINARY_MIGRATION } from '../ordinary/ordinary-migration.ts';
+import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
+import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
+import type { OrdinaryMessage } from '../ordinary/types.ts';
+import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
+import { buildWakeLimitOperations } from '../settings/build-wake-limit-operations.ts';
+import { readWakeLimit } from '../settings/read-wake-limit.ts';
+import type { WakeLimitSnapshot } from '../settings/types.ts';
+import { wakeLimitSettings } from '../settings/wake-limit-settings.ts';
+import { writeImportedWakeLimit } from '../settings/write-imported-wake-limit.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
@@ -49,15 +62,23 @@ interface QuietWait {
   readonly subjects: readonly SubjectRef[];
 }
 
-// The user's conversation with the assistant: one thread, which a model runs for as long as the
-// installation lasts. The thread keeps the only copy of each message.
 export function createConversation(options: CreateConversationOptions) {
   const renderCompaction = options.renderCompaction;
   const readPersona = options.readPersona;
+  const ordinaryOptions = options.ordinary;
+
+  const inboxTypes = createInboxMessageTypes((wired, input): Promise<OrdinaryMessage | null> => {
+    if (ordinary === undefined) {
+      return Promise.resolve(null);
+    }
+
+    return ordinary.readMessage(wired, input);
+  });
 
   const chat = agent.modelThreads.use<ChatScope>({
-    slots: 1,
-    renderSystem: (tx) => options.renderSystem(tx.wired),
+    slots: options.ordinary?.slots ?? 1,
+    ...(options.ordinary?.userSlots === undefined ? {} : { userSlots: options.ordinary.userSlots }),
+    renderSystem: (tx, inboxID) => options.renderSystem(tx.wired, inboxID),
     ...(readPersona === undefined ? {} : { readPersona: (tx) => readPersona(tx.wired) }),
     ...(renderCompaction === undefined
       ? {}
@@ -65,7 +86,20 @@ export function createConversation(options: CreateConversationOptions) {
           renderCompaction: (tx, threadID, summary) =>
             renderCompaction(tx.wired, threadID, summary),
         }),
-    ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
+    ...(options.idleWake === undefined
+      ? {}
+      : { idleWake: { ...options.idleWake, threadID: CONVERSATION_THREAD_ID } }),
+    onReplied: async (tx, reply) => {
+      if (ordinary !== undefined) {
+        await ordinary.writeReply(tx.wired, {
+          inboxID: reply.threadID,
+          key: reply.key,
+          text: reply.text,
+          model: reply.model,
+          sourceMessageID: reply.messageID,
+        });
+      }
+    },
     onTurnEnded: (tx, end) => writeFailure(tx, end),
   });
 
@@ -74,11 +108,15 @@ export function createConversation(options: CreateConversationOptions) {
     subjects: {
       window: { shortIDPrefix: 'win', forget: 'never' },
       stop: { shortIDPrefix: 'cvs', forget: 'never' },
+      'wake-limit': { shortIDPrefix: 'wkl', forget: 'plain' },
+      thread: { shortIDPrefix: 'cth', forget: 'never' },
+      membership: { shortIDPrefix: 'cmb', forget: 'never' },
+      message: { shortIDPrefix: 'cvm', forget: 'plain' },
     },
-    migrations: CHAT_MIGRATIONS,
+    migrations: [...CHAT_MIGRATIONS, ...wakeLimitSettings.migrations, ORDINARY_MIGRATION],
     uses: {
       chat,
-      messages: threads.messages.use(CHAT_MESSAGE_TYPES),
+      messages: threads.messages.use({ ...CHAT_MESSAGE_TYPES, ...inboxTypes }),
       triggers: threads.triggers.offer<ChatScope, typeof OFFERS>({
         offers: OFFERS,
         onWaitSet: async (tx, wait) => {
@@ -97,11 +135,18 @@ export function createConversation(options: CreateConversationOptions) {
         onWaitStopped: (tx, wait) => writeQuietCleared(tx, wait),
       }),
       due: timers.use<ChatScope>({ onDue: (tx, due) => writeQuietDue(tx, due) }),
+      ...(options.ordinary === undefined ? {} : { ordinarySearch: search.use(ORDINARY_SEARCH) }),
     },
   });
 
   const writeFailure = async (tx: WriteTx<ChatScope>, end: ModelTurnEnd): Promise<void> => {
     if (end.failure === null) {
+      return;
+    }
+
+    if (ordinary !== undefined) {
+      await ordinary.writeFailure(tx, end);
+
       return;
     }
 
@@ -119,8 +164,35 @@ export function createConversation(options: CreateConversationOptions) {
     return thread !== null;
   };
 
+  const ordinary =
+    ordinaryOptions === undefined || kit.uses.ordinarySearch === undefined
+      ? undefined
+      : createOrdinaryThreads({
+          kit,
+          chat,
+          options: ordinaryOptions,
+          conversation: options,
+          search: kit.uses.ordinarySearch,
+          readIsOpen,
+          deliver:
+            ordinaryOptions.deliver ??
+            ((wired, delivery) =>
+              writeInboxDeliveries(
+                wired,
+                delivery,
+                kit.uses.messages,
+                ordinaryOptions.giveWithoutRecipients,
+              )),
+        });
+
   // The conversation's thread is opened once, by whatever needs it first.
   const open = async (wired: WiredTx): Promise<void> => {
+    if (ordinary !== undefined) {
+      await ordinary.openOriginal(wired);
+
+      return;
+    }
+
     const isOpen = await readIsOpen(wired);
 
     if (!isOpen) {
@@ -140,7 +212,11 @@ export function createConversation(options: CreateConversationOptions) {
     return isOpen ? chat.readRecord(wired, CONVERSATION_THREAD_ID, query) : [];
   };
 
-  const readRecentChat = async (wired: WiredRead, limit: number) => {
+  const readRecentChat = async (wired: WiredRead, limit: number, agentID: string | null) => {
+    if (ordinary !== undefined) {
+      return ordinary.readRecentChat(wired, limit, agentID);
+    }
+
     const messages = await readMessages(wired, { isNewest: true, limit });
 
     return messages.flatMap<{ readonly who: 'user' | 'assistant'; readonly text: string }>(
@@ -294,22 +370,46 @@ export function createConversation(options: CreateConversationOptions) {
       chat.forgetMessage(wired, CONVERSATION_THREAD_ID, messageID),
   };
 
-  const feature = kit.feature({
+  const wakeLimitOperations = buildWakeLimitOperations(kit);
+
+  const legacyFeature = kit.feature({
     about: 'start a fresh conversation or forget a message or tool call for good.',
     operations: {
       'conversation.post': buildChatPost(kit, parts, options),
       'conversation.read': buildChatRead(kit, parts, options),
-      'conversation.forget': buildChatForget(kit, parts, options),
+      'conversation.forget': buildChatForget(kit, parts, options, ordinary),
       'conversation.retry': buildChatRetry(kit, parts, options),
       'conversation.start-fresh': buildChatStartFresh(kit, parts),
-      'conversation.stop': buildChatStop(kit, parts),
+      'conversation.stop': buildChatStop(kit, parts, ordinary !== undefined),
     },
-    projections: [kit.projection(QUIET_PROJECTION), kit.projection(STOPPED_PROJECTION)],
+    projections: [
+      kit.projection(QUIET_PROJECTION),
+      kit.projection(STOPPED_PROJECTION),
+      kit.projection(wakeLimitSettings.projection),
+      kit.projection(ORDINARY_PROJECTION),
+    ],
   });
 
   return {
-    feature,
+    feature: {
+      ...legacyFeature,
+      operations: {
+        ...legacyFeature.operations,
+        ...ordinary?.operations,
+        ...(ordinary === undefined ? {} : wakeLimitOperations),
+      },
+    },
     readRecentChat,
+    legacyFeature,
+    wakeLimitOperations,
+    readWakeLimit: kit.readPort(async (tx) => {
+      const limit = await readWakeLimit(tx);
+
+      return limit.times;
+    }),
+    importWakeLimit: kit.port((tx, previous: WakeLimitSnapshot) =>
+      writeImportedWakeLimit(tx, previous),
+    ),
 
     // Goes around the distribution's policy, and refuses each send that the user stopped.
     guardPolicy: makePolicyGuard(kit),
@@ -317,5 +417,6 @@ export function createConversation(options: CreateConversationOptions) {
     // Opens the conversation's thread when nothing has yet. An installation does it first, so a
     // feature can send to the conversation before the user writes.
     open: kit.port((tx) => open(tx.wired)),
+    ordinary,
   };
 }

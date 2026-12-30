@@ -1,8 +1,9 @@
 # Threads, triggers and timers
 
-A thread is a line of work with its own messages. The conversation has one, and a task can have one
-too. A message can wake the assistant or wait for the next time it works on that thread. Several
-arrivals can therefore give the assistant several things to consider in one turn.
+A thread is a line of work with its own messages. In an ordinary thread, nixie keeps the agent's
+inputs and reading position in an inbox. The agent uses the same inbox on later turns, whether a
+message or an action result wakes it. A message can wake the agent or wait for its next turn.
+Several messages can reach the agent in one turn.
 
 ```mermaid
 flowchart LR
@@ -34,9 +35,10 @@ The runner marks what it read, and nixie keeps track of an unfinished step. A re
 can therefore resume work even though the messages no longer look new. A thread whose step failed
 goes behind other ready threads, so a fault in one task cannot take every turn.
 
-Two threads can wake each other. The service counts successive wakes when a step begins and carries
-that count through an interrupted step. Counting only unread messages after a restart would let a
-pair of threads escape the limit by starting over.
+When someone posts to an ordinary thread, nixie stores the message, its deliveries and its receipt
+together. On a retry, nixie returns the original receipt without delivering the message again. An
+agent's post can wake another thread up to the wake limit. At the limit, nixie saves the message and
+reports in the receipt that nobody woke.
 
 ## When a timer comes due
 

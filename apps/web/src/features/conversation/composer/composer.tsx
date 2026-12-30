@@ -17,6 +17,9 @@ export interface ComposerProps {
   readonly draft: Draft;
   readonly onDraftChange: (change: (draft: Draft) => Draft) => void;
   readonly onSend: (message: ComposedMessage) => void;
+  readonly isSendDisabled?: boolean | undefined;
+  readonly isOrdinary?: boolean | undefined;
+  readonly sendLabel?: string;
 
   // set while a turn runs, which you may interrupt
   readonly onInterrupt?: (() => void) | undefined;
@@ -57,7 +60,7 @@ const button = css({
 });
 
 export function Composer(props: ComposerProps): ReactNode {
-  const isCatchingUp = useConversationCatchingUp();
+  const isCatchingUp = useConversationCatchingUp(props.isOrdinary);
   const textBox = useRef<HTMLTextAreaElement>(null);
   const pendingInput = usePendingInput(textBox);
   const [notices, setNotices] = useState<readonly string[]>([]);
@@ -101,7 +104,8 @@ export function Composer(props: ComposerProps): ReactNode {
         event.preventDefault();
 
         // Enter submits even while the button is off, so this waits for a picture that still opens.
-        const message = isOpening ? null : toComposedMessage(props.draft);
+        const message =
+          isOpening || props.isSendDisabled === true ? null : toComposedMessage(props.draft);
 
         if (message === null) {
           return;
@@ -162,8 +166,12 @@ export function Composer(props: ComposerProps): ReactNode {
             Interrupt
           </button>
         )}
-        <button className={button} disabled={isOpening} type="submit">
-          Send
+        <button
+          className={button}
+          disabled={isOpening || props.isSendDisabled === true}
+          type="submit"
+        >
+          {props.sendLabel ?? 'Send'}
         </button>
       </div>
       <div className={belowRow}>

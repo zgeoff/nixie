@@ -28,10 +28,13 @@ export async function resolveStepCapability(
   const bound = [...cause];
 
   if (active !== null) {
-    const subject = active.subject;
+    const binding =
+      active.membership === undefined ? [active.subject] : [active.subject, active.membership];
 
-    if (!bound.some((existing) => existing.type === subject.type && existing.id === subject.id)) {
-      bound.unshift(subject);
+    for (const subject of binding) {
+      if (!bound.some((existing) => existing.type === subject.type && existing.id === subject.id)) {
+        bound.unshift(subject);
+      }
     }
 
     if (active.grant !== null) {

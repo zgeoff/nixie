@@ -1,6 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { WiredRead } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import type { createOrdinaryThreads } from '../../ordinary/create-ordinary-threads.ts';
 import { forgetInput, forgetOutput } from '../schema/forget-input.ts';
 import type { ForgetInput, Forgotten } from '../schema/forget-input.ts';
 import { forgetRefusal } from '../schema/forget-refusal.ts';
@@ -25,6 +26,7 @@ export function buildChatForget(
   kit: ChatKit,
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'ownerName' | 'readToolUses' | 'wordForUser'>,
+  ordinary?: Pick<ReturnType<typeof createOrdinaryThreads>, 'readForgetTarget' | 'forgetMessage'>,
 ) {
   return kit.operation({
     description: DESCRIPTION,
@@ -38,17 +40,37 @@ export function buildChatForget(
         .with({ kind: 'not-found' }, () => 'There is nothing with that ID to forget.')
         .exhaustive(),
     check: async (input, tx) => {
+      const canonical =
+        input.messageID === undefined
+          ? null
+          : await ordinary?.readForgetTarget(tx.wired, input.messageID);
+
+      if (canonical !== undefined && canonical !== null) {
+        return canonical.erased ? refuse({ kind: 'already-forgotten' } as const) : undefined;
+      }
+
       const gone = await readGone(chat, options, tx, pickForgetTarget(input));
 
       return gone === null ? undefined : refuse(gone);
     },
-    impact: (input) => ({
-      changesData: true,
-      undoable: false,
-      destinations: [],
-      widensAccess: false,
-      uses: [pickSubject(input)],
-    }),
+    impact: async (input, tx) => {
+      const canonical =
+        input.messageID === undefined
+          ? null
+          : await ordinary?.readForgetTarget(tx.wired, input.messageID);
+
+      return {
+        changesData: true,
+        undoable: false,
+        destinations: [],
+        widensAccess: false,
+        uses: [
+          canonical === undefined || canonical === null
+            ? pickSubject(input)
+            : { type: 'conversation.message', id: canonical.messageID },
+        ],
+      };
+    },
 
     sources: () => [],
     describe: (input, tx) =>
@@ -58,7 +80,7 @@ export function buildChatForget(
           fields: [
             {
               label: 'Message',
-              value: await readShownText(chat, options, tx.wired, target.messageID),
+              value: await readForgetWords({ chat, options, ordinary }, tx.wired, target.messageID),
             },
           ],
           approveLabel: 'Forget',
@@ -73,6 +95,19 @@ export function buildChatForget(
       await chat.open(tx.wired);
 
       const target = pickForgetTarget(input);
+
+      if (target.kind === 'message' && ordinary !== undefined) {
+        const canonical = await ordinary.readForgetTarget(tx.wired, target.messageID);
+
+        if (canonical !== null) {
+          const forgotten = await ordinary.forgetMessage(tx.wired, {
+            threadID: canonical.threadID,
+            messageID: canonical.messageID,
+          });
+
+          return forgotten.kind === 'forgotten' ? done<Forgotten>(forgotten) : refuse(forgotten);
+        }
+      }
 
       // A card can wait for days, so it looks again.
       const gone = await readGone(chat, options, tx, target);
@@ -103,6 +138,24 @@ function pickSubject(input: ForgetInput) {
 }
 
 const GONE = 'gone, or already forgotten';
+
+interface ForgetReads {
+  readonly chat: ChatThread;
+  readonly options: Pick<CreateConversationOptions, 'wordForUser'>;
+  readonly ordinary: Pick<ReturnType<typeof createOrdinaryThreads>, 'readForgetTarget'> | undefined;
+}
+
+async function readForgetWords(
+  reads: ForgetReads,
+  wired: WiredRead,
+  messageID: string,
+): Promise<string> {
+  const canonical = await reads.ordinary?.readForgetTarget(wired, messageID);
+
+  return canonical === undefined || canonical === null
+    ? readShownText(reads.chat, reads.options, wired, messageID)
+    : (canonical.text ?? GONE);
+}
 
 async function readShownText(
   chat: ChatThread,

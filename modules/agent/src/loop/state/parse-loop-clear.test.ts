@@ -351,7 +351,14 @@ test.each([
   [
     'agent.turn-ended',
     { turnID: 't-1', outcome: 'failed', reason: 'unanswered' },
-    { kind: 'turn-ended', turnID: 't-1', outcome: 'failed', silent: false, omitted: false },
+    {
+      kind: 'turn-ended',
+      turnID: 't-1',
+      outcome: 'failed',
+      reason: 'unanswered',
+      silent: false,
+      omitted: false,
+    },
   ],
   [
     'agent.compacted',

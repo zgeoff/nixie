@@ -796,7 +796,7 @@ test('it hands on what the settings say of copies, of a turn and of a key that e
       NIXIE_REQUEST_COPIES_DIR: '/data/copies',
       NIXIE_REQUEST_COPIES_DAYS: '30',
       NIXIE_REQUEST_COPIES_BYTES: '1000000',
-      NIXIE_MODEL_CALLS_PER_TURN: '40',
+      NIXIE_UNANSWERED_REQUESTS: '5',
       NIXIE_KEY_WARN_DAYS: '10',
     }).settings,
     'start',
@@ -806,7 +806,7 @@ test('it hands on what the settings say of copies, of a turn and of a key that e
     kind: 'picked',
     settings: {
       requestCopies: { folder: '/data/copies', startsOn: false, days: 30, bytes: 1_000_000 },
-      loop: { maxRequestsPerTurn: 40 },
+      loop: { unansweredLimit: 5 },
       keyWarnDays: 10,
     },
   });

@@ -173,7 +173,7 @@ export function buildSmall(
   });
 
   const features = [
-    chatting.feature,
+    chatting.legacyFeature,
     reminding.feature,
     execute.feature,
     health.feature,

@@ -549,7 +549,7 @@ export interface Questions {
   readonly withdrawAsked: (
     ktx: KernelWriteTx,
     shortID: string,
-    asker: Pick<ActionView, 'actor' | 'cause'>,
+    asker: ActionView['actor'],
   ) => Promise<WithdrawnAsked>;
 
   // Records the first time a client showed the question's card. A later time changes nothing.

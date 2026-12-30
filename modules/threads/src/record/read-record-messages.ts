@@ -1,6 +1,7 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { THREADS_SERVICE } from '../constants.ts';
-import { pickTypedPayload } from '../messages/pick-typed-payload.ts';
+import { pickRowPayload } from '../messages/pick-row-payload.ts';
+import { readMessagePayload } from '../messages/read-message-payload.ts';
 import { toMessage } from '../messages/to-message.ts';
 import type { AnyMessageType, ThreadsScope } from '../types.ts';
 import type { RecordQuery, RecordedMessage } from './types.ts';
@@ -44,10 +45,19 @@ export async function readRecordMessages(
     .orderBy('seq', direction)
     .limit(query.limit);
 
-  const hidden = [...types].flatMap(([name, type]) => (type.isForThread === true ? [name] : []));
+  const hidden = [...types].flatMap(([name, type]) =>
+    type.isForThread === true ||
+    (query.omitsReferenceTypes === true && type.readValue !== undefined)
+      ? [name]
+      : [],
+  );
 
   if (hidden.length > 0) {
     select = select.where('type', 'not in', hidden);
+  }
+
+  if (query.types !== undefined) {
+    select = select.where('type', 'in', query.types);
   }
 
   if (query.isForgotten === true) {
@@ -60,6 +70,12 @@ export async function readRecordMessages(
 
   if (query.messageID !== undefined) {
     select = select.where('message_id', '=', query.messageID);
+  }
+
+  if (query.delivery !== undefined) {
+    select = select
+      .where('sender', '=', query.delivery.sender)
+      .where('sender_key', '=', tx.fingerprint(query.delivery.key));
   }
 
   if (query.fromSeq !== undefined) {
@@ -77,18 +93,29 @@ export async function readRecordMessages(
   const rows = await select.execute();
   const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-  const messages = rows.map((row): RecordedMessage => {
-    const payload = payloads.get(row.event_id);
-    const said = pickTypedPayload(row, payload, types);
-    const isUnreadable = payload?.kind === 'present' && said === null;
+  const messages = await Promise.all(
+    rows.map(async (row): Promise<RecordedMessage> => {
+      const payload = payloads.get(row.event_id);
 
-    return Object.assign(toMessage(row, said, types), {
-      threadID: row.thread_id,
-      seq: row.seq,
-      sender: row.sender,
-      state: isUnreadable ? 'damaged' : pickState(payload?.kind),
-    });
-  });
+      const said = await readMessagePayload(tx.wired, row, payload, types);
+
+      const isUnreadable = payload?.kind === 'present' && said === null;
+      const reference = isUnreadable ? pickRowPayload(row, payload)?.reference : said?.reference;
+
+      const isErased =
+        isUnreadable && reference !== undefined ? await tx.readIsErased(reference) : false;
+
+      const state = isUnreadable ? 'damaged' : pickState(payload?.kind);
+
+      return Object.assign(toMessage(row, said, types), {
+        threadID: row.thread_id,
+        seq: row.seq,
+        sender: row.sender,
+        ...(query.includesReference === true && reference !== undefined ? { reference } : {}),
+        state: isErased ? 'forgotten' : state,
+      });
+    }),
+  );
 
   return isBackward ? messages.toReversed() : messages;
 }

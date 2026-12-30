@@ -4,8 +4,8 @@ import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { LETTER_WAIT_MS } from '../../test-utils/build-yard.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
 
-async function setupTest() {
-  const host = await startTalkHost();
+async function setupTest(options?: Parameters<typeof startTalkHost>[0]) {
+  const host = await startTalkHost(options);
 
   const controller = new AbortController();
 
@@ -46,6 +46,97 @@ async function setupTest() {
     },
   };
 }
+
+test('it stops an ordinary turn independently of a queued send and a waiting approval', async () => {
+  const ctx = await setupTest({
+    ordinary: {
+      userID: 'owner',
+      originalAgentID: 'shed-agent',
+      readAgentID: () => Promise.resolve('shed-agent'),
+      readAgentName: () => Promise.resolve('Forest'),
+      resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
+      scrubText: (text) => text,
+      giveWithoutRecipients: () => Promise.resolve(null),
+    },
+  });
+
+  const first = ctx.askInConversation('Sam');
+
+  await ctx.jobs.get('Sam').begun.promise;
+
+  const second = ctx.askInConversation('Ana');
+
+  await ctx.settle();
+
+  const open = await ctx.readOpen();
+
+  const queued = open
+    .flatMap((record) => record.sends)
+    .find((send) => send.outcome === 'pending' && send.state === 'queued');
+
+  invariant(queued !== undefined, 'the second letter is queued');
+
+  ctx.asking.add('yard.mail');
+
+  const asked = await ctx.askInConversation('Drew');
+
+  invariant(asked.kind === 'asked', 'the third letter waits for approval');
+
+  const draft = ctx.scriptHeld({ text: 'I have the gate map.' });
+
+  await ctx.post('Where is the gate?');
+
+  await draft.entered;
+
+  const held = await ctx.you().act('kernel.pause', {
+    only: { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
+  });
+
+  invariant(held.kind === 'done');
+
+  const stopped = await ctx.you().act('conversation.stop', { sendIDs: [] });
+
+  await ctx.settle();
+
+  const turns = await ctx.readTurns();
+  const openAfterStop = await ctx.readOpen();
+
+  const queuedAfterStop = openAfterStop
+    .flatMap((record) => record.sends)
+    .find((send) => send.sendID === queued.sendID);
+
+  const cancelled = await ctx.you().act('conversation.stop', { sendIDs: [queued.sendID] });
+
+  invariant(cancelled.kind === 'done');
+
+  ctx.jobs.get('Sam').finish.resolve();
+
+  await first;
+
+  await ctx.pressRestart();
+
+  await second;
+
+  await ctx.settle();
+
+  const cards = await ctx.readQuestions();
+
+  expect({
+    stop: stopped.kind === 'done' ? stopped.value : stopped.kind,
+    turns,
+    queued: queuedAfterStop?.state,
+    cancelled: cancelled.value,
+    posted: ctx.jobs.posted,
+    openCards: cards.map((question) => question.id),
+  }).toStrictEqual({
+    stop: { stopped: [] },
+    turns: [{ outcome: 'interrupted', tools: [] }],
+    queued: 'queued',
+    cancelled: { stopped: [queued.sendID] },
+    posted: ['Sam'],
+    openCards: [asked.questionID],
+  });
+});
 
 test('it calls off the letter that is queued, and lets the one that has begun finish', async () => {
   const ctx = await setupTest();

@@ -96,6 +96,12 @@ export interface MomentOptions {
 
   // The record and the tool uses of any thread, and the model that runs it.
   readonly readRecord: ReadRecord;
+
+  // Another message type the log shows, with its position in the inbox that heard or wrote it.
+  readonly messageReference?: {
+    readonly type: SubjectType;
+    readonly readSeq: WiredReadPort<[inboxID: string, messageID: string], number | null>;
+  };
   readonly readToolUses: AgentReads['readToolUses'];
   readonly readThreadModel: AgentReads['readThreadModel'];
 

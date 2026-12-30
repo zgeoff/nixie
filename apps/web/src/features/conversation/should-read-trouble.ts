@@ -12,8 +12,12 @@ const endingKinds: ReadonlySet<string> = new Set([
 // Whether the event may start or end a trouble of the conversation's turns, so a turn that goes well
 // reads its transcript no more than once. A fresh start counts while nothing shows too, because a read
 // on its way may bring a failure from before it.
-export function shouldReadTrouble(event: WireEvent, shown: TurnTrouble): boolean {
-  if (event.subject.id !== CONVERSATION_THREAD_ID) {
+export function shouldReadTrouble(
+  event: WireEvent,
+  shown: TurnTrouble,
+  threadID = CONVERSATION_THREAD_ID,
+): boolean {
+  if (event.subject.id !== threadID) {
     return false;
   }
 

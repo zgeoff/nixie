@@ -13,6 +13,9 @@ import type { Message } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
+  readonly threadID?: string | undefined;
+  readonly agentLabel?: string | undefined;
+  readonly isOrdinary?: boolean | undefined;
 
   // the files the assistant sent, by the reply they stand under
   readonly filesAfter: ReadonlyMap<string, readonly Message[]>;
@@ -81,6 +84,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
         entry={entry}
         key={entry.key}
         messages={props.messages}
+        threadID={props.threadID}
         youID={props.actors.youID}
       />
     ));
@@ -91,10 +95,16 @@ export function ConversationList(props: ConversationListProps): ReactNode {
         {renderLines(null)}
         {props.messages.map((message) => (
           <Fragment key={message.messageID}>
-            <MessageItem actors={props.actors} message={message} onForgotten={props.onForgotten} />
+            <MessageItem
+              actors={props.actors}
+              isOrdinary={props.isOrdinary}
+              message={message}
+              onForgotten={props.onForgotten}
+            />
             {(props.filesAfter.get(message.messageID) ?? []).map((sentFile) => (
               <MessageItem
                 actors={props.actors}
+                isOrdinary={props.isOrdinary}
                 key={sentFile.messageID}
                 message={sentFile}
                 onForgotten={props.onForgotten}
@@ -112,19 +122,31 @@ export function ConversationList(props: ConversationListProps): ReactNode {
             onSend={props.onSend}
           />
         ))}
-        {props.previews.map((reply) => (
-          <li key={reply.messageID ?? 'current'} aria-label="nixie is writing" className={preview}>
-            <strong className={css({ display: 'block', fontWeight: 'semibold' })}>nixie</strong>
-            <ReplyText text={reply.text} />
-          </li>
-        ))}
+        {props.previews
+          .filter((reply) => reply.messageID === undefined || !shown.has(reply.messageID))
+          .map((reply) => (
+            <li
+              key={reply.messageID ?? 'current'}
+              aria-label={`${props.agentLabel ?? 'nixie'} is writing`}
+              className={preview}
+            >
+              <strong className={css({ display: 'block', fontWeight: 'semibold' })}>
+                {props.agentLabel ?? 'nixie'}
+              </strong>
+              <ReplyText text={reply.text} />
+            </li>
+          ))}
       </ol>
       <div
         className={css(column, { alignItems: 'center', display: 'flex', gap: '2', height: '6' })}
       >
         {props.isWorking ? (
           <>
-            <span aria-label="nixie is working" className={spinner} role="progressbar" />
+            <span
+              aria-label={`${props.agentLabel ?? 'nixie'} is working`}
+              className={spinner}
+              role="progressbar"
+            />
             <span
               aria-atomic="true"
               aria-live="polite"

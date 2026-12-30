@@ -11,7 +11,7 @@ import type {
 import type { THREADS_SERVICE } from '../constants.ts';
 import type { WakeLimit } from '../messages/write-delivery.ts';
 import type { ReadRecordOperation } from '../record/build-read-record.ts';
-import type { ReadRecord } from '../record/types.ts';
+import type { OrdinaryRecordLookup, ReadRecord } from '../record/types.ts';
 import type { ReadRestoredOperation } from '../restores/build-read-restored.ts';
 import type { ListWaitsOperation } from '../triggers/operations/build-list-waits.ts';
 import type { StopWaitOperation } from '../triggers/operations/build-stop-wait.ts';
@@ -54,6 +54,8 @@ export interface ThreadsOptions {
   // Offers threads.read, which reads the record and searches it, and needs search.create() in the
   // plan. Left out, nothing reads the record but the user's own view.
   readonly isRecordSearchable?: true;
+
+  readonly recordLookup?: OrdinaryRecordLookup;
 
   // Takes every known secret out of a text, for the reads that page or shorten one.
   readonly scrubText?: (text: string) => string;
@@ -121,6 +123,7 @@ export type ThreadWorker =
       readonly actorID: string;
       readonly subject: SubjectRef;
       readonly grant: SubjectRef | null;
+      readonly membership?: SubjectRef;
       readonly operations?: readonly string[];
       readonly onlyUses?: readonly UseLimit[];
     }

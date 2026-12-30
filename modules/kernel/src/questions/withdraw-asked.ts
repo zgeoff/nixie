@@ -5,13 +5,12 @@ import { QUESTION_SCHEMAS } from './question-schemas.ts';
 
 export type WithdrawnAsked = 'withdrawn' | 'closed' | 'not-yours' | 'not-withdrawable';
 
-// Takes a question back for whoever asked it: the same actor, in work of the same cause, so one
-// thread can't take back what another asked.
+// Takes a waiting approval back for the actor who asked for it, wherever they act from now.
 export async function withdrawAsked(
   ktx: KernelWriteTx,
   parts: KernelParts,
   shortID: string,
-  asker: Pick<ActionView, 'actor' | 'cause'>,
+  asker: ActionView['actor'],
 ): Promise<WithdrawnAsked> {
   const row = await ktx.db
     .selectFrom('kernel_questions')
@@ -28,11 +27,7 @@ export async function withdrawAsked(
     QUESTION_SCHEMAS.actionID.parse(row.action_id),
   );
 
-  const isShared = action?.cause.some((subject) =>
-    asker.cause.some((own) => own.type === subject.type && own.id === subject.id),
-  );
-
-  if (action?.actor.id !== asker.actor.id || isShared !== true) {
+  if (action?.actor.id !== asker.id) {
     return 'not-yours';
   }
 

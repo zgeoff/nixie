@@ -95,25 +95,12 @@ test('it opens a transcript after a summary with no more of the recent talk than
   expect(ctx.readWords(2).join('\n')).not.toInclude('Is the kale in?');
 });
 
-test.each([
-  {
-    title: 'many requests in one turn',
-    loop: { maxRequestsPerTurn: 1 },
-    reply: { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
-    outcome: 'limit',
-  },
-  {
-    title: 'many requests in a row with no answer',
-    loop: { unansweredLimit: 1 },
-    reply: { fail: { error: 'overloaded', detail: 'the queue was full' } },
-    outcome: 'failed',
-  },
-] as const)('it ends the turn of a task after as $title as the deployment sets', async (row) => {
-  const ctx = await setupTest({ loop: row.loop });
+test('it records why a turn failed without exposing the provider response', async () => {
+  const ctx = await setupTest({ loop: { unansweredLimit: 1 } });
 
   await ctx.plant('prices');
 
-  ctx.script(row.reply, { text: 'Never asked for.' });
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue was full' } });
 
   await ctx.sayTo('prices', 'Read the price list.');
   await ctx.settle();
@@ -122,10 +109,21 @@ test.each([
 
   await ctx.settle();
 
-  expect({
-    requests: ctx.requests.length,
-    outcomes: ctx.turnEnds.map((end) => end.outcome),
-  }).toStrictEqual({ requests: 1, outcomes: [row.outcome] });
+  const bounds = { fromSeq: 0, toSeq: Number.MAX_SAFE_INTEGER };
+
+  const failures = await ctx.readTurnFailures({ ...bounds, threadID: 'prices' });
+  const other = await ctx.readTurnFailures({ ...bounds, threadID: 'other' });
+
+  expect(failures).toStrictEqual([
+    {
+      turnID: expect.any(String),
+      seq: expect.any(Number),
+      atMs: expect.any(Number),
+      reason: 'unanswered',
+    },
+  ]);
+
+  expect(other).toStrictEqual([]);
 });
 
 test('it runs a tool use and offers the model no operation of a context source', async () => {

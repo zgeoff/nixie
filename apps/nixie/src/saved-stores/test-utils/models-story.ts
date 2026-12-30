@@ -41,5 +41,9 @@ export const MODELS_STORY: StoryPart = {
     await nixie.act('models.choose', { taskModels: { quick: null } });
   },
   reads: [{ operation: 'models.read', input: {} }],
-  dataKeys: ['payload.values.choices.taskModels'],
+  dataKeys: [
+    'payload.values.choices.taskModels',
+    'payload.values.choices.agentModels',
+    'input.agentModels',
+  ],
 };

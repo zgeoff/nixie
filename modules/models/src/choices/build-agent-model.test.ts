@@ -33,6 +33,12 @@ async function setupTest() {
   } as const;
 
   const task: { model: string | null } = { model: null };
+
+  const choices = new Map<
+    string,
+    { readonly override: string | null; readonly preference: string | null }
+  >();
+
   const askedFor: unknown[] = [];
 
   const build = (chosen: ReadModel<unknown> | null, isHostReady = true) =>
@@ -53,6 +59,7 @@ async function setupTest() {
           feature: 'tasks',
           readTaskModel: () => Promise.resolve(task.model),
         },
+        readAgentModels: (_wired, inboxID) => Promise.resolve(choices.get(inboxID) ?? null),
         askRoles: { 'call-summary': 'conversation' },
         readSandboxHost: () => ({ isReady: isHostReady }),
         alsoWakesOn: ['rules.rule'],
@@ -63,7 +70,7 @@ async function setupTest() {
   const read = <T>(work: Parameters<typeof testHost.host.readPorts<T>>[0]) =>
     testHost.host.readPorts(work);
 
-  return { ready, waiting, task, askedFor, build, read };
+  return { ready, waiting, task, choices, askedFor, build, read };
 }
 
 test('it asks the model for small requests, and none while that is off, waits, or has no sandbox host', async () => {
@@ -155,4 +162,26 @@ test('it sends an ask of a named role to its own model, and any other to the sma
   });
 
   expect(ctx.askedFor).toStrictEqual([{ role: 'conversation' }, { role: 'small' }]);
+});
+
+test('it reads each inbox override before its agent preference and uses the default when both are empty', async () => {
+  const ctx = await setupTest();
+
+  const models = ctx.build(ctx.ready);
+
+  ctx.choices.set('dock-inbox', { override: 'swift', preference: 'steady' });
+  ctx.choices.set('garden-inbox', { override: null, preference: 'steady' });
+  ctx.choices.set('attic-inbox', { override: null, preference: null });
+
+  await ctx.read(async (wired) => {
+    for (const threadID of ['dock-inbox', 'garden-inbox', 'attic-inbox']) {
+      await models.readModel(wired, { feature: 'conversation', threadID });
+    }
+  });
+
+  expect(ctx.askedFor).toStrictEqual([
+    { agentModel: 'swift', inTurn: undefined },
+    { agentModel: 'steady', inTurn: undefined },
+    { role: 'conversation', inTurn: undefined },
+  ]);
 });

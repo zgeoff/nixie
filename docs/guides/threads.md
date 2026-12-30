@@ -1,0 +1,23 @@
+# Work in threads
+
+1. Open **Threads** and choose **New thread**.
+2. Pick an agent or leave **Default agent** selected.
+3. Write your first message and press **Start thread**. nixie opens the thread.
+
+Reopen a thread from **Threads**, or use **Find threads** to search by subject.
+
+You can keep writing in the thread while an approval card waits. Answer the request on the card.
+While the agent is writing a reply, press **Interrupt** to stop the turn.
+
+## Use a model in one thread
+
+If the model you want is missing, [add a named model](models.md#choose-what-runs-on-it) on
+**Models**. Choose a model when you start a thread. In an existing thread, open **Change model**,
+pick a model and press **Use this model**. Read how nixie handles a
+[model change during a turn](../architecture/assistant/models.md#what-an-empty-choice-means).
+
+## Change how often agents wake each other
+
+On **Threads**, open **Thread settings**. Under **Messages between agents**, enter how many times
+agents can wake each other in a row and press **Save**. At the limit, nixie saves the message
+without waking an agent.

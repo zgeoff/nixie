@@ -1,0 +1,82 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
+import { ThreadsPage } from './threads-page.tsx';
+
+test('it finds a subject and opens the public thread address', async () => {
+  const stub = buildStubNixie({
+    'agents.list': { agents: [], defaultAgentID: null },
+    'conversation.list': { items: [], next: null },
+    'conversation.find': {
+      items: [
+        {
+          threadID: 'river-plants',
+          subject: 'River plants',
+          messageID: 'first-message',
+          membershipVersion: 1,
+          participants: [],
+        },
+      ],
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<ThreadsPage />, { nixie: stub.nixie });
+  const user = userEvent.setup();
+
+  const search = await rendered.findByRole('textbox', { name: 'Thread subject' });
+
+  await user.type(search, 'plants');
+  await user.click(rendered.getByRole('button', { name: 'Find threads' }));
+
+  const thread = await rendered.findByRole('link', { name: 'River plants' });
+
+  await user.click(thread);
+
+  await waitFor(() => {
+    expect({
+      path: rendered.router.state.location.pathname,
+      inputs: stub.calls
+        .filter((call) => call.operation === 'conversation.find')
+        .map((call) => call.input),
+    }).toStrictEqual({ path: '/threads/river-plants', inputs: [{ query: 'plants' }] });
+  });
+});
+
+test('it saves the wake limit from thread settings', async () => {
+  const stub = buildStubNixie({
+    'agents.list': { agents: [], defaultAgentID: null },
+    'conversation.list': { items: [], next: null },
+    'conversation.read-wake-limit': { times: 10, isDamaged: false },
+    'conversation.set-wake-limit': null,
+  });
+
+  const rendered = renderWithRouter(<ThreadsPage />, { nixie: stub.nixie });
+  const user = userEvent.setup();
+
+  const settings = await rendered.findByText('Thread settings');
+
+  await user.click(settings);
+
+  const limit = await rendered.findByRole('textbox', {
+    name: 'Times in a row agents may wake each other',
+  });
+
+  await user.clear(limit);
+  await user.type(limit, '12');
+
+  stub.updateValue('conversation.read-wake-limit', { times: 13, isDamaged: false });
+
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText('Saved.');
+
+  expect({
+    writes: stub.calls
+      .filter((call) => call.operation === 'conversation.set-wake-limit')
+      .map((call) => call.input),
+  }).toStrictEqual({ writes: [{ times: 12 }] });
+
+  expect(limit).toHaveValue('13');
+});

@@ -64,4 +64,10 @@ export const FILES_MIGRATIONS: readonly Migration[] = [
       );
     },
   },
+  {
+    name: 'record-file-source-thread',
+    up: async (db) => {
+      await sql`ALTER TABLE files_files ADD COLUMN made_in_thread_id TEXT`.execute(db);
+    },
+  },
 ];

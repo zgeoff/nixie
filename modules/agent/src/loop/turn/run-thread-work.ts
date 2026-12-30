@@ -167,7 +167,6 @@ export async function runThreadWork(
       hasContext: runtime.context.length > 0,
       isLasting: threadStep.isLasting,
       newMessageID: findJoinedMessageID(turn?.records ?? []),
-      requestLimit: threadStep.isLasting ? null : stepRuntime.settings.maxRequestsPerTurn,
       scopeID: thread.scopeID ?? null,
       nowMs: read.nowMs,
     };
@@ -387,7 +386,7 @@ async function readTurnDigest(
 
   const definitions = await parts.readDefinitions();
 
-  const starting = pickStartingDefinitions(definitions, parts.ownerName);
+  const starting = pickStartingDefinitions(definitions);
 
   return ctx.read((tx) => Promise.resolve(buildDefinitionsDigest(tx, starting)));
 }

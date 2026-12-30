@@ -268,6 +268,8 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await waitForSelector('textarea');
     },
     send: async (text: string) => {
+      await waitForSelector('form:has(textarea[aria-label="Message"]) button[type=submit]:enabled');
+
       await view.click('textarea');
       await view.type(text);
       await view.press('Enter');

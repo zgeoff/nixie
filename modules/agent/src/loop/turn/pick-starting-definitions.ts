@@ -6,13 +6,12 @@ import type { Definitions, SentDefinitions } from './types.ts';
 // loop's own, so no other tool takes its name.
 export function pickStartingDefinitions(
   definitions: Pick<Definitions, 'system' | 'loaded'>,
-  ownerName: string,
 ): SentDefinitions {
   return {
     system: definitions.system,
     tools: [
       ...definitions.loaded.filter((tool) => tool.name !== SILENT_END_NAME),
-      buildSilentEndTool(ownerName),
+      buildSilentEndTool(),
     ],
   };
 }

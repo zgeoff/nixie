@@ -11,10 +11,12 @@ export const CONVERSATION_STORY: StoryPart = {
   write: async (nixie) => {
     await writeMessages(nixie);
     await writeQuiet(nixie);
+    await writeOrdinaryThread(nixie);
   },
   reads: [
     { operation: 'conversation.read', input: {} },
     { operation: 'conversation.read', input: { forgotten: true } },
+    { operation: 'conversation.list', input: {} },
 
     // The next quiet window shows here.
     { operation: 'tasks.list', input: { include: 'all' } },
@@ -124,4 +126,50 @@ async function writeWaitingTask(
   });
 
   return createdTask.parse(created).taskID;
+}
+
+const createdThread = z.object({ threadID: z.string() });
+const listedParticipant = z.object({ agentID: z.string() });
+
+const listedThread = z.object({
+  threadID: z.string(),
+  participants: z.tuple([listedParticipant]),
+});
+
+const listedThreads = z.object({ items: z.array(listedThread) });
+
+async function writeOrdinaryThread(nixie: StoryNixie): Promise<void> {
+  await nixie.act('models.choose', {
+    agentModels: {
+      quick: { choice: { provider: 'shed', model: 'orchard-small' }, about: 'For sketches.' },
+    },
+  });
+
+  const created = await nixie.act('conversation.create-thread', {
+    message: 'Sketch the raised bed.',
+  });
+
+  const threadID = createdThread.parse(created).threadID;
+
+  const listed = await nixie.act('conversation.list', {});
+
+  const threads = listedThreads.parse(listed).items;
+  const opened = listedThread.parse(threads.find((item) => item.threadID === threadID));
+
+  await nixie.act('conversation.change-model', {
+    threadID,
+    agentID: opened.participants[0].agentID,
+    model: 'quick',
+  });
+
+  await nixie.act('conversation.change-model', {
+    threadID,
+    agentID: opened.participants[0].agentID,
+    model: null,
+  });
+
+  await nixie.act('conversation.set-wake-limit', { times: 12 });
+
+  nixie.addRead({ operation: 'conversation.read-thread', input: { threadID } });
+  nixie.addRead({ operation: 'conversation.read-wake-limit', input: {} });
 }

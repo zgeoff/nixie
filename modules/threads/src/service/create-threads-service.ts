@@ -189,7 +189,7 @@ export function createThreadsService(
   };
 
   const readUserZone = async (tx: ReadTx<ThreadsScope>): Promise<string> => {
-    const zone = await readMessageZone(tx);
+    const zone = await readMessageZone(tx, known.types);
 
     return zone ?? homeZone;
   };
@@ -389,7 +389,7 @@ export function createThreadsService(
     ),
     readZone: kit.readPort(readUserZone),
     readZoneSource: kit.readPort(async (tx) => {
-      const zone = await readMessageZone(tx);
+      const zone = await readMessageZone(tx, known.types);
 
       return zone === null ? 'settings' : 'message';
     }),
@@ -439,7 +439,9 @@ export function createThreadsService(
           openNetwork: context.openNetwork,
         };
 
-        return Array.from({ length: deps.options.slots }, (_, slot) =>
+        const userSlots = deps.options.userSlots ?? 0;
+
+        return Array.from({ length: deps.options.slots + userSlots }, (_, slot) =>
           kit.worker({
             name: `${installed.feature}-${String(slot + 1)}`,
             everyMs: STEP_EVERY_MS,
@@ -463,6 +465,7 @@ export function createThreadsService(
                     {
                       feature: installed.feature,
                       runsWhileHeld: deps.options.runsWhileHeld,
+                      forUser: slot >= deps.options.slots,
                     },
                     new Set([...steps.keys(), ...skipped]),
                     failed,
@@ -542,7 +545,9 @@ export function createThreadsService(
     ...[...known.types].flatMap(([name, type]) => (type.hasWords === true ? [name] : [])),
   ];
 
-  const read = kit.operation(buildReadRecord(record.search, listWordTypes, record.scrubText));
+  const read = kit.operation(
+    buildReadRecord(record.search, listWordTypes, record.scrubText, options.recordLookup),
+  );
 
   return {
     ...parts,

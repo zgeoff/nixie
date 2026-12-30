@@ -7,6 +7,7 @@ import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 
 export interface MessageForgetControlProps {
   readonly messageID: string;
+  readonly isOrdinary?: boolean | undefined;
 
   // what the question calls it
   readonly noun: 'message' | 'reply';
@@ -22,7 +23,8 @@ const control = css({
 });
 
 export function MessageForgetControl(props: MessageForgetControlProps): ReactNode {
-  const isCatchingUp = useCatchingUp('conversation.read');
+  const shownBy = props.isOrdinary === true ? 'conversation.read-thread' : 'conversation.read';
+  const isCatchingUp = useCatchingUp(shownBy);
   const [isOpen, setOpen] = useState(false);
 
   if (!isOpen) {
@@ -42,13 +44,16 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
 
   return (
     <ForgetConfirmation
+      {...(props.isOrdinary === true
+        ? { call: { operation: 'conversation.forget', input: { messageID: props.messageID } } }
+        : {})}
       label={`Forget this ${props.noun}`}
       onClosed={() => {
         setOpen(false);
       }}
       onForgotten={props.onForgotten}
       question={`Forget this ${props.noun} for good? nixie erases its text.`}
-      shownBy="conversation.read"
+      shownBy={shownBy}
       subject={{ type: MESSAGE_SUBJECT_TYPE, id: props.messageID }}
     />
   );
