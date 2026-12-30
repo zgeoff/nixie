@@ -21,6 +21,10 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - own notes: open one of the assistant's own notes from its section or from search results. Search
   results mark the assistant's own notes.
 - broken-links: `/notebook/check` lists each link to something the user forgot.
+- system: a note belongs to the agent that wrote it. Tick "System" on its page to let every agent
+  see it. Its row then says "System".
+- whose: from the second agent on, each row names its agent, and you pick in the combobox "Whose" to
+  list every agent's notes, one agent's or the system ones. With one agent the page shows neither.
 - forget: the user presses "Forget this note", reads what goes and what stays, and presses "Forget
   for good" or "Keep". The assistant hears of it in its next turn.
 - forget-asked: the assistant asks to forget a note, and the user presses "Forget note" or "Reject"
