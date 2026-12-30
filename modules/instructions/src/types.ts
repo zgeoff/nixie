@@ -1,12 +1,8 @@
 import type { ActionOrigin, Policy, WiredReadPort, field } from '@heynixie/kernel';
 import type { PromptBody } from './schema/prompt-body-schema.ts';
 
-interface PromptOwner {
-  readonly name: string;
-}
-
-// A part of the session prompt that the distribution words. It shows when the model can reach one of
-// its features.
+// A part of a prompt that the distribution words. It shows when the model can reach one of its
+// features.
 export interface FeaturePart {
   readonly text: string;
   readonly features: readonly string[];
@@ -46,7 +42,7 @@ export interface InstructionsOptions {
   readonly threadPlacements?: Readonly<Record<string, FeaturePart>>;
 
   // The rule for messages that a feature delivers, which ends the safety part.
-  readonly safetyDelivered?: FeaturePart;
+  readonly safetyDelivered?: Pick<FeaturePart, 'text'>;
 
   // The prompts of other packages, by name.
   readonly prompts?: Readonly<Record<string, AddedPrompt>>;
@@ -57,45 +53,21 @@ interface PromptActor {
   readonly label: string;
 }
 
-export interface PromptContexts {
-  readonly shared: { readonly owner: PromptOwner };
-  readonly session: {
-    readonly persona: string;
-    readonly owner: PromptOwner;
-
-    // The features whose tools the model has.
-    readonly features: readonly string[];
-  };
-}
-
 export interface AddedContext {
   readonly persona: string;
   readonly values: Readonly<Record<string, string>>;
 }
 
-export type PromptID = keyof PromptContexts;
+interface PromptOwner {
+  readonly name: string;
+}
+
+export type PromptID = 'shared' | 'session';
 
 export interface PromptRegistry {
-  readonly shared: PromptEntry<PromptContexts['shared']>;
-  readonly session?: PromptEntry<PromptContexts['session']>;
-  readonly added: Readonly<Record<string, PromptEntry<AddedContext>>>;
-}
-
-interface PromptPart<Context> {
-  readonly text: string;
-  readonly suffix?: string;
-
-  readonly isShown?: (context: Context) => boolean;
-}
-
-export interface PromptEntry<Context> {
-  readonly paths: readonly string[];
-
-  readonly buildValues: (context: Context) => Readonly<Record<string, string>>;
-
-  readonly parts: Readonly<Record<string, PromptPart<Context>>>;
-
-  readonly template: string;
+  readonly shared: PromptShape;
+  readonly session?: PromptShape;
+  readonly added: Readonly<Record<string, PromptShape>>;
 }
 
 // The built-in words of a prompt, whatever it is rendered from.
@@ -104,8 +76,6 @@ export interface PromptShape {
   readonly parts: Readonly<Record<string, { readonly text: string }>>;
   readonly template: string;
 }
-
-export type PromptValues<Paths extends readonly string[]> = Readonly<Record<Paths[number], string>>;
 
 export interface PromptOverride {
   readonly parts: Readonly<Record<string, string>>;

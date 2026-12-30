@@ -42,7 +42,6 @@ export const SESSION_PARTS = {
   },
   safetyDelivered: {
     text: '\n\nRead the author on each message and reminder. An agent may relay words from someone else.',
-    features: ['conversation', 'reminders'],
   },
 } as const satisfies Pick<
   InstructionsOptions,

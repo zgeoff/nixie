@@ -1,9 +1,8 @@
-import type { PromptContexts, PromptEntry } from '../types.ts';
+import type { PromptShape } from '../types.ts';
 import { SAFETY_TEXT } from './safety-text.ts';
 
-export const sharedPrompt: PromptEntry<PromptContexts['shared']> = {
+export const sharedPrompt: PromptShape = {
   paths: ['owner.name'],
-  buildValues: (context) => ({ 'owner.name': context.owner.name }),
   parts: {
     explanation: {
       text: `You can work in several threads at once. Each thread has its own context. You don't automatically see what happens in your other threads. With a read tool, you can look them up.

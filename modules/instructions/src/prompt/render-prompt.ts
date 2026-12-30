@@ -1,33 +1,29 @@
 import invariant from 'tiny-invariant';
-import type { PromptEntry, PromptOverride } from '../types.ts';
+import type { AddedContext, PromptOverride, PromptShape } from '../types.ts';
 import { fillTemplate } from './fill-template.ts';
 
 // Each part fills in turn, so a part reads only the parts before it, and a value's own braces stay
-// text. A hidden part renders nothing, its suffix included.
-export function renderPrompt<Context>(
-  entry: PromptEntry<Context>,
-  context: Context,
+// text.
+export function renderPrompt(
+  shape: PromptShape,
+  context: AddedContext,
   override: PromptOverride | undefined,
 ): string {
-  const built = entry.buildValues(context);
+  const given = { ...context.values, persona: context.persona.trim() };
 
-  const values = new Map(entry.paths.map((path) => [path, getBuiltValue(built, path)]));
+  const values = new Map(shape.paths.map((path) => [path, getValue(given, path)]));
 
-  for (const [name, part] of Object.entries(entry.parts)) {
-    const isShown = part.isShown?.(context) ?? true;
-    const text = isShown ? fillTemplate(override?.parts[name] ?? part.text, values) : '';
-    const rendered = text === '' ? '' : text + (part.suffix ?? '');
-
-    values.set(`parts.${name}`, rendered);
+  for (const [name, part] of Object.entries(shape.parts)) {
+    values.set(`parts.${name}`, fillTemplate(override?.parts[name] ?? part.text, values));
   }
 
-  return fillTemplate(override?.template ?? entry.template, values).trimEnd();
+  return fillTemplate(override?.template ?? shape.template, values).trimEnd();
 }
 
-function getBuiltValue(built: Readonly<Record<string, string>>, path: string): string {
-  const value = built[path];
+function getValue(given: Readonly<Record<string, string>>, path: string): string {
+  const value = given[path];
 
-  invariant(value !== undefined, `the prompt builds no value for its path "${path}"`);
+  invariant(value !== undefined, `the prompt was given no value for its path "${path}"`);
 
   return value;
 }
