@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { listOperations } from '@heynixie/kernel';
+import { listOperations } from '@heynixie/kernel/test-utils';
 import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { readForgetNames } from './read-forget-names.ts';
 

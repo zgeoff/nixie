@@ -1,5 +1,5 @@
-import { listOperations } from '../authoring/list-operations.ts';
 import type { Feature, Service } from '../types.ts';
+import { listOperations } from './list-operations.ts';
 
 // Every operation listOperations finds, except those a feature brings now, which take no row. A
 // fixed operation keeps its row when a brought feature names it too, as the host keeps the fixed one.

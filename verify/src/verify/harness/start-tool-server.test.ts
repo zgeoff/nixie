@@ -19,7 +19,7 @@ async function setupTest() {
     listTools: async () => {
       const answer = await fetch(server.url, {
         method: 'POST',
-        headers: { authorization: `Bearer ${server.token}` },
+        headers: { authorization: 'Bearer a-made-up-token' },
         body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}',
         tls: { ca: tls.cert },
       });

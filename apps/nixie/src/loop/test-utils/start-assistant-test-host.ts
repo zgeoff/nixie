@@ -56,8 +56,6 @@ export interface AssistantTestHostOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 
-  // The least time between two times of a repeating reminder. Left out, it is the product's default.
-
   // Where the model's code runs. Left out, every code run refuses.
   readonly codeRunner?: NixieCodeRunner;
 

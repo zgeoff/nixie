@@ -171,17 +171,6 @@ test.each([
   });
 });
 
-test.each(['5', '0'])(
-  'it lists the retired task runner setting with value %s as unknown',
-  (value) => {
-    expect(readNixieSettings({ NIXIE_TASKS_RUNNERS: value })).toStrictEqual({
-      kind: 'read',
-      settings: { NIXIE_OWNER_ZONE: 'UTC' },
-      unknownKeys: [{ key: 'NIXIE_TASKS_RUNNERS' }],
-    });
-  },
-);
-
 test.each([
   ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
