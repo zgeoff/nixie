@@ -559,6 +559,5 @@ export function createOrdinaryThreads(deps: Dependencies) {
 
       return messages.flatMap((message) => collectChatLine(message, agentID));
     }),
-    readHistory: readHistoryPage,
   };
 }

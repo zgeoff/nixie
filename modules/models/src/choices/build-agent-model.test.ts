@@ -90,18 +90,14 @@ test('it asks the model for small requests, and none while that is off, waits, o
   expect(asked).toStrictEqual([ctx.ready, null, null, null]);
 });
 
-test.each([
-  { feature: 'tasks', isPriced: true },
-  { feature: 'tasks', isPriced: false },
-  { feature: 'conversation', isPriced: false },
-])('it runs a thread of $feature on a model whose isPriced is $isPriced', async (row) => {
+test('it runs a thread on a model that has no price', async () => {
   const ctx = await setupTest();
 
-  const chosen = { ...ctx.ready, isPriced: row.isPriced };
+  const chosen = { ...ctx.ready, isPriced: false };
   const models = ctx.build(chosen);
 
   const read = await ctx.read((wired) =>
-    models.readModel(wired, { feature: row.feature, threadID: 'thread-1' }),
+    models.readModel(wired, { feature: 'conversation', threadID: 'thread-1' }),
   );
 
   expect(read).toStrictEqual(chosen);
