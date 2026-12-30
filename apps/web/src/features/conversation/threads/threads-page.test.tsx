@@ -103,3 +103,28 @@ test('it opens scheduled threads from the thread list', async () => {
     expect(rendered.router.state.location.pathname).toBe('/threads/scheduled');
   });
 });
+
+test('it shows the conversation once the threads load, so its link never moves under your click', async () => {
+  const stub = buildStubNixie({
+    'agents.list': { agents: [], defaultAgentID: null },
+    'conversation.list': { items: [], next: null },
+  });
+
+  const gate = stub.hold('conversation.list');
+  const rendered = renderWithRouter(<ThreadsPage />, { nixie: stub.nixie });
+
+  await rendered.findByText('Loading threads…');
+
+  const early = rendered.queryByRole('link', { name: 'Conversation' });
+
+  gate.resolve();
+
+  const link = await rendered.findByRole('link', { name: 'Conversation' });
+
+  expect({ early, loading: rendered.queryByText('Loading threads…') }).toStrictEqual({
+    early: null,
+    loading: null,
+  });
+
+  expect(link).toHaveAttribute('href', '/');
+});
