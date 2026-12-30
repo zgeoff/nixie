@@ -7,8 +7,6 @@ export const MEMORY_COMMANDS = [
   'memory-retire',
   'memory-restore',
   'memory-forget',
-  'memory-pin',
-  'memory-unpin',
   'reset',
 ] as const;
 
@@ -23,7 +21,6 @@ export type MemoryArgs =
   | { readonly kind: 'show'; readonly itemID: string }
   | ({ readonly kind: 'edit'; readonly text: string } & ItemVersion)
   | ({ readonly kind: 'retire' | 'restore' | 'forget' } & ItemVersion)
-  | { readonly kind: 'pin'; readonly itemID: string; readonly isPinned: boolean }
   | { readonly kind: 'forget-all'; readonly isConfirmed: boolean }
   | { readonly kind: 'usage' };
 
@@ -48,8 +45,6 @@ export function parseMemoryArgs(command: MemoryCommandName, args: readonly strin
   return match(command)
     .returnType<MemoryArgs>()
     .with('memory-show', () => ({ kind: 'show', itemID: given.item }))
-    .with('memory-pin', () => ({ kind: 'pin', itemID: given.item, isPinned: true }))
-    .with('memory-unpin', () => ({ kind: 'pin', itemID: given.item, isPinned: false }))
     .with('memory-edit', () =>
       item === null || text === null ? USAGE : { kind: 'edit', ...item, text },
     )

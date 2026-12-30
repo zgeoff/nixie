@@ -22,10 +22,11 @@ export function buildVersionsProjection<Tables extends TableShape<Tables>>(
   type: string,
   kinds: readonly `${string}.${string}`[],
   names: TableNames,
+  flags: readonly string[],
 ): Projection<Tables> {
   return {
     name: `${type}-versions`,
-    version: 3,
+    version: 4,
     kinds,
 
     reset: async (db) => {
@@ -35,21 +36,33 @@ export function buildVersionsProjection<Tables extends TableShape<Tables>>(
     },
 
     apply: async (db, event) => {
-      await applyVersionsEvent(db, names, event);
+      await applyVersionsEvent(db, { names, flags }, event);
     },
 
     forget: async (db, envelope) => {
-      await forgetVersionsEvent(db, names, envelope);
+      await forgetVersionsEvent(db, { names, flags }, envelope);
     },
   };
 }
 
+// The log outlives the flags an item type declares, so only a declared flag reaches a row.
+interface ItemTypeFacts {
+  readonly names: TableNames;
+  readonly flags: readonly string[];
+}
+
 async function applyVersionsEvent(
   db: object,
-  names: TableNames,
+  type: ItemTypeFacts,
   event: ProjectedEvent,
 ): Promise<void> {
+  const names = type.names;
   const clear = parseVersionsClear(event.kind, event.clear);
+
+  if (clear.change === 'flag' && !type.flags.includes(clear.flag)) {
+    return;
+  }
+
   const itemID = event.subject.id;
   const items = toTableWriter<ItemRow>(db);
 
@@ -73,7 +86,13 @@ async function applyVersionsEvent(
         .execute();
 
       await writeVersionRow(db, names, event, clear.version);
-      await writeStartFlags(db, names, itemID, write.flags ?? []);
+
+      await writeStartFlags(
+        db,
+        names,
+        itemID,
+        (write.flags ?? []).filter((flag) => type.flags.includes(flag)),
+      );
     })
     .with({ change: 'edit' }, async () => {
       await items
@@ -198,9 +217,10 @@ async function writeFlag(
 // marked forgotten, and erasing the event of the current version forgets the item.
 async function forgetVersionsEvent(
   db: object,
-  names: TableNames,
+  type: ItemTypeFacts,
   envelope: EventEnvelope,
 ): Promise<void> {
+  const names = type.names;
   const clear = parseVersionsClear(envelope.kind, envelope.clear);
 
   const applied = await toTableWriter<ChangeRow>(db)
@@ -210,7 +230,7 @@ async function forgetVersionsEvent(
     .executeTakeFirst();
 
   if (applied === undefined) {
-    await applyVersionsEvent(db, names, { ...envelope, data: {} });
+    await applyVersionsEvent(db, type, { ...envelope, data: {} });
   }
 
   if (clear.change !== 'write' && clear.change !== 'edit') {

@@ -1,16 +1,12 @@
 import type { CallsOptions } from '@heynixie/calls';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { createConversation } from '@heynixie/conversation';
-import type { WiredRead } from '@heynixie/kernel';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import type { buildNixieMemory } from '../memory/build-nixie-memory.ts';
 
 interface CallOpeningReads {
   readonly readAgent: ReturnType<typeof buildNixieAgents>['readByActor'];
   readonly readChat: ReturnType<typeof createConversation>['readRecentChat'];
-  readonly readPinned: ReturnType<typeof buildNixieMemory>['readPinnedContext'];
-  readonly readZone: (wired: WiredRead) => Promise<string>;
-  readonly newID: () => string;
+  readonly readMemoryIndex: ReturnType<typeof buildNixieMemory>['readIndexText'];
   readonly scrubText: (text: string) => string;
 }
 
@@ -18,14 +14,11 @@ export function makeReadCallOpening(reads: CallOpeningReads): CallsOptions['read
   return async (wired, query) => {
     const profile = await reads.readAgent(wired, query.actorID);
 
-    const pinned =
+    const canRecall = query.tools.some((tool) => tool.name === 'memory_recall');
+
+    const memoryIndex =
       profile.kind === 'active' && profile.profile.sharedMemory
-        ? await reads.readPinned(wired, {
-            threadID: query.threadID,
-            conversationThreadID: CONVERSATION_THREAD_ID,
-            zone: await reads.readZone(wired),
-            newID: reads.newID,
-          })
+        ? await reads.readMemoryIndex(wired, canRecall)
         : null;
 
     const agentID = profile.kind === 'missing' ? null : profile.identity.agentID;
@@ -33,7 +26,7 @@ export function makeReadCallOpening(reads: CallOpeningReads): CallsOptions['read
     const chat = await reads.readChat(wired, query.limit, agentID);
 
     return {
-      pinned,
+      addedInstructions: memoryIndex,
       chat: chat.map((line) => {
         const text = reads.scrubText(line.text);
 

@@ -3,7 +3,7 @@
 The model saves facts. Each fact has its words, one short line that stands for it in lists, a topic
 and the records it came from. A starter rule allows the write, because it can be undone, and the
 conversation shows the user a notice. The memory page lists every fact, and the user corrects,
-moves, pins, retires, restores, forgets and exports facts there.
+moves, retires, restores, forgets and exports facts there.
 
 ## Sub-features
 
@@ -12,8 +12,11 @@ moves, pins, retires, restores, forgets and exports facts there.
 - in-view: a turn's line counts the facts the model had before it, such as "2 memories", and opens
   to them. Each shows its short ID, its score and its first line, and opens to its whole text. The
   score is "–" when no search by words brought the fact.
-- memory-page: `/memory` opens with the pinned facts, what is new this week and the topics. Links
-  open the lists: nixie's self-notes, ending soon, unused, retired and forgotten.
+- index: a transcript opens with an index of the facts, one row per topic with its count. A row
+  shows each fact's ID and line, or only the newest ones once the topic is folded. When the index
+  runs out of room, it only counts the topics it left out.
+- memory-page: `/memory` opens with what is new this week and the topics. Links open the lists:
+  nixie's self-notes, ending soon, unused, retired and forgotten.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
   "History" group with the words that changed and each time it was retired or restored.
 - several: a tick on each fact opens the buttons that move, retire, restore or forget them together.
@@ -21,9 +24,9 @@ moves, pins, retires, restores, forgets and exports facts there.
 - forget-everything: asks once more before it forgets all the facts.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
-- host: `nixie memory-show`, `memory-edit`, `memory-retire`, `memory-restore`, `memory-forget`,
-  `memory-pin` and `memory-unpin` do what an opened fact's buttons do. On `local`, take `db` and
-  `cli` from `data.endpoints` in `bun verify status`. To forget every fact in the test store, run
+- host: `nixie memory-show`, `memory-edit`, `memory-retire`, `memory-restore` and `memory-forget` do
+  what an opened fact's buttons do. On `local`, take `db` and `cli` from `data.endpoints` in
+  `bun verify status`. To forget every fact in the test store, run
   `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> reset --only memories --yes`. Without
   `--yes`, nixie explains the reset and exits with status 2.
 
@@ -46,11 +49,11 @@ bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'Remembered 1 fact'
 ```
 
-To script a fact with a pin, an end, a topic or a trigger, or any other call of memory's tools, pass
-the calls yourself. `$message` in a list stands for the message you send next:
+To script a fact with an end, a topic or a trigger, or any other call of memory's tools, pass the
+calls yourself. `$message` in a list stands for the message you send next:
 
 ```wringer
-bun verify action script-reply --tool-calls '{"calls":[{"name":"memory_remember","input":{"text":"The hose is on loan","gist":"the hose is on loan","topic":"Garden/Tools","subject":"owner","sourceIDs":["$message"],"isPinned":true}}]}' --text 'Kept.'
+bun verify action script-reply --tool-calls '{"calls":[{"name":"memory_remember","input":{"text":"The hose is on loan","gist":"the hose is on loan","topic":"Garden/Tools","subject":"owner","sourceIDs":["$message"]}}]}' --text 'Kept.'
 ```
 
 Correct the fact on its page:
@@ -69,9 +72,10 @@ message, as above. Then count the requests that hold `Changed in memory by`:
 bun verify model received '--text=Changed in memory by'
 ```
 
-- To see a pin run out, save a pinned fact with `until` a day ahead, and send a message so that the
-  model hears of the pin. Move the clock on with `action advance-clock --minutes 1440`, send another
-  message, and count the requests that hold `Unpinned [mem_` and those that hold
+- To see the index, save a fact, press "Start fresh", queue a reply and send a message. Then run
+  `bun verify model received '--text=Your memory index'`.
+- To see a fact end, save a fact with `until` a day ahead. Move the clock on with
+  `action advance-clock --minutes 1440`, send another message, and count the requests that hold
   `Lapsed from memory [mem_`.
 - To see a related fact, queue `script-reply` with `--reminder`, as the
   [reminders map](feature-reminders.md) shows. Word the reminder to match a fact that the transcript

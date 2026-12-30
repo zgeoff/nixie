@@ -1,5 +1,5 @@
 import type { ActionOrigin, ReadTx, SubjectID, SubjectRef } from '@heynixie/kernel';
-import { ACTION_SOURCE_TYPE, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
+import { ACTION_SOURCE_TYPE, MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { sourceField } from '../../inputs/content-fields.ts';
 import type { FoundItem, ItemLookup } from '../../items/read-memory-items.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
@@ -139,7 +139,6 @@ async function readRecalledItem(
     gist: body.gist,
     topic: body.topic,
     triggers: [...body.triggers],
-    isPinned: item.flags.includes(PINNED_FLAG),
     untilMs: body.untilMs,
     createdAtMs: found.createdAtMs,
     editedAtMs: found.editedAtMs,

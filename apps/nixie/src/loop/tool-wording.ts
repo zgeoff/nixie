@@ -97,13 +97,12 @@ export const TOOL_WORDING = {
   },
   'rules.propose-mandate': {
     alongside: {
-      'memory.pin': [
+      'memory.edit': [
         'For memory, an allow rule with effects covers a change only when they cover both the operation and whose facts it changes.',
-        'The operations are memory.remember, memory.edit, memory.retire, memory.restore, memory.pin and memory.move-topic.',
+        'The operations are memory.remember, memory.edit, memory.retire, memory.restore and memory.move-topic.',
         'Whose facts it changes is memory.change-owner, memory.change-shared or memory.change-self.',
-        'A rule for memory.pin covers unpinning too: to allow one alone, check that isPinned is true for pinning, or false for unpinning.',
         'A check reads the fields that you give the memory tool, such as itemID or to.topic.',
-        'For a memory tidy-up, propose one rule with memory.edit, memory.retire, memory.pin and each memory.change effect it needs.',
+        'For a memory tidy-up, propose one rule with memory.edit, memory.retire and each memory.change effect it needs.',
       ].join(' '),
     },
   },

@@ -169,7 +169,6 @@ export interface MemoryOptions {
   readonly ownerName: string;
 
   // Each setting left out takes its default.
-  readonly pinnedCoreTokens?: number;
   readonly index?: Partial<IndexSettings>;
   readonly triggers?: Partial<TriggerSettings>;
 
@@ -245,7 +244,6 @@ export type RefusalKind =
   | 'text-too-long'
   | 'invisible-character'
   | 'until-passed'
-  | 'pinned-full'
   | 'not-active'
   | 'not-retired'
   | 'unchanged'
@@ -254,7 +252,6 @@ export type RefusalKind =
   | 'empty-move'
   | 'same-topic'
   | 'topic-too-long'
-  | 'pinned-subject-move'
   | 'stale-items';
 
 export interface MemoryRefusal {
@@ -283,7 +280,7 @@ export type {
   StateChange,
 } from './operations/recalled-item-output.ts';
 
-export type MemoryChange = 'remembered' | 'edited' | 'retired' | 'restored' | 'pinned' | 'unpinned';
+export type MemoryChange = 'remembered' | 'edited' | 'retired' | 'restored';
 
 // available: undo would reverse the change. undone: the owner undid it. changed-since: a later
 // change to the item came first, so undo would undo nothing the owner can see.

@@ -17,16 +17,12 @@ import type { MemoryChange, MemoryItem } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
 const questions = {
-  pin: 'Pin this item? It is in front of nixie on every turn.',
-  unpin: 'Unpin this item? It stays in memory, and recalls still find it.',
   retire: 'Retire this item? Recalls stop finding it, and you can restore it.',
   restore: 'Restore this item? Recalls find it again.',
   forget: `Forget this item for good? You cannot undo it. Its text goes from every version. ${REPEATS_KEEP_FORGOTTEN_TEXT} ${PROVIDER_KEEPS_FORGOTTEN_TEXT} ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
 } as const satisfies Record<MemoryChange, string>;
 
 const confirmLabels = {
-  pin: 'Pin this item',
-  unpin: 'Unpin this item',
   retire: 'Retire this item',
   restore: 'Restore this item',
   forget: 'Forget for good',
@@ -45,11 +41,10 @@ export interface MemoryChangeConfirmationProps {
 }
 
 export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): ReactNode {
-  const pin = usePress('memory.pin', props.item);
   const retire = usePress('memory.retire', props.item);
   const restore = usePress('memory.restore', props.item);
   const forget = usePress('memory.forget', props.item);
-  const presses = [pin, retire, restore, forget];
+  const presses = [retire, restore, forget];
   const isCatchingUp = useCatchingUp('memory.recall');
   const refresh = useRefreshMemory();
   const reference = { itemID: props.item.itemID, version: props.version };
@@ -57,8 +52,6 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
   const write = useMutation({
     mutationFn: async (change: MemoryChange): Promise<void> => {
       await match(change)
-        .with('pin', () => runOperation(pin, { ...reference, isPinned: true }))
-        .with('unpin', () => runOperation(pin, { ...reference, isPinned: false }))
         .with('retire', () => runOperation(retire, reference))
         .with('restore', () => runOperation(restore, reference))
         .with('forget', () =>

@@ -302,7 +302,6 @@ test.each([
   ['NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES', '-1', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES', '60m', 'must be a whole number of minutes, 1 or more'],
-  ['NIXIE_MEMORY_PINNED_CORE_TOKENS', '0', 'must be a whole number above 0, such as 200'],
   ['NIXIE_MEMORY_INDEX_TOKENS', '2999', 'must be 3000 or more, or 0 to leave the memory index out'],
   ['NIXIE_MEMORY_TRIGGER_ITEMS', '21', 'must be a whole number from 0 to 20'],
   ['NIXIE_MEMORY_TRIGGER_MIN_SCORE', '-1', 'must be a number that is 0 or more, such as 6.4'],

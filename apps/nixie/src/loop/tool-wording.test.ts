@@ -16,23 +16,21 @@ test('it words only operations that the standard distribution has, and names onl
   expect(installed).toIncludeAllMembers([...Object.keys(TOOL_WORDING), ...besides]);
 });
 
-test('it names each memory change that a mandate can cover, whose facts it changes, and how unpinning differs', () => {
-  const words = TOOL_WORDING['rules.propose-mandate'].alongside['memory.pin'];
+test('it names each memory change that a mandate can cover, and whose facts it changes', () => {
+  const words = TOOL_WORDING['rules.propose-mandate'].alongside['memory.edit'];
 
-  const names = new Set(words.match(/memory\.[a-z-]+[a-z]|isPinned/gu));
+  const names = new Set(words.match(/memory\.[a-z-]+[a-z]/gu));
 
   expect([...names]).toIncludeSameMembers([
     'memory.remember',
     'memory.edit',
     'memory.retire',
     'memory.restore',
-    'memory.pin',
     'memory.move-topic',
     'memory.change-owner',
     'memory.change-shared',
     'memory.change-self',
     'memory.change',
-    'isPinned',
   ]);
 });
 

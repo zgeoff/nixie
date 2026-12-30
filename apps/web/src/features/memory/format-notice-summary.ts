@@ -14,8 +14,6 @@ export function formatNoticeSummary(notices: readonly MemoryNotice[]): string {
     formatCount('Edited', count(['edited'])),
     formatCount('Retired', count(['retired'])),
     formatCount('Restored', count(['restored'])),
-    formatCount('Pinned', count(['pinned'])),
-    formatCount('Unpinned', count(['unpinned'])),
     ...moves,
   ]
     .filter((part) => part !== null)

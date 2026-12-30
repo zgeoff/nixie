@@ -226,6 +226,8 @@ export interface ContextQuery {
 
 export interface ContextBlock {
   readonly title: string;
+
+  // An empty text shows the model nothing, and the loop still keeps the block's shown items.
   readonly text: string;
 
   // One per item the block gave, as <namespace>:<id>@<version>, such as memory:k3f9@4. The

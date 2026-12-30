@@ -6,18 +6,15 @@ import {
   ENDING_ITEM_DAYS,
   LIST_PAGE,
   NEW_ITEM_DAYS,
-  PINNED_FLAG,
   READS_MEMORY,
 } from '../../constants.ts';
 import { listInput } from '../../inputs/list-input.ts';
 import type { ListInput } from '../../inputs/list-input.ts';
-import { countTokens } from '../../items/count-tokens.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryScope } from '../../types.ts';
 import { recalledItemOutput } from '../recalled-item-output.ts';
 import type { MemoryParts } from '../types.ts';
-import { readPinnedItems } from './read-pinned-items.ts';
 import { readRecalledItems } from './read-recalled-items.ts';
 
 const nameless = {
@@ -44,7 +41,6 @@ const listOutput = z.object({
   items: z.array(listedItemOutput),
   total: z.int(),
   after: z.string().nullable(),
-  core: z.object({ items: z.int(), tokens: z.int(), budgetTokens: z.int() }),
 });
 
 // The lists of the user's own page, and its export, a page at a time. The newest item comes first, and
@@ -54,7 +50,7 @@ export function buildList(
 ): Operation<MemoryScope, ListInput, z.infer<typeof listOutput>> {
   return {
     description:
-      'Lists the memory items in one state, 50 a page, with how full the pinned space is. A forgotten item is its short ID and its times.',
+      'Lists the memory items in one state, 50 a page. A forgotten item is its short ID and its times.',
     input: listInput,
     output: listOutput,
     impact: () => READS_MEMORY,
@@ -70,17 +66,10 @@ export function buildList(
       const page = rest.slice(0, LIST_PAGE);
       const last = page.at(-1);
 
-      const pins = await readPinnedItems(tx, parts, tx.action);
-
       return done({
         items: await readListedItems(tx, parts, input, page),
         total: rows.length,
         after: rest.length > LIST_PAGE && last !== undefined ? formatCursor(last) : null,
-        core: {
-          items: pins.pinned.length + pins.unread.length,
-          tokens: pins.pinned.reduce((total, item) => total + countTokens(item.text), 0),
-          budgetTokens: parts.pinnedCoreTokens,
-        },
       });
     },
   };
@@ -107,7 +96,7 @@ async function readListRows(
   input: ListInput,
 ): Promise<readonly ListRow[]> {
   const isEnding = input.state === 'ending';
-  const isActive = ['active', 'pinned', 'new', 'ending'].includes(input.state);
+  const isActive = ['active', 'new', 'ending'].includes(input.state);
   const isForgotten = input.state === 'forgotten' ? 1 : 0;
   const isRetired = isActive ? 0 : 1;
 
@@ -119,19 +108,12 @@ async function readListRows(
     .leftJoin('memory_facts as facts', (join) =>
       join.onRef('facts.item_id', '=', 'item.item_id').onRef('facts.version', '=', 'item.version'),
     )
-    .leftJoin('memory_item_flags as pin', (join) =>
-      join.onRef('pin.item_id', '=', 'item.item_id').on('pin.flag', '=', PINNED_FLAG),
-    )
     .selectAll('item')
     .select(['created.seq', 'facts.until_ms'])
     .where('item.is_forgotten', '=', isForgotten);
 
   if (input.state !== 'forgotten') {
     select = select.where('item.is_retired', '=', isRetired);
-  }
-
-  if (input.state === 'pinned') {
-    select = select.where('pin.flag', 'is not', null);
   }
 
   if (input.state === 'new') {

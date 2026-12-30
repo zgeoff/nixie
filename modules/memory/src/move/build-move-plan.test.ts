@@ -71,14 +71,6 @@ test.each([
     'topic-too-long',
   ],
   [
-    'a pinned item would change its subject',
-    {
-      from: { topic: 'Places', subject: 'owner' as const },
-      to: { topic: 'Places', subject: 'shared' as const },
-    },
-    'pinned-subject-move',
-  ],
-  [
     'a named item is not held',
     { items: [toItemID('gone')], to: { topic: 'Town', subject: 'owner' as const } },
     'not-found',
@@ -95,7 +87,7 @@ test.each([
   const plan = buildMovePlan(
     [
       buildMockLabelRow({ itemID: 'a', topic: 'Places/Library' }),
-      buildMockLabelRow({ itemID: 'b', topic: 'Places', isPinned: true }),
+      buildMockLabelRow({ itemID: 'b', topic: 'Places' }),
     ],
     input,
   );

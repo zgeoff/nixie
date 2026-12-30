@@ -21,7 +21,7 @@ const NAME = 'memory.move-topic';
 const movedOutput = z.object({ kind: z.literal('moved'), active: z.int(), retired: z.int() });
 
 // Files a topic, or items one by one, under another topic, in one transaction. No word of an item
-// changes, so no thread is told and no pin is shown again.
+// changes, so no thread is told.
 export function buildMoveTopic(
   parts: MemoryParts,
 ): Operation<
@@ -32,7 +32,7 @@ export function buildMoveTopic(
 > {
   return {
     description:
-      'Files many memory items under another topic at once, and returns how many moved. Use it to rename a topic, to join two topics, or to gather items that belong together. To change one item, use memory_edit. A pinned item keeps its subject.',
+      'Files many memory items under another topic at once, and returns how many moved. Use it to rename a topic, to join two topics, or to gather items that belong together. To change one item, use memory_edit.',
     toolName: 'memory_move_topic',
     input: moveTopicInput,
     output: movedOutput,

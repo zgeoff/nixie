@@ -1,6 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import type { ItemRead } from '@heynixie/versions';
+import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { DEFAULT_NOTICE_LIMIT, MEMORY_ITEM_TYPE, READS_MEMORY } from '../../constants.ts';
@@ -28,7 +29,7 @@ const itemNotice = z.object({
   threadID: z.string().nullable(),
   itemID: field.id('memory.item'),
   shortID: z.string(),
-  change: z.enum(['remembered', 'edited', 'retired', 'restored', 'pinned', 'unpinned']),
+  change: z.enum(['remembered', 'edited', 'retired', 'restored']),
   version: z.int(),
   text: z.string().nullable(),
 
@@ -150,7 +151,7 @@ async function readItemNotice(
     threadID: row.threadID,
     itemID: toItemID(row.itemID),
     shortID: row.current.item.shortID,
-    change: pickNoticeChange(change.kind, change.is_on),
+    change: pickNoticeChange(change.kind),
     version: change.version,
     text: body?.text ?? null,
     untilMs: body?.untilMs ?? null,
@@ -160,16 +161,14 @@ async function readItemNotice(
   };
 }
 
-function pickNoticeChange(
-  kind: 'write' | 'edit' | 'retire' | 'restore' | 'flag',
-  isOn: number | null,
-): MemoryChange {
+function pickNoticeChange(kind: 'write' | 'edit' | 'retire' | 'restore' | 'flag'): MemoryChange {
+  invariant(kind !== 'flag', 'a memory item declares no flag');
+
   return match(kind)
     .returnType<MemoryChange>()
     .with('write', () => 'remembered')
     .with('edit', () => 'edited')
     .with('retire', () => 'retired')
     .with('restore', () => 'restored')
-    .with('flag', () => (isOn === 1 ? 'pinned' : 'unpinned'))
     .exhaustive();
 }

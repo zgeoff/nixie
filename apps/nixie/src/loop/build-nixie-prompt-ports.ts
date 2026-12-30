@@ -26,7 +26,7 @@ interface PromptPortsOptions {
 interface PromptBinding {
   readonly profile: PromptProfile;
 
-  // Whether the agent has the shared memory, whose pinned items it reads with no tool.
+  // Whether the agent has the shared memory, whose index it reads with no tool.
   readonly hasMemory: boolean;
   readonly thread: Participant | null;
 }

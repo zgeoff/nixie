@@ -77,6 +77,7 @@ async function tryOpenSpeech(
         threadID: call.thread_id,
         actorID: step.capability.actor.id,
         limit: CONTEXT_LINES,
+        tools: tools.loaded,
       }),
       tools: tools.loaded,
     };
@@ -91,9 +92,9 @@ async function tryOpenSpeech(
   const context = pickContext(lines, read.opening.chat, parts.options.ownerName);
 
   const instructions =
-    read.opening.pinned === null
+    read.opening.addedInstructions === null
       ? read.instructions
-      : `${read.instructions}\n\n${read.opening.pinned}`;
+      : `${read.instructions}\n\n${read.opening.addedInstructions}`;
 
   try {
     const opened = await parts.options.speech.open(

@@ -98,7 +98,7 @@ function setupTest() {
   };
 }
 
-test('it edits, retires, restores and pins a fact, and shows its history as yours', async () => {
+test('it edits, retires and restores a fact, and shows its history as yours', async () => {
   const ctx = await setupTest().startNixie();
   const item = await ctx.remember('Likes jazz');
 
@@ -108,16 +108,12 @@ test('it edits, retires, restores and pins a fact, and shows its history as your
     await ctx.run('memory-edit', `${id}@1`, '--text', 'Likes jazz and blues'),
     await ctx.run('memory-retire', `${id}@2`),
     await ctx.run('memory-restore', `${id}@2`),
-    await ctx.run('memory-pin', id),
-    await ctx.run('memory-unpin', id),
     await ctx.run('memory-show', id),
   ];
 
   expect(runs.filter((ran) => ran.code !== 0)).toStrictEqual([]);
 
   expect(runs.map((ran): unknown => JSON.parse(ran.lines.join('\n')))).toMatchObject([
-    { kind: 'written', shortID: id, version: 2 },
-    { kind: 'written', shortID: id, version: 2 },
     { kind: 'written', shortID: id, version: 2 },
     { kind: 'written', shortID: id, version: 2 },
     { kind: 'written', shortID: id, version: 2 },
@@ -288,11 +284,7 @@ test('it prints a control character in a refusal escaped', async () => {
   });
 });
 
-test.each([
-  ['memory-forget', '@1'],
-  ['memory-pin', ''],
-  ['memory-unpin', ''],
-] as const)(
+test.each([['memory-forget', '@1']] as const)(
   'it says that %s changed nothing when a rule asks before the read it starts with',
   async (command, version) => {
     const ctx = await setupTest().startNixie();
@@ -331,11 +323,7 @@ test.each([
   },
 );
 
-test.each([
-  ['memory-forget', '@1'],
-  ['memory-pin', ''],
-  ['memory-unpin', ''],
-] as const)(
+test.each([['memory-forget', '@1']] as const)(
   'it says that %s changed nothing when a rule denies the read it starts with',
   async (command, version) => {
     const ctx = setupTest();

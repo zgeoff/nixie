@@ -25,7 +25,6 @@ function setupTest() {
     gist: '',
     topic: '',
     triggers: [],
-    isPinned: false,
     untilMs: null,
     createdAtMs: 1,
     editedAtMs: 1,

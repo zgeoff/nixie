@@ -12,7 +12,6 @@ test('it reads every state to its last page, with the history', async () => {
       items: [listed],
       total: 2,
       after: 'item-1',
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
   });
 
@@ -35,7 +34,6 @@ test('it reads every state to its last page, with the history', async () => {
     items: [listed],
     total: 1,
     after: null,
-    core: { items: 0, tokens: 0, budgetTokens: 2000 },
   });
 
   second.resolve();
@@ -62,7 +60,6 @@ test('it stops at the next page, and gives no file, once the page is taken away'
       items: [],
       total: 0,
       after: null,
-      core: { items: 0, tokens: 0, budgetTokens: 2000 },
     },
   });
 

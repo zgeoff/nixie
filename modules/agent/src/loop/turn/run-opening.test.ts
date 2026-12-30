@@ -473,6 +473,41 @@ test('it puts a block that opens a transcript after the status lines and before 
   ]);
 });
 
+test('it shows nothing of a block with no text, and keeps its shown items', async () => {
+  const ctx = await setupTest({
+    readContext: () => [
+      (query) => {
+        const marks = query.givenItems.join(' ');
+
+        const blocks =
+          query.opening === null
+            ? [{ title: 'Beds', text: `Given: ${marks}` }]
+            : [
+                { title: 'Rules', text: '', opensAs: 'garden-rules', shownItems: ['beds:north@1'] },
+                { title: 'Beds', text: '' },
+              ];
+
+        return Promise.resolve(blocks);
+      },
+    ],
+  });
+
+  ctx.script({ text: 'Hello.' }, { text: 'Still here.' });
+
+  await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Are you there?');
+  await ctx.settle();
+
+  expect({
+    types: ctx.readTypes(0),
+    later: ctx.requests[1]?.messages.at(-2),
+  }).toStrictEqual({
+    types: [],
+    later: { role: 'user', text: expect.stringContaining('## Beds\n\nGiven: beds:north@1') },
+  });
+});
+
 test('it puts a block that opens a transcript before the summary', async () => {
   const ctx = await setupTest({
     readContext: () => [

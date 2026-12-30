@@ -109,6 +109,9 @@ export type Opened =
 export interface SpeechService {
   // What the page and a card call it.
   readonly name: string;
+
+  // Who runs the service, which the page names as who receives what a call sends.
+  readonly company: string;
   readonly origin: string;
 
   // Where the key may go, and the header it goes in.
@@ -173,7 +176,16 @@ export interface CallsOptions {
     tools: readonly SpeechTool[],
   ) => Promise<string>;
   readonly readOpening: WiredReadPort<
-    [query: { readonly threadID: string; readonly actorID: string; readonly limit: number }],
+    [
+      query: {
+        readonly threadID: string;
+        readonly actorID: string;
+        readonly limit: number;
+
+        // The tools that the session opens with.
+        readonly tools: readonly SpeechTool[];
+      },
+    ],
     CallOpening
   >;
 
@@ -197,7 +209,8 @@ export interface CallsOptions {
 }
 
 interface CallOpening {
-  readonly pinned: string | null;
+  // Goes at the end of the speech model's instructions, or null when nothing does.
+  readonly addedInstructions: string | null;
   readonly chat: readonly ChatLine[];
 }
 

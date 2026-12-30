@@ -124,6 +124,26 @@ test('it keeps historical IDs, times and references when native appends resume',
   expect(appended.seq).toBe(3);
 });
 
+test('it keeps a seeded event as native when the record says this install wrote it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.seed([
+    {
+      eventID: 'old-1',
+      atMs: 100,
+      actorID: 'old-actor',
+      kind: 'history.note',
+      subject: { type: 'history.thread', id: 'main' },
+      content: { kind: 'present', payload: {} },
+      isNative: true,
+    },
+  ]);
+
+  const events = await ctx.readEvents();
+
+  expect(events.map((event) => event.origin)).toStrictEqual(['native']);
+});
+
 test('it reads sealed history through the normal payload reader', async () => {
   const ctx = await setupTest();
 

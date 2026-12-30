@@ -63,8 +63,6 @@ test('it gives a notice for each kind of change the assistant makes, newest firs
     text: 'Likes heavy rain',
   });
 
-  await ctx.assistant.act('memory.pin', { itemID: written.itemID, version: 2, isPinned: true });
-  await ctx.assistant.act('memory.pin', { itemID: written.itemID, version: 2, isPinned: false });
   await ctx.assistant.act('memory.retire', { itemID: written.itemID, version: 2 });
   await ctx.assistant.act('memory.restore', { itemID: written.itemID, version: 2 });
 
@@ -73,8 +71,6 @@ test('it gives a notice for each kind of change the assistant makes, newest firs
   expect(readDone(listed).notices.map((notice) => notice.change)).toStrictEqual([
     'restored',
     'retired',
-    'unpinned',
-    'pinned',
     'edited',
   ]);
 });
@@ -98,21 +94,6 @@ test('it gives each notice the short ID and the state of its own item', async ()
     { text: 'Likes snow', shortID: snow.shortID, state: 'active' },
     { text: 'Likes rain', shortID: rain.shortID, state: 'retired' },
   ]);
-});
-
-test('it gives no notice for the pin an assistant sets with its remember', async () => {
-  const ctx = await setupTest();
-
-  await ctx.assistant.act('memory.remember', {
-    ...ctx.labels,
-    text: 'Name is Robin',
-    subject: 'owner',
-    isPinned: true,
-  });
-
-  const listed = await ctx.owner.act('memory.notices', {});
-
-  expect(readDone(listed).notices.map((notice) => notice.change)).toStrictEqual(['remembered']);
 });
 
 test('it lists at most the limit asked for', async () => {

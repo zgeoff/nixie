@@ -56,7 +56,6 @@ const topicLine = z.object({
   gist: field.outsideText(),
   topic: field.outsideText(),
   subject: subjectOutput,
-  isPinned: z.boolean(),
   version: z.int(),
 });
 
@@ -91,7 +90,7 @@ export function buildRecall(
 ): Operation<MemoryScope, RecallInput, RecallOutput, never, QueryVector | null> {
   return {
     description:
-      "Recalls what you know about a topic, your self-notes included, and returns each item with its text, version, sources and whether it is pinned. Let it inform your answer and how you act. Use it when you half-remember something {{ owner.name }} said, when a detail from before would change your answer, and before you edit, retire or pin an item. Answer from an item's own words, because a gist or an earlier summary leaves details out.",
+      "Recalls what you know about a topic, your self-notes included, and returns each item with its text, version and sources. Let it inform your answer and how you act. Use it when you half-remember something {{ owner.name }} said, when a detail from before would change your answer, and before you edit or retire an item. Answer from an item's own words, because a gist or an earlier summary leaves details out.",
     toolName: 'memory_recall',
     input: recallInput,
     output: recallOutput,
@@ -167,7 +166,6 @@ async function readTopicPage(
       gist: row.gist,
       topic: row.topic,
       subject: row.subject,
-      isPinned: row.isPinned,
       version: row.version,
     })),
     total: held.length,

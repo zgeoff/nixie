@@ -28,7 +28,7 @@ as a saved model request, can remain.
 | Cleared   | Every message stays. nixie drops the transcript that the assistant reads, and opens a new one. After a fresh start, the new transcript holds none of the old messages. After any other clear, it opens with your recent messages and the assistant's replies, and none from before the last fresh start. |
 | Erased    | nixie destroyed the key that opens this record's words. The [event log](architecture/platform/event-log.md) still shows when the message existed.                                                                                                                                                        |
 | Forgotten | You forgot the message, so nixie erased its words. The page keeps the message's place, author and time ([decision 0072](decisions/0072-forget-is-narrow.md)).                                                                                                                                            |
-| Fresh     | Press "Start fresh" or ask the assistant to start fresh. The assistant's next turn receives its memories and skips earlier messages. You can still read every message on the page, and the assistant can look up any of them.                                                                            |
+| Fresh     | Press "Start fresh" or ask the assistant to start fresh. The assistant's next turn gets an [index of its memories](architecture/assistant/memory.md#what-enters-the-transcript) and skips earlier messages. You can still read every message on the page, and the assistant can look up any of them.     |
 
 ## What the assistant may do
 
@@ -56,7 +56,7 @@ as a saved model request, can remain.
 | Memory       | The facts that the assistant keeps, also after a fresh start. The "Memory" page shows each one, with the messages it came from.                                                  |
 | Notebook     | The notes and checklists that the assistant writes and you read.                                                                                                                 |
 | Persona      | Who the assistant is and how it speaks, in your words. nixie comes with none. See the [example](guides/examples/instructions.md#a-persona).                                      |
-| Pinned       | Said of a fact that the assistant has before it in every turn, or of a picture that stays on the "Images" page.                                                                  |
+| Pinned       | Said of a picture that stays on the "Images" page.                                                                                                                               |
 | Prompt       | The instructions and context a model receives for a particular request. Preview the instructions on the **Instructions** page or inspect a past reply to see its model requests. |
 | Retired      | Put away and no longer used, but still there to bring back. You can retire a fact, a skill or a rule.                                                                            |
 | Self-note    | A fact in memory that the assistant keeps about its own work.                                                                                                                    |

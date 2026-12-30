@@ -572,27 +572,6 @@ test('it takes over the sources of the items it merges, and leaves those items a
   ]);
 });
 
-test('it refuses to change the subject of a pinned item', async () => {
-  const ctx = await setupTest();
-
-  const pinned = await readDoneValue(
-    ctx.owner.act('memory.remember', {
-      ...ctx.labels,
-      text: 'Name is Robin',
-      subject: 'owner',
-      isPinned: true,
-    }),
-  );
-
-  const edited = await ctx.owner.act('memory.edit', {
-    itemID: pinned.itemID,
-    version: 1,
-    subject: 'shared',
-  });
-
-  expect(edited).toMatchObject({ kind: 'refused', refusal: { kind: 'pinned-subject-move' } });
-});
-
 test('it stops calling a fact the words of the user once an edit adds a source that is not theirs', async () => {
   const ctx = await setupTest();
 

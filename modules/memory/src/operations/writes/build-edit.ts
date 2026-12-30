@@ -1,7 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { DescriptionField, Operation, ReadTx } from '@heynixie/kernel';
 import type { z } from 'zod';
-import { MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
+import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { editInput } from '../../inputs/edit-input.ts';
 import type { EditInput } from '../../inputs/edit-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
@@ -158,21 +158,9 @@ async function readEditable(
     });
   }
 
-  const isPinned = item.flags.includes(PINNED_FLAG);
-
-  if (isPinned && next.subject !== item.body.subject) {
-    return refuse({
-      kind: 'pinned-subject-move',
-      message: `Item ${item.shortID} is pinned, so its subject can't change. Unpin it first.`,
-    });
-  }
-
-  const isPinnedCore = isPinned && item.state === 'active';
-
-  const refusal = await readContentRefusal(tx, parts.items, {
+  const refusal = await readContentRefusal(tx, {
     body: next,
     sources: input.sourceIDs ?? [],
-    core: isPinnedCore ? { budgetTokens: parts.pinnedCoreTokens, itemID: item.item.id } : null,
     pointsToNote,
   });
 

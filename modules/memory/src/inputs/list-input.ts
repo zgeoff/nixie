@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const listInput = z.strictObject({
   state: z
-    .enum(['active', 'pinned', 'retired', 'forgotten', 'new', 'ending'])
+    .enum(['active', 'retired', 'forgotten', 'new', 'ending'])
     .describe(
       'Which items to list. new is what was first saved in the last 7 days, and ending what ends in the next 30.',
     ),

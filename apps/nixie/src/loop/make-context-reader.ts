@@ -9,6 +9,7 @@ import type { StatusContextOptions } from './make-status-context.ts';
 
 interface ContextAccess {
   readonly memory: boolean;
+  readonly recall: boolean;
   readonly skills: boolean;
   readonly moments: boolean;
   readonly connectionStatus: boolean;
@@ -35,40 +36,26 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
-  const memory = {
-    includesThread: () => true,
-    conversationThreadID: CONVERSATION_THREAD_ID,
-    nowMs: needs.nowMs,
-    newID: needs.newID,
-    ownerName: needs.ownerName,
-  };
+  const makeMemory = (canRecall: boolean): ContextSource =>
+    makeMemoryContext({
+      includesThread: () => true,
+      includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
+      canRecall,
+      relatedAfter: [
+        'reminders.set',
+        'conversation.create',
+        'coding.start',
+        'skills.write',
+        'skills.edit',
+      ],
+      conversationThreadID: CONVERSATION_THREAD_ID,
+      nowMs: needs.nowMs,
+      newID: needs.newID,
+      ownerName: needs.ownerName,
+    });
 
-  const remember = makeMemoryContext({
-    ...memory,
-    includesStatus: (threadID) => threadID === CONVERSATION_THREAD_ID,
-    includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
-    relatedAfter: [
-      'reminders.set',
-      'conversation.create',
-      'coding.start',
-      'skills.write',
-      'skills.edit',
-    ],
-  });
-
-  const rememberInThread = makeMemoryContext({
-    ...memory,
-    includesStatus: () => true,
-    includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
-    relatedAfter: [
-      'reminders.set',
-      'conversation.create',
-      'coding.start',
-      'skills.write',
-      'skills.edit',
-    ],
-  });
-
+  const remember = makeMemory(true);
+  const rememberWithoutRecall = makeMemory(false);
   const warnOfKey = makeModelsContext({ ownerName: needs.ownerName });
 
   return async (wired, _feature, threadID) => {
@@ -86,7 +73,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
         ...(access.modelStatus ? [warnOfKey] : []),
         ...(access.connectionStatus ? [needs.googleStatus] : []),
         ...(access.skills ? [needs.readSkills] : []),
-        ...(access.memory ? [rememberInThread] : []),
+        ...(access.memory ? [access.recall ? remember : rememberWithoutRecall] : []),
         ...(weekLine === null ? [] : [makeWeekSource(weekLine)]),
       ];
     }

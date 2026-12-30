@@ -13,7 +13,7 @@ export type MemoryStateChange = NonNullable<MemoryItem['stateChanges']>[number];
 
 export type MemorySource = MemoryItem['sources'][number];
 
-export type MemoryChange = 'pin' | 'unpin' | 'retire' | 'restore' | 'forget';
+export type MemoryChange = 'retire' | 'restore' | 'forget';
 
 export type MemorySubject = MemoryItem['subject'];
 
@@ -23,7 +23,7 @@ export type MovedNotice = Extract<MemoryNotice, { readonly change: 'moved' }>;
 
 export type ItemNotice = Exclude<MemoryNotice, MovedNotice>;
 
-export type MemoryListState = 'active' | 'pinned' | 'retired' | 'forgotten' | 'new' | 'ending';
+export type MemoryListState = 'active' | 'retired' | 'forgotten' | 'new' | 'ending';
 
 export type ListedMemory = OutputOf<'memory.list'>['items'][number];
 

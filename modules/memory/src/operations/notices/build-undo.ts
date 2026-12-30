@@ -22,8 +22,8 @@ import { writeReversal } from './write-reversal.ts';
 
 const NAME = 'memory.undo';
 
-// Reverses a notice's change with a change that names it. A new item is retired; a retire, restore
-// or pin flips back; an edit gets a version with the earlier text, sources and provenance. A move has
+// Reverses a notice's change with a change that names it. A new item is retired; a retire or restore
+// flips back; an edit gets a version with the earlier text, sources and provenance. A move has
 // no undo. A retry changes nothing.
 export function buildUndo(
   parts: MemoryParts,

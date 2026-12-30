@@ -158,12 +158,6 @@ function MemoryShown(props: MemoryShownProps): ReactNode {
   return (
     <>
       <MemoryList
-        empty="Nothing is pinned."
-        search={shown}
-        source={{ kind: 'state', state: 'pinned' }}
-        title="Pinned"
-      />
-      <MemoryList
         empty="Nothing is new in the last 7 days."
         search={shown}
         source={{ kind: 'state', state: 'new' }}
@@ -241,7 +235,7 @@ function MemoryViewList(props: MemoryViewListProps): ReactNode {
     ))
     .with('unused', () => (
       <MemoryList
-        empty={`No unpinned item in use has gone more than ${String(UNUSED_DAYS)} days without coming up.`}
+        empty={`No item in use has gone more than ${String(UNUSED_DAYS)} days without coming up.`}
         search={search}
         source={{ kind: 'unused' }}
         title={`Unused for ${String(UNUSED_DAYS)} days`}

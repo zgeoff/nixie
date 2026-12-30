@@ -11,10 +11,6 @@ test.each([
     'Edited 1 fact, Retired 1 fact',
   ],
   [[buildMockMemoryNotice({ change: 'restored' })], 'Restored 1 fact'],
-  [
-    [buildMockMemoryNotice({ change: 'pinned' }), buildMockMemoryNotice({ change: 'unpinned' })],
-    'Pinned 1 fact, Unpinned 1 fact',
-  ],
   [[buildMockMovedNotice()], 'Moved 15 facts from Places to Town'],
   [
     [buildMockMovedNotice({ topics: { from: null, to: 'Town' }, items: 1 })],

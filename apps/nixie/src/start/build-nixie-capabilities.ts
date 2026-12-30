@@ -76,7 +76,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.recall': ['you', ...callers, 'host'],
     'memory.retire': ['you', ...callers, 'host'],
     'memory.restore': ['you', ...callers, 'host'],
-    'memory.pin': ['you', ...callers, 'host'],
     'memory.move-topic': ['you', ...callers],
     'memory.list-unused': ['you', ...callers],
     'moments.keep': callers,

@@ -7,8 +7,7 @@ export interface StateFacts {
   readonly state: 'active' | 'retired';
 }
 
-// Why the item can't move to the state, or null when it can. A restored pinned item rejoins the
-// pinned core, which its caller checks.
+// Why the item can't move to the state, or null when it can.
 export function pickStateRefusal(change: StateChange, item: StateFacts): MemoryRefusal | null {
   if (change === 'retire') {
     return item.state === 'active'

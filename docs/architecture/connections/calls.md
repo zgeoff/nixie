@@ -21,9 +21,11 @@ brief to the call without taking over its thread.
 
 ## What the speech model starts with
 
-When a speech session opens or reconnects, nixie includes pinned memories in the instructions. It
-also sends recent chat and the call so far as background, so the caller can pick up where they left
-off.
+When a speech session opens or reconnects, nixie sends recent chat and the call so far as
+background, so the caller can pick up where they left off.
+
+For an agent with shared memory, the instructions end with the
+[memory index](../assistant/memory.md), read afresh for each session.
 
 ## Who has the call
 

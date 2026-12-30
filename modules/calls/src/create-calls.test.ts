@@ -345,10 +345,9 @@ test('it opens another session every 2 seconds and says the reconnect line', asy
   ]);
 });
 
-test('it opens with pinned instructions and rereads recent chat before call history on reconnect', async () => {
+test('it rereads recent chat before call history on reconnect', async () => {
   const ctx = await setupTest();
 
-  ctx.world.pinned = 'Sow beans after frost.';
   ctx.world.chat = [{ who: 'user', text: 'Plan the east bed.' }];
 
   const live = await ctx.startLive();
@@ -362,7 +361,6 @@ test('it opens with pinned instructions and rereads recent chat before call hist
 
   await ctx.settle();
 
-  ctx.world.pinned = 'Sow peas before beans.';
   ctx.world.chat = [...ctx.world.chat, { who: 'assistant', text: 'Leave some room for peas.' }];
 
   live.session.drop();
@@ -376,7 +374,7 @@ test('it opens with pinned instructions and rereads recent chat before call hist
     reopened: { instructions: reopened.opening.instructions, said: reopened.said },
   }).toStrictEqual({
     initial: {
-      instructions: 'Talk like a gardener.\n\nSow beans after frost.',
+      instructions: 'Talk like a gardener.',
       said: [
         {
           text: 'The latest of your chat with robin, oldest first:\n{"who":"user","text":"Plan the east bed."}',
@@ -385,7 +383,7 @@ test('it opens with pinned instructions and rereads recent chat before call hist
       ],
     },
     reopened: {
-      instructions: 'Talk like a gardener.\n\nSow peas before beans.',
+      instructions: 'Talk like a gardener.',
       said: [
         {
           text: 'The latest of your chat with robin, oldest first:\n{"who":"user","text":"Plan the east bed."}\n{"who":"assistant","text":"Leave some room for peas."}\n\nWhat was said and done on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
@@ -395,6 +393,27 @@ test('it opens with pinned instructions and rereads recent chat before call hist
       ],
     },
   });
+});
+
+test('it ends the instructions with what the opening adds, and reads it again on a reconnect', async () => {
+  const ctx = await setupTest();
+
+  ctx.world.addedInstructions = 'The beds: peas, leeks.';
+
+  const live = await ctx.startLive();
+
+  ctx.world.addedInstructions = 'The beds: peas, leeks, chard.';
+
+  live.session.drop();
+
+  await ctx.settle();
+
+  expect([live.session.opening.instructions, ctx.readSession().opening.instructions]).toStrictEqual(
+    [
+      'Talk like a gardener.\n\nThe beds: peas, leeks.',
+      'Talk like a gardener.\n\nThe beds: peas, leeks, chard.',
+    ],
+  );
 });
 
 test.each([

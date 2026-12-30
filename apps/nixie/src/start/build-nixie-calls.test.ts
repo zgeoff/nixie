@@ -436,19 +436,8 @@ test('it finds and runs a deferred spending tool on a call', async () => {
   });
 });
 
-test('it gives a new speech session pinned instructions and the recent chat as background', async () => {
+test('it gives a new speech session the recent chat as background', async () => {
   const ctx = await setupTest();
-
-  const pinned = await ctx.desk.act('memory.remember', {
-    text: 'Use Celsius for oven temperatures.',
-    gist: 'Oven temperatures use Celsius',
-    topic: 'Baking',
-    subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-    isPinned: true,
-  });
-
-  invariant(pinned.kind === 'done', `the pin ended ${pinned.kind}`);
 
   const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
 
@@ -489,13 +478,11 @@ test('it gives a new speech session pinned instructions and the recent chat as b
     return background;
   });
 
-  expect({ instructions: session.instructions, told }).toStrictEqual({
-    instructions: expect.stringContaining('Use Celsius for oven temperatures.'),
-    told:
-      'The latest of your chat with Marlow, oldest first:\n' +
+  expect(told).toBe(
+    'The latest of your chat with Marlow, oldest first:\n' +
       '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
       '{"who":"assistant","text":"Noted."}',
-  });
+  );
 });
 
 test('it keeps failed turns out of speech and attributes another agent’s cross-thread post', async () => {
@@ -633,19 +620,8 @@ test('it keeps failed turns out of speech and attributes another agent’s cross
   }).toStrictEqual({ includesFailure: false, includesPeerReply: true, includesPeer: true });
 });
 
-test('it gives a call the selected agent’s tools and omits pins when shared memory is off', async () => {
+test('it gives a call the selected agent’s tools and prompt', async () => {
   const ctx = await setupTest();
-
-  const pinned = await ctx.desk.act('memory.remember', {
-    text: 'Keep the blue bowl on the lower shelf.',
-    gist: 'The blue bowl goes on the lower shelf',
-    topic: 'Kitchen',
-    subject: 'owner',
-    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
-    isPinned: true,
-  });
-
-  invariant(pinned.kind === 'done', 'the memory was pinned');
 
   const original = await ctx.desk.act('instructions.edit', {
     prompt: 'persona',
@@ -690,7 +666,77 @@ test('it gives a call the selected agent’s tools and omits pins when shared me
   expect(session.instructions).not.toContain('Give each estimate a range.');
   expect(session.tools).toIncludeAllMembers(['calls_goodbye', 'notebook_read']);
   expect(session.tools).not.toContain('spending_read');
-  expect(session.instructions).not.toContain('Keep the blue bowl on the lower shelf.');
+});
+
+test('it opens a call with the memory index, and leaves out a text that its short line doesn’t hold', async () => {
+  const ctx = await setupTest();
+
+  const remembered = await ctx.desk.act('memory.remember', {
+    text: 'Set the oven to 220 degrees for rolls, with a tray of water below them.',
+    gist: 'Oven settings for rolls',
+    topic: 'Baking',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
+
+  invariant(remembered.kind === 'done', `the memory ended ${remembered.kind}`);
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect({
+    index: session.instructions.includes('Your memory index:'),
+    gist: session.instructions.includes('Oven settings for rolls'),
+    recall: session.instructions.includes('Read an item in full with memory_recall'),
+    text: session.instructions.includes('a tray of water'),
+  }).toStrictEqual({ index: true, gist: true, recall: true, text: false });
+});
+
+test.each([
+  {
+    name: 'gives no memory index to a call by an agent without shared memory',
+    memory: false,
+    tools: ['notebook_read'],
+    expected: { gist: false, recall: false },
+  },
+  {
+    name: 'names no memory_recall in the index of a call by an agent that lacks it',
+    memory: true,
+    tools: ['notebook_read'],
+    expected: { gist: true, recall: false },
+  },
+])('it $name', async (row) => {
+  const ctx = await setupTest();
+
+  const remembered = await ctx.desk.act('memory.remember', {
+    text: 'Keep the blue bowl on the lower shelf.',
+    gist: 'The blue bowl goes on the lower shelf',
+    topic: 'Kitchen',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
+
+  const added = await ctx.desk.act('agents.create', {
+    name: 'Fern',
+    memory: row.memory,
+    tools: [...row.tools],
+  });
+
+  invariant(remembered.kind === 'done' && added.kind === 'done', 'the agent was added');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done', 'the added agent is the default');
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect({
+    gist: session.instructions.includes('The blue bowl goes on the lower shelf'),
+    recall: session.instructions.includes('memory_recall'),
+  }).toStrictEqual(row.expected);
 });
 
 test('it lists the configured named models from a call', async () => {

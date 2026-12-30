@@ -11,6 +11,9 @@ export interface HistoryRecord extends Omit<AppendDraft, 'payload' | 'attachment
   readonly content:
     | { readonly kind: 'present'; readonly payload: JsonObject }
     | { readonly kind: 'erased'; readonly erasedAtMs: number | null };
+
+  // Seeds an event as one that this install wrote. Without it the event reads as imported.
+  readonly isNative?: true;
 }
 
 // Seed before opening the host so its normal replay builds the projections.
@@ -22,7 +25,7 @@ export async function seedHistory(
   const db = EVENTS_OWNER.toTables(tx);
 
   for (const record of records) {
-    const { content, ...draft } = record;
+    const { content, isNative, ...draft } = record;
     const payload = content.kind === 'present' ? content.payload : {};
     const issue = findDraftIssue({ ...draft, payload });
 
@@ -59,7 +62,7 @@ export async function seedHistory(
     await db
       .updateTable('events_log')
       .set({
-        origin: 'imported',
+        origin: isNative ? 'native' : 'imported',
         erased_why: null,
         erased_at_ms: content.kind === 'erased' ? content.erasedAtMs : null,
       })

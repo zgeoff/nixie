@@ -1,6 +1,6 @@
 import type { MemoryItem } from '../types.ts';
 
-// An item as memory.recall answers it: active, unpinned, and written by you.
+// An item as memory.recall answers it: active, and written by you.
 export function buildMockMemoryItem(overrides: Partial<MemoryItem> = {}): MemoryItem {
   return {
     itemID: 'item-1',
@@ -14,7 +14,6 @@ export function buildMockMemoryItem(overrides: Partial<MemoryItem> = {}): Memory
     gist: 'fern watering',
     topic: 'home/garden',
     triggers: [],
-    isPinned: false,
     untilMs: null,
     createdAtMs: 1,
     editedAtMs: 2,

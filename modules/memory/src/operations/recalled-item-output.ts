@@ -85,7 +85,6 @@ export const recalledItemOutput = z.object({
   gist: field.outsideText(),
   topic: field.outsideText(),
   triggers: z.array(field.outsideText()),
-  isPinned: z.boolean(),
   untilMs: field.time().nullable(),
   createdAtMs: field.time(),
 

@@ -269,7 +269,6 @@ export const nixieEnvSchema = z.object({
   NIXIE_LOCAL_ORIGINS: localOrigins,
   NIXIE_TEXTS_POLL_INTERVAL: duration,
   NIXIE_TEXTS_PROVIDER_URL: httpsOrigin,
-  NIXIE_MEMORY_PINNED_CORE_TOKENS: wholeAboveZero,
   NIXIE_MEMORY_INDEX_TOKENS: indexTokens,
   NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: wholeAboveZero,
   NIXIE_MEMORY_INDEX_TOPIC_PAGE: wholeAboveZero,

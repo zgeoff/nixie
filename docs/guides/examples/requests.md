@@ -11,7 +11,7 @@ there.
 I'm allergic to penicillin. Keep that in mind for good.
 ```
 
-The fact is pinned, so the assistant has it before it in every turn. See it on the "Memory" page.
+The assistant saves this as a fact. See the fact on the "Memory" page.
 
 ```text
 Remind me every Thursday at 19:30 to put the bins out.

@@ -8,8 +8,7 @@ so forgetting a message leaves a gap in the moment.
 flowchart LR
     Message[Message] -->|Cited by| Item[Memory item]
     Item --> Topic[Topic index]
-    Item -->|Pinned words| Context[Model context]
-    Topic --> Context
+    Topic --> Context[Model context]
     Message -->|In a saved stretch| Moment[Moment]
     Note[Note] -->|Link| Message
 ```
@@ -20,10 +19,10 @@ The [event log](../platform/event-log.md#erasing) erases the item the user selec
 
 ## What enters the transcript
 
-The assistant can start a [thread](threads.md) with the full text of pinned memories and an index of
-topics. If a pin changes during the work, nixie can tell the model what changed. It can also bring
-in memories that match the work at hand. The model knows which version of an item it read, so it can
-update that item without overwriting a [later edit](../platform/settings-and-versions.md).
+The assistant can start a [thread](threads.md) with an index of topics. If memory changes during the
+work, nixie can tell the model what changed. It can also bring in memories that match the work at
+hand. The model knows which version of an item it read, so it can update that item without
+overwriting a [later edit](../platform/settings-and-versions.md).
 
 The index groups items under topics and subtopics. When space runs short, nixie shortens large
 subtopics first, keeping a count and the gist of recent items. An item missing from the index can

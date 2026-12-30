@@ -25,7 +25,7 @@ test('it groups items by subject and topic, and counts a sub-topic apart', () =>
     { tokens: 3000, openTopicItems: 25, ownerName: 'Robin' },
   );
 
-  expect(renderIndex(index, 'Robin').split('\n').slice(1)).toStrictEqual([
+  expect(renderIndex(index, 'Robin', true).split('\n').slice(1)).toStrictEqual([
     'About Robin:',
     '  Places (1)          [mem_a] opening hours',
     '  Places/Library (1)  [mem_b] desk by the window',
@@ -60,12 +60,12 @@ test('it folds, then drops the smallest topics, until the index fits its room', 
       ...buildMockLabelRows('Music', 3),
       ...buildMockLabelRows('Work', 2),
     ],
-    { tokens: 155, openTopicItems: 25, ownerName: 'Robin' },
+    { tokens: 150, openTopicItems: 25, ownerName: 'Robin' },
   );
 
   expect({
     topics: index.topics.map((topic) => [topic.topic, topic.isFolded]),
-    lastLine: renderIndex(index, 'Robin').split('\n').at(-1),
+    lastLine: renderIndex(index, 'Robin', true).split('\n').at(-1),
   }).toStrictEqual({
     topics: [
       ['Food', false],

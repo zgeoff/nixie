@@ -3,8 +3,12 @@
 You can talk with the assistant out loud from a browser, and it can ring you. The speech service is
 Grok Voice, from xAI. During a call, your voice, the agent's persona and instructions, and what the
 tools give back go to that service. Each time the speech connection opens, including on a reconnect,
-nixie sends recent chat. It includes pinned memories when the agent has access to shared memory. xAI
-charges for each minute.
+nixie sends recent chat. xAI charges for each minute.
+
+For an agent with shared memory, nixie also sends xAI the memory index each time the call connects
+or reconnects. The index holds a short line for each memory, grouped by topic. When a topic is long
+or space runs short, nixie leaves out some lines. A memory with no short line of its own shows the
+start of its text instead. The line for a short memory can hold the whole text.
 
 ## Connect the speech service
 
@@ -28,9 +32,9 @@ charges for each minute.
 When you start a call, you talk to your default agent. When you answer a ring, you talk to the agent
 that rang you.
 
-When the call ends, the conversation gets a summary of it. To read every word, press "Show the
-words" on the "Calls" page before you load the page again or start another call. nixie keeps no
-sound.
+When the call ends, the conversation gets a report of it, with a summary when the model writes one.
+To read every word, press "Show the words" on the "Calls" page before you load the page again or
+start another call. nixie keeps no sound.
 
 ## Let the assistant ring you
 

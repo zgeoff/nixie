@@ -72,6 +72,7 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
 
       return {
         memory: agent?.profile.sharedMemory ?? true,
+        recall: allowed?.includes('memory.recall') ?? true,
         skills: allowed?.includes('skills.read') ?? true,
         moments: allowed?.includes('moments.read') ?? true,
         connectionStatus: true,

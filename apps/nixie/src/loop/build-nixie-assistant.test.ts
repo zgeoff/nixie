@@ -7,7 +7,7 @@ import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
 import { field } from '@heynixie/kernel';
-import type { ActionID, JsonObject, SubjectID } from '@heynixie/kernel';
+import type { ActionID, JsonObject } from '@heynixie/kernel';
 import type { QuestionID } from '@heynixie/kernel/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
 import { ruleInputSchema } from '@heynixie/rules';
@@ -590,28 +590,16 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
     remember: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
-        gist: 'a note',
+        gist: text,
         topic: 'Misc',
         sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
         text,
         subject: 'owner',
-        isPinned: true,
       });
 
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
-
-      return remembered.value.itemID;
     },
-    unpin: async (item: SubjectID<'memory.item'>) => {
-      const unpinned = await readYou().act('memory.pin', {
-        itemID: item,
-        version: 1,
-        isPinned: false,
-      });
-
-      invariant(unpinned.kind === 'done', `the unpin ended ${unpinned.kind}`);
-    },
-    rememberUnpinned: async (text: string, triggers: readonly string[]) => {
+    rememberWithPhrases: async (text: string, triggers: readonly string[]) => {
       const remembered = await readYou().act('memory.remember', {
         gist: 'a note',
         topic: 'Misc',
@@ -1664,7 +1652,7 @@ test('it lists the widget skill by name while the conversation has no model', as
 
   expect(texts).toStrictEqual([
     expect.stringMatching(
-      /^\{"blocks":\[\{"title":"Skills","text":"[^"]*More skills, without descriptions: screens:widgets[^"]*"\},\{"title":"Pinned memory","text":"Nothing is pinned in your memory\."\}\]\}$/u,
+      /^\{"blocks":\[\{"title":"Skills","text":"[^"]*More skills, without descriptions: screens:widgets[^"]*"\},\{"title":"Memory index","text":""\}\]\}$/u,
     ),
   ]);
 });
@@ -1861,7 +1849,7 @@ test("it lets you open a file that the conversation's code wrote", async () => {
   });
 });
 
-test('it brings a pinned memory into a conversation turn', async () => {
+test('it brings the memory index into a conversation turn', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.remember('Allergic to hazelnuts');
@@ -1876,7 +1864,7 @@ test('it brings a pinned memory into a conversation turn', async () => {
   expect(texts).toStrictEqual([expect.stringContaining('Allergic to hazelnuts')]);
 });
 
-test('it opens the conversation with status, pins and the skill catalog before your message', async () => {
+test('it opens the conversation with status, the memory index and the skill catalog before your message', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }]);
 
   await ctx.remember('Allergic to hazelnuts');
@@ -1898,19 +1886,14 @@ test('it opens the conversation with status, pins and the skill catalog before y
       expect.stringMatching(/^- Session started: .+, UTC\. Each message carries its own time\.$/u),
       `- nixie version: ${NIXIE_VERSION}`,
       '- Model: orchard-large',
-      '- Pinned memory: 1 item',
-      '- Pinned memory tokens: 6 of 2000',
       '- Moments kept this week: 0.',
       '- No other agents are in this thread.',
       expect.stringMatching(/^<\/system-message /u),
       '',
-      expect.stringMatching(/^<system-message type="pinned-memory" /u),
-      'From your memory, things you always keep in mind, as they stood when this session opened.',
+      expect.stringMatching(/^<system-message type="memory-index" /u),
+      expect.stringMatching(/^Your memory index: every item, one row per topic /u),
       'About your human:',
-      expect.stringMatching(/^- <memory-text fence="\w+">$/u),
-      'Allergic to hazelnuts',
-      expect.stringMatching(/^<\/memory-text fence="\w+">$/u),
-      expect.stringMatching(/^ {2}mem_\w+ v1 · \d+ \w+ · your human wrote it · from a thread$/u),
+      expect.stringMatching(/^ {2}Misc \(1\) {2}\[mem_\w+\] Allergic to hazelnuts$/u),
       expect.stringMatching(/^<\/system-message /u),
     ],
     rest: [expect.stringContaining('- screens:widgets:'), expect.stringContaining('Good morning!')],
@@ -2004,39 +1987,7 @@ test.each(['memory.context', 'memory_context'])(
   },
 );
 
-test('it tells the model once that you unpinned a memory', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Gone.' }, { text: 'Still here.' }]);
-  const itemID = await ctx.remember('Allergic to hazelnuts');
-
-  await ctx.post('Good morning!');
-
-  await waitFor(async () => {
-    const texts = await ctx.readTexts();
-
-    expect(texts).toHaveLength(2);
-  });
-
-  await ctx.unpin(itemID);
-  await ctx.post('I can eat them again.');
-
-  await waitFor(async () => {
-    const texts = await ctx.readTexts();
-
-    expect(texts).toHaveLength(4);
-  });
-
-  await ctx.post('Are you there?');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(3);
-  });
-
-  const texts = ctx.readUserTexts(2);
-
-  expect(texts.filter((text) => text.includes('- Unpinned ['))).toHaveLength(1);
-});
-
-test('it brings a pinned memory into the first turn after a fresh start, and says that you started afresh', async () => {
+test('it brings the memory index into the first turn after a fresh start, and says that you started afresh', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Hello.' }]);
 
   await ctx.remember('Allergic to hazelnuts');
@@ -2069,10 +2020,10 @@ test('it brings a pinned memory into the first turn after a fresh start, and say
   });
 });
 
-test('it leaves out an unpinned memory that shares only one word with your message, while few memories are kept', async () => {
+test('it leaves out a memory that shares only one word with your message, while few memories are kept', async () => {
   const ctx = await setupTest([{ text: 'Hello.' }]);
 
-  await ctx.rememberUnpinned('Takes the early train to Leeds', ['early train to Leeds']);
+  await ctx.rememberWithPhrases('Takes the early train to Leeds', ['early train to Leeds']);
   await ctx.post('Any news from Leeds?');
 
   await waitFor(() => {
@@ -2083,12 +2034,12 @@ test('it leaves out an unpinned memory that shares only one word with your messa
 
   expect(texts).toStrictEqual([
     expect.stringMatching(
-      /^\{"blocks":\[\{"title":"Skills","text":"[^"]*screens:widgets[^"]*"\},\{"title":"Pinned memory","text":"Nothing is pinned in your memory\.","opensAs":"pinned-memory"\},\{"title":"Memory index","text":"[^"]+ {2}Misc \(1\) {2}\[mem_\w+\] a note","opensAs":"memory-index"\}\]\}$/u,
+      /^\{"blocks":\[\{"title":"Skills","text":"[^"]*screens:widgets[^"]*"\},\{"title":"Memory index","text":"[^"]+ {2}Misc \(1\) {2}\[mem_\w+\] a note","opensAs":"memory-index"\}\]\}$/u,
     ),
   ]);
 });
 
-test('it brings an unpinned memory that matches your message into the conversation, through search', async () => {
+test('it brings a memory that matches your message into the conversation, through search', async () => {
   const ctx = await setupTest([{ text: 'It is.' }]);
 
   for (const text of [
@@ -2113,10 +2064,10 @@ test('it brings an unpinned memory that matches your message into the conversati
     'Swims at the lido in summer',
     'Keeps bees at the allotment',
   ]) {
-    await ctx.rememberUnpinned(text, [text]);
+    await ctx.rememberWithPhrases(text, [text]);
   }
 
-  await ctx.rememberUnpinned('Takes the early train to Leeds', ['early train to Leeds']);
+  await ctx.rememberWithPhrases('Takes the early train to Leeds', ['early train to Leeds']);
   await ctx.post('Is the early train to Leeds running?');
 
   await waitFor(() => {

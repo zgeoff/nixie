@@ -9,25 +9,23 @@ async function setupTest() {
 
   return {
     ...ctx,
-    remember: (gist: string, isPinned = false) =>
+    remember: (gist: string) =>
       readDoneValue(
         ctx.owner.act('memory.remember', {
           ...ctx.labels,
           text: `About the ${gist}`,
           gist,
           subject: 'owner',
-          isPinned,
         }),
       ),
   };
 }
 
-test('it lists what no search brought up in the days asked, and leaves out pinned and new items', async () => {
+test('it lists what no search brought up in the days asked, and leaves out new items', async () => {
   const ctx = await setupTest();
   const kettle = await ctx.remember('kettle');
 
   await ctx.remember('ladder');
-  await ctx.remember('pinned hammer', true);
   await ctx.assistant.act('memory.recall', { query: 'ladder' });
 
   ctx.clock.advance(3 * DAY_MS);

@@ -66,15 +66,6 @@ export function buildMovePlan(rows: readonly LabelRow[], input: MoveTopicInput):
     );
   }
 
-  const pinned = moves.find((move) => move.row.isPinned && move.row.subject !== to.subject);
-
-  if (pinned !== undefined) {
-    return refusePlan(
-      'pinned-subject-move',
-      `Item ${pinned.row.shortID} is pinned, so its subject can't change. Unpin it first.`,
-    );
-  }
-
   return { kind: 'planned', topic, moves };
 }
 
