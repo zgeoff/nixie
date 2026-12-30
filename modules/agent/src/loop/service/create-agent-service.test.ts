@@ -95,25 +95,12 @@ test('it opens a transcript after a summary with no more of the recent talk than
   expect(ctx.readWords(2).join('\n')).not.toInclude('Is the kale in?');
 });
 
-test.each([
-  {
-    title: 'many requests in one turn',
-    loop: { maxRequestsPerTurn: 1 },
-    reply: { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] },
-    outcome: 'limit',
-  },
-  {
-    title: 'many requests in a row with no answer',
-    loop: { unansweredLimit: 1 },
-    reply: { fail: { error: 'overloaded', detail: 'the queue was full' } },
-    outcome: 'failed',
-  },
-] as const)('it ends the turn of a task after as $title as the deployment sets', async (row) => {
-  const ctx = await setupTest({ loop: row.loop });
+test('it records why a turn failed without exposing the provider response', async () => {
+  const ctx = await setupTest({ loop: { unansweredLimit: 1 } });
 
   await ctx.plant('prices');
 
-  ctx.script(row.reply, { text: 'Never asked for.' });
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue was full' } });
 
   await ctx.sayTo('prices', 'Read the price list.');
   await ctx.settle();
@@ -122,10 +109,21 @@ test.each([
 
   await ctx.settle();
 
-  expect({
-    requests: ctx.requests.length,
-    outcomes: ctx.turnEnds.map((end) => end.outcome),
-  }).toStrictEqual({ requests: 1, outcomes: [row.outcome] });
+  const bounds = { fromSeq: 0, toSeq: Number.MAX_SAFE_INTEGER };
+
+  const failures = await ctx.readTurnFailures({ ...bounds, threadID: 'prices' });
+  const other = await ctx.readTurnFailures({ ...bounds, threadID: 'other' });
+
+  expect(failures).toStrictEqual([
+    {
+      turnID: expect.any(String),
+      seq: expect.any(Number),
+      atMs: expect.any(Number),
+      reason: 'unanswered',
+    },
+  ]);
+
+  expect(other).toStrictEqual([]);
 });
 
 test('it runs a tool use and offers the model no operation of a context source', async () => {
@@ -206,7 +204,7 @@ test('it gives the model the real result of an action that a crash cut off befor
     words: [
       'The north bed is dug.',
       expect.stringMatching(
-        /^<system-message type="task-state" [^>]+>\nThis is where the task stands in nixie’s records, which a summary may have lost\.\nActions:\n- action act_\w+ \(garden_dig\): done\n<\/system-message [^>]+>$/u,
+        /^<system-message type="task-state" [^>]+>\nThese are the proposals and actions in nixie’s records, which a summary may have lost\.\nActions:\n- action act_\w+ \(garden_dig\): done\n<\/system-message [^>]+>$/u,
       ),
     ],
   });
@@ -258,7 +256,8 @@ test('it tells a turn once where its actions stand when a second crash cuts the 
 
   const counts = ctx.requests.map(
     (_, index) =>
-      ctx.readWords(index).filter((words) => words.includes('where the task stands')).length,
+      ctx.readWords(index).filter((words) => words.startsWith('<system-message type="task-state" '))
+        .length,
   );
 
   expect(counts).toStrictEqual([0, 1, 1]);
@@ -293,7 +292,7 @@ test('it tells the model that a turn moves to after a restart where the turn sta
   expect({
     count: ctx.requests.length,
     hasResult: words.includes('The north bed is dug.'),
-    states: words.filter((line) => line.includes('where the task stands')).length,
+    states: words.filter((line) => line.startsWith('<system-message type="task-state" ')).length,
   }).toStrictEqual({ count: 3, hasResult: true, states: 1 });
 });
 
@@ -314,7 +313,9 @@ test('it tells a cut turn of a proposal that the user approved, beside the actio
 
   await ctx.waitForStart();
 
-  const state = ctx.readWords(2).find((words) => words.includes('where the task stands'));
+  const state = ctx
+    .readWords(2)
+    .find((words) => words.startsWith('<system-message type="task-state" '));
 
   expect(state?.split('\n').slice(2, -1)).toStrictEqual([
     'Proposals:',
@@ -1535,7 +1536,7 @@ test('it opens the turn of an idle wake that was queued as the user interrupted'
   await ctx.interrupt();
   await ctx.settle();
 
-  expect(ctx.readWords(1).at(-1)).toBe('It is quiet.');
+  expect(ctx.readWords(1).at(-1)).toContain('\nIt is quiet.\n');
 });
 
 test('it wakes a thread that sat idle since the user interrupted its turn', async () => {
@@ -1558,7 +1559,7 @@ test('it wakes a thread that sat idle since the user interrupted its turn', asyn
   await ctx.settle();
 
   expect({ last: ctx.readWords(1).at(-1), log: await ctx.readLog() }).toStrictEqual({
-    last: 'It is quiet.',
+    last: expect.stringContaining('\nIt is quiet.\n'),
     log: ['turn interrupted', 'turn finished'],
   });
 });
@@ -1593,6 +1594,418 @@ test('it aborts the model request of a stopped run, and two stopped ones never h
   });
 });
 
+test.each([{ kind: 'owner' }, { kind: 'peer', inboxID: 'inlet' }] as const)(
+  'it interrupts two live drafts with a waking $kind post',
+  async (author) => {
+    const ctx = await setupTest({ slots: 2 });
+
+    await ctx.openPlot('ridge');
+
+    const bed = ctx.scriptHeld({ text: 'Unfinished bed draft.' });
+    const ridge = ctx.scriptHeld({ text: 'Unfinished ridge draft.' });
+
+    await ctx.sayTo('bed', 'Check the beds.');
+
+    await bed.entered;
+
+    await ctx.sayTo('ridge', 'Check the ridge.');
+
+    await ridge.entered;
+
+    ctx.script(
+      { text: 'The beds are sheltered.', when: ctx.isFor('Check the beds') },
+      { toolUses: [{ name: 'turn_end_silently', input: {} }], when: ctx.isFor('Check the ridge') },
+    );
+
+    const written = await ctx.postTo({
+      inboxIDs: ['bed', 'ridge'],
+      words: 'Allow for wind.',
+      author,
+    });
+
+    await ctx.settle();
+
+    const bedRecords = await ctx.readRecords('bed');
+    const ridgeRecords = await ctx.readRecords('ridge');
+    const log = await ctx.readLog();
+
+    expect({
+      interrupted: [...bedRecords, ...ridgeRecords].flatMap((record) =>
+        record.kind === 'interrupt' ? [record.post] : [],
+      ),
+      interruptionSources: ctx.turnEnds.flatMap((end) =>
+        end.interruptedBy === undefined ? [] : [end.interruptedBy],
+      ),
+      bedTurns: bedRecords.flatMap((record) =>
+        record.kind === 'turn-ended' ? [record.outcome] : [],
+      ),
+      ridgeTurns: ridgeRecords.flatMap((record) =>
+        record.kind === 'turn-ended' ? [{ outcome: record.outcome, silent: record.silent }] : [],
+      ),
+      replies: log.filter((line) => line.startsWith('said:')),
+      bedRequests: ctx.requests.filter(ctx.isFor('Check the beds')).length,
+      ridgeRequests: ctx.requests.filter(ctx.isFor('Check the ridge')).length,
+      newInputs: ctx.requests.filter(ctx.isFor('Allow for wind.')).length,
+    }).toStrictEqual({
+      interrupted: [written.post, written.post],
+      interruptionSources: [written.post, written.post],
+      bedTurns: ['interrupted', 'finished'],
+      ridgeTurns: [
+        { outcome: 'interrupted', silent: false },
+        { outcome: 'finished', silent: true },
+      ],
+      replies: ['said: The beds are sheltered.'],
+      bedRequests: 2,
+      ridgeRequests: 2,
+      newInputs: 2,
+    });
+  },
+);
+
+test('it joins a waking peer post after an active tool, without repeating the tool or sharing its result', async () => {
+  const ctx = await setupTest({ slots: 2 });
+
+  const digging = Promise.withResolvers<void>();
+  const finishDig = Promise.withResolvers<void>();
+
+  ctx.hooks.digging = async () => {
+    digging.resolve();
+
+    await finishDig.promise;
+  };
+
+  await ctx.openPlot('ridge');
+
+  ctx.script({
+    toolUses: [{ name: 'garden_dig', input: { bed: 'private trench' } }],
+    when: ctx.isFor('Check the beds'),
+  });
+
+  const ridge = ctx.scriptHeld({ text: 'Ridge draft.' });
+
+  await ctx.sayTo('bed', 'Check the beds.');
+  await ctx.sayTo('ridge', 'Check the ridge.');
+  await Promise.all([digging.promise, ridge.entered]);
+
+  ctx.script(
+    { text: 'Found firm soil.', when: ctx.isFor('Check the beds') },
+    { text: 'Found loose gravel.', when: ctx.isFor('Check the ridge') },
+  );
+
+  await ctx.postTo({
+    inboxIDs: ['bed', 'ridge'],
+    words: 'Watch for runoff.',
+    author: { kind: 'peer', inboxID: 'inlet' },
+  });
+
+  finishDig.resolve();
+
+  await ctx.settle();
+
+  const afterPost = ctx.requests.filter(ctx.isFor('Watch for runoff.'));
+
+  expect({
+    digs: ctx.dug,
+    bedHasPrivateResult: afterPost
+      .filter(ctx.isFor('Check the beds'))
+      .some(ctx.isFor('The private trench bed is dug.')),
+    ridgeHasPrivateResult: afterPost
+      .filter(ctx.isFor('Check the ridge'))
+      .some(ctx.isFor('private trench')),
+    turns: ctx.turnEnds
+      .map((end) => [end.threadID, end.outcome] as const)
+      .toSorted(
+        ([leftID, leftOutcome], [rightID, rightOutcome]) =>
+          leftID.localeCompare(rightID) || leftOutcome.localeCompare(rightOutcome),
+      ),
+  }).toStrictEqual({
+    digs: ['private trench'],
+    bedHasPrivateResult: true,
+    ridgeHasPrivateResult: false,
+    turns: [
+      ['bed', 'finished'],
+      ['ridge', 'finished'],
+      ['ridge', 'interrupted'],
+    ],
+  });
+});
+
+test('it keeps a draft running when a peer has used the last wake', async () => {
+  const ctx = await setupTest({ slots: 2, wakeLimit: 1 });
+
+  await ctx.openPlot('ridge');
+
+  ctx.script({ text: 'Inlet checked.' });
+
+  await ctx.postTo({
+    inboxIDs: ['ridge'],
+    words: 'Check the inlet.',
+    author: { kind: 'peer', inboxID: 'inlet' },
+  });
+
+  await ctx.settle();
+
+  const draft = ctx.scriptHeld({ text: 'The soil is firm.' });
+
+  await ctx.say('Check the soil.');
+
+  await draft.entered;
+
+  const written = await ctx.postTo({
+    inboxIDs: ['bed'],
+    words: 'Try the gravel.',
+    author: { kind: 'peer', inboxID: 'ridge' },
+  });
+
+  draft.release();
+
+  await ctx.settle();
+
+  expect({
+    deliveries: written.deliveries,
+    log: await ctx.readLog(),
+    requests: ctx.requests.length,
+  }).toStrictEqual({
+    deliveries: [
+      {
+        inboxID: 'bed',
+        delivered: {
+          kind: 'accepted',
+          messageID: expect.any(String),
+          wakes: false,
+          wakeLimitReached: true,
+        },
+      },
+    ],
+    log: ['said: Inlet checked.', 'turn finished', 'said: The soil is firm.', 'turn finished'],
+    requests: 2,
+  });
+});
+
+test('it recovers the opening audience after a crash and captures it afresh on the next turn', async () => {
+  const audience = { ids: ['membership-fern', 'membership-juniper'] };
+
+  const replies: { readonly audience?: readonly string[] | undefined; readonly text: string }[] =
+    [];
+
+  const ctx = await setupTest({
+    readAudience: () => audience.ids,
+    onReply: (reply) => {
+      replies.push({ audience: reply.audienceMembershipIDs, text: reply.text });
+    },
+  });
+
+  const draft = ctx.scriptHeld({ text: 'The canopy looks healthy.' });
+
+  await ctx.say('Check the canopy.');
+
+  await draft.entered;
+
+  audience.ids = ['membership-fern', 'membership-rowan'];
+
+  ctx.script({ text: 'The canopy looks healthy.' });
+
+  await ctx.crashNow();
+  await ctx.settle();
+
+  ctx.script({ text: 'The saplings look healthy too.' });
+
+  await ctx.say('Check the saplings.');
+  await ctx.settle();
+
+  expect(replies).toStrictEqual([
+    { audience: ['membership-fern', 'membership-juniper'], text: 'The canopy looks healthy.' },
+    { audience: ['membership-fern', 'membership-rowan'], text: 'The saplings look healthy too.' },
+  ]);
+});
+
+test('it takes messages for a changed membership on a fresh turn after an active tool finishes', async () => {
+  const audience = { ids: ['membership-elm', 'membership-alder'] };
+
+  const ctx = await setupTest({ readAudience: () => audience.ids });
+
+  const digging = Promise.withResolvers<void>();
+  const finishDig = Promise.withResolvers<void>();
+
+  ctx.hooks.digging = async () => {
+    digging.resolve();
+
+    await finishDig.promise;
+  };
+
+  ctx.script(
+    { toolUses: [{ name: 'garden_dig', input: { bed: 'south' } }] },
+    { text: 'The south bed is ready.' },
+    { text: 'I can check the west bed next.' },
+  );
+
+  await ctx.say('Dig the south bed.');
+
+  await digging.promise;
+
+  audience.ids = ['membership-elm', 'membership-cypress'];
+
+  await ctx.postTo({
+    inboxIDs: ['bed'],
+    words: 'Check the west bed after that.',
+    author: { kind: 'peer', inboxID: 'ridge' },
+  });
+
+  finishDig.resolve();
+
+  await ctx.settle();
+
+  const records = await ctx.readRecords();
+
+  expect({
+    inputs: records.flatMap((record) =>
+      record.kind === 'input'
+        ? [{ turnID: record.turnID, audience: record.audienceMembershipIDs }]
+        : [],
+    ),
+    distinctTurns: new Set(ctx.turnEnds.map((end) => end.turnID)).size,
+    postInRequests: ctx.requests.map(ctx.isFor('Check the west bed after that.')),
+    digs: ctx.dug,
+  }).toStrictEqual({
+    inputs: [
+      { turnID: expect.any(String), audience: ['membership-elm', 'membership-alder'] },
+      { turnID: expect.any(String), audience: ['membership-elm', 'membership-cypress'] },
+    ],
+    distinctTurns: 2,
+    postInRequests: [false, false, true],
+    digs: ['south'],
+  });
+});
+
+test('it closes only the revoked inbox draft in the transaction that stops its cause', async () => {
+  const ctx = await setupTest({ slots: 2 });
+
+  await ctx.openPlot('ridge');
+
+  const ridge = ctx.scriptHeld({ text: 'Unfinished ridge draft.' });
+  const bed = ctx.scriptHeld({ text: 'The seedlings have sprouted.' });
+
+  await ctx.sayTo('ridge', 'Check the ridge.');
+
+  await ridge.entered;
+
+  await ctx.sayTo('bed', 'Check the seedlings.');
+
+  await bed.entered;
+
+  await ctx.stopPlot('ridge');
+
+  const stopped = await ctx.readTurnState('ridge');
+  const other = await ctx.readTurnState('bed');
+
+  bed.release();
+
+  await ctx.settle();
+
+  expect({ stopped, other, log: await ctx.readLog(), priced: ctx.priced.length }).toStrictEqual({
+    stopped: 'interrupted',
+    other: 'asking',
+    log: ['said: The seedlings have sprouted.', 'turn finished'],
+    priced: 2,
+  });
+});
+
+test.each([
+  { reset: false, expectedWake: false },
+  { reset: true, expectedWake: true },
+])(
+  'it keeps the highest peer count across a restart with a human reset of $reset',
+  async (scenario) => {
+    const ctx = await setupTest({ slots: 2, wakeLimit: 3 });
+
+    await ctx.openPlot('relay');
+    await ctx.openPlot('ridge');
+
+    ctx.script({ text: 'Relay checked.' }, { text: 'Ridge checked.' }, { text: 'Beds checked.' });
+
+    await ctx.postTo({
+      inboxIDs: ['relay'],
+      words: 'Check the relay.',
+      author: { kind: 'peer', inboxID: 'inlet' },
+    });
+
+    await ctx.settle();
+
+    await ctx.postTo({
+      inboxIDs: ['ridge'],
+      words: 'Check the ridge.',
+      author: { kind: 'peer', inboxID: 'relay' },
+    });
+
+    await ctx.settle();
+    await ctx.pause();
+
+    await ctx.postTo({
+      inboxIDs: ['bed'],
+      words: 'The inlet is clear.',
+      author: { kind: 'peer', inboxID: 'inlet' },
+    });
+
+    await ctx.postTo({
+      inboxIDs: ['bed'],
+      words: 'The ridge is slippery.',
+      author: { kind: 'peer', inboxID: 'ridge' },
+    });
+
+    const reset = scenario.reset
+      ? ctx.postTo({
+          inboxIDs: ['bed'],
+          words: 'I can check the ridge.',
+          author: { kind: 'owner' },
+        })
+      : Promise.resolve();
+
+    await reset;
+
+    await ctx.resume();
+    await ctx.settle();
+    await ctx.restart();
+
+    ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] });
+
+    const written = await ctx.postTo({
+      inboxIDs: ['ridge'],
+      words: 'Check once more.',
+      author: { kind: 'peer', inboxID: 'bed' },
+    });
+
+    await ctx.settle();
+
+    expect({
+      deliveries: written.deliveries,
+      log: await ctx.readLog(),
+      requests: ctx.requests.length,
+    }).toStrictEqual({
+      deliveries: [
+        {
+          inboxID: 'ridge',
+          delivered: {
+            kind: 'accepted',
+            messageID: expect.any(String),
+            wakes: scenario.expectedWake,
+            ...(scenario.expectedWake ? {} : { wakeLimitReached: true }),
+          },
+        },
+      ],
+      log: [
+        'said: Relay checked.',
+        'turn finished',
+        'said: Ridge checked.',
+        'turn finished',
+        'said: Beds checked.',
+        'turn finished',
+        ...(scenario.expectedWake ? ['turn finished'] : []),
+      ],
+      requests: scenario.expectedWake ? 4 : 3,
+    });
+  },
+);
+
 test('it ends the turn of a thread with a run once the feature says its limit is reached', async () => {
   const ctx = await setupTest({ onRequestEnded: () => 'limit' });
 
@@ -1623,12 +2036,12 @@ test('it wakes an idle thread, which may end the turn with nothing said', async 
   await ctx.settle();
 
   expect({ last: ctx.readWords(1).at(-1), log: await ctx.readLog() }).toStrictEqual({
-    last: 'It is quiet.',
+    last: expect.stringContaining('\nIt is quiet.\n'),
     log: ['said: Hello.', 'turn finished', 'turn finished'],
   });
 });
 
-test('it keeps task state when a message goes during a retry', async () => {
+test('it keeps the turn’s action state when a message goes during a retry', async () => {
   const ctx = await setupTest();
 
   const dig = { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] };
@@ -1661,7 +2074,7 @@ test('it keeps task state when a message goes during a retry', async () => {
 
   expect({
     count: ctx.requests.length,
-    hasState: words.includes('where the task stands'),
+    hasState: words.includes('<system-message type="task-state" '),
   }).toStrictEqual({ count: 6, hasState: true });
 });
 

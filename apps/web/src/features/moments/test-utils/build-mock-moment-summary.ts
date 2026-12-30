@@ -9,7 +9,6 @@ export function buildMockMomentSummary(overrides: Partial<MomentSummary> = {}): 
     state: 'active',
     keptAtMs: Date.UTC(2026, 9, 1, 9),
     threadID: 'conversation',
-    taskName: null,
     editedAtMs: null,
     reflectionCount: 0,
     ...overrides,

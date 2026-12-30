@@ -7,7 +7,7 @@ import { buildJourneyClock } from './build-journey-clock.ts';
 import { openBrowserPage } from './open-browser-page.ts';
 import { startShelfJourney } from './start-shelf-journey.ts';
 import { writeJourneyStore } from './write-journey-store.ts';
-import { writeWebClientBuild } from './write-web-client-build.ts';
+import { writeShelfWebClientBuild } from './write-shelf-web-client-build.ts';
 
 async function setupTest() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-shelf-'));
@@ -17,7 +17,7 @@ async function setupTest() {
   const installedAtMs = Date.UTC(2026, 11, 16, 12);
 
   const store = await writeJourneyStore(folder);
-  const webDir = await writeWebClientBuild(folder, 'test-utils/start-shelf-web.tsx');
+  const webDir = await writeShelfWebClientBuild(folder);
 
   const served = await startShelfJourney({
     store,

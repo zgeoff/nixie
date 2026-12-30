@@ -39,9 +39,10 @@ import type {
   TurnFailure,
 } from '../../types.ts';
 import type { ModelWords } from '../../words/types.ts';
-import type { Outage } from '../turn/types.ts';
+import type { Definitions, Outage, TurnAudience } from '../turn/types.ts';
 import type {
   HookTransactions,
+  LiveToolResults,
   LoopFeature,
   LoopModel,
   LoopOptions,
@@ -166,6 +167,8 @@ export interface LoopServiceOptions<Profile> {
   // Where the files that a message or a result names are read. Left out, the model sees markers alone.
   readonly files?: ThreadFiles;
 
+  readonly pickLiveToolResults?: () => LiveToolResults | undefined;
+
   // The pictures that one request of a feature's threads carries, by the feature's name, where that is
   // fewer than the model takes.
   readonly pictureLimits?: Readonly<Record<string, PictureLimit>>;
@@ -210,6 +213,11 @@ export interface AgentOptions<Profile>
 
 export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>, AgentReads {
   readonly owner: LoopFeature;
+  readonly eraseTranscript: (
+    wired: WiredTx,
+    feature: string,
+    threadID: string,
+  ) => Promise<ForgetResult>;
 
   // Not ready once a turn of the conversation gives up, or at the first credential a provider refuses,
   // until the model answers again.
@@ -248,7 +256,11 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
 // What the model said to the thread, in the transaction that keeps it.
 export interface ModelReply {
   readonly threadID: string;
+  readonly messageID: string;
   readonly run: SubjectRef | null;
+  readonly audienceMembershipIDs?: readonly string[];
+
+  readonly model: string;
 
   // Stable for one reply.
   readonly key: string;
@@ -258,7 +270,7 @@ export interface ModelReply {
   readonly isFinal: boolean;
 }
 
-export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome'> {
+export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome' | 'interruptedBy'> {
   readonly threadID: string;
   readonly run: SubjectRef | null;
 
@@ -276,15 +288,25 @@ export interface SummaryTarget {
   readonly words: number;
 }
 
+interface PromptContext {
+  readonly tools: Definitions['loaded'];
+  readonly capability: ToolStep['capability'];
+}
+
 // How a model runs a feature's threads. Each hook runs in the transaction that keeps what it tells
 // of, as the feature, so a crash keeps both or neither.
 export interface ModelThreadsOptions<S extends Scope> extends Pick<
   RunnerOptions<S>,
-  'slots' | 'onWoken' | 'runsWhileHeld'
+  'slots' | 'userSlots' | 'onWoken' | 'runsWhileHeld'
 > {
   // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
   // one opens the next transcript.
   readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<string>;
+  readonly readPrompt?: (
+    tx: ReadTx<S>,
+    inboxID: string,
+    context: PromptContext,
+  ) => Promise<Pick<Definitions, 'system' | 'versions'> & Partial<Pick<Definitions, 'persona'>>>;
 
   // The part of the system prompt that says who the model is, so a restart can tell the thread that this
   // part changed. Left out, the thread hears of no such change.
@@ -298,7 +320,10 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   ) => Promise<string>;
 
   // Wakes a thread that sat idle, whose turn may then end with nothing said.
-  readonly idleWake?: IdleWake;
+  readonly idleWake?: IdleWake & { readonly threadID?: string };
+
+  // Reads the membership IDs shown to a turn as it opens.
+  readonly readAudience?: (wired: WiredRead, inboxID: string) => Promise<TurnAudience | null>;
 
   readonly onReplied?: (tx: WriteTx<S>, reply: ModelReply) => Promise<void>;
   readonly onTurnEnded?: (tx: WriteTx<S>, end: ModelTurnEnd) => Promise<void>;
@@ -309,6 +334,12 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
 
 // What a feature does with the threads a model runs for it.
 export interface ModelThreads extends OwnThreads {
+  // Ends an open draft after a waking post while leaving any tool in progress.
+  readonly interruptDraft: (wired: WiredTx, inboxID: string, post: SubjectRef) => Promise<void>;
+
+  // Records the last turn's end when its cause has been stopped in the same transaction.
+  readonly stopTurn: (wired: WiredTx, inboxID: string) => Promise<void>;
+
   // Erases what the model read and said on the thread.
   readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<ForgetResult>;
 

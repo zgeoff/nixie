@@ -10,6 +10,7 @@ const PROMPT_READS = [
   'instructions.read',
   'instructions.preview',
   'instructions.versions',
+  'instructions.render',
 ] as const;
 
 export const instructionsModule: WebModule<'instructions'> = {

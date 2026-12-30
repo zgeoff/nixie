@@ -1,3 +1,4 @@
+import { base64URLStringToBuffer, bufferToBase64URLString } from '@simplewebauthn/browser';
 import invariant from 'tiny-invariant';
 import type { BrowserPush, HeldPush, PushRegistration } from './types.ts';
 
@@ -37,10 +38,7 @@ export const browserPush: BrowserPush = {
     return {
       kind: 'held',
       registration: toRegistration(subscription),
-      publicKey:
-        key === null
-          ? null
-          : new Uint8Array(key).toBase64({ alphabet: 'base64url', omitPadding: true }),
+      publicKey: key === null ? null : bufferToBase64URLString(key),
     };
   },
   register: async (publicKey) => {
@@ -56,7 +54,7 @@ export const browserPush: BrowserPush = {
 
     const subscription = await worker.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: Uint8Array.fromBase64(publicKey, { alphabet: 'base64url' }),
+      applicationServerKey: base64URLStringToBuffer(publicKey),
     });
 
     return toRegistration(subscription);

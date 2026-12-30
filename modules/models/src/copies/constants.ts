@@ -1,4 +1,10 @@
 export const COPY_SUBJECT_TYPE = 'models.copy';
+export const READ_COPY_OPERATION = 'models.read-copy';
+
+export const INSPECTION_TOOLS = {
+  reply: { operation: 'models.inspect-reply-reference', toolName: 'models_inspect_reply' },
+  request: { operation: 'models.inspect-request-reference', toolName: 'models_inspect_request' },
+} as const;
 
 export const COPY_KINDS = {
   staged: 'models.copy-staged',

@@ -1,10 +1,9 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { runOperation } from '../../system/act/run-operation.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { useSecretSave } from '../../system/act/use-secret-save.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildConnectInput } from './build-connect-input.ts';
@@ -25,17 +24,15 @@ export interface ServerFormProps {
 export function ServerForm(props: ServerFormProps): ReactNode {
   const server = props.server;
   const onClose = props.onClose;
-  const press = usePress('mcp.connect', server);
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<ServerDraft>(() => buildDraft(server));
 
-  const connect = useMutation({
-    mutationFn: () => runOperation(press, buildConnectInput(draft, server !== null)),
-    onSuccess: () => {
+  const connect = useSecretSave('mcp.connect', server, {
+    onSaved: () => {
       setDraft(buildDraft(null));
       onClose?.();
     },
-    onSettled: () =>
+    refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('mcp.list-servers') }),
   });
 
@@ -51,7 +48,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
       className={pageStyles.stack}
       onSubmit={(event) => {
         event.preventDefault();
-        connect.mutate();
+        connect.mutate(buildConnectInput(draft, server !== null));
       }}
     >
       {server === null ? (
@@ -89,9 +86,17 @@ export function ServerForm(props: ServerFormProps): ReactNode {
         placeholder="192.168.1.0/24"
         value={draft.within}
       />
-      <ReturnAddress returnURL={props.returnURL} />
       <TextField
-        isRequired
+        isSecret
+        label="Key"
+        onChange={(key) => {
+          updateDraft({ key });
+        }}
+        value={draft.key}
+      />
+      {draft.key.trim() === '' ? <ReturnAddress returnURL={props.returnURL} /> : null}
+      <TextField
+        isRequired={draft.key.trim() === ''}
         label="Client ID"
         onChange={(clientID) => {
           updateDraft({ clientID });
@@ -116,7 +121,7 @@ export function ServerForm(props: ServerFormProps): ReactNode {
             onClick={() => {
               setDraft(buildDraft(server));
 
-              connect.reset();
+              connect.drop();
 
               onClose();
             }}
@@ -126,8 +131,10 @@ export function ServerForm(props: ServerFormProps): ReactNode {
           </button>
         )}
       </div>
-      <PressWait press={press} />
-      {connect.isError ? <p role="alert">{describePressError(failure, connect.error)}</p> : null}
+      <PressWait press={connect.press} />
+      {connect.error === null ? null : (
+        <p role="alert">{describePressError(failure, connect.error)}</p>
+      )}
     </form>
   );
 }
@@ -138,8 +145,9 @@ function buildDraft(server: ShownServer | null): ServerDraft {
     url: server?.url ?? '',
     about: server?.about ?? '',
     within: server?.within ?? '',
-    clientID: server?.signIn.clientID ?? '',
-    scopes: server?.signIn.scopes.join(' ') ?? '',
+    key: '',
+    clientID: server?.signIn?.clientID ?? '',
+    scopes: server?.signIn?.scopes.join(' ') ?? '',
   };
 }
 
@@ -148,6 +156,7 @@ interface TextFieldProps {
   readonly value: string;
   readonly placeholder?: string;
   readonly isRequired?: boolean;
+  readonly isSecret?: boolean;
   readonly onChange: (value: string) => void;
 }
 
@@ -156,13 +165,13 @@ function TextField(props: TextFieldProps): ReactNode {
     <label className={pageStyles.form}>
       {props.label}
       <input
-        autoComplete="off"
+        autoComplete={props.isSecret === true ? 'new-password' : 'off'}
         onChange={(event) => {
           props.onChange(event.target.value);
         }}
         placeholder={props.placeholder}
         required={props.isRequired === true}
-        type="text"
+        type={props.isSecret === true ? 'password' : 'text'}
         value={props.value}
       />
     </label>

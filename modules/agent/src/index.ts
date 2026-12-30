@@ -37,6 +37,7 @@ export { COMPACTION_PROMPT, TOOL_SEARCH_NAME } from './constants.ts';
 export { OWN_TOOL_NAMES } from './loop/constants.ts';
 export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';
+export { bindLiveToolResults } from './loop/service/bind-live-tool-results.ts';
 export { makeFenceSource } from './words/make-fence-source.ts';
 export { fillOwnerText } from './words/render/fill-owner-text.ts';
 export { renderOutsideLine } from './words/render/render-outside-line.ts';
@@ -59,6 +60,15 @@ export type {
 } from './words/types.ts';
 
 export type { AgentReads } from './loop/service/create-agent-reads.ts';
+
+export type {
+  InspectedRequest,
+  MayInspectSources,
+  ReplyReference,
+  RequestInspector,
+  RequestOrigin,
+} from './loop/inspect/types.ts';
+
 export type { Answered, Ask, Asks, NoAnswer } from './loop/asks/types.ts';
 
 export type {
@@ -76,6 +86,7 @@ export { formatMessageTime } from './loop/time/format-message-time.ts';
 export type {
   InterruptInput,
   Interrupted,
+  LiveToolResults,
   LoopOperations,
   LoopOptions,
   LoopScope,

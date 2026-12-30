@@ -42,7 +42,6 @@ const misfit = z.object({ name: z.string(), problems: words });
 export const refusals = {
   noScreen: z.object({ kind: z.literal('no-screen') }),
   screenOff: z.object({ kind: z.literal('screen-off') }),
-  offline: z.object({ kind: z.literal('offline') }),
   imagesOff: z.object({ kind: z.literal('images-off') }),
   noPicture: z.object({ kind: z.literal('no-picture'), fileID: z.string() }),
   badGrid: z.object({ kind: z.literal('bad-grid'), reason: z.string() }),
@@ -53,7 +52,6 @@ export const refusals = {
   noInstance: z.object({ kind: z.literal('no-instance') }),
   retired: z.object({ kind: z.literal('retired') }),
   hasSecret: z.object({ kind: z.literal('has-secret'), site: z.string() }),
-  privateSite: z.object({ kind: z.literal('private-site'), site: z.string() }),
   stale: z.object({ kind: z.literal('stale'), revision: z.int() }),
   nameTaken: z.object({ kind: z.literal('name-taken'), name: z.string() }),
   badWidget: z.object({ kind: z.literal('bad-widget'), problems: words }),

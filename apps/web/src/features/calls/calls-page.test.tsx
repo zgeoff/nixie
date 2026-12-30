@@ -618,7 +618,7 @@ test('it saves only the setting that you changed', async () => {
   });
 });
 
-test('it shows only the field for a key without one, and says where your voice goes', async () => {
+test('it shows the key field and says what goes to the speech service before you connect', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('calls.read', buildMockCallsRead({ isConnected: false }));
@@ -637,7 +637,11 @@ test('it shows only the field for a key without one, and says where your voice g
   await ctx.user.type(key, 'spk-invented');
 
   const shown = {
-    note: rendered.queryAllByText(/your voice, the persona and what tools give back go to/u).length,
+    note: rendered.queryAllByText(
+      'During a call, we send your voice, the agent’s persona and instructions, and tool results ' +
+        'to Lark Voice at https://speech.example. Each time the call connects, we send recent ' +
+        'chat and include pinned memories if the agent has access to shared memory.',
+    ).length,
     buttons: rendered.getAllByRole('button').map((button) => button.textContent),
   };
 

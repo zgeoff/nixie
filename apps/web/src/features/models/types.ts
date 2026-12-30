@@ -7,7 +7,7 @@ export type ShownProvider = ModelsRead['providers'][number];
 
 export type ShownModel = ShownProvider['models'][number];
 
-export type ShownTaskModel = ModelsRead['taskModels'][string];
+export type ShownNamedModel = ModelsRead['agentModels'][string];
 
 // What the user types of one model.
 export type OwnModel = NonNullable<InputOf<'models.set-model'>['model']>;

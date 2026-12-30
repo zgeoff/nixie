@@ -3,5 +3,8 @@ import { PROMPT_IDS } from './constants.ts';
 
 // Every prompt this nixie has, its own first.
 export function listPromptNames(registry: PromptRegistry): readonly string[] {
-  return [...PROMPT_IDS, ...Object.keys(registry.added)];
+  return [
+    ...PROMPT_IDS.filter((prompt) => registry[prompt] !== undefined),
+    ...Object.keys(registry.added),
+  ];
 }

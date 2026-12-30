@@ -32,7 +32,7 @@ test('it gives the data of a check as text', () => {
   });
 });
 
-test('it gives nothing of the answer for a tool that lists an output form of its own', () => {
+test('it cannot tell whether the call arrived from text alone when the tool lists an output form', () => {
   const reply = {
     kind: 'done',
     text: 'Order 7',
@@ -41,7 +41,7 @@ test('it gives nothing of the answer for a tool that lists an output form of its
     isBlank: false,
   } as const;
 
-  expect(pickCheckResult(reply, true)).toStrictEqual({ kind: 'landed', sent: null });
+  expect(pickCheckResult(reply, true)).toStrictEqual({ kind: 'unknown' });
 });
 
 test.each([

@@ -24,7 +24,12 @@ export interface PlacedTool {
 // One line of a turn. tools: tools that follow each other, with the turn's totals after its last. cut:
 // the words of an answer that was cut off. summary: one took the place of older messages. renewal: the
 // assistant's context was built again. record: what the model was sent.
-export type TurnEntry = { readonly key: string; readonly atMs: number } & (
+export type TurnEntry = {
+  readonly key: string;
+  readonly atMs: number;
+  readonly inboxID?: string;
+  readonly agentLabel?: string;
+} & (
   | {
       readonly kind: 'tools';
       readonly tools: readonly PlacedTool[];

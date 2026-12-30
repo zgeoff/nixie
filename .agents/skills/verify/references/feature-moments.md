@@ -61,7 +61,5 @@ use on the moment's page, then press "See it in the activity", which shows that 
 
 ## Gotchas
 
-- The page shows the assistant's own messages as "nixie", and a message from another thread as
-  "nixie · another task".
 - A search goes by words alone on the test build, and the page says so.
 - Check that the confirmation warns that restoring an older backup can bring the moment back.

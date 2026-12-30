@@ -22,6 +22,7 @@ export function assembleNixie(
 ) {
   const capabilities = tables.capabilities;
   const services = built.services;
+  const guarded = built.assistant.guardPolicy(built.ruling.policy);
 
   const plan: HostPlan<NixieTables['features'], typeof services> & {
     readonly services: typeof services;
@@ -29,7 +30,10 @@ export function assembleNixie(
     features: tables.features,
     services,
     capabilities,
-    policy: built.assistant.guardPolicy(built.ruling.policy),
+    policy: built.assistant.agents.guardPolicy(guarded),
+    managedActorID: actors.assistant.id,
+    findActor: built.assistant.agents.directory.findActor,
+    listActors: built.assistant.agents.directory.listActors,
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
     yourActorID: actors.owner.id,

@@ -1,12 +1,16 @@
 import { sql } from 'kysely';
 import { z } from 'zod';
 import type { KernelContext, KernelReadTx } from '../kernel-parts.ts';
-import type { WaitingQuestion } from '../types.ts';
+import type { ActionID, KernelReads, WaitingQuestion } from '../types.ts';
 import { buildQuestionReason } from './decisions/build-question-reason.ts';
 import { buildStoredDescription } from './decisions/build-question.ts';
+import { isReplacedBy } from './decisions/is-replaced-by.ts';
+import { isWithdrawnOnStop } from './decisions/is-withdrawn-on-stop.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import { readRaisedText } from './read-raised-text.ts';
 import type { QuestionRow, RaisedText } from './types.ts';
+
+type Withdrawal = NonNullable<Parameters<KernelReads['readWaitingQuestions']>[1]>;
 
 const CAUSE = z.array(z.object({ type: z.string(), id: z.string() }));
 
@@ -14,6 +18,8 @@ const CAUSE = z.array(z.object({ type: z.string(), id: z.string() }));
 export async function readWaitingQuestions(
   ktx: KernelReadTx,
   context: KernelContext,
+  withdrawnBy: Withdrawal | undefined,
+  actionBeingDescribed: ActionID | null | undefined,
 ): Promise<readonly WaitingQuestion[]> {
   const rows = await ktx.db
     .selectFrom('kernel_questions')
@@ -28,6 +34,15 @@ export async function readWaitingQuestions(
   const waiting: WaitingQuestion[] = [];
 
   for (const row of rows) {
+    const cause = CAUSE.parse(JSON.parse(row.cause));
+
+    if (
+      withdrawnBy !== undefined &&
+      (row.action_id === actionBeingDescribed || !isWithdrawn(row, cause, withdrawnBy))
+    ) {
+      continue;
+    }
+
     const why = pickWhy(row);
 
     const raised = await readRaisedText(ktx, context, row);
@@ -40,7 +55,7 @@ export async function readWaitingQuestions(
       actionID: QUESTION_SCHEMAS.actionID.parse(row.action_id),
       operation: row.operation,
       actorID: row.actor_id,
-      cause: CAUSE.parse(JSON.parse(row.cause)),
+      cause,
       why,
       sentence: description.kind === 'drawn' ? description.value.sentence : null,
       detail: why === 'ruling' ? pickDetail(row, raised) : null,
@@ -52,6 +67,20 @@ export async function readWaitingQuestions(
   }
 
   return waiting;
+}
+
+function isWithdrawn(
+  row: QuestionRow,
+  cause: WaitingQuestion['cause'],
+  withdrawnBy: Withdrawal,
+): boolean {
+  if (withdrawnBy.stop !== null && isWithdrawnOnStop(row.reason, cause, withdrawnBy.stop)) {
+    return true;
+  }
+
+  const uses = row.uses === null ? [] : QUESTION_SCHEMAS.uses.parse(JSON.parse(row.uses));
+
+  return isReplacedBy({ reason: row.reason, uses, actorID: '', cause }, withdrawnBy.change, null);
 }
 
 function pickWhy(row: QuestionRow): WaitingQuestion['why'] {

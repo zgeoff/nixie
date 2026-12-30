@@ -1,4 +1,11 @@
-import type { Feature, Operation, WiredRead, WiredTx } from '@heynixie/kernel';
+import type {
+  ActionOrigin,
+  Feature,
+  JsonObject,
+  Operation,
+  WiredRead,
+  WiredTx,
+} from '@heynixie/kernel';
 import type {
   FailureKind,
   ModelChoice,
@@ -29,6 +36,38 @@ export type TurnState = 'asking' | 'summing-up' | 'open' | 'over' | 'interrupted
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
 // before its result was recorded.
 export type ToolUseOutcome = ToolOutcome['kind'] | 'unknown';
+
+export interface LiveToolResult {
+  readonly text: string;
+  readonly isError: boolean;
+  readonly body: string | null;
+  readonly skipCopy?: true;
+}
+
+interface LiveToolInputSource {
+  readonly id: string;
+  readonly threadID: string;
+  readonly actorID: string;
+}
+
+export interface LiveToolInput {
+  readonly schema: Readonly<Record<string, unknown>>;
+  readonly keep: (input: JsonObject, source: LiveToolInputSource) => JsonObject | null;
+  readonly clear: (threadID: string) => void;
+}
+
+export interface LiveToolResults {
+  readonly operations: ReadonlyMap<string, string>;
+
+  // The model's schema and how to replace its transient input before keeping a tool call.
+  readonly inputs?: ReadonlyMap<string, LiveToolInput>;
+  readonly read: (
+    operation: string,
+    reference: unknown,
+    asker: ActionOrigin,
+    transactions: Pick<HookTransactions, 'read'>,
+  ) => Promise<LiveToolResult>;
+}
 
 export type LoopUpdate =
   | { readonly kind: 'turn-started'; readonly threadID: string; readonly turnID: string }
@@ -119,7 +158,6 @@ export interface LoopSettings {
   // How many tokens of the recent messages a rebuilt transcript opens with, such as after an
   // old result expires.
   readonly rebuildTokens: number;
-  readonly maxRequestsPerTurn: number;
 
   // How many failed or interrupted requests in a row end the turn as failed. A thread that is there
   // for good counts only the interrupted ones and those its sandbox failed. The health check tells of
@@ -144,7 +182,6 @@ export type LoopOptions = Partial<
     | 'headsUp'
     | 'summaryTokens'
     | 'recentTokens'
-    | 'maxRequestsPerTurn'
     | 'unansweredLimit'
   >
 >;
@@ -159,6 +196,7 @@ interface OpenedProvider {
 // A request as the record of its start names it.
 export interface LoopRequest {
   readonly requestID: string;
+  readonly skipCopy?: true;
 }
 
 // The model one thread's requests go to, with the context window the loop compacts by.

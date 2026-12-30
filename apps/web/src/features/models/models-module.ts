@@ -2,7 +2,9 @@ import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
 import { ModelsPage } from './models-page.tsx';
+import { readModelInspection } from './read-model-inspection.ts';
 import { RequestCopy } from './request-copy.tsx';
+import { ThreadModelPicker } from './thread-model-picker.tsx';
 
 export const modelsModule: WebModule<'models'> = {
   name: 'models',
@@ -21,4 +23,8 @@ export const modelsModule: WebModule<'models'> = {
     { eventKindPrefix: 'secrets.', operations: ['models.read'] },
   ],
   ModelRequest: RequestCopy,
+  ThreadModelPicker,
+  readModelInspection,
+  shouldRefreshInspection: (event) =>
+    event.eventKind === 'models.copy-dropped' || event.eventKind === 'models.copy-removed',
 };

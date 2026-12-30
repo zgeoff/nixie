@@ -7,17 +7,13 @@ import { makeNotePriced } from './make-note-priced.ts';
 import type { NotePorts, NotePricedOptions } from './make-note-priced.ts';
 
 export interface AgentModelOptions extends NotePricedOptions {
-  // The feature whose threads run on the tasks' model.
-  readonly tasks: {
-    readonly feature: string;
-
-    // The name of the task model that a thread's task asked for, or null for the usual one. Left out,
-    // each task runs on the usual one.
-    readonly readTaskModel?: (wired: WiredRead, threadID: string) => Promise<string | null>;
-  };
+  readonly readAgentModels?: (
+    wired: WiredRead,
+    inboxID: string,
+  ) => Promise<{ readonly override: string | null; readonly preference: string | null } | null>;
 
   // The model that an ask of a role runs on. Any other role runs on the one for small requests.
-  readonly askRoles?: Readonly<Record<string, 'conversation' | 'task'>>;
+  readonly askRoles?: Readonly<Record<string, 'conversation'>>;
 
   // How the host of the sandbox that sends each request is. Until it is ready, each turn waits.
   readonly readSandboxHost: () => { readonly isReady: boolean };
@@ -49,17 +45,8 @@ export function buildAgentModel<Profile>(
         return { kind: 'sandbox-host' };
       }
 
-      const isTask = asked.feature === options.tasks.feature;
-
-      const taskModel = isTask
-        ? await options.tasks.readTaskModel?.(wired, asked.threadID)
-        : undefined;
-
-      const askedFor = isTask
-        ? { taskModel: taskModel ?? null }
-        : ({ role: 'conversation' } as const);
-
-      const read = await ports.readModel(wired, { ...askedFor, inTurn: asked.inTurn });
+      const choice = await readConversationChoice(wired, options, asked.threadID);
+      const read = await ports.readModel(wired, { ...choice, inTurn: asked.inTurn });
 
       invariant(read !== null, 'only small requests can have no model');
 
@@ -91,4 +78,16 @@ export function buildAgentModel<Profile>(
       },
     },
   };
+}
+
+async function readConversationChoice(
+  wired: WiredRead,
+  options: AgentModelOptions,
+  inboxID: string,
+): Promise<AskedFor> {
+  const models = await options.readAgentModels?.(wired, inboxID);
+
+  const name = models?.override ?? models?.preference ?? null;
+
+  return name === null ? { role: 'conversation' } : { agentModel: name };
 }

@@ -19,7 +19,11 @@ export function uploadFile(
   const files = getFiles(state, request.account ?? '');
   const stored = id === undefined ? undefined : files.get(id);
 
-  if (id !== undefined && stored === undefined) {
+  if (
+    id !== undefined &&
+    (stored === undefined ||
+      (stored.driveID !== null && request.query.get('supportsAllDrives') !== 'true'))
+  ) {
     return buildFailure(404, 'notFound');
   }
 

@@ -9,10 +9,10 @@ test('it leaves coding sessions alone when a file is erased', () => {
 });
 
 test.each([
-  ['coding.said', ['coding.open', 'coding.read-service']],
+  ['coding.said', ['coding.list', 'coding.open', 'coding.read-service']],
   ['kernel.held', ['coding.open']],
   ['kernel.released', ['coding.open']],
-  ['events.erased', ['coding.open']],
+  ['events.erased', ['coding.list', 'coding.open']],
 ])('it reads the pages again after %s', (kind, operations) => {
   expect<readonly string[]>(
     collectWatchedOperations(codingModule.watches ?? [], kind),

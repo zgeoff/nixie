@@ -85,11 +85,12 @@ test.each(['an incomplete projection', 'a missing tool subject'])(
   },
 );
 
-test('it keeps what the conversation was told of a moment that a task kept, and tells it of the forget', async () => {
+test('it keeps a historical notice of a moment, and adds a notice when you forget it', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('Draw the plan.', 'plan');
   const kept = await ctx.keep(message, message, { threadID: 'plan' });
 
+  await ctx.seedLegacyKeepNotice(kept.momentID);
   await ctx.you('moments.forget', { momentID: kept.momentID, version: 1 });
 
   const told = await ctx.readTold();

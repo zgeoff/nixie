@@ -3,6 +3,7 @@ import type {
   JsonObject,
   ShortIDs,
   SubjectRef,
+  WiredRead,
   WiredTx,
   WorkerContext,
 } from '@heynixie/kernel';
@@ -29,6 +30,7 @@ import type { KeptAction } from '../render/render-task-state.ts';
 import type { GuestHolder } from '../service/create-guest-holder.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type {
+  LiveToolResult,
   LoopModel,
   LoopScope,
   LoopSettings,
@@ -46,10 +48,31 @@ export type Opened =
 
 export type OpenedPayloads = ReadonlyMap<string, Opened>;
 
+export interface TurnAudience {
+  readonly membershipIDs: readonly string[];
+  readonly membershipVersion?: number;
+
+  // The agents that take part beside the thread's own.
+  readonly otherAgents?: readonly OtherAgent[];
+}
+
+export interface OtherAgent extends JsonObject {
+  readonly id: string;
+  readonly name: string;
+}
+
 // What every request of a transcript sends ahead of its messages.
 export interface SentDefinitions {
   readonly system: string;
   readonly tools: readonly ToolSpec[];
+  readonly versions?: readonly PromptSourceVersion[];
+  readonly persona?: string | null;
+}
+
+interface PromptSourceVersion {
+  readonly prompt: string;
+  readonly itemID: string | null;
+  readonly version: number;
 }
 
 // A thread's prompt and tools as they are now.
@@ -58,9 +81,12 @@ export interface Definitions extends ToolList {
 
   // The part of the prompt that says who the model is, or null for a thread whose feature names none.
   readonly persona: string | null;
+  readonly versions?: readonly PromptSourceVersion[];
 }
 
 export interface LoopRuntime {
+  readonly actorID?: string;
+
   // Read before each step of an open turn, outside any transaction, with the choice that the turn's
   // newest request went out on, or null before the first. A wait leaves the turn waiting.
   readonly readModel: (inTurn: ModelChoice | null) => Promise<LoopModel | ModelWait>;
@@ -74,6 +100,20 @@ export interface LoopRuntime {
 
   // null for a distribution that keeps no files, whose model sees markers alone.
   readonly files: ThreadFiles | null;
+  readonly liveToolResults?: {
+    readonly keepInput: (
+      toolName: string,
+      input: JsonObject,
+      newID: () => string,
+    ) => JsonObject | null;
+    readonly has: (toolName: string) => boolean;
+    readonly read: (
+      toolName: string,
+      toolUseKey: string,
+      actionID: string,
+    ) => Promise<LiveToolResult | null>;
+    readonly newFence: () => string;
+  };
   readonly readShortID: ShortIDs['readShortID'];
 
   // The limit of the thread's kind on the pictures of one request, or null for none beside the model's.
@@ -102,6 +142,7 @@ export interface LoopRuntime {
   readonly timeZone: string;
 
   readonly ownerName: string;
+  readonly agentName?: string;
 
   // The abort of what each thread waits on outside, such as a request, so an interrupt can cut it.
   readonly active: Map<string, AbortController>;
@@ -121,6 +162,7 @@ export type WorkContext = Omit<WorkerContext<LoopScope>, 'closing' | 'network'>;
 export interface UnreadMessage extends ThreadMessage {
   // The earliest time it may start a step, or null when it starts none.
   readonly wakesAtMs: number | null;
+  readonly wakeLimitReached?: true;
 
   // Its place in the log.
   readonly seq: number;
@@ -247,6 +289,8 @@ export interface LoopThread {
   // once the thread works for another, so it never acts for the next one.
   readonly scopeID?: string;
 
+  readonly readAudience?: (wired: WiredRead) => Promise<TurnAudience | null>;
+
   readonly reserveReply: (wired: WiredTx) => Promise<ReservedReply>;
 
   // Says a reply on the thread, in the caller's transaction, and returns the ID of its message.
@@ -261,6 +305,8 @@ export interface LoopThread {
 
 interface LoopReply {
   readonly reservation: ReservedReply;
+  readonly model: string;
+  readonly audienceMembershipIDs?: readonly string[];
 
   // Stable per reply.
   readonly key: string;

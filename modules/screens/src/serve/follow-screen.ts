@@ -1,6 +1,7 @@
 import type { ConnectionHandlers, ConnectionSocket } from '@heynixie/http-surface';
 import type { PageMessage, Scene, ScenePage, ScreenMessage } from '@heynixie/screen-page';
 import { pageMessage } from '@heynixie/screen-page';
+import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { LiveTab } from '../live/types.ts';
 import { viewOutput } from '../operations/constants.ts';
@@ -47,8 +48,21 @@ export function followScreen(
 
   // Ends the wait for the next thing on the screen that is over by itself.
   const timer = { stop: new AbortController() };
+  const isFirstTab = live.listTabs(screenID).length === 0;
+
+  live.addTab(tab);
+
+  const connected = isFirstTab ? toSettledResult(parts.connect(screenID)) : null;
 
   const update = startUpdates(async () => {
+    const connection = await connected;
+
+    if (connection?.status === 'rejected') {
+      socket.close();
+
+      return;
+    }
+
     const built = closed.signal.aborted ? null : await readBuilt(parts, screenID);
 
     if (built === null) {
@@ -83,7 +97,7 @@ export function followScreen(
 
   const unsubscribe = live.subscribe(update);
 
-  live.addTab(tab);
+  update();
 
   return {
     receive: (data) => {

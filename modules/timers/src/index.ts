@@ -6,4 +6,5 @@ export { formatTiming } from './schedule/format-timing.ts';
 export { scheduleSchema } from './schedule/schedule-schema.ts';
 export type { Schedule } from './schedule/types.ts';
 export type { DueTime, FeatureTimers } from './service/create-timer-use.ts';
+export type { SavedTiming } from './types.ts';
 export { timers } from './service/timers.ts';

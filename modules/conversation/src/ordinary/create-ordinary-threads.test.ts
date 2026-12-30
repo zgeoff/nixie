@@ -1,0 +1,1135 @@
+import { expect, test } from 'bun:test';
+import { field } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { search } from '@heynixie/search';
+import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
+import invariant from 'tiny-invariant';
+import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { createTestConversation } from '../test-utils/create-test-conversation.ts';
+import { pickDoneValue } from '../test-utils/pick-done-value.ts';
+import { ORDINARY_KINDS } from './ordinary-projection.ts';
+import { schemas } from './schemas.ts';
+import type { OrdinaryDelivered, OrdinaryDelivery, Participant } from './types.ts';
+
+async function setupTest() {
+  const assistant = { id: 'assistant', label: 'Assistant' };
+  const guest = { id: 'guest', label: 'Guest agent' };
+
+  const actors = new Map([
+    [assistant.id, 'first-agent'],
+    [guest.id, 'second-agent'],
+  ]);
+
+  const deliveries: OrdinaryDelivery[] = [];
+  const delivery: { result?: OrdinaryDelivered } = {};
+  const stopped: Participant[] = [];
+  const policy = { asksOnPost: false };
+
+  const retired = new Set<string>();
+
+  const built = createTestConversation({
+    ownerID: 'owner',
+    assistantID: assistant.id,
+    ordinary: {
+      userID: 'owner',
+      originalAgentID: 'first-agent',
+      readAgentID: (_wired, actorID) => Promise.resolve(actors.get(actorID) ?? null),
+      readAgentName: (_wired, agentID) => {
+        const name = retired.has(agentID) ? null : `The ${agentID}`;
+
+        return Promise.resolve(name);
+      },
+      resolveAgent: (_wired, choice) => {
+        const agent =
+          choice.model === 'not-available' ? null : { agentID: choice.agentID ?? 'second-agent' };
+
+        return Promise.resolve(agent);
+      },
+      scrubText: (text) => text.replaceAll('sample-credential', '[redacted]'),
+      giveWithoutRecipients: () => Promise.resolve(null),
+      stopMembershipTriggers: (_wired, participant) => {
+        stopped.push(participant);
+
+        return Promise.resolve();
+      },
+      deliver: (_wired, post) => {
+        deliveries.push(post);
+
+        return Promise.resolve(
+          delivery.result ?? {
+            kind: 'accepted',
+            wokenInboxIDs:
+              post.wake === false ? [] : post.recipients.map((recipient) => recipient.inboxID),
+            wakeLimitReached: false,
+          },
+        );
+      },
+    },
+  });
+
+  const searching = search.create({
+    openKeywordIndex: buildFakeKeywordIndex,
+    encoder: { id: 'test', open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })) },
+    report: () => {},
+  });
+
+  const host = await startTestHost({
+    features: built.features,
+    services: [...built.services, searching],
+    actors: [{ id: 'owner', label: 'Owner' }, assistant, guest],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: policy.asksOnPost && input.operation === 'conversation.post-thread' ? 'ask' : 'allow',
+        reason: { text: 'Test policy', credits: [] },
+      }),
+  });
+
+  const [feature] = built.features;
+  const ordinary = built.ordinary;
+
+  invariant(ordinary !== undefined);
+
+  await host.write(feature, (tx) => built.open(tx.wired));
+
+  const owner = host.capability();
+
+  return {
+    host,
+    feature,
+    owner,
+    ordinary,
+
+    // The kind of each event that a feature or a service wrote, without the kernel's own of the action.
+    readWritten: async () => {
+      const events = await host.readOpenedLog();
+
+      return events
+        .map((event) => event.envelope.kind)
+        .filter((kind) => !kind.startsWith('kernel.'));
+    },
+    reopen: () => host.write(feature, (tx) => built.open(tx.wired)),
+    deliveries,
+    delivery,
+    stopped,
+    policy,
+    retired,
+    asAssistant: (inboxID: string) =>
+      host.host.capability(
+        assistant,
+        [
+          'conversation.post-thread',
+          'conversation.change-own-model',
+          'conversation.add-agent-to-thread',
+          'conversation.remove-agent-from-thread',
+        ],
+        { cause: [{ type: 'threads.thread', id: inboxID }] },
+      ),
+    asGuest: (participant: Participant) =>
+      host.host.capability(guest, ['conversation.post-thread'], {
+        cause: [
+          { type: 'conversation.membership', id: participant.membershipID },
+          { type: 'threads.thread', id: participant.inboxID },
+        ],
+      }),
+    open: async (message: string) => {
+      const result = await owner.act('conversation.create-thread', { message });
+
+      return schemas.receiptSchema.parse(pickDoneValue(result));
+    },
+  };
+}
+
+test('it registers the signed tools and preserves the client opening provenance', async () => {
+  const ctx = await setupTest();
+  const listings = await ctx.host.read(ctx.feature, (tx) => ctx.owner.listOffered(tx.wired));
+
+  expect(
+    listings.filter((one) => one.toolName.startsWith('threads_')).map((one) => one.toolName),
+  ).toContain('threads_create');
+
+  const opened = await ctx.owner.act('conversation.create-thread', {
+    message: 'Guide: bare roots',
+    pasted: [{ start: 7, end: 17, source: 'pasted' }],
+    zone: 'Europe/Lisbon',
+    writtenAtMs: 1_700_000_000_000,
+  });
+
+  const opening = schemas.receiptSchema.parse(pickDoneValue(opened));
+
+  const read = await ctx.owner.act('conversation.read-thread', {
+    threadID: schemas.threadIDInput.parse(opening.threadID),
+  });
+
+  const page = pickDoneValue(read);
+
+  expect(page.thread.participants[0]?.inboxID).not.toBe(opening.threadID);
+
+  expect(page.messages).toMatchObject([
+    {
+      author: { kind: 'user' },
+      messageID: opening.messageID,
+      pasted: [{ start: 7, end: 17, source: 'pasted' }],
+      zone: 'Europe/Lisbon',
+      writtenAtMs: 1_700_000_000_000,
+    },
+  ]);
+});
+
+test('it reads a native conversation post after forgetting its text and attachments', async () => {
+  const ctx = await setupTest();
+
+  const query = { threadID: schemas.threadIDInput.parse(CONVERSATION_THREAD_ID) };
+
+  const posted = await ctx.owner.act('conversation.post', {
+    text: 'A map of the orchard',
+    files: ['orchard-map'],
+  });
+
+  const messageID = pickDoneValue(posted).messageID;
+
+  const before = await ctx.owner.act('conversation.read-thread', query);
+
+  expect(pickDoneValue(before).messages).toMatchObject([
+    { messageID, text: 'A map of the orchard', fileIDs: ['orchard-map'] },
+  ]);
+
+  const forgotten = await ctx.owner.act('conversation.forget', { messageID });
+
+  expect(pickDoneValue(forgotten)).toStrictEqual({ kind: 'forgotten' });
+
+  const client = await ctx.owner.act('conversation.read-thread', query);
+
+  const history = await ctx.owner.act('conversation.history', {
+    ...query,
+    messageID: field.id('threads.message').parse(messageID),
+  });
+
+  const messages = pickDoneValue(client).messages;
+  const items = pickDoneValue(history).items;
+  const marker = { messageID, author: { kind: 'user' }, text: null };
+
+  expect([messages, items]).toMatchObject([[marker], [marker]]);
+  expect(messages[0]).not.toHaveProperty('fileIDs');
+  expect(items[0]).not.toHaveProperty('fileIDs');
+});
+
+test('it names peer posts delivered to the request inbox after the request began', async () => {
+  const ctx = await setupTest();
+  const opened = await ctx.open('Pot up the rosemary.');
+
+  const threadID = schemas.threadIDInput.parse(opened.threadID);
+
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const [member] = pickDoneValue(read).thread.participants;
+
+  invariant(member !== undefined);
+
+  const assistant = ctx.asAssistant(CONVERSATION_THREAD_ID);
+
+  const before = await assistant.act('conversation.post-thread', {
+    threadID,
+    message: 'The pot is ready.',
+  });
+
+  pickDoneValue(before);
+
+  const startedSeq = await ctx.host.read(ctx.feature, (tx) => tx.readHeadSeq());
+
+  const after = await assistant.act('conversation.post-thread', {
+    threadID,
+    message: 'The pot has a drain hole.',
+  });
+
+  const later = pickDoneValue(after);
+
+  const user = await ctx.owner.act('conversation.send', {
+    threadID,
+    membershipVersion: pickDoneValue(read).thread.membershipVersion,
+    message: 'Add the grit.',
+  });
+
+  pickDoneValue(user);
+
+  const posts = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readLaterPeerMessages(tx.wired, member, startedSeq),
+  );
+
+  expect(posts).toStrictEqual([later.messageID]);
+});
+
+test('it delivers a selected earlier post without waking or changing its original audience', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const postedResult = await ctx.owner.act('conversation.send', {
+    threadID,
+    message: 'Draw the wall shelves',
+    membershipVersion: 1,
+  });
+
+  const posted = pickDoneValue(postedResult);
+
+  const join = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+    share: [field.id('conversation.message').parse(posted.messageID)],
+  });
+
+  expect(pickDoneValue(join)).toStrictEqual({
+    threadID,
+    agentID: 'second-agent',
+    membershipID: expect.any(String),
+    membershipVersion: 2,
+  });
+
+  const guest = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.resolveParticipant(tx.wired, { threadID, agentID: 'second-agent' }),
+  );
+
+  invariant(guest !== null);
+
+  const shared = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readMessage(tx.wired, { inboxID: guest.inboxID, messageID: posted.messageID }),
+  );
+
+  const [originalDelivery, shareDelivery] = ctx.deliveries;
+
+  invariant(originalDelivery !== undefined && shareDelivery !== undefined);
+
+  expect(shareDelivery).toMatchObject({ wake: false, recipients: [guest] });
+
+  expect(shared?.recipientMembershipIDs).toStrictEqual(
+    originalDelivery.message.recipientMembershipIDs,
+  );
+});
+
+test('it rolls back membership and its version when a shared attachment cannot be given', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const postedResult = await ctx.owner.act('conversation.send', {
+    threadID,
+    message: 'See the shelf diagram',
+    files: ['shelf-diagram'],
+    membershipVersion: 1,
+  });
+
+  const posted = pickDoneValue(postedResult);
+
+  ctx.delivery.result = { kind: 'no-file', fileID: 'shelf-diagram' };
+
+  const result = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+    share: [field.id('conversation.message').parse(posted.messageID)],
+  });
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
+
+  const historyResult = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const history = pickDoneValue(historyResult);
+
+  expect(history.thread).toMatchObject({
+    membershipVersion: 1,
+    participants: [{ agentID: 'first-agent' }],
+  });
+});
+
+test('it keeps an accepted send receipt after joining and refuses a new send from the old composer', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+  const draft = { threadID, message: 'Check the south wall', membershipVersion: 1 };
+
+  const sentResult = await ctx.owner.act('conversation.send', draft, { once: 'first-draft' });
+
+  const sent = pickDoneValue(sentResult);
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+
+  const retry = await ctx.owner.act('conversation.send', draft, { once: 'first-draft' });
+  const stale = await ctx.owner.act('conversation.send', { ...draft, message: 'Which anchors?' });
+
+  expect(pickDoneValue(retry)).toStrictEqual(sent);
+
+  expect(stale).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'membership-changed', membershipVersion: 2 },
+  });
+
+  expect(ctx.deliveries).toHaveLength(1);
+});
+
+test('it intersects a captured reply audience with current membership after a rejoin and a new join', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+  const assistant = ctx.asAssistant(threadID);
+
+  const first = await assistant.actByName('conversation.add-agent-to-thread', {
+    agentID: 'second-agent',
+  });
+
+  const added = pickDoneValue(first);
+
+  invariant(typeof added === 'object' && added !== null && 'membershipID' in added);
+
+  const audience = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readAudience(tx.wired, threadID),
+  );
+
+  invariant(audience !== null);
+
+  await assistant.actByName('conversation.remove-agent-from-thread', {
+    membershipID: added.membershipID,
+  });
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
+
+  const reply = await ctx.host.write(ctx.feature, (tx) =>
+    ctx.ordinary.writeReply(tx.wired, {
+      inboxID: threadID,
+      key: 'initial-reply',
+      sourceMessageID: 'native-reply',
+      model: 'local-test',
+      text: 'Use the steel brackets.',
+      audienceMembershipIDs: audience.participants.map((participant) => participant.membershipID),
+    }),
+  );
+
+  expect(reply).toMatchObject({ wakes: false, wakeLimitReached: false });
+  expect(ctx.deliveries).toStrictEqual([]);
+});
+
+test('it keeps surviving recipients from the captured reply audience', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const firstResult = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+  });
+
+  const first = pickDoneValue(firstResult);
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
+
+  await ctx.host.write(ctx.feature, (tx) =>
+    ctx.ordinary.writeReply(tx.wired, {
+      inboxID: threadID,
+      key: 'surviving-reply',
+      sourceMessageID: 'native-surviving-reply',
+      model: 'local-test',
+      text: 'Prime only the back panel.',
+      audienceMembershipIDs: [first.membershipID],
+    }),
+  );
+
+  expect(ctx.deliveries).toMatchObject([{ recipients: [{ membershipID: first.membershipID }] }]);
+});
+
+test('it previews pending actions and withdraws only the departing membership requests', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const joinedResult = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+  });
+
+  const joined = pickDoneValue(joinedResult);
+
+  const guest = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.resolveParticipant(tx.wired, { threadID, agentID: joined.agentID }),
+  );
+
+  invariant(guest !== null);
+
+  ctx.policy.asksOnPost = true;
+
+  await ctx
+    .asGuest(guest)
+    .actByName('conversation.post-thread', { threadID, message: 'Sand the edges.' });
+
+  await ctx
+    .asAssistant(threadID)
+    .actByName('conversation.post-thread', { threadID, message: 'Wear goggles.' });
+
+  const input = {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(joined.membershipID),
+  };
+
+  const preview = await ctx.owner.act('conversation.read-removal-preview', input);
+  const removed = await ctx.owner.act('conversation.remove-agent', input);
+
+  expect(pickDoneValue(preview)).toStrictEqual({
+    ...input,
+    agentID: 'second-agent',
+    pendingActions: 1,
+  });
+
+  expect(pickDoneValue(removed)).toStrictEqual({ ...input, membershipVersion: 3, joined: false });
+  expect(ctx.stopped).toStrictEqual([guest]);
+
+  const questionsResult = await ctx.owner.act('kernel.questions', { state: 'open' });
+
+  const questions = pickDoneValue(questionsResult);
+
+  expect(questions).toHaveLength(1);
+});
+
+test('it refuses a removal of the last participant and a removal by a departed membership ID', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const first = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readParticipation(tx.wired, threadID),
+  );
+
+  invariant(first !== null);
+
+  const joinedResult = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+  });
+
+  const joined = pickDoneValue(joinedResult);
+
+  const stale = {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(joined.membershipID),
+  };
+
+  await ctx.owner.act('conversation.remove-agent', stale);
+
+  const previous = await ctx.owner.act('conversation.remove-agent', stale);
+
+  const last = await ctx.owner.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(first.membershipID),
+  });
+
+  expect(previous).toMatchObject({ kind: 'refused', refusal: { kind: 'stale-membership' } });
+  expect(last).toMatchObject({ kind: 'refused', refusal: { kind: 'last-participant' } });
+});
+
+test('it preserves the departing original membership and opens a fresh inbox on rejoin', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const original = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readParticipation(tx.wired, threadID),
+  );
+
+  invariant(original !== null);
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+
+  await ctx.owner.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(original.membershipID),
+  });
+
+  await ctx.reopen();
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: original.agentID });
+
+  const memberships = await ctx.host.read(ctx.feature, async (tx) => ({
+    departed: await ctx.ordinary.readParticipation(tx.wired, threadID),
+    historical: await ctx.ordinary.readParticipation(tx.wired, threadID, 'historical'),
+    current: await ctx.ordinary.resolveParticipant(tx.wired, {
+      threadID,
+      agentID: original.agentID,
+    }),
+  }));
+
+  invariant(memberships.current !== null);
+
+  expect(memberships.departed).toBeNull();
+  expect(memberships.historical).toStrictEqual(original);
+  expect(memberships.current).toMatchObject({ threadID, agentID: original.agentID });
+  expect(memberships.current.inboxID).not.toBe(original.inboxID);
+  expect(memberships.current.membershipID).not.toBe(original.membershipID);
+});
+
+test('it resolves an inbox from file provenance to its public thread for the signed-in reader', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Read the planting record');
+
+  const direct = await ctx.owner.act('conversation.read-thread', {
+    threadID: schemas.threadIDInput.parse(opening.threadID),
+  });
+
+  const page = pickDoneValue(direct);
+  const [participant] = page.thread.participants;
+
+  invariant(participant !== undefined, 'the thread has an inbox');
+
+  const fromInbox = await ctx.owner.act('conversation.read-thread', {
+    threadID: schemas.threadIDInput.parse(participant.inboxID),
+  });
+
+  expect(pickDoneValue(fromInbox)).toStrictEqual(page);
+});
+
+test('it rejects stale membership and returns the same receipt on a keyed repeat', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Potting notes');
+
+  const input = {
+    threadID: schemas.threadIDInput.parse(opening.threadID),
+    message: 'Cover the roots',
+    membershipVersion: 2,
+  };
+
+  const stale = await ctx.owner.act('conversation.send', input);
+
+  expect(stale).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'membership-changed', membershipVersion: 1 },
+  });
+
+  const send = { ...input, membershipVersion: 1 };
+
+  const first = await ctx.owner.act('conversation.send', send, { once: 'one-send' });
+  const repeat = await ctx.owner.act('conversation.send', send, { once: 'one-send' });
+
+  expect(pickDoneValue(repeat)).toStrictEqual(pickDoneValue(first));
+
+  expect(ctx.deliveries.map((one) => one.message.words.text)).toStrictEqual([
+    'Potting notes',
+    'Cover the roots',
+  ]);
+});
+
+test('it stores a capped cross-thread post and only the intended inbox can hydrate it', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Garden notes');
+
+  ctx.delivery.result = { kind: 'accepted', wokenInboxIDs: [], wakeLimitReached: true };
+
+  const sent = await ctx.asAssistant(CONVERSATION_THREAD_ID).actByName('conversation.post-thread', {
+    threadID: opening.threadID,
+    message: 'Use the shallow tray',
+    replyTo: opening.messageID,
+  });
+
+  const post = schemas.receiptSchema.parse(pickDoneValue(sent));
+
+  expect(post).toMatchObject({ wakes: false, wakeLimitReached: true });
+
+  const recipient = ctx.deliveries.at(-1)?.recipients[0];
+
+  invariant(recipient !== undefined);
+
+  const messages = await ctx.host.read(ctx.feature, async (tx) => ({
+    target: await ctx.ordinary.readMessage(tx.wired, {
+      messageID: post.messageID,
+      inboxID: recipient.inboxID,
+    }),
+    unrelated: await ctx.ordinary.readMessage(tx.wired, {
+      messageID: post.messageID,
+      inboxID: CONVERSATION_THREAD_ID,
+    }),
+  }));
+
+  expect(messages).toMatchObject({
+    target: {
+      author: { kind: 'agent', agentID: 'first-agent' },
+      originThreadID: CONVERSATION_THREAD_ID,
+      replyTo: opening.messageID,
+      words: { text: 'Use the shallow tray' },
+    },
+    unrelated: null,
+  });
+
+  const query = { threadID: schemas.threadIDInput.parse(opening.threadID) };
+
+  const client = await ctx.owner.act('conversation.read-thread', query);
+  const history = await ctx.owner.act('conversation.history', query);
+
+  expect(pickDoneValue(client).messages.map((one) => one.author.kind)).toStrictEqual([
+    'user',
+    'agent',
+    'feature',
+  ]);
+
+  expect(pickDoneValue(history).items.map((one) => one.author.kind)).toStrictEqual([
+    'user',
+    'agent',
+  ]);
+});
+
+test('it checks files without recipients and rolls back a refused post', async () => {
+  const ctx = await setupTest();
+
+  ctx.delivery.result = { kind: 'no-file', fileID: 'missing-file' };
+
+  const post = await ctx.asAssistant(CONVERSATION_THREAD_ID).actByName('conversation.post-thread', {
+    threadID: CONVERSATION_THREAD_ID,
+    message: 'See the sketch',
+    files: ['missing-file'],
+  });
+
+  expect(post).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'no-file', fileID: 'missing-file' },
+  });
+
+  expect(ctx.deliveries.at(-1)).toMatchObject({
+    recipients: [],
+    message: { words: { fileIDs: ['missing-file'] } },
+  });
+
+  const posted = await ctx.host.readKindPayloads(ORDINARY_KINDS.posted);
+
+  expect(posted).toStrictEqual([]);
+});
+
+test('it returns the same opening for a repeated schedule occurrence', async () => {
+  const ctx = await setupTest();
+
+  const opened = await ctx.host.write(ctx.feature, async (tx) => {
+    const opening = {
+      key: 'schedule-1/1800000000000',
+      scheduleID: 'schedule-1',
+      dueAtMs: 1_800_000_000_000,
+      agentID: 'second-agent',
+      author: { kind: 'agent', agentID: 'first-agent' } as const,
+      originThreadID: CONVERSATION_THREAD_ID,
+      message: 'Check the seed trays',
+    };
+
+    const first = await ctx.ordinary.writeScheduledOpening(tx.wired, opening);
+    const repeat = await ctx.ordinary.writeScheduledOpening(tx.wired, opening);
+
+    return { first, repeat };
+  });
+
+  expect(opened.first).toStrictEqual(opened.repeat);
+
+  expect(ctx.deliveries).toMatchObject([
+    {
+      resetsWakeCount: true,
+      message: { scheduleID: 'schedule-1', author: { kind: 'agent', agentID: 'first-agent' } },
+    },
+  ]);
+});
+
+test('it delivers a due note to the thread participants once and retains its original due time', async () => {
+  const ctx = await setupTest();
+
+  const note = {
+    key: 'note-1/1800000000000',
+    threadID: CONVERSATION_THREAD_ID,
+    reminderID: 'note-1',
+    dueAtMs: 1_800_000_000_000,
+    text: 'Check the greenhouse vents',
+  };
+
+  const first = await ctx.host.write(ctx.feature, (tx) =>
+    ctx.ordinary.writeDueNote(tx.wired, note),
+  );
+
+  const repeat = await ctx.host.write(ctx.feature, (tx) =>
+    ctx.ordinary.writeDueNote(tx.wired, note),
+  );
+
+  expect(repeat).toStrictEqual(first);
+
+  expect(ctx.deliveries).toMatchObject([
+    {
+      dueAtMs: 1_800_000_000_000,
+      resetsWakeCount: true,
+      message: { author: { kind: 'reminder', reminderID: 'note-1' } },
+      recipients: [{ inboxID: CONVERSATION_THREAD_ID }],
+    },
+  ]);
+});
+
+test('it redacts live words and drops erased words from an exact lookup', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('sample-credential in a sealed envelope');
+
+  const query = {
+    threadID: schemas.threadIDInput.parse(opening.threadID),
+    messageID: field.id('conversation.message').parse(opening.messageID),
+  };
+
+  const beforeReading = await ctx.owner.act('conversation.history', query);
+
+  const before = pickDoneValue(beforeReading);
+
+  expect(before.items[0]?.text).toBe('[redacted] in a sealed envelope');
+
+  await ctx.host.write(ctx.feature, (tx) => ctx.ordinary.forgetMessage(tx.wired, opening));
+
+  const afterReading = await ctx.owner.act('conversation.history', query);
+
+  const after = pickDoneValue(afterReading);
+
+  expect(after.items[0]?.text).toBeNull();
+
+  const scoped = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.recordLookup.readPlaces(tx.wired, {
+      threadID: opening.threadID,
+      participantID: 'first-agent',
+      includesFailures: true,
+    }),
+  );
+
+  expect(scoped).toStrictEqual({ threads: [], places: [] });
+});
+
+test('it changes the acting agent model for its own continuing inbox', async () => {
+  const ctx = await setupTest();
+
+  const changed = await ctx
+    .asAssistant(CONVERSATION_THREAD_ID)
+    .actByName('conversation.change-own-model', { model: 'compact' });
+
+  expect(changed).toMatchObject({
+    kind: 'done',
+    value: { threadID: CONVERSATION_THREAD_ID, agentID: 'first-agent', model: 'compact' },
+  });
+
+  const member = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readParticipation(tx.wired, CONVERSATION_THREAD_ID),
+  );
+
+  expect(member?.model).toBe('compact');
+});
+
+test('it clears the override on the same membership when you restore the agent’s default', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Seed inventory');
+
+  const threadID = schemas.threadIDInput.parse(opening.threadID);
+  const target = { threadID, agentID: 'second-agent' };
+
+  const named = await ctx.owner.act('conversation.change-model', { ...target, model: 'compact' });
+
+  const before = pickDoneValue(named);
+
+  const cleared = await ctx.owner.act('conversation.change-model', { ...target, model: null });
+  const after = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const inherited = { ...before, model: null };
+
+  expect(pickDoneValue(cleared)).toStrictEqual(inherited);
+  expect(pickDoneValue(after).thread.participants).toStrictEqual([inherited]);
+});
+
+test('it reads who left a thread by the ID of an inbox in it', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Sort the seed tins');
+
+  const threadID = schemas.threadIDInput.parse(opening.threadID);
+
+  const added = await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
+
+  const membershipID = field.id('conversation.membership').parse(pickDoneValue(added).membershipID);
+
+  await ctx.owner.act('conversation.remove-agent', { threadID, membershipID });
+
+  const direct = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const page = pickDoneValue(direct);
+  const [participant] = page.thread.participants;
+
+  invariant(participant !== undefined && participant.inboxID !== opening.threadID);
+
+  const fromInbox = await ctx.owner.act('conversation.read-thread', {
+    threadID: schemas.threadIDInput.parse(participant.inboxID),
+  });
+
+  expect(pickDoneValue(fromInbox)).toStrictEqual(page);
+  expect(page.departedParticipants).toMatchObject([{ membershipID, agentID: 'third-agent' }]);
+});
+
+test('it wakes nobody for a post that only a retired agent could read', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Sort the seed tins');
+
+  ctx.retired.add('second-agent');
+
+  const sent = await ctx.owner.act('conversation.send', {
+    threadID: schemas.threadIDInput.parse(opening.threadID),
+    message: 'Label the lids',
+    membershipVersion: 1,
+  });
+
+  expect(pickDoneValue(sent)).toMatchObject({ wakes: false });
+  expect(ctx.deliveries.map((one) => one.message.words.text)).toStrictEqual(['Sort the seed tins']);
+});
+
+test('it wakes nobody for a reply that only a retired agent could read', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+
+  const audience = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readAudience(tx.wired, threadID),
+  );
+
+  invariant(audience !== null);
+
+  ctx.retired.add('second-agent');
+
+  const reply = await ctx.host.write(ctx.feature, (tx) =>
+    ctx.ordinary.writeReply(tx.wired, {
+      inboxID: threadID,
+      key: 'only-reply',
+      sourceMessageID: 'native-reply',
+      model: 'local-test',
+      text: 'The lids are labelled.',
+      audienceMembershipIDs: audience.participants.map((participant) => participant.membershipID),
+    }),
+  );
+
+  expect(reply).toMatchObject({ wakes: false });
+  expect(ctx.deliveries).toStrictEqual([]);
+});
+
+test('it wakes nobody for a due reminder that only a retired agent could read', async () => {
+  const ctx = await setupTest();
+
+  ctx.retired.add('first-agent');
+
+  const receipt = await ctx.host.write(ctx.feature, (tx) =>
+    ctx.ordinary.writeDueNote(tx.wired, {
+      key: 'note-2/1800000000000',
+      threadID: CONVERSATION_THREAD_ID,
+      reminderID: 'note-2',
+      dueAtMs: 1_800_000_000_000,
+      text: 'Air the shed',
+    }),
+  );
+
+  expect(receipt).toMatchObject({ wakes: false });
+  expect(ctx.deliveries).toStrictEqual([]);
+});
+
+test('it delivers an event to the one agent left that is not retired', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Sort the seed tins');
+
+  const threadID = schemas.threadIDInput.parse(opening.threadID);
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'fourth-agent' });
+
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const members = new Map(
+    pickDoneValue(read).thread.participants.map((member) => [member.agentID, member]),
+  );
+
+  await ctx.owner.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field
+      .id('conversation.membership')
+      .parse(members.get('second-agent')?.membershipID),
+  });
+
+  ctx.retired.add('fourth-agent');
+
+  const inboxID = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readTriggerInbox(tx.wired, threadID),
+  );
+
+  const expected = members.get('third-agent')?.inboxID;
+
+  invariant(expected !== undefined);
+
+  expect(inboxID).toBe(expected);
+});
+
+test('it keeps the last agent that can take a turn beside a retired one, which can go', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const added = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+  });
+
+  const first = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readParticipation(tx.wired, threadID),
+  );
+
+  invariant(first !== null);
+
+  ctx.retired.add('second-agent');
+
+  const membershipIDs = [first.membershipID, pickDoneValue(added).membershipID].map((id) =>
+    field.id('conversation.membership').parse(id),
+  );
+
+  const removals: unknown[] = [];
+
+  for (const membershipID of membershipIDs) {
+    const removal = await ctx.owner.act('conversation.remove-agent', { threadID, membershipID });
+
+    removals.push(removal);
+  }
+
+  expect(removals).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'last-participant' } },
+    { kind: 'done', value: { joined: false } },
+  ]);
+});
+
+test('it removes a retired agent from a thread whose agents are all retired', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const added = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+  });
+
+  ctx.retired.add('first-agent');
+  ctx.retired.add('second-agent');
+
+  const removal = await ctx.owner.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(pickDoneValue(added).membershipID),
+  });
+
+  expect(removal).toMatchObject({ kind: 'done', value: { joined: false } });
+});
+
+test.each([
+  { operation: 'conversation.post', input: { text: 'Are you there?' } },
+  { operation: 'conversation.retry', input: {} },
+])(
+  'it refuses $operation once two agents replaced the original, and writes nothing',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+    const original = await ctx.host.read(ctx.feature, (tx) =>
+      ctx.ordinary.readParticipation(tx.wired, threadID),
+    );
+
+    invariant(original !== null);
+
+    await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+    await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
+
+    await ctx.owner.act('conversation.remove-agent', {
+      threadID,
+      membershipID: field.id('conversation.membership').parse(original.membershipID),
+    });
+
+    const before = await ctx.readWritten();
+    const result = await ctx.owner.actByName(row.operation, row.input);
+    const after = await ctx.readWritten();
+
+    expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'agent-left' } });
+    expect(after).toStrictEqual(before);
+  },
+);
+
+test.each([
+  { operation: 'conversation.post', input: { text: 'Are you there?' } },
+  { operation: 'conversation.retry', input: {} },
+  { operation: 'conversation.start-fresh', input: {} },
+])('it refuses $operation once the original agent is retired, and writes nothing', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.retired.add('first-agent');
+
+  const before = await ctx.readWritten();
+  const result = await ctx.owner.actByName(row.operation, row.input);
+  const after = await ctx.readWritten();
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'agent-left' } });
+  expect(after).toStrictEqual(before);
+});
+
+test('it starts every current agent fresh once the original left, and shows one line', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const original = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readParticipation(tx.wired, threadID),
+  );
+
+  invariant(original !== null);
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
+
+  await ctx.owner.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(original.membershipID),
+  });
+
+  const started = await ctx.owner.act('conversation.start-fresh', {});
+  const log = await ctx.host.readOpenedLog();
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const page = pickDoneValue(read);
+
+  expect({
+    started: started.kind,
+    cleared: log
+      .filter((event) => event.envelope.kind === 'agent.cleared')
+      .map((event) => event.envelope.subject.id)
+      .toSorted(),
+    lines: page.messages.filter((message) => message.state === 'fresh-start').length,
+  }).toStrictEqual({
+    started: 'done',
+    cleared: page.thread.participants.map((participant) => participant.inboxID).toSorted(),
+    lines: 1,
+  });
+});
+
+test('it wakes the one agent left when you retry after the original left', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const original = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readParticipation(tx.wired, threadID),
+  );
+
+  invariant(original !== null);
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+
+  await ctx.owner.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(original.membershipID),
+  });
+
+  const retried = await ctx.owner.act('conversation.retry', {});
+  const log = await ctx.host.readOpenedLog();
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const [left] = pickDoneValue(read).thread.participants;
+  const asked = log.filter((event) => event.envelope.clear['type'] === 'conversation.retried');
+
+  expect(retried).toMatchObject({ kind: 'done' });
+
+  expect(asked.map((event) => event.envelope)).toMatchObject([
+    { clear: { threadID: left?.inboxID, wakes: true } },
+  ]);
+});

@@ -1,5 +1,6 @@
 import type { ToolSurface } from '@heynixie/agent';
 import { toErrorFields } from '@heynixie/logger';
+import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { JoinedBrowser } from '../browser/create-browsers.ts';
 import {
@@ -15,7 +16,9 @@ import type { CallParts, SpeechEvent, SpeechSession, ToolRequest } from '../type
 import { createMailbox } from './create-mailbox.ts';
 import { createSoundGate } from './create-sound-gate.ts';
 import { isRuledOut } from './is-ruled-out.ts';
+import { readCallToolResult } from './read-call-tool-result.ts';
 import { readLineWords } from './read-line-words.ts';
+import type { Line } from './read-line-words.ts';
 import { runToolRequests } from './run-tool-requests.ts';
 import type { CallStep, Given } from './types.ts';
 import { writeToolUse } from './write-tool-use.ts';
@@ -131,6 +134,29 @@ export async function runSession(
       keep: (used) => step.commit((tx) => writeToolUse(tx, callID, used)),
       signal: session.over,
       sessionOver: over,
+      open: async (request, outcome) => {
+        const opened = await toSettledResult(
+          readCallToolResult(
+            step,
+            { tools: session.tools, live: parts.options.liveToolResults },
+            request,
+            outcome,
+          ),
+        );
+
+        if (opened.status === 'fulfilled') {
+          return opened.value;
+        }
+
+        if (!over.aborted) {
+          parts.log('calls.live_tool_result_failed', {
+            callID,
+            actionID: outcome.actionID ?? null,
+          });
+        }
+
+        return 'You cannot open this tool result.';
+      },
     });
 
     if (results === null || over.aborted) {
@@ -254,13 +280,13 @@ export async function runSession(
     }
 
     const lines = await step.commit(async (tx) => {
-      const words: string[] = [];
+      const words: Line[] = [];
 
       for (const message of messages) {
         const line = await readLineWords(parts, tx.wired, message, threadID);
 
         if (line !== null) {
-          words.push(line.text);
+          words.push(line);
         }
       }
 
@@ -269,8 +295,8 @@ export async function runSession(
       return words;
     });
 
-    for (const words of lines) {
-      session.speech.say(`Background information only: ${JSON.stringify(words)}`, 'background');
+    for (const line of lines) {
+      session.speech.say(`Message during this call: ${JSON.stringify(line)}`, 'background');
     }
 
     return null;

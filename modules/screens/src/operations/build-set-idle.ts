@@ -61,7 +61,7 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
         return invalid(['blocks'], 'the texts have more than 20,000 characters together');
       }
 
-      const found = await readScreen(tx, parts, given.screenID, {});
+      const found = await readScreen(tx, given.screenID, {});
 
       return found.kind === 'refused' ? refuse({ kind: 'no-screen' }) : undefined;
     },
@@ -95,7 +95,7 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
       return prepared;
     },
     apply: async (tx, given, prepared) => {
-      const found = await readScreen(tx, parts, given.screenID, {});
+      const found = await readScreen(tx, given.screenID, {});
 
       if (found.kind === 'refused') {
         return refuse({ kind: 'no-screen' });

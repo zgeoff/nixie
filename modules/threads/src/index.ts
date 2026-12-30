@@ -9,8 +9,8 @@ export {
   wakeLimitReached,
 } from './messages/own-types.ts';
 
-export type { ThreadsOptions, ThreadsService, ZoneSource } from './service/types.ts';
-export type { WaitDefaults, WordRecent } from './triggers/types.ts';
+export type { ThreadsOptions, ThreadsService, ZoneSource, ThreadWorker } from './service/types.ts';
+export type { TriggerTargets, WaitDefaults, WordRecent } from './triggers/types.ts';
 export { pickPageEntries } from './record/pick-page-entries.ts';
 export { pickTextPage } from './record/pick-text-page.ts';
 export { RECORD_PAGE_BYTES, THREAD_SUBJECT_TYPE } from './constants.ts';
@@ -21,6 +21,7 @@ export type * from './types.ts';
 export type {
   ForgetMessage,
   ForgottenMessage,
+  OrdinaryRecordLookup,
   ReadRecord,
   RecordQuery,
   RecordedMessage,

@@ -29,11 +29,27 @@ export async function readUnusedNames(
       throw new TypeError('knip.json holds no object');
     }
 
+    const workspaces = isRecord(config['workspaces']) ? config['workspaces'] : {};
+    const nixie = workspaces['apps/nixie'];
+
+    // knip discovers this command through package.json outside production mode.
+    if (isRecord(nixie) && Array.isArray(nixie['entry'])) {
+      const entry: readonly unknown[] = nixie['entry'];
+
+      workspaces['apps/nixie'] = {
+        ...nixie,
+        entry: [...entry, 'src/schema/print-revision-lines.ts!'],
+      };
+    }
+
     // knip's production mode skips the entries of a plugin's tests. With the test helpers among
     // them, a ./test-utils entry is no user either.
     await Bun.write(
       configPath,
-      JSON.stringify({ ...config, bun: { entry: ['**/*.test.{ts,tsx}', '**/test-utils/**'] } }),
+      JSON.stringify({
+        ...config,
+        bun: { entry: ['**/*.test.{ts,tsx}', '**/test-utils/**'] },
+      }),
     );
 
     const report = await readReport(root, ['--config', configPath, '--production']);

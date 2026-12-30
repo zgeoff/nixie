@@ -10,6 +10,7 @@ import { buildForget } from './end/build-forget.ts';
 import { buildStop } from './end/build-stop.ts';
 import { runWantedStops } from './end/run-wanted-stops.ts';
 import { createFollower } from './follow/create-follower.ts';
+import { buildChoose } from './input/build-choose.ts';
 import { buildMessage } from './input/build-message.ts';
 import { buildSteer } from './input/build-steer.ts';
 import { buildFindSessions } from './read/build-find-sessions.ts';
@@ -98,6 +99,7 @@ export function createCoding(options: CodingOptions) {
       'coding.disconnect': kit.operation(buildDisconnect(parts)),
       'coding.start': kit.operation(buildStart(parts)),
       'coding.steer': kit.operation(buildSteer(parts)),
+      'coding.choose': kit.operation(buildChoose(parts)),
       'coding.message': kit.operation(buildMessage(parts)),
       'coding.stop': kit.operation(buildStop(parts)),
       'coding.close': kit.operation(buildClose()),

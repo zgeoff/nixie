@@ -18,7 +18,7 @@ flowchart TD
 ```
 
 An [action](actions.md) reaches the rules only if the caller can request that kind of work. The
-rules can narrow a task's access. They can't give it a tool it never had.
+rules can narrow an agent's access. They can't give the agent a tool outside its grant.
 
 ## What one rule covers
 

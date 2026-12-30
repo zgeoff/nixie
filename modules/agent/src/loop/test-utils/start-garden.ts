@@ -1,4 +1,4 @@
-import type { JsonObject, ReadTx, WiredTx } from '@heynixie/kernel';
+import type { JsonObject, ReadTx, WiredRead, WiredTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
 import type { Message } from '@heynixie/threads';
@@ -8,18 +8,17 @@ import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import type { Answered, Ask } from '../asks/types.ts';
-import type { ToolUseQuery } from '../reads/types.ts';
+import type { ToolUseQuery, TurnFailureQuery } from '../reads/types.ts';
 import { createAgentService } from '../service/create-agent-service.ts';
-import type { ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
+import type { AgentService, ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
-import type { LoopScope, LoopUpdate, SentCopy } from '../types.ts';
+import type { LoopScope, LoopUpdate } from '../types.ts';
 import { buildFakeFiles } from './build-fake-files.ts';
 import { buildGardenAsks } from './build-garden-asks.ts';
 import { buildGardenSurface } from './build-garden-surface.ts';
 import { buildGarden } from './build-garden.ts';
 import { buildScriptedProvider } from './build-scripted-provider.ts';
-import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
 import { pickConnectedSeq } from './pick-connected-seq.ts';
 import { pickGardenHarness } from './pick-garden-harness.ts';
@@ -49,7 +48,6 @@ export async function startGarden(options: GardenOptions = {}) {
   const priced: PricedRequest[] = [];
   const sentBodies: string[] = [];
   const secret = options.secret;
-  const onRequestSent = options.onRequestSent;
 
   const sendBytes: SendThrough = async (_network, _url, init) => {
     const body = await new Response(init.body ?? null).text();
@@ -77,6 +75,7 @@ export async function startGarden(options: GardenOptions = {}) {
   let facts: GardenStart = {
     persona: options.persona ?? 'You tend a garden.',
     systemRest: options.systemRest ?? '',
+    ...(options.promptVersion === undefined ? {} : { promptVersion: options.promptVersion }),
     appVersion: options.appVersion ?? '2.0.0',
     outage: options.outage ?? null,
     hasPlanting: options.hasPlanting ?? false,
@@ -95,15 +94,17 @@ export async function startGarden(options: GardenOptions = {}) {
       requestEnds,
     });
 
+    const operations = Object.keys(garden.feature.operations);
+
     const service = threads.create({
       actorID: 'assistant',
       userID: 'owner',
-      operationsFor: () => Object.keys(garden.feature.operations),
+      operationsFor: () => [...operations, ...(extra?.operations ?? [])],
       isKindNamed: () => true,
-      wakeLimit: { times: 20, tells: 'bed' },
+      wakeLimit: { times: options.wakeLimit ?? 20, tells: 'bed' },
     });
 
-    const running = createAgentService<unknown>({
+    const running: AgentService = createAgentService<unknown>({
       harness: pickGardenHarness(options, options.provider ?? scripted.provider),
       ...(options.guests === undefined ? {} : { guest: options.guests.guest }),
       model: {
@@ -147,14 +148,11 @@ export async function startGarden(options: GardenOptions = {}) {
             send: sendBytes,
           };
         },
-        ...(onRequestSent === undefined
+        ...(options.onRequestSent === undefined
           ? {}
           : {
-              onRequestSent: (sent: SentCopy) => {
-                onRequestSent(sent);
-
-                return Promise.resolve();
-              },
+              onRequestSent: (sent, transactions) =>
+                Promise.resolve(options.onRequestSent?.(sent, transactions)),
             }),
         wakesOn: ['garden.gate'],
         onRequestPriced: (_wired, end) => {
@@ -176,11 +174,7 @@ export async function startGarden(options: GardenOptions = {}) {
         scanText: (text) =>
           secret !== undefined && text.includes(secret) ? { rule: 'known-secret' } : null,
       },
-      onTranscriptOpened: (_wired, opened) => {
-        options.onTranscriptOpened?.(opened);
-
-        return Promise.resolve();
-      },
+      onTranscriptOpened: (_wired, opened) => Promise.resolve(options.onTranscriptOpened?.(opened)),
       ...(options.loop === undefined ? {} : { loop: options.loop }),
       ...(options.silentAfterMs === undefined ? {} : { silentAfterMs: options.silentAfterMs }),
       openSurfaces: () =>
@@ -191,6 +185,7 @@ export async function startGarden(options: GardenOptions = {}) {
           bedSuffix: facts.bedSuffix,
         }),
       files: buildFakeFiles(hooks.files),
+      pickLiveToolResults: () => extra?.liveToolResults,
       ...(options.threadPictures === undefined
         ? {}
         : { pictureLimits: { garden: options.threadPictures } }),
@@ -207,12 +202,19 @@ export async function startGarden(options: GardenOptions = {}) {
 
     // Below the agent, as a distribution lists them, so a service that asks while it is made throws.
     const contextOperations = ['garden.look'];
+    const extra = options.buildFeatures?.(running);
 
     return {
       ...garden,
       running,
       outbox: service.outbox,
-      services: [service, running, ...(options.guests ? [options.guests.service] : [])],
+      features: [garden.feature, ...(extra?.features ?? [])],
+      services: [
+        service,
+        running,
+        ...(options.guests ? [options.guests.service] : []),
+        ...(extra?.services ?? []),
+      ],
     };
   };
 
@@ -220,7 +222,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
   let testHost = await startTestHost({
     ...(options.log === undefined ? {} : { log: options.log }),
-    features: [parts.feature],
+    features: parts.features,
     services: parts.services,
     actors: [
       { id: 'owner', label: 'you' },
@@ -246,10 +248,8 @@ export async function startGarden(options: GardenOptions = {}) {
     outbox: (wired, notice) => parts.outbox(wired, notice),
   });
 
-  const write = (work: (wired: WiredTx) => Promise<unknown>) =>
-    testHost.write(parts.feature, async (tx) => {
-      await work(tx.wired);
-    });
+  const write = <T>(work: (wired: WiredTx) => Promise<T>) =>
+    testHost.write(parts.feature, (tx) => work(tx.wired));
 
   await write((wired) => parts.work.open(wired, { id: 'bed', cause: [] }));
 
@@ -263,7 +263,7 @@ export async function startGarden(options: GardenOptions = {}) {
     parts = createParts();
 
     const begin = async () => {
-      testHost = await crashed.crash([parts.feature], parts.services);
+      testHost = await crashed.crash(parts.features, parts.services);
     };
 
     starting.next = begin();
@@ -324,38 +324,18 @@ export async function startGarden(options: GardenOptions = {}) {
     requests: scripted.requests,
     script: scripted.push,
 
-    // Queues an answer that streams until the test releases it.
-    scriptHeld: (reply: ScriptedReply) => {
-      const entered = Promise.withResolvers<void>();
-      const gate = Promise.withResolvers<void>();
-
-      scripted.push({
-        ...reply,
-        gate: gate.promise,
-        when: () => {
-          entered.resolve();
-
-          return true;
-        },
-      });
-
-      return {
-        entered: entered.promise,
-        release: () => {
-          gate.resolve();
-        },
-      };
-    },
+    scriptHeld: scripted.hold,
 
     // Each use of a tool from the script, in order.
     uses: surface.uses,
     turnEnds,
     requestEnds,
 
-    // The body of each request that sent its bytes.
     sentBodies,
+    act: (operation: string, input: JsonObject, reach?: readonly string[]) =>
+      testHost.capability(reach).actByName(operation, input),
+    readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => testHost.host.readPorts(work),
 
-    // Asks the garden's small question.
     ask: (question: Partial<Ask> = {}): Promise<Answered> =>
       parts.questions.ask({
         role: 'small',
@@ -366,11 +346,11 @@ export async function startGarden(options: GardenOptions = {}) {
         ...question,
       }),
 
-    // The reads that a distribution hands to other features.
+    readTurnFailures: (query: TurnFailureQuery) =>
+      testHost.read(parts.feature, (tx) => parts.running.readTurnFailures(tx.wired, query)),
     readToolUses: (query: ToolUseQuery) =>
       testHost.read(parts.feature, (tx) => parts.running.readToolUses(tx.wired, query)),
 
-    // Words a message for the bed, for the user's page.
     wordForUser: (message: Message) =>
       testHost.read(parts.feature, (tx) => parts.running.wordForUser(tx.wired, message, 'bed')),
     readThreadModel: (threadID: string) =>
@@ -390,7 +370,6 @@ export async function startGarden(options: GardenOptions = {}) {
         ...(untilMs === undefined ? {} : { untilMs }),
       }),
 
-    // Reads results as the assistant does on a thread.
     readResults: (input: JsonObject, threadID: string | null = 'bed') =>
       testHost
         .capability(undefined, {
@@ -398,11 +377,9 @@ export async function startGarden(options: GardenOptions = {}) {
         })
         .actByName('agent.read-results', input),
 
-    // Each request's end, as whoever prices it hears of it.
     priced,
     updates,
 
-    // The user connects the provider again.
     connect: (provider: string) => {
       model.refused.delete(provider);
 
@@ -415,10 +392,8 @@ export async function startGarden(options: GardenOptions = {}) {
       });
     },
 
-    // Each bed dug outside nixie, in order.
     dug,
 
-    // Each bed that seeds were ordered for outside nixie, in order.
     ordered,
     hooks,
     model,
@@ -429,8 +404,9 @@ export async function startGarden(options: GardenOptions = {}) {
       deliver('bed', words, wake, true),
     sayTo: (threadID: string, words: string, wake: true | { atMs: number } = true) =>
       deliver(threadID, words, wake, true),
+    postTo: (input: Parameters<typeof parts.postTo>[1]) =>
+      write((wired) => parts.postTo(wired, input)),
 
-    // A message from the garden itself.
     tell: (words: string, wake = true) => deliver('bed', words, wake, false),
 
     // Work that ends the batch it is read in.
@@ -457,7 +433,10 @@ export async function startGarden(options: GardenOptions = {}) {
 
     // Opens another thread that is there for good.
     openPlot: (threadID: string) =>
-      write((wired) => parts.work.open(wired, { id: threadID, cause: [] })),
+      write((wired) =>
+        parts.work.open(wired, { id: threadID, cause: [{ type: 'garden.season', id: threadID }] }),
+      ),
+    stopPlot: (threadID: string) => write((wired) => parts.stopPlot(wired, threadID)),
     plantAgain: (threadID: string, runID: string) =>
       write((wired) =>
         parts.work.begin(wired, threadID, { run: { type: 'garden.season', id: runID } }),
@@ -505,7 +484,7 @@ export async function startGarden(options: GardenOptions = {}) {
       parts = createParts();
 
       const clock = testHost.clock;
-      const restarting = testHost.restart([parts.feature], parts.services);
+      const restarting = testHost.restart(parts.features, parts.services);
 
       clock.advance(atMs - clock.now());
 
@@ -517,7 +496,7 @@ export async function startGarden(options: GardenOptions = {}) {
       facts = { ...facts, ...next };
       parts = createParts();
 
-      testHost = await testHost.restart([parts.feature], parts.services);
+      testHost = await testHost.restart(parts.features, parts.services);
 
       await waitForQuiet();
     },

@@ -6,14 +6,22 @@ import type { Turn } from './types.ts';
 export function formatTurnEnd(
   turn: Pick<Turn, 'outcome' | 'replyID'>,
   hasCutIn: boolean,
+  isOrdinary = false,
 ): string | null {
   return match(turn.outcome)
     .with('finished', () => (turn.replyID === null ? 'This turn ended with no reply.' : null))
-    .with('interrupted', () => (hasCutIn ? 'Your message cut in.' : 'You interrupted this turn.'))
+    .with('interrupted', () => {
+      if (isOrdinary) {
+        return 'This turn was interrupted.';
+      }
+
+      return hasCutIn ? 'Your message cut in.' : 'You interrupted this turn.';
+    })
     .with(
       'limit',
       () => 'nixie stopped this turn at its limit of model requests. Send a message to go on.',
     )
-    .with('failed', null, () => null)
+    .with('failed', () => (isOrdinary ? 'This turn failed.' : null))
+    .with(null, () => null)
     .exhaustive();
 }

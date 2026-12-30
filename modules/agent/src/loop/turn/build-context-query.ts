@@ -12,6 +12,7 @@ export function buildContextQuery(run: StepRun, asked: Asked, signal: AbortSigna
 
   return {
     threadID: run.thread.threadID,
+    actorID: run.runtime.actorID,
     zone: run.runtime.timeZone,
     text: asked.text,
     changed: asked.changed,

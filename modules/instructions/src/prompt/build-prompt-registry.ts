@@ -1,5 +1,5 @@
 import invariant from 'tiny-invariant';
-import { PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
+import { INSTRUCTIONS_NAME, PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
 import type {
   AddedContext,
   AddedPrompt,
@@ -8,13 +8,19 @@ import type {
   PromptRegistry,
 } from '../types.ts';
 import { buildSessionPrompt } from './build-session-prompt.ts';
-import { taskPrompt } from './task-prompt.ts';
+import { sharedPrompt } from './shared-prompt.ts';
 
-const OWN_NAMES: ReadonlySet<string> = new Set([PERSONA_NAME, 'session', 'task']);
+const OWN_NAMES: ReadonlySet<string> = new Set([
+  PERSONA_NAME,
+  INSTRUCTIONS_NAME,
+  'shared',
+  'session',
+  'task',
+]);
 
 export function buildPromptRegistry(
   options: Pick<InstructionsOptions, 'placements' | 'safetyDelivered' | 'prompts'>,
-): PromptRegistry {
+): Required<PromptRegistry> {
   const added = Object.entries(options.prompts ?? {});
   const taken = added.find(([name]) => OWN_NAMES.has(name));
 
@@ -24,8 +30,8 @@ export function buildPromptRegistry(
   );
 
   return {
+    shared: sharedPrompt,
     session: buildSessionPrompt(options),
-    task: taskPrompt,
     added: Object.fromEntries(added.map(([name, prompt]) => [name, buildAddedEntry(prompt)])),
   };
 }

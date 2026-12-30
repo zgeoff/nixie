@@ -172,6 +172,7 @@ function buildSurfaceStep(
           ...one,
           toolName: parts.tools.findTool(step.capability, one.operation)?.toolName ?? one.name,
         })),
+        step.capability.actor.id,
       ),
     runToolUse: (use, runOptions) => run(parts, step, use, runOptions),
   };

@@ -1,22 +1,24 @@
 import { chmod, copyFile, mkdir, open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { KeptFile } from '../files-folder/count-missing-files.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { readFileIdentity } from './read-file-identity.ts';
 import type { FileIdentity } from './read-file-identity.ts';
 
-// Copies each whole file of the files' folder into a new folder, but no .partial write, no file a
-// forget removes while the copy runs, and never the root key file under any name or hard link,
-// because a backup holds no root key.
+// Copies the snapshot's files. A live forget can still remove one while the copy runs.
 export async function writeFilesCopy(
   from: string,
   to: string,
+  kept: readonly KeptFile[],
   rootKey: FileIdentity,
 ): Promise<void> {
   await mkdir(to, { mode: 0o700 });
   await chmod(to, 0o700);
 
+  const names = new Set(kept.map((file) => file.name));
+
   for (const entry of await readdir(from, { withFileTypes: true })) {
-    if (!entry.isFile() || entry.name.endsWith('.partial')) {
+    if (!entry.isFile() || entry.name.endsWith('.partial') || !names.has(entry.name)) {
       continue;
     }
 

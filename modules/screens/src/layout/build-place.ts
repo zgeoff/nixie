@@ -31,7 +31,9 @@ const input = z.strictObject({
   screenID: screenIDField,
   region: regionField,
   instanceID: instanceIDField.nullable().describe('What goes there, or null to empty the region.'),
-  minutes: minutesField,
+  minutes: minutesField.describe(
+    'How many minutes to show the page. They start when the screen reconnects if it is offline. Leave it out to keep the page there.',
+  ),
   atEnd: z
     .enum(['blank', 'previous'])
     .describe(
@@ -45,12 +47,10 @@ const outputSchema = z.null();
 const refusalSchema = z.discriminatedUnion('kind', [
   refusals.noScreen,
   refusals.screenOff,
-  refusals.offline,
   refusals.noRegion,
   refusals.noInstance,
   refusals.retired,
   refusals.hasSecret,
-  refusals.privateSite,
 ]);
 
 export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
@@ -68,7 +68,7 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
   };
 
   const readStep = async (tx: ScreensRead, given: z.infer<typeof input>) => {
-    const found = await readScreen(tx, parts, given.screenID, { isOn: true, isOnline: true });
+    const found = await readScreen(tx, given.screenID, { isOn: true });
 
     if (found.kind === 'refused') {
       return refuse(found.refusal);
@@ -106,7 +106,7 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
 
   return kit.operation({
     description:
-      "Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. It refuses a screen that is offline or off. It doesn't notify {{ owner.name }}, who may not be looking at the screen.",
+      "Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. A screen that is offline shows the change when it reconnects. A switched-off screen refuses the change. It doesn't notify {{ owner.name }}, who may not be looking at the screen.",
     input,
     output: outputSchema,
     refusal: refusalSchema,
@@ -156,7 +156,11 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
       }
 
       const page = step.page;
-      const isTimed = page !== null && given.minutes !== undefined;
+
+      const lastsMs =
+        page === null || given.minutes === undefined ? null : given.minutes * MINUTE_MS;
+
+      const isWaiting = lastsMs !== null && parts.live.listTabs(given.screenID).length === 0;
 
       await tx.append({
         kind: SCREEN_KINDS.placed,
@@ -166,8 +170,9 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
           shownID: page === null ? null : tx.newID(),
           instanceID: page?.instance.instanceID ?? null,
           revision: page?.revision.revision ?? null,
-          endsAtMs: isTimed ? tx.nowMs + (given.minutes ?? 0) * MINUTE_MS : null,
-          atEnd: isTimed ? (given.atEnd ?? 'blank') : 'blank',
+          endsAtMs: lastsMs === null || isWaiting ? null : tx.nowMs + lastsMs,
+          ...(isWaiting ? { waitsMs: lastsMs } : {}),
+          atEnd: lastsMs === null ? 'blank' : (given.atEnd ?? 'blank'),
           actionID: tx.action.id,
         },
       });

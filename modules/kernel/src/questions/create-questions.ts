@@ -26,6 +26,7 @@ import { claimQuestion, readCurrentCard, readQuestionRow } from './claim-questio
 import { closeQuestion } from './close-question.ts';
 import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
 import { isCausedBy } from './decisions/is-caused-by.ts';
+import { isWithdrawnOnStop } from './decisions/is-withdrawn-on-stop.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import { readCanRetry } from './read-can-retry.ts';
@@ -71,7 +72,8 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
       answerQuestion({ context, parts }, answerer, answer, { kind: 'now', checkAgain }),
     runHeld: (write, closing) => runHeldAnswers(context, parts, write, closing),
     withdraw: (ktx, by) => withdrawQuestions(ktx, parts, by),
-    withdrawUsing: (ktx, subject, asker) => withdrawUsing(ktx, parts, subject, asker),
+    withdrawUsing: (ktx, subject, asker, selection) =>
+      withdrawUsing(ktx, parts, subject, { asker, selection }),
     withdrawAsked: (ktx, shortID, asker) => withdrawAsked(ktx, parts, shortID, asker),
     markSeen: (ktx, questionID) => writeSeen(ktx, questionID),
     readLater: (ktx, actionID) => readLater(ktx, context, actionID),
@@ -198,7 +200,7 @@ async function withdrawQuestions(
 
       const action = await parts().actions.readActionFacts(ktx, actionID);
 
-      if (action === null || !isCausedBy(action.cause, by.cause)) {
+      if (action === null || !isWithdrawnOnStop(row.reason, action.cause, by.cause)) {
         continue;
       }
     }

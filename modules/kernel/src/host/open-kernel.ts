@@ -59,6 +59,10 @@ export interface KernelOpening {
   readonly policyTimeoutMs: number;
   readonly network: PassNetwork | null;
   readonly yourActorID: string;
+  readonly findLifetime: KernelContext['findLifetime'];
+  readonly isActorBound: KernelContext['isActorBound'];
+  readonly isActorRetired: KernelContext['isActorRetired'];
+  readonly listAddedActors: KernelContext['listAddedActors'];
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -138,6 +142,10 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     policyTimeoutMs: opening.policyTimeoutMs,
     network: opening.network,
     yourActorID: opening.yourActorID,
+    findLifetime: opening.findLifetime,
+    isActorBound: opening.isActorBound,
+    isActorRetired: opening.isActorRetired,
+    listAddedActors: opening.listAddedActors,
     refusedPlaces: createRefusedPlaces({
       now: opening.clock.now,
       scrubText: opening.scrubText,
@@ -231,6 +239,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
         enterWrite(tx, request.actorID, request.atMs),
         request.subject,
         null,
+        request.selection,
       ),
     writeHold: async (tx, request) => {
       tx.queueCommitHook(parts().sends.wake);

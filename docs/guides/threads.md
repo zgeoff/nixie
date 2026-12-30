@@ -1,0 +1,59 @@
+# Work in threads
+
+1. Open **Threads** and choose **New thread**.
+2. Pick an agent or leave **Default agent** selected.
+3. Write your first message and press **Start thread**. nixie opens the thread.
+
+Reopen a thread from **Threads**, or use **Find threads** to search by subject.
+
+You can keep writing in the thread while an approval card waits. Answer the request on the card.
+While the agent is writing a reply, press **Interrupt** to stop its turn. If the thread has several
+participants, press the button that names the agent, such as **Interrupt Fern**.
+
+## Add or remove an agent
+
+1. Open **Options**, press **Add agent** and choose the agent you want to bring in.
+2. To share earlier posts, open **Share earlier messages** and select the posts you want to share.
+3. Confirm with the button that names the agent, such as **Add Fern**. The agent joins the thread
+   and can receive future posts.
+
+If only one agent remains, add another agent before removing it. In **Options**, press the button
+beside the agent you want to remove, such as **Remove Fern**. Check the pending actions and confirm
+the removal.
+
+If nixie asks you to review the participants, check who is in the thread. To try again, press
+**Send** on the refused message in the conversation list.
+
+## Use a model in one thread
+
+If the model you want is missing, [add a named model](models.md#choose-what-runs-on-it) on
+**Models**. Choose a model when you start a thread. In a thread with one agent, open **Options**,
+then **Change model**. With several agents, open the control by name, such as **Change model for
+Fern**. Pick a model and press **Use this model**. Read how nixie handles a
+[model change during a turn](../architecture/assistant/models.md#what-an-empty-choice-means).
+
+## Change how often agents wake each other
+
+On **Threads**, open **Thread settings**. Under **Messages between agents**, enter how many times
+agents can wake each other in a row and press **Save**. Enter 0 for no limit. At the limit, nixie
+saves the message without waking an agent.
+
+## Schedule a thread
+
+Ask an agent to schedule a new thread with an opening message and a time. Open **Scheduled threads**
+from **Threads**. To change the message or time, press **Edit schedule**, make the change and press
+**Save changes**. To stop future openings, press **Cancel schedule**. To change the agent, cancel
+the schedule and ask for another.
+
+## Inspect a model request
+
+1. In a thread, open **Options** and press the **Show what the model was sent** button.
+2. Press **Inspect model input** on the reply you want. To inspect a turn that ended without one,
+   pick the turn under **Turn without a final reply**.
+3. Use **Request** to select another request from the same turn.
+
+Under **Saved**, read the stored request body. Under **Reconstructed**, read what nixie recovered
+and check the listed gaps. If you see **Unavailable**, nixie cannot show that request.
+
+To save bodies for future requests, turn on copying on **Models** if your installation shows the
+[copying controls](../architecture/assistant/request-copies.md#which-requests-leave-a-copy).

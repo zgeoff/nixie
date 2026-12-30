@@ -1,4 +1,3 @@
-import type { OutputOf } from '@heynixie/contract';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -11,6 +10,7 @@ import type { SubjectRef } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
+import type { ThreadLogMessage } from '../../system/timeline/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { formatEntrySpeaker } from './format-entry-speaker.ts';
@@ -141,10 +141,8 @@ function EdgePicker(props: EdgePickerProps): ReactNode {
   );
 }
 
-type ThreadMessage = OutputOf<'threads.read'>['entries'][number];
-
 interface MessagesAround {
-  readonly messages: readonly ThreadMessage[];
+  readonly messages: readonly ThreadLogMessage[];
 
   // null when there are no more that way
   readonly showEarlier: (() => void) | null;
@@ -198,8 +196,13 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
     getNextPageParam: (page) => page.next ?? undefined,
   });
 
-  const before = (earlier.data?.pages.flatMap((page) => page.entries) ?? []).toReversed();
-  const after = later.data?.pages.flatMap((page) => page.entries) ?? [];
+  const before = (earlier.data?.pages.flatMap((page) => page.entries) ?? [])
+    .filter((entry) => 'messageID' in entry)
+    .toReversed();
+
+  const after = (later.data?.pages.flatMap((page) => page.entries) ?? []).filter(
+    (entry) => 'messageID' in entry,
+  );
 
   // both reads give a message written at the very start
   const seen = new Set(before.map((message) => message.messageID));
@@ -224,7 +227,7 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
 
 interface EdgeRowProps {
   readonly threadID: string;
-  readonly message: ThreadMessage;
+  readonly message: ThreadLogMessage;
   readonly isFirst: boolean;
   readonly isLast: boolean;
   readonly onFirst: (message: SubjectRef) => void;

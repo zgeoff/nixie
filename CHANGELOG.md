@@ -1,5 +1,122 @@
 # Changelog
 
+## [0.207.2](https://github.com/zgeoff/nixie/compare/v0.207.1...v0.207.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **restore:** reject conflicting backup attachments ([#2966](https://github.com/zgeoff/nixie/issues/2966)) ([3fc1398](https://github.com/zgeoff/nixie/commit/3fc1398c6d45dbd230b50505e76928d27718428e))
+
+## [0.207.1](https://github.com/zgeoff/nixie/compare/v0.207.0...v0.207.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **models:** remove unused grants and connection state ([#2968](https://github.com/zgeoff/nixie/issues/2968)) ([45d752f](https://github.com/zgeoff/nixie/commit/45d752fa18b0e89684effc479a4846eb0cc14d18))
+
+## [0.207.0](https://github.com/zgeoff/nixie/compare/v0.206.1...v0.207.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **nixie:** upgrade existing tasks to threads ([#2932](https://github.com/zgeoff/nixie/issues/2932))
+* deliver thread reminders and schedule openings ([#2929](https://github.com/zgeoff/nixie/issues/2929))
+* **conversation:** add continuing ordinary threads ([#2924](https://github.com/zgeoff/nixie/issues/2924))
+* give agents their own identity and access ([#2923](https://github.com/zgeoff/nixie/issues/2923))
+
+### Features
+
+* **conversation:** add continuing ordinary threads ([#2924](https://github.com/zgeoff/nixie/issues/2924)) ([e0b4602](https://github.com/zgeoff/nixie/commit/e0b46027c3dd2b102362275a5b19919e4906430d))
+* deliver thread reminders and schedule openings ([#2929](https://github.com/zgeoff/nixie/issues/2929)) ([a071ee4](https://github.com/zgeoff/nixie/commit/a071ee4484d459dc3a3ef2bb46c5981954a42e94))
+* give agents their own identity and access ([#2923](https://github.com/zgeoff/nixie/issues/2923)) ([84dd5eb](https://github.com/zgeoff/nixie/commit/84dd5ebf4df58d5025a4c4ef1fb1245fd17e8f61))
+* **nixie:** upgrade existing tasks to threads ([#2932](https://github.com/zgeoff/nixie/issues/2932)) ([1d70ddf](https://github.com/zgeoff/nixie/commit/1d70ddf4643dd754c62261270f7b62071d833bd1))
+* preview prompts and inspect model requests ([#2930](https://github.com/zgeoff/nixie/issues/2930)) ([3d216f9](https://github.com/zgeoff/nixie/commit/3d216f94e01fa1bf341a2235452fb7eea9f22030))
+* **threads:** let several agents share a thread ([#2931](https://github.com/zgeoff/nixie/issues/2931)) ([a82216c](https://github.com/zgeoff/nixie/commit/a82216cae6402b6899a4d05c7465cf17f3d5245f))
+* **web:** make the web app usable on a phone ([#2960](https://github.com/zgeoff/nixie/issues/2960)) ([122961c](https://github.com/zgeoff/nixie/commit/122961c8ab7e0c5e0f042a0ed2c1da8ddc9543c8))
+
+
+### Bug Fixes
+
+* **packaging:** preserve documentation links in npm packages ([#2967](https://github.com/zgeoff/nixie/issues/2967)) ([c690759](https://github.com/zgeoff/nixie/commit/c690759cedf9bbdd5e1aa005f37178d6ad4d7dd0))
+* **threads:** keep each agent's transcript when members change ([#2963](https://github.com/zgeoff/nixie/issues/2963)) ([0ec69ca](https://github.com/zgeoff/nixie/commit/0ec69cab9ea94d6e2ab9c8139443307e81defdde))
+
+## [0.206.1](https://github.com/zgeoff/nixie/compare/v0.206.0...v0.206.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **deps:** lock minimatch past its moderate advisory ([2b11fdb](https://github.com/zgeoff/nixie/commit/2b11fdb517a7fb8132c9b36d7454713abd0d936f))
+
+## [0.206.0](https://github.com/zgeoff/nixie/compare/v0.205.0...v0.206.0) (2026-12-30)
+
+
+### Features
+
+* **preview:** send model requests straight to the model api ([#2961](https://github.com/zgeoff/nixie/issues/2961)) ([bbb8d3e](https://github.com/zgeoff/nixie/commit/bbb8d3e86f31d5399667c2d986f88d8ad72cd7e4))
+
+## [0.205.0](https://github.com/zgeoff/nixie/compare/v0.204.1...v0.205.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* an upgrade no longer copies the store beside itself or checks for room first. Run nixie backup before you upgrade, and restore it to go back when the earlier release refuses the store. The kernel's openInstallation no longer takes beforeUpgrade or endUpgrade, and the no-room refusal and UpgradeRefusal type are gone. Folders named nixie.db.schema-<n> that earlier releases left are no longer read or removed.
+
+### Features
+
+* stop copying the store before an upgrade ([#2962](https://github.com/zgeoff/nixie/issues/2962)) ([5ccf3d8](https://github.com/zgeoff/nixie/commit/5ccf3d8420862a0f73e6084e87d3b001807ab2e3))
+
+## [0.204.1](https://github.com/zgeoff/nixie/compare/v0.204.0...v0.204.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **agent:** frame idle turns as heartbeats ([#2954](https://github.com/zgeoff/nixie/issues/2954)) ([9a92062](https://github.com/zgeoff/nixie/commit/9a92062ee04d034be289308938e5446d8e368558))
+
+## [0.204.0](https://github.com/zgeoff/nixie/compare/v0.203.0...v0.204.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* extend calls, tool servers, scripts and screens
+
+### Features
+
+* extend calls, tool servers, scripts and screens ([543b787](https://github.com/zgeoff/nixie/commit/543b787eb885be5021ee8f34095606ab593f35a5))
+
+
+### Bug Fixes
+
+* address backup and audit findings ([#2956](https://github.com/zgeoff/nixie/issues/2956)) ([cc87831](https://github.com/zgeoff/nixie/commit/cc87831be312ef603571d11dc93bceec9353ae0b))
+
+## [0.203.0](https://github.com/zgeoff/nixie/compare/v0.202.1...v0.203.0) (2026-12-29)
+
+
+### Features
+
+* **wallet:** settle payments and select checkout fields ([6db3cbc](https://github.com/zgeoff/nixie/commit/6db3cbcbc8a1191e95992f54e33bb122cd557e82))
+
+## [0.202.1](https://github.com/zgeoff/nixie/compare/v0.202.0...v0.202.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* address backup and client audit findings ([#2948](https://github.com/zgeoff/nixie/issues/2948)) ([3c6cba9](https://github.com/zgeoff/nixie/commit/3c6cba9ba7dac3f6ebea56adf8ee126fad7ef671))
+* correct notebook search and audit checks ([#2949](https://github.com/zgeoff/nixie/issues/2949)) ([c43651c](https://github.com/zgeoff/nixie/commit/c43651cd41d10c89599792a20ecb2bce979dd0f9))
+
+## [0.202.0](https://github.com/zgeoff/nixie/compare/v0.201.0...v0.202.0) (2026-12-29)
+
+
+### Features
+
+* **google:** edit documents and spreadsheets in place ([cb4b69f](https://github.com/zgeoff/nixie/commit/cb4b69f481f7f92813b93b066f3ac6523bc839fc))
+
+## [0.201.0](https://github.com/zgeoff/nixie/compare/v0.200.0...v0.201.0) (2026-12-29)
+
+
+### Features
+
+* **computer:** open links and act on web pages ([67ad03e](https://github.com/zgeoff/nixie/commit/67ad03e0153d55dfd20fe86f0173ec19a8c163a6))
+
 ## [0.200.0](https://github.com/zgeoff/nixie/compare/v0.199.0...v0.200.0) (2026-12-29)
 
 

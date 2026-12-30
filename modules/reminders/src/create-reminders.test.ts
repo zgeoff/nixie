@@ -8,8 +8,8 @@ import { readTimers } from '@heynixie/timers/test-utils';
 import invariant from 'tiny-invariant';
 import { createReminders } from './create-reminders.ts';
 import { reminderDue } from './delivery/reminder-due.ts';
+import { buildSetReminderInput } from './inputs/build-set-reminder-input.ts';
 import { reminderIDInput } from './inputs/reminder-id-input.ts';
-import { setReminderInput } from './inputs/set-reminder-input.ts';
 
 async function setupTest() {
   // Runs as a reminder comes due, before anything of it commits.
@@ -25,7 +25,6 @@ async function setupTest() {
     (given) => {
       const remind = createReminders({
         threadID: given.threadID,
-        minGapMinutes: 15,
         notify: (_wired, text) => {
           notified.push(text);
 
@@ -557,7 +556,6 @@ test('it keeps a reminder to come, and tries again, when its thread has ended', 
 
       const remind = createReminders({
         threadID: 'home',
-        minGapMinutes: 15,
         readZone: given.readZone,
       });
 
@@ -639,23 +637,63 @@ test('it returns the time in words and the next 3 times of an hourly repeat with
   });
 });
 
-test('it takes a repeat whose times are exactly the least time apart', async () => {
+test('it sets a reminder that repeats every minute', async () => {
   const ctx = await setupTest();
 
-  const result = await ctx.owner.attempt('reminders.set', {
+  const result = await ctx.owner.act('reminders.set', {
     name: 'Kiln',
     note: 'Look at the kiln',
     when: {
-      schedule: { repeat: { frequency: 'minutely', interval: 15, starts: '2026-12-17' } },
+      schedule: { repeat: { frequency: 'minutely', starts: '2026-12-17' } },
     },
   });
 
-  expect(result).toMatchObject({
-    kind: 'done',
-    value: {
-      next: ['2026-12-17T00:00+11:00', '2026-12-17T00:15+11:00', '2026-12-17T00:30+11:00'],
+  expect(result).toStrictEqual({
+    reminderID: expect.any(String),
+    timing: 'every minute from Thu 17 Dec 2026 (Australia/Sydney)',
+    next: ['2026-12-17T00:00+11:00', '2026-12-17T00:01+11:00', '2026-12-17T00:02+11:00'],
+  });
+});
+
+test('it moves a one-time reminder to a repeat every minute', async () => {
+  const ctx = await setupTest();
+
+  const reminderID = await ctx.setReminder({
+    name: 'Bread',
+    note: 'Check the crust',
+    when: { at: Date.parse('2026-12-16T10:00:00Z') },
+  });
+
+  const result = await ctx.owner.act('reminders.edit', {
+    reminderID,
+    when: { schedule: { repeat: { frequency: 'minutely', starts: '2026-12-17' } } },
+  });
+
+  expect(result).toStrictEqual({
+    reminderID,
+    timing: 'every minute from Thu 17 Dec 2026 (Australia/Sydney)',
+    next: ['2026-12-17T00:00+11:00', '2026-12-17T00:01+11:00', '2026-12-17T00:02+11:00'],
+  });
+});
+
+test('it delivers a reminder at successive minutes', async () => {
+  const ctx = await setupTest();
+
+  await ctx.setReminder({
+    name: 'Seedlings',
+    note: 'Check the cover',
+    when: {
+      schedule: {
+        repeat: { frequency: 'minutely' },
+        hours: { from: '20:01', until: '20:02' },
+      },
     },
   });
+
+  await ctx.advanceTo('2026-12-16T09:01:00Z');
+  await ctx.advanceTo('2026-12-16T09:02:00Z');
+
+  expect(ctx.notified).toStrictEqual(['Seedlings', 'Seedlings']);
 });
 
 test('it returns the next times, and the one that a skip dropped, in the zone that the schedule names', async () => {
@@ -694,12 +732,6 @@ test.each([
     { at: 0 },
     ['when', 'at'],
     'That time has already passed. Pick a time in the future.',
-  ],
-  [
-    'times closer than the least time between them',
-    { schedule: { repeat: { frequency: 'minutely', interval: 5, starts: '2026-12-16' } } },
-    ['when', 'schedule', 'repeat'],
-    'Times must come at least 15 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
   ],
   [
     'fields that never go together',
@@ -1177,7 +1209,11 @@ test('it offers a skip, a snooze and a cancel to the rules as changes that canno
 
     return {
       set: await operations['reminders.set'].impact(
-        setReminderInput.parse({ name: 'Ferns', note: 'Water the ferns', when: { at: untilMs } }),
+        buildSetReminderInput(undefined).parse({
+          name: 'Ferns',
+          note: 'Water the ferns',
+          when: { at: untilMs },
+        }),
         tx,
       ),
       edit: await operations['reminders.edit'].impact({ reminderID, name: 'Plants' }, tx),

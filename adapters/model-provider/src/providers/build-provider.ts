@@ -1,6 +1,5 @@
 import { isOneOf } from '@zgeoff/std';
 import { EFFORTS } from '../constants.ts';
-import { pickModelReach } from '../host/pick-model-reach.ts';
 import type { Effort, ListedModel, ModelChoice, ProviderProfile } from '../types.ts';
 import { buildUsageCost } from './build-usage-cost.ts';
 import { toModelPrices } from './to-model-prices.ts';
@@ -30,7 +29,7 @@ export function buildProvider<Connect>(spec: ProviderSpec<Connect>): ModelSource
     id: spec.id,
     name: spec.name,
     connect: spec.connect,
-    reaches: pickModelReach(spec.route),
+    reaches: { origin: new URL(spec.route.baseURL).origin },
     models: spec.models.map(toOffered),
     ...(spec.canPinUpstream === undefined ? {} : { canPinUpstream: spec.canPinUpstream }),
     ...(spec.isPlan === undefined ? {} : { isPlan: spec.isPlan }),

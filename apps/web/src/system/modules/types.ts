@@ -5,7 +5,8 @@ import type { TapOpener } from '../passkeys/types.ts';
 import type { LaterSettings } from '../questions/build-later-times.ts';
 import type { SchemaDraft } from '../questions/collect-edits.ts';
 import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
-import type { NixieClient } from '../types.ts';
+import type { InspectionSelection, ReadInspectedInput } from '../timeline/inspection/types.ts';
+import type { NixieClient, WireEvent } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
 
 export interface SubjectRef {
@@ -94,6 +95,31 @@ export interface ModelRequestProps {
   readonly atMs: number;
 }
 
+export interface ThreadAgent {
+  readonly agentID: string;
+  readonly name: string | null;
+  readonly model?: string | null;
+  readonly state: string;
+  readonly isOriginal: boolean;
+}
+
+export interface ThreadAgentsRead {
+  readonly agents: readonly ThreadAgent[] | undefined;
+  readonly isError: boolean;
+  readonly refetch: () => void;
+}
+
+export interface ThreadModelPickerProps {
+  // what the field is called, "Model" when left out
+  readonly label?: string;
+
+  // what no choice means, the agent's default when left out
+  readonly emptyLabel?: string;
+  readonly agentID?: string | undefined;
+  readonly model: string;
+  readonly onChange: (model: string) => void;
+}
+
 export type OperationCall = {
   readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
 }[OperationName];
@@ -175,11 +201,6 @@ export interface RuleAddedProps {
   readonly saved: SavedRule;
 }
 
-export interface GrantUndoProps {
-  // the action of the approved card that gave the rules
-  readonly grantActionID: string;
-}
-
 // What a question's card shows of the rules, from the module that owns them.
 export interface RuleCardParts<Feature extends string> {
   // The operation that suggests a rule. It asks for nothing, so leaving its card is one press.
@@ -190,10 +211,6 @@ export interface RuleCardParts<Feature extends string> {
 
   // the rule that Always allow saved
   readonly RuleAdded: ComponentType<RuleAddedProps>;
-
-  // the operation whose approved card gives a set of rules, which GrantUndo takes back
-  readonly grantOperation: `${Feature}.${string}`;
-  readonly GrantUndo: ComponentType<GrantUndoProps>;
 }
 
 interface FollowedLine<Feature extends string> {
@@ -253,6 +270,8 @@ export interface WebModule<Feature extends string> {
   // The page of a thread that this module's feature runs, which a message from it links to. null for
   // any other thread, and for one whose subject was forgotten.
   readonly describeThread?: (thread: SourceThread, read: ReadAct) => Promise<Origin | null>;
+
+  readonly linkThread?: (threadID: string) => string;
 
   // Whether the cards of a thread that this module's feature runs pop up above every page. Left out,
   // they pop up only over the page that shows the thread.
@@ -329,6 +348,15 @@ export interface WebModule<Feature extends string> {
   // page asks before it locks. null for nothing.
   readonly describeLock?: (read: ReadAct) => Promise<string | null>;
 
+  readonly agentRetirement?: {
+    readonly operation: OperationOf<Feature>;
+    readonly label: string;
+    readonly read: (
+      read: ReadAct,
+      agentID: string,
+    ) => Promise<readonly { readonly id: string; readonly text: string }[]>;
+  };
+
   // What the cover still offers while the browser is locked, such as a call's "Hang up". It shows
   // outside the module's Provider, because a lock drops everything that shows what nixie holds.
   readonly OnCover?: ComponentType;
@@ -339,11 +367,19 @@ export interface WebModule<Feature extends string> {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
+  readonly useThreadAgents?: () => ThreadAgentsRead;
+  readonly ThreadModelPicker?: ComponentType<ThreadModelPickerProps>;
   readonly shownItems?: ShownItemsView;
 
   // Opens what this module kept of a request to a model. It draws nothing for a request of which it
   // kept nothing.
   readonly ModelRequest?: ComponentType<ModelRequestProps>;
+  readonly readModelInspection?: (
+    nixie: NixieClient,
+    selection: InspectionSelection,
+    signal: AbortSignal,
+  ) => ReturnType<ReadInspectedInput>;
+  readonly shouldRefreshInspection?: (event: WireEvent) => boolean;
 
   // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
   // a module whose notes belong to the conversation gives none for any other. sinceMs is when the

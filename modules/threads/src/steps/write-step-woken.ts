@@ -2,6 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import type { ThreadRow } from '../state/read-thread-row.ts';
 import type { ThreadsScope } from '../types.ts';
+import { pickInboxWaker } from './pick-inbox-waker.ts';
 import { pickLowestWakesInRow } from './pick-lowest-wakes-in-row.ts';
 
 // Fixes the count of wakes in a row that a step answers as the step begins: the lowest of the messages
@@ -9,7 +10,7 @@ import { pickLowestWakesInRow } from './pick-lowest-wakes-in-row.ts';
 export async function writeStepWoken(tx: WriteTx<ThreadsScope>, thread: ThreadRow): Promise<void> {
   const due = await tx.db
     .selectFrom('threads_messages')
-    .select(['message_id', 'type', 'wakes_in_row'])
+    .select(['message_id', 'type', 'wakes_in_row', 'wake_chain', 'from_kind'])
     .where('thread_id', '=', thread.thread_id)
     .where('state', '=', 'unread')
     .where('wakes', '=', 1)
@@ -17,18 +18,25 @@ export async function writeStepWoken(tx: WriteTx<ThreadsScope>, thread: ThreadRo
     .orderBy('seq')
     .execute();
 
-  // A step cut after it took what woke it runs again as woken by that message too, beside any
-  // that came due since.
-  const current =
-    thread.is_stepping === 1 && thread.woken_by !== null && thread.wakes_in_row_from !== null
-      ? {
-          message_id: thread.wakes_in_row_from,
-          type: thread.woken_by,
-          wakes_in_row: thread.wakes_in_row,
-        }
-      : null;
+  const previous =
+    thread.wakes_in_row_from === null
+      ? undefined
+      : await tx.db
+          .selectFrom('threads_messages')
+          .select(['message_id', 'type', 'wakes_in_row', 'wake_chain', 'from_kind'])
+          .where('message_id', '=', thread.wakes_in_row_from)
+          .executeTakeFirst();
 
-  const woken = pickLowestWakesInRow(current, due);
+  // Reuse what woke a step that a crash cut. An unfinished turn also keeps its count while
+  // it waits. A new turn that only hears about a late result keeps the previous count.
+  const isContinuing = thread.is_stepping === 1 || thread.is_turn_open === 1;
+
+  const isInboxWake =
+    previous?.wake_chain === 'peer' || due.some((row) => row.wake_chain === 'peer');
+
+  const continuing = isContinuing ? (previous ?? null) : null;
+  const cut = thread.is_stepping === 1 ? (previous ?? null) : null;
+  const woken = isInboxWake ? pickInboxWaker(continuing, due) : pickLowestWakesInRow(cut, due);
 
   if (
     woken === null ||

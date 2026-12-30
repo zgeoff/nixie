@@ -99,6 +99,7 @@ export interface TurnFailure {
 export interface TurnEnded {
   readonly turnID: string;
   readonly outcome: TurnOutcome;
+  readonly interruptedBy?: SubjectRef;
 
   // The scope the turn opened under, which can differ from the listed thread's once the turn
   // ends because the thread moved on, such as to a task's next run.
@@ -166,8 +167,7 @@ export type RequestVerdict = 'go-on' | 'limit';
 export interface IdleWake {
   readonly afterMs: number;
 
-  // Gets the zone that the thread's step reads times in.
-  readonly renderText: (nowMs: number, zone: string) => string;
+  readonly renderText: (afterMs: number) => string;
 }
 
 // What a tool surface needs of a thread's step. It acts through act, under a key that acts once.
@@ -177,6 +177,7 @@ export type ToolStep = Pick<Step, 'thread' | 'capability' | 'act' | 'findAction'
 
 export interface ContextQuery {
   readonly threadID: string;
+  readonly actorID?: string | undefined;
   readonly text: string;
 
   // The user's IANA zone as the thread's step read it, for each time a source writes.
@@ -256,6 +257,7 @@ export type ContextSource = (
 
 export interface GateQuery {
   readonly threadID: string;
+  readonly actorID?: string;
   readonly operation: string;
 
   // The operation as the model wrote it: a tool's name, or a function in a script.

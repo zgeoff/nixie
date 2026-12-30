@@ -17,7 +17,6 @@ import {
   openNodeFolder,
   readFoldersIssue,
   readOutage,
-  readWayBack,
   startHeartbeat,
   writeBackup,
 } from '@heynixie/store-sqlite';
@@ -28,9 +27,9 @@ import type { CommandIO } from '../run-nixie-command.ts';
 import { readDrawingPage } from '../screens/read-drawing-page.ts';
 import { serveWeb } from '../serve/serve-web.ts';
 import { DISK_FULL_PERCENT, NIXIE_STOP_GRACE_MS } from './constants.ts';
-import { openCopiedHost } from './open-copied-host.ts';
 import type { NixieHost } from './open-nixie-host.ts';
 import { openNixieModel } from './open-nixie-model.ts';
+import { openStoreHost } from './open-store-host.ts';
 import { pickNixieEncoder } from './pick-nixie-encoder.ts';
 import type { NixieSettings } from './pick-nixie-settings.ts';
 import { readMountedSecret } from './read-mounted-secret.ts';
@@ -243,7 +242,7 @@ async function openHost(
   const encoder = pickNixieEncoder(settings.encoderDir);
 
   // Closes the store itself when it refuses or throws.
-  const hosted = await openCopiedHost(opened, settings, {
+  const hosted = await openStoreHost(opened, settings, {
     ...deps,
     networkSettings: settings.network,
     toolServerOrigins: io.toolServerOrigins ?? [],
@@ -297,11 +296,7 @@ async function openHost(
   });
 
   if (hosted.kind === 'refused') {
-    const wayBack = await readWayBack({ dataPath: settings.dataPath, reason: hosted.reason });
-
-    const next: LogFields = wayBack === null ? {} : { wayBack };
-
-    logRefusal(deps.log, hosted, next);
+    logRefusal(deps.log, hosted);
 
     return null;
   }

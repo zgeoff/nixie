@@ -1,4 +1,4 @@
-import type { JsonObject, Log, SubjectRef } from '@heynixie/kernel';
+import type { Feature, JsonObject, Log, Service, SubjectRef } from '@heynixie/kernel';
 import type { MessageReader } from '../../surfaces/types.ts';
 import type {
   Changed,
@@ -11,9 +11,16 @@ import type {
   ThreadMessage,
 } from '../../types.ts';
 import type { LOOP_KINDS } from '../constants.ts';
-import type { ModelRequestEnd } from '../service/types.ts';
-import type { Outage } from '../turn/types.ts';
-import type { LoopOptions, ModelWait, OpenedTranscript, SentCopy } from '../types.ts';
+import type { AgentService, ModelReply, ModelRequestEnd } from '../service/types.ts';
+import type { Outage, TurnAudience } from '../turn/types.ts';
+import type {
+  HookTransactions,
+  LiveToolResults,
+  LoopOptions,
+  ModelWait,
+  OpenedTranscript,
+  SentCopy,
+} from '../types.ts';
 import type { FakeFile } from './build-fake-files.ts';
 import type { ScriptedTool } from './build-scripted-surface.ts';
 import type { FakeGuests } from './create-fake-guests.ts';
@@ -24,6 +31,7 @@ export interface GardenStart {
 
   // What the prompt says after the persona, or empty for nothing.
   readonly systemRest: string;
+  readonly promptVersion?: number;
   readonly appVersion: string;
   readonly outage: Outage | null;
 
@@ -42,6 +50,12 @@ export interface GardenOptions extends Partial<GardenStart> {
   readonly pictures?: PictureLimit | null;
   readonly threadPictures?: PictureLimit;
   readonly slots?: number;
+  readonly wakeLimit?: number;
+  readonly readAudience?: (inboxID: string) => readonly string[];
+
+  // The other agents of each thread, as readAudience is read. None are named without it.
+  readonly readOtherAgents?: () => NonNullable<TurnAudience['otherAgents']>;
+  readonly onReply?: (reply: ModelReply) => void;
   readonly silentAfterMs?: number;
   readonly loop?: LoopOptions;
 
@@ -78,7 +92,13 @@ export interface GardenOptions extends Partial<GardenStart> {
   // A secret that nixie knows.
   readonly secret?: string;
   readonly onTranscriptOpened?: (opened: OpenedTranscript) => void;
-  readonly onRequestSent?: (sent: SentCopy) => void;
+  readonly onRequestSent?: (sent: SentCopy, transactions: HookTransactions) => void | Promise<void>;
+  readonly buildFeatures?: (agent: AgentService) => {
+    readonly features: readonly Feature[];
+    readonly services: readonly Service[];
+    readonly operations?: readonly string[];
+    readonly liveToolResults?: LiveToolResults;
+  };
   readonly renderCompaction?: (threadID: string, words: number) => string;
 
   // The operations the user is asked about first.

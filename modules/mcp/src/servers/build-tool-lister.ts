@@ -7,7 +7,7 @@ import { writeListing } from '../changes/write-listing.ts';
 import type { ListingNews } from '../changes/write-listing.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import { withLimit } from '../limit/with-limit.ts';
-import type { ConnectedServer, MCPScope, SignIns } from '../types.ts';
+import type { ConnectedServer, MCPScope, ServerSecrets } from '../types.ts';
 import { listTools } from '../wire/list-tools.ts';
 import { UNHEALTHY_AFTER, buildListingRetry } from './build-listing-retry.ts';
 import type { ListingRetry } from './build-listing-retry.ts';
@@ -19,7 +19,7 @@ import { toReason } from './to-reason.ts';
 
 export interface ToolListerParts {
   readonly list: ServerList;
-  readonly signIns: Pick<SignIns, 'seal'>;
+  readonly secrets: ServerSecrets;
   readonly news: ListingNews;
   readonly clock: Clock;
   readonly listingMs: number;
@@ -58,7 +58,7 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
     server: ConnectedServer,
     signal: AbortSignal,
   ): Promise<void> => {
-    const line = buildServerLine(server, context.network, parts.signIns);
+    const line = buildServerLine(server, context.network, parts.secrets);
 
     const listing = await withLimit(
       {
@@ -132,7 +132,10 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
         return;
       }
 
-      if (asked.status === 'fulfilled' || isSignInOver(asked.reason)) {
+      if (
+        asked.status === 'fulfilled' ||
+        (server.access.keyRef === undefined && isSignInOver(asked.reason))
+      ) {
         list.noteTimes(server.id, { listedAtMs: clock.now(), retry: null });
 
         return;

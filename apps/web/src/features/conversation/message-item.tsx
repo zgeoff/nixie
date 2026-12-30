@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
@@ -6,12 +7,15 @@ import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
+import { InspectReplyButton } from './inspector/inspect-reply-button.tsx';
 import { isModelMessage } from './is-model-message.ts';
 import { MessageForgetControl } from './message-forget-control.tsx';
 import { MessageSource } from './message-source.tsx';
+import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from './schedule/constants.ts';
 import { ThreadMessageItem } from './thread-message-item.tsx';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import type { Message } from './types.ts';
@@ -20,6 +24,7 @@ export interface MessageItemProps {
   readonly message: Message;
   readonly actors: Actors;
   readonly onForgotten: (messageID: string) => void;
+  readonly isOrdinary?: boolean | undefined;
 }
 
 export function MessageItem(props: MessageItemProps): ReactNode {
@@ -27,7 +32,10 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   const threadID = message.author.kind === 'sender' ? message.author.threadID : undefined;
   const isAbout = message.author.kind === 'sender' && message.author.isAbout === true;
 
-  return threadID === undefined || isAbout ? (
+  return threadID === undefined ||
+    isAbout ||
+    props.isOrdinary === true ||
+    message.scheduleID !== undefined ? (
     <WholeMessageItem {...props} />
   ) : (
     <ThreadMessageItem atMs={message.atMs} messageID={message.messageID} threadID={threadID}>
@@ -45,6 +53,11 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   const modules = useWebModules();
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
+  const canOpenSchedule = modules.some((module) => module.name === SCHEDULED_THREADS_MODULE);
+
+  const sourceThreadID =
+    message.originThreadID ??
+    (message.author.kind === 'sender' ? message.author.threadID : undefined);
 
   // set by a forget on this page, and kept past it, when the message has lost its words
   const [forgotten, setForgotten] = useState<true | null>(null);
@@ -56,9 +69,33 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   return (
     <li id={toMessageAnchor(message.messageID)}>
       <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
-      {message.author.kind === 'sender' && message.author.threadID !== undefined ? (
-        <MessageSource atMs={message.atMs} threadID={message.author.threadID} />
-      ) : null}
+      {sourceThreadID === undefined ? null : (
+        <MessageSource atMs={message.atMs} threadID={sourceThreadID} />
+      )}
+      {message.scheduleID === undefined || !canOpenSchedule ? null : (
+        <>
+          {' '}
+          <Link
+            className={pageStyles.link}
+            search={{ schedule: message.scheduleID }}
+            to={SCHEDULED_THREADS_PATH}
+          >
+            Schedule
+          </Link>
+        </>
+      )}
+      {message.replyTo === undefined || message.state !== 'present' ? null : (
+        <>
+          <Link
+            className={muted}
+            hash={toMessageAnchor(message.replyTo)}
+            search={{ message: message.replyTo }}
+            to="."
+          >
+            In reply
+          </Link>{' '}
+        </>
+      )}
       {match(message)
         .with({ state: 'forgotten' }, () => <span className={muted}>— forgotten</span>)
         .with({ state: 'damaged' }, () => (
@@ -84,7 +121,9 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
           return (
             <>
               {isCaption ? null : words}
+              {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
               <MessageForgetControl
+                isOrdinary={props.isOrdinary}
                 messageID={present.messageID}
                 noun={isModels ? 'reply' : 'message'}
                 onForgotten={() => {
@@ -129,6 +168,10 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
 }
 
 function formatSpeaker(message: Message, actors: Actors): string {
+  if (message.agentLabel !== undefined) {
+    return message.agentLabel;
+  }
+
   return match(message.author)
     .with({ kind: 'actor' }, (author) => formatActor(author.actorID, actors.youID, actors.labels))
     .with({ kind: 'sender' }, (author) => `nixie · ${author.sender}`)

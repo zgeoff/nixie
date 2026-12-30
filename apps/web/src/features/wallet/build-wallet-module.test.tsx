@@ -21,7 +21,7 @@ function setupTest() {
   const stub = buildStubNixie({ 'wallet.read': buildMockWallet('Replacement kettle') });
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
-  const walletModule = buildWalletModule({ cardsPage: '/cards', linkPayer: () => null });
+  const walletModule = buildWalletModule({ cardsPage: '/cards' });
   const rootRoute = createRootRoute();
 
   const home = createRoute({

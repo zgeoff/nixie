@@ -268,6 +268,8 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
       await waitForSelector('textarea');
     },
     send: async (text: string) => {
+      await waitForSelector('form:has(textarea[aria-label="Message"]) button[type=submit]:enabled');
+
       await view.click('textarea');
       await view.type(text);
       await view.press('Enter');
@@ -377,6 +379,24 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
         };
         requestAnimationFrame(look);
       })()`);
+    },
+
+    // Opens what stands folded under a summary with these words.
+    openSummary: async (label: string) => {
+      await waitFor(
+        async () => {
+          const isFound: unknown = await view.evaluate(`(() => {
+            const summary = [...document.querySelectorAll('summary')].find((s) => (s.getAttribute('aria-label') ?? s.textContent) === ${JSON.stringify(label)});
+            summary?.setAttribute('data-opened-by-test', ${JSON.stringify(label)});
+            return summary !== undefined;
+          })()`);
+
+          expect(isFound).toBe(true);
+        },
+        { label },
+      );
+
+      await view.click(`[data-opened-by-test=${JSON.stringify(label)}]`);
     },
 
     // Resolves once a button with this label can be pressed.

@@ -122,7 +122,7 @@ export function skills(options: SkillsOptions) {
       query: CatalogQuery,
       signal: AbortSignal,
     ): Promise<readonly CatalogBlock[]> => {
-      const listed = await options.readListed(wired, query.threadID);
+      const listed = await options.readListed(wired, query.threadID, query.actorID);
 
       return pickCatalog({ ...query, listed }, signal);
     },
@@ -132,7 +132,9 @@ export function skills(options: SkillsOptions) {
     makeGate:
       (read: HostRead) =>
       async (query: GateQuery, signal: AbortSignal): Promise<GateDecision> => {
-        const listed = await read((wired) => options.readListed(wired, query.threadID));
+        const listed = await read((wired) =>
+          options.readListed(wired, query.threadID, query.actorID),
+        );
 
         return pickDecision({ ...query, listed }, signal);
       },

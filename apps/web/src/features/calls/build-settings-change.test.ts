@@ -24,9 +24,8 @@ test('#buildSettingsChange reads each number, and an empty price as none', () =>
       ...toSettingsDraft(settings),
       dollarsPerMinute: '',
       ringSeconds: '30',
-      ringsPerHour: '5',
     }),
-  ).toStrictEqual({ dollarsPerMinute: null, ringSeconds: 30, ringsPerHour: 5 });
+  ).toStrictEqual({ dollarsPerMinute: null, ringSeconds: 30 });
 });
 
 test('#toSettingsDraft shows no price as an empty field', () => {

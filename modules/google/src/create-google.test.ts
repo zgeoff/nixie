@@ -87,7 +87,7 @@ test('it asks Google for a lasting sign-in with every permission and the scopes 
   });
 });
 
-test('it widens access for a new account, and not for one you sign in to again', async () => {
+test('it declares wider access when you connect an account or sign in to it again', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);
 
@@ -96,7 +96,7 @@ test('it widens access for a new account, and not for one you sign in to again',
   const judged = ctx.judged.filter((one) => one.operation === 'google.connect');
 
   // The rules are asked as the action is made, and again as it is saved.
-  expect(judged.map((one) => one.widensAccess)).toStrictEqual([true, true, false, false]);
+  expect(judged.map((one) => one.widensAccess)).toStrictEqual([true, true, true, true]);
 });
 
 test('it keeps the ID of an account that you sign in to again', async () => {

@@ -1,4 +1,4 @@
-import type { WiredPort } from '@heynixie/kernel';
+import type { WiredPort, WiredRead } from '@heynixie/kernel';
 import type { FeatureTimers, ReadZone, Schedule } from '@heynixie/timers';
 
 // When a reminder comes: once, at a time, or again and again.
@@ -10,22 +10,52 @@ export interface ReminderContent {
   readonly when: ReminderWhen;
 }
 
-export interface ReminderOptions {
-  // The thread that each reminder comes to, such as the conversation's.
+export interface ReminderDestination {
   readonly threadID: string;
+}
+
+export interface SetReminderInput extends ReminderContent {
+  readonly threadID?: string;
+}
+
+export interface ReminderArrival {
+  readonly name: string | null;
+  readonly note: string | null;
+  readonly setFor: string;
+  readonly late: string | null;
+}
+
+export interface ReminderDelivery extends ReminderDestination {
+  readonly key: string;
+  readonly reminderID: string;
+  readonly dueAtMs: number;
+  readonly value: ReminderArrival;
+}
+
+export interface ReminderAddressing {
+  readonly threadSubjectType: `${string}.${string}`;
+  readonly readThreadUnavailable: (wired: WiredRead, threadID: string) => Promise<string | null>;
+  readonly deliver: WiredPort<[delivery: ReminderDelivery], void>;
+  readonly writeHeldNotice?: WiredPort<
+    [notice: { readonly key: string; readonly reason: string }],
+    void
+  >;
+}
+
+export interface ReminderOptions {
+  // The conversation inbox for a distribution with a single reminder destination.
+  readonly threadID: string;
+  readonly addressing?: ReminderAddressing;
 
   // The user's IANA zone now.
   readonly readZone: ReadZone;
 
-  // The least time between two times of a repeat.
-  readonly minGapMinutes: number;
-
-  // Sends the words to the user's phone, in the commit that delivers a reminder. Left out, a due
-  // reminder sends none.
-  readonly notify?: WiredPort<[text: string], unknown>;
+  // Sends the words to the user's phone, in the commit that delivers a reminder to the thread. Left
+  // out, a due reminder sends none.
+  readonly notify?: WiredPort<[text: string, threadID: string], unknown>;
 }
 
-export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'minGapMinutes'> {
+export interface ReminderPorts extends Pick<ReminderOptions, 'readZone' | 'addressing' | 'notify'> {
   readonly timers: Pick<
     FeatureTimers,
     | 'at'
@@ -48,6 +78,8 @@ interface ReminderItemsTable {
 
   // The newest set or edit, which holds the words and the time.
   content_event_id: string;
+  thread_id: string | null;
+  held_reason: string | null;
   repeats: 0 | 1;
 
   // A repeat stays scheduled each time it comes.
@@ -79,9 +111,16 @@ export type ReminderRow = Readonly<ReminderItemsTable>;
 // Every event's subject is the reminder.
 
 export type ReminderEvent =
-  | { readonly kind: 'reminders.set'; readonly payload: ReminderContent }
+  | { readonly kind: 'reminders.destination-imported'; readonly payload: ReminderDestination }
+  | {
+      readonly kind: 'reminders.set';
+      readonly payload: ReminderContent & {
+        readonly destination?: ReminderDestination | undefined;
+      };
+    }
   | { readonly kind: 'reminders.edited'; readonly payload: ReminderContent }
   | { readonly kind: 'reminders.delivered' }
-  | { readonly kind: 'reminders.cancelled' };
+  | { readonly kind: 'reminders.cancelled' }
+  | { readonly kind: 'reminders.held'; readonly payload: { readonly reason: string } };
 
 export type ReminderEventKind = ReminderEvent['kind'];

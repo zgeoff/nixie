@@ -43,6 +43,19 @@ export interface ThreadToolUse {
   readonly result: string | null;
 }
 
+export interface TurnFailureQuery {
+  readonly threadID: string;
+  readonly fromSeq: number;
+  readonly toSeq: number;
+}
+
+export interface TurnFailureEntry {
+  readonly turnID: string;
+  readonly seq: number;
+  readonly atMs: number;
+  readonly reason: string | null;
+}
+
 // A transcript, whose ID changes with every opening.
 export interface TranscriptRef {
   readonly id: string;
@@ -60,6 +73,7 @@ export interface TurnView {
 
   // The message that ended the turn, or null when it said nothing.
   readonly replyID: string | null;
+  readonly lastRequestID?: string;
   readonly tools: readonly {
     readonly name: string;
     readonly outcome: ToolUseOutcome | null;

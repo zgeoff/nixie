@@ -68,7 +68,6 @@ async function setupTest() {
     refused,
     endRequest: (onRequestPriced: (wired: WiredTx, end: PricedRequest) => Promise<void>) => {
       const agentModel = models.buildAgentModel({
-        tasks: { feature: 'tasks' },
         readSandboxHost: () => ({ isReady: true }),
         alsoWakesOn: [],
         log: (...line) => {

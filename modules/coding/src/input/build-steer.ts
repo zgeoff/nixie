@@ -32,9 +32,9 @@ const steerOutput = z.object({ codingID: field.id(SESSION_SUBJECT_TYPE) });
 
 const DESCRIPTION = [
   'Tells a coding session what to work on next.',
-  'Use it to change its course, to add a step or to let an idle session go on.',
+  'Use it to answer a plain question, change its course, add a step or let an idle session go on.',
   'To ask something without changing its work, use coding_message.',
-  "It can't go to a session that waits for an answer, because the text could pick an option there.",
+  'When a session shows a menu, use coding_choose.',
 ].join(' ');
 
 type SteerOutput = z.output<typeof steerOutput>;
@@ -111,13 +111,6 @@ export function buildSteer(
 
         if (live.kind === 'missing' || live.value.state === 'ended') {
           throw new SendRefusedError('The coding session has ended.', { changed: 'nothing' });
-        }
-
-        if (live.value.state === 'waiting') {
-          throw new SendRefusedError(
-            'The coding session waits for an answer, and the text could pick an option there, so nixie typed nothing.',
-            { changed: 'nothing' },
-          );
         }
 
         const typed = await runServiceCall(context, parts, (called) =>

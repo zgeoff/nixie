@@ -68,6 +68,7 @@ export async function packNpmPackage(options: PackOptions): Promise<string> {
 
   // npm shows it on the package's page
   await copyFile(join(packagePath, 'README.md'), join(buildPath, 'README.md'));
+  await copyFile(join(ROOT, 'LICENSE'), join(buildPath, 'LICENSE'));
 
   await $`bun pm pack --quiet --destination ${outputPath}`.cwd(buildPath).quiet();
 

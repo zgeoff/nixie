@@ -63,11 +63,7 @@ export function makeAccountNews(options: Pick<GoogleOptions, 'breakNoticeMs' | '
           () =>
             `A Google account still doesn't work after ${formatLength(options.breakNoticeMs)}. ${renderBreak(shown, times)} ${stopped} Tell ${ownerName} about it once.`,
         )
-        .with(
-          'works-again',
-          () =>
-            `A Google account works again. While it didn't, ${renderCount(shown.failedCalls, 'call')} failed and ${renderCount(shown.missedRuns, 'task run')} went without it.`,
-        )
+        .with('works-again', () => renderRecovery(shown.failedCalls, shown.missedRuns))
         .with(
           'ends-soon',
           () =>
@@ -81,6 +77,13 @@ export function makeAccountNews(options: Pick<GoogleOptions, 'breakNoticeMs' | '
       return shown.address === null ? words : `${words} The account: ${shown.address}`;
     },
   });
+}
+
+function renderRecovery(failedCalls: string | number, missedRuns: string | number): string {
+  const missed =
+    String(missedRuns) === '0' ? '' : ` and ${renderCount(missedRuns, 'task run')} went without it`;
+
+  return `A Google account works again. While it didn't, ${renderCount(failedCalls, 'call')} failed${missed}.`;
 }
 
 function renderCount(count: string | number, noun: string): string {

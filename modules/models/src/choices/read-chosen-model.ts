@@ -32,11 +32,8 @@ export async function readChosenModel<Profile>(
 
   const now = pickAskedChoice(read.choices, asked);
 
-  // A task whose model lost its name waits, even in the middle of a turn.
   const picked =
-    asked.inTurn === undefined || now.kind === 'name-gone'
-      ? now
-      : ({ kind: 'chosen', choice: asked.inTurn } as const);
+    asked.inTurn === undefined ? now : ({ kind: 'chosen', choice: asked.inTurn } as const);
 
   return match(picked)
     .returnType<Promise<ReadModel<Profile> | null>>()
@@ -46,7 +43,11 @@ export async function readChosenModel<Profile>(
     )
     .with({ kind: 'name-gone' }, (gone) =>
       Promise.resolve(
-        buildWait(null, 'model-gone', `There is no model for tasks named ${gone.name} any more.`),
+        buildWait(
+          null,
+          'model-gone',
+          `The model named ${gone.name} was removed. Choose a model that is still available.`,
+        ),
       ),
     )
     .with({ kind: 'chosen' }, (chosen) =>
@@ -138,10 +139,9 @@ function buildConnectionWait(
     .exhaustive();
 }
 
-// A named task model takes the window for tasks.
 function pickMostTokens(windows: ContextWindows, asked: AskedFor): number | null {
-  if ('taskModel' in asked) {
-    return windows.task;
+  if ('agentModel' in asked) {
+    return windows.conversation;
   }
 
   return asked.role === 'small' ? null : windows[asked.role];

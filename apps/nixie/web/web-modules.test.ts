@@ -31,35 +31,6 @@ test('it names only operations of this distribution as what each page needs', as
   expect(names).toIncludeAllMembers(webModules.flatMap((module) => module.needs ?? []));
 });
 
-test.each(['time.', 'timers.fired', 'conversation.quiet-', 'screens.removed'])(
-  'it reads the tasks and their runs again on each event that starts with %s, which can change a wait',
-  (prefix) => {
-    const watches = webModules.flatMap((module) => module.watches ?? []);
-
-    expect(watches).toContainEqual({
-      eventKindPrefix: prefix,
-      operations: ['tasks.list', 'tasks.read', 'tasks.runs'],
-    });
-  },
-);
-
-test('it refreshes the current task names on the moments list after a change, undo or erasure', () => {
-  const watches = webModules.flatMap((module) => module.watches ?? []);
-
-  expect(watches).toContainEqual({
-    eventKindPrefix: 'events.erased',
-    subjectPrefixes: ['tasks.task'],
-    operations: ['moments.find'],
-  });
-
-  expect(watches).toContainEqual({
-    eventKindPrefix: 'tasks.changed',
-    operations: ['moments.find'],
-  });
-
-  expect(watches).toContainEqual({ eventKindPrefix: 'tasks.undone', operations: ['moments.find'] });
-});
-
 test('it reads the wallet again when a card of the vault changes', () => {
   const watches = webModules.flatMap((module) => module.watches ?? []);
 
@@ -70,12 +41,6 @@ test('it reads the wallet again when a card of the vault changes', () => {
     subjectPrefixes: ['vault.entry'],
     operations: ['wallet.read'],
   });
-});
-
-test('it reads the tasks again as a coding session changes, because its row stands beside them', () => {
-  const watches = webModules.flatMap((module) => module.watches ?? []);
-
-  expect(watches).toContainEqual({ eventKindPrefix: 'coding.', operations: ['tasks.list'] });
 });
 
 test('it reads again each list and record that a forget can take words from, once nixie erases them', () => {
@@ -104,7 +69,7 @@ test('it reads again each list and record that a forget can take words from, onc
     'recordings.read',
     'spending.list-charges',
     'spending.read',
-    'tasks.read-wake-limit',
+    'conversation.read-wake-limit',
     'texts.connect',
     'texts.read-number',
     'vault.read-lock',
@@ -140,4 +105,11 @@ test('it gives each type of subject one owner, whose forget the page runs', () =
   const shared = types.filter((type, index) => types.indexOf(type) !== index);
 
   expect(shared).toStrictEqual([]);
+});
+
+test('it gives ordinary threads the navigation entry for ongoing work', () => {
+  const entries = webModules.flatMap((module) => module.nav ?? []);
+  const relevant = entries.filter((entry) => /^\/(?:tasks|threads)(?:\/|$)/u.test(entry.to));
+
+  expect(relevant).toStrictEqual([{ label: 'Threads', to: '/threads' }]);
 });

@@ -52,9 +52,9 @@ test('it names a prompt whose rule for delivered messages is replaced, which its
 test('it names a prompt whose template leaves the safety part out, even when that part is replaced', () => {
   expect(
     collectPromptsWithoutSafety(buildPromptRegistry({}), {
-      task: { parts: { safety: 'Careful.' }, template: '{{ parts.frame }}' },
+      shared: { parts: { safety: 'Careful.' }, template: '{{ parts.explanation }}' },
     }),
-  ).toStrictEqual([{ prompt: 'task', safety: 'left-out' }]);
+  ).toStrictEqual([{ prompt: 'shared', safety: 'left-out' }]);
 });
 
 test('it names each prompt without safety in registry order, those of other packages last', () => {
@@ -67,12 +67,12 @@ test('it names each prompt without safety in registry order, those of other pack
   expect(
     collectPromptsWithoutSafety(registry, {
       label: { parts: { safety: 'Leave it blank.' }, template: null },
-      task: { parts: {}, template: '{{ parts.frame }}' },
+      shared: { parts: {}, template: '{{ parts.explanation }}' },
       session: { parts: {}, template: '{{ parts.output }}' },
     }),
   ).toStrictEqual([
+    { prompt: 'shared', safety: 'left-out' },
     { prompt: 'session', safety: 'left-out' },
-    { prompt: 'task', safety: 'left-out' },
     { prompt: 'label', safety: 'replaced' },
   ]);
 });

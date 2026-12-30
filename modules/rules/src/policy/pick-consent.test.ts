@@ -60,6 +60,42 @@ test('it allows your own action that widens nothing, without asking the rules', 
   });
 });
 
+test('it asks outside the agent’s places without an allow, even for a read that normally never asks', () => {
+  const ctx = setupTest();
+  const input = buildMockPolicyInput({ contentArgs: [] });
+
+  const result = ctx.pick(
+    { input, outsidePlaces: true, isOfferApplicable: () => false },
+    { neverAsk: [input.operation] },
+  );
+
+  expect(result).toStrictEqual({
+    kind: 'ask',
+    expiresAtMs: input.atMs + 60_000,
+    reason: {
+      text: "it reaches outside the agent's places",
+      credits: [],
+      detail: { answerTakes: 'none' },
+    },
+  });
+});
+
+test('it accepts an action-specific approval outside the agent’s place scope', () => {
+  const ctx = setupTest();
+
+  const input = buildMockPolicyInput({
+    check: buildMockAnswerCheck({ id: 'owner', label: 'you' }),
+  });
+
+  const result = ctx.pick({
+    input,
+    outsidePlaces: true,
+    ruleRuling: () => ({ kind: 'allow', text: 'The destination is allowed', credits: [] }),
+  });
+
+  expect(result.kind).toBe('allow');
+});
+
 test.each([
   ['allows with a recent tap', 'recent', {}, 'allow'],
   ['allows with a fresh tap', 'every-time', {}, 'allow'],

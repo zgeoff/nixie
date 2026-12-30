@@ -1,11 +1,12 @@
 import type { InputOf, NixieClient, OperationName } from '@heynixie/contract';
 import { readDone } from '../act/read-done.ts';
 import type { SubjectRef } from '../modules/types.ts';
-import type { PastedSpan } from './types.ts';
+import type { MessageFields, PastedSpan } from './types.ts';
 
 // What you wrote, as the operation that posts it takes it.
 export interface WrittenMessage {
   readonly about: SubjectRef | null;
+  readonly fields?: MessageFields;
   readonly text: string;
   readonly pasted: readonly PastedSpan[];
 

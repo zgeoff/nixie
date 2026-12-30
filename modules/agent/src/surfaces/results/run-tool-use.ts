@@ -62,13 +62,18 @@ async function readRefusal(
   }
 
   // By the tool's own name, because a model may also call a tool by its operation's.
-  const gated = await readInstructions(parts.options.gate, use, [
-    {
-      operation: asked.found.operation,
-      name: asked.found.toolName,
-      toolName: asked.found.toolName,
-    },
-  ]);
+  const gated = await readInstructions(
+    parts.options.gate,
+    use,
+    [
+      {
+        operation: asked.found.operation,
+        name: asked.found.toolName,
+        toolName: asked.found.toolName,
+      },
+    ],
+    step.capability.actor.id,
+  );
 
   if (asked.check !== undefined) {
     return gated ?? asked.check();

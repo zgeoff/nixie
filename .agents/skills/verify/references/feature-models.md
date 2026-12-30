@@ -1,7 +1,6 @@
 # models
 
-The user connects model providers, and picks the model that the conversation, tasks and small
-requests run on. The page is `/models`.
+The user connects model providers and chooses models on `/models`.
 
 Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
 [How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
@@ -19,16 +18,12 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - disconnect: removes the key after a confirmation, and says to end the key at the provider too.
 - a key that ends soon: the assistant hears of it when a transcript opens, from three days ahead,
   for the key that the conversation runs on. The page gives no warning.
-- choose: a model and an effort for the conversation, tasks and small requests. "More settings"
-  holds the time the prompt cache is kept, and the one provider that a model behind OpenRouter runs
-  at.
-- window: the most tokens in one request, for the conversation and for tasks.
+- choose: a model and an effort for the conversation and small requests. "More settings" holds the
+  time the prompt cache is kept, and the one provider that a model behind OpenRouter runs at.
+- window: the most tokens in one request.
 - a model of your own: "Models and prices" under a provider opens its list, where "Add a model"
   takes one that the list lacks. Only a model that the user typed in has "Remove it", and nixie
   refuses to remove one that a choice names.
-- task models: a name for tasks, with its model and what it is for. The user can add, change and
-  remove one. To use it, set `model` to that name in the input of `tasks_create` in `--tool-calls`,
-  as in the [tasks map](feature-tasks.md).
 - copies of requests: a switch for a day, for always or off. "Stop" leaves the copies there are.
   "Stop and delete the copies" removes them all after a confirmation, and while copies are off the
   button is "Delete the copies".
@@ -78,8 +73,9 @@ bun verify db query "select clear from events_log where kind = 'agent.request-st
 Press "Remove it" on the added model while the conversation uses it. Read why nixie keeps it. Switch
 the conversation back to the default under "Test model", then remove the added model.
 
-To add a task model, press "Add a model for tasks", and fill in the name, the model and what it is
-for. "Change" and "Remove" are on its row.
+To check a thread's choice, set `model` in the `threads_create` call from the
+[chat map](feature-chat.md#how-to-drive-it). Read the model used on the opening turn in the request
+record.
 
 ### Checks that need `local`
 
@@ -138,8 +134,8 @@ model under "Test model" in "Conversation". The waiting turn goes on.
 ## Gotchas
 
 - Choose a model under "Test model" for scripted replies on `local`. On `preview`, "Test model"
-  starts in real model mode and sends requests through the spend gateway. Follow the
-  [preview setup](preview-setup.md#check-a-feature-there) to switch to scripted replies.
+  starts in real model mode. Follow the [preview setup](preview-setup.md#check-a-feature-there) to
+  switch to scripted replies.
 - The stand-in for the ChatGPT plan runs no model, so a message on it gets no answer while the
   sign-in stands.
 - The snapshot is long, because it lists every model of every provider. Read it from its evidence

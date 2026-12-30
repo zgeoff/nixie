@@ -24,7 +24,6 @@ type NotebookOperation = keyof Ops & `notebook.${string}`;
 
 export interface NotebookTestHostOptions {
   readonly startMs?: number;
-  readonly maxNotes?: number;
   readonly noteChars?: number;
 
   // Search skips an event that a test damaged and reports it, which fails the test without this.
@@ -32,6 +31,7 @@ export interface NotebookTestHostOptions {
 
   // words that share a number mean the same; without it, search has no meaning
   readonly meanings?: Readonly<Record<string, number>>;
+  readonly failingWord?: string;
 }
 
 export interface LetterRef {
@@ -39,6 +39,7 @@ export interface LetterRef {
 }
 
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
+const OWNER_NAME = 'robin';
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 const START_MS = Date.parse('2031-05-02T08:00:00.000Z');
 const HOME = { type: 'threads.thread', id: 'home' };
@@ -63,18 +64,26 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     });
 
     const meanings = options.meanings;
+    const failingWord = options.failingWord;
 
     const encoder =
       meanings === undefined
         ? null
         : {
             id: 'test-encoder',
-            open: () => Promise.resolve(buildFakeEncoderSession({ meanings })),
+            open: () =>
+              Promise.resolve(
+                buildFakeEncoderSession({
+                  meanings,
+                  ...(failingWord === undefined ? {} : { failingWord }),
+                }),
+              ),
           };
 
     const searching = search.create({
       openKeywordIndex: () => buildFakeKeywordIndex(),
       encoder,
+      excludedWords: [OWNER_NAME],
       report: (failure) => {
         failures.push(failure);
       },
@@ -83,7 +92,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
     const notes = notebook({
       isOwner: (actor) => actor.id === OWNER.id,
       threadID: HOME.id,
-      ownerName: 'robin',
+      ownerName: OWNER_NAME,
       scrubText: (text) =>
         [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
       describeRecord: (_wired, action, subject) => {
@@ -100,7 +109,6 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       readThreadModel: () => Promise.resolve({ model: 'garden-model' }),
       readZone: () => Promise.resolve('Australia/Sydney'),
       linksTo: { memory: ['letters.letter'], moment: [], event: ['threads.message'] },
-      maxNotes: options.maxNotes ?? 250,
       noteChars: options.noteChars ?? 50_000,
     });
 

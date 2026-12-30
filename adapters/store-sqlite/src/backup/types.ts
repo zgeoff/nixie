@@ -3,19 +3,8 @@ import type { openSqliteStore } from '../open-sqlite-store.ts';
 import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import type { readEveryByte } from './read-every-byte.ts';
-import type { Volume } from './read-volume.ts';
 import type { BackupRequest } from './write-backup.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
-
-export interface UpgradeCopyRequest {
-  readonly dataPath: string;
-  readonly clock: Clock;
-  readonly ids: IDSource;
-  readonly log: Log;
-
-  // What the volume that holds the folder has free. Left out, it asks the volume.
-  readonly readVolume?: (folder: string) => Volume;
-}
 
 export interface BackupRestoreRequest extends Pick<BackupRequest, 'listKeptFiles'> {
   // The backup's folder, which may be relative to where the caller runs.
@@ -55,12 +44,7 @@ export interface RestoreSteps {
 }
 
 export type RestoredBackup =
-  | {
-      readonly kind: 'restored';
-
-      // Work may have run since the backup, so nixie starts held.
-      readonly isHeld: boolean;
-    }
+  | { readonly kind: 'restored' }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
 export type RefusedRestore = Extract<RestoredBackup, { kind: 'refused' }>;
@@ -77,7 +61,6 @@ export interface BackupFiles {
 
   readonly backupKeys: string;
   readonly hasLive: boolean;
-  readonly isLocalUpgradePath: boolean;
 
   // The backup's files and the folder they go into, or null when the backup holds none.
   readonly filesCopy: { readonly from: string; readonly to: string } | null;

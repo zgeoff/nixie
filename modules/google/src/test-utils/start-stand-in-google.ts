@@ -8,6 +8,8 @@ import { buildFailure } from './build-failure.ts';
 import { buildIDToken } from './build-id-token.ts';
 import { createStandInCalendar } from './calendar/create-stand-in-calendar.ts';
 import type { StandInCalendar } from './calendar/types.ts';
+import { answerDocs } from './drive/answer-docs.ts';
+import { answerSheets } from './drive/answer-sheets.ts';
 import { createStandInDrive } from './drive/create-stand-in-drive.ts';
 import type { StandInDrive } from './drive/types.ts';
 import { createStandInGmail } from './gmail/create-stand-in-gmail.ts';
@@ -89,7 +91,14 @@ export function startStandInGoogle(): StandInGoogle {
   const drive = createStandInDrive();
 
   // The first that knows an address answers it.
-  const apis: readonly StandInAPI[] = [gmail.answer, calendar.api, drive.api, answerProbe];
+  const apis: readonly StandInAPI[] = [
+    gmail.answer,
+    calendar.api,
+    drive.api,
+    (request) => answerDocs(drive, request),
+    (request) => answerSheets(drive, request),
+    answerProbe,
+  ];
 
   const offAPIs = new Set<Permission>();
   const answers = new Map<string, () => Response | Promise<Response>>();

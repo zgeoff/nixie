@@ -36,7 +36,7 @@ export function startWebAPI(onAsked: (address: string) => void): WebAPI {
     ),
     startSite('https://kagi.com', answerSearch),
     startSite('https://api.frankfurter.dev', () =>
-      Response.json({ base: 'USD', date: '2026-03-02', rates: { EUR: 0.8 } }),
+      Response.json({ base: 'USD', date: '2026-03-02', rates: { EUR: 0.8, CAD: 1.35 } }),
     ),
   ];
 

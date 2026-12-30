@@ -8,6 +8,7 @@ function setupTest() {
       url: 'https://orchard.example/mcp',
       about: '',
       within: ' ',
+      key: '',
       clientID: 'nixie-orchard',
       scopes: '',
     },

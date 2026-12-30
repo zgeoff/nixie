@@ -1,6 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { AnyMessageType, Message, ThreadsScope } from '../types.ts';
-import { pickTypedPayload } from './pick-typed-payload.ts';
+import { readMessagePayload } from './read-message-payload.ts';
 import { toMessage } from './to-message.ts';
 import type { MessageRow } from './to-message.ts';
 
@@ -12,7 +12,11 @@ export async function readOpenedMessages(
 ): Promise<readonly Message[]> {
   const payloads = await tx.readPayloads(rows.map((row) => row.event_id));
 
-  return rows.map((row) =>
-    toMessage(row, pickTypedPayload(row, payloads.get(row.event_id), types), types),
+  return Promise.all(
+    rows.map(async (row) => {
+      const said = await readMessagePayload(tx.wired, row, payloads.get(row.event_id), types);
+
+      return toMessage(row, said, types);
+    }),
   );
 }

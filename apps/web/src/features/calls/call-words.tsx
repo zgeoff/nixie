@@ -37,9 +37,9 @@ export function CallWords(props: CallWordsProps): ReactNode {
   });
 
   // A forgotten line leaves nothing to read.
-  const loaded = (words.data?.pages.flatMap((page) => page.entries) ?? []).filter(
-    (entry) => entry.text !== null,
-  );
+  const loaded = (words.data?.pages.flatMap((page) => page.entries) ?? [])
+    .filter((entry) => 'messageID' in entry)
+    .filter((entry) => entry.text !== null);
 
   const lines = isNewestFirst ? loaded.toReversed() : loaded;
 

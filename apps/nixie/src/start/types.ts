@@ -59,7 +59,10 @@ export interface HostRefusal {
 }
 
 // How a request to a model goes out, and what the deployment sets up until the user chooses a model.
-export interface NixieModelDeps extends Partial<ModelsOptions<ProviderProfile>> {
+export interface NixieModelDeps extends Pick<
+  Partial<ModelsOptions<ProviderProfile>>,
+  'providers' | 'first'
+> {
   readonly harness: Harness<ProviderProfile>;
 
   // The sandboxes the harness sends from. Left out for a harness that opens none.
@@ -252,20 +255,15 @@ export interface NixiePlanOptions {
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
 
-  // How many tasks work at once. Left out, the tasks feature's own number.
-  readonly taskRunners?: number;
-
   // How much of memory each turn gets. Each one left out takes memory's own default.
   readonly memory?: NixieMemorySettings;
 
   // How many notes the notebook holds, the retired ones too. Left out, it is 250.
-  readonly maxNotes?: number;
 
   // The most characters one note holds. Left out, it is 50,000.
   readonly noteChars?: number;
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
-  readonly remindersMinGapMinutes?: number;
 
   // What the user set about tool servers. Left out, each has its default.
   readonly mcp?: MCPSettings;
@@ -293,6 +291,8 @@ export interface NixiePlanOptions {
 export type NixieMemorySettings = Pick<MemoryOptions, 'pinnedCoreTokens' | 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
+  readonly threadUpgrade?: 'convert' | 'mark' | 'none';
+
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to
   // be listed need.
   readonly network?: Network;

@@ -332,7 +332,7 @@ test.each([
     name: 'a range of private addresses',
     url: 'http://192.168.1.20:8080/v1',
     within: '192.168.1.0/24',
-    kind: 'sent',
+    kind: 'done',
   },
   { name: 'a public site', url: 'http://mail.test/v1', within: undefined, kind: 'sent' },
 ])('it lets a secret go over plain http to $name as $kind', async (row) => {

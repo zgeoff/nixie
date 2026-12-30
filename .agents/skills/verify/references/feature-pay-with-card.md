@@ -1,21 +1,32 @@
 # pay-with-card
 
-The assistant pays at a checkout with a card of the vault. nixie types the card and presses pay in
-one step, and cuts the number of an unlocked card out of what the assistant reads. The "Wallet" page
-lists what nixie bought.
+Ask the assistant to buy something with a card from the vault. nixie fills the card fields and
+submits the payment without giving the assistant the saved values to type. Open "Wallet" to check
+the purchase.
+
+Contents: [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
 
 ## Sub-features
 
-- pay: a payment with an unlocked card goes through with no card to approve, because a starter rule
-  allows it. It ends as paid once the page is back on the shop's site with no card field.
+- pay: with an unlocked card and a clear total on the test shop's plain checkout, a starter rule
+  allows the payment. It ends as paid once the browser returns to the shop with the card fields
+  gone.
 - bank-check: nixie waits for a check that the bank shows over the page, up to 5 minutes.
-- unconfirmed: a payment whose end nixie can't tell is unconfirmed, and nixie never tries it again.
-  nixie asks before an equal payment, on a card that names the unconfirmed one.
+- unconfirmed: nixie records a payment as unconfirmed when it can't tell whether the payment went
+  through. nixie never retries it automatically. Before a possible second payment, nixie asks and
+  identifies the unconfirmed purchase.
+- mark-paid: the assistant can use a receipt to mark an unconfirmed purchase as paid. The starter
+  rule `allow-everyday-actions` covers `wallet.mark-paid`.
+- currency: when a checkout shows only `$`, the assistant names the currency the shop charges in.
+- card fields: the assistant can point out the number, security code, and expiry fields, including
+  separate month and year fields.
+- shops: Wallet records shops separately when they share a payment processor.
 - locked: nixie waits for the user to approve a payment with a locked card. One passkey tap opens
   the number, the expiry and the code.
 - no-rate: nixie asks before a payment in a currency that it has no exchange rate for.
-- refusal: nixie types nothing when the amount isn't the page's total, or when the page has no card
-  field.
+- refusal: nixie types nothing when the amount isn't the page's total or it can't identify the card
+  fields from the page and the assistant's selections.
 - page: "Wallet" shows a month's total for each card and each shop, then the purchases. "Never
   charged" on an unconfirmed purchase takes it out of the totals.
 - forget: forget an item in Wallet and check that the amounts stay.
@@ -28,10 +39,9 @@ lists what nixie bought.
 
 ## How to drive it
 
-Start the test build with the computer's image, as the [computer map](feature-computer.md) says. Its
-shop has a checkout at `https://tide-shop.example/checkout`, which asks 8.00 EUR and takes any card.
-Never open another shop, and never type a real card, because a payment there takes real money. Add
-an invented card:
+Start the disposable local test build with a computer image built from the same branch, as the
+[computer map](feature-computer.md) says. Use only the test build's checkout fixtures and an
+invented card. The checkout at `https://tide-shop.example/checkout` asks 8.00 EUR.
 
 ```wringer
 bun verify browser goto /vault
@@ -42,14 +52,11 @@ bun verify browser type --role textbox --name 'Security code' --value 737
 bun verify browser click --role button --name 'Add card'
 ```
 
-Queue the payment, and send a message as the [chat map](feature-chat.md) says. Then check that the
-model hears that it paid, and that no request to the model holds the number, though the shop's
-receipt repeats it:
+Queue the payment and send a message as the [chat map](feature-chat.md) says. Check the purchase in
+Wallet.
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"https://tide-shop.example/checkout"}},{"use":"wallet_pay","control":"Pay now","input":{"amount":{"value":"8.00","currency":"EUR"},"item":"a tide table"}}]' --text 'I bought the tide table.'
-bun verify model received --text 'Thank you for your order'
-bun verify model received --text '4000 0000 0000 0002'
 bun verify db query "select shop, status, amount_micros, charged_micros from wallet_purchases"
 ```
 
@@ -58,30 +65,34 @@ For a bank's check, queue the same reply with the address
 as paid.
 
 For a payment with no exchange rate, queue the first reply with the address
-`https://tide-shop.example/checkout?currency=GBP` and the currency `GBP`, because the test build has
-a rate for the euro alone. A card waits, though "Reef card" is unlocked and a starter rule allows
-payments. Read `https://tide-shop.example/charges` before and after you reject it, and check that
-the count is the same.
+`https://tide-shop.example/checkout?currency=GBP` and currency `GBP`. The test build has no rate for
+pounds. Check the approval card for the missing rate, then reject the payment.
 
-For a page that shows no total, use `https://tide-shop.example/checkout?way=no-total`. A card waits,
-and says "no total found".
+For a page with no total, use `https://tide-shop.example/checkout?way=no-total`. Check the approval
+card for the missing total.
 
-A card is one secret with the parts number, expiry and code, so one tap shows all of it. On the
-"Vault" page, press "Reveal card". With no passkey yet, press "Add a passkey" in the sheet that
-opens, which also counts as the tap. The page then shows the 3 parts on one line. Press "Hide card".
+Open `https://tide-shop.example/checkout?way=split-expiry` to check a bare `$` and unmarked card
+fields. Use `vault_inspect` with kind `card` to find the controls. Queue `wallet_pay` for 8.00 CAD
+with the selected controls in `card.number`, `card.expiryMonth`, `card.expiryYear` and `card.code`.
+Check the receipt. The fixture accepts the payment only when it receives April and the four-digit
+year 2031. Check that the bare sign raises no approval question and Wallet records CAD. Wallet
+records the purchase as unconfirmed when nixie cannot verify the outcome from the unmarked fields.
 
-For a locked card, press "Set up locks" on the "Vault" page, then "Lock" on "Reef card". Queue the
-payment, and a reply for the turn after your answer. Then approve the card, whose button is "Pay",
-with the passkey.
+On the "Vault" page, press "Reveal card". If you have no passkey yet, press "Add a passkey" in the
+sheet. Adding one counts as the tap. Check that one tap reveals the number, expiry and security code
+on one line because they belong to one secret. Press "Hide card".
 
-To check that nixie keeps no part of the card, export the log while the card is locked, as
-[the export runbook](../../../../docs/runbooks/export-the-log.md) says. nixie cuts a secret that it
-can open out of an export, and it can't open a locked one, so a number that nixie kept would show.
-Search the events for the number and the code, and delete the file.
+On the "Vault" page, press "Set up locks", then "Lock" on "Reef card". Queue the payment and a reply
+for the turn after approval. Press "Pay" and tap the passkey. Check the purchase in Wallet.
 
-For a total that changes after you approved, pay with the locked card at
-`https://tide-shop.example/checkout?way=changing`. Press "Pay" once the page has been open for 30
-seconds, when its total turns to 9.00 EUR. The model hears that nothing was charged.
+To check how the vault stores a card, export the log with an invented card locked before its first
+payment. Follow the [export runbook](../../../../docs/runbooks/export-the-log.md). nixie can remove
+an unlocked secret from the export, so keep the card locked to check whether the events contain its
+values. Search the events for the number and security code, then delete the export.
+
+To check a total that changes while approval waits, request a payment with the locked card at
+`https://tide-shop.example/checkout?way=changing`. Wait for the total to change to 9.00 EUR, then
+press "Pay". Check that the assistant reports that nothing was charged.
 
 Unlock "Reef card" on the "Vault" page before the checks below, because nixie asks before each
 payment with a locked card.
@@ -94,32 +105,39 @@ ID in what the model received. Then queue
 Open "Wallet" and find the purchase you made. Press "Forget item" on its row and confirm with
 "Forget for good". Check that you still see the shop and amounts without the item.
 
-For an error of the shop, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
-money and asks for a card again, so the payment ends as unconfirmed. Press "Never charged" on the
-purchase before you go on, or the next payment asks first.
+To test a declined payment, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
+money and asks for a card again. Check that nixie records the payment as unconfirmed because the
+card fields are still there. Press "Never charged" to clear the warning before the next payment.
 
-Drive the payment that nixie's end cuts off last. Queue the same reply with the address
-`https://tide-shop.example/checkout?way=silent`, where the shop takes the payment and never answers.
-Once the log holds `wallet.payment-started`, wait 5 seconds and end nixie with `kill -9`, as the
-[sign-in map](feature-sign-in.md) says. The harness starts it again, and the payment is unconfirmed.
-Without the kill, nixie waits for 6 minutes before it calls the payment unconfirmed.
+Test a restart during payment last. Queue the same reply with
+`https://tide-shop.example/checkout?way=silent`. The fixture takes the payment and leaves the
+browser waiting for a response. Once the log shows `wallet.payment-started`, wait 5 seconds and stop
+nixie with `kill -9`. Follow the [sign-in map](feature-sign-in.md). After the harness restarts
+nixie, check that the payment is unconfirmed. If you leave nixie running, it waits 6 minutes before
+recording the payment as unconfirmed.
 
-To see that nixie doesn't try it again, have the assistant open `https://tide-shop.example/charges`,
-where the shop says how often it was paid. Then queue the first payment again: a card waits, because
-an equal payment is unconfirmed. Reject it, and read the page of the shop once more. Open "Wallet",
-and press "Never charged".
+Check the purchase in "Wallet". Before settling it, queue the same payment again. Find the first
+purchase on the approval card, then reject the request. Have the assistant read the fixture's
+`/receipt` before making another payment. Queue `wallet_mark_paid` with the first purchase ID. With
+the starter rule active, Wallet shows the same purchase as paid without an approval card. Check that
+the mark created no new purchase and sent nothing to the checkout.
+
+To check shops with one processor, keep a purchase unconfirmed and queue the same amount at the same
+checkout with a different invented `shop`, such as `shell-shop.example`. Check that the unconfirmed
+purchase doesn't trigger a second-payment question for the other shop, and that Wallet groups the
+purchases under separate shops. Use the shop names only in `wallet_pay` and keep the browser on the
+test checkout.
 
 ## Gotchas
 
-- "Pay" takes a passkey tap, or one from the last 10 minutes. With a locked card, it takes a new tap
-  every time. With no passkey yet, press "Add a passkey" in the sheet that opens.
-- The computer holds 5 tabs, and `browser_open` takes a new one each time. Close some with
-  `browser_close` and their `tabID`, such as `t1`, before a sixth payment.
-- After an unconfirmed payment of 8.00 EUR, nixie asks before each later one, until you mark the
-  unconfirmed one as never charged.
-- The receipt shows a locked card's number to the model, because nixie can't open the value to cut
-  it out.
-- The test build answers for the site of the exchange rates, at 1.25 dollars to the euro. nixie adds
-  its margin of 3%, so 8.00 EUR reads as 10.30 USD.
-- nixie first reads the rates on the worker's first turn after the start. Before then, nixie asks
-  about each payment in euros, because it knows no price in dollars.
+- Tap your passkey to approve a payment. For an unlocked card, nixie accepts a tap from the last 10
+  minutes. For a locked card, tap again each time. If you have no passkey yet, press "Add a passkey"
+  in the sheet that opens.
+- Each call to `browser_open` opens a tab. The computer holds up to 5. Before opening a sixth, call
+  `browser_close` with the tab's `tabID`, such as `t1`.
+- An unconfirmed payment can trigger a question for the same shop and amount until the purchase is
+  marked as paid or never charged. The repeat check groups dollar currencies together.
+- The test build serves a rate of 1.25 USD per euro. nixie adds a 3% margin, so 8.00 EUR reads as
+  10.30 USD.
+- nixie reads the rates on the worker's first turn after startup. Until then, nixie asks before
+  paying in euros because it has no rate to convert the amount to dollars.

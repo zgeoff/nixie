@@ -11,7 +11,6 @@ import { collectEndsInUse } from './collect-ends-in-use.ts';
 import { collectMovedTurn } from './collect-moved-turn.ts';
 import { collectSummaryFailures } from './collect-summary-failures.ts';
 import { collectUnmatchedInputs } from './collect-unmatched-inputs.ts';
-import { countTurnRequests } from './count-turn-requests.ts';
 import { findContextTokens } from './find-context-tokens.ts';
 import { findHeadsUp } from './find-heads-up.ts';
 import type { Oversize } from './find-oversize.ts';
@@ -119,9 +118,6 @@ export interface StepFacts extends OpeningFacts {
   // The newest message that waits behind the open turn, or null. On a lasting thread it cuts one
   // retry's wait short, and never a second.
   readonly newMessageID: string | null;
-
-  // How many requests a turn may send, or null for no limit.
-  readonly requestLimit: number | null;
 
   // The run the thread works for now, or null; a turn opened under another one stops, so a run's work
   // never joins a turn that isn't its own.
@@ -443,10 +439,6 @@ function pickRequestStep(
   const requests = turn.filter(
     (record) => record.kind === 'request-started' && record.purpose === 'turn',
   ).length;
-
-  if (facts.requestLimit !== null && countTurnRequests(turn) >= facts.requestLimit) {
-    return { kind: 'end-turn', turnID, end: { outcome: 'limit' } };
-  }
 
   const renewal = pickRenewalReason(records);
 

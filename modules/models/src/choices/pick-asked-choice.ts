@@ -1,6 +1,6 @@
 import type { ModelChoice } from '@heynixie/agent';
 import { P, match } from 'ts-pattern';
-import type { AskedFor, Choices } from '../types.ts';
+import type { AskedFor, Choices, NamedModel } from '../types.ts';
 
 export type AskedChoice =
   | { readonly kind: 'chosen'; readonly choice: ModelChoice }
@@ -17,21 +17,20 @@ export function pickAskedChoice(choices: Choices, asked: AskedFor): AskedChoice 
       choices.small === null ? { kind: 'off' } : { kind: 'chosen', choice: choices.small },
     )
     .with({ role: 'conversation' }, () => toChosen(choices.conversation))
-    .with({ role: 'task' }, { taskModel: null }, () =>
-      toChosen(choices.task ?? choices.conversation),
-    )
-    .with({ taskModel: P.string }, (named) => {
-      const taskModel = Object.hasOwn(choices.taskModels, named.taskModel)
-        ? choices.taskModels[named.taskModel]
-        : undefined;
+    .with({ agentModel: P.string }, (named) => {
+      const choice = findNamed(choices.agentModels, named.agentModel);
 
-      return taskModel === undefined
-        ? { kind: 'name-gone', name: named.taskModel }
-        : { kind: 'chosen', choice: taskModel.choice };
+      return choice === null
+        ? { kind: 'name-gone', name: named.agentModel }
+        : { kind: 'chosen', choice };
     })
     .exhaustive();
 }
 
 function toChosen(choice: ModelChoice | null): AskedChoice {
   return choice === null ? { kind: 'none-chosen' } : { kind: 'chosen', choice };
+}
+
+function findNamed(models: Readonly<Record<string, NamedModel>>, name: string): ModelChoice | null {
+  return Object.hasOwn(models, name) ? (models[name]?.choice ?? null) : null;
 }

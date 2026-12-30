@@ -41,7 +41,6 @@ export function serveControl(
       [routes.sendUpload.path]: makeRouteHandler(routes.sendUpload, handlers.sendUpload),
       [routes.postMessage.path]: makeRouteHandler(routes.postMessage, handlers.postMessage),
       [routes.advanceClock.path]: makeRouteHandler(routes.advanceClock, handlers.advanceClock),
-      [routes.advanceToTask.path]: makeRouteHandler(routes.advanceToTask, handlers.advanceToTask),
       [routes.updateSandboxHost.path]: makeRouteHandler(
         routes.updateSandboxHost,
         handlers.updateSandboxHost,
@@ -100,7 +99,6 @@ export function serveControl(
       ),
       [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
       [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),
-      [routes.tasks.path]: makeRouteHandler(routes.tasks, handlers.tasks),
       [routes.actionProposals.path]: makeRouteHandler(
         routes.actionProposals,
         handlers.actionProposals,

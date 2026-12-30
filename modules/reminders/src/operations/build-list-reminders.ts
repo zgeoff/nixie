@@ -15,7 +15,9 @@ const listedReminder = z.strictObject({
   name: field.modelText(),
   note: field.modelText(),
   timing: z.string(),
-  state: z.enum(['scheduled', 'delivered']),
+  state: z.enum(['scheduled', 'held', 'delivered']),
+  threadID: z.string().exactOptional(),
+  heldReason: z.string().exactOptional(),
   nextAtMs: field.time().nullable(),
   cameAtMs: z.array(field.time()),
 });
@@ -35,13 +37,22 @@ export function buildListReminders(
   z.infer<typeof listRemindersInput>,
   z.infer<typeof listRemindersOutput>
 > {
+  const addressing = ports.addressing;
+
+  const item =
+    addressing === undefined
+      ? listedReminder
+      : listedReminder.extend({
+          threadID: field.id(addressing.threadSubjectType).exactOptional(),
+        });
+
   return {
     description:
-      'Lists the reminders still to come, and the one-time reminders that came in the last 24 hours, the one set last first. Each has its ID, name, note, time in words, state, next time and the last 3 times it came. Use it to answer what reminders {{ owner.name }} has, or to find the ID of one to change. Cancelled reminders are left out. When next is not null, more are left, so pass it as after.',
+      'Lists active and held reminders, and one-time reminders that came in the last 24 hours, newest set first. Each has its ID, name, note, timing and recent times. For a reminder sent to a thread, the list gives its thread and any reason it is held. Use the list to answer what reminders {{ owner.name }} has or to find one to change. When next is present, pass it as after to get more.',
     toolName: 'reminders_list',
     input: listRemindersInput,
     content: [],
-    output: listRemindersOutput,
+    output: listRemindersOutput.extend({ reminders: z.array(item) }),
     impact: () => READS_REMINDERS,
     describe: () => ({ sentence: 'List reminders', fields: [] }),
     apply: async (tx, input) => {
@@ -53,7 +64,7 @@ export function buildListReminders(
 
       for await (const reminder of readReadableReminders(tx, input.after ?? null)) {
         const [nextAtMs = null] =
-          reminder.row.state === 'scheduled'
+          reminder.row.state === 'scheduled' && reminder.row.held_reason === null
             ? await ports.timers.readNext(tx.wired, reminder.row.reminder_id, 1)
             : [];
 
@@ -131,12 +142,16 @@ interface ListedFacts {
 }
 
 function buildListedReminder(reminder: ReadableReminder, facts: ListedFacts): ListedReminder {
+  const state = reminder.row.state === 'delivered' ? 'delivered' : 'scheduled';
+
   return {
     reminderID: toReminderID(reminder.row.reminder_id),
     name: reminder.content.name,
     note: reminder.content.note,
     timing: formatTiming(reminder.content.when, facts.zone),
-    state: reminder.row.state === 'delivered' ? 'delivered' : 'scheduled',
+    state: reminder.row.held_reason === null ? state : 'held',
+    ...(reminder.row.thread_id === null ? {} : { threadID: reminder.row.thread_id }),
+    ...(reminder.row.held_reason === null ? {} : { heldReason: reminder.row.held_reason }),
     nextAtMs: facts.nextAtMs,
     cameAtMs: [...parseRecentTimes(reminder.row.recent_ms)],
   };

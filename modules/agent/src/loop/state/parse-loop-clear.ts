@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { FailureKind, Stop, TurnOutcome } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { ToolUseOutcome } from '../types.ts';
+import { FILE_SELECTION_SCHEMA } from './file-selection-schema.ts';
 import { KEPT_FILES_SCHEMA } from './kept-files-schema.ts';
 import type {
   ClearReason,
@@ -96,6 +97,7 @@ const queuedWake = z.object({ key: z.string() });
 const cursor = z.object({ messageID: z.string() });
 
 const context = z.object({
+  sourceRefs: z.array(subjectRef).exactOptional(),
   turnID: z.string(),
   shownItems,
   zone,
@@ -103,6 +105,7 @@ const context = z.object({
 });
 
 const opened = z.object({
+  sourceRefs: z.array(subjectRef).exactOptional(),
   reason: z.enum(OPENING_REASONS),
   digest: z.string(),
   model: z.string(),
@@ -119,6 +122,16 @@ const choice = z.object({
   upstream: z.string().exactOptional(),
 });
 
+const selection = z.object({
+  openingID: z.string(),
+  seenSeq: z.number(),
+  recentFromSeq: z.number().nullable(),
+  pictures: z.array(z.string()),
+  liveResults: z.array(z.string()).exactOptional(),
+  files: FILE_SELECTION_SCHEMA.nullable().exactOptional(),
+  version: z.string(),
+});
+
 const requestStarted = z.object({
   turnID: z.string(),
   requestID: z.string(),
@@ -127,6 +140,7 @@ const requestStarted = z.object({
   isFull: z.literal(true).exactOptional(),
   contextWindow: z.number(),
   choice,
+  selection: selection.exactOptional(),
 });
 
 const toolUseRef = z.object({ id: z.string(), name: z.string() });
@@ -170,6 +184,7 @@ const requestEnded = z.object({
 const turnEnded = z.object({
   turnID: z.string(),
   outcome: z.enum(TURN_OUTCOMES),
+  reason: z.string().exactOptional(),
   silent: z.boolean().default(false),
   omitted: z.boolean().default(false),
 });
@@ -188,6 +203,8 @@ const compacted = z
 const cleared = z.object({ reason: z.enum(CLEAR_REASONS) });
 
 const renewed = z.object({
+  sourceRefs: z.array(subjectRef).exactOptional(),
+  fileIDs: z.array(z.string()).exactOptional(),
   reason: z.enum(RENEWAL_REASONS),
   afterMessageID: z.string().nullable(),
   zone,
@@ -262,7 +279,7 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
     .with(LOOP_KINDS.limited, (kind) => ({ kind: 'limited', ...parseStored(kind, request, clear) }))
     .with(LOOP_KINDS.interrupt, (kind) => ({
       kind: 'interrupt',
-      ...parseStored(kind, turn, clear),
+      ...parseStored(kind, turn.extend({ post: subjectRef.exactOptional() }), clear),
     }))
     .with(LOOP_KINDS.news, (kind) => ({ kind: 'news', ...parseStored(kind, news, clear) }))
     .with(LOOP_KINDS.taskState, (kind) => ({
@@ -277,13 +294,20 @@ export function parseLoopClear(event: LoopEvent): LoopClear {
 // An input that a queued wake opened its turn with says so.
 const inputKind = z.object({ wake: z.boolean().optional() });
 
+const audience = {
+  audienceMembershipIDs: z.array(z.string()).exactOptional(),
+  membershipVersion: z.number().exactOptional(),
+};
+
 const wakeInput = z.object({
+  ...audience,
   turnID: z.string(),
   key: z.string(),
   scopeID: z.string().exactOptional(),
 });
 
 const messageInput = z.object({
+  ...audience,
   turnID: z.string(),
   messageID: z.string(),
   source: subjectRef,

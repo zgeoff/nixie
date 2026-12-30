@@ -5,6 +5,7 @@ export const CONTROL_ATTRIBUTE = 'data-nixie-e';
 
 // The attribute of a field that nixie typed a secret into. Its value is never read back.
 export const SECRET_ATTRIBUTE = 'data-nixie-s';
+export const CARD_SECRET_MARK = 'card';
 
 // The attribute that names a frame's place on the page that embeds it.
 export const FRAME_ATTRIBUTE = 'data-nixie-f';

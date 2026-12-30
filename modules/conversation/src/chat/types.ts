@@ -1,11 +1,17 @@
-import type { AgentReads, IdleWake, SummaryTarget } from '@heynixie/agent';
+import type { AgentReads, IdleWake, ModelThreadsOptions, SummaryTarget } from '@heynixie/agent';
 import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { SettingsTables } from '@heynixie/settings';
 import type { Message } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
+import type { OrdinaryOptions, OrdinaryTables } from '../ordinary/types.ts';
+import type { ScheduleTables } from '../schedule/types.ts';
 
 export interface CreateConversationOptions {
+  readonly ordinary?: OrdinaryOptions;
+
   // The system prompt, read as each step begins.
-  readonly renderSystem: (wired: WiredRead) => Promise<string>;
+  readonly renderSystem: (wired: WiredRead, inboxID: string) => Promise<string>;
+  readonly readPrompt?: ModelThreadsOptions<ChatScope>['readPrompt'];
 
   // The part of that prompt that says who the assistant is, so a restart can say that it changed. Left
   // out, the assistant hears of no such change.
@@ -26,7 +32,11 @@ export interface CreateConversationOptions {
 
   // Words a message that another feature sent, for the user's own view of the conversation. null when
   // nothing is left to read.
-  readonly wordForUser: (wired: WiredRead, message: Message) => Promise<string | null>;
+  readonly wordForUser: (
+    wired: WiredRead,
+    message: Message,
+    inboxID?: string,
+  ) => Promise<string | null>;
 
   // The name of the device the user acts from, by the cause of their action, or null for none. Left
   // out, no message shows one.
@@ -42,19 +52,30 @@ export interface CreateConversationOptions {
   readonly idleWake?: IdleWake;
 }
 
-export interface ChatTables {
-  // The timer of each wait for a quiet conversation, which comes when its window may be quiet, and at
-  // least each hour. Nothing up to after_ms counts, such as a window that had its firing.
-  conversation_quiet: { wait_id: string; timer_key: string; after_ms: number };
+export type ChatTables = SettingsTables<'conversation', 'wake-limit'> &
+  OrdinaryTables &
+  ScheduleTables & {
+    // The timer of each wait for a quiet conversation, which comes when its window may be quiet, and at
+    // least each hour. Nothing up to after_ms counts, such as a window that had its firing.
+    conversation_quiet: { wait_id: string; timer_key: string; after_ms: number };
 
-  // Each send that the user stopped before it went.
-  conversation_stopped: { send_id: string };
-}
+    conversation_held_legacy_starts: { wait_id: string; reason: string };
+
+    // Each send that the user stopped before it went.
+    conversation_stopped: { send_id: string };
+  };
 
 export interface ChatScope extends Scope {
   readonly name: 'conversation';
   readonly tables: ChatTables;
-  readonly subjects: 'conversation.window' | 'conversation.stop';
+  readonly subjects:
+    | 'conversation.window'
+    | 'conversation.stop'
+    | 'conversation.thread'
+    | 'conversation.message'
+    | 'conversation.membership'
+    | 'conversation.schedule'
+    | 'conversation.wake-limit';
 }
 
 export type ChatKit = FeatureKit<ChatScope>;

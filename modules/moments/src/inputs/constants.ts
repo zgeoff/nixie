@@ -29,15 +29,3 @@ export const momentText = z
   .string()
   .max(MAX_TEXT_LENGTH)
   .regex(/\S/u, 'the text needs at least one word');
-
-export const edgeRef = field.subject(['threads.message', 'kernel.action']);
-
-export type EdgeRef = z.infer<typeof edgeRef>;
-
-export const firstField = edgeRef.describe(
-  'The first message or tool use of the stretch, by the ID you see on it, such as a message of this conversation.',
-);
-
-export const lastField = edgeRef.describe(
-  'The last message or tool use of the stretch, by its ID. It is the first one again, or comes after it.',
-);

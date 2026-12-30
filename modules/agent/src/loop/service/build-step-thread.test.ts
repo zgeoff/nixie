@@ -44,6 +44,7 @@ async function setupTest(forStep: (step: ToolStep) => ToolSurface) {
   const step: Step = {
     thread: { id: 'thread-1', run: null, openedAtMs: 0 },
     capability,
+    origin: capability.origin,
     unread: refuse,
     readPast: refuse,
     act: (key, operation, input) => capability.actByName(operation, input, { once: key }),

@@ -2,7 +2,7 @@ import type { PlaceReach } from '../types.ts';
 
 export type PlaceEntry = Exclude<PlaceReach, 'none'>[number];
 
-// The place of a task's parsed line, as a rule lists it.
+// A parsed place, as a rule lists it.
 export function toPlaceEntry(place: string): PlaceEntry {
   const at = place.indexOf(' ');
 

@@ -89,6 +89,7 @@ try {
   const setReminder = async () => {
     const result = await inAct.run(true, () =>
       started.nixie.you.act('reminders.set', {
+        threadID: 'conversation',
         name: 'Ferns',
         note: 'Water the ferns',
         when: { at: DUE_AT_MS },

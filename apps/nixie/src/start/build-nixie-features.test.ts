@@ -149,12 +149,15 @@ test.each([
     { kind: 'refused', refusal: { kind: 'own-machine', server: 'meadow' } },
   ],
   [
-    'an address with no https',
-    { url: 'http://localhost:8080/mcp' },
+    'an HTTP address without a private network',
+    { url: 'http://meadow.example/mcp' },
     {
       kind: 'invalid',
       issues: [
-        { path: ['url'], message: 'write an https address, such as https://garden.example/mcp' },
+        {
+          path: ['url'],
+          message: 'write an https address, or give the private network that the server is in',
+        },
       ],
     },
   ],
@@ -172,7 +175,7 @@ test.each([
   expect(connected).toMatchObject(refused);
 });
 
-test('it publishes no widget that fetches from a machine at home or from this one, and asks nobody', async () => {
+test('it asks before publishing a widget that reads a home-network address over HTTP', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.startWithLocalOrigin('https://shed.example.test');
 
@@ -182,40 +185,29 @@ test('it publishes no widget that fetches from a machine at home or from this on
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
-  const publish = async (url: string) => {
-    const written = await conversation.act('screens.write-widget', {
-      name: `Tides at ${url}`,
-      manifest: { sources: [{ url }] },
-      put: [{ path: 'index.html', text: '<p>Tides</p>' }],
-    });
+  const written = await conversation.act('screens.write-widget', {
+    name: 'Greenhouse temperature',
+    manifest: { sources: [{ url: 'http://greenhouse.example/status', within: '192.168.1.0/24' }] },
+    put: [{ path: 'index.html', text: '<p>Temperature</p>' }],
+  });
 
-    invariant(written.kind === 'done', 'the widget is written');
+  invariant(written.kind === 'done', 'the widget is written');
 
-    return conversation.act('screens.publish-widget', {
-      widgetID: written.value.widgetID,
-      revision: 1,
-    });
-  };
-
-  const published = await Promise.all([
-    publish('https://192.168.1.7/status'),
-    publish('https://10.0.0.4/'),
-    publish('https://[fd00::7]/'),
-    publish('https://router/'),
-    publish('https://shed.example.test/status'),
-  ]);
+  const published = await conversation.act('screens.publish-widget', {
+    widgetID: written.value.widgetID,
+    revision: 1,
+  });
 
   const cards = await nixie.you.act('kernel.questions', { state: 'open' });
 
-  expect({ published, cards }).toMatchObject({
-    published: [
-      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://192.168.1.7' } },
-      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://10.0.0.4' } },
-      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://[fd00::7]' } },
-      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://router' } },
-      { kind: 'refused', refusal: { kind: 'private-site', site: 'https://shed.example.test' } },
-    ],
-    cards: { kind: 'done', value: [] },
+  invariant(cards.kind === 'done', `the questions read ended ${cards.kind}`);
+
+  expect({
+    published: published.kind,
+    cards: cards.value.map((card) => card.operation),
+  }).toStrictEqual({
+    published: 'asked',
+    cards: ['screens.publish-widget'],
   });
 });
 
@@ -613,6 +605,45 @@ test('it tells a browser of a waiting card, unasked, once no page was on screen 
       },
     ],
     true,
+  ]);
+});
+
+test("it links a due reminder's notice to the thread that the reminder came to", async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  const opened = await notified.nixie.you.act('conversation.create-thread', {
+    message: 'Plan the orchard.',
+  });
+
+  invariant(opened.kind === 'done', () => `the thread ended ${JSON.stringify(opened)}`);
+
+  const threadID = opened.value.threadID;
+  const dueAtMs = notified.clock.now() + 60_000;
+
+  await notified.nixie.you.act('reminders.set', {
+    name: 'Prune the pear',
+    note: 'Take the long ladder.',
+    when: { at: dueAtMs },
+    threadID,
+  });
+
+  await notified.nixie.you.act('reminders.set', {
+    name: 'Water the fern',
+    note: 'Half a can.',
+    when: { at: dueAtMs + 600_000 },
+    threadID: CONVERSATION_THREAD_ID,
+  });
+
+  await notified.passUntil(() => phone.listReceived().length > 0);
+
+  notified.clock.advance(600_000);
+
+  await notified.passUntil(() => phone.listReceived().length > 1);
+
+  expect(phone.listReceived()).toMatchObject([
+    { text: 'Prune the pear', link: `https://nixie.example/threads/${threadID}` },
+    { text: 'Water the fern', link: 'https://nixie.example/' },
   ]);
 });
 

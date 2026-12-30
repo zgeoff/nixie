@@ -117,7 +117,7 @@ export function buildFind(
       return done({
         notes,
         next: found.hits.length > start + NOTES_PER_PAGE ? start + NOTES_PER_PAGE : null,
-        ...pickSearchFacts(input, found),
+        ...pickSearchFacts(input, vector, found),
       });
     },
   };
@@ -125,14 +125,15 @@ export function buildFind(
 
 function pickSearchFacts(
   input: FindInput,
+  vector: QueryVector,
   found: SearchResult,
 ): Pick<FindOutput, 'searchedBy' | 'isMeaningPartial'> {
-  if (input.by === 'words') {
+  if (vector.kind === 'none' && vector.reason === 'no-text') {
     return { searchedBy: 'words', isMeaningPartial: false };
   }
 
   return {
-    searchedBy: found.mode === 'keyword' ? 'words' : (input.by ?? 'both'),
-    isMeaningPartial: found.fallback !== undefined,
+    searchedBy: vector.kind === 'none' || found.mode === 'keyword' ? 'words' : (input.by ?? 'both'),
+    isMeaningPartial: found.fallback !== undefined || found.hasFailedDocuments === true,
   };
 }

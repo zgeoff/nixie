@@ -12,8 +12,8 @@ between a feature and the distribution.
 2. Add the package to `apps/nixie/package.json`. In `apps/nixie/src/start/`, add the feature to the
    list in `build-nixie-features.ts`. Supply its connections to other features there.
 3. Give each operation installed at startup a row in `build-nixie-capabilities.ts` in the same
-   folder. Use `you` for the user. Give `conversation`, `tasks` and `calls` access to assistant
-   tools. If an operation needs a browser or belongs to one kind of work, grant access only to
+   folder. Use `you` for the user, `conversation` for agents in threads and `calls` for agents on
+   calls. If an operation needs a browser or belongs to one kind of work, grant access only to
    callers that can use it. Expect startup to refuse a missing row. For operations the feature
    discovers later, choose the callers through the feature's `usableBy` setting.
 4. Run `bun install`, then `bun run package-map`, `bun run schema:revisions` and

@@ -57,6 +57,9 @@ keeps its files together as a project. Edits build on the newest
 This lets the assistant preview a draft or put an earlier revision back on the wall without losing
 later edits.
 
+When the assistant places a page in a region for a set time while the screen is offline, the server
+starts its timer when the screen reconnects.
+
 Two screens can use the same timetable for different stops. Before publishing a change, the server
 checks that the revision still accepts the settings on every screen using it. If even one stop no
 longer fits, the server changes none of the screens.
@@ -66,3 +69,9 @@ picture on that screen. On each request the server checks that the session is st
 screen still shows the item. A page can refer to the files of its widget revision and its declared
 pictures and packages. Switching the display can therefore withdraw access to a file even when the
 tablet still knows its address.
+
+The server fetches a widget's declared data sources, including sources on a private network. When
+the assistant publishes or places a widget, nixie checks the declared address and network range
+against the user's [rules](../policy/rules.md). To refresh the data, nixie uses the same address and
+range under the
+[rules for background work](../policy/outside-access.md#when-theres-nobody-to-answer).

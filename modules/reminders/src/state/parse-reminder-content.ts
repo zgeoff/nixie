@@ -12,7 +12,7 @@ export function parseReminderContent(opened: PayloadOpened | undefined): Reminde
     // A set and an edit hold the same.
     const event = parseReminderEvent('reminders.edited', opened.payload);
 
-    return 'payload' in event ? event.payload : null;
+    return event.kind === 'reminders.edited' ? event.payload : null;
   } catch {
     return null;
   }

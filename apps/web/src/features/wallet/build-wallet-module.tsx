@@ -14,7 +14,7 @@ export function buildWalletModule(options: WalletModuleOptions): WebModule<'wall
       createRoute({
         getParentRoute: () => root,
         path: '/wallet',
-        component: () => <WalletPage cardsPage={options.cardsPage} linkPayer={options.linkPayer} />,
+        component: () => <WalletPage cardsPage={options.cardsPage} />,
       }),
     ],
     watches: [

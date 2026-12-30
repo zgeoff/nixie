@@ -28,25 +28,24 @@ When `nixie start` refuses, look for the cause in its output:
    nixie backup --to <backup_folder>
    ```
 
-   Expect: `backed up <data_path> into <backup_folder>`, with how long the copy took, and exit
-   code 0.
+   Expect: `backed up <data_path> into <backup_folder>`, with the time to copy the store and any
+   separate files, and exit code 0.
 
 2. Keep a copy of the root key file at `NIXIE_ROOT_KEY_PATH` somewhere safe, apart from the backup.
    The backup holds no root key, and opens only with that key.
 3. Encrypt the folder before you put it in storage. nixie seals the contents of each record, but
    someone without the root key can still read other parts of the database.
 
-When nixie is running, it makes the copy itself, and keeps working meanwhile. A running nixie copies
-the files folder that `nixie start` has in `NIXIE_FILES_DIR`, and ignores the command's own
-`NIXIE_FILES_DIR`. When nixie is stopped, the command copies the store, and copies the files folder
-only when you set `NIXIE_FILES_DIR`. When nixie keeps files in a folder and you leave the setting
-out, the command refuses.
+When nixie is running, it makes the copy and keeps working. It reads attachments from the
+`NIXIE_FILES_DIR` that `nixie start` uses. When nixie is stopped, set the command's
+`NIXIE_FILES_DIR` to the folder that holds its attachments. If the store keeps attachments in a
+folder and you leave the setting out, the command refuses.
 
 The backup folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it.
-Keep the two files together. When the backup copies the files folder, the backup folder also holds
-`files`, with each whole file from the files folder. The backup leaves out each half-written file,
-whose name ends in `.partial`. When nixie has kept files and their folder is gone, the backup
-refuses. Put the folder back, or fix `NIXIE_FILES_DIR`.
+Keep the two files together. For attachments stored outside SQLite, the backup has a `files` folder
+with the files referenced by the snapshot. The backup refuses when one of those files is missing or
+the wrong size. Put the folder back, fix `NIXIE_FILES_DIR`, or recover the affected files from an
+older backup.
 
 ## Back up on a schedule
 
@@ -97,6 +96,9 @@ lost keys, choose another backup.
 
 The backup must hold every file its store keeps outside the database, even when those files are
 already at the destination. Restore adds files the destination lacks and preserves the files there.
+If a required file at the destination differs from the backup, keep both copies. Restore the backup
+in a [trial](#test-a-restore) and [open the attachment there](#open-an-attachment-in-the-trial). If
+the backup file opens, move the destination copy aside and retry.
 
 1. Get the backup's folder back onto this machine, such as with
    `restic restore latest --target <empty_folder>`. Put your copy of the root key at
@@ -120,8 +122,8 @@ already at the destination. Restore adds files the destination lacks and preserv
 
    Expect: `restored <data_path> from <backup_folder>`.
 
-5. Start nixie. It starts held: until you resume it, no task, timer, approval or send runs, and the
-   conversation keeps your messages without an answer. For the reason, read
+5. Start nixie. Nixie holds thread work, timers, approvals and sends until you resume it. You can
+   still post messages while held. For the reason, read
    [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
 6. Sign each device in again with a code from `nixie enrol-code`. The first start signed every
    device out, so a device that you signed out after the backup can't get back in.
@@ -137,39 +139,43 @@ already at the destination. Restore adds files the destination lacks and preserv
 
 Restore a backup into a folder of its own. Your live nixie can keep running.
 
-1. Make an empty folder for the trial. Restore the backup into it without `--yes`, with a data path
-   and a files folder of its own, so the restore never touches your live store. Use the root key for
-   the backup as `<root_key_path>`. Keep `env -i` on each command so a live configuration file can't
-   override the trial paths:
+1. Restore into a new trial folder without `--yes`. Use the backup's root key as `<root_key_path>`.
+   Keep steps 1–3 in the same Bash shell. The commands set `NIXIE_FILES_DIR` when the backup has a
+   `files` folder. Leave it unset when the backup keeps attachments in SQLite. Use `env -i` on each
+   command to clear the live environment and `BUN_OPTIONS=--no-env-file` to stop Bun from loading
+   `.env` files.
 
    ```bash
-   mkdir <trial_folder> &&
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
-     nixie restore --from <backup_folder>
+   trial_files=()
+   if [ -d "<backup_folder>/files" ]; then
+     trial_files=("NIXIE_FILES_DIR=<trial_folder>/files")
+   fi
+   mkdir "<trial_folder>" &&
+     env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+       "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
+       nixie restore --from "<backup_folder>"
    ```
 
    Expect: `warning: there is no store at <trial_folder>/nixie.db`, then `refused unconfirmed:`.
-   When the backup holds files, a line between them says that the restore adds the files to
-   `<trial_folder>/files`. If either line names your live store or files folder, stop, and fix the
-   path.
+   When the backup holds files, check that the destination for those files is
+   `<trial_folder>/files`. If you see your live store or files folder in the preview, fix the path
+   before continuing.
 
 2. Run the same restore with `--yes`:
 
    ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
-     nixie restore --from <backup_folder> --yes
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
+     nixie restore --from "<backup_folder>" --yes
    ```
 
    Expect: `restored <trial_folder>/nixie.db from <backup_folder>`.
 
-3. Start nixie on the restored store with only the settings below. `env -i` leaves out the rest of
-   your live settings, so the trial runs no model and serves no port:
+3. Start nixie on the restored store. The trial runs without a model or a listening port.
 
    ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db \
-     NIXIE_FILES_DIR=<trial_folder>/files NIXIE_ROOT_KEY_PATH=<root_key_path> \
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
      nixie start
    ```
 
@@ -181,17 +187,44 @@ Restore a backup into a folder of its own. Your live nixie can keep running.
 4. While the trial runs, check its health from another terminal:
 
    ```bash
-   env -i PATH="$PATH" NIXIE_DATA_PATH=<trial_folder>/nixie.db nixie health
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" nixie health
    ```
 
-   Check that the `files` part reports `"isReady":true`. Repeat the command if the check has yet to
-   run. If the check reports missing files, keep your older backups and try a complete backup.
+   Check that the `files` part reports `"isReady":true`. This checks file presence and size. Repeat
+   the command if the check has yet to run. If the check reports missing files or files of the wrong
+   size, keep your older backups and try a complete backup.
 
 5. Press Ctrl+C to stop the trial.
 
    Expect: a log line with `"event":"nixie.stopped"`.
 
-   Then delete `<trial_folder>`, which holds a full copy of your store and its keys.
+   To check an attachment, [open it in the trial](#open-an-attachment-in-the-trial) before deleting
+   `<trial_folder>`. Otherwise, delete `<trial_folder>` now. It holds a full copy of your store and
+   its keys.
+
+### Open an attachment in the trial
+
+1. After stopping the trial, start it again from the same Bash shell. Choose an unused local port.
+   Set `<web_client_folder>` to the web client directory from the trial's nixie build (`/app/web`
+   inside the release image).
+
+   ```bash
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     "${trial_files[@]}" NIXIE_ROOT_KEY_PATH="<root_key_path>" \
+     NIXIE_PORT="<trial_port>" NIXIE_WEB_DIR="<web_client_folder>" nixie start
+   ```
+
+2. From another terminal, get a sign-in code for the trial:
+
+   ```bash
+   env -i PATH="$PATH" BUN_OPTIONS=--no-env-file NIXIE_DATA_PATH="<trial_folder>/nixie.db" \
+     nixie enrol-code
+   ```
+
+3. In a separate browser profile, open `http://localhost:<trial_port>` and sign in with that code.
+   Leave nixie held. Find the message or item that references the attachment. Download and open the
+   file. If it does not open, keep both copies and try another backup.
+4. Stop the trial with Ctrl+C. Delete `<trial_folder>` when you finish checking the backup.
 
 ## Go forward to a later backup
 
@@ -199,84 +232,38 @@ You can restore any later backup you still have, even after you resume. Pause yo
 so it can't delete the backup you want. Stop nixie and [restore](#restore) the later backup over the
 current store. You lose any changes you made since the first restore.
 
+## Back up before an upgrade
+
+nixie takes no copy of the store before it upgrades it. Before you start a new release:
+
+1. [Back up](#back-up) with the release you have.
+2. Move the backup off the machine, and write down where it is. Keep your schedule from deleting it
+   until you know the new release works.
+
 ## Make room for an upgrade
 
-Before nixie upgrades the store, it copies the store beside itself. Keep free space of 2.1 times the
-size of the store's data on the volume that holds the store. The copy takes up to the size of the
-data. While the upgrade rebuilds the store, it can write as much again. The extra tenth of the
-data's size is for SQLite's log and for what a migration adds. When SQLite's temporary folder is on
-that volume too, as in the Compose recipe, keep 3.1 times the size free, because a rebuild can write
-as much there once more.
-
-nixie keeps the copy it just took and the newest earlier one, and deletes the others. When there is
-too little room for an upgrade, nixie first deletes earlier copies, starting with the oldest, until
-there is enough. It deletes even the newest earlier one when it must. It logs each one as
-`store.upgrade_copy_removed`. When all of them together wouldn't make enough room, nixie deletes
-none and refuses to start with the reason `no-room`.
-
-Read how many bytes the upgrade needs, and how many are free, in the `nixie.start_refused` log line.
-To upgrade, free space or grow the volume until it has the bytes the upgrade needs free, then start
-the new release again. Until then, start the release you had: the refused start changed nothing in
-the store.
+While an upgrade rebuilds the store, it can write as much again as the store's data takes. Keep free
+space of 1.1 times the size of that data on the volume that holds the store. When SQLite's temporary
+folder is on that volume too, as in the Compose recipe, keep 2.1 times the size free. nixie doesn't
+check the room first, so on a full volume the upgrade fails.
 
 ## Go back after an upgrade
 
-Before starting an older release, even after a failed upgrade, stop nixie and copy every complete
-`<data_path>.schema-*` folder to private storage away from the store. Verify the copies include both
-`nixie.db` and `keys.db`, because older releases can delete `keys.db` from the originals on startup.
-A new copy can't be restored without its keys. Leave the originals in place for rollback.
+An upgrade is more than one transaction. nixie commits the migrations first, in more than one step,
+and then rebuilds what it derives from the log. When a migration fails, or is killed, nixie keeps
+nothing from that migration's transaction. The old release refuses the store with the reason
+`newer-store` if it finds a newer migration or projection version.
 
-When `nixie start` refuses a store because of the release you changed to, read how to go back in the
-`wayBack` of its `nixie.start_refused` log line.
+When the new release refuses to start, read the `reason` and `detail` of its `nixie.start_refused`
+log line. To go back:
 
-- When it says that nothing in the store was changed, start the release named in the line.
-- When it says that the store was upgraded, do these steps:
+1. Stop nixie, and start the release you had. When it starts, you're done.
+2. When it refuses with `newer-store`, stop nixie, and [restore](#restore) the backup you took
+   before the upgrade, with the release you had. You lose what nixie wrote since that backup.
 
-  1. Run the `nixie restore` command that it prints, with the release that printed it.
-
-     Expect:
-     `restored <data_path> from <copy_folder>; the store is as it was before the upgrade, with no new hold`.
-
-  2. Start the release you had. A rollback adds a hold unless you use the exact copy the failed
-     upgrade marked and the store's history hasn't advanced or changed. An earlier hold stays in
-     force.
-
-When the new release started, and turned out bad later, you can still go back to the copy from
-before the upgrade. You then lose everything nixie wrote since the upgrade. These copies include the
-store and keys but omit the separate files folder. Keep that folder in place. Once nixie runs,
-forget again anything you forgot after the upgrade. A forgotten file comes back without its
-contents, and `nixie backup` refuses with `files-missing` until you forget that file again.
-
-Keep a marked upgrade copy beside its store for rollback. To restore an unmarked copy, follow the
-regular backup requirements. If `keys.db` is missing, use a complete backup.
-
-1. List the copies by date, newest first:
-
-   ```bash
-   ls -lt <data_path>.schema-*[0-9]/nixie.db
-   ```
-
-   Take the folder on the first line, `<copy_folder>` below, whatever its number. A second copy at
-   one version gets a number of its own at the end, so `nixie.db.schema-104-2` is newer than
-   `nixie.db.schema-104`. Of two copies at one version with the same date, take the higher number.
-   After a restore of older data, the newest copy can have a lower version than the others. When
-   there is no copy, or the first line is older than your upgrade, the upgrade changed nothing in
-   the store. In that case, stop nixie, start the release you had, and skip the steps below.
-
-2. Stop nixie. With the new release, restore the copy:
-
-   ```bash
-   nixie restore --from <copy_folder> --yes
-   ```
-
-   Expect: `restored <data_path> from <copy_folder>`.
-
-3. Start the release you had, sign in again, then check the time and resume nixie, as steps 7 and 8
-   of [Restore](#restore) say.
-
-If nixie starts held, the rollback added a hold or the store was already held. Start the release you
-had, sign in again when nixie asks for it, then check the time and resume nixie, as steps 7 and 8 of
-[Restore](#restore) say.
+When the new release started, and turned out bad later, stop nixie and restore that backup with the
+release you had. You lose what nixie wrote since the backup, and anything you forgot after it can
+come back.
 
 ## Upgrade from a release with the backup job
 
@@ -319,6 +306,5 @@ want an older copy to bring the item back, delete that copy:
 3. Delete unwanted copies from your storage, and any versions your storage provider retained.
    Include manual backups, restored folders, exports, copies on other disks and the repositories of
    the [old backup job](#upgrade-from-a-release-with-the-backup-job).
-4. Check the [upgrade copies](#go-back-after-an-upgrade) beside the store. Stop nixie before
-   removing obsolete copies. Leave the copy needed for an unfinished upgrade in place until you
-   finish the upgrade or roll back.
+4. Delete any `<data_path>.schema-*` folder beside the store. Each holds a copy of the store with
+   its keys, and nixie neither reads nor removes it.

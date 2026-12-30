@@ -96,7 +96,7 @@ test('it tells a call that it sees no picture, before a fetch of one that you ap
   expect({ told, instructions: ctx.speech.sessions[0]?.instructions }).toStrictEqual({
     told: expect.stringContaining('chart.png'),
     instructions: expect.stringContaining(
-      'You can not see pictures on a call, so never say what one shows.',
+      'You cannot see pictures on a call, so never say what one shows.',
     ),
   });
 });

@@ -1,7 +1,7 @@
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { notebook } from '@heynixie/notebook';
 import type { NotebookOptions } from '@heynixie/notebook';
-import { DEFAULT_MAX_NOTES, DEFAULT_NOTE_CHARS } from './constants.ts';
+import { DEFAULT_NOTE_CHARS } from './constants.ts';
 
 export interface NixieNotebookNeeds extends Pick<
   NotebookOptions,
@@ -14,7 +14,6 @@ export interface NixieNotebookNeeds extends Pick<
   | 'readZone'
   | 'scrubText'
 > {
-  readonly maxNotes: number | undefined;
   readonly noteChars: number | undefined;
 }
 
@@ -23,7 +22,6 @@ export interface NixieNotebookNeeds extends Pick<
 export function buildNixieNotebook(needs: NixieNotebookNeeds) {
   return notebook({
     ...needs,
-    maxNotes: needs.maxNotes ?? DEFAULT_MAX_NOTES,
     noteChars: needs.noteChars ?? DEFAULT_NOTE_CHARS,
     threadID: CONVERSATION_THREAD_ID,
     linksTo: {

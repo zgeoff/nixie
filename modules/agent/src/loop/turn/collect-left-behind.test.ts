@@ -28,6 +28,12 @@ test.each([
     leftBeforeSeq: 9,
     count: 0,
   },
+  {
+    title: 'passed the wake limit',
+    facts: { wakeLimitReached: true as const },
+    leftBeforeSeq: 9,
+    count: 0,
+  },
   { title: 'is a brief', facts: { endsBatch: true }, leftBeforeSeq: 9, count: 0 },
   { title: 'is news', facts: { messageType: 'events' }, leftBeforeSeq: 9, count: 0 },
   { title: 'was forgotten', facts: { text: null }, leftBeforeSeq: 9, count: 0 },

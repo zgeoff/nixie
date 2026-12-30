@@ -1,3 +1,4 @@
+import type { ActionOrigin, Policy, WiredReadPort, field } from '@heynixie/kernel';
 import type { PromptBody } from './schema/prompt-body-schema.ts';
 
 interface PromptOwner {
@@ -9,6 +10,7 @@ interface PromptOwner {
 export interface FeaturePart {
   readonly text: string;
   readonly features: readonly string[];
+  readonly tools?: readonly string[];
 }
 
 // A prompt that another package brings, so the user can change its words too.
@@ -28,6 +30,7 @@ export interface AddedPrompt {
 export interface InstructionsOptions {
   // Whether an actor is the user, who needs no reason for an edit.
   readonly isOwner: (actor: PromptActor) => boolean;
+  readonly threads?: ThreadPromptPorts;
 
   // Gets each prompt whose safety part is replaced or left out, after an edit that leaves one so.
   readonly onSafetyMissing?: (prompts: readonly PromptWithoutSafety[]) => void;
@@ -40,6 +43,7 @@ export interface InstructionsOptions {
   // each start, whatever the model reaches, because an override that names a missing one isn't used.
   // None can take the name of one of the prompt's own parts.
   readonly placements?: Readonly<Record<string, FeaturePart>>;
+  readonly threadPlacements?: Readonly<Record<string, FeaturePart>>;
 
   // The rule for messages that a feature delivers, which ends the safety part.
   readonly safetyDelivered?: FeaturePart;
@@ -54,23 +58,13 @@ interface PromptActor {
 }
 
 export interface PromptContexts {
+  readonly shared: { readonly owner: PromptOwner };
   readonly session: {
     readonly persona: string;
     readonly owner: PromptOwner;
 
     // The features whose tools the model has.
     readonly features: readonly string[];
-  };
-  readonly task: {
-    readonly persona: string;
-    readonly owner: PromptOwner;
-    readonly task: {
-      readonly name: string;
-      readonly brief: string;
-
-      // true for a task that rests between runs and reads new messages in its next run
-      readonly restsBetweenRuns: boolean;
-    };
   };
 }
 
@@ -81,9 +75,11 @@ export interface AddedContext {
 
 export type PromptID = keyof PromptContexts;
 
-export type PromptRegistry = { readonly [ID in PromptID]: PromptEntry<PromptContexts[ID]> } & {
+export interface PromptRegistry {
+  readonly shared: PromptEntry<PromptContexts['shared']>;
+  readonly session?: PromptEntry<PromptContexts['session']>;
   readonly added: Readonly<Record<string, PromptEntry<AddedContext>>>;
-};
+}
 
 interface PromptPart<Context> {
   readonly text: string;
@@ -130,4 +126,68 @@ export interface HeldPrompt {
   readonly itemID: string;
   readonly version: number;
   readonly body: PromptBody;
+}
+
+export interface PromptProfile {
+  readonly agentID: string;
+  readonly name: string;
+  readonly version: number;
+  readonly persona: string | null;
+  readonly instructions: string | null;
+  readonly usesLegacyPersona: boolean;
+}
+
+export interface ThreadPromptFacts {
+  readonly owner: PromptOwner;
+  readonly profile: PromptProfile;
+  readonly thread: { readonly id: string } | null;
+  readonly memory: 'off' | 'read' | 'write' | 'read-write';
+  readonly canSend: boolean;
+  readonly canEndSilently: boolean;
+  readonly hasReminders: boolean;
+  readonly idleWakeGuidance?: string;
+  readonly features: readonly string[];
+  readonly tools: readonly { readonly name: string; readonly description: string }[];
+}
+
+export interface ThreadPromptPorts {
+  readonly renderPolicy: Policy;
+  readonly subjects: {
+    readonly agent?: Parameters<typeof field.id>[0];
+    readonly thread: Parameters<typeof field.id>[0];
+  };
+  readonly readProfile: WiredReadPort<
+    [caller: ActionOrigin | null, agentID: string | null],
+    PromptProfile | null
+  >;
+  readonly listSelections: WiredReadPort<[caller: ActionOrigin], PromptSelections>;
+  readonly readSelection: WiredReadPort<
+    [
+      caller: ActionOrigin,
+      selection: { readonly agentID: string; readonly threadID: string | null },
+    ],
+    ThreadPromptFacts | null
+  >;
+}
+
+export interface PromptSelections {
+  readonly defaultAgentID: string | null;
+  readonly agents: readonly {
+    readonly agentID: string;
+    readonly name: string;
+    readonly threads: readonly { readonly threadID: string; readonly name: string }[];
+  }[];
+}
+
+export interface PromptTarget {
+  readonly prompt: string;
+  readonly agentID: string | null;
+  readonly profile: PromptProfile | null;
+  readonly fallback: PromptBody | null;
+}
+
+export interface ThreadPromptTexts {
+  readonly shared: HeldPrompt | null;
+  readonly persona: HeldPrompt | null;
+  readonly instructions: HeldPrompt | null;
 }

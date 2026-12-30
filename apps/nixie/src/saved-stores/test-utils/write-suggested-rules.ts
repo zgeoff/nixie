@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie } from './types.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
-import { writeStorySource } from './write-story-source.ts';
 
 const listedRule = z.object({
   rule: z.string(),
@@ -11,8 +10,9 @@ const listedRule = z.object({
 });
 
 const listedRules = z.array(listedRule);
+const createdAgent = z.object({ agentID: z.string() });
 
-// The conversation asks to remember the same kind of thing three times, because no rule covers it.
+// The agent asks to write the same kind of note three times, because no rule covers it.
 // Three approvals suggest a rule, which the user turns into one.
 export async function writeSuggestedRules(
   nixie: Pick<StoryNixie, 'act' | 'queueAnswers' | 'runWorker'>,
@@ -29,21 +29,21 @@ export async function writeSuggestedRules(
 
   const texts = ['The hose leaks', 'The rake is lent out', 'The gloves dry on the fence'];
 
-  const source = await writeStorySource(nixie);
+  const agent = await nixie.act('agents.create', {
+    name: 'Sorrel',
+    tools: ['notebook_write'],
+  });
 
-  await nixie.act('conversation.post', { text: 'Remember all of this.' });
+  await nixie.act('conversation.create-thread', {
+    agentID: createdAgent.parse(agent).agentID,
+    message: 'Garden notes\nWrite a note for each update.',
+  });
 
   nixie.queueAnswers(
     {
       toolUses: texts.map((text) => ({
-        name: 'memory_remember',
-        input: {
-          text,
-          subject: 'shared',
-          gist: 'a garden note',
-          topic: 'Garden',
-          sourceIDs: [source],
-        },
+        name: 'notebook_write',
+        input: { title: text, body: text },
       })),
     },
     { text: 'I asked you.' },

@@ -9,18 +9,27 @@ import { isForgottenDraft } from './is-forgotten-draft.ts';
 import { PromptHistory } from './prompt-history.tsx';
 import { SavedNote } from './saved-note.tsx';
 import { TextSection } from './text-section.tsx';
-import type { TextDraft } from './types.ts';
+import type { OnPromptPreview, TextDraft } from './types.ts';
+
+interface PersonaSectionProps {
+  readonly agentID?: string | undefined;
+  readonly field?: 'persona' | 'instructions';
+  readonly onPreview?: OnPromptPreview | undefined;
+}
 
 // Who the assistant is, in your words. nixie comes with none.
-export function PersonaSection(): ReactNode {
+export function PersonaSection(props: PersonaSectionProps): ReactNode {
   const nixie = useNixieClient();
+  const prompt = props.field ?? 'persona';
+  const name = prompt === 'persona' ? 'Persona' : 'Agent instructions';
+  const input = { prompt, ...(props.agentID === undefined ? {} : { agentID: props.agentID }) };
   const [draft, setDraft] = useState<TextDraft | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
-  const read = useQuery(buildOperationQuery(nixie, 'instructions.read', { prompt: 'persona' }));
+  const read = useQuery(buildOperationQuery(nixie, 'instructions.read', input));
   const persona = read.data === undefined || 'parts' in read.data ? null : read.data;
 
   const history = useQuery({
-    ...buildOperationQuery(nixie, 'instructions.versions', { prompt: 'persona' }),
+    ...buildOperationQuery(nixie, 'instructions.versions', input),
     enabled: false,
   });
 
@@ -37,29 +46,32 @@ export function PersonaSection(): ReactNode {
   }
 
   return (
-    <article aria-label="Persona" className={pageStyles.stack}>
-      <h2 className={pageStyles.heading}>Persona</h2>
-      <p className={pageStyles.muted}>
-        Who the assistant is and how it talks. The conversation starts with it, and so does each
-        task that you give it to.
-      </p>
+    <article aria-label={name} className={pageStyles.stack}>
+      <h2 className={pageStyles.heading}>{name}</h2>
       {read.isError ? (
-        <p role="alert">The persona did not load. {describeRequestError(read.error)}</p>
+        <p role="alert">
+          {name} did not load. {describeRequestError(read.error)}
+        </p>
       ) : null}
       {persona === null ? null : (
         <>
           <TextSection
-            canReset={false}
+            agentID={props.agentID}
+            canReset={
+              props.agentID !== undefined && persona.version !== null && persona.text !== ''
+            }
             draft={draft}
-            name="Persona"
+            name={name}
+            onPreview={props.onPreview}
             onDraft={setDraft}
             onSaved={setSaved}
-            prompt="persona"
-            text={{ part: null, label: 'Persona', builtIn: null, yours: persona.text, values: [] }}
+            prompt={prompt}
+            text={{ part: null, label: name, builtIn: null, yours: persona.text, values: [] }}
             version={persona.version}
           />
           <SavedNote version={saved} />
           <PromptHistory
+            agentID={props.agentID}
             isEditing={() => draft !== null}
             onUse={(change, source) => {
               setDraft({
@@ -70,7 +82,7 @@ export function PersonaSection(): ReactNode {
                 yours: persona.text,
               });
             }}
-            prompt="persona"
+            prompt={prompt}
           />
         </>
       )}

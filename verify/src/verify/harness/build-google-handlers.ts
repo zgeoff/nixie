@@ -87,13 +87,20 @@ export function buildGoogleHandlers(api: Pick<GoogleAPI, 'google'> | null): Goog
 
       return {
         files: standInAccounts.flatMap((account) =>
-          google.drive.listFiles(account.address).map((file) => ({
-            account: account.address,
-            name: file.name,
-            mimeType: file.mimeType,
-            text: google.drive.readText(account.address, file.id),
-            isInTrash: file.isTrashed,
-          })),
+          google.drive.listFiles(account.address).map((file) => {
+            const sharing = file.isShared || file.driveID !== null ? { isShared: true } : {};
+            const cells = file.sheets === undefined ? {} : { sheets: file.sheets };
+
+            const saved = {
+              account: account.address,
+              name: file.name,
+              mimeType: file.mimeType,
+              text: google.drive.readText(account.address, file.id),
+              isInTrash: file.isTrashed,
+            };
+
+            return Object.assign(saved, sharing, cells);
+          }),
         ),
       };
     },

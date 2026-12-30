@@ -15,6 +15,7 @@ export interface TurnLineProps {
   readonly entry: TurnEntry;
   readonly messages: readonly Message[];
   readonly youID: string;
+  readonly threadID?: string | undefined;
 }
 
 const item = css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' });
@@ -29,20 +30,26 @@ export function TurnLine(props: TurnLineProps): ReactNode {
     ))
     .with({ kind: 'tools' }, (entry) => (
       <li className={item}>
-        <ToolsLine entry={entry} />
+        {entry.agentLabel === undefined ? null : <strong>{entry.agentLabel} </strong>}
+        <ToolsLine entry={entry} threadID={props.threadID} />
       </li>
     ))
     .with({ kind: 'cut' }, (entry) => (
       <li aria-label="unfinished reply" className={cut}>
         <strong className={css({ display: 'block', fontWeight: 'semibold' })}>
-          nixie · unfinished
+          {entry.agentLabel ?? 'nixie'} · unfinished
         </strong>
         <ReplyText text={entry.text} />
       </li>
     ))
     .with({ kind: 'end' }, (entry) => (
       <li className={item}>
-        <p role="status">{entry.text}</p>
+        <p role="status">
+          {entry.agentLabel === undefined ? null : (
+            <strong className={css({ display: 'block' })}>{entry.agentLabel}</strong>
+          )}
+          {entry.text}
+        </p>
       </li>
     ))
     .with({ kind: 'forget' }, (entry) => (
@@ -52,7 +59,8 @@ export function TurnLine(props: TurnLineProps): ReactNode {
     ))
     .with({ kind: 'record' }, (entry) => (
       <li className={item}>
-        <RecordLine record={entry.record} />
+        {entry.agentLabel === undefined ? null : <strong>{entry.agentLabel}</strong>}
+        <RecordLine record={entry.record} threadID={props.threadID} />
       </li>
     ))
     .exhaustive();

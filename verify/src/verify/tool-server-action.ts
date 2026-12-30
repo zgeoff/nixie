@@ -12,7 +12,7 @@ interface ToolServerContext {
 export const toolServerAction = {
   name: 'tool-server',
   summary:
-    'Give the address of the stand-in tool server, which a new store is signed in to as greenhouse. --state off makes it refuse every request, --state changed lists other tools, and --state on brings back the first ones. nixie lists the tools again when work starts more than a minute after the last list, so move the clock with `advance-clock`, then send a message',
+    'Give the address of the stand-in tool server, which a new store is signed in to as greenhouse. --state off makes it refuse every request, --state changed lists other tools, and --state on brings back the first ones. nixie lists the tools again when work starts more than a minute after the last list, so move the clock with `advance-clock`, then send a message. A local run also gives the widget status URL and, with Docker code enabled, the private HTTP tool server URL',
   effect: 'write',
   input: route.input,
   data: route.output,

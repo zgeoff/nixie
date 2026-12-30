@@ -61,6 +61,68 @@ function setupTest() {
   };
 }
 
+test('it reads a permission menu over the pinned gateway contract', async () => {
+  const ctx = setupTest();
+
+  const session = ctx.gateway.addSession({
+    id: 'cloud.3f9a1c2e.a',
+    state: 'blocked',
+    menu: {
+      text: 'May I check the latch?',
+      menuToken: 'latch-1',
+      options: [{ option: 1, printed: 2, label: 'Check once', checked: null, highlighted: true }],
+    },
+  });
+
+  const result = await ctx.service.readMenu(ctx.line, session.id);
+
+  expect(result).toStrictEqual({
+    kind: 'ok',
+    value: {
+      text: 'May I check the latch?',
+      token: 'latch-1',
+      options: [{ number: 1, label: 'Check once', isTicked: null, isPicked: true }],
+    },
+  });
+});
+
+test.each([
+  {
+    choice: { option: 1, label: 'Check once' },
+    gatewayArgs: { option: 1, label: 'Check once' },
+    pressed: '1',
+  },
+  { choice: { isDismissed: true } as const, gatewayArgs: { key: 'escape' }, pressed: 'escape' },
+])('it sends a token-bound menu press of $pressed to the gateway', async (row) => {
+  const ctx = setupTest();
+
+  const session = ctx.gateway.addSession({
+    id: 'cloud.3f9a1c2e.a',
+    state: 'blocked',
+    menu: {
+      text: 'May I check the latch?',
+      menuToken: 'latch-1',
+      options: [{ option: 1, label: 'Check once', checked: null, highlighted: true }],
+    },
+  });
+
+  const result = await ctx.service.choose(ctx.line, session.id, {
+    token: 'latch-1',
+    ...row.choice,
+  });
+
+  expect({ result, calls: ctx.gateway.calls, state: session.state }).toStrictEqual({
+    result: { kind: 'ok', value: { pressed: row.pressed, menu: null } },
+    calls: [
+      {
+        procedure: 'session.choose',
+        args: { session: session.id, menuToken: 'latch-1', ...row.gatewayArgs },
+      },
+    ],
+    state: 'working',
+  });
+});
+
 test('it starts a session with the brief, the machine and the key', async () => {
   const ctx = setupTest();
 

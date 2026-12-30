@@ -80,8 +80,6 @@ async function setupTest() {
         const installation = await openInstallation(opened.store, {
           ...opened.parts,
           rootKeyTexts: [],
-          beforeUpgrade: null,
-          endUpgrade: null,
         });
 
         invariant(installation.kind === 'opened', 'the installation did not open');

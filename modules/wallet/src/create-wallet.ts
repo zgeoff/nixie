@@ -8,6 +8,7 @@ import { unconfirmedMessage } from './pay/unconfirmed-message.ts';
 import { buildCancel } from './purchase/build-cancel.ts';
 import { buildForgetPurchase } from './purchase/build-forget-purchase.ts';
 import { buildMarkNotCharged } from './purchase/build-mark-not-charged.ts';
+import { buildMarkPaid } from './purchase/build-mark-paid.ts';
 import { buildRatesWorker } from './rates/build-rates-worker.ts';
 import { buildReadWallet } from './read/build-read-wallet.ts';
 import { WALLET_MIGRATIONS } from './schema/wallet-migrations.ts';
@@ -56,6 +57,7 @@ export function createWallet<View extends CheckoutView>(options: WalletOptions<V
       'wallet.read': buildReadWallet(kit, options),
       'wallet.cancel': buildCancel(kit),
       'wallet.mark-not-charged': buildMarkNotCharged(kit),
+      'wallet.mark-paid': buildMarkPaid(kit),
       'wallet.forget': buildForgetPurchase(kit),
     },
     projections: [

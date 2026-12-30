@@ -14,6 +14,7 @@ export interface StartFreshControlProps {
 
   // a turn runs or waits for its model
   readonly hasTurn: boolean;
+  readonly isOrdinary?: boolean | undefined;
 
   // reads the line that the press left, and settles once the read ends
   readonly onStarted: () => Promise<void>;
@@ -23,16 +24,14 @@ export interface StartFreshControlProps {
 }
 
 const row = css({
-  borderBottomWidth: '1px',
   fontSize: 'sm',
   paddingBlock: '1',
 
-  // The button stands at the right end, away from the one that pauses nixie, because a press of it
-  // can't be undone.
+  // The button stands last, because a press of it can't be undone.
   '& > p': {
     alignItems: 'center',
     display: 'flex',
-    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
     gap: '3',
     marginInline: 'auto',
     maxWidth: '3xl',
@@ -58,7 +57,7 @@ const button = css({
 export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   const newest = props.messages.at(-1);
   const press = usePress('conversation.start-fresh', newest?.messageID);
-  const isCatchingUp = useConversationCatchingUp();
+  const isCatchingUp = useConversationCatchingUp(props.isOrdinary);
   const [pressedBelowID, setPressedBelowID] = useState<string>();
 
   const start = useMutation({
@@ -72,6 +71,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   return (
     <div className={row}>
       <p>
+        {props.children}
         <button
           className={button}
           disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
@@ -84,7 +84,6 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
         >
           Start fresh
         </button>
-        {props.children}
         {start.isError ? (
           <span role="status">
             {describePressError('The fresh start did not go through.', start.error)}

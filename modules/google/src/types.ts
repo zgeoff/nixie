@@ -17,7 +17,6 @@ export interface GoogleOptions {
 
   // The type of the subject that one stretch of background work has in its cause, so the news can
   // count those that went without an account.
-  readonly runType: string;
 
   // The user's configured name.
   readonly ownerName: string;

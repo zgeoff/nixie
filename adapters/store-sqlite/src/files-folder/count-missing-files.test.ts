@@ -4,7 +4,10 @@ import { countMissingFiles } from './count-missing-files.ts';
 function setupTest() {
   const kept = { fileIDs: ['beans', 'rain', 'gate'] };
 
-  return { kept, listKept: () => Promise.resolve(kept.fileIDs) };
+  return {
+    kept,
+    listKept: () => Promise.resolve(kept.fileIDs.map((name) => ({ name, sealedBytes: 10 }))),
+  };
 }
 
 test('it counts each kept file that is not there', async () => {

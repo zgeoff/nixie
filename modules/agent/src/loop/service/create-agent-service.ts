@@ -24,9 +24,11 @@ import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { KnownTurn, LoopRuntime, ProcessStart, WorkContext } from '../turn/types.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
 import { writeStoppedRequest } from '../turn/write-stopped-request.ts';
+import { writeStoppedTurn } from '../turn/write-stopped-turn.ts';
 import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, RunningThreads } from './attach-key.ts';
+import { bindLiveToolResults } from './bind-live-tool-results.ts';
 import { buildStepThread } from './build-step-thread.ts';
 import { createAgentReads } from './create-agent-reads.ts';
 import { createGuestHolder } from './create-guest-holder.ts';
@@ -34,6 +36,7 @@ import { createHooks } from './create-hooks.ts';
 import { createWaitingThreads } from './create-waiting-threads.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
 import { runUntilHeard } from './run-until-heard.ts';
+import { stopAgentUses } from './stop-agent-uses.ts';
 import { toMessage } from './to-message.ts';
 import type { AgentService, ChosenModel, LoopServiceOptions } from './types.ts';
 
@@ -86,7 +89,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
   type Reads = Pick<
     AgentService,
-    'openTools' | 'readOpenTurnID' | 'readRetry' | 'wordForUser' | 'wordMessage'
+    'eraseTranscript' | 'openTools' | 'readOpenTurnID' | 'readRetry' | 'wordForUser' | 'wordMessage'
   > & {
     readonly readTurnsReport: () => Promise<PartReport>;
   };
@@ -132,6 +135,11 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       invariant(held.reads !== null, 'the agent has not started');
 
       return held.reads.wordMessage(wired, recent, threadID);
+    },
+    eraseTranscript: (wired, feature, threadID) => {
+      invariant(held.reads !== null, 'the agent has not started');
+
+      return held.reads.eraseTranscript(wired, feature, threadID);
     },
     ...createAgentReads(loop, options.scrubber.scrubText),
     access: 'feature-code',
@@ -204,7 +212,25 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         return worded.text;
       };
 
+      const eraseTranscript: AgentService['eraseTranscript'] = async (wired, feature, threadID) => {
+        const ended = await loop.readPort(wired, (tx) => readNewestOpening(tx, threadID));
+        const erased = await loop.runPort(wired, (tx) => removeTranscript(tx, guest, threadID));
+
+        if (ended !== null) {
+          await hooks.tellOpened(wired, {
+            feature,
+            threadID,
+            opened: null,
+            endedID: ended.eventID,
+          });
+        }
+
+        return erased;
+      };
+
       held.reads = {
+        eraseTranscript,
+
         // Without what only the model's context reads, as in a turn.
         openTools: (step, listOptions) =>
           surface.forStep(hideOperations(step, listContextOperations()), listOptions),
@@ -243,8 +269,10 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const guests = createGuestHolder(guest);
         const zone = started.zone;
         const reader: MessageReader = { threadID, findListing: context.findListing, zone };
+        const live = options.pickLiveToolResults?.();
 
         const built = buildStepThread(step, running.options, {
+          ...(live?.inputs === undefined ? {} : { liveInputs: live.inputs }),
           forStep: surface.forStep,
           hiddenOperations: listContextOperations(),
           wordMessages: (messages) =>
@@ -316,7 +344,13 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             tellSent:
               tellSent === null
                 ? null
-                : (url, init) => tellSent({ feature, threadID, ...readRequest() }, url, init),
+                : (url, init) => {
+                    const request = readRequest();
+
+                    return request.skipCopy === true
+                      ? Promise.resolve(init)
+                      : tellSent({ feature, threadID, requestID: request.requestID }, url, init);
+                  },
           });
 
           if (opened.kind === 'open') {
@@ -353,6 +387,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         };
 
         const runtime: LoopRuntime = {
+          actorID: step.capability.actor.id,
           readModel,
           guests,
           sleep: (durationMs, signal) => context.clock.sleep(durationMs, signal),
@@ -388,26 +423,53 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             const now = await read(async (wired) => {
               const tx = running.binding.enterRead(wired);
 
-              const system = await running.options.renderSystem(tx, threadID);
-              const persona = await running.options.readPersona?.(tx, threadID);
+              const list = await built.tools.readTools({ wired, ...asked });
 
-              return {
-                system,
-                persona: persona ?? null,
-                list: await built.tools.readTools({ wired, ...asked }),
-              };
+              const readPrompt = running.options.readPrompt;
+
+              const prompt =
+                readPrompt === undefined
+                  ? { system: await running.options.renderSystem(tx, threadID) }
+                  : await readPrompt(tx, threadID, {
+                      tools: (asked.canLoad
+                        ? await built.tools.readTools({ wired, canLoad: false, carried: [] })
+                        : list
+                      ).loaded,
+                      capability: step.capability,
+                    });
+
+              const persona =
+                'persona' in prompt
+                  ? prompt.persona
+                  : await running.options.readPersona?.(tx, threadID);
+
+              return { ...prompt, persona: persona ?? null, ...list };
             });
 
-            return {
-              system: now.system,
-              persona: now.persona,
-              loaded: now.list.loaded,
-              carried: now.list.carried,
-              groups: now.list.groups,
-            };
+            return now;
           },
           context: started.sources,
           files: options.files ?? null,
+          ...(live === undefined
+            ? {}
+            : {
+                liveToolResults: {
+                  has: (name) => live.operations.has(name) || live.inputs?.has(name) === true,
+                  keepInput: (name, input, newID) => {
+                    const staging = live.inputs?.get(live.operations.get(name) ?? name);
+
+                    return staging === undefined
+                      ? input
+                      : staging.keep(input, {
+                          id: newID(),
+                          actorID: step.origin.actor.id,
+                          threadID,
+                        });
+                  },
+                  read: bindLiveToolResults(step, live, { read }, options.scrubber.scrubText),
+                  newFence: makeFenceSource(context.newID),
+                },
+              }),
           readShortID: context.shortIDs.readShortID,
           threadPictureLimit: options.pictureLimits?.[feature] ?? null,
 
@@ -429,6 +491,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           settings,
           timeZone: zone,
           ownerName: options.ownerName,
+          agentName: options.scrubber.scrubText(step.origin.actor.label),
           active,
         };
 
@@ -442,6 +505,10 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           if (!ended.isTurnOpen) {
             knownTurns.delete(threadID);
             waiting.remove(threadID);
+
+            for (const input of live?.inputs?.values() ?? []) {
+              input.clear(threadID);
+            }
           }
 
           return ended.nextAtMs === null
@@ -458,25 +525,15 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
       const ports: AgentPorts = {
         runTurns,
-        eraseTranscript: async (wired, feature, threadID) => {
-          const ended = await loop.readPort(wired, (tx) => readNewestOpening(tx, threadID));
-          const erased = await loop.runPort(wired, (tx) => removeTranscript(tx, guest, threadID));
-
-          if (ended !== null) {
-            await hooks.tellOpened(wired, {
-              feature,
-              threadID,
-              opened: null,
-              endedID: ended.eventID,
-            });
-          }
-
-          return erased;
-        },
+        eraseTranscript,
         runAsk: asker.ask,
         closeEnded: async (wired, ended) => {
           const request = await loop.runPort(wired, async (tx) => {
             tx.afterCommit(() => {
+              for (const input of options.pickLiveToolResults?.()?.inputs?.values() ?? []) {
+                input.clear(ended.threadID);
+              }
+
               knownTurns.delete(ended.threadID);
               knownRecords.delete(ended.threadID);
               waiting.remove(ended.threadID);
@@ -484,13 +541,27 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
             await removeGuests(tx, guest, ended.threadID);
 
-            return writeStoppedRequest(tx, ended.threadID);
+            const stopped = await writeStoppedRequest(tx, ended.threadID);
+
+            if (ended.endsTurn === true) {
+              await writeInterrupt(tx, active, ended.threadID);
+              await writeStoppedTurn(tx, ended.threadID, options.onUpdate);
+            }
+
+            return stopped;
           });
 
           if (request !== null) {
-            await hooks.tellPriced(wired, { ...request, ...ended });
+            await hooks.tellPriced(wired, {
+              ...request,
+              feature: ended.feature,
+              threadID: ended.threadID,
+              run: ended.run,
+            });
           }
         },
+        writeDraftInterrupt: (wired, inboxID, post) =>
+          loop.runPort(wired, (tx) => writeInterrupt(tx, active, inboxID, post)),
         startFresh: loop.startFresh,
         readTurnState: loop.readTurnState,
       };
@@ -514,13 +585,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       return {
         works: [MODEL_WORK, ASK_WORK],
         workers: [loop.buildAskWorker(asker.runUpkeep), ...(lookAgain === null ? [] : [lookAgain])],
-        stop: () => {
-          for (const release of releases) {
-            release();
-          }
-
-          return Promise.resolve([]);
-        },
+        stop: () => stopAgentUses(releases),
       };
     },
   };

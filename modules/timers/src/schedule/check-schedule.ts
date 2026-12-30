@@ -16,8 +16,7 @@ export interface ScheduleFacts {
   // the owner's zone, for a schedule whose zone is owner
   readonly ownerZone: string;
 
-  // the shortest gap between 2 of the next fires
-  readonly minGapMinutes: number;
+  readonly minGapMinutes?: number;
 }
 
 // How many of the next fires the check looks at, and how far ahead the first one may lie.
@@ -26,8 +25,8 @@ const HORIZON_MS = 400 * 24 * 3_600_000;
 const MINUTE_MS = 60_000;
 
 // Pure. Refuses a mix of fields that never go together, fills the start date, then refuses a
-// schedule with no fire in the 400 days after now or its start date, and next fires closer than
-// the minimum gap.
+// schedule with no fire in the 400 days after now or its start date. Checks the next fires for
+// a minimum gap when given one.
 export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): ScheduleCheck {
   const zone = given.zone === 'owner' ? facts.ownerZone : given.zone;
   const shape = checkScheduleShape(given);
@@ -41,7 +40,7 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
   const fires = collectNextFires('check', schedule, {
     afterMs: facts.nowMs,
     zone,
-    count: CHECKED_FIRES,
+    count: facts.minGapMinutes === undefined ? 1 : CHECKED_FIRES,
   });
 
   const [first] = fires;
@@ -59,6 +58,10 @@ export function checkSchedule(given: RepeatSchedule, facts: ScheduleFacts): Sche
         'leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at ' +
         'that lies inside hours.',
     };
+  }
+
+  if (facts.minGapMinutes === undefined) {
+    return { status: 'ok', schedule };
   }
 
   const gapMs = fires.reduce(

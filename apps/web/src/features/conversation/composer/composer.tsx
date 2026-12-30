@@ -1,6 +1,6 @@
 import type { ClipboardEvent, DragEvent, KeyboardEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
-import { css } from '../../../styled-system/css';
+import { css, cx } from '../../../styled-system/css';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { AttachedFiles } from './attached-files.tsx';
 import { buildSpanState } from './build-span-state.ts';
@@ -17,6 +17,9 @@ export interface ComposerProps {
   readonly draft: Draft;
   readonly onDraftChange: (change: (draft: Draft) => Draft) => void;
   readonly onSend: (message: ComposedMessage) => void;
+  readonly isSendDisabled?: boolean | undefined;
+  readonly isOrdinary?: boolean | undefined;
+  readonly sendLabel?: string;
 
   // set while a turn runs, which you may interrupt
   readonly onInterrupt?: (() => void) | undefined;
@@ -27,13 +30,34 @@ export interface ComposerProps {
 
 const composer = css({ display: 'flex', flexDirection: 'column', gap: '2' });
 const inputRow = css({ alignItems: 'flex-end', display: 'flex', gap: '2' });
+const attachments = css({ position: 'relative' });
 
-const belowRow = css({
-  alignItems: 'center',
+const attachButton = css({
+  alignContent: 'center',
+  borderColor: 'borderStrong',
+  borderWidth: '1px',
+  cursor: 'pointer',
+  height: '11',
+  listStyle: 'none',
+  textAlign: 'center',
+  width: '11',
+  '&::-webkit-details-marker': { display: 'none' },
+});
+
+const attachPanel = css({
+  backgroundColor: 'canvas',
+  borderColor: 'borderStrong',
+  borderWidth: '1px',
+  bottom: 'calc(100% + token(spacing.2))',
   display: 'flex',
-  flexWrap: 'wrap',
+  flexDirection: 'column',
   gap: '2',
-  justifyContent: 'space-between',
+  insetInlineStart: '0',
+  maxWidth: 'calc(100vw - token(spacing.8))',
+  padding: '3',
+  position: 'absolute',
+  width: 'max-content',
+  zIndex: '4',
 });
 
 const muted = css({ color: 'textMuted', fontSize: 'sm' });
@@ -42,11 +66,16 @@ const messageBox = css({
   backgroundColor: 'surface',
   borderColor: 'borderStrong',
   borderWidth: '1px',
+  fieldSizing: 'content',
   flex: '1',
+  maxHeight: '40dvh',
+  minHeight: '11',
   minWidth: '0',
   padding: '2',
-  resize: 'vertical',
+  resize: 'none',
 });
+
+const atEnd = css({ alignSelf: 'flex-end' });
 
 const button = css({
   borderColor: 'borderStrong',
@@ -57,8 +86,9 @@ const button = css({
 });
 
 export function Composer(props: ComposerProps): ReactNode {
-  const isCatchingUp = useConversationCatchingUp();
+  const isCatchingUp = useConversationCatchingUp(props.isOrdinary);
   const textBox = useRef<HTMLTextAreaElement>(null);
+  const attachMenu = useRef<HTMLDetailsElement>(null);
   const pendingInput = usePendingInput(textBox);
   const [notices, setNotices] = useState<readonly string[]>([]);
   const [opening, setOpening] = useState(0);
@@ -101,7 +131,8 @@ export function Composer(props: ComposerProps): ReactNode {
         event.preventDefault();
 
         // Enter submits even while the button is off, so this waits for a picture that still opens.
-        const message = isOpening ? null : toComposedMessage(props.draft);
+        const message =
+          isOpening || props.isSendDisabled === true ? null : toComposedMessage(props.draft);
 
         if (message === null) {
           return;
@@ -129,7 +160,31 @@ export function Composer(props: ComposerProps): ReactNode {
           {notice}
         </p>
       ))}
+      {props.onInterrupt === undefined ? null : (
+        <button
+          className={cx(button, atEnd)}
+          disabled={isCatchingUp}
+          onClick={props.onInterrupt}
+          type="button"
+        >
+          Interrupt
+        </button>
+      )}
       <div className={inputRow}>
+        <details className={attachments} ref={attachMenu}>
+          <summary aria-label="Attach or dictate" className={attachButton}>
+            +
+          </summary>
+          <div className={attachPanel}>
+            <FilePickers
+              onPick={(picked) => {
+                attachMenu.current?.removeAttribute('open');
+                startAttach(picked);
+              }}
+            />
+            <VoiceTypingControl />
+          </div>
+        </details>
         <textarea
           aria-label="Message"
           className={messageBox}
@@ -149,26 +204,16 @@ export function Composer(props: ComposerProps): ReactNode {
             startAttach(readPastedFiles(event));
           }}
           ref={textBox}
-          rows={3}
+          rows={1}
           value={props.draft.text}
         />
-        {props.onInterrupt === undefined ? null : (
-          <button
-            className={button}
-            disabled={isCatchingUp}
-            onClick={props.onInterrupt}
-            type="button"
-          >
-            Interrupt
-          </button>
-        )}
-        <button className={button} disabled={isOpening} type="submit">
-          Send
+        <button
+          className={button}
+          disabled={isOpening || props.isSendDisabled === true}
+          type="submit"
+        >
+          {props.sendLabel ?? 'Send'}
         </button>
-      </div>
-      <div className={belowRow}>
-        <FilePickers onPick={startAttach} />
-        <VoiceTypingControl />
       </div>
     </form>
   );

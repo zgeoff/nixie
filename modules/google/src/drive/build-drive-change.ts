@@ -56,9 +56,12 @@ const changeOutput = z.object({
 
 const changePlan = z.object({
   googleID: z.string(),
+  isShared: z.boolean(),
   name: z.string().exactOptional(),
   text: z.string(),
 });
+
+const SHARED_CHANGE_EFFECT = 'google.drive-change-shared';
 
 const SHARED_MEANWHILE =
   'Somebody shared this file while nixie changed it, so everyone who can read it may see the new text.';
@@ -67,18 +70,19 @@ export function buildDriveChange(deps: ServiceDeps) {
   return buildGoogleChange(deps, {
     toolName: 'drive_change',
     description:
-      "Replaces the whole content of a Google Doc or a text file in {{ owner.name }}'s Google Drive, and can rename it. Use it to update a file that drive_create made, or one that {{ owner.name }} asks you to edit. Read the file with drive_read first, because nothing of the old content stays. A file that anyone else can read, one in a shared drive or the trash, and any other type, such as a Google Sheet or a PDF, can't be changed. When note is not null, tell {{ owner.name }} what it says.",
+      "Replaces the whole content of a Google Doc or a private text file in {{ owner.name }}'s Google Drive, can rename it, and returns its link when available. Read the file with drive_read before replacing it, because the new text replaces everything. To change passages in a Google Doc, use drive_edit_doc. To edit a Google Sheet, use drive_edit_sheet. Files in the trash can't be changed. When note is not null, tell {{ owner.name }} what it says.",
     input: changeInput,
     content: ['name', 'text'],
     output: changeOutput,
-    effects: [CHANGE_EFFECT],
+    effects: [CHANGE_EFFECT, SHARED_CHANGE_EFFECT],
     permission: 'drive',
     pickItemID: (input) => input.fileID,
     planSchema: changePlan,
     sentence: 'Replace the content of a file in Google Drive',
     planChange: (asked) => {
       const kept = parseFileFacts(asked.item);
-      const refusal = pickChangeRefusal(kept.facts);
+      const isShared = kept.facts.isShared;
+      const refusal = pickChangeRefusal(kept.facts, isShared);
       const name = asked.input.name;
 
       return refusal === null
@@ -86,11 +90,12 @@ export function buildDriveChange(deps: ServiceDeps) {
             kind: 'planned',
             plan: {
               googleID: kept.googleID,
+              isShared,
               ...(name === undefined ? {} : { name }),
               text: asked.input.text,
             },
             destinations: [],
-            effect: CHANGE_EFFECT,
+            effect: isShared ? SHARED_CHANGE_EFFECT : CHANGE_EFFECT,
             undoable: true,
           }
         : { kind: 'refused', refusal };
@@ -98,6 +103,7 @@ export function buildDriveChange(deps: ServiceDeps) {
     describe: (asked, planned) => ({
       sentence: `Replace the content of ${parseFileFacts(asked.item).facts.name}`,
       fields: [
+        ...(planned.plan.isShared ? [{ label: 'Shared', value: 'Others can read this file' }] : []),
         ...(planned.plan.name === undefined
           ? []
           : [
@@ -124,7 +130,7 @@ export function buildDriveChange(deps: ServiceDeps) {
         return file;
       }
 
-      const refusal = pickChangeRefusal(file.facts);
+      const refusal = pickChangeRefusal(file.facts, plan.isShared);
 
       if (refusal !== null) {
         throw new SendRefusedError(describeChangeRefusal(refusal, deps.ownerName), {
@@ -135,7 +141,7 @@ export function buildDriveChange(deps: ServiceDeps) {
       const reply = await line.ask({
         url: toFileURL(plan.googleID, UPLOAD_URL),
         method: 'PATCH',
-        query: { uploadType: 'multipart', fields: FILE_FIELDS },
+        query: { uploadType: 'multipart', fields: FILE_FIELDS, supportsAllDrives: 'true' },
         body: buildUploadBody(
           {
             metadata: {
@@ -166,7 +172,7 @@ export function buildDriveChange(deps: ServiceDeps) {
       accountID: asked.accountID,
       fileID: await writeSeenFile(tx, asked.accountID, changed),
       link: changed.link,
-      note: changed.facts.isShared ? SHARED_MEANWHILE : null,
+      note: !asked.plan.isShared && changed.facts.isShared ? SHARED_MEANWHILE : null,
     }),
   });
 }

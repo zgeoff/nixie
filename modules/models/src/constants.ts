@@ -1,5 +1,4 @@
-// The name of a task model is a lowercase slug.
-export const TASK_MODEL_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/u;
+export const MODEL_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/u;
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 
 // With this much, in base64, a request takes most of the memory of the sandbox it is sent from.
@@ -15,7 +14,6 @@ export const PROVIDER_KINDS = {
   connected: 'models.connected',
   keyRefused: 'models.key-refused',
   disconnected: 'models.disconnected',
-  keyTaken: 'models.key-taken',
 } as const;
 
 // One subject for each try to sign in with a code, so what it seals can be dropped once it ends.

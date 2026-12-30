@@ -38,7 +38,7 @@ this for each call a script makes, separately from the tool call that started th
 
 The typed client doesn't translate IDs. It passes operation inputs through unchanged, so when an
 operation takes a stored ID, the caller has to supply one from the corresponding list or read
-result. For example, `tasks.read` takes the `taskID` that `tasks.list` returns for that task.
+result. For example, `conversation.read-thread` takes a `threadID` from `conversation.list`.
 
 ## Erasing
 
@@ -54,10 +54,10 @@ Other records keep their contents. If the assistant has read the note, a tool re
 [action](../policy/actions.md) that used the note keeps its input, result and approval card. A
 [send](../policy/sends.md) already queued by that action can still deliver those words.
 
-Forgetting a reminder cancels its schedule. A message it delivered yesterday stays in the
-conversation. Forgetting an action itself withdraws its pending questions and abandons its pending
-sends. If you leave a feature out of your installation, add it back before forgetting its records.
-Otherwise nixie could lose the account it needs to revoke a sign-in or leave a schedule running.
+Forgetting a reminder cancels its schedule. A message it delivered yesterday stays in its thread.
+Forgetting an action itself withdraws its pending questions and abandons its pending sends. If you
+leave a feature out of your installation, add it back before forgetting its records. Otherwise nixie
+could lose the account it needs to revoke a sign-in or leave a schedule running.
 
 The server can also remove content for other reasons. When an old action result expires, the server
 also removes the send outcome and records marked as quoting that result. A

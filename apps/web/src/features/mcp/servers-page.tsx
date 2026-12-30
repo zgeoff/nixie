@@ -18,8 +18,8 @@ export function ServersPage(): ReactNode {
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Servers</h1>
       <p className={pageStyles.muted}>
-        The assistant and its tasks can use the tools of each server here. nixie believes what a
-        server says about its tools, so connect only one that you trust.
+        Agents can use the tools of each server here. nixie believes what a server says about its
+        tools, so connect only one that you trust.
       </p>
       {read.isPending ? <p className={pageStyles.muted}>Loading the servers…</p> : null}
       {read.isError ? (

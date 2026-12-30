@@ -8,7 +8,6 @@ import { refusals, screenIDField } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readScreen } from '../operations/read-screen.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
-import type { ScreensParts } from '../types.ts';
 import { parseGrid } from './parse-grid.ts';
 import type { ParsedGrid } from './parse-grid.ts';
 
@@ -56,14 +55,13 @@ const output = z.object({ emptied: z.array(z.string()) });
 const refusalSchema = z.discriminatedUnion('kind', [
   refusals.noScreen,
   refusals.screenOff,
-  refusals.offline,
   refusals.badGrid,
 ]);
 
-export function buildSetLayout(kit: ScreensKit, parts: ScreensParts) {
+export function buildSetLayout(kit: ScreensKit) {
   return kit.operation({
     description:
-      "Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. The screen shows its idle scene until a region has a widget or a background. It refuses a screen that is offline or off. It doesn't notify {{ owner.name }}, who may not be looking at the screen.",
+      "Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. The screen shows its idle scene until a region has a widget or a background. A screen that is offline shows the change when it reconnects. A switched-off screen refuses the change. It doesn't notify {{ owner.name }}, who may not be looking at the screen.",
     input,
     output,
     refusal: refusalSchema,
@@ -79,7 +77,7 @@ export function buildSetLayout(kit: ScreensKit, parts: ScreensParts) {
         return refuse({ kind: 'bad-grid', reason: grid.reason });
       }
 
-      const found = await readScreen(tx, parts, given.screenID, { isOn: true, isOnline: true });
+      const found = await readScreen(tx, given.screenID, { isOn: true });
 
       return found.kind === 'refused' ? refuse(found.refusal) : undefined;
     },
@@ -93,7 +91,7 @@ export function buildSetLayout(kit: ScreensKit, parts: ScreensParts) {
       fields: (given.regions ?? []).map((one) => ({ label: 'Region', value: one.region })),
     }),
     apply: async (tx, given) => {
-      const found = await readScreen(tx, parts, given.screenID, { isOn: true, isOnline: true });
+      const found = await readScreen(tx, given.screenID, { isOn: true });
 
       if (found.kind === 'refused') {
         return refuse(found.refusal);

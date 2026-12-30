@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { buildScriptedReplies, isConversationTurn } from './build-scripted-replies.ts';
+import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
@@ -264,66 +264,6 @@ test('it marks places before the reply', () => {
   ]);
 });
 
-test("it queues the task start and the reply for the conversation, and the task's reply for the task", () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'I started the tide tables.',
-      task: {
-        name: 'Tide tables',
-        brief: 'Write down the tides.',
-        reply: 'Tides noted.',
-        persona: 'none',
-      },
-    },
-    { nowMs: () => 0 },
-  );
-
-  const conversation = { system: 'You are nixie.' };
-  const taskTurn = { system: 'You are "Tide tables", a task working for Wren.' };
-
-  expect(
-    replies.map((reply) => ({
-      reply: getReplyContent(reply, {}),
-      forConversation: reply.when?.(conversation),
-      forTask: reply.when?.(taskTurn),
-    })),
-  ).toStrictEqual([
-    {
-      reply: { name: 'tool_search', input: { query: 'tasks_create' } },
-      forConversation: true,
-      forTask: false,
-    },
-    {
-      reply: {
-        name: 'tasks_create',
-        input: {
-          name: 'Tide tables',
-          brief: 'Write down the tides.',
-          context: { persona: false },
-        },
-      },
-      forConversation: true,
-      forTask: false,
-    },
-    { reply: 'I started the tide tables.', forConversation: true, forTask: false },
-    { reply: 'Tides noted.', forConversation: false, forTask: true },
-  ]);
-});
-
-test("it keeps the task's reply from a request for the working line", () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'I started the tide tables.',
-      task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
-    },
-    { nowMs: () => 0 },
-  );
-
-  const line = { system: 'Write one short status phrase for a spinner.' };
-
-  expect(replies.filter((reply) => reply.when?.(line) !== false)).toStrictEqual([]);
-});
-
 test.each([
   { name: 'different titles', privateTitle: 'Winter diary' },
   { name: 'the same title', privateTitle: 'Boiler notes' },
@@ -526,39 +466,6 @@ test('it proposes the words for the end of a part, against the version it read',
   ]);
 });
 
-test('it gives the task it creates the only tools it may use, and keeps it open', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'The offer waits for you.',
-      task: {
-        name: 'Tidy notes',
-        brief: 'Forget the old ones.',
-        reply: 'Tidied.',
-        ongoing: true,
-        actions: ['notebook_forget'],
-      },
-    },
-    { nowMs: () => 0 },
-  );
-
-  const body = buildScriptedBody([]);
-
-  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'tasks_create' } },
-    {
-      name: 'tasks_create',
-      input: {
-        name: 'Tidy notes',
-        brief: 'Forget the old ones.',
-        ongoing: true,
-        actions: ['notebook_forget'],
-      },
-    },
-    'The offer waits for you.',
-    'Tidied.',
-  ]);
-});
-
 test('it reads each skill before the reply', () => {
   const replies = buildScriptedReplies(
     { text: 'I read both.', skillRead: { names: ['tide-tables', 'bird-log'] } },
@@ -648,6 +555,43 @@ test('it writes a skill, edits another at the version it read, and retires a thi
   ]);
 });
 
+test('it opens an ordinary thread and uses its ID to send a second message', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I added the detail.',
+      toolCalls: {
+        calls: [
+          { name: 'threads_create', input: { message: 'Check the trail markers.' } },
+          {
+            name: 'threads_send',
+            input: {
+              threadID: { from: 'threads_create', field: 'threadID' },
+              message: 'Start at the south gate.',
+            },
+          },
+        ],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'threads_create',
+      input: { message: 'Check the trail markers.' },
+      result: '{"threadID":"th_trail","messageID":"msg_markers"}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'threads_create' } },
+    { name: 'threads_create', input: { message: 'Check the trail markers.' } },
+    { name: 'tool_search', input: { query: 'threads_send' } },
+    { name: 'threads_send', input: { threadID: 'th_trail', message: 'Start at the south gate.' } },
+    'I added the detail.',
+  ]);
+});
+
 test('it runs a program, and sends the first file that the run wrote', () => {
   const replies = buildScriptedReplies(
     {
@@ -723,103 +667,6 @@ test('it searches the web, opens a hit, then reads on in the page that came', ()
     { name: 'web_fetch', input: { find: 'neap', pageID: 'pag_a1' } },
     'The neap comes on the ninth.',
   ]);
-});
-
-test.each([
-  {
-    script: {
-      as: 'Tides',
-      memory: 'Check the pier.',
-      codeRun: { language: 'bash' as const, program: 'echo tide' },
-    },
-    expected: ['log_read', 'memory_remember', 'tool_search', 'code_run', 'Ready.'],
-    conversation: [],
-  },
-  {
-    script: { as: 'Tides', forgetNote: 'nte_b2' },
-    expected: ['notebook_read', 'tool_search', 'notebook_forget', 'Ready.'],
-    conversation: [],
-  },
-  {
-    script: {
-      task: {
-        name: 'Tides',
-        brief: 'Check the pier.',
-        memory: 'Use the pier.',
-        askRecording: { question: 'When is high tide?' },
-        reply: 'High at noon.',
-      },
-    },
-    expected: ['log_read', 'memory_remember', 'tool_search', 'recordings_ask', 'High at noon.'],
-    conversation: ['tool_search', 'tasks_create', 'Ready.'],
-  },
-])('it reserves $expected for Tides when another scheduled task asks first', (row) => {
-  const replies = buildScriptedReplies({ text: 'Ready.', ...row.script }, { nowMs: () => 0 });
-
-  const collectReplies = (system: string): readonly string[] =>
-    replies
-      .filter((reply) => reply.when?.({ system: [{ type: 'text', text: system }] }) !== false)
-      .map((reply) => ('toolUse' in reply ? reply.toolUse.name : reply.text));
-
-  expect({
-    other: collectReplies('You are "Birds", a task working for Wren.'),
-    conversation: collectReplies('You are nixie.'),
-    own: collectReplies('You are "Tides", a task working for Wren.'),
-  }).toStrictEqual({ other: [], conversation: row.conversation, own: row.expected });
-});
-
-test('it makes the calls as one task before its reply, and answers no other thread', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'I wait.',
-      as: 'Tide tables',
-      toolCalls: {
-        calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which harbour?' } }],
-      },
-    },
-    { nowMs: () => 0 },
-  );
-
-  const own = {
-    system: [{ type: 'text', text: 'You are "Tide tables", a task working for Wren.' }],
-  };
-
-  const other = { system: 'You are "Bird log", a task working for Wren.' };
-
-  expect(
-    replies.map((reply) => ({
-      reply: getReplyContent(reply, {}),
-      own: reply.when?.(own),
-      other: reply.when?.(other),
-    })),
-  ).toStrictEqual([
-    {
-      reply: { name: 'tool_search', input: { query: 'tasks_message' } },
-      own: true,
-      other: false,
-    },
-    {
-      reply: {
-        name: 'tasks_message',
-        input: { to: 'conversation', text: 'Which harbour?' },
-      },
-      own: true,
-      other: false,
-    },
-    { reply: 'I wait.', own: true, other: false },
-  ]);
-});
-
-test.each([
-  { name: 'has the prompt of the conversation', system: 'You are nixie.', isTurn: true },
-  { name: 'has no prompt', system: undefined, isTurn: true },
-  {
-    name: 'has the prompt of a task',
-    system: 'You are "Bird log", a task working for Wren.',
-    isTurn: false,
-  },
-])('#isConversationTurn answers $isTurn for a request that $name', (row) => {
-  expect(isConversationTurn({ system: row.system })).toBe(row.isTurn);
 });
 
 test('it asks about an explicit recording without a message', () => {

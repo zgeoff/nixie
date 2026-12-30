@@ -244,29 +244,81 @@ test('it saves what shows once a timed page is over, and not that page', async (
   expect(scene.layout?.regions[0]?.page?.name).toBe('Tides one');
 });
 
-test('it refuses a layout with a page whose site is no longer one on the internet', async () => {
+test('it restores an offline screen with the private range in the rules', async () => {
   const ctx = await setupTest();
 
   const tides = await ctx.addWidget({
-    manifest: { sources: [{ url: 'https://tides.example/a' }] },
+    manifest: { sources: [{ url: 'http://sensor.example/status', within: '192.168.4.0/24' }] },
   });
 
   await ctx.fillScreen(ctx.deskTab.screenID, tides.instanceID);
 
   const layoutID = await ctx.writeLayout('Morning');
 
-  ctx.privateSites.add('https://tides.example');
+  ctx.deskTab.close();
+  ctx.advance(61_000);
+
+  await ctx.conversation.run('screens.set-layout', { screenID: ctx.deskTab.screenID, clear: true });
 
   const result = await ctx.conversation.act('screens.restore-layout', {
     screenID: ctx.deskTab.screenID,
     layoutID,
   });
 
+  const reopened = await ctx.openTab('ses-desk');
+
+  const scene = await reopened.waitForScene(
+    (one) => (one.layout?.regions[0]?.page ?? null) !== null,
+  );
+
   expect([
     result,
-    ctx.judged.filter((call) => call.operation === 'screens.restore-layout'),
+    ctx.judged.findLast((call) => call.operation === 'screens.restore-layout'),
+    scene.layout?.regions[0]?.page?.name,
   ]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'private-site', site: 'https://tides.example' } },
-    [],
+    { kind: 'done', value: { emptied: [] } },
+    {
+      operation: 'screens.restore-layout',
+      contacts: [{ origin: 'http://sensor.example', within: '192.168.4.0/24' }],
+    },
+    'Tides one',
+  ]);
+});
+
+test('it keeps the duration of a waiting placement when saving and restoring offline', async () => {
+  const ctx = await setupTest();
+  const tide = await ctx.addWidget({ name: 'Tides' });
+
+  const screenID = ctx.deskTab.screenID;
+
+  await ctx.fillScreen(screenID, tide.instanceID);
+
+  ctx.deskTab.close();
+  ctx.advance(61_000);
+
+  await ctx.conversation.run('screens.place', {
+    screenID,
+    region: 'main',
+    instanceID: tide.instanceID,
+    minutes: 2,
+  });
+
+  const layoutID = await ctx.writeLayout('Morning');
+
+  await ctx.conversation.run('screens.set-layout', { screenID, clear: true });
+  await ctx.restore(layoutID);
+
+  ctx.advance(10 * 60_000);
+
+  const back = await ctx.openTab('ses-desk');
+  const during = await back.waitForScene((one) => (one.layout?.regions[0]?.page ?? null) !== null);
+
+  ctx.advance(2 * 60_000);
+
+  const after = await back.waitForScene((one) => one.layout?.regions[0]?.page === null);
+
+  expect([during.layout?.regions[0]?.page?.name, after.layout?.regions[0]?.page]).toStrictEqual([
+    'Tides one',
+    null,
   ]);
 });

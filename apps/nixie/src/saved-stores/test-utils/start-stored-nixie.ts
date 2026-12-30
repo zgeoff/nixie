@@ -132,8 +132,6 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     ids: systemIDs,
     roles: NIXIE_ROLES,
     rootKeyTexts: [],
-    beforeUpgrade: null,
-    endUpgrade: null,
   });
 
   if (installation.kind === 'refused') {
@@ -238,6 +236,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   const host = started.host;
 
+  if (plan.purpose === 'write') {
+    await host.writePorts(async (wired) => {
+      await nixie.built.assistant.agents.registerOriginal(wired);
+      await nixie.built.assistant.conversation.open(wired);
+    });
+  }
+
   // The host runs no worker loop of its own, so a stop ends the rounds still under way here.
   const stopping = new AbortController();
   const rounds = new Set<Promise<number | null>>();
@@ -333,7 +338,11 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     },
     followScreen: (sessionID, screenID) =>
       followStoryScreen(
-        nixie.built.screens.serve({ read: host.readPorts, clock: plan.clock }).view,
+        nixie.built.screens.serve({
+          read: host.readPorts,
+          write: host.writePorts,
+          clock: plan.clock,
+        }).view,
         sessionID,
         screenID,
       ),

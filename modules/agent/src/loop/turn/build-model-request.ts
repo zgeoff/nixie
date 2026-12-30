@@ -16,6 +16,7 @@ import { formatMessageTime } from '../time/format-message-time.ts';
 import type { LoopSettings } from '../types.ts';
 import { buildTextAnswer } from './build-text-answer.ts';
 import { collectAnswerText } from './collect-answer-text.ts';
+import { collectBeforeSummary } from './collect-before-summary.ts';
 import { collectSentOrder } from './collect-sent-order.ts';
 import { dropOmittedTurns } from './drop-omitted-turns.ts';
 import { findOpened } from './find-opened.ts';
@@ -53,6 +54,7 @@ export function buildModelRequest(
   plan: RequestPlan,
 ): ModelRequest {
   const records = dropOmittedTurns(allRecords);
+  const system = plan.system;
   const findInput = makeToolUseInputFinder(records, payloads);
   const cacheKey = pickCacheKey(records, plan.threadID);
 
@@ -65,7 +67,7 @@ export function buildModelRequest(
   if (opening?.kind === 'renewed') {
     return {
       cacheKey,
-      system: plan.system,
+      system,
       tools: plan.tools,
       messages: buildRenewedMessages(records, payloads, openingIndex, plan),
     };
@@ -77,7 +79,7 @@ export function buildModelRequest(
   if (compacted === undefined || compacted.kind !== 'compacted') {
     return {
       cacheKey,
-      system: plan.system,
+      system,
       tools: plan.tools,
       messages: [
         ...buildLead(records, records, payloads),
@@ -87,24 +89,17 @@ export function buildModelRequest(
   }
 
   const summary = renderSummary(compacted, payloads.get(compacted.eventID), plan.zone);
-  const before = records.slice(0, compactedIndex);
-  const turnID = compacted.turnID;
+  const before = collectBeforeSummary(records.slice(0, compactedIndex), compacted.turnID);
   const sent = pickSentRecords(records);
 
   const messages: ModelMessage[] = [
     ...buildLead(records, sent, payloads),
     ...(summary === null ? [] : [{ role: 'user' as const, text: summary }]),
-    ...joinAnswers(
-      collectRecent(
-        before.filter((record) => turnID === null || pickTurnID(record) !== turnID),
-        payloads,
-        plan,
-      ).messages,
-    ),
+    ...joinAnswers(collectRecent(before, payloads, plan).messages),
     ...collectMessages(sent, payloads, findInput, plan),
   ];
 
-  return { cacheKey, system: plan.system, tools: plan.tools, messages };
+  return { cacheKey, system, tools: plan.tools, messages };
 }
 
 // Finds the input of an answer's tool use, by the answer's event and the tool use's ID.
@@ -538,14 +533,11 @@ function buildResult(
   };
 }
 
-function pickTurnID(record: LoopRecord): string | null {
-  return 'turnID' in record ? record.turnID : null;
-}
-
 interface RecentExchanges {
   readonly messages: readonly ModelMessage[];
 
-  // The records that the messages show.
+  // The seq of the oldest record that the messages show, or null when they show none.
+  readonly fromSeq: number | null;
 
   // Whether a message would have passed the budget, so no older record can show.
   readonly isCut: boolean;
@@ -561,6 +553,7 @@ export function collectRecent(
   const recent: ModelMessage[] = [];
   const budgetTokens = plan.settings.recentTokens;
   let usedTokens = 0;
+  let fromSeq: number | null = null;
 
   for (const record of records.toReversed()) {
     const message = buildRecentMessage(record, payloads.get(record.eventID), plan);
@@ -572,15 +565,16 @@ export function collectRecent(
     const tokens = Math.ceil(pickMessageText(message).length / 4);
 
     if (usedTokens + tokens > budgetTokens) {
-      return { messages: recent, isCut: true };
+      return { messages: recent, fromSeq, isCut: true };
     }
 
     usedTokens += tokens;
+    fromSeq = record.seq;
 
     recent.unshift(message);
   }
 
-  return { messages: recent, isCut: false };
+  return { messages: recent, fromSeq, isCut: false };
 }
 
 function buildRecentMessage(

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ModelRequest } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
@@ -97,20 +96,6 @@ async function setupTest() {
       cause: [{ type: 'threads.thread', id: threadID }],
     });
 
-  const createTask = async (name: string) => {
-    const created = await you.act('tasks.create', {
-      name,
-      brief: 'Check a sound.',
-      ongoing: true,
-      actions: ['recordings_ask'],
-      report: 'none',
-    });
-
-    invariant(created.kind === 'done', `the task creation ended ${created.kind}`);
-
-    return { name, taskID: created.value.taskID, threadID: `tasks/${created.value.taskID}` };
-  };
-
   return {
     clock,
     gemini,
@@ -118,40 +103,6 @@ async function setupTest() {
     you,
     connect: () => you.act('recordings.connect', { key: 'pear-pear-pear-pear' }),
     upload,
-    createTask,
-    askTask: async (task: Awaited<ReturnType<typeof createTask>>, file: string) => {
-      const fileID = await nixie.host.shortIDs.readShortID({ type: 'files.file', id: file });
-
-      invariant(fileID !== null, 'the recording has a short ID');
-
-      const when = (request: ModelRequest) =>
-        request.system.includes(`You are "${task.name}", a task`);
-
-      scripted.push(
-        {
-          when,
-          toolUses: [{ name: 'recordings_ask', input: { fileID, question: 'What drips?' } }],
-        },
-        { when, text: 'Checked.' },
-      );
-
-      const before = scripted.requests.length;
-
-      const posted = await you.act('tasks.post', { to: task.taskID, text: `Check ${fileID}.` });
-
-      invariant(posted.kind === 'done', `the message ended ${posted.kind}`);
-
-      return waitFor(() => {
-        const last = scripted.requests
-          .slice(before)
-          .findLast((request) => when(request))
-          ?.messages.at(-1);
-
-        invariant(last?.role === 'result', 'the task has the result');
-
-        return last.text;
-      });
-    },
 
     // Sends the recording to the conversation, and gives its ID.
     sendRecording: async (text: string) => {
@@ -244,47 +195,6 @@ test('it lets the assistant answer from a part of a recording that you sent', as
     ),
     asked: [[{ from: '5s', to: '12s' }, buildWAVBytes(20).length]],
     used: 0.00925,
-  });
-});
-
-test('it lets tasks listen to saved recordings from any thread and accounts for each listen', async () => {
-  const ctx = await setupTest();
-
-  await ctx.connect();
-
-  const fence = await ctx.createTask('Fence');
-  const seeds = await ctx.createTask('Seeds');
-  const own = await ctx.writeOwnRecording(fence.threadID);
-  const heard = await ctx.askTask(fence, own);
-  const fromOtherTask = await ctx.askTask(seeds, own);
-
-  ctx.script({
-    text: 'Kept.',
-    when: (request) => !request.system.includes(', a task working for '),
-  });
-
-  const sent = await ctx.sendRecording('Keep this.');
-  const fromTask = await ctx.askTask(fence, sent);
-
-  const questions = ctx.gemini.questions.length;
-
-  const used = await ctx.readRecordingsUsed();
-  const fromConversation = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
-
-  expect({
-    heard,
-    fromOtherTask,
-    questions,
-    used,
-    fromTask,
-    fromConversation: fromConversation.kind,
-  }).toStrictEqual({
-    heard: expect.stringContaining('A door creaks twice.'),
-    fromOtherTask: expect.stringContaining('A door creaks twice.'),
-    questions: 3,
-    used: 0.02625,
-    fromTask: expect.stringContaining('A door creaks twice.'),
-    fromConversation: 'done',
   });
 });
 

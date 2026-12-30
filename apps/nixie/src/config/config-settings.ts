@@ -83,10 +83,6 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many tokens of the newest messages a compaction keeps whole. 20000 by default.',
   },
-  NIXIE_MODEL_CALLS_PER_TURN: {
-    shape: 'integer',
-    about: 'How many requests one turn may send to the model. 100 by default.',
-  },
   NIXIE_UNANSWERED_REQUESTS: {
     shape: 'integer',
     about: 'How many requests in a row may go unanswered before a turn waits. 3 by default.',
@@ -343,10 +339,6 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many days a card for a change of the prompt waits for you before it lapses.',
   },
-  NIXIE_TASKS_RUNNERS: {
-    shape: 'integer',
-    about: 'How many tasks work at once, up to 1000. 3 by default.',
-  },
   NIXIE_OUTAGE_NOTICE_MINUTES: {
     shape: 'integer',
     about:
@@ -371,10 +363,6 @@ export const CONFIG_SETTINGS = {
     about:
       'What wakes the assistant from a coding session that it joined, in the same words. waiting, ended and gone by default.',
   },
-  NIXIE_NOTEBOOK_MAX_NOTES: {
-    shape: 'integer',
-    about: 'How many notes the notebook holds. 250 by default.',
-  },
   NIXIE_NOTEBOOK_NOTE_CHARS: {
     shape: 'integer',
     about: 'The most characters that one note holds. 50000 by default.',
@@ -392,10 +380,6 @@ export const CONFIG_SETTINGS = {
     shape: 'number',
     about:
       "The share that nixie adds to the exchange rate for the bank's fee on a payment, from 0 to 1. 0.03 by default.",
-  },
-  NIXIE_REMINDERS_MIN_GAP_MINUTES: {
-    shape: 'integer',
-    about: 'The fewest minutes between two reminders of one series. 15 by default.',
   },
   NIXIE_MCP_LISTING_TIMEOUT_SECONDS: {
     shape: 'integer',

@@ -9,7 +9,7 @@ needs and whether the requested action can go ahead.
 flowchart TD
     Reach[Access for this work] --> Offered[Offered tools]
     Offered -->|At opening| Loaded[Loaded tools]
-    Offered -->|Search in chat or a task| Loaded
+    Offered -->|Search in a thread| Loaded
     Offered -->|Search on a voice call| ByName[Call a tool by name]
     Loaded --> Call[Tool call]
     ByName --> Call
@@ -25,14 +25,15 @@ even if the model has already used the tool in this turn.
 
 ## Which work can use a tool
 
-nixie starts from a shared catalogue for chat, background work and voice calls. A task can have its
-own tool selection. Some tools are specific to the work, such as saying goodbye on a call. The user
-answers approval cards and manages passkeys. The assistant can ask the user to do something in the
-browser, such as answering a ring or choosing a file to upload.
+nixie starts from a shared catalogue for ordinary threads and voice calls. Each agent can use the
+tools its profile gives it access to. A profile with no list of tools gives access to every tool,
+including those nixie gains later. Some tools are specific to the work, such as saying goodbye on a
+call. The user answers approval cards and manages passkeys. The assistant can ask the user to do
+something in the browser, such as answering a ring or choosing a file to upload.
 
 ## How a tool reaches the model
 
-In chat and tasks, when a model can load more tools, it starts with a selection and a search tool. A
+In a thread, when a model can load more tools, it starts with a selection and a search tool. A
 search can bring another definition into later requests. If the model guesses the name of a tool
 that nixie knows it hasn't shown yet, the call stops. The model has to search and try again. A model
 that cannot load more tools gets the offered list up front.
@@ -46,9 +47,9 @@ from search.
 
 The user can edit the persona and individual prompts as separate
 [versioned items](../platform/settings-and-versions.md). A skill can put instructions closer to the
-work by naming the tools it covers. The conversation and calls can draw from enabled skills, while a
-task has its own selection. nixie presents skill text to the model as instructions. The user and the
-assistant share one history for each skill they write.
+work by naming the tools it covers. Each agent can use the enabled skills its profile gives it
+access to. nixie presents skill text to the model as instructions. The user and the assistant share
+one history for each skill they write.
 
 Seeing a skill's description in the catalogue does not count as reading its instructions. If the
 model tries a covered tool without them, nixie answers with the instructions and stops that attempt.

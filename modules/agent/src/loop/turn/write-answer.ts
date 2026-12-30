@@ -2,6 +2,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { StepOverError } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { LOOP_KINDS } from '../constants.ts';
+import { readIsInterrupted } from '../state/read-is-interrupted.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -31,6 +32,39 @@ export async function writeAnswer(
   const isFinal = event.stop !== 'tool_uses';
 
   const keeping = run.ctx.write(async (tx) => {
+    const interrupted = await readIsInterrupted(tx, threadID, turnID);
+
+    if (interrupted) {
+      if (!isRepeat) {
+        await appendLoopEvent(tx, threadID, LOOP_KINDS.requestEnded, {
+          clear: {
+            turnID,
+            requestID,
+            purpose: 'turn',
+            outcome: 'interrupted',
+            cutBy: 'user',
+            ...(event.usage === undefined ? {} : { usage: { ...event.usage } }),
+          },
+          payload: { detail: 'interrupted' },
+        });
+
+        await writeRequestVerdict(tx, run, {
+          turnID,
+          requestID,
+          startedAtMs: answer.startedAtMs,
+          startedSeq: answer.startedSeq,
+          sentTo: answer.sentTo,
+          purpose: 'turn',
+          error: null,
+          cutBy: 'user',
+          usage: event.usage ?? null,
+          isFree: false,
+        });
+      }
+
+      return false;
+    }
+
     if (isRepeat) {
       const isStale = await readIsStale(tx, run, answer);
 
@@ -55,14 +89,35 @@ export async function writeAnswer(
 
     invariant(reservation !== null, 'only a turn request can write an answer');
 
+    const opening = run.allRecords.find(
+      (record) => record.kind === 'input' && record.turnID === turnID,
+    );
+
+    const audienceMembershipIDs =
+      opening?.kind === 'input' ? opening.audienceMembershipIDs : undefined;
+
     const messageID =
       text === ''
         ? null
-        : await run.thread.say(tx.wired, { key: requestID, text, isFinal, reservation });
+        : await run.thread.say(tx.wired, {
+            key: requestID,
+            text,
+            isFinal,
+            reservation,
+            model: answer.sentTo.model,
+            ...(audienceMembershipIDs === undefined ? {} : { audienceMembershipIDs }),
+          });
 
     const reply = messageID === null ? null : { type: 'threads.message', id: messageID };
 
-    await writeModelMessage(tx, threadID, { turnID, requestID, event, reply, isRepeat });
+    await writeModelMessage(tx, threadID, {
+      turnID,
+      requestID,
+      event,
+      reply,
+      isRepeat,
+      live: run.runtime.liveToolResults,
+    });
 
     if (!isRepeat) {
       await writeRequestVerdict(tx, run, ended);

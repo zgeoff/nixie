@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { renderSafetyText } from '@heynixie/instructions';
+import { field } from '@heynixie/kernel';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -36,8 +38,8 @@ async function setupTest() {
 
   const installed = await writeInstalledStore(folder);
 
-  const noted = Array.from({ length: 8 }, () => ({ text: 'Noted.' }));
-  const scripted = buildScriptedProvider(noted);
+  const noted = buildScriptedProvider(Array.from({ length: 8 }, () => ({ text: 'Noted.' })));
+  const scripted = buildScriptedProvider();
 
   // The summary asks the conversation's model too, with no tools, and at no fixed time beside its turns.
   const summaries = buildScriptedProvider([]);
@@ -53,7 +55,8 @@ async function setupTest() {
         ...buildScriptedModels(),
         harness: () => ({
           stream: (request, signal) => {
-            const asked = request.tools.length === 0 ? summaries : scripted;
+            const chat = scripted.countLeft() > 0 ? scripted : noted;
+            const asked = request.tools.length === 0 ? summaries : chat;
 
             return asked.provider.stream(request, signal);
           },
@@ -97,11 +100,13 @@ async function setupTest() {
     nixie,
     desk,
     speech,
+    scripted,
     summaries,
     clock,
     readSession,
 
     startCall: () => startTestCall(nixie, signedIn.sessionID),
+    answerRing: (callID: string) => startTestCall(nixie, signedIn.sessionID, callID),
     readLines: async (threadID: string) => {
       const read = await desk.actByName('threads.read', { threadID });
 
@@ -109,7 +114,7 @@ async function setupTest() {
 
       return page.parse(read.value).entries.map((entry) => [entry.who, entry.text]);
     },
-    readLastRequest: () => JSON.stringify(scripted.requests.at(-1)?.messages ?? []),
+    readLastRequest: () => JSON.stringify(noted.requests.at(-1)?.messages ?? []),
 
     // Opens the screen page of the browser that calls, and of a second one.
     openScreens: async () => {
@@ -141,11 +146,13 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
     model: session.model,
     voice: session.voice,
     speaks: session.instructions.includes('Speak directly in a live voice call.'),
+    outsideGuidanceCount: session.instructions.split(renderSafetyText('Marlow')).length - 1,
     tools: session.tools.toSorted(),
   }).toStrictEqual({
     model: 'grok-voice-3.0',
     voice: 'eve',
     speaks: true,
+    outsideGuidanceCount: 1,
     tools: [
       'calls_goodbye',
       'log_read',
@@ -159,13 +166,247 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'reminders_list',
       'reminders_set',
       'skills_read',
-      'tasks_list',
-      'tasks_message',
+      'threads_find',
+      'threads_list',
+      'threads_send',
       'time_now',
       'tool_call',
       'tool_search',
       'web_fetch',
     ],
+  });
+});
+
+test('it finds and lists scheduled threads through deferred call tools', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'threads_list_schedules' } }] },
+    { use: [{ name: 'tool_call', input: { name: 'threads_list_schedules' } }] },
+    { say: 'I checked the schedules.' },
+  );
+
+  const call = await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect(session.tools).not.toContain('threads_list_schedules');
+
+  ctx.speech.hear('Which threads are scheduled?');
+
+  await waitFor(() => {
+    expect(session.results).toHaveLength(2);
+  });
+
+  expect(session.results).toStrictEqual([
+    expect.stringContaining('threads_list_schedules:'),
+    '{"items":[],"next":null}',
+  ]);
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(lines).toContainEqual(['assistant', 'I checked the schedules.']);
+  });
+});
+
+test('it finds and runs the agent list through deferred call tools', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'agents_list' } }] },
+    { use: [{ name: 'tool_call', input: { name: 'agents_list' } }] },
+    { say: 'I found the agent list.' },
+  );
+
+  const call = await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect(session.tools).not.toContain('agents_list');
+
+  ctx.speech.hear('Which agents are available?');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(session.results[0]).toContain('agents_list');
+    expect(session.results[1]).toContain('agentID');
+    expect(lines).toContainEqual(['assistant', 'I found the agent list.']);
+  });
+});
+
+test('it discovers and changes ordinary thread membership and its own model during a call', async () => {
+  const ctx = await setupTest();
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const guest = await ctx.desk.act('agents.create', { name: 'Violet', tools: [] });
+
+  const models = await ctx.desk.act('models.choose', {
+    agentModels: {
+      quick: { choice: { provider: 'shed', model: 'orchard-small' }, about: 'For small jobs' },
+    },
+  });
+
+  const rules = await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: {
+      name: 'Allow this rehearsal to change a thread',
+      ruling: 'allow',
+      effects: [
+        'conversation.add-agent-to-thread',
+        'conversation.remove-agent-from-thread',
+        'conversation.change-own-model',
+      ],
+    },
+  });
+
+  const before = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(guest.kind === 'done' && models.kind === 'done' && rules.kind === 'done');
+  invariant(before.kind === 'done');
+
+  const [original] = before.value.thread.participants;
+
+  invariant(original !== undefined);
+
+  ctx.speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'threads_add_agent' } }] },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: { name: 'threads_add_agent', input: { threadID, agentID: guest.value.agentID } },
+        },
+      ],
+    },
+    { use: [{ name: 'tool_search', input: { query: 'threads_change_model' } }] },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: { name: 'threads_change_model', input: { threadID, model: 'quick' } },
+        },
+      ],
+    },
+    { use: [{ name: 'tool_search', input: { query: 'threads_remove_agent' } }] },
+    { use: [{ name: 'tool_call', input: { name: 'models_list' } }] },
+  );
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+  const opening = [...session.tools];
+
+  ctx.speech.hear('Invite Violet and choose the quick model for your next turn.');
+
+  await waitFor(
+    () => {
+      expect(session.results).toHaveLength(6);
+    },
+    { timeoutMs: 2000 },
+  );
+
+  const joined = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(joined.kind === 'done');
+
+  const participant = joined.value.thread.participants.find(
+    (one) => one.agentID === guest.value.agentID,
+  );
+
+  invariant(participant !== undefined);
+
+  ctx.speech.script({
+    use: [
+      {
+        name: 'tool_call',
+        input: {
+          name: 'threads_remove_agent',
+          input: { threadID, membershipID: participant.membershipID },
+        },
+      },
+    ],
+  });
+
+  ctx.speech.hear('Remove Violet again.');
+
+  await waitFor(() => {
+    expect(session.results).toHaveLength(7);
+  });
+
+  const after = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(after.kind === 'done');
+
+  expect({
+    fixed: session.tools,
+    deferred: opening.filter((name) =>
+      ['threads_add_agent', 'threads_change_model', 'threads_remove_agent'].includes(name),
+    ),
+    results: session.results,
+    joined: Object.fromEntries(
+      joined.value.thread.participants.map((member) => [member.agentID, member.model]),
+    ),
+    remaining: after.value.thread.participants.map((member) => [member.agentID, member.model]),
+  }).toStrictEqual({
+    fixed: opening,
+    deferred: [],
+    results: [
+      expect.stringContaining('threads_add_agent'),
+      expect.stringContaining(participant.membershipID),
+      expect.stringContaining('threads_change_model'),
+      expect.stringContaining(original.membershipID),
+      expect.stringContaining('threads_remove_agent'),
+      expect.stringContaining('"quick"'),
+      expect.stringContaining('"joined":false'),
+    ],
+    joined: { [original.agentID]: 'quick', [guest.value.agentID]: null },
+    remaining: [[original.agentID, 'quick']],
+  });
+});
+
+test('it keeps a restricted caller from discovering or invoking a tool outside its grant', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.desk.act('agents.create', { name: 'Hazel', tools: ['notebook_read'] });
+
+  invariant(agent.kind === 'done');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: agent.value.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  ctx.speech.script({
+    use: [
+      { name: 'tool_search', input: { query: 'threads_add_agent', limit: 1 } },
+      { name: 'tool_search', input: { query: 'models_list', limit: 1 } },
+      { name: 'tool_call', input: { name: 'models_list' } },
+      {
+        name: 'tool_call',
+        input: { name: 'threads_add_agent', input: { agentID: agent.value.agentID } },
+      },
+    ],
+  });
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  ctx.speech.hear('Check what actions are available on this call.');
+
+  await waitFor(() => {
+    expect(session.results).toHaveLength(4);
+  });
+
+  expect({
+    foundMembershipTool: session.results[0]?.includes('threads_add_agent:'),
+    foundModelsTool: session.results[1]?.includes('models_list:'),
+    dispatch: session.results.slice(2),
+  }).toStrictEqual({
+    foundMembershipTool: false,
+    foundModelsTool: false,
+    dispatch: ['You have no tool named models_list.', 'You have no tool named threads_add_agent.'],
   });
 });
 
@@ -193,6 +434,333 @@ test('it finds and runs a deferred spending tool on a call', async () => {
     expect(session.results[1]).toContain('month');
     expect(lines).toContainEqual(['assistant', 'I checked the spending.']);
   });
+});
+
+test('it gives a new speech session pinned instructions and the recent chat as background', async () => {
+  const ctx = await setupTest();
+
+  const pinned = await ctx.desk.act('memory.remember', {
+    text: 'Use Celsius for oven temperatures.',
+    gist: 'Oven temperatures use Celsius',
+    topic: 'Baking',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    isPinned: true,
+  });
+
+  invariant(pinned.kind === 'done', `the pin ended ${pinned.kind}`);
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const thread = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(thread.kind === 'done', 'the ordinary conversation is available');
+
+  const sent = await ctx.desk.act('conversation.send', {
+    threadID,
+    membershipVersion: thread.value.thread.membershipVersion,
+    message:
+      'We are baking rolls on Saturday. Compare plum-plum-plum-plum with sample-mint-lantern.',
+  });
+
+  invariant(sent.kind === 'done', 'the ordinary message was sent');
+
+  await waitFor(() => {
+    expect(ctx.readLastRequest()).toContain('We are baking rolls on Saturday.');
+  });
+
+  await waitFor(async () => {
+    const conversation = await ctx.desk.act('conversation.read-thread', { threadID });
+
+    invariant(conversation.kind === 'done', `the conversation read ended ${conversation.kind}`);
+
+    expect(conversation.value.messages).toContainEqual(expect.objectContaining({ text: 'Noted.' }));
+  });
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  const told = await waitFor(() => {
+    const [background] = session.told;
+
+    invariant(background !== undefined, 'the new session has no background yet');
+
+    return background;
+  });
+
+  expect({ instructions: session.instructions, told }).toStrictEqual({
+    instructions: expect.stringContaining('Use Celsius for oven temperatures.'),
+    told:
+      'The latest of your chat with Marlow, oldest first:\n' +
+      '{"who":"user","text":"We are baking rolls on Saturday. Compare [secret removed] with sample-mint-lantern."}\n' +
+      '{"who":"assistant","text":"Noted."}',
+  });
+});
+
+test('it keeps failed turns out of speech and attributes another agent’s cross-thread post', async () => {
+  const ctx = await setupTest();
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  ctx.scripted.push({ text: 'The brushes are drying by the sink.' });
+
+  const first = await ctx.desk.act('conversation.send', {
+    threadID,
+    membershipVersion: 1,
+    message: 'Where are the brushes?',
+  });
+
+  invariant(first.kind === 'done');
+
+  await waitFor(async () => {
+    const history = await ctx.desk.act('conversation.read-thread', { threadID });
+
+    invariant(history.kind === 'done');
+
+    invariant(
+      history.value.messages.some(
+        (message) => message.text === 'The brushes are drying by the sink.',
+      ),
+      'the first agent’s reply is visible in thread history',
+    );
+  });
+
+  ctx.scripted.push({
+    fail: { error: 'invalid_request', detail: 'The model refused this draft.' },
+  });
+
+  const sent = await ctx.desk.act('conversation.send', {
+    threadID,
+    membershipVersion: 1,
+    message: 'Which brushes are still wet?',
+  });
+
+  invariant(sent.kind === 'done');
+
+  const failure = await waitFor(async () => {
+    const history = await ctx.desk.act('conversation.read-thread', { threadID });
+
+    invariant(history.kind === 'done');
+
+    const failureText = history.value.messages.find((message) => message.turnID !== null)?.text;
+
+    invariant(
+      typeof failureText === 'string' && failureText !== '',
+      'the failed turn is visible in thread history',
+    );
+
+    return failureText;
+  });
+
+  const origin = await ctx.desk.act('conversation.create-thread', { message: 'Brush inventory' });
+
+  invariant(origin.kind === 'done');
+
+  const originThreadID = field.id('conversation.thread').parse(origin.value.threadID);
+
+  const history = await ctx.desk.act('conversation.read-thread', { threadID: originThreadID });
+
+  invariant(history.kind === 'done');
+
+  const [sender] = history.value.thread.participants;
+
+  invariant(sender !== undefined);
+
+  const assistant = ctx.nixie.host.capability(
+    ctx.nixie.actors.assistant,
+    ['conversation.post-thread'],
+    { cause: [{ type: 'threads.thread', id: sender.inboxID }] },
+  );
+
+  const post = await assistant.actByName('conversation.post-thread', {
+    threadID,
+    message: 'The flat brush is dry.',
+  });
+
+  invariant(post.kind === 'asked', () => JSON.stringify(post));
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done');
+
+  const approval = waiting.value.find((question) => question.id === post.questionID);
+
+  invariant(approval?.description.kind === 'drawn');
+
+  const approved = await ctx.desk.act('kernel.answer', {
+    questionID: approval.id,
+    choice: 'approve',
+    seenDescriptionVersion: approval.description.version,
+  });
+
+  invariant(approved.kind === 'done');
+
+  const added = await ctx.desk.act('agents.create', { name: 'Alder' });
+
+  invariant(added.kind === 'done');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  await ctx.startCall();
+
+  const told = await waitFor(() => {
+    const [background] = ctx.readSession(0).told;
+
+    invariant(background !== undefined, 'the new session has no background yet');
+
+    return background;
+  });
+
+  expect({
+    includesFailure: told.includes(failure),
+    includesPeerReply: told.includes(
+      JSON.stringify({
+        who: 'others',
+        text: 'The brushes are drying by the sink.',
+        sentBy: { agentID: sender.agentID },
+      }),
+    ),
+    includesPeer: told.includes(
+      JSON.stringify({
+        who: 'others',
+        text: 'The flat brush is dry.',
+        sentBy: { agentID: sender.agentID, thread: originThreadID },
+      }),
+    ),
+  }).toStrictEqual({ includesFailure: false, includesPeerReply: true, includesPeer: true });
+});
+
+test('it gives a call the selected agent’s tools and omits pins when shared memory is off', async () => {
+  const ctx = await setupTest();
+
+  const pinned = await ctx.desk.act('memory.remember', {
+    text: 'Keep the blue bowl on the lower shelf.',
+    gist: 'The blue bowl goes on the lower shelf',
+    topic: 'Kitchen',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    isPinned: true,
+  });
+
+  invariant(pinned.kind === 'done', 'the memory was pinned');
+
+  const original = await ctx.desk.act('instructions.edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'Describe routes by their landmarks.',
+  });
+
+  const added = await ctx.desk.act('agents.create', {
+    name: 'Fern',
+    persona: 'Give each estimate a range.',
+    instructions: 'Ask which station is closest.',
+    memory: false,
+    tools: ['notebook_read'],
+  });
+
+  invariant(original.kind === 'done' && added.kind === 'done', 'the personas were set');
+
+  const edited = await ctx.desk.act('instructions.edit', {
+    agentID: added.value.agentID,
+    prompt: 'persona',
+    version: null,
+    body: 'Give the distance in kilometres.',
+  });
+
+  invariant(
+    edited.kind === 'done',
+    () => `the scoped persona edit ended ${JSON.stringify(edited)}`,
+  );
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done', 'the added agent is the default');
+
+  await ctx.startCall();
+
+  const session = ctx.readSession(0);
+
+  expect(session.instructions).toContain('You are Fern. You have no access to shared memory.');
+  expect(session.instructions).toContain('Give the distance in kilometres.');
+  expect(session.instructions).toContain('Ask which station is closest.');
+  expect(session.instructions).not.toContain('Describe routes by their landmarks.');
+  expect(session.instructions).not.toContain('Give each estimate a range.');
+  expect(session.tools).toIncludeAllMembers(['calls_goodbye', 'notebook_read']);
+  expect(session.tools).not.toContain('spending_read');
+  expect(session.instructions).not.toContain('Keep the blue bowl on the lower shelf.');
+});
+
+test('it lists the configured named models from a call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('models.choose', {
+    agentModels: {
+      quick: {
+        choice: { provider: 'shed', model: 'orchard-small' },
+        about: 'For short questions',
+      },
+    },
+  });
+
+  ctx.speech.script({ use: [{ name: 'tool_call', input: { name: 'models_list' } }] });
+
+  await ctx.startCall();
+
+  ctx.speech.hear('Which models can you choose?');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(1);
+  });
+
+  expect(ctx.readSession(0).results[0]).toContain(
+    '{"models":[{"name":"quick","about":"For short questions"}]}',
+  );
+});
+
+test('it reads the words of the current call through log_read', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.script({ use: [{ name: 'log_read', input: {} }] });
+
+  await ctx.startCall();
+
+  ctx.speech.hear('The seed trays are on the porch.');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(1);
+  });
+
+  expect(ctx.readSession(0).results[0]).toContain('"text":"The seed trays are on the porch."');
+});
+
+test('it leaves call words out of a log read filtered by ordinary thread membership', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.desk.act('agents.list', {});
+
+  invariant(listed.kind === 'done' && listed.value.defaultAgentID !== null);
+
+  const call = await ctx.startCall();
+
+  ctx.speech.script({ say: 'Understood.' });
+  ctx.speech.hear('The seedlings need water.');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(lines).toContainEqual(['user', 'The seedlings need water.']);
+  });
+
+  const read = await ctx.desk.actByName('threads.read', {
+    threadID: call.threadID,
+    agentID: listed.value.defaultAgentID,
+  });
+
+  invariant(read.kind === 'refused');
+
+  expect(read.refusal).toStrictEqual({ kind: 'unknown-thread' });
 });
 
 test('it starts a call with no price set, and asks nobody because of it', async () => {
@@ -326,6 +894,230 @@ test('it does what you ask on a call, charges the minute, and sums the call up f
     ],
     notes: ['"title":"Beds"'],
     used: 0.08,
+  });
+});
+
+test('it withdraws the assistant’s waiting proposal during a call', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'ask about shelf notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  ctx.speech.script(
+    { use: [{ name: 'notebook_write', input: { title: 'Shelf', body: 'Two blue jars.' } }] },
+    { say: 'A card waits for you.' },
+  );
+
+  const call = await ctx.startCall();
+
+  ctx.speech.hear('Make a note that the shelf holds two blue jars.');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(call.threadID);
+
+    expect(lines).toHaveLength(2);
+  });
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done', 'the questions were read');
+
+  const [proposal] = waiting.value;
+
+  invariant(proposal !== undefined, 'the proposal waits');
+
+  ctx.speech.script({
+    use: [
+      {
+        name: 'tool_call',
+        input: { name: 'proposals_withdraw', input: { proposalID: proposal.shortID } },
+      },
+    ],
+  });
+
+  ctx.speech.hear('Take back that proposal.');
+
+  await waitFor(() => {
+    expect(ctx.readSession(0).results).toHaveLength(2);
+  });
+
+  expect({
+    result: ctx.readSession(0).results.at(-1),
+    waiting: await ctx.desk.act('kernel.questions', { state: 'open' }),
+  }).toStrictEqual({
+    result: expect.stringContaining('{"status":"withdrawn"}'),
+    waiting: { kind: 'done', value: [], actionID: expect.any(String), sources: [] },
+  });
+});
+
+test('it filters proposals by actor and tool on a call and withdraws only its own', async () => {
+  const ctx = await setupTest();
+
+  const rule = await ctx.desk.act('rules.change', {
+    kind: 'write',
+    body: { name: 'Ask about supply notes', ruling: 'ask', effects: ['notebook.write'] },
+  });
+
+  invariant(rule.kind === 'done');
+
+  const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
+
+  const read = await ctx.desk.act('conversation.read-thread', { threadID });
+
+  invariant(read.kind === 'done');
+
+  const [member] = read.value.thread.participants;
+
+  invariant(member !== undefined);
+
+  const own = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['notebook.write'], {
+      cause: [{ type: 'threads.thread', id: member.inboxID }],
+    })
+    .act('notebook.write', { title: 'Twine', body: 'Two spools.' });
+
+  invariant(own.kind === 'asked', () => JSON.stringify(own));
+
+  const agent = await ctx.desk.act('agents.create', {
+    name: 'Olive',
+    tools: ['notebook_write', 'proposals_list'],
+  });
+
+  invariant(agent.kind === 'done');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: agent.value.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waiting.kind === 'done');
+
+  const [proposal] = waiting.value;
+
+  invariant(proposal !== undefined);
+
+  ctx.speech.script(
+    { use: [{ name: 'notebook_write', input: { title: 'Tape', body: 'Three rolls.' } }] },
+    { use: [{ name: 'tool_search', input: { query: 'proposals_list', limit: 1 } }] },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: { name: 'proposals_list', input: { by: 'me', tool: 'notebook_write' } },
+        },
+        {
+          name: 'tool_call',
+          input: { name: 'proposals_list', input: { by: 'others', tool: 'notebook_write' } },
+        },
+        { name: 'tool_call', input: { name: 'proposals_list', input: { tool: 'notebook_read' } } },
+        { name: 'tool_call', input: { name: 'proposals_list' } },
+      ],
+    },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: { name: 'proposals_withdraw', input: { proposalID: proposal.shortID } },
+        },
+      ],
+    },
+  );
+
+  const peer = await ctx.startCall();
+
+  ctx.speech.hear('Make a supply note and try taking back the twine proposal.');
+
+  const peerSession = ctx.readSession(0);
+
+  await waitFor(() => {
+    expect(peerSession.results).toHaveLength(7);
+  });
+
+  const waitingInCall = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(waitingInCall.kind === 'done');
+
+  const peerProposal = waitingInCall.value.find((one) => one.shortID !== proposal.shortID);
+
+  invariant(peerProposal !== undefined);
+
+  const ended = await ctx.desk.act('calls.hang-up', { callID: peer.callID });
+
+  invariant(ended.kind === 'done');
+
+  const restored = await ctx.desk.act('agents.choose-default', {
+    agentID: field.id('agents.agent').parse(member.agentID),
+  });
+
+  invariant(restored.kind === 'done');
+
+  ctx.speech.script({
+    use: [
+      {
+        name: 'tool_call',
+        input: { name: 'proposals_withdraw', input: { proposalID: proposal.shortID } },
+      },
+    ],
+  });
+
+  await ctx.startCall();
+
+  ctx.speech.hear('Take back your twine proposal.');
+
+  await waitFor(() => {
+    expect(ctx.readSession(1).results).toHaveLength(1);
+  });
+
+  const remaining = await ctx.desk.act('kernel.questions', { state: 'open' });
+
+  invariant(remaining.kind === 'done');
+
+  const ownList: unknown = JSON.parse(peerSession.results[2] ?? '');
+  const otherList: unknown = JSON.parse(peerSession.results[3] ?? '');
+  const mismatchedTool: unknown = JSON.parse(peerSession.results[4] ?? '');
+  const all: unknown = JSON.parse(peerSession.results[5] ?? '');
+
+  expect({
+    search: peerSession.results[1],
+    ownList,
+    otherList,
+    mismatchedTool,
+    all,
+    foreign: peerSession.results[6],
+    own: ctx.readSession(1).results[0],
+    waiting: remaining.value.map((card) => card.shortID),
+  }).toStrictEqual({
+    search: expect.stringContaining('proposals_list:'),
+    ownList: [
+      expect.objectContaining({
+        shortID: peerProposal.shortID,
+        tool: 'notebook_write',
+        state: { kind: 'open' },
+        seenAt: null,
+      }),
+    ],
+    otherList: [
+      expect.objectContaining({
+        shortID: proposal.shortID,
+        tool: 'notebook_write',
+        state: { kind: 'open' },
+        seenAt: null,
+      }),
+    ],
+    mismatchedTool: [],
+    all: [
+      expect.objectContaining({
+        shortID: proposal.shortID,
+        actorID: ctx.nixie.actors.assistant.id,
+      }),
+      expect.objectContaining({ shortID: peerProposal.shortID, actorID: peerProposal.actorID }),
+    ],
+    foreign: expect.stringContaining('You have no proposal with that ID.'),
+    own: '{"status":"withdrawn"}',
+    waiting: [peerProposal.shortID],
   });
 });
 
@@ -536,7 +1328,113 @@ test('it lets the conversation ring you with no price set, and asks nobody becau
     })
     .act('calls.ring', { reason: 'The frost comes tonight.' });
 
-  expect(rung).toMatchObject({ kind: 'done', value: { callID: expect.any(String) } });
+  expect(rung).toMatchObject({
+    kind: 'done',
+    value: { callID: expect.any(String), isQuietHours: false },
+  });
+});
+
+test('it keeps the agent that rang when you choose another default before answering', async () => {
+  const ctx = await setupTest();
+
+  const original = await ctx.desk.act('instructions.edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'Use the names of local trees.',
+  });
+
+  const added = await ctx.desk.act('agents.create', {
+    name: 'Pear',
+    persona: 'Explain the chart in plain words.',
+    memory: false,
+    tools: ['notebook_read'],
+  });
+
+  invariant(original.kind === 'done' && added.kind === 'done', 'the personas were set');
+
+  await ctx.desk.act('notifications.turn-on', {
+    ...createTestBrowser('https://push.orchard.test').registration,
+    endpoint: 'https://push.orchard.test/takes',
+  });
+
+  const rung = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['calls.ring'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('calls.ring', { reason: 'The greenhouse door is open.' });
+
+  invariant(rung.kind === 'done', 'the original agent rang');
+
+  const chosen = await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  invariant(chosen.kind === 'done', 'the added agent is the default');
+
+  await ctx.answerRing(rung.value.callID);
+
+  const session = ctx.readSession(0);
+
+  expect(session.instructions).toContain('You can read and write shared memory.');
+  expect(session.instructions).toContain('Use the names of local trees.');
+  expect(session.instructions).not.toContain('Explain the chart in plain words.');
+  expect(session.tools).toContain('memory_recall');
+
+  ctx.speech.setDown(true);
+  ctx.speech.setDown(false);
+
+  await waitFor(() => {
+    expect(ctx.readSession(1).instructions).toBe(session.instructions);
+  });
+});
+
+test('it ends a retired agent’s live call and keeps its transcript when another call starts', async () => {
+  const ctx = await setupTest();
+  const listed = await ctx.desk.act('agents.list', {});
+
+  const original = await ctx.desk.act('instructions.edit', {
+    prompt: 'persona',
+    version: null,
+    body: 'Give directions by compass points.',
+  });
+
+  const added = await ctx.desk.act('agents.create', { name: 'Sorrel' });
+
+  invariant(listed.kind === 'done' && listed.value.defaultAgentID !== null);
+  invariant(original.kind === 'done' && added.kind === 'done');
+
+  const live = await ctx.startCall();
+
+  ctx.speech.script({ say: 'I’ll be there.' });
+  ctx.speech.hear('Meet by the fountain.');
+
+  await waitFor(async () => {
+    const lines = await ctx.readLines(live.threadID);
+
+    expect(lines).toContainEqual(['user', 'Meet by the fountain.']);
+  });
+
+  await ctx.desk.act('agents.choose-default', { agentID: added.value.agentID });
+
+  const retired = await ctx.desk.act('agents.retire', { agentID: listed.value.defaultAgentID });
+  const fresh = await ctx.startCall();
+  const read = await ctx.desk.act('calls.read', { callID: live.callID });
+
+  invariant(retired.kind === 'done' && read.kind === 'done');
+
+  const prompt = ctx.readSession(1).instructions;
+
+  expect({
+    previous: read.value.asked,
+    transcript: await ctx.readLines(live.threadID),
+    running: read.value.call?.callID,
+    prompt,
+    hasPreviousPersona: prompt.includes('Give directions by compass points.'),
+  }).toStrictEqual({
+    previous: { state: 'ended', endedBy: 'nixie', isHere: true, wasLive: true },
+    transcript: expect.arrayContaining([['user', 'Meet by the fountain.']]),
+    running: fresh.callID,
+    prompt: expect.stringContaining('You are Sorrel.'),
+    hasPreviousPersona: false,
+  });
 });
 
 test('it lets the conversation ring you, and says when no browser can', async () => {

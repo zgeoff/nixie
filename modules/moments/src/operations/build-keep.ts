@@ -4,8 +4,8 @@ import { findAskingThread } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
-import { firstField, lastField, titleField } from '../inputs/constants.ts';
-import { MOMENT_MESSAGE_TYPES } from '../messages/moment-message-types.ts';
+import { buildEdgeRef } from '../inputs/build-edge-ref.ts';
+import { titleField } from '../inputs/constants.ts';
 import { readWeekCount } from '../reads/read-week-count.ts';
 import { buildMomentClear } from '../state/build-moment-clear.ts';
 import { readStretchCalls } from '../stretch/read-stretch-calls.ts';
@@ -14,17 +14,15 @@ import { resolveStretch } from '../stretch/resolve-stretch.ts';
 import type { ResolvedStretch } from '../stretch/resolve-stretch.ts';
 import { writeToolUses } from '../stretch/write-tool-uses.ts';
 import { toMomentID } from '../to-moment-id.ts';
-import type { MomentID, MomentParts, MomentScope } from '../types.ts';
+import type { MomentParts, MomentScope } from '../types.ts';
 import { momentIDOutput } from './moment-id-output.ts';
 import { describeMomentRefusal, momentRefusal } from './moment-refusal.ts';
-
-const keepInput = z.strictObject({ first: firstField, last: lastField, title: titleField });
 
 export function buildKeep(parts: MomentParts) {
   return parts.kit.operation({
     description:
       'Keeps a stretch of this conversation as a moment, so you or another model can read its exact words again long after the tool results in it are gone, and returns its ID. Use it where a rule was set or a hard case was decided, so the reason behind a fact stays. Write no reflection now: on a later turn, read the moment with moments_read, then add your reading with moments_reflect.',
-    input: keepInput,
+    input: buildKeepInput(parts.options.messageReference),
     content: ['title'],
     output: z.strictObject({
       momentID: momentIDOutput,
@@ -61,7 +59,21 @@ export function buildKeep(parts: MomentParts) {
   });
 }
 
-type KeepInput = z.infer<typeof keepInput>;
+function buildKeepInput(reference: MomentParts['options']['messageReference']) {
+  const edge = buildEdgeRef(reference);
+
+  return z.strictObject({
+    first: edge.describe(
+      'The first message or tool use of the stretch, by the ID you see on it, such as a message of this conversation.',
+    ),
+    last: edge.describe(
+      'The last message or tool use of the stretch, by its ID. It is the first one again, or comes after it.',
+    ),
+    title: titleField,
+  });
+}
+
+type KeepInput = z.infer<ReturnType<typeof buildKeepInput>>;
 
 function readKeepable(
   tx: ReadTx<MomentScope>,
@@ -104,46 +116,5 @@ async function writeMoment(
 
   const week = await readWeekCount(tx, parts.options.conversationThreadID);
 
-  await tellConversation(tx, parts, {
-    momentID,
-    title,
-    threadID: stretch.threadID,
-    keptThisWeek: week.total,
-  });
-
   return { momentID, version: written.item.version, keptThisWeek: week.total };
-}
-
-interface KeptByTask {
-  readonly momentID: MomentID;
-  readonly title: string;
-  readonly threadID: string;
-  readonly keptThisWeek: number;
-}
-
-// The conversation reads its own keeps in its own results, so it hears only of another thread's.
-async function tellConversation(
-  tx: ApplyTx<MomentScope, never>,
-  parts: MomentParts,
-  kept: KeptByTask,
-): Promise<void> {
-  const options = parts.options;
-
-  if (kept.threadID === options.conversationThreadID) {
-    return;
-  }
-
-  const worked = await options.readTask(tx.wired, kept.threadID);
-
-  await parts.messages.deliver(tx.wired, options.conversationThreadID, 'kept', {
-    key: `kept/${kept.momentID}`,
-    value: MOMENT_MESSAGE_TYPES.kept.value.parse({
-      momentID: kept.momentID,
-      title: kept.title.replaceAll(/\s+/gu, ' ').trim(),
-      taskName: worked?.name ?? 'unnamed',
-      keptThisWeek: kept.keptThisWeek,
-    }),
-
-    wake: false,
-  });
 }

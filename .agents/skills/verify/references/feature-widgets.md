@@ -3,6 +3,9 @@
 The assistant writes small pages, called widgets, and lays them out on a screen. The user taps one,
 and the assistant hears it.
 
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
+
 ## Sub-features
 
 - layout: a screen is split into regions, and each region shows one instance of a widget with its
@@ -14,8 +17,9 @@ and the assistant hears it.
 - widget-row: on `/screens`, each widget opens to its instances, their inputs, where they show, and
   its files as text.
 - forget: a retired widget has "Forget", then "Forget it for good".
-- site: publishing a widget that fetches from a site asks first, with the address and how often on
-  the card.
+- site: by default, nixie asks for approval when the assistant publishes a widget that fetches from
+  a site and again when it places the widget. Each card shows the address and, for a private source,
+  the network range.
 - draft: the assistant gets a picture of a widget that isn't published, with the errors that its
   page threw.
 - package: the assistant adds an npm package for its widgets, which asks first. nixie refuses one
@@ -45,12 +49,23 @@ Queue the reply to the tap before you press "Refresh" in the page, by its ref, b
 locator looks inside a page. Read what the assistant heard with `model input`. To change the open
 page, queue `screens_set_inputs` with `"merge":{"port":"South"}`.
 
+Press "Refresh" at least seven times within the same hour. Queue a reply before each press and wait
+for the turn to finish before pressing again. Check the model input for the event from the last
+press.
+
 To bring a layout back, queue `screens_save_layout` with a `name`, then clear the layout, then queue
 `screens_restore_layout` with the `layoutID` that the save gave.
 
 To be asked about a site, publish a widget whose manifest holds
 `"sources":[{"url":"https://tides.example/buoy.json"}]`, and open `/approvals`. Its card names the
 address and has "Publish".
+
+On `local`, run `bun verify action tool-server` and copy `widgetURL` for the disposable HTTP source.
+Add that URL to the widget's manifest with `"within":"127.0.0.1/32"` and set `refreshMinutes` to 5.
+Call `nixie.data(url)` and display the temperature from `JSON.parse(reply.body)`. Update the display
+in the `nixie.onData` handler. Publish and place the widget in separate turns. Check the origin and
+network range on each card before approving. Open the screen and check whether the temperature
+changes after a refresh. Check whether the refresh raised another card.
 
 To preview a draft or add a package, start the test build with `NIXIE_VERIFY_DRAW=1`, which needs
 Docker. Read `screens:widgets` in the conversation before the first write. Write a widget that

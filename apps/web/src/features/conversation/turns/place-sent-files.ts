@@ -65,6 +65,7 @@ function findLastReplyID(sentFile: Message, input: PlaceSentFilesInput): string 
   const reply = later.findLast(
     (message) =>
       message.messageID === turn.replyID ||
+      message.sourceMessageID === turn.replyID ||
       (message.author.kind === 'sender' &&
         message.author.sender === 'assistant' &&
         message.atMs <= endedAtMs),

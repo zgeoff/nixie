@@ -1,4 +1,5 @@
 import type { PastHold } from '@heynixie/kernel';
+import { renderAgentChange } from '../render/render-agent-change.ts';
 import type { NewsItem } from '../render/render-news.ts';
 import { renderRestart } from '../render/render-restart.ts';
 import { renderRestore } from '../render/render-restore.ts';
@@ -6,7 +7,8 @@ import { renderToolChange } from '../render/render-tool-change.ts';
 import { formatHold } from '../time/format-hold.ts';
 import { collectHeldSpans } from './collect-held-spans.ts';
 import type { Restore } from './pick-restore.ts';
-import type { Outage, ProcessStart, ThreadStep, UnreadMessage } from './types.ts';
+import type { ToldLists } from './read-told-lists.ts';
+import type { OtherAgent, Outage, ProcessStart, ThreadStep, UnreadMessage } from './types.ts';
 
 // What the thread's model was told the last time it was told anything.
 export interface ToldNews {
@@ -28,8 +30,11 @@ export interface NewsFacts extends Pick<ThreadStep, 'isLasting'> {
   // The names of the tools the thread is offered now, whether or not they are loaded.
   readonly tools: readonly string[];
 
-  // Those the model last heard of, or null when it never did.
-  readonly toldTools: readonly string[] | null;
+  // The other agents of the thread now, or null for a thread whose feature names none.
+  readonly otherAgents: readonly OtherAgent[] | null;
+
+  // The tools and agents the model last heard of, or null when it never did.
+  readonly toldLists: ToldLists | null;
   readonly nowMs: number;
 
   // The messages that tell of something outside the thread.
@@ -77,6 +82,7 @@ export function collectNews(facts: NewsFacts): CollectedNews {
     ),
     ...(facts.isLasting ? collectRetries(facts) : []),
     ...(restart.length === 0 ? collectToolChange(facts) : restart),
+    ...collectAgentChange(facts),
   ];
 
   return {
@@ -108,7 +114,7 @@ function collectRestart(facts: NewsFacts): readonly NewsItem[] {
   const text = renderRestart({
     version: facts.start.version,
     previousVersion: told.version,
-    previousTools: facts.toldTools ?? facts.tools,
+    previousTools: facts.toldLists?.tools ?? facts.tools,
     tools: facts.tools,
     isPersonaUpdated:
       told.persona !== null && facts.persona !== null && told.persona !== facts.persona,
@@ -131,7 +137,18 @@ function collectRetries(facts: NewsFacts): readonly NewsItem[] {
 // The tools that came and went. A rebuilt transcript opens with the list of now, so it repeats none of
 // this. The line of a restart on another version says it instead.
 function collectToolChange(facts: NewsFacts): readonly NewsItem[] {
-  const text = facts.toldTools === null ? null : renderToolChange(facts.toldTools, facts.tools);
+  const told = facts.toldLists?.tools ?? null;
+  const text = told === null ? null : renderToolChange(told, facts.tools);
+
+  return text === null ? [] : [{ atMs: facts.nowMs, text, isLiveOnly: true }];
+}
+
+// The other agents that joined, left or were renamed. A rebuilt transcript opens with those of now, so
+// it repeats none of this.
+function collectAgentChange(facts: NewsFacts): readonly NewsItem[] {
+  const told = facts.toldLists?.otherAgents ?? null;
+  const now = facts.otherAgents;
+  const text = told === null || now === null ? null : renderAgentChange(told, now);
 
   return text === null ? [] : [{ atMs: facts.nowMs, text, isLiveOnly: true }];
 }

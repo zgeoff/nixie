@@ -1,5 +1,6 @@
-import type { WiredRead, WiredTx } from '@heynixie/kernel';
-import type { PastedSpan } from '../messages/types.ts';
+import type { SubjectRef, WiredRead, WiredReadPort, WiredTx } from '@heynixie/kernel';
+import type { SearchQueries } from '@heynixie/search';
+import type { PastedSpan, Text } from '../messages/types.ts';
 import type { Message } from '../types.ts';
 
 // user: the user's own words, typed or heard. assistant: what the thread itself said. others: words from another
@@ -13,7 +14,8 @@ export interface RecordEntry {
 
   // Who sent an entry that is neither the user's nor the reader's own: the thread that said or sent
   // it, or the feature that delivered it.
-  readonly sentBy?: { readonly thread: string } | { readonly feature: string };
+  readonly sentBy?: Readonly<Record<string, string | undefined>>;
+  readonly threadID?: string;
   readonly atMs: number;
 
   // Null once the message was forgotten.
@@ -29,11 +31,85 @@ export interface RecordEntry {
   readonly isCut: boolean;
 }
 
+export interface RecordFailure {
+  readonly kind: 'failed-turn';
+  readonly threadID: string;
+  readonly turnID: string;
+  readonly atMs: number;
+  readonly failure: string;
+  readonly isCut: boolean;
+}
+
 export interface RecordPage {
-  readonly entries: readonly RecordEntry[];
+  readonly entries: readonly (RecordEntry | RecordFailure)[];
 
   // Pass it back as after for the next page, or null on the last.
   readonly next: string | null;
+}
+
+type RecordSubjectType = `${string}.${string}`;
+
+export interface RecordPlaceQuery {
+  readonly threadID?: string;
+  readonly participantID?: string;
+  readonly messageID?: string;
+  readonly include?: readonly Speaker[];
+  readonly fromMs?: number;
+  readonly toMs?: number;
+  readonly includesFailures: boolean;
+}
+
+export interface OrdinaryRecordThread {
+  readonly threadID: string;
+  readonly legacyInboxes: readonly {
+    readonly inboxID: string;
+    readonly participantID: string;
+  }[];
+}
+
+export type OrdinaryRecordPlace =
+  | {
+      readonly kind: 'message';
+      readonly threadID: string;
+      readonly messageID: string;
+      readonly seq: number;
+      readonly atMs: number;
+      readonly who: Speaker;
+      readonly sentBy?: NonNullable<RecordEntry['sentBy']>;
+      readonly sourceMessageID?: string;
+    }
+  | {
+      readonly kind: 'failed-turn';
+      readonly threadID: string;
+      readonly turnID: string;
+      readonly participantID: string;
+      readonly seq: number;
+      readonly atMs: number;
+      readonly failure: string;
+    };
+
+export interface OrdinaryRecordLookup {
+  readonly threadType: RecordSubjectType;
+  readonly messageType: RecordSubjectType;
+  readonly participant: {
+    readonly field: string;
+    readonly subjectType: RecordSubjectType;
+    readonly filterDescription: string;
+  };
+  readonly reminderType?: RecordSubjectType;
+  readonly search: SearchQueries;
+  readonly readThread: WiredReadPort<[inboxID: string], string | null>;
+  readonly readPlaces: WiredReadPort<
+    [query: RecordPlaceQuery],
+    {
+      readonly threads: readonly OrdinaryRecordThread[];
+      readonly places: readonly OrdinaryRecordPlace[];
+    } | null
+  >;
+  readonly readTexts: WiredReadPort<
+    [messageIDs: readonly string[]],
+    ReadonlyMap<string, Text | null>
+  >;
 }
 
 export type ReadRecord = (
@@ -57,15 +133,22 @@ export interface RecordQuery {
   readonly isNewest?: true;
   readonly messageID?: string;
 
+  // An exact delivery lookup uses the same sender and key as the original write.
+  readonly delivery?: { readonly sender: string; readonly key: string };
+
   // Only the messages between two places in the log, both included.
   readonly fromSeq?: number;
   readonly toSeq?: number;
+
+  readonly types?: readonly string[];
 
   // Only the forgotten messages.
   readonly isForgotten?: true;
 
   // Only the user's own messages, and what a runner heard them say.
   readonly isFromUser?: true;
+  readonly omitsReferenceTypes?: true;
+  readonly includesReference?: true;
   readonly limit: number;
 }
 
@@ -78,6 +161,9 @@ export interface RecordedMessage extends Message {
 
   // The feature that delivered it, or the thread's runner for what the thread said.
   readonly sender: string;
+
+  // The source of a delivery that refers to words stored on another subject.
+  readonly reference?: SubjectRef;
   readonly state: 'present' | 'forgotten' | 'damaged';
 }
 

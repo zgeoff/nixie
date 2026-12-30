@@ -1,5 +1,6 @@
 # Require ! before the title's colon when a line disappears from the base comparison.
 # Compare package names and exports, the config schema and compiled Kysely migrations.
+# Print each package name and export on its own line so additions leave existing lines intact.
 # Print schema metadata on one line, then each setting's name and definition together
 # in name order. A new setting adds a line. Swapping two definitions changes both lines.
 # Each migration line includes its owner, position, name and checksum. Appending passes.
@@ -26,11 +27,13 @@ jobs:
   breaking-change:
     permissions:
       contents: read
-    uses: zgeoff/tools/.github/workflows/breaking-change.yml@412b3d4e375a32998cb598b31946ee7c99687416 # main
+    uses: zgeoff/tools/.github/workflows/breaking-change.yml@2aeefc63293974e7b96495914e2d2649bb0c1afd # main
     with:
       compare: >-
-        set -o pipefail && git ls-files -z -- '*/package.json' | xargs -0 -r jq -S '{name, exports}'
-        | jq -S -s 'sort_by(.name)' && bun apps/nixie/src/config/print-config-schema.ts | jq -ecS
-        'del(.properties), (.properties | to_entries | sort_by(.key)[])' && bun
-        apps/nixie/src/schema/print-revision-lines.ts | LC_ALL=C sort
+        set -o pipefail && git ls-files -z -- '*/package.json' | xargs -0 -r jq -cS '.name as $name
+        | {name}, (.exports | if type == "object" then to_entries[] | {name: $name, export: .key,
+        target: .value} else {name: $name, exports: .} end)' | LC_ALL=C sort && bun
+        apps/nixie/src/config/print-config-schema.ts | jq -ecS 'del(.properties), (.properties |
+        to_entries | sort_by(.key)[])' && bun apps/nixie/src/schema/print-revision-lines.ts |
+        LC_ALL=C sort
       against: base

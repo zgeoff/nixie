@@ -7,6 +7,7 @@ import { runOperation } from '../act/run-operation.ts';
 import { usePress } from '../act/use-press.ts';
 import { describePressError } from '../errors/describe-press-error.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { PauseControl } from './pause-control.tsx';
 import { pickPause } from './pick-pause.ts';
 import { ShownTime } from './shown-time.tsx';
 
@@ -22,6 +23,9 @@ const banner = css({
   paddingInline: '4',
   width: 'full',
 });
+
+// on a phone the button stands in the menu
+const fromTablet = css({ display: { base: 'none', md: 'block' } });
 
 const button = css({
   borderColor: 'borderStrong',
@@ -40,17 +44,11 @@ export function PauseBanner(): ReactNode {
   const queryClient = useQueryClient();
   const status = useQuery(buildOperationQuery(nixie, 'kernel.status', {}));
   const holds = status.data?.holds;
-  const pausePress = usePress('kernel.pause', holds);
   const resumePress = usePress('kernel.resume', holds);
 
   const refresh = async (): Promise<void> => {
     await queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.status') });
   };
-
-  const pause = useMutation({
-    mutationFn: () => runOperation(pausePress, {}),
-    onSuccess: refresh,
-  });
 
   const resume = useMutation({
     mutationFn: () => runOperation(resumePress, {}),
@@ -65,23 +63,10 @@ export function PauseBanner(): ReactNode {
 
   if (paused === null) {
     return (
-      <div className={banner}>
-        <div>
-          <button
-            className={button}
-            disabled={pause.isPending}
-            onClick={() => {
-              pause.mutate();
-            }}
-            type="button"
-          >
-            Pause nixie
-          </button>
+      <div className={fromTablet}>
+        <div className={banner}>
+          <PauseControl className={button} holds={status.data.holds} />
         </div>
-        <PressWait press={pausePress} />
-        {pause.isError ? (
-          <p role="alert">{describePressError('The pause did not finish.', pause.error)}</p>
-        ) : null}
       </div>
     );
   }
@@ -89,8 +74,7 @@ export function PauseBanner(): ReactNode {
   return (
     <section aria-label="nixie is paused" className={banner}>
       <p role="status">
-        nixie is paused by {paused.by} since <ShownTime atMs={paused.sinceMs} />. No task takes a
-        new step until you resume it.
+        nixie is paused by {paused.by} since <ShownTime atMs={paused.sinceMs} />.
       </p>
       {paused.by === 'a restore' ? (
         <p>Approvals you gave before the restore will be asked again.</p>

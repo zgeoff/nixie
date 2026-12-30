@@ -21,7 +21,6 @@ import type {
   OpenedInstallation,
   SubjectRef,
   UntypedCapability,
-  UpgradeRefusal,
 } from '@heynixie/kernel';
 import { listOperations, openInstallation, startHost } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
@@ -33,6 +32,8 @@ import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
 import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
+import { readNeedsThreadUpgrade } from '../upgrade/read-needs-thread-upgrade.ts';
+import { readThreadUpgradeReadiness } from '../upgrade/read-thread-upgrade-readiness.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -62,9 +63,6 @@ type HostCommandOperation = 'devices.issue-operator-code' | 'devices.sign-out-al
 type NotYoursOperation =
   | HostCommandOperation
   | 'devices.enrol'
-  | 'tasks.message'
-  | 'tasks.send'
-  | 'tasks.end'
   | 'calls.ring'
   | 'calls.brief'
   | 'calls.goodbye'
@@ -124,12 +122,9 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, read or stop a task, and run the operations that a host command names.
+  // export the log, run the operations that a host command names.
   readonly hostCommands: Capability<
-    Pick<
-      NixieOperations,
-      HostCommandOperation | 'tasks.read' | 'tasks.stop' | (typeof HOST_ACTIONS)[number]
-    >
+    Pick<NixieOperations, HostCommandOperation | (typeof HOST_ACTIONS)[number]>
   >;
   readonly stop: Host<NixieOperations>['stop'];
 
@@ -147,12 +142,6 @@ export interface NixieOpening {
 
   // The root key in each form that a text writes it, which the secrets service scrubs.
   readonly rootKeyTexts: readonly string[];
-
-  // Runs once before an upgrade changes the store, such as to copy it. null keeps no copy.
-  readonly beforeUpgrade: (() => Promise<UpgradeRefusal | null>) | null;
-
-  // Ends any upgrade on every good start by clearing the mark and unfinished copies.
-  readonly endUpgrade: (() => Promise<void>) | null;
 
   // What the export of the whole log reads and writes through. Left out, the export fails.
   readonly logExport?: LogExportPorts;
@@ -233,6 +222,23 @@ async function resolveNixiePlan(
 ): Promise<ResolvedPlan> {
   const { logExport, ...opening } = wiring.opening;
 
+  const threadUpgrade = await store.withReadTransaction(readNeedsThreadUpgrade);
+
+  if (threadUpgrade === 'convert') {
+    const readiness = await store.withReadTransaction(readThreadUpgradeReadiness);
+
+    if (readiness.kind === 'refused') {
+      return {
+        kind: readiness.kind,
+        reason: readiness.reason,
+        detail:
+          readiness.reason === 'unsettled-work'
+            ? `${readiness.detail} Pending approvals: ${readiness.pendingApprovals}. Running scripts: ${readiness.runningScripts}.`
+            : readiness.detail,
+      };
+    }
+  }
+
   const installation = await openInstallation(store, {
     ...opening,
     clock: deps.clock,
@@ -263,6 +269,7 @@ async function resolveNixiePlan(
   const nixie = wiring.buildNixie(installation.actors, {
     ...options,
     ...deps,
+    threadUpgrade,
     mountedSecrets,
     fileStorage: deps.fileStorage ?? createStoreStorage(store),
     network: network.network,
@@ -316,8 +323,31 @@ async function startNixie(
   let sessions: Awaited<ReturnType<typeof endRestoredSessions>>;
 
   try {
+    const original = await host.writePorts((wired) =>
+      nixie.built.assistant.agents.registerOriginal(wired),
+    );
+
+    if (original.kind === 'mismatched') {
+      nixie.built.log('agents.original-mismatched', { agentID: original.agentID }, 'error');
+    }
+
     // A feature can send to the conversation from here on, before you first write in it.
-    await nixie.built.assistant.openConversation(host);
+    const installed = host.effects();
+
+    const conversationOperations = capabilities
+      .for('conversation')
+      .filter(
+        (name): name is Extract<typeof name, keyof NixieOperations | `what ${string} brings`> =>
+          name.startsWith('what ') || installed.has(name),
+      );
+
+    await nixie.built.assistant.openConversation(host, (actor, ceiling, cause) =>
+      host.capability(
+        actor,
+        conversationOperations.filter((operation) => ceiling?.includes(operation) ?? true),
+        { cause },
+      ),
+    );
 
     sessions = await endRestoredSessions({
       restoredFrom: host.restoredFrom,
@@ -396,7 +426,11 @@ async function startNixie(
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
       connections: [nixie.built.calls.sound, nixie.built.computer.watch],
-      screens: nixie.built.screens.serve({ read: host.readPorts, clock: deps.clock }),
+      screens: nixie.built.screens.serve({
+        read: host.readPorts,
+        write: host.writePorts,
+        clock: deps.clock,
+      }),
       origin: deps.origin ?? null,
       downloads:
         copies === null

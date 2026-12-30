@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { cardControls } from './card-controls.ts';
 
 const subject = z.object({ type: z.string(), id: z.string() });
 
@@ -10,6 +11,7 @@ export const payIntent = z.object({
   threadID: z.string().nullable(),
   viewID: z.string(),
   submit: z.string(),
+  card: cardControls.exactOptional(),
   amount: z.object({ value: z.string(), currency: z.string() }),
   entryID: z.string(),
 

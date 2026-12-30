@@ -24,16 +24,19 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   and remove its tile. nixie keeps the mark if the assistant sent the file. You can still open the
   other files from the same code run.
 - uploads: attach any file type in chat. A file sent by the user stays off the Files page. Chat
-  keeps the received bytes. The browser converts HEIC to JPEG before upload.
-- task-link: open the file from the [task handover](feature-tasks.md) and follow its link to the
-  task.
+  keeps the received bytes. The browser converts HEIC to JPEG before upload. To test a photo, queue
+  a reply and send a photo with
+  `bun verify action send-upload --path '<photo>' --text 'Here is the pier.'`.
+- between threads: pass a file ID in `files` on `threads_create` or `threads_send`. Use a file the
+  user sent or the sending agent made, then open it in the destination thread.
 
 ## How a user reaches it
 
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
   under the reply.
 - Open "Files" in the main navigation, at `/files`.
-- Press "File" in chat to attach a file. Use "Photos", "Camera" or "Recording" to pick media.
+- Press "+" in chat, then "File" to attach a file. Use "Photos", "Camera" or "Recording" to pick
+  media.
 
 ## How to drive it
 

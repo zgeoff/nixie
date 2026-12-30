@@ -22,11 +22,6 @@ interface ToolUseResult extends Pick<ThreadToolUse, 'name' | 'result'> {
   readonly outcome: string | null;
 }
 
-interface TaskOfThread {
-  readonly name: string;
-  readonly task: SubjectRef;
-}
-
 interface LinkedItem {
   readonly subject: SubjectRef;
   readonly words: string;
@@ -96,11 +91,16 @@ export interface MomentOptions {
 
   // The record and the tool uses of any thread, and the model that runs it.
   readonly readRecord: ReadRecord;
+
+  // Another message type the log shows, with its position in the inbox that heard or wrote it.
+  readonly messageReference?: {
+    readonly type: SubjectType;
+    readonly readSeq: WiredReadPort<[inboxID: string, messageID: string], number | null>;
+  };
   readonly readToolUses: AgentReads['readToolUses'];
   readonly readThreadModel: AgentReads['readThreadModel'];
 
   // The task whose thread it is and its name, or null for any other thread.
-  readonly readTask: (wired: WiredRead, threadID: string) => Promise<TaskOfThread | null>;
 
   // A stored message in words, as the user's own page shows it, or null when nothing is left to read.
   readonly wordForUser: (

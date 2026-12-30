@@ -16,7 +16,7 @@ import { pickOpenRefusal } from './pick-open-refusal.ts';
 const closeInput = z.strictObject({ codingID: codingIDField });
 const closeOutput = z.object({ codingID: field.id(SESSION_SUBJECT_TYPE) });
 
-// Takes a session that is over off the tasks page, and keeps its history.
+// Takes a session that is over off the coding sessions list, and keeps its history.
 export function buildClose(): Operation<
   CodingScope,
   z.output<typeof closeInput>,
@@ -25,7 +25,7 @@ export function buildClose(): Operation<
 > {
   return {
     description:
-      'Takes a coding session that ended or was let go off the tasks page. Its history stays.',
+      'Takes a coding session that ended or was let go off the coding sessions list. Its history stays.',
     input: closeInput,
     output: closeOutput,
     refusal: codingRefusal,

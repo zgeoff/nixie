@@ -1,19 +1,15 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineFeature } from '@heynixie/kernel';
 import type { LogFields } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { readStoreRows } from '@heynixie/secrets/test-utils';
 import { openInstalledStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { seedRestoreStage, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
-import { buildSmall } from './build-small.ts';
-import { ROLES } from './constants.ts';
 import { installSmall } from './install-small.ts';
-import { startOnStore, startSmall } from './start-small.ts';
-import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
+import { startSmall } from './start-small.ts';
 
 async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
   const folder = createTempDir('small-start').path;
@@ -88,37 +84,8 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
     };
   };
 
-  // Starts with a feature that this store has no table for, as a later release does.
-  const startUpgraded = async () => {
-    const kit = defineFeature<object>()({
-      name: 'shed',
-      subjects: {},
-      migrations: [
-        {
-          name: 'create-shed',
-          up: (db) => db.schema.createTable('shed_tools').addColumn('id', 'text').execute(),
-        },
-      ],
-    });
-
-    const shed = kit.feature({ operations: {} });
-
-    const small = await startOnStore(parts, ROLES, (actors, options) => {
-      const built = buildSmall(actors, options, listSmallSurfaces);
-
-      return { plan: { ...built.plan, features: [...built.plan.features, shed] as const } };
-    });
-
-    invariant(small.kind === 'started', () => `the start ended ${JSON.stringify(small)}`);
-
-    onTestFinished(async () => {
-      await small.host.stop({ graceMs: 0 });
-    });
-  };
-
   return {
     start,
-    startUpgraded,
     lines,
 
     // The name of every table in the store of the stopped distribution.
@@ -135,11 +102,9 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
     },
     readRootKey: () => readFileSync(files.rootKeyPath),
 
-    // Each upgrade copy beside the store, with the files it holds.
-    readUpgradeCopies: () =>
-      readdirSync(folder)
-        .filter((name) => name.startsWith('small.db.schema-'))
-        .map((name) => ({ name, files: readdirSync(join(folder, name)).toSorted() })),
+    // Leaves beside the store the folder that a cut restore leaves.
+    writeStage: () => seedRestoreStage(files.dataPath),
+    readStages: () => readdirSync(folder).filter((name) => name.includes('.restoring-')),
 
     // Backs up the store of the stopped distribution, and restores that backup over it.
     restoreStore: async () => {
@@ -199,14 +164,17 @@ test('it runs with no table and no operation of the vault that it leaves out', a
   );
 });
 
-test('it keeps both halves of the pre-upgrade snapshot after startup', async () => {
+test('it clears what a cut restore left beside the store once the start is good', async () => {
   const ctx = await setupTest();
+  const first = await ctx.start();
 
-  await ctx.startUpgraded();
+  await first.stop();
 
-  expect(ctx.readUpgradeCopies()).toStrictEqual([
-    { name: expect.stringMatching(/^small\.db\.schema-\d+$/u), files: ['keys.db', 'nixie.db'] },
-  ]);
+  ctx.writeStage();
+
+  await ctx.start();
+
+  expect(ctx.readStages()).toStrictEqual([]);
 });
 
 test('it scrubs its root key, in each form that a text writes it', async () => {

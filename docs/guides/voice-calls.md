@@ -1,8 +1,10 @@
 # Talk with the assistant on a call
 
 You can talk with the assistant out loud from a browser, and it can ring you. The speech service is
-Grok Voice, from xAI. During a call, your voice, the persona and what the tools give back go to that
-service. xAI charges for each minute.
+Grok Voice, from xAI. During a call, your voice, the agent's persona and instructions, and what the
+tools give back go to that service. Each time the speech connection opens, including on a reconnect,
+nixie sends recent chat. It includes pinned memories when the agent has access to shared memory. xAI
+charges for each minute.
 
 ## Connect the speech service
 
@@ -23,6 +25,9 @@ service. xAI charges for each minute.
 1. Press "Start a call", and let the browser use the microphone. Expect: "Connected".
 2. Talk. You can move to any other page of nixie during the call.
 
+When you start a call, you talk to your default agent. When you answer a ring, you talk to the agent
+that rang you.
+
 When the call ends, the conversation gets a summary of it. To read every word, press "Show the
 words" on the "Calls" page before you load the page again or start another call. nixie keeps no
 sound.
@@ -30,10 +35,10 @@ sound.
 ## Let the assistant ring you
 
 A ring reaches you as a notice, also while nixie is open, so [turn on notices](notices.md) in the
-browser you want it on. Press the notice to answer. Under "Settings", choose how long a ring waits,
-how many rings an hour you allow, and whether nixie may ring in quiet hours. Then press "Save".
+browser you want it on. Press the notice to answer. Under "Settings", choose how long a ring waits.
+Then press "Save".
 
-To stop every ring for a while, tick "Do not disturb". To try a ring, ask for one, such as "Ring me
-now, to test it."
+You can still receive rings during [quiet hours](notices.md#set-quiet-hours). To stop every ring for
+a while, tick "Do not disturb". To try a ring, ask for one, such as "Ring me now, to test it."
 
 To change how the assistant talks on a call, edit "Calls" on the "Instructions" page.

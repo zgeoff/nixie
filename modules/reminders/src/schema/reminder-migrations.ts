@@ -44,4 +44,23 @@ export const REMINDER_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX reminders_items_set ON reminders_items (set_seq)`.execute(db);
     },
   },
+  {
+    name: 'add-destinations-and-held-reasons',
+    up: async (db) => {
+      await sql`ALTER TABLE reminders_items ADD COLUMN thread_id TEXT`.execute(db);
+      await sql`ALTER TABLE reminders_items ADD COLUMN agent_id TEXT`.execute(db);
+      await sql`ALTER TABLE reminders_items ADD COLUMN held_reason TEXT`.execute(db);
+
+      await sql`CREATE INDEX reminders_items_agent ON reminders_items (agent_id, state)`.execute(
+        db,
+      );
+    },
+  },
+  {
+    name: 'drop-agent-destination',
+    up: async (db) => {
+      await sql`DROP INDEX reminders_items_agent`.execute(db);
+      await sql`ALTER TABLE reminders_items DROP COLUMN agent_id`.execute(db);
+    },
+  },
 ];

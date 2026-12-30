@@ -26,9 +26,13 @@ export function pickSignInServer(list: SignInList, name: string): FoundSignIn {
     return { kind: 'refused', refusal: { kind: 'not-connected', server: name } };
   }
 
-  return list.localOrigins.has(server.address.origin)
-    ? { kind: 'refused', refusal: { kind: 'own-machine', server: name } }
-    : { kind: 'found', server };
+  if (list.localOrigins.has(server.address.origin)) {
+    return { kind: 'refused', refusal: { kind: 'own-machine', server: name } };
+  }
+
+  return server.access.keyRef === undefined
+    ? { kind: 'found', server }
+    : { kind: 'refused', refusal: { kind: 'no-site', server: name } };
 }
 
 export function describeSignInRefusal(refusal: SignInRefusal): string {

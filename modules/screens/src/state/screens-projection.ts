@@ -3,7 +3,7 @@ import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
-import { LAYOUT_KINDS, SCREEN_KINDS, WAKES } from '../constants.ts';
+import { LAYOUT_KINDS, SCREEN_KINDS } from '../constants.ts';
 import {
   connectedClear,
   layoutRestoredClear,
@@ -12,8 +12,6 @@ import {
   placedClear,
   shownClear,
   switchedClear,
-  tappedClear,
-  wokeTimes,
 } from '../events/constants.ts';
 import type { ScreensTables } from '../types.ts';
 import { formatContents } from './format-contents.ts';
@@ -74,13 +72,12 @@ async function writeEvent(db: ScreensDb, event: EventEnvelope): Promise<void> {
     .with(SCREEN_KINDS.layoutSet, () => writeLayoutSet(db, event))
     .with(SCREEN_KINDS.layoutRestored, () => writeLayoutRestored(db, event))
     .with(SCREEN_KINDS.placed, () => writePlaced(db, event))
-    .with(SCREEN_KINDS.tapped, () => writeTapped(db, event))
+    .with(SCREEN_KINDS.tapped, () => writeScreen(db, event, {}))
     .with(LAYOUT_KINDS.saved, () => writeLayoutSaved(db, event))
     .with(LAYOUT_KINDS.removed, () => removeLayout(db, screenID))
     .otherwise(() => Promise.resolve());
 }
 
-// A screen's first connection makes its row. A show that waited for the screen starts now.
 async function writeConnected(db: ScreensDb, event: EventEnvelope): Promise<void> {
   const clear = parseStored(event.kind, connectedClear, event.clear);
 
@@ -118,6 +115,8 @@ async function writeConnected(db: ScreensDb, event: EventEnvelope): Promise<void
       ? {}
       : { show_waits_ms: null, show_ends_at_ms: event.atMs + row.show_waits_ms }),
   });
+
+  await writeStartedPlacements(db, event);
 }
 
 function readScreenRow(db: ScreensDb, screenID: string) {
@@ -138,6 +137,35 @@ async function writeScreen(
     .set({ ...changes, last_seq: event.seq })
     .where('screen_id', '=', event.subject.id)
     .execute();
+}
+
+async function writeStartedPlacements(db: ScreensDb, event: EventEnvelope): Promise<void> {
+  const rows = await db
+    .selectFrom('screens_regions')
+    .selectAll()
+    .where('screen_id', '=', event.subject.id)
+    .execute();
+
+  for (const row of rows) {
+    const contents = listRegionContents(row, event.atMs);
+
+    if (contents.some((content) => content.waitsMs !== undefined)) {
+      await db
+        .updateTable('screens_regions')
+        .set({
+          contents: formatContents(contents.map((content) => toStarted(content, event.atMs))),
+        })
+        .where('screen_id', '=', event.subject.id)
+        .where('region_id', '=', row.region_id)
+        .execute();
+    }
+  }
+}
+
+function toStarted(content: RegionContent, atMs: number): RegionContent {
+  const { waitsMs, ...started } = content;
+
+  return waitsMs === undefined ? content : { ...started, endsAtMs: atMs + waitsMs };
 }
 
 async function writeShown(db: ScreensDb, event: EventEnvelope): Promise<void> {
@@ -206,6 +234,7 @@ function toRestored(
           shownID: region.shownID,
           instanceID: region.instanceID,
           endsAtMs: region.endsAtMs,
+          ...(region.waitsMs === undefined ? {} : { waitsMs: region.waitsMs }),
           actionID,
           seq,
         },
@@ -250,27 +279,12 @@ function toPlaced(
     shownID: clear.shownID,
     instanceID: clear.instanceID,
     endsAtMs: clear.endsAtMs,
+    ...(clear.waitsMs === undefined ? {} : { waitsMs: clear.waitsMs }),
     actionID: clear.actionID,
     seq,
   };
 
   return [placed, ...(clear.atEnd === 'previous' ? before : [])];
-}
-
-// Keeps the times of the newest taps that woke the assistant, as many as its limit counts.
-async function writeTapped(db: ScreensDb, event: EventEnvelope): Promise<void> {
-  const clear = parseStored(event.kind, tappedClear, event.clear);
-
-  const row = await readScreenRow(db, event.subject.id);
-
-  if (row !== undefined) {
-    const woke = clear.hasWoken ? [event.atMs] : [];
-    const before = wokeTimes.parse(JSON.parse(row.woke_at_ms));
-
-    await writeScreen(db, event, {
-      woke_at_ms: JSON.stringify([...before, ...woke].slice(-WAKES.count)),
-    });
-  }
 }
 
 async function writeLayoutSaved(db: ScreensDb, event: EventEnvelope): Promise<void> {

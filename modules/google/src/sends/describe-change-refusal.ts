@@ -42,14 +42,18 @@ function describeItemRefusal(refusal: ItemRefusal, ownerName: string): string {
     .with(
       'shared-file',
       () =>
-        'The file is shared, or sits in a shared drive, and a change would reach everyone who can read it. When that is no longer so, read the file again with drive_read, then ask again.',
+        'Others can read this file. For a Google Doc, refresh the file with drive_read, then ask again so the rules can judge the shared rewrite. A text file must be private before you can replace it.',
     )
     .with(
       'trashed-file',
       () =>
         'The file is in the trash. When it is out again, read it with drive_read, then ask again.',
     )
-    .with('unwritable-file', () => 'Only a Google Doc and a text file take new content.')
+    .with(
+      'unwritable-file',
+      () =>
+        'Only a Google Doc and a text file take new content here. For a Google Sheet, use drive_edit_sheet.',
+    )
     .with(
       'untrashable-file',
       () =>

@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { codingControlRoutes } from './coding-control-routes.ts';
 import { standInAccounts } from './constants.ts';
 import { conversationControlRoutes } from './conversation-control-routes.ts';
-import { listedTaskSchema } from './listed-task-schema.ts';
 import { mailControlRoutes } from './mail-control-routes.ts';
 import { askRecordingFields, recordingControlRoutes } from './recording-control-routes.ts';
 
@@ -16,26 +15,6 @@ export const earlierResultSchema = z.strictObject({
   from: z.string().min(1),
   where: toolInputSchema.optional(),
   field: z.string().min(1),
-});
-
-const startedTaskSchema = z.strictObject({
-  name: z.string().min(1),
-  brief: z.string().min(1),
-  reply: z.string().min(1),
-
-  // a memory the task saves in its first turn, before its reply
-  memory: z.string().min(1).optional(),
-  ...askRecordingFields,
-
-  // 'none' leaves the user's persona out of what the task reads
-  persona: z.enum(['default', 'none']).optional(),
-
-  // what starts the task each time, such as a schedule; absent, the task starts now
-  when: toolInputSchema.optional(),
-
-  // a task that stays open after its report, and the only tools it may use
-  ongoing: z.boolean().optional(),
-  actions: z.array(z.string().min(1)).optional(),
 });
 
 const effectsSchema = z.array(z.string().min(1)).min(1);
@@ -142,17 +121,24 @@ const writtenEventSchema = z.strictObject({
   emails: z.array(eventEmailSchema),
 });
 
+const sheetCell = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const sheetRow = z.array(sheetCell).readonly();
+const sheetRows = z.array(sheetRow).readonly();
+
 const driveFileSchema = z.strictObject({
   account: z.string(),
   name: z.string(),
   mimeType: z.string(),
   text: z.string(),
   isInTrash: z.boolean(),
+  isShared: z.boolean().optional(),
+  sheets: z.record(z.string(), sheetRows).readonly().optional(),
 });
 
 // what the speech service was told in one session of a call
 const speechSessionSchema = z.strictObject({
   voice: z.string(),
+  instructions: z.string(),
   tools: z.array(z.string()),
   told: z.array(z.string()),
   results: z.array(z.string()),
@@ -207,9 +193,6 @@ export const controlRoutes = {
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
-
-      // the open task whose turn this answers; absent, any turn takes it
-      as: z.string().min(1).optional(),
 
       // how long the model keeps its reply open in real time, once it has sent the words
       holdSeconds: z.int().min(1).max(300).optional(),
@@ -269,9 +252,6 @@ export const controlRoutes = {
       // the place that the model blocks, and the ID of the one it takes off the list, before its reply
       blockPlace: z.string().min(1).optional(),
       removePlace: z.string().min(1).optional(),
-
-      // a task the model creates with the task tool before its reply, and the task's first reply
-      task: startedTaskSchema.optional(),
 
       // the model reads each of these skills with the skill read tool before its reply
       skillRead: z.strictObject({ names: skillNamesSchema }).optional(),
@@ -397,11 +377,6 @@ export const controlRoutes = {
     input: z.strictObject({ minutes: z.int().min(1).max(1440), off: z.boolean().optional() }),
     output: z.strictObject({ minutes: z.int().positive() }),
   },
-  advanceToTask: {
-    path: '/control/advance-to-task',
-    input: z.strictObject({ name: z.string().min(1) }),
-    output: z.strictObject({ dueAt: z.string().nullable() }),
-  },
   updateSandboxHost: {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
@@ -412,7 +387,12 @@ export const controlRoutes = {
 
     // absent, the state stays as it is
     input: z.strictObject({ state: toolServerStateSchema.optional() }),
-    output: z.strictObject({ url: z.string(), state: toolServerStateSchema }),
+    output: z.strictObject({
+      url: z.string(),
+      state: toolServerStateSchema,
+      privateURL: z.string().optional(),
+      widgetURL: z.string().optional(),
+    }),
   },
   deliverText: {
     path: '/control/deliver-text',
@@ -514,11 +494,6 @@ export const controlRoutes = {
     path: '/control/model-received',
     input: z.strictObject({ text: z.string().min(1) }),
     output: z.strictObject({ requests: z.int().nonnegative() }),
-  },
-  tasks: {
-    path: '/control/tasks',
-    input: z.strictObject({}),
-    output: z.strictObject({ tasks: z.array(listedTaskSchema) }),
   },
   actionProposals: {
     path: '/control/action-proposals',

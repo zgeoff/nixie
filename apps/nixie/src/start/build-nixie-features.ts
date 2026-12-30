@@ -1,3 +1,4 @@
+import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
 import { createATCCoding } from '@heynixie/coding-atc';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE, createDevices } from '@heynixie/devices';
@@ -12,11 +13,9 @@ import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createMCP } from '@heynixie/mcp';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
-import { isPublicHost } from '@heynixie/network';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
-import type { Grant } from '@heynixie/rules';
 import { createScreens } from '@heynixie/screens';
 import { createKagiSearch } from '@heynixie/search-kagi';
 import { secrets } from '@heynixie/secrets';
@@ -27,6 +26,9 @@ import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
+import { buildAgentModelAccess } from '../agents/build-agent-model-access.ts';
+import { readAgentPlaces } from '../agents/read-agent-places.ts';
+import { readCallAgent } from '../agents/read-call-agent.ts';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { makeSiteDeniedRead } from '../computer/make-site-denied-read.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
@@ -59,7 +61,6 @@ import {
   PENDING_NOTICE_AFTER_MS,
   READER_KIND,
   RULE_SETTINGS,
-  TASK_PLACE_KINDS,
   WALLET_CONVERSION_MARGIN,
   WEB_TRANSPORT,
   WIDGET_FILE_LIMITS,
@@ -182,14 +183,15 @@ export function buildNixieFeatures(
   });
 
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
+  const starterRules = buildNixieStarterRules(actors, CAPSOLVER_HOST);
 
   const ruling = createRules({
-    isShippedNote: makeShippedNoteCheck(buildNixieStarterRules(actors, CAPSOLVER_HOST)),
+    starterRules,
+    isShippedNote: makeShippedNoteCheck(starterRules),
     placeLists: {
       ...places.lists,
       '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
     },
-    placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
     readNamedUses: (wired, subjects) =>
       wired.readInstalled().subjectTypes.has('vault.group')
@@ -207,13 +209,8 @@ export function buildNixieFeatures(
       ruleSettings.lapseDays,
     ),
     readZone,
-    grants: {
-      read: async (wired, subject): Promise<Grant | null> => {
-        const grant = await assistant.readTaskGrant(wired, subject);
-
-        return grant === null ? null : { ...grant, actorID: actors.assistant.id };
-      },
-    },
+    readCeiling: (wired, actorID) => assistant.agents.readCeiling(wired, actorID),
+    readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
   });
 
   const requestCopies =
@@ -225,11 +222,17 @@ export function buildNixieFeatures(
           ownerActorID: actors.owner.id,
         });
 
-  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
+  const modelChoice = buildNixieModels(
+    parts.model ?? null,
+    requestCopies,
+    parts.keyWarnDays,
+    buildAgentModelAccess(() => ({ ownerID: actors.owner.id, registry: assistant.agents })),
+  );
+
   const rates = createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL });
 
   const mcp = createMCP({
-    usableBy: ['you', 'conversation', 'tasks', 'calls'],
+    usableBy: ['you', 'conversation', 'calls'],
     clock: parts.clock,
     news: { threadID: CONVERSATION_THREAD_ID },
     returnURL,
@@ -269,17 +272,29 @@ export function buildNixieFeatures(
       }
     },
     googleStatus: google.statusContext,
-    taskAccounts: { types: [ACCOUNT_SUBJECT_TYPE], list: google.readAccounts },
+    agentAccounts: { types: [ACCOUNT_SUBJECT_TYPE], list: google.readAccounts },
     pages: {
       subjectType: 'web.page',
       read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
     },
     readDeviceName: devices.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
+    onRetireAgent: (wired, agentID): Promise<void> =>
+      calls.endForAgent(
+        wired,
+        { type: AGENT_SUBJECT_TYPE, id: agentID },
+        assistant.threads.readCause,
+      ),
 
-    // A tap on a due reminder's notice opens the conversation, and quiet hours hold it.
-    notifyDue: (wired, name) =>
-      notifications.notify(wired, { text: name, isUrgent: false, link: '/' }),
+    // A tap on a due reminder's notice opens the thread it came to, and quiet hours hold it. The web
+    // app shows the conversation on its first page.
+    notifyDue: (wired, name, threadID) =>
+      notifications.notify(wired, {
+        text: name,
+        isUrgent: false,
+        link:
+          threadID === CONVERSATION_THREAD_ID ? '/' : `/threads/${encodeURIComponent(threadID)}`,
+      }),
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -383,8 +398,6 @@ export function buildNixieFeatures(
     },
     packageRegistry: parts.screensPackageRegistry ?? PACKAGE_REGISTRY,
     scanText: secretsService.scanText,
-    isPublicSite: (site) =>
-      parts.network?.localOrigins.has(site) !== true && isPublicHost(new URL(site).hostname),
   });
 
   const calls = buildNixieCalls({
@@ -392,9 +405,12 @@ export function buildNixieFeatures(
     log,
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     isOwner: (actor) => actor.id === actors.owner.id,
+    readAgentSubject: (wired, call) => readCallAgent(assistant.agents, wired, call),
     openTools: assistant.agent.openTools,
     wordLateResult: assistant.agent.wordForUser,
-    renderInstructions: assistant.renderCallPrompt,
+    renderInstructions: assistant.readCallPrompt,
+    readOpening: assistant.readCallOpening,
+    liveToolResults: { binding: assistant.liveToolResults, scrubText: secretsService.scrubText },
     isSessionOpen: devices.isSessionOpen,
     countRingable: (wired) => notifications.countRingable(wired),
     ring: (wired, ring) => notifications.ring(wired, ring),
@@ -459,7 +475,7 @@ export function buildNixieFeatures(
       ruling.feature,
       places.feature,
       texts.feature,
-      modelChoice.feature,
+      modelChoice.withInspection(assistant.inspection),
       mcp.feature,
       spending.feature,
       recordings.feature,

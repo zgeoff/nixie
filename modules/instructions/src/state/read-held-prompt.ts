@@ -11,8 +11,14 @@ export async function readHeldPrompt(
   tx: ReadTx<InstructionsScope>,
   parts: Pick<InstructionsParts, 'listHeld' | 'versions'>,
   prompt: string,
+  agentID: string | null = null,
 ): Promise<HeldPrompt | null> {
-  const held = parts.listHeld().find((entry) => pickPromptName(entry.body) === prompt);
+  const held = parts.listHeld().find((entry) => {
+    const body = entry.body;
+    const owner = body.kind === 'persona' ? (body.agentID ?? null) : null;
+
+    return pickPromptName(body) === prompt && owner === agentID;
+  });
 
   if (held === undefined) {
     return null;

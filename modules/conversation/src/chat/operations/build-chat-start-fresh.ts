@@ -1,6 +1,7 @@
-import { done } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { AGENT_LEFT_TEXT, agentLeftRefusal } from '../schema/agent-left-refusal.ts';
 import type { ChatKit } from '../types.ts';
 import type { ChatThread } from './types.ts';
 
@@ -15,11 +16,22 @@ export function buildChatStartFresh(kit: ChatKit, chat: ChatThread) {
       'Starts the conversation fresh: the next turn has the memories and none of the messages before it. A tool call from before that ends later still brings its result. Every message stays, and nothing is erased.',
     input: inputSchema,
     output: outputSchema,
+    refusal: agentLeftRefusal,
+    describeRefusal: () => AGENT_LEFT_TEXT,
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Start the conversation fresh', fields: [] }),
     apply: async (tx) => {
+      const inboxIDs = await chat.readTurnInboxIDs(tx.wired);
+
+      if (inboxIDs.length === 0) {
+        return refuse({ kind: 'agent-left' } as const);
+      }
+
       await chat.open(tx.wired);
-      await chat.startFresh(tx.wired);
+
+      for (const inboxID of inboxIDs) {
+        await chat.startFresh(tx.wired, inboxID);
+      }
 
       await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'startedFresh', {
         key: `started-fresh/${tx.newID()}`,

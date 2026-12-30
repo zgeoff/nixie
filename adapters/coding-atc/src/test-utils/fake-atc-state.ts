@@ -1,3 +1,5 @@
+import type { GatewayMenu } from '../types.ts';
+
 type FakeATCSessionState = 'idle' | 'working' | 'blocked' | 'done' | 'error' | 'exited';
 
 export interface FakeATCSession {
@@ -19,6 +21,7 @@ export interface FakeATCSession {
 
   // false: the agent has no transcript reader
   hasTranscript: boolean;
+  menu: GatewayMenu | null;
   rows: { role: 'user' | 'assistant'; text: string; tools?: { name: string; input: string }[] }[];
 }
 

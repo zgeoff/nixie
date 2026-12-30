@@ -56,6 +56,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
       ...run,
       records: collectCompactionRecords(run.records, turnID),
     },
+    undefined,
     { instruction, turnID },
   );
 
@@ -68,7 +69,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
   const sent = await runModelRequest(
     run,
     turnID,
-    { request },
+    { ...built, request },
     { purpose: 'compaction', cutBy: null },
   );
 
@@ -125,6 +126,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
         event: { ...sent.event, stop: 'tool_uses' },
         reply: null,
         isRepeat: false,
+        live: run.runtime.liveToolResults,
       });
 
       await writeRequestVerdict(tx, run, ended);

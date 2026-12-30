@@ -42,10 +42,6 @@ const httpsOrigin = buildSetting(
   parseHTTPSOrigin,
 );
 
-const maxNotes = buildSetting('must be how many notes the notebook holds, such as 250', (value) =>
-  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
-);
-
 const noteChars = buildSetting(
   'must be the most characters one note holds, such as 50000',
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
@@ -233,10 +229,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
-  NIXIE_TASKS_RUNNERS: upToThousand,
   NIXIE_OUTAGE_NOTICE_MINUTES: minutes,
   NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
-  NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
   NIXIE_NOTEBOOK_NOTE_CHARS: noteChars,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
@@ -256,7 +250,6 @@ export const nixieEnvSchema = z.object({
   NIXIE_COMPACTION_HEADS_UP: share,
   NIXIE_COMPACTION_SUMMARY_TOKENS: summaryTokens,
   NIXIE_COMPACTION_RECENT_TOKENS: tokens,
-  NIXIE_MODEL_CALLS_PER_TURN: count,
   NIXIE_UNANSWERED_REQUESTS: count,
   NIXIE_IMPD_URL: text,
   NIXIE_IMPD_TOKEN_PATH: text,
@@ -314,7 +307,6 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_SKILL: wholeDays,
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
-  NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
   NIXIE_MCP_LISTING_TIMEOUT_SECONDS: seconds,
   NIXIE_MCP_RESULT_TEXT_CHARS: characters,
   NIXIE_MCP_TOOL_OVERRIDES: toolOverrides,

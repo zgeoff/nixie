@@ -15,6 +15,7 @@ import { VersionWords } from './version-words.tsx';
 
 export interface PromptHistoryProps {
   readonly prompt: string;
+  readonly agentID?: string | undefined;
 
   // Whether the editor of a text is open, whose words an earlier version would replace.
   readonly isEditing: (part: string | null) => boolean;
@@ -29,7 +30,10 @@ export function PromptHistory(props: PromptHistoryProps): ReactNode {
   const actors = useActors();
 
   const history = useQuery(
-    buildOperationQuery(nixie, 'instructions.versions', { prompt: props.prompt }),
+    buildOperationQuery(nixie, 'instructions.versions', {
+      prompt: props.prompt,
+      ...(props.agentID === undefined ? {} : { agentID: props.agentID }),
+    }),
   );
 
   const versions = history.data?.versions ?? [];
@@ -57,6 +61,7 @@ export function PromptHistory(props: PromptHistoryProps): ReactNode {
               <span className={pageStyles.muted}>Its words are forgotten.</span>
             ) : (
               <VersionDetails
+                agentID={props.agentID}
                 before={
                   readable.findLast((earlier) => earlier.version < version.version)?.version ?? null
                 }
@@ -77,6 +82,7 @@ export function PromptHistory(props: PromptHistoryProps): ReactNode {
 
 interface VersionDetailsProps {
   readonly prompt: string;
+  readonly agentID?: string | undefined;
   readonly version: number;
   readonly before: number | null;
   readonly isEditing: (part: string | null) => boolean;
@@ -101,6 +107,7 @@ function VersionDetails(props: VersionDetailsProps): ReactNode {
       </button>
       {isOpen ? (
         <VersionWords
+          agentID={props.agentID}
           before={props.before}
           isEditing={props.isEditing}
           onUse={props.onUse}

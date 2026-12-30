@@ -1,7 +1,7 @@
 # 0079: A restored store starts held
 
 - Date: 2026-12-20
-- Updated: 2026-12-26
+- Updated: 2026-12-30
 - Decided by: the user
 - Status: decided
 
@@ -17,10 +17,6 @@ Each send that waited in the copy counts as one whose attempt may have gone. nix
 feature's probe says whether it landed. A send whose repeat has no further effect goes again.
 Otherwise the distribution's `whenUnknown` setting decides, and nixie never sends again on the
 strength of the key alone. Each approval that a hold kept in the copy is asked again.
-
-Going back to the copy that nixie made before an upgrade that then failed isn't a restore. It holds
-nothing, asks nothing and ends no session, because nothing ran since that copy. When a restore came
-between the copy and the failed upgrade, the hold of that restore stays.
 
 ## Why
 

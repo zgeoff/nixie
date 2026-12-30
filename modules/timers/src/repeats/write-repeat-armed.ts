@@ -29,8 +29,8 @@ export interface Arming {
   readonly reason: 'set' | 'fired' | 'passed' | 'skipped' | 'moved-zone';
 }
 
-// A move to an earlier zone repeats at most one local day, which holds this many five-minute times.
-const MAX_FIRED_TIMES = 300;
+// Allow up to a 25-hour day's worth of minute slots when looking past already fired times.
+const MAX_FIRED_TIMES = 1500;
 
 // Arms the timer of a repeat's next time. Its key is the local date and time, so a day that a move
 // between zones repeats comes once.
@@ -44,13 +44,13 @@ export async function writeRepeatArmed(
   let next = pickUnhandledFire(repeat.key, schedule, arming, zone);
 
   for (let tried = 0; next !== null; tried += 1) {
-    invariant(tried < MAX_FIRED_TIMES, () => `${repeat.key} found only times already handled`);
-
     const timer = await readTimer(tx.db, next.dedupeKey);
 
     if (timer?.state !== 'fired') {
       break;
     }
+
+    invariant(tried < MAX_FIRED_TIMES, () => `${repeat.key} found only times already handled`);
 
     next = pickScheduleFire(repeat.key, schedule, next.scheduledFor, zone);
   }

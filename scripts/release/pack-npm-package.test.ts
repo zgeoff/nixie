@@ -5,29 +5,54 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
 import { packNpmPackage } from './pack-npm-package.ts';
 
-test('it packs the Kubernetes component with its types', async () => {
-  const outputPath = createTempDir('nixie-pack').path;
+function setupTest() {
+  const root = join(import.meta.dir, '../..');
+
+  return {
+    outputPath: createTempDir('nixie-pack').path,
+    expectPackagedDocuments: async (
+      extracted: string,
+      folder: string,
+      links: readonly string[],
+    ): Promise<void> => {
+      const readme = await Bun.file(join(extracted, 'README.md')).text();
+      const license = await Bun.file(join(extracted, 'LICENSE')).bytes();
+
+      const packedLinks = Array.from(
+        readme.matchAll(/href=["'](?<html>[^"']+)["']|\]\((?<markdown>[^)]+)\)/gu),
+        (link) => link.groups?.['html'] ?? link.groups?.['markdown'],
+      );
+
+      expect({
+        readme,
+        license,
+        relativeLinks: packedLinks.filter((link) => !link?.match(/^(?:[a-z][a-z0-9+.-]*:|#)/iu)),
+        missingLinks: links.filter((link) => !packedLinks.includes(link)),
+      }).toStrictEqual({
+        readme: await Bun.file(join(root, folder, 'README.md')).text(),
+        license: await Bun.file(join(root, 'LICENSE')).bytes(),
+        relativeLinks: [],
+        missingLinks: [],
+      });
+    },
+  };
+}
+
+test('it loads the Kubernetes component from the tarball with both Pulumi peers', async () => {
+  const ctx = setupTest();
 
   const tarball = await packNpmPackage({
     folder: 'deploy/pulumi-k8s',
     version: '1.2.3',
-    outputPath,
+    outputPath: ctx.outputPath,
   });
 
   const listed = await $`tar -tzf ${tarball}`.text();
   const types = await $`tar -xzOf ${tarball} package/dist/index.d.ts`.text();
 
-  expect(tarball).toBe(join(outputPath, 'heynixie-pulumi-k8s-1.2.3.tgz'));
+  expect(tarball).toBe(join(ctx.outputPath, 'heynixie-pulumi-k8s-1.2.3.tgz'));
   expect(listed.split('\n').filter((file) => /(?<!\.d)\.ts$|test/u.test(file))).toStrictEqual([]);
   expect(types).toInclude("from './create-nixie.js'");
-});
-
-test('it loads the Kubernetes component from the tarball with both Pulumi peers', async () => {
-  const tarball = await packNpmPackage({
-    folder: 'deploy/pulumi-k8s',
-    version: '1.2.3',
-    outputPath: createTempDir('nixie-pack').path,
-  });
 
   const consumer = createTempDir('nixie-pulumi').path;
   const modules = join(consumer, 'node_modules');
@@ -36,6 +61,18 @@ test('it loads the Kubernetes component from the tarball with both Pulumi peers'
 
   await mkdir(component, { recursive: true });
   await $`tar -xzf ${tarball} --strip-components=1 -C ${component}`;
+
+  await ctx.expectPackagedDocuments(component, 'deploy/pulumi-k8s', [
+    'https://www.npmjs.com/package/@heynixie/pulumi-k8s',
+    'https://github.com/zgeoff/nixie/blob/main/LICENSE',
+    'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+    'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md',
+    'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#install',
+    'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#back-up',
+    'https://github.com/zgeoff/nixie/blob/main/deploy/pulumi-k8s/src/types.ts',
+    'https://github.com/zgeoff/nixie/releases',
+  ]);
+
   await symlink(join(dependencies, '@pulumi'), join(modules, '@pulumi'));
   await symlink(join(dependencies, 'tiny-invariant'), join(modules, 'tiny-invariant'));
 
@@ -77,24 +114,13 @@ test('it loads the Kubernetes component from the tarball with both Pulumi peers'
   });
 });
 
-test.each(['deploy/pulumi-k8s', 'libs/contract'])('it packs the README of %s', async (folder) => {
-  const tarball = await packNpmPackage({
-    folder,
-    version: '1.2.3',
-    outputPath: createTempDir('nixie-pack').path,
-  });
-
-  const packed = await $`tar -xzOf ${tarball} package/README.md`.text();
-  const written = await Bun.file(join(import.meta.dir, '../..', folder, 'README.md')).text();
-
-  expect(packed).toBe(written);
-});
-
 test('it packs the contract of the API, which needs nothing of the repository', async () => {
+  const ctx = setupTest();
+
   const tarball = await packNpmPackage({
     folder: 'libs/contract',
     version: '1.2.3',
-    outputPath: createTempDir('nixie-pack').path,
+    outputPath: ctx.outputPath,
   });
 
   const manifest: unknown = await $`tar -xzOf ${tarball} package/package.json`.json();
@@ -104,14 +130,6 @@ test('it packs the contract of the API, which needs nothing of the repository', 
     version: '1.2.3',
     dependencies: { '@orpc/client': expect.any(String), zod: expect.any(String) },
   });
-});
-
-test('it checks standard operations in a client installed from the contract tarball', async () => {
-  const tarball = await packNpmPackage({
-    folder: 'libs/contract',
-    version: '1.2.3',
-    outputPath: createTempDir('nixie-pack').path,
-  });
 
   const consumer = createTempDir('nixie-client').path;
   const modules = join(consumer, 'node_modules');
@@ -119,6 +137,13 @@ test('it checks standard operations in a client installed from the contract tarb
 
   await mkdir(contract, { recursive: true });
   await $`tar -xzf ${tarball} --strip-components=1 -C ${contract}`;
+
+  await ctx.expectPackagedDocuments(contract, 'libs/contract', [
+    'https://www.npmjs.com/package/@heynixie/contract',
+    'https://github.com/zgeoff/nixie/blob/main/LICENSE',
+    'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+    'https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md',
+  ]);
 
   const dependencies = join(import.meta.dir, '../../libs/contract/node_modules');
 
@@ -130,14 +155,14 @@ test('it checks standard operations in a client installed from the contract tarb
     `
     import { buildNixieClient } from '@heynixie/contract';
     const nixie = buildNixieClient({ baseURL: 'https://api.example.org', fetch, headers: {} });
-    const listed = await nixie.act('tasks.list', {});
+    const listed = await nixie.act('conversation.list', {});
     if (listed.kind === 'done') {
-      const tasks: readonly { taskID: string }[] = listed.value.tasks;
+      const threads: readonly { threadID: string }[] = listed.value.items;
     }
     // @ts-expect-error Unknown operation
-    await nixie.act('tasks.missing', {});
-    // @ts-expect-error Invalid filter
-    await nixie.act('tasks.list', { include: 'closed' });
+    await nixie.act('conversation.missing', {});
+    // @ts-expect-error Invalid cursor
+    await nixie.act('conversation.list', { cursor: 42 });
     // @ts-expect-error Invalid result field
     if (listed.kind === 'done') listed.value.missing;
   `,
@@ -147,16 +172,16 @@ test('it checks standard operations in a client installed from the contract tarb
     import assert from 'node:assert/strict';
     import { buildNixieClient } from '@heynixie/contract';
 
-    const answer = { kind: 'done', value: { tasks: [] } };
+    const answer = { kind: 'done', value: { items: [], next: null } };
     async function answerRequest(url, init) {
       const request = new Request(url, init);
       assert.equal(request.url, 'https://api.example.org/rpc/operations/act');
-      assert.deepEqual((await request.json()).json, { operation: 'tasks.list', input: {} });
+      assert.deepEqual((await request.json()).json, { operation: 'conversation.list', input: {} });
       return Response.json({ json: answer });
     }
 
     const nixie = buildNixieClient({ baseURL: 'https://api.example.org', fetch: answerRequest });
-    assert.deepEqual(await nixie.act('tasks.list', {}), answer);
+    assert.deepEqual(await nixie.act('conversation.list', {}), answer);
   `;
 
   const [result, loaded] = await Promise.all([

@@ -39,6 +39,8 @@ test('it builds the same row of an edited reminder that came, live and after a r
   const row = {
     reminder_id: 'r-1',
     content_event_id: edited.eventID,
+    thread_id: null,
+    held_reason: null,
     repeats: 0 as const,
     state: 'delivered' as const,
     created_at_ms: 1_800_000_000_000,
@@ -73,6 +75,8 @@ test('it keeps a repeat scheduled each time it comes, live and after a rebuild',
   const row = {
     reminder_id: 'r-1',
     content_event_id: set.eventID,
+    thread_id: null,
+    held_reason: null,
     repeats: 1 as const,
     state: 'scheduled' as const,
     created_at_ms: 1_800_000_000_000,
@@ -107,4 +111,44 @@ test('it keeps a forgotten reminder gone, live and after a rebuild', async () =>
   const rows = await ctx.readLiveAndRebuilt();
 
   expect(rows).toStrictEqual({ live: [], rebuilt: [] });
+});
+
+test('it keeps the thread and held reason from older events across an edit and a rebuild', async () => {
+  const ctx = await setupTest();
+
+  const set = await ctx.append(
+    'reminders.set',
+    {
+      name: 'Cold room',
+      note: 'Read both thermometers.',
+      when: { at: 1_800_000_060_000 },
+      destination: { threadID: 'packing-room', agentID: 'robin' },
+    },
+    1_800_000_000_000,
+  );
+
+  const edited = await ctx.append(
+    'reminders.edited',
+    { name: 'Cold room', note: 'Read the wall thermometer.', when: { at: 1_800_000_060_000 } },
+    1_800_000_030_000,
+  );
+
+  await ctx.append('reminders.held', { reason: 'The thread is unavailable.' }, 1_800_000_060_000);
+
+  const row = {
+    reminder_id: 'r-1',
+    content_event_id: edited.eventID,
+    thread_id: 'packing-room',
+    held_reason: 'The thread is unavailable.',
+    repeats: 0 as const,
+    state: 'scheduled' as const,
+    created_at_ms: 1_800_000_000_000,
+    set_seq: set.seq,
+    delivered_at_ms: null,
+    recent_ms: '[]',
+  };
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows).toStrictEqual({ live: [row], rebuilt: [row] });
 });

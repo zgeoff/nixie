@@ -99,7 +99,7 @@ test('it gives the assistant execute alone', async () => {
     ran,
   }).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
-    execute: expect.stringContaining('\nnixie.notebook.find({ '),
+    execute: expect.stringContaining('\nnixie.notebook.find({ query: string;'),
     refused: 'You have no tool named notebook_find. Call it from a script, with execute.',
     ran: expect.stringContaining('"operation":"notebook.find","became":"done"'),
   });
@@ -163,41 +163,6 @@ test('it shows in execute what the regular tools start with, each with the same 
   expect(shown.execute).not.toBeEmpty();
 });
 
-test('it gives a task that may run scripts all three tools of execute', async () => {
-  const ctx = setupTest();
-
-  const journey = await ctx.start([
-    {
-      toolUses: [
-        { name: 'execute', input: { code: 'return 1 + 1' } },
-        { name: 'execute_result', input: { scriptID: 'scr_none' } },
-        { name: 'execute_stop', input: { scriptID: 'scr_none' } },
-        { name: 'notebook_find', input: { query: 'marrow' } },
-      ],
-    },
-    { text: 'Two.' },
-  ]);
-
-  await journey.act('tasks.create', {
-    name: 'Sums',
-    brief: 'Add one and one.',
-    actions: ['scripts.run'],
-  });
-
-  await journey.waitForRequest(2);
-
-  // The conversation asks once it hears the task's report, so a later request may be here by now.
-  const [ran, read, stopped, found] = journey.readResults(2);
-
-  expect({ ran, read, stopped, found }).toStrictEqual({
-    ran: expect.stringContaining('"state":"returned"'),
-    read: "This call did not run, because its input doesn't fit:\n- scriptID names no script that you started.",
-    stopped:
-      "This call did not run, because its input doesn't fit:\n- scriptID names no script that you started.",
-    found: 'You have no tool named notebook_find.',
-  });
-});
-
 test('it takes a third surface beside the two, and changes neither', async () => {
   const ctx = setupTest();
 
@@ -246,7 +211,8 @@ test.each([
   {
     tool: 'actions_list',
     input: { newestFirst: true, limit: 1 },
-    shown: '"cause":[{"type":"threads.thread","id":"conversation"}],"at":"2027-01-04T11:00:',
+    shown:
+      /"cause":\[\{"type":"agents\.agent","id":"[^"]+"\},\{"type":"threads\.thread","id":"conversation"\},\{"type":"conversation\.membership","id":"[^"]+"\},\{"type":"conversation\.thread","id":"conversation"\},\{"type":"agents\.lifetime","id":"[^"]+"\}\],"at":"2027-01-04T11:00:/u,
   },
   { tool: 'time_now', input: {}, shown: '"now":"2027-01-04T11:00:' },
 ])('it shows the assistant each time in $tool as a date, as every other tool does', async (row) => {
@@ -272,38 +238,7 @@ test.each([
 
   // Thirteen digits after a colon are a count of milliseconds.
   expect(result).not.toMatch(/"\w+":\d{13}\b/u);
-  expect(result).toContain(row.shown);
-});
-
-test('it shows the assistant when a new task starts as a date, in the list of what was done', async () => {
-  const ctx = setupTest();
-
-  const journey = await ctx.start([
-    {
-      toolUses: [
-        {
-          name: 'tasks_create',
-          input: {
-            name: 'Beans',
-            brief: 'Plan the bean rows.',
-            actions: ['time.now'],
-            when: { on: 'time.at', match: { at: '2027-01-09T09:00' } },
-          },
-        },
-      ],
-    },
-
-    // Newer than the task are the question of what it may do, and memory's look for facts that bear on it.
-    { toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 3 } }] },
-    { text: 'It is planned.' },
-  ]);
-
-  await journey.act('conversation.post', { text: 'Plan the beans on Saturday.' });
-  await journey.waitForReply('It is planned.');
-
-  expect(journey.readResults().at(-1)).toContain(
-    '\nonce on Sat 9 Jan 2027 at 09:00 (Australia/Sydney)\n',
-  );
+  expect(result).toMatch(row.shown);
 });
 
 test('it shows the start date and skipped times on the trigger card', async () => {
@@ -425,7 +360,12 @@ test('it shows a time that the user changed on a card as a date', async () => {
       toolUses: [
         {
           name: 'reminders_set',
-          input: { name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } },
+          input: {
+            threadID: 'conversation',
+            name: 'Beans',
+            note: 'Pick the beans',
+            when: { at: '2027-01-08T09:00' },
+          },
         },
       ],
     },
@@ -447,7 +387,7 @@ test('it tells a script of a time that the user changed on a card as a date', as
   const ctx = setupTest();
 
   const code =
-    "return nixie.reminders.set({ name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } })";
+    "return nixie.reminders.set({ threadID: 'conversation', name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } })";
 
   const journey = await ctx.start([
     { toolUses: [{ name: 'execute', input: { code } }] },

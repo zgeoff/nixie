@@ -119,6 +119,7 @@ async function runFill(
         ...opened.on,
         values: [...fill.values],
         fields: [...fill.fields],
+        ...(fill.cardFields === undefined ? {} : { cardFields: [...fill.cardFields] }),
         expect: [...fill.expect],
         submit: fill.submit,
       },

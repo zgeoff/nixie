@@ -1,13 +1,13 @@
 import { agent } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ActionID, ActionOrigin, SubjectRef } from '@heynixie/kernel';
+import type { ActionID, ActionOrigin, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { findAskingThread, threads } from '@heynixie/threads';
 import { toTagged } from '@zgeoff/std';
 import { createBrowsers } from './browser/create-browsers.ts';
 import type { BrowserHandlers, BrowserSocket } from './browser/create-browsers.ts';
 import { parseListened } from './browser/parse-listened.ts';
-import { HOUR_MS, MOST_WAITING_BYTES } from './constants.ts';
+import { MOST_WAITING_BYTES } from './constants.ts';
 import { writeCallEnd } from './end/write-call-end.ts';
 import { writeOldRingsEnded } from './end/write-old-rings-ended.ts';
 import { CALL_MESSAGE_TYPES } from './messages/call-message-types.ts';
@@ -37,6 +37,8 @@ import { toCallID } from './state/to-call-id.ts';
 import { TOOL_USES_PROJECTION } from './state/tool-uses-projection.ts';
 import { runCallStep } from './step/run-call-step.ts';
 import type { CallParts, CallsOptions, CallsScope, CallsTables } from './types.ts';
+
+const HEAR_STOP_EVERY_MS = 60 * 60 * 1000;
 
 // How many browsers a ring reached.
 interface Rung {
@@ -150,7 +152,7 @@ export function createCalls(options: CallsOptions) {
       // its call. A worker hears of it at once, so the call lets go and comes back with the next start.
       kit.worker({
         name: 'hear-stop',
-        everyMs: HOUR_MS,
+        everyMs: HEAR_STOP_EVERY_MS,
         runsWhileHeld: true,
         work: (context) => {
           context.closing.addEventListener('abort', abortStopping, { once: true });
@@ -172,6 +174,29 @@ export function createCalls(options: CallsOptions) {
 
   return {
     feature,
+    endForAgent: kit.port(
+      async (
+        tx,
+        retiring: SubjectRef,
+        readCause: WiredReadPort<[threadID: string], readonly SubjectRef[]>,
+      ) => {
+        const running = await readRunningCall(tx);
+
+        if (running === null) {
+          return;
+        }
+
+        const cause = await readCause(tx.wired, running.thread_id);
+
+        if (cause.some((subject) => subject.type === retiring.type && subject.id === retiring.id)) {
+          await writeCallEnd(tx, parts, {
+            callID: running.call_id,
+            endedBy: 'nixie',
+            agentRetired: true,
+          });
+        }
+      },
+    ),
 
     // The sound of a call, for the web server. A lock leaves it open, and a lock that the user presses
     // ends the call.

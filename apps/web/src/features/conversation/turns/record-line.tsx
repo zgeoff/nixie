@@ -6,6 +6,7 @@ import type { TranscriptRecord } from '../types.ts';
 
 export interface RecordLineProps {
   readonly record: TranscriptRecord;
+  readonly threadID?: string | undefined;
 }
 
 const words = css({
@@ -41,7 +42,7 @@ export function RecordLine(props: RecordLineProps): ReactNode {
                 atMs={record.atMs}
                 key={module.name}
                 requestID={requestID}
-                threadID={CONVERSATION_THREAD_ID}
+                threadID={props.threadID ?? CONVERSATION_THREAD_ID}
               />
             ),
           )

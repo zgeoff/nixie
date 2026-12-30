@@ -8,7 +8,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_OWNER_ZONE: 'Australia/Sydney',
     NIXIE_OWNER_NAME: 'Robin Ashgrove',
     NIXIE_WAKE_AFTER: '15m',
-    NIXIE_NOTEBOOK_MAX_NOTES: '400',
     NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
     NIXIE_LOG_LEVEL: 'warn',
     NIXIE_PORT: '8080',
@@ -25,7 +24,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_COMPACTION_HEADS_UP: '0.5',
     NIXIE_COMPACTION_SUMMARY_TOKENS: '1500',
     NIXIE_COMPACTION_RECENT_TOKENS: '0',
-    NIXIE_MODEL_CALLS_PER_TURN: '40',
     NIXIE_UNANSWERED_REQUESTS: '5',
     NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
     NIXIE_IMPD_TOKEN_PATH: '/keys/impd.token',
@@ -57,7 +55,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
     NIXIE_SEARCH_PRICE_MICROS: '15000',
     NIXIE_SEARCH_API_URL: 'https://search.example/v2',
-    NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
     NIXIE_MCP_LISTING_TIMEOUT_SECONDS: '20',
     NIXIE_MCP_RESULT_TEXT_CHARS: '5000',
     NIXIE_MCP_TOOL_OVERRIDES: '{"garden.water":{"changes_data":false}}',
@@ -77,7 +74,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_OWNER_ZONE: 'Australia/Sydney',
       NIXIE_OWNER_NAME: 'Robin Ashgrove',
       NIXIE_WAKE_AFTER: 900_000,
-      NIXIE_NOTEBOOK_MAX_NOTES: 400,
       NIXIE_NOTEBOOK_NOTE_CHARS: 20_000,
       NIXIE_LOG_LEVEL: 'warn',
       NIXIE_PORT: 8080,
@@ -94,7 +90,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_COMPACTION_HEADS_UP: 0.5,
       NIXIE_COMPACTION_SUMMARY_TOKENS: 1500,
       NIXIE_COMPACTION_RECENT_TOKENS: 0,
-      NIXIE_MODEL_CALLS_PER_TURN: 40,
       NIXIE_UNANSWERED_REQUESTS: 5,
       NIXIE_IMPD_URL: 'http://127.0.0.1:7070',
       NIXIE_IMPD_TOKEN_PATH: '/keys/impd.token',
@@ -126,7 +121,6 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: 'named_url',
       NIXIE_SEARCH_PRICE_MICROS: 15_000,
       NIXIE_SEARCH_API_URL: 'https://search.example/v2',
-      NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
       NIXIE_MCP_LISTING_TIMEOUT_SECONDS: 20,
       NIXIE_MCP_RESULT_TEXT_CHARS: 5000,
       NIXIE_MCP_TOOL_OVERRIDES: {
@@ -169,7 +163,6 @@ test.each([
   ],
   ['NIXIE_WAKE_RULES_WINDOW', '1m', 60_000],
   ['NIXIE_WAKE_RULES_REPLY_EXPIRY', '3650d', 315_360_000_000],
-  ['NIXIE_TASKS_RUNNERS', '5', 5],
 ])('it reads the setting %s', (name, written, value) => {
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
@@ -178,9 +171,19 @@ test.each([
   });
 });
 
+test.each(['5', '0'])(
+  'it lists the retired task runner setting with value %s as unknown',
+  (value) => {
+    expect(readNixieSettings({ NIXIE_TASKS_RUNNERS: value })).toStrictEqual({
+      kind: 'read',
+      settings: { NIXIE_OWNER_ZONE: 'UTC' },
+      unknownKeys: [{ key: 'NIXIE_TASKS_RUNNERS' }],
+    });
+  },
+);
+
 test.each([
   ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
-  ['NIXIE_TASKS_RUNNERS', '0', 'must be a whole number from 1 to 1000'],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
   [
@@ -219,6 +222,8 @@ test.each([
   ['NIXIE_EGRES_DENY', { hint: 'did you mean NIXIE_EGRESS_DENY?' }],
   ['NIXIE_TEST_STAND_INS', {}],
   ['NIXIE_MODEL_KEY_PATH', {}],
+  ['NIXIE_NOTEBOOK_MAX_NOTES', {}],
+  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', {}],
   [
     'NIXIE_BACKUP_DIR',
     { hint: expect.stringMatching(/^scheduled backups have stopped, .*nixie backup --to/u) },
@@ -251,7 +256,6 @@ test.each([
   ['NIXIE_VAULT_DUMPS_KEPT', '0', 'must be a whole number from 1, such as 50'],
   ['NIXIE_VAULT_DUMPS_KEPT', '2.5', 'must be a whole number from 1, such as 50'],
   ['NIXIE_WALLET_CONVERSION_MARGIN', '1.1', 'must be a share from 0 to 1, such as 0.03'],
-  ['NIXIE_NOTEBOOK_MAX_NOTES', '0', 'must be how many notes the notebook holds, such as 250'],
   ['NIXIE_NOTEBOOK_NOTE_CHARS', '50k', 'must be the most characters one note holds, such as 50000'],
   ['NIXIE_REQUEST_COPIES', 'on', 'must be always or off'],
   ['NIXIE_REQUEST_COPIES_DAYS', '5', 'must be 3, 7 or 30'],
@@ -259,7 +263,6 @@ test.each([
   ['NIXIE_COMPACTION_THRESHOLD', '1.1', 'must be a share above 0 and up to 1, such as 0.8'],
   ['NIXIE_COMPACTION_HEADS_UP', '0', 'must be a share above 0 and up to 1, such as 0.8'],
   ['NIXIE_COMPACTION_SUMMARY_TOKENS', '99', 'must be a whole number of tokens from 100 up'],
-  ['NIXIE_MODEL_CALLS_PER_TURN', '0', 'must be a whole number above 0'],
   ['NIXIE_KEY_WARN_DAYS', '3d', 'must be a number of days, or 0'],
   ['NIXIE_KEY_WARN_DAYS', '9007199254740993', 'must be a number of days, or 0'],
   ['NIXIE_LOG_LEVEL', 'loud', 'must be debug, info, warn or error'],
@@ -340,8 +343,6 @@ test.each([
     'http://api.fastmail.com/jmap/session',
     'must be an address at https://api.fastmail.com, because nixie sends the token of your mailbox there',
   ],
-  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
-  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_MCP_LISTING_TIMEOUT_SECONDS', '0', 'must be a whole number of seconds, 1 or more'],
   ['NIXIE_MCP_RESULT_TEXT_CHARS', '0', 'must be a whole number of characters, 1 or more'],
   [

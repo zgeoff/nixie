@@ -1,5 +1,8 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { IdleWake } from '../../types.ts';
+import { frameSystemMessage } from '../render/frame-system-message.ts';
+import { toBlockID } from '../render/to-block-id.ts';
+import { formatMessageTime } from '../time/format-message-time.ts';
 import type { LoopScope } from '../types.ts';
 import { isIdleWakeDue } from './is-idle-wake-due.ts';
 import { pickIdleSinceMs } from './pick-idle-since-ms.ts';
@@ -29,9 +32,16 @@ export async function writeIdleWake(tx: WriteTx<LoopScope>, thread: IdleThread):
     return false;
   }
 
+  const text = frameSystemMessage({
+    type: 'heartbeat',
+    blockID: toBlockID(tx.newID()),
+    at: formatMessageTime(tx.nowMs, thread.zone, tx.nowMs),
+    body: idleWake.renderText(idleWake.afterMs),
+  });
+
   return writeNewWake(tx, {
     threadID: thread.threadID,
     key: `clock:${String(idleSinceMs)}`,
-    text: idleWake.renderText(tx.nowMs, thread.zone),
+    text,
   });
 }

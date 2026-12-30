@@ -1,55 +1,17 @@
 import { expect, test } from 'bun:test';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
+import { field } from '@heynixie/kernel';
 import { buildMessagesStream, serveScriptedModelAPI } from '@heynixie/model-provider/test-utils';
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
-import { createRequestCopies } from '@heynixie/models';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts';
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
 import { startModelHost } from './test-utils/start-model-host.ts';
-
-test('it uses request copies and key warning days supplied with the model', async () => {
-  const copies = createRequestCopies({
-    storage: createOutsideStorage().storage,
-    startsOn: false,
-    days: 7,
-    bytes: 1024,
-    scrubText: (text) => text,
-  });
-
-  const ctx = await startModelHost({
-    runtime: setupProcessSandboxes(),
-    baseURL: 'http://127.0.0.1:9',
-    modelOptions: { copies, warnDays: 7 },
-  });
-
-  const lastDay = new Date(ctx.clock.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-
-  const connected = await ctx.you.act('models.connect', {
-    provider: 'home',
-    key: 'replacement-test-key',
-    lastDay,
-  });
-
-  invariant(connected.kind === 'done', 'the test model key was refused');
-
-  const models = await ctx.you.act('models.read', {});
-  const warning = await ctx.you.act('models.context', {});
-
-  expect({
-    copies: models.kind === 'done' ? models.value.copies : models,
-    warning: warning.kind === 'done' ? warning.value : warning,
-  }).toStrictEqual({
-    copies: { isOn: false, untilMs: null },
-    warning: {
-      warning: `The key of Test model works until ${lastDay}. Connect a new one before then.`,
-    },
-  });
-});
 
 // Each text is the next answer of the model at home, null is one that never comes, and a scripted one
 // goes out as it is. The shed, a second provider, gives the other answers.
@@ -315,92 +277,6 @@ test('it runs the new guest script in a kept sandbox after a restart with anothe
   expect({ texts, made: ctx.made.length }).toStrictEqual({
     texts: ['Who answers?', 'The old script answers.', 'And now?', 'The new script answers.'],
     made: 1,
-  });
-});
-
-test('it leaves no sandbox for a task that ends', async () => {
-  const ctx = await setupTest(['Compared the kettles.']);
-
-  await ctx.you.act('tasks.create', {
-    name: 'Compare kettles',
-    brief: 'Compare three kettles and report the quietest.',
-  });
-
-  // The first is the task's. The conversation, which hears the report, may have made its own by now.
-  await waitFor(() => {
-    expect(ctx.made.slice(0, 1).map((id) => ctx.probeHeld(id))).toStrictEqual([false]);
-  });
-});
-
-test('it leaves no sandbox for a running task that you forget', async () => {
-  const ctx = await setupTest([null]);
-
-  const created = await ctx.you.act('tasks.create', {
-    name: 'Compare kettles',
-    brief: 'Compare three kettles and report the quietest.',
-  });
-
-  invariant(created.kind === 'done' && created.value.kind === 'created', 'the task was not made');
-
-  await waitFor(() => {
-    expect(ctx.requests).toHaveLength(1);
-  });
-
-  const before = ctx.made.map(ctx.probeHeld);
-
-  await ctx.you.act('tasks.forget', { taskID: created.value.taskID });
-
-  await waitFor(() => {
-    expect({ before, after: ctx.made.map(ctx.probeHeld) }).toStrictEqual({
-      before: [true],
-      after: [false],
-    });
-  });
-});
-
-test('it runs the conversation and a task on two providers at once, each with its own key, and keeps either key out of all it records', async () => {
-  const ctx = await setupTest(
-    ['Sow the peas in March.'],
-    [{ kind: 'stream', events: [{ type: 'ping' }], isHeldOpen: true }],
-  );
-
-  await ctx.you.act('models.choose', {
-    conversation: { provider: 'home', model: 'claude-haiku-5-5' },
-    task: { provider: 'shed', model: 'claude-sonnet-5-5' },
-  });
-
-  await ctx.you.act('tasks.create', {
-    name: 'Compare kettles',
-    brief: 'Compare three kettles and report the quietest.',
-  });
-
-  await ctx.post('When should I sow the peas?');
-
-  await waitFor(() => {
-    expect([ctx.requests.length, ctx.shedRequests.length]).toStrictEqual([1, 1]);
-  });
-
-  const texts = await ctx.waitForTexts(2);
-
-  const recorded = JSON.stringify([
-    await ctx.readTranscript(),
-    await ctx.you.act('kernel.activity', { newestFirst: true }),
-    await ctx.you.act('models.read', {}),
-    ctx.logLines,
-  ]);
-
-  expect({
-    answer: texts[1],
-    keys: [ctx.requests, ctx.shedRequests].map((requests) => requests[0]?.headers['x-api-key']),
-    models: [ctx.requests, ctx.shedRequests].map(
-      (requests) => /"model":"(?<model>[^"]+)"/u.exec(requests[0]?.body ?? '')?.groups?.['model'],
-    ),
-    holdsKey: ['orchard-secret-key', 'shed-secret-key'].filter((key) => recorded.includes(key)),
-  }).toStrictEqual({
-    answer: 'Sow the peas in March.',
-    keys: ['orchard-secret-key', 'shed-secret-key'],
-    models: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
-    holdsKey: [],
   });
 });
 
@@ -700,6 +576,70 @@ test('it keeps a copy of what it sent to the model even after the message it quo
   expect({ count: listed.value.length, body }).toStrictEqual({
     count: 1,
     body: ctx.requests[0]?.body ?? '',
+  });
+});
+
+test('it shows a saved reply request with the same bytes the provider received and the draft previewed', async () => {
+  const ctx = await setupTest(['Use the narrow row.']);
+  const choices = await ctx.you.act('instructions.list', {});
+
+  invariant(
+    choices.kind === 'done' && typeof choices.value.selection?.defaultAgentID === 'string',
+    'the prompt editor has an agent',
+  );
+
+  const draft = { prompt: 'instructions', version: null, body: 'Start with the narrow rows.' };
+
+  const preview = await ctx.you.act('instructions.render', {
+    agentID: choices.value.selection.defaultAgentID,
+    threadID: CONVERSATION_THREAD_ID,
+    draft,
+  });
+
+  const saved = await ctx.you.act('instructions.edit', draft);
+
+  invariant(preview.kind === 'done' && saved.kind === 'done', 'the draft was previewed and saved');
+
+  await ctx.you.act('models.keep-copies', { forHours: 'always' });
+  await ctx.post('Which row should I weed?');
+  await ctx.waitForTexts(2);
+
+  const messages = await ctx.you.act('conversation.read', {});
+
+  invariant(messages.kind === 'done', 'the conversation can be read');
+
+  const reply = messages.value.at(-1);
+
+  invariant(reply, 'the conversation has a reply');
+
+  const messageID = field.id('threads.message').parse(reply.messageID);
+
+  const read = await ctx.you.act('models.inspect-reply', { messageID });
+
+  invariant(
+    read.kind === 'done' && read.value.body !== null,
+    'the reply has an inspectable request',
+  );
+
+  const systemBlock = z.object({ text: z.string() });
+  const providerRequest = z.object({ system: z.union([z.string(), z.array(systemBlock)]) });
+  const request = providerRequest.parse(JSON.parse(read.value.body));
+
+  const system =
+    typeof request.system === 'string'
+      ? request.system
+      : request.system.map((block) => block.text).join('');
+
+  expect({
+    source: read.value.source,
+    providerBytesMatch: read.value.body === ctx.requests[0]?.body,
+    previewMatches: system === preview.value.system,
+    promptLogged: ctx.logLines.some((line) => line.includes(draft.body)),
+  }).toStrictEqual({
+    source: 'copy',
+    providerBytesMatch: true,
+    previewMatches: true,
+    promptLogged: false,
   });
 });
 

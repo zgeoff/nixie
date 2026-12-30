@@ -77,12 +77,12 @@ The model can learn from a tool result that a [question](../policy/cards-and-ans
 The model can do other work or end its turn. The thread can receive the user's answer even after the
 request that raised the question has finished.
 
+An agent can end a turn silently, even after a message from the user. nixie records the turn as
+successful without posting a reply.
+
 ## When a request cannot finish
 
-The conversation can wait through repeated temporary failures. A new message can cut a retry delay
-short, but the same message cannot keep cutting the delay short. A [task run](tasks.md) has a
-different limit. Failed requests count against it, and an open turn that belongs to a previous task
-run cannot continue under the next one.
+An agent can wait through repeated temporary failures. A new message can shorten a retry delay once.
 
 If the model can't fit any more words into its history, a
 [summary](conversation.md#when-the-history-grows) can make room. A separate limit protects the

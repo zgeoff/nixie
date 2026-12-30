@@ -5,11 +5,13 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { pickStaleVersion } from './pick-stale-version.ts';
-import type { TextDraft } from './types.ts';
+import type { OnPromptPreview, TextDraft } from './types.ts';
 import { useInstructionsEdit } from './use-instructions-edit.ts';
 
 export interface TextEditorProps {
   readonly prompt: string;
+  readonly agentID?: string | undefined;
+  readonly onPreview?: OnPromptPreview | undefined;
   readonly part: string | null;
   readonly label: string;
   readonly values: readonly string[];
@@ -31,7 +33,18 @@ const draftBox = css({
 // Writes the whole text of one part, or of the persona. A save after someone else changed the part
 // is refused, and the draft stays for you to save over the newer version.
 export function TextEditor(props: TextEditorProps): ReactNode {
-  const change = useInstructionsEdit(props.draft.base, props.onSaved);
+  const draft = {
+    prompt: props.prompt,
+    ...(props.part === null ? {} : { part: props.part }),
+    version: props.draft.base,
+    body: props.draft.text,
+  };
+
+  const change = useInstructionsEdit(props.draft.base, (version) => {
+    props.onPreview?.(draft, 'clear');
+    props.onSaved(version);
+  });
+
   const edit = change.edit;
   const isReading = useCatchingUp('instructions.read');
   const isReadingHistory = useCatchingUp('instructions.versions');
@@ -43,10 +56,9 @@ export function TextEditor(props: TextEditorProps): ReactNode {
 
   const writeDraft = (base: number | null): void => {
     edit.mutate({
-      prompt: props.prompt,
-      ...(props.part === null ? {} : { part: props.part }),
+      ...draft,
+      ...(props.agentID === undefined ? {} : { agentID: props.agentID }),
       version: base,
-      body: props.draft.text,
     });
   };
 
@@ -67,6 +79,17 @@ export function TextEditor(props: TextEditorProps): ReactNode {
         </p>
       )}
       <div className={pageStyles.actions}>
+        {props.onPreview === undefined ? null : (
+          <button
+            className={pageStyles.button}
+            onClick={() => {
+              props.onPreview?.(draft, 'show');
+            }}
+            type="button"
+          >
+            Preview edit
+          </button>
+        )}
         <button
           className={pageStyles.button}
           disabled={isSavingBlocked}
@@ -80,7 +103,10 @@ export function TextEditor(props: TextEditorProps): ReactNode {
         <button
           className={pageStyles.button}
           disabled={edit.isPending}
-          onClick={props.onClosed}
+          onClick={() => {
+            props.onPreview?.(draft, 'clear');
+            props.onClosed();
+          }}
           type="button"
         >
           Cancel

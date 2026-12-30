@@ -120,6 +120,8 @@ test("it links each step to the page of Google's console that it names", async (
       'https://console.cloud.google.com/apis/library/calendar-json.googleapis.com',
     ],
     ['Google Drive API', 'https://console.cloud.google.com/apis/library/drive.googleapis.com'],
+    ['Google Docs API', 'https://console.cloud.google.com/apis/library/docs.googleapis.com'],
+    ['Google Sheets API', 'https://console.cloud.google.com/apis/library/sheets.googleapis.com'],
     ['Branding', 'https://console.cloud.google.com/auth/branding'],
     ['Audience', 'https://console.cloud.google.com/auth/audience'],
     ['Clients', 'https://console.cloud.google.com/auth/clients'],

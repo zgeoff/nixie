@@ -1,7 +1,7 @@
 import type { Operation } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
-import { PERSONA_NAME } from '../constants.ts';
+import { isAgentPrompt } from '../prompt/is-agent-prompt.ts';
 import { listPromptNames } from '../prompt/list-prompt-names.ts';
 import { listOutputSchema } from '../schema/constants.ts';
 import type { ListOutput } from '../schema/constants.ts';
@@ -28,14 +28,20 @@ export function buildList(
     output: listOutputSchema,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the prompts', fields: [] }),
-    apply: () => {
+    apply: async (tx) => {
       const here = listPromptNames(parts.registry);
 
       const held = new Map(parts.listHeld().map((entry) => [pickPromptName(entry.body), entry]));
 
+      const selection = await parts.threads?.listSelections(tx.wired, tx.action);
+
       return done({
+        ...(selection === undefined ? {} : { selection }),
         prompts: listReadableNames(parts)
-          .filter((prompt) => prompt !== PERSONA_NAME)
+          .filter((prompt) => !isAgentPrompt(prompt))
+          .filter(
+            (prompt) => parts.threads !== undefined || prompt !== 'shared' || held.has(prompt),
+          )
           .flatMap((prompt) => {
             const found = held.get(prompt);
 
@@ -45,17 +51,23 @@ export function buildList(
               body: found?.body ?? null,
             });
 
-            // Nothing of yours is left in a prompt that this nixie doesn't have.
+            const isHere = here.includes(prompt);
+
+            const hasHistory =
+              found !== undefined &&
+              parts.threads !== undefined &&
+              (prompt === 'session' || prompt === 'task');
+
             const isEmpty =
               'parts' in read && read.parts.length === 0 && read.template.yours === null;
 
-            return 'text' in read || (isEmpty && !here.includes(prompt))
+            return 'text' in read || (isEmpty && !isHere && !hasHistory)
               ? []
               : [
                   {
                     prompt,
                     version: read.version,
-                    isHere: here.includes(prompt),
+                    isHere,
                     isUsed: read.isUsed,
                     safety: read.safety,
                   },

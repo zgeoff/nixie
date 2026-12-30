@@ -5,6 +5,43 @@ import { readDoneValue } from './test-utils/read-done.ts';
 import { readRecalled } from './test-utils/read-recalled.ts';
 import { startMemoryHost } from './test-utils/start-memory-host.ts';
 
+test('it reads the pinned instructions for a session and scrubs known secrets', async () => {
+  const ctx = await startMemoryHost();
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Ask before watering. Greenhouse key is turnip-17-trellis.',
+      subject: 'owner',
+      isPinned: true,
+    }),
+  );
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'The pots are under the shelf.',
+      subject: 'owner',
+    }),
+  );
+
+  ctx.writeSecret('turnip-17-trellis');
+
+  const pinned = await ctx.readPinnedContext({
+    threadID: 'session-1',
+    conversationThreadID: 'conversation',
+    zone: 'UTC',
+    newID: () => 'fence-1',
+  });
+
+  expect({
+    instructions: pinned?.includes('From your memory, things you always keep in mind'),
+    pinned: pinned?.includes('Ask before watering. Greenhouse key is [secret removed].'),
+    unpinned: pinned?.includes('The pots are under the shelf.'),
+    secret: pinned?.includes('turnip-17-trellis'),
+  }).toStrictEqual({ instructions: true, pinned: true, unpinned: false, secret: false });
+});
+
 test('it keeps no item text, label or trigger in the store, and finds items again after a restart', async () => {
   const ctx = await startMemoryHost();
 

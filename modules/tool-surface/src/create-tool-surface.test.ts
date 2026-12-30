@@ -686,7 +686,7 @@ test("it asks the gate by the tool's name when a model calls it by its operation
   expect(ctx.queries.map((query) => query.name)).toStrictEqual(['garden_dig']);
 });
 
-test('it asks the gate by the operation and the tool name, with what the thread has seen', async () => {
+test('it gives the gate the acting identity, operation, tool name and what the thread has seen', async () => {
   const ctx = await setupTest();
 
   const surface = ctx.makeSurface({ kind: 'run' })(ctx.openThread(['garden.dig']));
@@ -696,6 +696,7 @@ test('it asks the gate by the operation and the tool name, with what the thread 
   expect(ctx.queries).toStrictEqual([
     {
       threadID: 'thread-1',
+      actorID: 'owner',
       operation: 'garden.dig',
       name: 'garden_dig',
       toolName: 'garden_dig',

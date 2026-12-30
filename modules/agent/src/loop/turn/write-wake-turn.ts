@@ -1,6 +1,7 @@
 import { LOOP_KINDS } from '../constants.ts';
 import { collectPendingWakes } from '../state/collect-pending-wakes.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { pickAudienceClear } from './pick-audience-clear.ts';
 import { pickTurnScope } from './pick-turn-scope.ts';
 import { pickWords } from './pick-words.ts';
 import { sendUpdate } from './send-update.ts';
@@ -24,7 +25,9 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
 
     const id = tx.newID();
 
-    await writeNews(tx, run, { turnID: id, messages: [], unread: [] }, definitions);
+    const audience = await run.thread.readAudience?.(tx.wired);
+
+    await writeNews(tx, run, { turnID: id, messages: [], unread: [], audience }, definitions);
 
     const opened = await tx.readPayloads(wakes.map((wake) => wake.eventID));
 
@@ -32,7 +35,13 @@ export async function writeWakeTurn(run: StepRun): Promise<Moved> {
       const words = pickWords(LOOP_KINDS.wake, opened.get(wake.eventID));
 
       await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.input, {
-        clear: { turnID: id, wake: true, key: wake.key, ...pickTurnScope(run.thread) },
+        clear: {
+          turnID: id,
+          wake: true,
+          key: wake.key,
+          ...pickTurnScope(run.thread),
+          ...(wake === wakes[0] ? pickAudienceClear(audience) : {}),
+        },
         payload: { text: words?.text ?? '' },
       });
     }

@@ -8,6 +8,7 @@ import { CUT_ACTION_TEXT } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
 import { waitForAbort } from '../turn/wait-for-abort.ts';
+import type { LiveToolInput } from '../types.ts';
 import { readCutActionID } from './read-cut-action-id.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
@@ -16,6 +17,7 @@ type AskAction = (operation: string, input: unknown) => Promise<ActionResult | O
 
 export interface StepThreadParts {
   readonly forStep: (step: ToolStep) => ToolSurface;
+  readonly liveInputs?: ReadonlyMap<string, LiveToolInput>;
 
   // The operations that only a context source runs, so the model is offered none of them.
   readonly hiddenOperations: readonly string[];
@@ -44,7 +46,14 @@ export function buildStepThread<S extends Scope>(
 ): { readonly thread: LoopThread; readonly tools: ToolSurface } {
   const threadID = step.thread.id;
   const run = step.thread.run;
-  const idleWake = options.idleWake;
+  const configuredWake = options.idleWake;
+
+  const idleWake =
+    configuredWake?.threadID === undefined || configuredWake.threadID === threadID
+      ? configuredWake
+      : undefined;
+
+  const readAudience = options.readAudience;
   const onTurnEnded = options.onTurnEnded;
   const onRequestEnded = options.onRequestEnded;
 
@@ -82,7 +91,15 @@ export function buildStepThread<S extends Scope>(
       listOffered: async (wired) => {
         const offered = await step.capability.listOffered(wired);
 
-        return offered.filter((listing) => !parts.hiddenOperations.includes(listing.operation));
+        return offered.flatMap((listing) => {
+          if (parts.hiddenOperations.includes(listing.operation)) {
+            return [];
+          }
+
+          const live = parts.liveInputs?.get(listing.operation);
+
+          return [live === undefined ? listing : { ...listing, input: live.schema }];
+        });
       },
       findListing: (name) => {
         const found = step.capability.findListing(name);
@@ -214,13 +231,21 @@ export function buildStepThread<S extends Scope>(
     cause: step.capability.cause,
     ...(run === null ? {} : { scopeID: run.id }),
     ...(idleWake === undefined ? {} : { idleWake }),
+    ...(readAudience === undefined
+      ? {}
+      : { readAudience: (wired) => readAudience(wired, threadID) }),
     reserveReply: (wired) => step.within(wired, (tx) => tx.reserveReply()),
     say: (wired, reply) =>
       step.within(wired, async (tx) => {
         await options.onReplied?.(tx, {
           threadID,
+          messageID: reply.reservation.messageID,
           run,
+          model: reply.model,
           key: reply.key,
+          ...(reply.audienceMembershipIDs === undefined
+            ? {}
+            : { audienceMembershipIDs: reply.audienceMembershipIDs }),
           text: reply.text,
           isFinal: reply.isFinal,
         });
@@ -239,6 +264,7 @@ export function buildStepThread<S extends Scope>(
                   run,
                   turnID: end.turnID,
                   outcome: end.outcome,
+                  ...(end.interruptedBy === undefined ? {} : { interruptedBy: end.interruptedBy }),
                   failure: end.failure ?? null,
                 }),
               );
@@ -299,6 +325,7 @@ export function buildStepThread<S extends Scope>(
                 {
                   ...message,
                   wakesAtMs: read.wakesAtMs,
+                  ...(read.wakeLimitReached === true ? { wakeLimitReached: true } : {}),
                   seq: read.seq,
                   isFromUser: read.from.kind === 'user',
                   endsBatch: findMessageType(read)?.endsBatch === true,

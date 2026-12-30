@@ -4,6 +4,9 @@ import { findAskingThread } from '../find-asking-thread.ts';
 import { parseTextValue } from '../record/parse-text-value.ts';
 import type { AnyMessageType, ThreadsScope } from '../types.ts';
 import { collectTypedParts } from './collect-typed-parts.ts';
+import { text as textType } from './own-types.ts';
+import { pickPastedSpans } from './pick-pasted-spans.ts';
+import { readMessagePayload } from './read-message-payload.ts';
 
 export interface TypedQuery {
   readonly action: Pick<ActionOrigin, 'cause'>;
@@ -29,7 +32,7 @@ export async function readWasTyped(
 
   const rows = await tx.db
     .selectFrom('threads_messages')
-    .select(['event_id', 'from_kind', 'type'])
+    .select(['event_id', 'from_kind', 'type', 'thread_id'])
     .where('thread_id', '=', threadID)
     .where('from_kind', 'in', ['user', 'heard'])
     .orderBy('seq', 'desc')
@@ -45,9 +48,25 @@ export async function readWasTyped(
 
   const payloads = await tx.readPayloads(typed.map((row) => row.event_id));
 
-  return typed.some((row) => {
-    const said = parseTextValue(row, payloads.get(row.event_id));
+  for (const row of typed) {
+    const opened = payloads.get(row.event_id);
+    const hasReader = types.get(row.type)?.readValue !== undefined;
+    const referenced = hasReader ? await readMessagePayload(tx.wired, row, opened, types) : null;
 
-    return said !== null && collectTypedParts(said).some((part) => part.includes(text));
-  });
+    const said = hasReader
+      ? (textType.value.safeParse(referenced?.value).data ?? null)
+      : parseTextValue(row, opened);
+
+    if (said === null) {
+      continue;
+    }
+
+    const pasted = pickPastedSpans(said.text, said.pasted ?? []);
+
+    if (collectTypedParts({ ...said, pasted }).some((part) => part.includes(text))) {
+      return true;
+    }
+  }
+
+  return false;
 }

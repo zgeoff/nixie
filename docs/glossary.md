@@ -5,20 +5,18 @@ tables are in order, from what you see each day to what runs underneath.
 
 ## What the assistant works on
 
-| Term         | Meaning                                                                                                                                                                                      |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent        | The part of the server that puts together requests for the model, follows up on tool calls and records what happened. See [how the assistant takes a turn](architecture/assistant/agent.md). |
-| Assistant    | The part of nixie that you talk with. A [model](guides/models.md) decides what it says and which tools it uses.                                                                              |
-| Brief        | The instructions of one task, which you can change on the task's page. Copy one from the [example tasks](guides/examples/tasks.md).                                                          |
-| Conversation | The one line of messages between you and the assistant, on nixie's first page.                                                                                                               |
-| Ongoing      | An ongoing task keeps its thread between starts. A one-off task gets a new thread each time. See [example tasks](guides/examples/tasks.md#watch-something-over-months).                      |
-| Recording    | A sound file, such as a voice memo or a song, that you attach to a message. See [Recordings](guides/recordings.md).                                                                          |
-| Task         | Work that the assistant does in the background, at a time, after an event or at once. See the [example tasks](guides/examples/tasks.md).                                                     |
-| Task run     | One time that a task works, from its start to its report. The page "Past runs" lists the ones that ended.                                                                                    |
-| Thread       | A line of work with messages of its own, such as the conversation, one task or one call. See [threads and triggers](architecture/assistant/threads.md).                                      |
-| Transcript   | What the model reads as the history of a thread. nixie opens a new one after a summary or a fresh start. See [the conversation](architecture/assistant/conversation.md).                     |
-| Trigger      | What starts a task or wakes the conversation, such as a time, a mail that arrives or a while with no message from you. See the [example tasks](guides/examples/tasks.md#answer-to-a-mail).   |
-| Turn         | One round of the assistant's work, from what woke it to its last word. A turn can use many tools.                                                                                            |
+| Term             | Meaning                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agent            | An assistant with its own name, instructions and access. The same agent can work in several threads.                                                                     |
+| Assistant        | The part of nixie that you talk with. A [model](guides/models.md) decides what it says and which tools it uses.                                                          |
+| Conversation     | The one line of messages between you and the assistant, on nixie's first page.                                                                                           |
+| Recording        | A sound file, such as a voice memo or a song, that you attach to a message. See [Recordings](guides/recordings.md).                                                      |
+| Reminder         | A note that nixie posts in an existing thread when it comes due.                                                                                                         |
+| Scheduled thread | A schedule for opening a fresh thread with an agent and a first message.                                                                                                 |
+| Thread           | A line of work where you and participating agents can post messages. See [threads, triggers and timers](architecture/assistant/threads.md).                              |
+| Transcript       | What the model reads as the history of a thread. nixie opens a new one after a summary or a fresh start. See [the conversation](architecture/assistant/conversation.md). |
+| Trigger          | An event an agent waits for in a thread, such as a matching email.                                                                                                       |
+| Turn             | One stretch of an agent's work in a thread. The agent can use tools, post a reply or end silently.                                                                       |
 
 ## What happens to your messages
 
@@ -36,7 +34,7 @@ as a saved model request, can remain.
 
 | Term          | Meaning                                                                                                                                                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Action        | One thing that the assistant, a task or you ask nixie to do, such as sending mail. nixie checks the caller's access before applying your rules. See [Actions](architecture/policy/actions.md).                            |
+| Action        | One thing that an agent or you ask nixie to do, such as sending mail. nixie checks the caller's access before applying your rules. See [Actions](architecture/policy/actions.md).                                         |
 | Always asks   | Said of an action that nixie asks you about by itself, such as one that would let it do more, until a rule you wrote or approved lifts the question. When your approval takes a passkey tap, you answer the card alone.   |
 | Approval      | Your yes to a card, on the "Approvals" page.                                                                                                                                                                              |
 | Blocked place | A site, address or phone number that you or the assistant blocked. You can see it on the "Places" page. You can remove the [starter rule](architecture/policy/outside-access.md#what-a-place-means) that refuses contact. |
@@ -51,20 +49,20 @@ as a saved model request, can remain.
 
 ## What the assistant keeps and reads
 
-| Term         | Meaning                                                                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instructions | The words that every turn starts with: the persona and the prompts. See the [example instructions](guides/examples/instructions.md).                             |
-| Layout       | On the "Instructions" page, the text that puts the parts of a prompt in order. On a screen, how its widgets are arranged.                                        |
-| Memory       | The facts that the assistant keeps, also after a fresh start. The "Memory" page shows each one, with the messages it came from.                                  |
-| Notebook     | The notes and checklists that the assistant writes and you read.                                                                                                 |
-| Persona      | Who the assistant is and how it speaks, in your words. nixie comes with none. See the [example](guides/examples/instructions.md#a-persona).                      |
-| Pinned       | Said of a fact that the assistant has before it in every turn, or of a picture that stays on the "Images" page.                                                  |
-| Prompt       | The instructions that nixie gives a model for one kind of work, such as the conversation, tasks or a call. The "Instructions" page shows each one, part by part. |
-| Retired      | Put away and no longer used, but still there to bring back. You can retire a fact, a skill or a rule.                                                            |
-| Self-note    | A fact in memory that the assistant keeps about its own work.                                                                                                    |
-| Skill        | A folder of instructions for one kind of work, which the assistant reads when the work matches. See [Bring in a skill](guides/bring-in-a-skill.md).              |
-| Summary      | A short text that replaces the older part of a long transcript, so that the rest fits in the model.                                                              |
-| Topic        | The heading that a fact is filed under in memory, such as `Health` or `Garden/Tools`.                                                                            |
+| Term         | Meaning                                                                                                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instructions | The words that every turn starts with: the persona and the prompts. See the [example instructions](guides/examples/instructions.md).                                             |
+| Layout       | On the "Instructions" page, the text that puts the parts of a prompt in order. On a screen, how its widgets are arranged.                                                        |
+| Memory       | The facts that the assistant keeps, also after a fresh start. The "Memory" page shows each one, with the messages it came from.                                                  |
+| Notebook     | The notes and checklists that the assistant writes and you read.                                                                                                                 |
+| Persona      | Who the assistant is and how it speaks, in your words. nixie comes with none. See the [example](guides/examples/instructions.md#a-persona).                                      |
+| Pinned       | Said of a fact that the assistant has before it in every turn, or of a picture that stays on the "Images" page.                                                                  |
+| Prompt       | The instructions and context a model receives for a particular request. Preview the instructions on the **Instructions** page or inspect a past reply to see its model requests. |
+| Retired      | Put away and no longer used, but still there to bring back. You can retire a fact, a skill or a rule.                                                                            |
+| Self-note    | A fact in memory that the assistant keeps about its own work.                                                                                                                    |
+| Skill        | A folder of instructions for one kind of work, which the assistant reads when the work matches. See [Bring in a skill](guides/bring-in-a-skill.md).                              |
+| Summary      | A short text that replaces the older part of a long transcript, so that the rest fits in the model.                                                                              |
+| Topic        | The heading that a fact is filed under in memory, such as `Health` or `Garden/Tools`.                                                                                            |
 
 ## Devices and services
 

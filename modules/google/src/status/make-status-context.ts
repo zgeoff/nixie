@@ -6,11 +6,10 @@ import type { GoogleOptions } from '../types.ts';
 import { statusOutput } from './build-read-status.ts';
 
 // The lines about each account that is broken, off or about to end. They lead a transcript as it opens,
-// and a stretch of background work reads each account once.
+// so each transcript sees them once.
 export function makeStatusContext(options: Pick<GoogleOptions, 'ownerName'>): ContextSource {
   return async (query) => {
-    // The actions of an answer just ended, and no turn begins.
-    if (query.opening === null && query.text === '' && query.changed.length > 0) {
+    if (query.opening === null) {
       return [];
     }
 
@@ -22,9 +21,7 @@ export function makeStatusContext(options: Pick<GoogleOptions, 'ownerName'>): Co
       );
     }
 
-    const accounts = statusOutput
-      .parse(result.value)
-      .accounts.filter((account) => query.opening !== null || account.isNew);
+    const accounts = statusOutput.parse(result.value).accounts;
 
     if (accounts.length === 0) {
       return [];
@@ -37,7 +34,7 @@ export function makeStatusContext(options: Pick<GoogleOptions, 'ownerName'>): Co
       text: [...lines, renderRules(options.ownerName)].join(' '),
     };
 
-    return query.opening === null ? [block] : [{ ...block, isStatus: true as const }];
+    return [{ ...block, isStatus: true }];
   };
 }
 

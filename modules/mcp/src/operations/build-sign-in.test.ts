@@ -12,6 +12,7 @@ import { startOrchardHost } from '../test-utils/start-orchard-host.ts';
 
 async function setupTest(
   options: Omit<SignInSiteOptions, 'serverURL'> & {
+    readonly serverURL?: string;
     readonly challenge?: string;
     readonly mcp?: Partial<MCPOptions>;
   } = {},
@@ -76,7 +77,7 @@ async function setupTest(
   const connect = async (given: Record<string, unknown> = {}) => {
     const connected = await ctx.you().actByName('mcp.connect', {
       server: 'orchard',
-      url: 'https://orchard.example/mcp',
+      url: options.serverURL ?? 'https://orchard.example/mcp',
       signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
       ...given,
     });
@@ -140,6 +141,17 @@ async function setupTest(
     },
   };
 }
+
+test('it signs in over HTTPS and lists a private HTTP server’s tools', async () => {
+  const ctx = await setupTest({ serverURL: 'http://192.168.4.12:8100/mcp' });
+
+  await ctx.connect();
+  await ctx.signIn();
+
+  const server = await ctx.readServer();
+
+  expect(server).toMatchObject({ access: 'signed-in', tools: [{ name: 'prune' }] });
+});
 
 test('it finds the site, signs in there with what the server needs, and lists the tools', async () => {
   const ctx = await setupTest();

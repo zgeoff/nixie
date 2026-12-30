@@ -14,6 +14,7 @@ import { READ_IMPACT } from './constants.ts';
 import { describePrompt } from './describe-prompt.ts';
 import { describeReadRefusal } from './describe-read-refusal.ts';
 import { listReadableNames } from './list-readable-names.ts';
+import { readPromptTarget } from './read-prompt-target.ts';
 import type { InstructionsParts, InstructionsScope } from './types.ts';
 
 export function buildVersions(
@@ -25,9 +26,16 @@ export function buildVersions(
   ReadRefusal
 > {
   return {
-    description:
-      'Returns every version of the persona or a prompt, oldest first, with who made it, when and why.',
-    input: versionsInputSchema,
+    toolName: 'instructions_versions',
+    description: [
+      'Returns each saved version of a prompt, oldest first, with who made it, when and why.',
+      'Use it to find a version before reading older text with instructions_read.',
+      'It returns no version for built-in text that has never been edited.',
+    ].join(' '),
+    input: versionsInputSchema.extend({
+      prompt: parts.promptField,
+      agentID: parts.agentIDField.exactOptional(),
+    }),
     output: versionsOutputSchema,
     refusal: readRefusalSchema,
     describeRefusal: describeReadRefusal,
@@ -43,7 +51,13 @@ export function buildVersions(
         return refuse({ kind: 'no-prompt', prompts: names });
       }
 
-      const held = await readHeldPrompt(tx, parts, input.prompt);
+      const target = await readPromptTarget(tx, parts, input, tx.action);
+
+      if (target === null) {
+        return refuse({ kind: 'no-agent' });
+      }
+
+      const held = await readHeldPrompt(tx, parts, target.prompt, target.agentID);
 
       if (held === null) {
         return done({ versions: [] });

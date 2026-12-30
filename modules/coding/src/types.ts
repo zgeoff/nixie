@@ -133,6 +133,27 @@ export interface TrailOptions {
   readonly waitMs: number;
 }
 
+export interface SessionMenu {
+  readonly text: string;
+  readonly options: readonly {
+    readonly number: number;
+    readonly label: string;
+    readonly isTicked: boolean | null;
+    readonly isPicked: boolean;
+  }[];
+  readonly token: string;
+}
+
+export type MenuChoice = { readonly token: string } & (
+  | { readonly option: number; readonly label: string }
+  | { readonly isDismissed: true }
+);
+
+export interface MenuAnswer {
+  readonly menu: SessionMenu | null;
+  readonly pressed: string | null;
+}
+
 export interface CodingService {
   // The newest place in the event trail.
   readonly readCursor: (line: ServiceLine) => Promise<ServiceReply<string>>;
@@ -161,6 +182,16 @@ export interface CodingService {
     sessionID: string,
     text: string,
   ) => Promise<ServiceReply<null>>;
+
+  readonly readMenu: (
+    line: ServiceLine,
+    sessionID: string,
+  ) => Promise<ServiceReply<SessionMenu | null>>;
+  readonly choose: (
+    line: ServiceLine,
+    sessionID: string,
+    choice: MenuChoice,
+  ) => Promise<ServiceReply<MenuAnswer>>;
 
   // canClear for a session that still loads and can't take a message yet.
   readonly message: (
@@ -193,8 +224,8 @@ export interface CodingOptions {
   readonly service: CodingService;
   readonly settings?: Partial<CodingSettings>;
 
-  // After how many rounds a session's messages wait for the thread's next turn. It is read each time,
-  // because you can change it while nixie runs.
+  // After how many rounds a session's messages wait for the thread's next turn, or 0 for never. It is
+  // read each time, because you can change it while nixie runs.
   readonly wakeLimit: (wired: WiredRead) => Promise<number>;
 
   // Finds what last woke a thread.

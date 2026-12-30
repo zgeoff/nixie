@@ -66,6 +66,7 @@ export async function writeFiring(
       delivery: {
         key: firing.message.key,
         value,
+        wakeChain: { kind: 'reset' },
 
         ...(firing.message.dueAtMs === undefined ? {} : { dueAtMs: firing.message.dueAtMs }),
         wake: hearing.wakeAtMs <= tx.nowMs ? true : { atMs: hearing.wakeAtMs },
@@ -81,6 +82,18 @@ export async function writeFiring(
 
     if (outcome.threadID !== null && outcome.refused === null && !wakes.has(outcome.threadID)) {
       wakes.set(outcome.threadID, outcome.wakeAtMs);
+    }
+
+    if (
+      outcome.threadID !== null &&
+      outcome.refused === null &&
+      typeof row.imported_brief_id === 'string'
+    ) {
+      await deps.targets?.writeImportedBrief?.(tx.wired, {
+        waitID: row.wait_id,
+        inboxID: outcome.threadID,
+        briefID: row.imported_brief_id,
+      });
     }
 
     await tx.append({

@@ -1,9 +1,11 @@
 import type { ActionResult, Issue } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { renderModelText } from '../../words/render/render-model-text.ts';
 import { renderOutsideFields } from '../../words/render/render-outside-fields.ts';
 import { renderOutsideText } from '../../words/render/render-outside-text.ts';
 import { toSentenceStart } from '../../words/render/to-sentence-start.ts';
+import { buildReplacedValue } from '../../words/translate/build-replaced-value.ts';
 import type { MarkedWords, SchemaNode } from '../../words/types.ts';
 import { GIVEN_UP_TEXT, UNKNOWN_SEND_TEXT } from '../constants.ts';
 import type { WordingOptions } from '../types.ts';
@@ -39,6 +41,7 @@ export interface ResultView {
 
   // The fields of the value that hold text from outside nixie, when the rest is nixie's own.
   readonly outside: readonly MarkedWords[];
+  readonly modelTexts?: readonly MarkedWords[];
 
   // The user's configured name.
   readonly ownerName: string;
@@ -135,9 +138,30 @@ function renderValue(view: ResultView): string {
     return renderOutsideText(JSON.stringify(value), view.fence);
   }
 
-  return view.outside.length === 0
-    ? JSON.stringify(value)
-    : renderOutsideFields(value, view.outside, view.fence);
+  const modelBlocks = (view.modelTexts ?? [])
+    .filter((slot) => slot.value !== '')
+    .map((slot, index) => ({ slot, id: `${view.fence}-model-${String(index + 1)}` }));
+
+  const shown =
+    modelBlocks.length === 0
+      ? value
+      : buildReplacedValue(
+          value,
+          modelBlocks.map((block) => ({
+            path: block.slot.path,
+            value: `(text from a model, in the block ${block.id})`,
+          })),
+        );
+
+  const rendered =
+    view.outside.length === 0
+      ? JSON.stringify(shown)
+      : renderOutsideFields(shown, view.outside, view.fence);
+
+  return [
+    rendered,
+    ...modelBlocks.map((block) => renderModelText(block.slot.value, block.id)),
+  ].join('\n');
 }
 
 // Words from outside stay in their fence, so a refusal that holds any reads as its value.
@@ -145,7 +169,7 @@ function renderRefused(
   refused: Extract<ActionResult, { kind: 'refused' }>,
   view: ResultView,
 ): string {
-  const isFenced = view.isOutside || view.outside.length > 0;
+  const isFenced = view.isOutside || view.outside.length > 0 || (view.modelTexts?.length ?? 0) > 0;
 
   const sentence = isFenced
     ? null

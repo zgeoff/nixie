@@ -66,6 +66,7 @@ export type ConditionCheck =
   | {
       readonly ok: true;
       readonly view: ConditionView;
+      readonly readsActor: boolean;
 
       // each text with a capital that it compares with the destinations, which matches no address
       readonly capitals: readonly string[];

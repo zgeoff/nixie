@@ -47,6 +47,7 @@ inside a sandbox.
 | `modules/timers`             | core         | the timers service: times that call a feature back when they come due, once or on a schedule                                                                           | `./test-utils`                                 |
 | `modules/tool-surface`       | core         | the regular tools: the tool set that gives a model each operation as a tool, with a search for the ones that wait                                                      |                                                |
 | `modules/versions`           | core         | versioned items inside one feature's own tables: write, edit, retire, restore, flags, undo and history                                                                 |                                                |
+| `modules/agents`             | feature      | the agents the user has, each with its own actor, settings and approved tools                                                                                          |                                                |
 | `modules/calls`              | feature      | calls: the user talks with the assistant out loud from a browser, the assistant can ring, and a summary follows                                                        |                                                |
 | `modules/code`               | feature      | the code the model runs in a sandbox                                                                                                                                   | `./test-utils`                                 |
 | `modules/coding`             | feature      | coding sessions in the outside service the user connects: what nixie starts or joins there, what each one says, and who hears it                                       | `./test-utils`                                 |
@@ -60,7 +61,7 @@ inside a sandbox.
 | `modules/mail`               | feature      | the assistant's own mailbox: the mail that arrives, the mail it sends once, and waits for mail                                                                         |                                                |
 | `modules/mcp`                | feature      | the MCP servers the user connects, each a feature whose tools are nixie's actions                                                                                      | `./test-utils`                                 |
 | `modules/memory`             | feature      | what the assistant remembers, and the context it reads from it                                                                                                         | `./test-utils`                                 |
-| `modules/models`             | feature      | the providers the user connects, and the model that the conversation, tasks and small requests run on                                                                  |                                                |
+| `modules/models`             | feature      | the providers the user connects, and the models for agents and small requests                                                                                          |                                                |
 | `modules/moments`            | feature      | the stretches of a conversation that the assistant keeps under a title, with a note and reflections                                                                    |                                                |
 | `modules/notebook`           | feature      | the assistant's notebook: notes, checklists, versions, links and forgetting                                                                                            |                                                |
 | `modules/notifications`      | feature      | notifications that send waiting cards' questions, reminder names and assistant messages to each browser where the user has turned on notices                           | `./test-utils`                                 |
@@ -72,7 +73,7 @@ inside a sandbox.
 | `modules/script-surface`     | feature      | scripts that a model writes against nixie's operations, and the tool set that starts, reads and stops one                                                              |                                                |
 | `modules/skills`             | feature      | the skills the model reads, the user's and its own, and the gate that shows one before a tool it covers                                                                |                                                |
 | `modules/spending`           | feature      | what each model and each tool that costs money for every use has cost                                                                                                  |                                                |
-| `modules/tasks`              | feature      | tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its waits and what it may do                                                       |                                                |
+| `modules/tasks`              | feature      | Retained task records and readers for upgrades to ordinary threads                                                                                                     |                                                |
 | `modules/texts`              | feature      | the assistant's own phone number: the texts it sends, the ones that arrive, and waits for one                                                                          |                                                |
 | `modules/time`               | feature      | the time now, and the triggers that fire at one time or on a schedule                                                                                                  |                                                |
 | `modules/vault`              | feature      | your passwords and cards, how nixie signs in, signs up and changes a password with them, and the passkey locks on the ones that matter most                            | `./test-utils`                                 |
@@ -180,8 +181,8 @@ needs an entry in `reserved-kinds.ts` too.
 
 A feature never depends on another feature or an adapter, so a distribution can leave any feature
 out: a feature declares each port it needs, and the distribution wires an implementation in. The
-verify CLI checks nixie from outside and starts it by its path, so it depends on no feature and no
-app.
+verify CLI checks nixie from outside and starts it by its path. The local harness imports the Google
+stand-in from the feature's test utilities.
 
 ## Checks
 
@@ -226,11 +227,12 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
-- a string that is another package's operation, event kind or subject type, such as `'tasks.task'`,
-  or the start of its event kinds, such as `'tasks.'`, in product code whose `package.json` doesn't
-  list that package under `dependencies`. The rule, `nixie/declared-names`, reads the names from the
-  code of the packages under `modules/`. A name inside a longer text passes, and so does a feature's
-  bare name, such as `'tasks'`, so check for that in review.
+- a string that is another package's operation, event kind or subject type, such as
+  `'reminders.reminder'`, or the start of its event kinds, such as `'reminders.'`, in product code
+  whose `package.json` doesn't list that package under `dependencies`. The rule,
+  `nixie/declared-names`, reads the names from the code of the packages under `modules/`. A name
+  inside a longer text passes, and so does a feature's bare name, such as `'reminders'`, so check
+  for that in review.
 
 The web client is one package, so for `nixie/declared-names` each folder under
 `apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its

@@ -59,11 +59,23 @@ export interface QuestionsTables {
 
 export type QuestionRow = QuestionsTables['kernel_questions'];
 
+export interface WithdrawalSelection {
+  readonly feature: string;
+  readonly matches: (operation: string, input: unknown) => boolean;
+}
+
 // Whether an answer was given now, by who may have been signed out since the policy let them answer, or
 // held and given again once its work goes on.
 export type GivenWhen =
   | { readonly kind: 'now'; readonly checkAgain: CheckAgain }
-  | { readonly kind: 'held'; readonly atMs: number; readonly seq: number };
+  | {
+      readonly kind: 'held';
+      readonly atMs: number;
+      readonly seq: number;
+
+      // Hears that the claimed approval waits for who asked.
+      readonly onWaiting: () => void;
+    };
 
 export interface ClaimInput {
   readonly answer: Answer;

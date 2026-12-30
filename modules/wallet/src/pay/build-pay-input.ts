@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { cardControls } from './card-controls.ts';
+import { parseShopHost } from './parse-shop-host.ts';
 
 interface PayInputTypes {
   // what the browser calls a view, and the vault a card, so that a short ID of one works here too
@@ -18,7 +20,9 @@ const amount = z
     currency: z
       .string()
       .length(3)
-      .describe("The ISO code of the page's currency in capitals, such as EUR."),
+      .describe(
+        "The ISO code of the shop's currency in capitals, such as EUR. When the page shows only $, say which dollar the shop charges in, such as CAD.",
+      ),
   })
   .describe("The amount that you expect the checkout to charge, in the page's own currency.");
 
@@ -36,6 +40,16 @@ const repeats = z
 const viewText = z.string().min(1).max(200);
 const entryText = z.string();
 
+const shop = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((address) => parseShopHost(address) !== null, 'Give the shop’s web address.')
+  .exactOptional()
+  .describe(
+    'The shop’s own site, such as reef.example, when you pay on a payment company’s page. Use the shop name that wallet_read shows for past purchases. Leave it out when you pay on the shop’s own page.',
+  );
+
 export function buildPayInput(types: PayInputTypes) {
   return z.strictObject({
     viewID: viewText.meta({
@@ -47,6 +61,12 @@ export function buildPayInput(types: PayInputTypes) {
     submit,
     amount,
     item,
+    shop,
+    card: cardControls
+      .exactOptional()
+      .describe(
+        'The card controls as vault_inspect with kind card names them, such as {"number":"E3","expiryMonth":"E4","expiryYear":"E5","code":"E6"}. Leave it out when the page marks one field for each part.',
+      ),
     entryID: entryText
       .meta({
         field: 'id',

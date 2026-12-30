@@ -12,10 +12,11 @@ import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx'
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import { PurchaseAllowance } from './purchase-allowance.tsx';
-import type { PurchaseDetail, ShownPurchase, WalletModuleOptions } from './types.ts';
+import type { PurchaseDetail, ShownPurchase } from './types.ts';
 
-export interface PurchaseRowProps extends Pick<WalletModuleOptions, 'linkPayer'> {
+export interface PurchaseRowProps {
   readonly purchase: ShownPurchase;
   readonly detail: PurchaseDetail | null;
 }
@@ -30,7 +31,8 @@ export function PurchaseRow(props: PurchaseRowProps): ReactNode {
   const item = forget === 'forgotten' ? null : purchase.item;
   const pageTotal = props.detail?.pageTotal ?? null;
   const threadID = props.detail?.threadID ?? null;
-  const payer = threadID === null ? null : props.linkPayer(threadID);
+  const source = threadID === null ? null : { threadID, atMs: null };
+  const payer = useThreadOrigin(source).origin;
 
   return (
     <li className={pageStyles.row}>

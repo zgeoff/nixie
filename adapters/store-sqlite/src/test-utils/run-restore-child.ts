@@ -1,21 +1,26 @@
 // Restores a backup as nixie restore does, and kills itself right after the named step. A test starts it
 // by its path with the paths and the step as one JSON argument.
+import { copyFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { RESTORE_STEPS, restoreBackup } from '../backup/restore-backup.ts';
+
+const keptFile = z.object({ name: z.string(), sealedBytes: z.number().nullable() });
 
 const argsSchema = z.object({
   from: z.string(),
   dataPath: z.string(),
   filesDir: z.string(),
   rootKeyPath: z.string(),
-  step: z.enum(['restoreCopy', 'writeMissingFiles', 'moveStore']),
+  inventory: z.array(keptFile),
+  step: z.enum(['restoreCopy', 'copyAttachment', 'writeMissingFiles', 'moveStore']),
 });
 
-const { step, ...paths } = argsSchema.parse(JSON.parse(process.argv[2] ?? ''));
+const { step, inventory, ...paths } = argsSchema.parse(JSON.parse(process.argv[2] ?? ''));
 
 await restoreBackup(
   {
     ...paths,
+    listKeptFiles: () => Promise.resolve(inventory),
     isConfirmed: true,
     warn: () => {},
     log: () => {},
@@ -34,8 +39,14 @@ await restoreBackup(
 
       return joined;
     },
-    writeMissingFiles: async (from, to, kept) => {
-      const counted = await RESTORE_STEPS.writeMissingFiles(from, to, kept);
+    writeMissingFiles: async (copy, kept, storeStage) => {
+      const counted = await RESTORE_STEPS.writeMissingFiles(copy, kept, storeStage, {
+        copyAttachment: async (source, staged) => {
+          await copyFile(source, staged);
+
+          killAfter('copyAttachment');
+        },
+      });
 
       killAfter('writeMissingFiles');
 

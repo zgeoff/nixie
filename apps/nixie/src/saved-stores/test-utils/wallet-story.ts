@@ -4,7 +4,7 @@ import { openStoryPage } from './open-story-page.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
 // The rates of a day, a subscription that was paid and then cancelled, a payment that nobody can tell the end of
-// and that the user marked as never charged, and one whose item the user forgot.
+// and that the user marked as never charged, one the assistant marked paid, and one whose item the user forgot.
 export const WALLET_STORY: StoryPart = {
   feature: 'wallet',
 
@@ -31,6 +31,10 @@ export const WALLET_STORY: StoryPart = {
     const apron = await writePayment(nixie, STORY_STUCK_CHECKOUT, { item: 'one apron' });
 
     await nixie.act('wallet.mark-not-charged', { purchaseID: apron });
+
+    const gloves = await writePayment(nixie, STORY_STUCK_CHECKOUT, { item: 'a pair of gloves' });
+
+    await nixie.actAs('assistant', 'wallet.mark-paid', { purchaseID: gloves });
 
     const gift = await writePayment(nixie, STORY_CHECKOUT, { item: 'a birthday trowel' });
 

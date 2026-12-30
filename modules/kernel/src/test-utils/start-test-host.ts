@@ -13,7 +13,6 @@ import { buildPortScope } from '../host/bind-kits.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { startKernelHost, toKernelPlan } from '../host/start-host.ts';
 import { createInstallation } from '../installation/create-installation.ts';
-import { installationKey } from '../installation/installation-key.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { Opening } from '../installation/open-installation.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
@@ -23,12 +22,14 @@ import type {
   Capability,
   CapabilityOptions,
   Feature,
+  FindActor,
   Host,
   HostPlan,
   IDSource,
   KernelPorts,
   LateNotice,
   LeftOut,
+  ListActors,
   OperationMap,
   OperationsOf,
   Outbox,
@@ -92,6 +93,12 @@ export interface TestHostOptions<
   // Cuts the host's own secrets from each payload the log keeps; nothing by default.
   readonly scrubPayload?: ScrubPayload;
   readonly actors?: readonly TestActor[];
+
+  // The actors added beyond those, as a distribution looks them up; none by default.
+  readonly findActor?: FindActor;
+  readonly listActors?: ListActors;
+
+  // Whether the chain of callers behind work resolves; every one does by default.
   readonly startMs?: number;
 
   // Receives each late notice; by default the test outbox records it and delivers.
@@ -297,6 +304,8 @@ async function startOnStore<
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
     yourActorID: OWNER.id,
+    ...(options.findActor === undefined ? {} : { findActor: options.findActor }),
+    ...(options.listActors === undefined ? {} : { listActors: options.listActors }),
     ...(options.network === undefined ? {} : { network: options.network }),
     whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
@@ -321,8 +330,6 @@ async function startOnStore<
     ids: shared.ids,
     roles: Object.fromEntries(actors.map((actor) => [actor.role ?? actor.id, actor.label])),
     rootKeyTexts: [],
-    beforeUpgrade: null,
-    endUpgrade: null,
   };
 
   if (step === 'create') {
@@ -355,7 +362,6 @@ async function startOnStore<
   const started = await startKernelHost(toKernelPlan(installation, plan), {
     step: 'start',
     workers: options.workers ?? 'manual',
-    upgrade: installation[installationKey],
   });
 
   if (started.result.kind === 'refused' || started.opened === null) {

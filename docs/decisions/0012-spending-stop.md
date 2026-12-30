@@ -1,7 +1,7 @@
 # 0012: nixie shows what things cost, and stops nothing because of a price
 
 - Date: 2026-10-09
-- Updated: 2026-12-26
+- Updated: 2026-12-30
 - Decided by: the user
 - Status: decided
 
@@ -13,9 +13,8 @@ dollars, a paid tool has no allowance, and nixie keeps no total to stop at. A mo
 whose price nixie doesn't know shows its cost as unknown, and goes on. Caps at your providers and
 your bank limit the money.
 
-Two limits stop a loop, and neither counts money. A task's turn makes at most 100 model requests.
-Threads wake each other at most 20 times in a row, and you change that number on the tasks page
-while nixie runs.
+A turn can make any number of model requests. By default, threads can wake each other at most 20
+times in a row. You can change the wake limit while nixie runs, to any number, or to 0 for no limit.
 
 A [rule](0004-rule-engine.md) that you write can still name a price, such as "allow this when it
 costs at most $5". It decides one action by that action's own price. The
@@ -30,11 +29,11 @@ costs at most $5". It decides one action by that action's own price. The
 
 ## Rejected alternatives
 
-| Option                                                          | Why not                                                                            |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| A limit on turns and dollars for each task                      | It stops good work halfway, and you have to raise it. The loop limits stop a loop. |
-| An allowance for each paid tool                                 | The provider's cap already does this.                                              |
-| Hold a task when its model's price is unknown                   | A missing price says nothing about whether the work should go on.                  |
-| A second spending meter in the kernel                           | Caps outside nixie already cover overall spending.                                 |
-| The gateway enforces every limit, with the provider's as backup | The two limits drift, and the provider sees charges the gateway misses.            |
-| Rely on the model SDK's budget cap                              | It is one more cap in nixie, with the same faults.                                 |
+| Option                                                          | Why not                                                                 |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| A limit on turns and dollars for each task                      | It stops good work halfway, and you have to raise it.                   |
+| An allowance for each paid tool                                 | The provider's cap already does this.                                   |
+| Hold a task when its model's price is unknown                   | A missing price says nothing about whether the work should go on.       |
+| A second spending meter in the kernel                           | Caps outside nixie already cover overall spending.                      |
+| The gateway enforces every limit, with the provider's as backup | The two limits drift, and the provider sees charges the gateway misses. |
+| Rely on the model SDK's budget cap                              | It is one more cap in nixie, with the same faults.                      |

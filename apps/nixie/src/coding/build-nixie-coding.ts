@@ -2,8 +2,7 @@ import { createCoding } from '@heynixie/coding';
 import type { CodingOptions } from '@heynixie/coding';
 import type { NixieParts } from '../start/types.ts';
 
-// Coding sessions as the standard distribution wires them, with the rows that tasks.list shows beside
-// its tasks.
+// Coding sessions as the standard distribution wires them.
 export function buildNixieCoding(
   parts: Pick<NixieParts, 'codingSettings'>,
   needs: Pick<CodingOptions, 'service' | 'readRecord' | 'wakeLimit'>,
@@ -15,8 +14,5 @@ export function buildNixieCoding(
     readRecord: needs.readRecord,
   });
 
-  return {
-    feature: coding.feature,
-    otherWork: { label: 'Coding sessions', read: coding.readWork },
-  };
+  return { feature: coding.feature };
 }

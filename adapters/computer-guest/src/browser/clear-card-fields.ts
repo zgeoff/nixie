@@ -1,11 +1,13 @@
 import { evaluateIsolatedInFrames } from '../screen/evaluate-isolated-in-frames.ts';
+import { IS_CARD_FIELD_SCRIPT } from './is-card-field-script.ts';
 import type { Tab } from './types.ts';
 
 const CLEAR_SCRIPT = `(() => {
-  for (const el of document.querySelectorAll('input, select')) {
-    if (!/(?:^|\\s)cc-(?:number|exp|csc)/i.test(el.getAttribute('autocomplete') || '')) continue;
-    if (el.tagName === 'SELECT') el.selectedIndex = 0;
-    else Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '');
+  const isCardField = ${IS_CARD_FIELD_SCRIPT};
+  for (const el of document.querySelectorAll('input, select, textarea')) {
+    if (!isCardField(el)) continue;
+    if (el.tagName === 'SELECT') el.selectedIndex = -1;
+    else el.value = '';
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }

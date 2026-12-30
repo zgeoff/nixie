@@ -5,18 +5,24 @@ import { buildMessageSend } from './build-message-send.ts';
 
 test('it posts the operation with its own input under the ID, and answers the value', async () => {
   const stub = buildStubNixie({
-    'tasks.post': { kind: 'sent', messageID: 'message-1', woke: false, note: null },
+    'conversation.send': {
+      threadID: 'bed-plan',
+      messageID: 'message-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
   });
 
-  const send = buildMessageSend('tasks.post', (message) => ({
-    to: message.about?.id ?? '',
-    text: message.text,
+  const send = buildMessageSend('conversation.send', (message) => ({
+    threadID: message.about?.id ?? '',
+    membershipVersion: 1,
+    message: message.text,
   }));
 
   const value = await send.post(
     stub.nixie.client,
     {
-      about: { type: 'tasks.task', id: 'task-7' },
+      about: { type: 'conversation.thread', id: 'bed-plan' },
       text: 'Plant the beans first.',
       pasted: [],
       files: [],
@@ -27,11 +33,11 @@ test('it posts the operation with its own input under the ID, and answers the va
   );
 
   expect({ value, calls: stub.calls }).toStrictEqual({
-    value: { kind: 'sent', messageID: 'message-1', woke: false, note: null },
+    value: { threadID: 'bed-plan', messageID: 'message-1', wakes: true, wakeLimitReached: false },
     calls: [
       {
-        operation: 'tasks.post',
-        input: { to: 'task-7', text: 'Plant the beans first.' },
+        operation: 'conversation.send',
+        input: { threadID: 'bed-plan', membershipVersion: 1, message: 'Plant the beans first.' },
         clientActionID: 'press-1',
       },
     ],

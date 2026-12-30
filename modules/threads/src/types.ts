@@ -30,7 +30,7 @@ export interface MessageWords<V = unknown> {
   readonly formatUserWords?: (shown: Shown<V>) => string;
 
   // The kind of element that holds it, such as reminder, or owner for words that stand for the
-  // user's, such as a task's brief. Left out, it is message.
+  // user's, such as an opening message. Left out, it is message.
   readonly pickShownAs?: (value: V) => string;
 
   // Only the user's own view shows it, such as a file the assistant sent them. No step reads it.
@@ -44,7 +44,7 @@ export interface MessageWords<V = unknown> {
   // threads.read shows it and a search finds it. Left out, the record takes it for facts.
   readonly hasWords?: true;
 
-  // Nothing after it joins it in one request to a model, as nothing joins a task's brief. A runner that
+  // Nothing after it joins it in one request to a model. A runner that
   // reads messages in batches ends a batch here.
   readonly endsBatch?: true;
 }
@@ -63,10 +63,19 @@ export type Shown<V> = V extends number
 // What a kind of message says, as a value with a schema, like an operation's output.
 export interface MessageType<V = unknown> extends Omit<MessageWords<V>, 'pickShownAs'> {
   readonly value: z.ZodType<V>;
+
+  // Opens a delivery's reference as the message value. Return null once the source is erased.
+  readonly readValue?: (wired: WiredRead, query: ReferencedMessage) => Promise<V | null>;
+
   readonly pickShownAs: (value: V) => string;
 
   // Whether a message is of this type, which also types its value.
   readonly is: (message: Message) => message is Message<V>;
+}
+
+export interface ReferencedMessage {
+  readonly reference: SubjectRef;
+  readonly inboxID: string;
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any -- each type has a value of its own
@@ -88,6 +97,7 @@ export interface Message<V = unknown> {
 
   // The earliest time it may start a step, or null when it starts none.
   readonly wakesAtMs: number | null;
+  readonly wakeLimitReached?: true;
 
   // When what it tells of was due, where that is not when it came. A thread held since then counts
   // it as work that waited.
@@ -136,7 +146,17 @@ export interface SendingAction extends Pick<ActionOrigin, 'actor' | 'cause'> {
 export interface Delivery<V> {
   // The sender's own key: the same key again delivers nothing new.
   readonly key: string;
+
+  // The value checked at delivery, including its file access. With a reference, only the
+  // reference is kept and the declaring feature supplies the value when a step reads it.
   readonly value: V;
+  readonly reference?: SubjectRef;
+
+  // A peer's post continues the count from its source, or begins at one without a source.
+  // A reset starts a new count. Leave out the option for existing delivery behavior.
+  readonly wakeChain?:
+    | { readonly kind: 'peer'; readonly from?: string }
+    | { readonly kind: 'reset' };
 
   // false: the thread reads it on its next turn, and no turn starts for it. A time starts one then,
   // unless the thread read the message sooner.
@@ -163,6 +183,7 @@ export type Delivered =
       readonly kind: 'accepted';
       readonly messageID: string;
       readonly wakes: boolean;
+      readonly wakeLimitReached?: true;
 
       // Set when the key was used before, so this is the first message and nothing new came.
       readonly isRepeat?: true;
@@ -237,6 +258,10 @@ export interface RunnerOptions<S extends Scope> {
   // How many of the feature's threads run at once.
   readonly slots: number;
 
+  // Slots beside slots, which step only a thread with a message of the user's: one that waits, or
+  // one that the unfinished turn took. Other work never takes them. None when left out.
+  readonly userSlots?: number;
+
   // Runs while the thread is open and a message wakes it, and again after a crash cut a step off.
   readonly runStep: (step: Step<S>) => Promise<StepEnd | void>;
 
@@ -263,7 +288,7 @@ export interface RunnerOptions<S extends Scope> {
 export interface NewThread {
   readonly id: string;
 
-  // What the thread is for, such as a task. It is in the cause of each action.
+  // The subjects for the thread, which appear in the cause of each action.
   readonly cause: readonly SubjectRef[];
 
   // The thread that started it, which hears the late answers once this one has ended. What the

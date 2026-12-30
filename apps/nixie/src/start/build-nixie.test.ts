@@ -8,11 +8,10 @@ import { z } from 'zod';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixie } from './build-nixie.ts';
-import { LONG_QUESTION_OPERATIONS, TASK_SETTING_TOOLS } from './constants.ts';
+import { LONG_QUESTION_OPERATIONS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { buildTestNixie } from './test-utils/build-test-nixie.ts';
-import { listNixieTaskTools } from './test-utils/list-nixie-task-tools.ts';
 
 function setupTest() {
   return {
@@ -27,7 +26,8 @@ function setupTest() {
       }),
 
     // Starts a host under the rules' own policy that installs the rules beside one feature,
-    // whose action uses a named thing, and installs no assistant. The policy reads who is signed in.
+    // whose action uses a named thing, and the agents that the rules read. The policy reads who is
+    // signed in.
     startRulesAlone: async () => {
       const actors = buildMockActors();
 
@@ -99,7 +99,7 @@ function setupTest() {
       );
 
       const testHost = await startTestHost({
-        features: [nixie.built.ruling.feature, shed],
+        features: [nixie.built.ruling.feature, nixie.built.assistant.agents.feature, shed],
 
         // The rules tell the conversation about its mandates, through the threads.
         services: [nixie.built.devices, nixie.built.search, nixie.built.assistant.threads],
@@ -244,7 +244,7 @@ test('it turns on the sandboxes service beside the others when a code image is s
   ]);
 });
 
-test('it turns on the devices, the timers, search, the files, the secrets, the threads and the agent service, and no sandboxes service with no code image, so reminders, tasks, search, files, secrets and turns run with no loop code in the app', () => {
+test('it turns on the devices, the timers, search, the files, the secrets, the threads and the agent service, and no sandboxes service with no code image, so reminders, search, files, secrets and turns run with no loop code in the app', () => {
   const ctx = setupTest();
   const built = ctx.build();
 
@@ -259,36 +259,16 @@ test('it turns on the devices, the timers, search, the files, the secrets, the t
   ]);
 });
 
-test('it gives chat, tasks and calls activity and the marked input and result of each action', () => {
+test('it gives the user, threads and calls the activity and past action result operations', () => {
   const ctx = setupTest();
   const built = ctx.build();
+  const callers = ['you', 'conversation', 'calls', 'host', 'sign-in', 'context'];
 
-  const conversation = new Set(built.capabilities.forKind('conversation'));
-  const tasks = new Set(listNixieTaskTools().map((tool) => tool.operation));
+  const reach = (operation: 'kernel.activity' | 'kernel.result') =>
+    callers.filter((kind) => built.capabilities.forKind(kind).includes(operation));
 
-  expect({
-    conversation: ['kernel.activity', 'kernel.result'].map((operation) =>
-      conversation.has(operation),
-    ),
-    tasks: ['kernel.activity', 'kernel.result'].map((operation) => tasks.has(operation)),
-    result: ['you', 'conversation', 'tasks', 'calls', 'host', 'sign-in', 'context'].filter((kind) =>
-      built.capabilities.forKind(kind).includes('kernel.result'),
-    ),
-  }).toStrictEqual({
-    conversation: [true, true],
-    tasks: [true, true],
-    result: ['you', 'conversation', 'tasks', 'calls'],
-  });
-});
-
-test('it knows each memory tool that a task may hold and the tool that opens a moment, so a task without memory gets none', () => {
-  const tasks = listNixieTaskTools();
-
-  expect(
-    tasks
-      .map((tool) => tool.operation)
-      .filter((operation) => operation.startsWith('memory.') || operation === 'moments.read'),
-  ).toIncludeSameMembers([...TASK_SETTING_TOOLS.memoryReads, ...TASK_SETTING_TOOLS.memoryWrites]);
+  expect(reach('kernel.activity')).toStrictEqual(['you', 'conversation', 'calls']);
+  expect(reach('kernel.result')).toStrictEqual(['you', 'conversation', 'calls']);
 });
 
 test('it installs every operation the consent config sets a longer wait for', () => {
@@ -302,7 +282,7 @@ test('it installs every operation the consent config sets a longer wait for', ()
   expect(installed).toIncludeAllMembers([...LONG_QUESTION_OPERATIONS]);
 });
 
-test('it lets a rule allow an action by the short ID of the thing it uses, on a host with no assistant', async () => {
+test('it lets a rule allow an action by the short ID of the thing it uses, on a host with no conversation', async () => {
   const ctx = setupTest();
 
   const host = await ctx.startRulesAlone();

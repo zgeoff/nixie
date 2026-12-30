@@ -21,8 +21,14 @@ test('it picks the field for each part, and names each frame once', () => {
   });
 
   expect(picked).toStrictEqual({
-    kind: 'picked',
-    fields: { number: 'E1', expiry: 'E2', code: 'E3', frames: ['https://pay.example'] },
+    controls: [
+      { control: 'E1', part: 'number' },
+      { control: 'E2', part: 'expiry' },
+      { control: 'E3', part: 'securityCode' },
+    ],
+    frames: ['https://pay.example'],
+    destinations: ['https://pay.example'],
+    hasUnmarked: false,
   });
 });
 
@@ -49,11 +55,11 @@ test.each(
     ],
   });
 
-  expect(picked).toStrictEqual({ kind: 'no-card-field' });
+  expect(picked).toBeNull();
 });
 
 test.each(['card-number', 'card-expiry', 'card-code'])(
-  'it types no card when the form of its %s field sends to a site that is neither the shop nor the frame',
+  'it names the site that the form of its %s field sends to',
   (sent) => {
     const parts = [
       { control: 'E1', role: 'card-number' },
@@ -72,6 +78,60 @@ test.each(['card-number', 'card-expiry', 'card-code'])(
       ),
     });
 
-    expect(picked).toStrictEqual({ kind: 'posts-elsewhere' });
+    expect({ frames: picked?.frames, destinations: picked?.destinations }).toStrictEqual({
+      frames: [],
+      destinations: ['https://elsewhere.example'],
+    });
   },
 );
+
+test('it points to a named number field and uses the marks for the other parts', () => {
+  const picked = pickCardFields(
+    {
+      origin: 'https://shop.example',
+      fields: [
+        buildCardField({ control: 'E1', role: 'card-number' }),
+        buildCardField({ control: 'E2', role: 'card-expiry' }),
+        buildCardField({ control: 'E3', role: 'card-code' }),
+        buildCardField({
+          control: 'E4',
+          role: null,
+          skipped: 'nothing on it marks a sign-in field',
+        }),
+      ],
+    },
+    { number: 'E4' },
+  );
+
+  expect(picked).toStrictEqual({
+    controls: [
+      { control: 'E4', part: 'number' },
+      { control: 'E2', part: 'expiry' },
+      { control: 'E3', part: 'securityCode' },
+    ],
+    frames: [],
+    destinations: [],
+    hasUnmarked: true,
+  });
+});
+
+test.each([
+  { title: 'outside the view', number: 'E7', field: {} },
+  { title: 'a control already used for expiry', number: 'E2', field: {} },
+  { title: 'in a nested frame', number: 'E1', field: { depth: 2 } },
+  { title: 'on HTTP', number: 'E1', field: { origin: 'http://second.test' } },
+])('it picks no card when the named field is $title', (row) => {
+  const picked = pickCardFields(
+    {
+      origin: 'https://shop.example',
+      fields: [
+        buildCardField({ control: 'E1', role: null, ...row.field }),
+        buildCardField({ control: 'E2', role: 'card-expiry' }),
+        buildCardField({ control: 'E3', role: 'card-code' }),
+      ],
+    },
+    { number: row.number },
+  );
+
+  expect(picked).toBeNull();
+});

@@ -376,8 +376,12 @@ test.each([
   },
   {
     file: 'apps/web/src/system/activity/activity-page.tsx',
-    source: "const to = '/tasks';\n",
-    data: { name: '/tasks', owner: 'tasks', namer: 'the web client outside its features' },
+    source: "const to = '/reminders';\n",
+    data: {
+      name: '/reminders',
+      owner: 'reminders',
+      namer: 'the web client outside its features',
+    },
   },
 ])('it refuses a link to $data.name in $file, whose module does not own the page', async (row) => {
   const ctx = await setupTest();

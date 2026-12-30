@@ -2,7 +2,7 @@
 
 The assistant answers once nixie has a [sandbox host](sandbox-host.md) and a model. Connect a
 provider on the "Models" page, then choose what runs on it. You can connect several providers, and
-choose a different model for the conversation, for tasks and for small requests.
+choose different models for agents, threads and small requests.
 
 ## Connect a provider
 
@@ -23,8 +23,7 @@ choose a different model for the conversation, for tasks and for small requests.
    has one". Press "Save the key" and use your passkey.
 
 Keep track of expiry dates yourself. When a transcript opens near the last day of the conversation
-provider's key, nixie asks the assistant to warn you. The assistant may miss the warning, and nixie
-skips providers used only for tasks or small requests.
+provider's key, nixie asks the assistant to warn you. The assistant may miss the warning.
 
 On a plan, you pay one price for all your requests. The "Spending" page still shows list prices,
 which you aren't charged.
@@ -34,13 +33,13 @@ which you aren't charged.
 Under "What runs on them", choose a model for each kind of work, and press "Use it". A new choice
 counts from the next turn.
 
-- For "Conversation", choose the model that answers you.
-- For "Tasks", choose the model for work in the background. Until you choose one, tasks use the
-  conversation's.
+- Under **Conversation**, choose the model agents use when neither the thread nor the agent has a
+  named choice.
 - For "Small requests", choose a small, cheap model to write the line saying what the assistant is
   doing during a long turn. Until you choose one, no line shows.
-- For "Models that a task can ask for", press "Add a model for tasks", and choose a model that the
-  assistant may pick for a task.
+- Under **Models that agents can choose**, select **Add a model for agents** to name a choice. Pick
+  a preferred model on the agent's card, or choose a model for that agent
+  [in an individual thread](threads.md#use-a-model-in-one-thread).
 
 When a model stops working, such as after its key ends, the work waits. It goes on once you connect
 the provider again or choose another model.

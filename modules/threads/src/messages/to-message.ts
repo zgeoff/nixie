@@ -20,6 +20,7 @@ export function toMessage(
     value: said?.value ?? null,
     atMs: row.at_ms,
     wakesAtMs: row.wakes === 1 ? Math.max(row.wakes_at_ms, row.at_ms) : null,
+    ...(row.wake_limit_reached === 1 ? { wakeLimitReached: true } : {}),
     ...(dueAtMs === null ? {} : { dueAtMs }),
     from: toSender(row),
     ...(row.about_thread_id === null ? {} : { about: row.about_thread_id }),

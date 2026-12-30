@@ -56,9 +56,6 @@ export const WIDGET_LIMITS = {
 export const REFRESH_MINUTES = { min: 5, max: 1440 } as const;
 export const MARKDOWN_CHARS = 20_000;
 export const IDLE_BLOCKS = 8;
-
-// How often a screen's taps may start a turn of the assistant.
-export const WAKES = { count: 6, withinMs: 60 * MINUTE_MS } as const;
 export const PAGE_MEMORY = { views: 16, errors: 20 } as const;
 
 export const READ_IMPACT: Impact = {

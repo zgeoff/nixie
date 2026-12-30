@@ -11,6 +11,7 @@ import { appendLoopEvent } from './append-loop-event.ts';
 import { buildDefinitionsDigest } from './build-definitions-digest.ts';
 import { collectLeftBehind } from './collect-left-behind.ts';
 import { collectLoadedNames } from './collect-loaded-names.ts';
+import { hasUnsentLiveResult } from './has-unsent-live-result.ts';
 import { hasStartedFresh, pickCurrentTranscript } from './pick-current-transcript.ts';
 import { pickKnownTurn } from './pick-known-turn.ts';
 import { pickPictureLimit } from './pick-picture-limit.ts';
@@ -145,11 +146,8 @@ export async function runThreadWork(
     const model = found?.kind === 'ready' ? found : null;
     const waitsFor = found === null || found.kind === 'ready' ? null : found;
     const stepRuntime = buildStepRuntime(runtime, model);
-
-    const readDefinitions = makeDefinitionsReader(runtime, {
-      canLoad: model?.canLoadTools ?? true,
-      carried: collectLoadedNames(records),
-    });
+    const asked = { canLoad: model?.canLoadTools ?? true, carried: collectLoadedNames(records) };
+    const readDefinitions = makeDefinitionsReader(runtime, asked);
 
     const facts: StepFacts = {
       model: model?.model ?? null,
@@ -167,12 +165,21 @@ export async function runThreadWork(
       hasContext: runtime.context.length > 0,
       isLasting: threadStep.isLasting,
       newMessageID: findJoinedMessageID(turn?.records ?? []),
-      requestLimit: threadStep.isLasting ? null : stepRuntime.settings.maxRequestsPerTurn,
       scopeID: thread.scopeID ?? null,
       nowMs: read.nowMs,
     };
 
     let step = pickStep(records, facts);
+
+    // Compaction would consume the result before the turn could read its live body.
+    if (
+      step.kind === 'compact' &&
+      turn !== null &&
+      runtime.liveToolResults !== undefined &&
+      hasUnsentLiveResult(turn.records, runtime.liveToolResults.has)
+    ) {
+      step = { kind: 'request', turnID: step.turnID, cutBy: null };
+    }
 
     const run: StepRun = {
       ctx,
@@ -184,10 +191,17 @@ export async function runThreadWork(
       isTurnFull: false,
     };
 
-    const isStuck = step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
+    const isReadingApproval =
+      step.kind === 'end-tool-use' &&
+      step.stop === undefined &&
+      runtime.liveToolResults?.has(step.ref.name) === true;
+
+    const isStuck =
+      isReadingApproval || step.kind === 'wait' || (model === null && MODEL_STEPS.has(step.kind));
+
     let isTurnFull = false;
 
-    if (turn !== null && JOINED_STEPS.has(step.kind)) {
+    if (turn !== null && (JOINED_STEPS.has(step.kind) || isReadingApproval)) {
       const isFresh = hasStartedFresh(turn.records);
 
       const joined = await runJoiningUnread(run, turn, { isFresh, isStuck });
@@ -387,7 +401,7 @@ async function readTurnDigest(
 
   const definitions = await parts.readDefinitions();
 
-  const starting = pickStartingDefinitions(definitions, parts.ownerName);
+  const starting = pickStartingDefinitions(definitions);
 
   return ctx.read((tx) => Promise.resolve(buildDefinitionsDigest(tx, starting)));
 }
@@ -567,7 +581,7 @@ async function runTurnRequest(run: StepRun, turnID: string, cutBy: string | null
     return 'continue';
   }
 
-  const built = await readModelRequest(run);
+  const built = await readModelRequest(run, turnID);
 
   if (built === null) {
     return runRenewal(run, 'definitions');

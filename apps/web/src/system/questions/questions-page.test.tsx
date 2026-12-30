@@ -296,6 +296,40 @@ test('it draws an open card again when it changes, with each changed line before
   });
 });
 
+test('it rejects an approved action from its card while the approval is held', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
+  ctx.stub.updateValue('kernel.answer', { kind: 'held', by: [] });
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  await ctx.openCards(rendered);
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  await ctx.user.click(approve);
+  await rendered.findByText('Approved. nixie runs it once the hold ends.');
+  await ctx.openCards(rendered);
+
+  const cancel = await rendered.findByRole('button', { name: 'Cancel approved action' });
+
+  ctx.stub.updateValue('kernel.answer', {
+    kind: 'answered',
+    result: { kind: 'rejected', actionID: 'action-1', byActorID: 'owner' },
+  });
+
+  await ctx.user.click(cancel);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toStrictEqual([
+      { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
+      { questionID: 'question-1', choice: 'reject', seenDescriptionVersion: 'version-1' },
+    ]);
+  });
+});
+
 test('it asks again on the open page when nixie drops the approval it held of a card that changed', async () => {
   const ctx = setupTest();
 
@@ -1177,7 +1211,7 @@ test('it offers the choices of a card you put off here again the moment the card
   expect(water).toBeEnabled();
 });
 
-test('it lists the cards in parts, with the cards of one task under its name and those put off folded with a count', async () => {
+test('it groups cards by their named subject and folds the cards you put off with a count', async () => {
   const ctx = setupTest();
 
   const reason = {
@@ -1226,7 +1260,7 @@ test('it lists the cards in parts, with the cards of one task under its name and
       { name: 'Put off', cards: 1 },
     ],
     putOff: 'Put off (1)',
-    headings: ['The tomato bed', 'Not part of a task'],
+    headings: ['The tomato bed'],
   });
 });
 

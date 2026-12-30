@@ -1,6 +1,15 @@
 import type { OutputOf, WirePreview } from '@heynixie/contract';
+import type { PastedSpan } from '../../system/unsent/types.ts';
 
-export type Message = OutputOf<'conversation.read'>[number];
+export type Message = OutputOf<'conversation.read'>[number] & {
+  readonly agentLabel?: string;
+  readonly agentName?: string;
+  readonly originThreadID?: string;
+  readonly scheduleID?: string;
+  readonly sourceMessageID?: string;
+  readonly replyTo?: string;
+  readonly pasted?: readonly PastedSpan[];
+};
 
 export type ToolUseEnded = Extract<WirePreview, { kind: 'tool-use-ended' }>;
 

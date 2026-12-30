@@ -794,6 +794,7 @@ test('it tells the model how long nixie was off while a reminder came due', asyn
   const laptop = await first.enrol('Laptop');
 
   await first.client(laptop.token).act('reminders.set', {
+    threadID: 'conversation',
     name: 'Beans',
     note: 'water the beans',
     when: { at: ctx.clock.now() + 3_600_000 },
@@ -861,7 +862,7 @@ test("it shows the model the owner name and wakes the idle conversation with the
     namesOwner: first.system.includes('Robin Ashgrove'),
     woke: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
     isWakeExplained: woken.system.includes(
-      'The clock occasionally wakes you when nothing else has.',
+      'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.',
     ),
     canEndSilently: woken.toolNames.includes('turn_end_silently'),
   }).toStrictEqual({
@@ -871,7 +872,11 @@ test("it shows the model the owner name and wakes the idle conversation with the
       ),
     ],
     namesOwner: true,
-    woke: [expect.stringMatching(/^It's 23:1\d\.$/u)],
+    woke: [
+      expect.stringMatching(
+        /^<system-message type="heartbeat" id="(?<id>[^"]+)" at="[^"]+, 23:15, Sydney">\n15 minutes have passed\.\n<\/system-message id="\k<id>">$/u,
+      ),
+    ],
     isWakeExplained: true,
     canEndSilently: true,
   });
@@ -1063,15 +1068,14 @@ test('it notices that the sandbox host went away with nobody using it, and answe
   });
 });
 
-test('it holds a task that you make while the sandbox host is down, and runs it once the host is back after 12 minutes', async () => {
+test('it answers an ordinary thread once the sandbox host returns after 12 minutes', async () => {
   const ctx = await setupTest();
 
+  const opening = 'Compare three kettles for the quietest.';
+  const answer = 'The copper kettle is quietest.';
+
   const down = await ctx.writeModelOnDownHost([
-    () => ({
-      blocks: [{ type: 'text', text: 'The copper kettle is quietest.' }],
-      stopReason: 'end_turn',
-    }),
-    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
+    () => ({ blocks: [{ type: 'text', text: answer }], stopReason: 'end_turn' }),
   ]);
 
   const served = await ctx.start(0, { model: down.model });
@@ -1079,22 +1083,21 @@ test('it holds a task that you make while the sandbox host is down, and runs it 
 
   const you = served.client(laptop.token);
 
-  const readTask = async () => {
-    const listed = await you.act('tasks.list', { include: 'all' });
+  const created = await you.act('conversation.create-thread', { message: opening });
 
-    const task = listed.kind === 'done' ? listed.value.tasks[0] : undefined;
+  invariant(created.kind === 'done', JSON.stringify(created));
 
-    return { state: task?.state, report: task?.report, problem: task?.problem };
+  const readThread = async () => {
+    const read = await you.act('conversation.read-thread', { threadID: created.value.threadID });
+
+    invariant(read.kind === 'done', JSON.stringify(read));
+
+    return read.value.messages.map((message) => message.text);
   };
-
-  await you.act('tasks.create', {
-    name: 'Compare kettles',
-    brief: 'Compare three kettles and report the quietest.',
-  });
 
   await down.waitThroughOutage();
 
-  const whileDown = await readTask();
+  const whileDown = await readThread();
 
   await down.bringBack();
 
@@ -1107,16 +1110,16 @@ test('it holds a task that you make while the sandbox host is down, and runs it 
   ctx.clock.advance(60_000);
 
   const afterwards = await waitFor(async () => {
-    const task = await readTask();
+    const messages = await readThread();
 
-    expect(task.state).not.toBe('running');
+    expect(messages).toContain(answer);
 
-    return task;
+    return messages;
   });
 
   expect({ whileDown, afterwards }).toStrictEqual({
-    whileDown: { state: 'running', report: null, problem: null },
-    afterwards: { state: 'done', report: 'The copper kettle is quietest.', problem: null },
+    whileDown: [opening],
+    afterwards: [opening, answer],
   });
 });
 

@@ -16,7 +16,7 @@ export interface PromptEditRequest {
 
 // What the edit works on: the prompt as it is, and as it was at the version that the edit names.
 export interface PromptEditBase {
-  readonly now: { readonly version: number; readonly body: PromptBody } | null;
+  readonly now: { readonly version: number | null; readonly body: PromptBody } | null;
 
   // null for a prompt that had no change yet, and unknown for a version that would not open
   readonly read: PromptBody | 'unknown' | null;

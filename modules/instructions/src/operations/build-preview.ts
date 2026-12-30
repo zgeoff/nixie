@@ -8,6 +8,7 @@ import { READ_IMPACT } from './constants.ts';
 import { describePrompt } from './describe-prompt.ts';
 import { describeSafety } from './describe-safety.ts';
 import { readEdit } from './read-edit.ts';
+import { readPromptTarget } from './read-prompt-target.ts';
 import { toEditRequest } from './to-edit-request.ts';
 import type { InstructionsParts, InstructionsScope } from './types.ts';
 
@@ -25,14 +26,21 @@ export function buildPreview(
 
     // The page asks while the user still types, and nobody sent these words yet, so the log keeps none.
     secret: { input: ['body', 'changes', 'append', 'reason'] },
-    check: (input, tx) => collectShapeIssues(input, parts.isOwner(tx.action.actor)),
+    check: (input, tx) =>
+      collectShapeIssues(input, parts.isOwner(tx.action.actor), parts.threads !== undefined),
     impact: () => READ_IMPACT,
     describe: (input) => ({
       sentence: `Check an edit of ${describePrompt(input.prompt)}`,
       fields: [],
     }),
     apply: async (tx, input) => {
-      const read = await readEdit(tx, parts, toEditRequest(input));
+      const target = await readPromptTarget(tx, parts, input, tx.action);
+
+      if (target === null) {
+        return done({ safety: null });
+      }
+
+      const read = await readEdit(tx, parts, toEditRequest(input), target);
 
       return done({
         safety: read.edit.kind === 'edited' ? describeSafety(read.edit.safety) : null,

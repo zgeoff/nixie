@@ -4,6 +4,7 @@ import { typeKey } from './type-key.ts';
 
 interface MessageTypeOptions<V> extends MessageWords<V> {
   readonly value: z.ZodType<V>;
+  readonly readValue?: NonNullable<MessageType<V>['readValue']>;
 }
 
 // Declares a kind of message by what it says. Outside words, times and IDs are marked on the

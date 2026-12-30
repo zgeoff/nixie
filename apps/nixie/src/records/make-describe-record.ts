@@ -15,14 +15,12 @@ export interface RecordNeeds {
 
   // The gist of a memory, or null when it is forgotten or the action may not recall it.
   readonly readMemoryGist: DescribeRecord;
-  readonly readTaskName: (wired: WiredRead, threadID: string) => Promise<string | null>;
   readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
   readonly readZone: (wired: WiredRead) => Promise<string>;
 }
 
 // The words that one feature shows for another's record. A caller that may recall memory sees any
-// gist. Of messages, tool uses and threads, the user and a card see what the conversation holds, and
-// a task sees its own thread alone.
+// gist. For messages and tools, look in the acting thread or in the conversation for the user.
 export function makeDescribeRecord(needs: RecordNeeds): DescribeRecord {
   return (wired, action, subject) => {
     if (subject.type === MEMORY_ITEM_TYPE) {
@@ -40,7 +38,11 @@ export function makeDescribeRecord(needs: RecordNeeds): DescribeRecord {
 
     return match(subject.type)
       .with('threads.message', () => readMessageWords(needs, wired, asks, subject.id))
-      .with('threads.thread', () => readThreadWords(needs, wired, asks, subject.id))
+      .with('threads.thread', () => {
+        const name = subject.id === CONVERSATION_THREAD_ID ? 'the conversation' : null;
+
+        return Promise.resolve(name);
+      })
       .with('kernel.action', () => readActionWords(needs, wired, asks, subject.id))
       .otherwise(() => Promise.resolve(null));
   };
@@ -72,21 +74,6 @@ async function readMessageWords(
     userWord: asks.isForUser ? 'you' : needs.ownerName,
     threadWord: asks.isForUser ? 'nixie' : 'you',
   });
-}
-
-function readThreadWords(
-  needs: RecordNeeds,
-  wired: WiredRead,
-  asks: Asks,
-  threadID: string,
-): Promise<string | null> {
-  if (threadID === CONVERSATION_THREAD_ID) {
-    return Promise.resolve('the conversation');
-  }
-
-  const isSeen = asks.threadID === CONVERSATION_THREAD_ID || asks.threadID === threadID;
-
-  return isSeen ? needs.readTaskName(wired, threadID) : Promise.resolve(null);
 }
 
 async function readActionWords(

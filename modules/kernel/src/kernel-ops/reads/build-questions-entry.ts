@@ -1,6 +1,5 @@
 import { buildToolName } from '../../host/build-tool-name.ts';
 import type { KernelOperationEntry, KernelOpsKit } from '../../kernel-parts.ts';
-import { isCausedBy } from '../../questions/decisions/is-caused-by.ts';
 import type { KernelOperations } from '../../types.ts';
 import { KERNEL_TOOL_NAMES } from '../constants.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
@@ -48,16 +47,17 @@ export function buildQuestionsEntry(kit: KernelOpsKit): KernelOperationEntry {
       const proposals = [];
 
       for (const question of questions) {
-        const isMine =
-          question.actorID === action.actor.id &&
-          action.cause.some((subject) => isCausedBy(question.cause, subject));
+        const isMine = question.actorID === action.actor.id;
 
         const tool = buildToolName(
           question.operation,
           kit.context.operations.get(question.operation)?.operation.toolName,
         );
 
-        if ((filter.by !== 'me' || isMine) && (filter.tool === undefined || filter.tool === tool)) {
+        if (
+          (filter.by === undefined || (filter.by === 'me') === isMine) &&
+          (filter.tool === undefined || filter.tool === tool)
+        ) {
           proposals.push({ ...question, tool });
         }
       }

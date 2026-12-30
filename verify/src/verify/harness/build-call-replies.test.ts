@@ -52,12 +52,17 @@ test.each([
   ],
   ['log_read', {}, 'entries', [{ who: 'user' }, 'messageID', 'old', 'new', 'new']],
   ['log_read', { query: 'Tea' }, 'entries', [{ who: 'user' }, 'messageID', 'new', 'old', 'new']],
-  ['tasks_list', {}, 'tasks', [{ name: 'Tea' }, 'taskID', 'old', 'new', 'new']],
+  ['threads_list', {}, 'threads', [{ subject: 'Stone steps' }, 'threadID', 'new', 'old', 'new']],
   ['coding_list', {}, 'sessions', [{ name: 'Tea' }, 'codingID', 'new', 'old', 'new']],
   ['gmail_search', {}, 'messages', [{ subject: 'Tea' }, 'messageID', 'new', 'old', 'new']],
   ['mail_list', {}, 'mails', [{ subject: 'Tea' }, 'mailID', 'new', 'old', 'new']],
   ['results_read', {}, 'results', [{ name: 'Tea' }, 'actionID', 'new', 'old', 'new']],
-  ['tasks_runs', {}, 'runs', [{ taskID: 'tea' }, 'runID', 'new', 'old', 'new']],
+  [
+    'threads_read',
+    { threadID: 'th_steps' },
+    'messages',
+    [{ text: 'Wet' }, 'messageID', 'old', 'new', 'new'],
+  ],
   ['texts_list', {}, 'texts', [{ from: 'Tea' }, 'textID', 'new', 'old', 'new']],
   ['actions_list', {}, 'records', [{ tool: 'tea' }, 'actionID', 'old', 'new', 'new']],
   [
@@ -237,7 +242,7 @@ test.each([
   ['log_read', { about: 'tea' }, [{ next: '7_7' }, { after: '7_7' }, 'first']],
   ['memory_recall', {}, [{ after: '7' }, { after: '7' }, 'first']],
   ['places_list', {}, [{ nextAfter: 'plc_7' }, { after: 'plc_7' }, 'second']],
-  ['tasks_runs', {}, [{ cursor: '7' }, { cursor: '7' }, 'first']],
+  ['threads_list', {}, [{ next: '7' }, { cursor: '7' }, 'first']],
   ['wallet_read', {}, [{ next: 'pur_7' }, { before: 'pur_7' }, 'first']],
 ] as const)('it takes the right match from two pages of %s with input %j', (from, input, page) => {
   const [ending, cursor, expected] = page;

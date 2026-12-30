@@ -66,7 +66,7 @@ test('it renders each proposal and action in a line of its own, and claims no ap
   );
 
   expect(text?.split('\n')).toStrictEqual([
-    'This is where the task stands in nixie’s records, which a summary may have lost.',
+    'These are the proposals and actions in nixie’s records, which a summary may have lost.',
     'Proposals:',
     '- proposal k7f2 (action): still waiting for Rowan’s answer, so do not act as if it were approved',
     '- proposal a1b2 (action): declined by Rowan, so do not act on it',

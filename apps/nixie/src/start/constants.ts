@@ -43,7 +43,6 @@ export const READER_KIND = 'reader';
 
 // The kinds of thread, by the feature that runs each, as the capabilities table names them.
 export const CONVERSATION_FEATURE = 'conversation' satisfies NixieFeatureName;
-export const TASKS_FEATURE = 'tasks';
 
 // The caller that the reads nixie makes as a turn begins stand under.
 export const CONTEXT_CALLER = 'context';
@@ -55,7 +54,19 @@ export const CONTEXT_OPERATIONS = [
   'models.context',
 ] as const;
 
-// What a task may wait for.
+// What the work of every added agent may use beside the tools it was given: the reads nixie makes as
+// a turn begins, reading back what its own tools returned, and taking back its own question.
+export const AGENT_KEPT_OPERATIONS = [
+  ...CONTEXT_OPERATIONS,
+  'agent.read-results',
+  'calls.goodbye',
+  'kernel.withdraw',
+] as const satisfies readonly (keyof NixieOperations)[];
+
+// What those reads and that withdrawal let an added agent do, as the card for one words it.
+export const AGENT_KEPT_ACCESS =
+  "It sees which of your Google accounts are connected and whether they work, sees when your model's key ends soon, rereads its own results, ends its calls and takes back its own questions.";
+
 export const NIXIE_TRIGGERS = [
   'time.at',
   'time.repeats',
@@ -65,53 +76,6 @@ export const NIXIE_TRIGGERS = [
   'screens.changed',
   'mail.arrived',
 ] as const;
-
-// What starts a task by each trigger, for a wait that has no words of its own.
-export const TRIGGER_DESCRIPTIONS = {
-  'time.at': 'One time comes.',
-  'time.repeats': 'A time comes again and again.',
-  'conversation.quiet': 'The conversation has been quiet for a while.',
-  'texts.arrived': "A text arrives at the assistant's phone number.",
-  'google.mail-arrived': 'A mail arrives in one of the Google accounts.',
-  'screens.changed': 'A wall screen goes online or offline.',
-  'mail.arrived': "A mail arrives in the assistant's own mailbox.",
-} as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
-
-// Each kind of place that a task may list, for your one yes to cover what its tools change there.
-export const TASK_PLACE_KINDS = [
-  'address',
-  'host',
-  'origin',
-  'payment-frame',
-  'repository-host',
-  'server',
-] as const;
-
-// The memory and skill operations that a task has by a setting of its own, and what comes with the tool
-// that starts a task. Memory brings some of its tools to a task by itself. The others need memory and
-// also have to be named by the task's list of tools, when it has one.
-export const TASK_SETTING_TOOLS = {
-  memoryReads: ['memory.recall', 'memory.list-unused'],
-  memoryWrites: [
-    'memory.remember',
-    'memory.edit',
-    'memory.retire',
-    'memory.restore',
-    'memory.pin',
-    'memory.move-topic',
-    'memory.forget',
-    'memory.list',
-    'memory.read-versions',
-    'memory.notices',
-    'memory.undo',
-
-    // This one only reads. Opening a kept moment needs memory, but it can't come by itself, because a
-    // task whose list of tools leaves it out would then get it.
-    'moments.read',
-  ],
-  skillReads: ['skills.read'],
-  starterReads: ['models.list-for-tasks'],
-} as const satisfies Record<string, readonly (keyof NixieOperations)[]>;
 
 // What a host command does, as a rule's effects: issue the codes that sign a device in while
 // nobody can.
@@ -139,20 +103,12 @@ export const HOST_MEMORY_ACTIONS = [
   'memory.forget',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
-// What the host's commands do to a task that can't be undone, which a starter rule allows.
-export const HOST_TASK_ACTIONS = [
-  'agent.interrupt',
-  'tasks.stop',
-] as const satisfies readonly (keyof NixieOperations)[];
-
 // Every operation that a host command runs by name, for when no browser can sign in. The host socket
 // runs no other by name.
 export const HOST_ACTIONS = [
   ...HOST_CODE_OPERATIONS,
   ...HOST_APPROVAL_ACTIONS,
   ...HOST_MEMORY_ACTIONS,
-  ...HOST_TASK_ACTIONS,
-  'tasks.read',
   'kernel.pause',
   'kernel.resume',
   'threads.read-restored',
@@ -249,7 +205,7 @@ export const WAKE_SETTINGS = {
 // your answer.
 export const LONG_QUESTIONS = {
   skill: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
-  ruleChange: ['rules.change', 'rules.grant', 'rules.suggest'],
+  ruleChange: ['rules.change', 'rules.suggest'],
   prompt: ['instructions.edit'],
 } as const satisfies Partial<
   Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
@@ -266,7 +222,7 @@ type WalletEffect = 'wallet.open-locked' | 'wallet.repeat-unconfirmed' | 'wallet
 // What asks whatever a rule says, beside what widens access, such as an act that opens a locked entry
 // and a payment that may be the second one.
 export const ALWAYS_ASK: readonly Effect[] = [
-  'tasks.give-own-note',
+  'agents.create',
   'vault.add-site',
   'vault.open-locked',
   'wallet.repeat-unconfirmed',

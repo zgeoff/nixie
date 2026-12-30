@@ -13,15 +13,12 @@ import {
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
 import { createRules, renderHeld } from '@heynixie/rules';
-import type { Grant } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
-import { createTasks } from '@heynixie/tasks';
-import type { NamedModel, TaskAccount } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import type { PastedSpan, Recent } from '@heynixie/threads';
 import { buildChores, buildPost, buildYard } from '@heynixie/threads/test-utils';
-import { TIME_OPERATIONS, createTime } from '@heynixie/time';
+import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
 import { createToolSurface } from '@heynixie/tool-surface';
 import invariant from 'tiny-invariant';
@@ -29,19 +26,18 @@ import { z } from 'zod';
 import { buildNixieFiles } from '../../files/build-nixie-files.ts';
 import { TOOL_WORDING } from '../../loop/tool-wording.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
-import { RESULTS_KEPT_MS, TASK_SETTING_TOOLS } from '../../start/constants.ts';
+import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import type { Actors } from '../../start/types.ts';
 import { buildDevices } from './build-devices.ts';
 import { buildScriptedModel } from './build-scripted-model.ts';
-import { COLUMNS, TRIGGERS, WORK } from './constants.ts';
-import { listTestTaskTools } from './list-test-task-tools.ts';
+import { COLUMNS, WORK } from './constants.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
 
 interface ProposalFilter {
-  readonly by?: 'me';
+  readonly by?: 'me' | 'others';
   readonly tool?: string;
 }
 
@@ -54,7 +50,6 @@ const ACTORS: Actors = {
   screen: { id: 'screen', label: 'Screen' },
 };
 
-const TRANSCRIPT = z.array(z.looseObject({ text: z.string().nullable() }));
 const ZONE = 'Europe/London';
 
 // A Tuesday, when London's clocks read UTC.
@@ -101,15 +96,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // The user's zone, which a test changes as the user would.
   const zone = { name: ZONE };
-
-  // The models that the user marked for tasks, which a test sets.
-  const taskModels: NamedModel[] = [];
-
-  // The accounts that are on, which a test sets.
-  const accounts: TaskAccount[] = [];
-
-  // What each request of a task costs, or null while its model has no price.
-  const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
   let facts: Facts = { outage: null };
   const readZone = () => Promise.resolve(zone.name);
 
@@ -158,37 +144,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const rules = createRules({
       consent: buildNixieConsent(ACTORS, { canTap: false, isPresent: () => false }),
       readZone,
-      grants: {
-        read: async (wired, subject): Promise<Grant | null> => {
-          const grant = await tasks.readTaskGrant(wired, subject);
-
-          return grant === null ? null : { ...grant, actorID: ASSISTANT.id };
-        },
-      },
-    });
-
-    const tasks = createTasks({
-      threadID: 'conversation',
-      listTriggers: () =>
-        [...TRIGGERS, 'conversation.quiet'].map((name) => ({ name, description: `${name} comes` })),
-      settingTools: TASK_SETTING_TOOLS,
-      listModels: () => Promise.resolve(taskModels),
-      accounts: { types: ['mail.account'], list: () => Promise.resolve(accounts) },
-      readPassed: time.readPassed,
-      listTools: () => listTestTaskTools(columns.get('tasks') ?? [], market),
-      renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
-      time: TIME_OPERATIONS,
-      ownerName: 'your human',
-      isOwner: (actor) => actor.id === USER.id,
-      findPrice: () => Promise.resolve(prices.dollarsEach),
-      rules: {
-        offer: (wired, task, grant, ...args) =>
-          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, ...args),
-        takeBack: rules.takeBackGrant,
-        trim: rules.trimGrant,
-        parsePlaces: rules.parseGrantPlaces,
-        collectWiderPlaces: rules.collectWiderPlaces,
-      },
     });
 
     const service = threads.create({
@@ -196,7 +151,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       userID: USER.id,
       operationsFor: (kind) => columns.get(kind) ?? WORK,
       isKindNamed: () => true,
-      wakeLimit: { times: (wired) => tasks.readWakeLimit(wired), tells: 'conversation' },
+      wakeLimit: { times: (wired) => chat.readWakeLimit(wired), tells: 'conversation' },
       isRecordSearchable: true,
       scrubText: (text) => text,
       giveFiles: filing.give,
@@ -208,24 +163,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       files: filing.readThreadFile,
       scrubber: { scrubText: (text) => text, scanText: () => null },
       model: {
-        readModel: async (wired, asked) => {
-          const named =
-            asked.feature === 'tasks' ? await tasks.readTaskModel(wired, asked.threadID) : null;
-
-          // The turn of a task waits while the model that the task names is gone.
-          return named === null || taskModels.some((one) => one.name === named)
-            ? buildScriptedModel({ ...model, canLoadTools: options.startsLoaded !== undefined })
-            : { kind: 'model', provider: 'orchard', text: `${named} is gone.` };
-        },
+        readModel: () =>
+          Promise.resolve(
+            buildScriptedModel({ ...model, canLoadTools: options.startsLoaded !== undefined }),
+          ),
       },
       startsLoaded: options.startsLoaded ?? 'all',
       surfaces: [createToolSurface()],
       toolWording: TOOL_WORDING,
-      readThreadNames: async (wired, threadID) => {
-        const taskName = await tasks.readTaskName(wired, threadID);
-
-        return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };
-      },
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: `the ${threadID}` }),
       wordRuling: renderHeld,
       triggers: service.readTriggers,
       readContext: () => Promise.resolve(options.contextSources ?? []),
@@ -277,7 +223,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         yard,
         devices.feature,
         chores.feature,
-        tasks.feature,
         rules.feature,
         market,
         letters.feature,
@@ -318,11 +263,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // Does one action as the user, and returns how it came out.
   const attempt = async (operation: string, input: unknown, cause: readonly SubjectRef[] = []) => {
-    // Each shares its tool name with the user's own way to message a task.
-    const reach = listAllReach<OperationsOf<typeof parts.features, typeof parts.services>>(parts, [
-      'tasks.message',
-      'tasks.send',
-    ]);
+    const reach = listAllReach<OperationsOf<typeof parts.features, typeof parts.services>>(
+      parts,
+      [],
+    );
 
     const capability = testHost.host.capability(USER, reach, { cause });
 
@@ -346,7 +290,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   };
 
   if (options.wakeLimit !== undefined) {
-    await act('tasks.set-wake-limit', { times: options.wakeLimit });
+    await act('conversation.set-wake-limit', { times: options.wakeLimit });
   }
 
   const readQuestions = async () => {
@@ -359,28 +303,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     return open.value;
   };
 
-  const listTaskThreadIDs = async (): Promise<readonly string[]> => {
-    const opened = await testHost.store.withReadTransaction((tx) =>
-      EVENTS_OWNER.toTables(tx)
-        .selectFrom('events_log')
-        .select('subject_id')
-        .where('kind', '=', 'threads.opened')
-        .where('subject_id', 'like', 'tasks/%')
-        .orderBy('seq')
-        .execute(),
-    );
-
-    return opened.map((row) => row.subject_id);
-  };
-
   return {
     startMs: START_MS,
     script: scripted.push,
     requests: scripted.requests,
     model,
-    prices,
-    taskModels,
-    accounts,
     parcels: post,
     fileReads,
     columns,
@@ -418,30 +345,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     // Every byte of the store, as text.
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
 
-    listTaskThreadIDs,
     rebuildOnRestart: () => seedStaleProjections(testHost.store),
-    readCleanupEvents: async () => {
-      const queued = await testHost.readKindPayloads('tasks.transcript-queued');
-      const erased = await testHost.readKindPayloads('tasks.transcript-erased');
-
-      return { queued: queued.length, erased: erased.length };
-    },
     readThreadFile: (threadID: string, fileID: string) =>
       parts.filing.readThreadFile.readInfo(threadID, fileID),
-
-    // What the model read and wrote that the log can still open, for each thread of tasks in the order
-    // they opened.
-    readTaskTranscripts: async () => {
-      const threadIDs = await listTaskThreadIDs();
-
-      return Promise.all(
-        threadIDs.map(async (threadID) => {
-          const entries = await act('agent.transcript', { threadID });
-
-          return TRANSCRIPT.parse(entries).flatMap((entry) => entry.text ?? []);
-        }),
-      );
-    },
 
     // What the log keeps of each message of every thread, a forgotten one as erased.
     readThreadEvents: () =>

@@ -7,6 +7,7 @@ import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
+import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { LISTED_MOMENTS } from './constants.ts';
 import { MomentsExport } from './moments-export.tsx';
@@ -42,9 +43,10 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
     getNextPageParam: (page) => page.next ?? undefined,
   });
 
-  const moments = (found.data?.pages.flatMap((page) => page.moments) ?? []).toSorted(
-    (left, right) => right.keptAtMs - left.keptAtMs,
-  );
+  const rows = found.data?.pages.flatMap((page) => page.moments) ?? [];
+
+  const moments =
+    query === undefined ? rows.toSorted((left, right) => right.keptAtMs - left.keptAtMs) : rows;
 
   const isWordsOnly = query !== undefined && found.data?.pages[0]?.isMeaningReady === false;
 
@@ -159,6 +161,7 @@ function MomentRow(props: MomentRowProps): ReactNode {
   const moment = props.moment;
   const title = moment.title ?? 'A moment that nixie cannot read';
   const reflections = moment.reflectionCount;
+  const origin = useThreadOrigin({ threadID: moment.threadID, atMs: null }).origin;
 
   return (
     <li aria-label={title} className={pageStyles.row}>
@@ -170,7 +173,15 @@ function MomentRow(props: MomentRowProps): ReactNode {
         {title}
       </Link>
       <span className={pageStyles.muted}>
-        Kept by {moment.taskName === null ? 'nixie' : `the task “${moment.taskName}”`}{' '}
+        Kept{' '}
+        {origin === null ? null : (
+          <>
+            in{' '}
+            <Link className={pageStyles.link} to={origin.to}>
+              {origin.label}
+            </Link>{' '}
+          </>
+        )}
         <ShownTime atMs={moment.keptAtMs} />
         {moment.editedAtMs === null ? null : (
           <>

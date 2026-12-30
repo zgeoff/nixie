@@ -114,7 +114,7 @@ export interface GivenFiles {
 
   // Texts in fields that take a file or a text. One that names no file is left out.
   readonly maybeFileIDs: readonly string[];
-  readonly threadID: string;
+  readonly threadID: string | null;
 
   // An upload the message claims goes when the message does.
   readonly message: SubjectRef;
@@ -293,6 +293,9 @@ export interface FilesTables {
 
     // the thread it was made in, or else the first it was opened to
     thread_id: string | null;
+
+    // The thread recorded by the save, before a later message could open it to another thread.
+    made_in_thread_id: string | null;
   };
   files_opens: { file_id: string; thread_id: string };
 }

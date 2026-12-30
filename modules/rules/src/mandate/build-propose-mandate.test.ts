@@ -28,7 +28,6 @@ async function setupTest() {
   const notebook = kit.feature({ operations: { 'notebook.write': write } });
 
   const rules = createRules({
-    grants: null,
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
       you: 'owner',

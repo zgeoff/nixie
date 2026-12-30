@@ -3,7 +3,6 @@ import {
   HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
   HOST_PLACE_OPERATIONS,
-  HOST_TASK_ACTIONS,
   SCREEN_CHANGES,
   SIGN_IN_OPERATIONS,
   WALL_SCREEN_OPERATIONS,
@@ -97,13 +96,6 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: "Forgetting a fact never asks on nixie's own machine, because you typed the command.",
     },
     {
-      name: 'allow-host-tasks',
-      ruling: 'allow',
-      actors: [actors.host.id],
-      effects: [...HOST_TASK_ACTIONS],
-      note: "Interrupting or stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
-    },
-    {
       name: 'allow-log-export',
       ruling: 'allow',
       actors: [actors.host.id],
@@ -119,26 +111,17 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
   ];
 }
 
-// Starter rules allow background work by name. The solver's host is the site that answers a page's
+// The solver's host is the site that answers a page's
 // challenge. An installation without a solver has its rule too, so one set up later may be asked.
 export function buildNixieStarterRules(actors: Actors, solverHost: string): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),
     {
-      name: 'allow-tasks',
+      name: 'allow-trigger-time-changes',
       ruling: 'allow',
-      effects: [
-        'tasks.create',
-        'tasks.change',
-        'tasks.message',
-        'tasks.send',
-        'tasks.stop',
-        'tasks.end',
-        'time.skip',
-        'time.postpone',
-      ],
+      effects: ['time.skip', 'time.postpone'],
       impact: { destinations: 'none' },
-      note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
+      note: 'Skipping or postponing a trigger occurrence never asks.',
     },
     {
       name: 'allow-coding-starts',
@@ -150,7 +133,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
     {
       name: 'allow-coding-sessions',
       ruling: 'allow',
-      effects: ['coding.steer', 'coding.message', 'coding.stop'],
+      effects: ['coding.steer', 'coding.choose', 'coding.message', 'coding.stop'],
       note: 'Working with a session that nixie follows never asks.',
     },
     {
@@ -256,7 +239,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       ruling: 'allow',
       effects: ['calls.ring', 'calls.brief'],
       impact: { destinations: 'none' },
-      note: 'Ringing you, and passing words to your call, never asks. Do not disturb and quiet hours still hold.',
+      note: 'Ringing you, and passing words to your call, never asks. Do not disturb still holds.',
     },
     {
       name: 'allow-screens',
@@ -302,17 +285,20 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
         'recordings.disconnect',
         'web.disconnect',
         'google.remove-client',
+        'google.drive-edit-doc',
+        'google.drive-edit-sheet',
         'mail.disconnect',
         'texts.disconnect',
         'mcp.disconnect',
         'coding.disconnect',
         'coding.close',
+        'coding.choose',
         'devices.revoke',
         'vault.edit',
         'vault.lock',
         'wallet.mark-not-charged',
+        'wallet.mark-paid',
         'rules.end-mandate',
-        'rules.take-back-grant',
         'screens.switch',
         'screens.remove',
         'conversation.start-fresh',

@@ -163,12 +163,12 @@ test('it refuses to remove a model that a choice names, and removes it once none
   });
 
   await ctx.owner.act('models.choose', {
-    taskModels: { careful: { choice, about: 'For research.' } },
+    agentModels: { careful: { choice, about: 'For research.' } },
   });
 
   const used = await ctx.readRefusal(removal);
 
-  await ctx.owner.act('models.choose', { taskModels: { careful: null } });
+  await ctx.owner.act('models.choose', { agentModels: { careful: null } });
 
   const removed = await ctx.readRefusal(removal);
 

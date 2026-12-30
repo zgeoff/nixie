@@ -25,8 +25,8 @@ export interface InstalledHostOptions<
 }
 
 // Opens the installation and starts a host on it as a distribution does, with the worker loops
-// running. Left out, the policy allows all, nothing is scrubbed, no upgrade is copied and every late
-// notice is taken. A refusal closes the store.
+// running. Left out, the policy allows all, nothing is scrubbed and every late notice
+// is taken. A refusal closes the store.
 export async function startInstalledHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
@@ -49,8 +49,6 @@ export async function startInstalledHost<
 
   const installation = await openInstallation(store, {
     rootKeyTexts: [],
-    beforeUpgrade: null,
-    endUpgrade: null,
     ...options,
   });
 

@@ -19,9 +19,6 @@ the assistant can edit, retire or restore the same skill and share its history.
 - card: the user reads on the card of a waiting edit what it replaces, and can change the
   replacement.
 - cover: a skill that names tools in its header shows itself before the first call of one of them.
-- task: a task can read the skills you name when you create it. Save the skill `kites` first. In the
-  [tasks map](feature-tasks.md) example, add `"skills":["kites"]` to the `tasks_create` input in
-  `--tool-calls`.
 
 ## How a user reaches it
 

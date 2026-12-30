@@ -32,14 +32,20 @@ enough information to judge the action before it happens. An adapter handles the
 to a particular outside service, such as a mail provider.
 
 Shared services take care of work that means the same thing across features. For example, reminders
-and tasks both need to know when [a local time comes due](../assistant/times.md). The clock can tell
-them when Friday starts without knowing what a task or a reminder is.
+and scheduled threads both need to know when [a local time comes due](../assistant/times.md). The
+clock can tell them when Friday starts.
 
 ## Operations
 
 The operations available to a caller form its capability. A rule can restrict what the assistant
 does with that capability. It can't give the assistant an operation it lacks. Hiding a button or
 leaving a [tool](../assistant/tools.md) out of a model request doesn't withdraw access either.
+
+Each agent has its own identity and tool access. The original agent keeps the installed assistant's
+identity and history. A call keeps the agent it opened with and uses that agent's tool access. Each
+approval stays with the agent that asked. When the user narrows an agent's tool access, the kernel
+withdraws approval requests under the old grant and stops sends that can still be cancelled. If the
+kernel has asked whether a send went out, the question stays open.
 
 In the standard distribution, each operation available at startup needs an explicit choice of
 callers. If that choice is missing, the server refuses to start. A
@@ -56,8 +62,7 @@ would do. The feature supplies both accounts. A change to the second one can inv
 even if the model would still make exactly the same call.
 
 When a feature supplies both an impact assessment and a card description, the kernel asks for the
-assessment first. It passes the same parsed input object to both. For a child task, the feature can
-then show the permissions it calculated from the parent, even when the request left them out.
+assessment first. It passes the same parsed input object to both.
 
 The user can quote a short ID from one [thread](../assistant/threads.md) in another. Each kind of
 item has a distinct prefix across the installation, so a reminder and a message can't share an ID.
@@ -65,12 +70,13 @@ item has a distinct prefix across the installation, so a reminder and a message 
 ## Wiring between features
 
 When a reminder comes due, the reminders feature has a message to deliver. The distribution supplies
-a way to deliver it to the conversation. That narrow connection is called a port. Reminders can use
-it without gaining the ability to read the conversation or start other work on the user's behalf.
+a way to post it in the destination thread. That narrow connection is called a port. Reminders can
+use it without gaining the ability to read the conversation or start other work on the user's
+behalf.
 
 For example, marking the reminder as delivered and putting its message on the thread have to succeed
-together. Otherwise a crash could leave a reminder that looks complete even though the conversation
-never heard about it. The two features can share that one change while keeping separate
+together. Otherwise a crash could leave a reminder that looks complete with no post in the thread.
+The two features can share that one change while keeping separate
 [histories](../platform/event-log.md).
 
 ## Configuration

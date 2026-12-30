@@ -64,8 +64,48 @@ test.each([
     code: 'permission_pending',
     procedure: 'session.submit',
     isKeyed: false,
+    kind: 'refused',
+    canClear: false,
+    reason: 'The session shows a permission prompt. Read it and pick with coding_choose',
+  },
+  {
+    code: 'timeout',
+    procedure: 'session.choose',
+    isKeyed: false,
     kind: 'unknown',
     canClear: null,
+  },
+  {
+    code: 'menu_changed',
+    procedure: 'session.choose',
+    isKeyed: false,
+    kind: 'refused',
+    canClear: false,
+    reason: 'Read the menu again with coding_choose before picking',
+  },
+  {
+    code: 'menu_label_mismatch',
+    procedure: 'session.choose',
+    isKeyed: false,
+    kind: 'refused',
+    canClear: false,
+    reason: 'Read the menu again with coding_choose before picking',
+  },
+  {
+    code: 'menu_busy',
+    procedure: 'session.choose',
+    isKeyed: false,
+    kind: 'refused',
+    canClear: false,
+    reason: 'Read the menu again with coding_choose before picking',
+  },
+  {
+    code: 'unsupported',
+    procedure: 'session.menu',
+    isKeyed: false,
+    kind: 'refused',
+    canClear: false,
+    reason: "nixie can't read this agent's menus. Write to it with coding_steer",
   },
   {
     code: 'host_leased',
@@ -182,6 +222,6 @@ test.each([
   }).toStrictEqual({
     kind: row.kind,
     canClear: row.canClear,
-    reason: row.kind === 'missing' ? null : row.code,
+    reason: row.kind === 'missing' ? null : (row.reason ?? row.code),
   });
 });

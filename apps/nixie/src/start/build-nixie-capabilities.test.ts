@@ -6,7 +6,6 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import { buildListedNixie } from './build-listed-nixie.ts';
 import { buildNixieCapabilities } from './build-nixie-capabilities.ts';
 import { CONTEXT_OPERATIONS } from './constants.ts';
-import { listNixieTaskTools } from './test-utils/list-nixie-task-tools.ts';
 
 function setupTest() {
   const listed = buildListedNixie();
@@ -20,9 +19,6 @@ function setupTest() {
         hasRenderer,
         features: listed.plan.features,
       }),
-    readTaskToolNames: () => listNixieTaskTools().map((tool) => tool.name),
-    readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
-      listNixieTaskTools(() => ({ features: [], rows })).map((tool) => tool.name),
     startHost: (withCodeRunner: boolean) => {
       const fake = createFakeCodeRuntime(runFakeLines);
 
@@ -30,88 +26,10 @@ function setupTest() {
         ? { codeRunner: { runtime: fake.runtime, image: 'code-test' } }
         : {};
 
-      return startAssistantTestHost(
-        [
-          { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
-          { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
-
-          // for the turn the task's report wakes, on its own or with the post
-          { text: 'Thanks.', when: (request) => !request.system.includes('Compare kettles') },
-        ],
-        options,
-      );
+      return startAssistantTestHost([{ text: 'Noted.' }], options);
     },
   };
 }
-
-test.each([true, false])(
-  'it gives chat and background work shared tools with a code runner set to %s',
-  async (hasCode) => {
-    const ctx = setupTest();
-
-    const testHost = await ctx.startHost(hasCode);
-
-    await testHost.nixie.you.act('tasks.create', {
-      name: 'Compare kettles',
-      brief: 'Compare three kettles and report the quietest.',
-    });
-
-    await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic.' });
-
-    const toolNames = await waitFor(() => {
-      const named = {
-        conversation: testHost.scripted.requests
-          .find((request) => !request.system.includes('Compare kettles'))
-          ?.tools.map((tool) => tool.name),
-        task: testHost.scripted.requests
-          .find((request) => request.system.includes('Compare kettles'))
-          ?.tools.map((tool) => tool.name),
-      };
-
-      expect(named).toStrictEqual({ conversation: expect.any(Array), task: expect.any(Array) });
-
-      return named;
-    });
-
-    const shared = [
-      'devices_issue_code',
-      'files_list',
-      'health_read',
-      'log_read_result',
-      'models_read',
-      'notifications_change_settings',
-      'proposals_list',
-      'rules_list_all',
-      'spending_read',
-      'vault_read_entries',
-    ];
-
-    for (const names of [toolNames.conversation, toolNames.task]) {
-      expect(names).toIncludeAllMembers(shared);
-      expect(names).not.toIncludeAnyMembers(['devices_revoke_passkey', 'secrets_reveal']);
-      expect(names?.includes('code_run')).toBe(hasCode);
-    }
-  },
-);
-
-test('it lets a task be granted the new setup and inspection tools', () => {
-  const ctx = setupTest();
-
-  expect(ctx.readTaskToolNames()).toIncludeAllMembers([
-    'coding_connect',
-    'computer_read',
-    'files_open',
-    'notifications_read',
-    'rules_list_all',
-    'spending_read',
-  ]);
-});
-
-test("it lets a task be granted a test feature's tool that the test's own row gives tasks", () => {
-  const ctx = setupTest();
-
-  expect(ctx.readTaskToolNamesWith({ 'garden.read': ['tasks'] }).at(-1)).toBe('garden_read');
-});
 
 test('it lists no group of a feature that is off', async () => {
   const ctx = setupTest();
@@ -142,40 +60,48 @@ test('it lists no group of a feature that is off', async () => {
   }).toStrictEqual({ notebook: true, code: true, names: ['files_send'] });
 });
 
-test('it gives chat, background work and calls the same reach outside the task-specific operations', () => {
-  const ctx = setupTest();
-  const capabilities = ctx.build(true, true, true, true);
+test('it gives chat and calls the same tool reach, with goodbye reserved for calls', () => {
+  const capabilities = setupTest().build(true, true, true, true);
+  const chat = capabilities.forKind('conversation');
+  const call = capabilities.forKind('calls');
 
-  const [chat, task, call] = ['conversation', 'tasks', 'calls'].map((kind) =>
-    capabilities
-      .forKind(kind)
-      .filter((name) => !name.startsWith('tasks.') && name !== 'calls.goodbye'),
-  );
+  expect(call.filter((name) => name !== 'calls.goodbye')).toStrictEqual([...chat]);
 
-  expect(task).toStrictEqual(chat);
-  expect(call).toStrictEqual(chat);
-  expect(capabilities.forKind('calls')).toIncludeAllMembers(['calls.goodbye', 'tasks.message']);
-  expect(capabilities.forKind('calls')).not.toIncludeAnyMembers(['tasks.end', 'tasks.send']);
-  expect(capabilities.forKind('tasks')).toIncludeAllMembers(['tasks.end', 'tasks.send']);
-  expect(capabilities.forKind('tasks')).not.toIncludeAnyMembers(['calls.goodbye', 'tasks.message']);
+  expect(call).toIncludeAllMembers([
+    'kernel.activity',
+    'kernel.questions',
+    'kernel.withdraw',
+    'models.read-copy',
+    'models.inspect-request-reference',
+    'models.inspect-reply-reference',
+    'instructions.render-reference',
+    'calls.goodbye',
+  ]);
+
+  expect(call).not.toIncludeAnyMembers([
+    'agents.choose-default',
+    'agent.interrupt',
+    'kernel.answer',
+    'notifications.turn-on',
+    'notifications.turn-off',
+    'secrets.reveal',
+  ]);
 });
 
-test('it keeps code runs from the conversation and a task with no code runner, and lets both send you a file', () => {
+test('it keeps code runs from the conversation with no code runner, and still lets it send you a file', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(false);
 
   expect({
     conversation: capabilities.forKind('conversation').filter((name) => name.startsWith('code.')),
-    tasks: capabilities.forKind('tasks').filter((name) => name.startsWith('code.')),
     you: capabilities.forKind('you').filter((name) => name.startsWith('code.')),
   }).toStrictEqual({
     conversation: ['code.send-file', 'code.forget', 'code.read-sent'],
-    tasks: ['code.send-file', 'code.forget', 'code.read-sent'],
     you: ['code.run', 'code.send-file', 'code.forget', 'code.read-sent'],
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting and steering a coding session, using the computer, starting a script, taking back a question, proposing a place, sending, reading and forgetting a text, reading back what tools returned, a fetch and a search of the web, reading and writing the mail of its own mailbox, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, a question about a recording, the work in your Google accounts and their state as a turn begins, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
+test('it keeps the internal operations outside the signed-in client capability', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -206,6 +132,7 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'images.profiles',
     'coding.start',
     'coding.steer',
+    'coding.choose',
     'coding.watch',
     'coding.find-sessions',
     'computer.browser-open',
@@ -232,11 +159,8 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'computer.take-back',
     'wallet.pay',
     'wallet.cancel',
+    'wallet.mark-paid',
     'scripts.run',
-    'models.list-for-tasks',
-    'tasks.message',
-    'tasks.send',
-    'tasks.end',
     'kernel.withdraw',
     'texts.send',
     'texts.list',
@@ -244,7 +168,6 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'texts.forget',
     'texts.arrived',
     'rules.suggest',
-    'rules.grant',
     'google.mail-arrived',
     'google.mail-search',
     'google.mail-read',
@@ -265,10 +188,15 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'google.drive-read',
     'google.drive-create',
     'google.drive-change',
+    'google.drive-edit-doc',
+    'google.drive-read-sheet',
+    'google.drive-edit-sheet',
     'google.drive-trash',
     'google.read-status',
     'agent.read-results',
     'devices.rename',
+    'models.inspect-reply-reference',
+    'models.inspect-request-reference',
     'recordings.ask',
     'notifications.push',
     'notifications.send',
@@ -283,6 +211,13 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'mail.send',
     'mail.reply',
     'mail.arrived',
+    'conversation.create',
+    'conversation.post-thread',
+    'conversation.history',
+    'conversation.change-own-model',
+    'conversation.add-agent-to-thread',
+    'conversation.remove-agent-from-thread',
+    'instructions.render-reference',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',
@@ -291,28 +226,13 @@ test('it keeps from you only a change of the notebook, what a task, the host com
   ]);
 });
 
-test('it lets the conversation and a task create and stop a task, and the conversation alone change one', () => {
-  const steering = ['tasks.create', 'tasks.stop', 'tasks.change'];
-  const ctx = setupTest();
-  const capabilities = ctx.build(true);
-
-  expect({
-    conversation: steering.filter((name) => capabilities.forKind('conversation').includes(name)),
-    tasks: steering.filter((name) => capabilities.forKind('tasks').includes(name)),
-  }).toStrictEqual({
-    conversation: ['tasks.create', 'tasks.stop', 'tasks.change'],
-    tasks: ['tasks.create', 'tasks.stop'],
-  });
-});
-
-test('it lets you and the host interrupt a turn, and nobody else', () => {
+test('it gives the user the operation that interrupts a turn', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
   const callers = [
     'you',
     'conversation',
-    'tasks',
     'calls',
     'host',
     'sign-in',
@@ -323,17 +243,48 @@ test('it lets you and the host interrupt a turn, and nobody else', () => {
 
   expect(
     callers.filter((caller) => capabilities.forKind(caller).includes('agent.interrupt')),
-  ).toStrictEqual(['you', 'host']);
+  ).toStrictEqual(['you']);
+});
+
+test('it lets the assistant propose place changes through the shared catalogue', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const assistant = new Set(capabilities.forKind('conversation'));
+
+  expect({
+    assistant: ['places.lift-block', 'places.mark', 'places.rename'].filter((name) =>
+      assistant.has(name),
+    ),
+    host: capabilities.forKind('host').filter((name) => name.startsWith('places.')),
+  }).toStrictEqual({
+    assistant: ['places.lift-block', 'places.mark', 'places.rename'],
+    host: ['places.list', 'places.remove', 'places.mark'],
+  });
+});
+
+test('it lets the assistant manage memory and reserves its context read for the start of a turn', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const assistant = new Set(capabilities.forKind('conversation'));
+
+  expect({
+    assistant: ['memory.forget', 'memory.notices', 'memory.undo', 'memory.context'].filter((name) =>
+      assistant.has(name),
+    ),
+    context: capabilities.forKind('context'),
+  }).toStrictEqual({
+    assistant: ['memory.forget', 'memory.notices', 'memory.undo'],
+    context: ['memory.context', 'google.read-status', 'models.context'],
+  });
 });
 
 test('it never asks before the reads of the turn context, and gives none of them to a thread', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
-  const threads = new Set([
-    ...capabilities.forKind('conversation'),
-    ...capabilities.forKind('tasks'),
-  ]);
+  const threads = new Set(capabilities.forKind('conversation'));
 
   expect({
     context: capabilities.forKind('context'),
@@ -341,35 +292,25 @@ test('it never asks before the reads of the turn context, and gives none of them
   }).toStrictEqual({ context: [...CONTEXT_OPERATIONS], threads: [] });
 });
 
-test('it gives the conversation and a task each some rows of the table', () => {
-  const ctx = setupTest();
-  const capabilities = ctx.build(false);
-
-  expect({
-    conversation: capabilities.forKind('conversation').length > 0,
-    tasks: capabilities.forKind('tasks').length > 0,
-  }).toStrictEqual({ conversation: true, tasks: true });
-});
-
-test('it lets the conversation and a task add a package only when a renderer can unpack it', () => {
+test('it lets the conversation add a package only when a renderer can unpack it', () => {
   const ctx = setupTest();
 
   const listAdders = (hasRenderer: boolean) =>
-    ['conversation', 'tasks', 'calls', 'you'].filter((kind) =>
+    ['conversation', 'you'].filter((kind) =>
       ctx.build(false, false, hasRenderer).forKind(kind).includes('screens.add-package'),
     );
 
   expect({ on: listAdders(true), off: listAdders(false) }).toStrictEqual({
-    on: ['conversation', 'tasks', 'calls', 'you'],
+    on: ['conversation', 'you'],
     off: ['you'],
   });
 });
 
-test('it gives the conversation and a task scripts only when scripts have a place to run', () => {
+test('it gives the conversation scripts only when scripts have a place to run', () => {
   const ctx = setupTest();
 
   const listScripts = (hasScripts: boolean) =>
-    ['conversation', 'tasks', 'calls', 'you'].map((kind) =>
+    ['conversation', 'you'].map((kind) =>
       ctx
         .build(false, hasScripts)
         .forKind(kind)
@@ -380,16 +321,27 @@ test('it gives the conversation and a task scripts only when scripts have a plac
   const yours = ['scripts.result', 'scripts.stop'];
 
   expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
-    on: [reached, reached, reached, yours],
-    off: [[], [], [], yours],
+    on: [reached, yours],
+    off: [[], yours],
   });
 });
 
-test('it gives the computer to the conversation and a task only when there is one, and leaves its page to you', () => {
+test('it gives no caller a task operation or a task-specific model setting', () => {
+  const capabilities = setupTest().build(true, true, true, true);
+
+  const retired = capabilities.rows.filter(
+    (operation) => operation.startsWith('tasks.') || operation === 'models.list-for-tasks',
+  );
+
+  expect(retired).toStrictEqual([]);
+  expect(capabilities.callers).not.toContain('tasks');
+});
+
+test('it gives the computer to the conversation only when there is one, and leaves its page to you', () => {
   const ctx = setupTest();
 
   const listComputer = (hasComputer: boolean) =>
-    ['conversation', 'tasks', 'calls', 'you'].map((kind) =>
+    ['conversation', 'you'].map((kind) =>
       ctx
         .build(false, false, true, hasComputer)
         .forKind(kind)
@@ -426,7 +378,7 @@ test('it gives the computer to the conversation and a task only when there is on
   const yours = ['computer.watch', 'computer.take-over', 'computer.hand-back', ...always];
 
   expect({ on: listComputer(true), off: listComputer(false) }).toStrictEqual({
-    on: [shared, shared, shared, yours],
-    off: [always, always, always, yours],
+    on: [shared, yours],
+    off: [always, yours],
   });
 });

@@ -25,7 +25,7 @@ export function renderNews(news: ShownNews): string {
     .with('rang', () =>
       news.reason === null
         ? `You rang ${name}. The call, ${news.callID}, runs on a thread of its own, ${news.threadID}.`
-        : `A task rang ${name}. The call, ${news.callID}, runs on a thread of its own, ${news.threadID}. The reason it gave:\n${news.reason}`,
+        : `An agent rang ${name}. The call, ${news.callID}, runs on a thread of its own, ${news.threadID}. The reason for the call:\n${news.reason}`,
     )
     .with('answered', () => `${name} answered the call ${news.callID}.`)
     .with(

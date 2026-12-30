@@ -1,8 +1,10 @@
 # google
 
-The user connects a Google account on the "Google" page, `/google`. The assistant then works in that
-account's Gmail, Calendar and Drive. `local` stands in for Google, with the invented accounts
-`fern@example.org` and `moss@example.org`.
+Connect an account on the "Google" page (`/google`) to use Gmail, Calendar, Drive, Docs and Sheets
+with the assistant. On `local`, use the stand-in accounts `fern@example.org` and `moss@example.org`.
+
+Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user-reaches-it) ·
+[How to drive it](#how-to-drive-it) · [Gotchas](#gotchas)
 
 ## Sub-features
 
@@ -11,7 +13,8 @@ account's Gmail, Calendar and Drive. `local` stands in for Google, with the inve
 - connect: the user leaves for Google's page, allows an account there and comes back. The page lists
   the account with its state and its permissions. When the user cancels on Google's page, nixie says
   that it is not signed in.
-- sign-in-again: the user signs in again to an account in the list. nixie refuses another account.
+- sign-in-again: press "Sign in again" for an account in the list and use your passkey. nixie
+  refuses a sign-in to a different account.
 - off: the assistant has no Google tools while the only account is off. "Turn on" needs no new
   sign-in.
 - forget: "Forget" opens a question, and "Forget for good" erases the account. The page then says
@@ -25,6 +28,12 @@ account's Gmail, Calendar and Drive. `local` stands in for Google, with the inve
 - calendar: an event with a guest whom the user doesn't know waits on a card, and Google mails the
   guest. An event with no guest needs no card.
 - files: the assistant makes a file in Drive with no card.
+- doc-passages: ask the assistant to edit a passage in place in a Google Doc, including a shared
+  Doc. The starter rules allow the edit without a card.
+- sheet-values: ask the assistant to read a sheet or range, write cells or add rows. The starter
+  rules allow the edits without a card.
+- shared-doc-replacement: nixie asks by default before replacing the whole text of a Doc that others
+  can read. The card says that others can read the Doc. A rule can allow the replacement.
 - missing-permission: the page names a permission that the user left out, and the tools that need
   it. Can't be driven: the stand-in's page has no permissions to untick.
 - ended-sign-in: nixie tells the user on the page, and the assistant, that Google ended a sign-in.
@@ -35,7 +44,7 @@ account's Gmail, Calendar and Drive. `local` stands in for Google, with the inve
 ## How a user reaches it
 
 - Open "Google" in the main navigation to connect an account, turn it off or forget it.
-- Ask in the conversation for something in Gmail, Calendar or Drive.
+- Ask the assistant in the conversation to work in Gmail, Calendar, Drive, Docs or Sheets.
 
 ## How to drive it
 
@@ -70,6 +79,32 @@ bun verify gmail sent
 bun verify calendar written
 bun verify drive files
 ```
+
+### Docs and Sheets
+
+On `local`, connect `fern@example.org` to work with the shared Doc "Harbor roster" and the
+spreadsheet "Garden ledger". Queue the reply for the action you want to check. Use
+`bun verify drive files` to inspect the file before and after you send a message as shown in the
+[chat map](feature-chat.md).
+
+```wringer
+bun verify action script-reply --tool-calls '{"calls":[{"name":"drive_search","input":{"query":"Harbor roster"}},{"name":"drive_edit_doc","input":{"fileID":{"from":"drive_search","where":{"name":"Harbor roster"},"field":"fileID"},"changes":[{"find":"The launch is at nine.","replace":"The launch is at eleven."}]}}]}' --text 'I checked the roster.'
+bun verify action script-reply --tool-calls '{"calls":[{"name":"drive_search","input":{"query":"Garden ledger"}},{"name":"drive_edit_sheet","input":{"fileID":{"from":"drive_search","where":{"name":"Garden ledger"},"field":"fileID"},"range":"Orders!A:C","rows":[["13 April","Clay pots",12.5]],"append":true}},{"name":"drive_read_sheet","input":{"fileID":{"from":"drive_search","where":{"name":"Garden ledger"},"field":"fileID"},"range":"Orders!A1:C3"}}]}' --text 'I checked the orders.'
+bun verify action script-reply --tool-calls '{"calls":[{"name":"drive_search","input":{"query":"Harbor roster"}},{"name":"drive_change","input":{"fileID":{"from":"drive_search","where":{"name":"Harbor roster"},"field":"fileID"},"text":"Meet at the east pier."}}]}' --text 'I checked the replacement.'
+```
+
+- Change a passage in the shared Doc. Check that the surrounding text stays the same and the edit
+  goes through without a card.
+- Append a row and read it back. Compare the sheet values from `bun verify model input` with the
+  values in the stand-in. Check that nixie adds the row once, leaves the other cells as they were
+  and shows no card. To write cells in place, leave out `append` and set `range` to the cells to
+  write.
+- Ask to replace the shared Doc's whole text. Check the card for the notice that others can read the
+  Doc. Read the Doc in the stand-in before you answer the card. Follow the
+  [approvals map](feature-approvals.md) to approve or reject the replacement, then read the Doc
+  again. Expect the new text if you approved the card and the original text if you rejected it.
+
+### Incoming mail
 
 To see a mail start a turn, queue a reply that waits for a sender, and send a message:
 

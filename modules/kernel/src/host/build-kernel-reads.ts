@@ -19,7 +19,8 @@ export function buildKernelReads(opened: OpenedKernel): KernelReads {
     });
 
   return {
-    readWaitingQuestions: (caller) => readWaitingQuestions(enter(caller), context),
+    readWaitingQuestions: (caller, withdrawnBy) =>
+      readWaitingQuestions(enter(caller), context, withdrawnBy, wired.readFacts(caller)?.actionID),
     readAskedAction: async (caller, from) => {
       const asked = await readAskedAction(
         enter(caller),

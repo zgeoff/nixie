@@ -6,14 +6,7 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": [
-    ".claude/**",
-    ".reviews/**",
-    ".worktrees/**",
-    "apps/web/src/styled-system/**",
-    // another project's list of patterns, as data
-    "modules/secrets/src/scan/public-rules.generated.ts"
-  ],
+  "ignorePatterns": [".claude/**", ".reviews/**", ".worktrees/**", "apps/web/src/styled-system/**"],
   "rules": {
     // a library contract fixes each name; the project-code-style skill gives the reasons
     "zgeoff/function-verb": ["error", { "exemptNames": ["executeQuery"] }],
@@ -506,7 +499,6 @@
         "modules/files/src/pictures/encode-thumbnail.ts",
         "modules/files/src/pictures/fit-picture.ts",
         "modules/files/src/pictures/probe-is-picture.ts",
-        "modules/files/src/pictures/read-fitting-upload.ts",
         "modules/images/src/pictures/convert-to-png.ts",
         "modules/images/src/pictures/pad-png.ts"
       ],

@@ -1,5 +1,4 @@
-// The seams between the kernel's areas. Each area's builder implements its interface in its own
-// folder (act/, questions/, notices/, sends/); start wires them together. Internal to the package.
+// The kernel's startup code wires these internal interfaces together.
 import type { Transaction } from 'kysely';
 import type { ActsInFlight } from './act/create-acts-in-flight.ts';
 import type { CauseGrants } from './act/create-cause-grants.ts';
@@ -40,6 +39,7 @@ import type {
   QuestionDraft,
   QuestionRow,
   QuestionsAbout,
+  WithdrawalSelection,
 } from './questions/types.ts';
 import type { WithdrawnAsked } from './questions/withdraw-asked.ts';
 import type { RefusedPlaces } from './reach/create-refused-places.ts';
@@ -72,6 +72,7 @@ import type {
   JudgedImpact,
   KernelScope,
   LeftOut,
+  ListedActor,
   Log,
   Outbox,
   Policy,
@@ -159,7 +160,11 @@ export interface FeatureTxScope {
     note: string,
   ) => Promise<void>;
   readonly stopCause: (tx: WriteTransaction, cause: SubjectRef) => Promise<CauseStopped>;
-  readonly withdrawQuestions: (tx: WriteTransaction, subject: SubjectRef) => Promise<number>;
+  readonly withdrawQuestions: (
+    tx: WriteTransaction,
+    subject: SubjectRef,
+    matches?: WithdrawalSelection['matches'],
+  ) => Promise<number>;
   readonly writeHold: (tx: WriteTransaction, change: HoldChange) => Promise<void>;
   readonly readHolds: (tx: ReadTransaction) => Promise<readonly StoreHold[]>;
 }
@@ -328,6 +333,14 @@ export interface KernelContext {
   // The places that the rules keep background work from now.
   readonly refusedPlaces: RefusedPlaces;
 
+  // The subject that all of an added actor's work shares, or null for every other actor.
+  readonly findLifetime: (actorID: string) => SubjectRef | null;
+
+  // Whether work under the cause may go on as the actor, and the added actors to name.
+  readonly isActorBound: (actorID: string, cause: readonly SubjectRef[]) => boolean;
+  readonly isActorRetired: (actorID: string) => boolean;
+  readonly listAddedActors: () => readonly ListedActor[];
+
   // The user's actor ID.
   readonly yourActorID: string;
 
@@ -385,6 +398,9 @@ export interface ResumeRequest {
 
   // When a held answer was given, which an expiry since then doesn't undo; null for an answer now.
   readonly heldAtMs: number | null;
+
+  // Hears that the claimed approval waits for who asked; null when the caller waits with it.
+  readonly onWaiting: (() => void) | null;
 }
 
 // A claim that lost to an earlier answer, an expiry or a withdrawal ends the resume as closed.
@@ -525,19 +541,19 @@ export interface Questions {
     by: Extract<WithdrawnBy, { kind: 'forget' | 'stop' }>,
   ) => Promise<number>;
 
-  // Withdraws each open question whose action uses the subject, or only the asker's when it names
-  // one.
+  // Withdraws open questions whose actions use the subject, filtered by asker when supplied.
   readonly withdrawUsing: (
     ktx: KernelWriteTx,
     subject: SubjectRef,
     asker: Asker | null,
+    selection?: WithdrawalSelection,
   ) => Promise<number>;
 
   // Withdraws the question with the short ID for whoever asked it.
   readonly withdrawAsked: (
     ktx: KernelWriteTx,
     shortID: string,
-    asker: Pick<ActionView, 'actor' | 'cause'>,
+    asker: ActionView['actor'],
   ) => Promise<WithdrawnAsked>;
 
   // Records the first time a client showed the question's card. A later time changes nothing.

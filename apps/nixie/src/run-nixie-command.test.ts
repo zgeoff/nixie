@@ -24,7 +24,6 @@ import { parseLogLines } from '@heynixie/logger';
 import { startImpRuntime } from '@heynixie/sandbox-imp';
 import { startHostImpd } from '@heynixie/sandbox-imp/test-utils';
 import {
-  createUpgradeCopy,
   openNodeFolder,
   openRootKeyRing,
   openSqliteStore,
@@ -330,12 +329,6 @@ function setupTest() {
       await opened.store.close();
     },
 
-    // each folder beside the store that holds an upgrade copy, with the files in it
-    readUpgradeCopies: () =>
-      readdirSync(folder)
-        .filter((name) => name.startsWith('nixie.db.schema-'))
-        .map((name) => ({ name, files: readdirSync(join(folder, name)).toSorted() })),
-
     // every file in the test's folder with its bytes, and each folder by name
     readFolder: () =>
       Object.fromEntries(
@@ -351,14 +344,6 @@ function setupTest() {
           }),
       ),
     readFiles: (name: string) => readdirSync(join(folder, name)).toSorted(),
-
-    // each file in a folder of the test's folder, with its text
-    readTexts: (name: string) =>
-      Object.fromEntries(
-        readdirSync(join(folder, name))
-          .toSorted()
-          .map((file) => [file, readFileSync(join(folder, name, file), 'utf8')]),
-      ),
 
     // a folder of the test's folder holding these files, as the folder storage keeps files
     writeFilesFolder: (name: string, files: Readonly<Record<string, string>>) => {
@@ -580,43 +565,7 @@ test('it starts and stops an installed store with no server when NIXIE_PORT is u
   });
 });
 
-test('it keeps the whole upgrade snapshot beside the data file after a good start', async () => {
-  const ctx = setupTest();
-
-  await ctx.installOneMigrationBehind();
-
-  const code = await ctx.run(['start']);
-
-  expect({ code, lines: ctx.readLog(), copies: ctx.readUpgradeCopies() }).toStrictEqual({
-    code: 0,
-    lines: [{ event: 'nixie.running', dataPath: ctx.dataPath }, { event: 'nixie.stopped' }],
-    copies: [
-      { name: expect.stringMatching(/^nixie\.db\.schema-\d+$/u), files: ['keys.db', 'nixie.db'] },
-    ],
-  });
-});
-
-test('it holds a store put back from its upgrade copy once nixie has written since the copy', async () => {
-  const ctx = setupTest();
-
-  await ctx.installOneMigrationBehind();
-  await ctx.run(['start']);
-
-  const [copy] = ctx.readUpgradeCopies();
-
-  invariant(copy !== undefined, 'the upgrade left no copy');
-
-  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes']);
-
-  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
-    code: 0,
-    line: expect.stringMatching(
-      /; nixie starts held, and runs its work again once you resume it$/u,
-    ),
-  });
-});
-
-test('it refuses a store that a newer release wrote, changes nothing, and says which release to start', async () => {
+test('it refuses a store that a newer release wrote, and changes nothing', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -624,7 +573,7 @@ test('it refuses a store that a newer release wrote, changes nothing, and says w
 
   const code = await ctx.run(['start']);
 
-  expect({ code, lines: ctx.readLog(), copies: ctx.readUpgradeCopies() }).toStrictEqual({
+  expect({ code, lines: ctx.readLog() }).toStrictEqual({
     code: 1,
     lines: [
       {
@@ -634,11 +583,8 @@ test('it refuses a store that a newer release wrote, changes nothing, and says w
         detail: expect.stringMatching(
           /^a newer release wrote this store: it holds version 900 of reminders\.\w+, and this release has version \d+$/u,
         ),
-        wayBack:
-          'Nothing in the store was changed. Start the release that wrote it, or a later one.',
       },
     ],
-    copies: [],
   });
 });
 
@@ -741,7 +687,7 @@ test.each(['15', '0m', '1.5h', 'soon'])(
   },
 );
 
-test("it names the notebook's limits and their defaults in the usage line", async () => {
+test("it names the notebook's character limit and its default in the usage line", async () => {
   const ctx = setupTest();
 
   const code = await ctx.run(['grow']);
@@ -750,7 +696,7 @@ test("it names the notebook's limits and their defaults in the usage line", asyn
     code: 2,
     lines: [
       expect.stringMatching(
-        /; NIXIE_NOTEBOOK_MAX_NOTES \(default 250\) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS \(default 50000\) the most characters of one;/u,
+        /; NIXIE_NOTEBOOK_NOTE_CHARS \(default 50000\) sets the most characters one note holds;/u,
       ),
     ],
   });
@@ -817,7 +763,7 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \[screen\] \| nixie check-encoder \| nixie backup --to <folder> \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-interrupt <id> \| nixie task-stop <id>, with [^;]+ names; to serve the API and web client, /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \[screen\] \| nixie check-encoder \| nixie backup --to <folder> \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery, with [^;]+ names; to serve the API and web client, /u,
     ),
   ]);
 });
@@ -869,20 +815,6 @@ test('it prints the rules, the cards and the mandates of a running nixie', async
       '[]',
       'refused unknown: no card that waits has the ID qst_none; list them with nixie proposals list',
     ],
-  });
-});
-
-test('it reads the task that a running nixie is told to interrupt, and says that there is none', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
-  await ctx.startRunning();
-
-  const code = await ctx.run(['task-interrupt', 'pea-task']);
-
-  expect({ code, lines: ctx.lines.slice(1) }).toStrictEqual({
-    code: 1,
-    lines: ['refused: There is no task with that ID.'],
   });
 });
 
@@ -1288,16 +1220,17 @@ test('it starts with the backup settings of an earlier release, warns first that
   });
 });
 
-test("it copies a stopped nixie's files folder into the backup beside the store, and skips each .partial file", async () => {
+test('it backs up the attachments referenced by a stopped store', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
   const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
-    'c4d2f9e1-file': 'a recording of rain',
+    'c4d2f9e1-file': 'an upload without a reference',
     'd5a8b6c3-file.partial': 'half a picture',
   });
+
+  const kept = await ctx.writeKeptFile(filesDir);
 
   const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], {
     NIXIE_FILES_DIR: filesDir,
@@ -1306,23 +1239,27 @@ test("it copies a stopped nixie's files folder into the backup beside the store,
   expect({
     code,
     files: ctx.readFiles('saved'),
-    copied: ctx.readTexts(join('saved', 'files')),
+    copied: ctx.readFiles(join('saved', 'files')),
+    bytes: readFileSync(join(ctx.folder, 'saved', 'files', kept.fileID)),
   }).toStrictEqual({
     code: 0,
     files: ['files', 'keys.db', 'nixie.db'],
-    copied: { 'b7e3c1a0-file': 'a picture of the beans', 'c4d2f9e1-file': 'a recording of rain' },
+    copied: [kept.fileID],
+    bytes: readFileSync(join(filesDir, kept.fileID)),
   });
 });
 
-test("it copies a running nixie's files folder into the backup its host writes, and skips each .partial file", async () => {
+test('it backs up the attachments referenced by a running store through its host', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
   const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
+    'b7e3c1a0-file': 'an upload without a reference',
     'd5a8b6c3-file.partial': 'half a picture',
   });
+
+  const kept = await ctx.writeKeptFile(filesDir);
 
   await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
 
@@ -1331,7 +1268,8 @@ test("it copies a running nixie's files folder into the backup its host writes, 
   expect({
     code,
     line: ctx.readLog().at(1),
-    copied: ctx.readTexts(join('saved', 'files')),
+    copied: ctx.readFiles(join('saved', 'files')),
+    bytes: readFileSync(join(ctx.folder, 'saved', 'files', kept.fileID)),
   }).toStrictEqual({
     code: 0,
     line: {
@@ -1339,7 +1277,8 @@ test("it copies a running nixie's files folder into the backup its host writes, 
       copyID: expect.any(String),
       copyMs: expect.any(Number),
     },
-    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+    copied: [kept.fileID],
+    bytes: readFileSync(join(filesDir, kept.fileID)),
   });
 });
 
@@ -1368,9 +1307,9 @@ test('it leaves a hard link to the root key out of the backup of a stopped nixie
 
   await ctx.writeInstalledStore();
 
-  const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
-  });
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(filesDir);
 
   linkSync(ctx.rootKeyPath, join(filesDir, 'spare.key'));
 
@@ -1378,9 +1317,9 @@ test('it leaves a hard link to the root key out of the backup of a stopped nixie
     NIXIE_FILES_DIR: filesDir,
   });
 
-  expect({ code, copied: ctx.readTexts(join('saved', 'files')) }).toStrictEqual({
+  expect({ code, copied: ctx.readFiles(join('saved', 'files')) }).toStrictEqual({
     code: 0,
-    copied: { 'b7e3c1a0-file': 'a picture of the beans' },
+    copied: [kept.fileID],
   });
 });
 
@@ -1710,33 +1649,56 @@ test('it says that no store is there to replace and that what you forgot can com
   });
 });
 
-test("it adds each of the backup's files that the files folder lacks, and leaves a file already there as it was", async () => {
+test('it previews and restores referenced attachments and preserves files already there', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
-  const filesDir = ctx.writeFilesFolder('kept-files', {
-    'b7e3c1a0-file': 'a picture of the beans',
-    'c4d2f9e1-file': 'a recording of rain',
-  });
+  const filesDir = join(ctx.folder, 'kept-files');
 
-  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')], { NIXIE_FILES_DIR: filesDir });
+  const present = await ctx.writeKeptFile(filesDir);
+  const missing = await ctx.writeKeptFile(filesDir);
 
-  rmSync(join(filesDir, 'c4d2f9e1-file'));
-  writeFileSync(join(filesDir, 'b7e3c1a0-file'), 'the live picture of the beans');
+  const presentPath = join(filesDir, present.fileID);
+  const missingPath = join(filesDir, missing.fileID);
+  const presentInode = statSync(presentPath).ino;
+  const missingBytes = readFileSync(missingPath);
+  const saved = join(ctx.folder, 'saved');
+
+  const backedUp = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: filesDir });
+
+  invariant(backedUp === 0, 'the backup did not complete');
+  rmSync(missingPath);
   writeFileSync(join(filesDir, 'e9f0a2b4-file'), 'a picture taken since');
 
-  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
+  const preview = await ctx.run(['restore', '--from', saved], { NIXIE_FILES_DIR: filesDir });
+
+  expect({
+    preview,
+    warning: ctx.lines.at(-2),
+    stillMissing: !existsSync(missingPath),
+  }).toStrictEqual({
+    preview: 2,
+    warning: expect.stringContaining('the restore copies files referenced by the snapshot'),
+    stillMissing: true,
+  });
+
+  const code = await ctx.run(['restore', '--from', saved, '--yes'], {
     NIXIE_FILES_DIR: filesDir,
   });
 
-  expect({ code, files: ctx.readTexts('kept-files') }).toStrictEqual({
+  expect({
+    code,
+    files: ctx.readFiles('kept-files'),
+    presentInode: statSync(presentPath).ino,
+    restored: readFileSync(missingPath),
+    other: readFileSync(join(filesDir, 'e9f0a2b4-file'), 'utf8'),
+  }).toStrictEqual({
     code: 0,
-    files: {
-      'b7e3c1a0-file': 'the live picture of the beans',
-      'c4d2f9e1-file': 'a recording of rain',
-      'e9f0a2b4-file': 'a picture taken since',
-    },
+    files: [present.fileID, missing.fileID, 'e9f0a2b4-file'].toSorted(),
+    presentInode,
+    restored: missingBytes,
+    other: 'a picture taken since',
   });
 });
 
@@ -1745,7 +1707,10 @@ test('it preserves an existing files folder at the old restore staging path', as
 
   await ctx.writeInstalledStore();
 
-  const source = ctx.writeFilesFolder('kept-files', { 'fle-saved': 'a saved picture' });
+  const source = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(source);
+
   const destination = ctx.writeFilesFolder('nixie.db.restoring', { sentinel: 'keep this file' });
   const saved = join(ctx.folder, 'saved');
 
@@ -1757,9 +1722,16 @@ test('it preserves an existing files folder at the old restore staging path', as
     NIXIE_FILES_DIR: destination,
   });
 
-  expect({ code, files: ctx.readTexts('nixie.db.restoring') }).toStrictEqual({
+  expect({
+    code,
+    files: ctx.readFiles('nixie.db.restoring'),
+    restored: readFileSync(join(destination, kept.fileID)),
+    sentinel: readFileSync(join(destination, 'sentinel'), 'utf8'),
+  }).toStrictEqual({
     code: 0,
-    files: { 'fle-saved': 'a saved picture', sentinel: 'keep this file' },
+    files: [kept.fileID, 'sentinel'].toSorted(),
+    restored: readFileSync(join(source, kept.fileID)),
+    sentinel: 'keep this file',
   });
 });
 
@@ -1799,6 +1771,7 @@ test('it restores a saved file forgotten after the backup over the live store', 
 
 test.each([
   { lost: 'attachment', missing: 1, target: 'a fresh store', hasStore: false },
+  { lost: 'last byte of an attachment', missing: 1, target: 'a fresh store', hasStore: false },
   { lost: 'files folder', missing: 2, target: 'a fresh store', hasStore: false },
   { lost: 'files folder', missing: 2, target: 'an existing store', hasStore: true },
 ])('it refuses to restore a backup that lost its $lost to $target', async (row) => {
@@ -1818,9 +1791,15 @@ test.each([
 
   invariant(backupCode === 0, 'the backup did not complete');
 
-  const lostName = row.lost === 'attachment' ? kept.fileID : '';
+  const backedUpFile = join(saved, 'files', kept.fileID);
 
-  rmSync(join(saved, 'files', lostName), { recursive: true });
+  if (row.lost === 'last byte of an attachment') {
+    writeFileSync(backedUpFile, readFileSync(backedUpFile).subarray(0, -1));
+  } else {
+    const lostPath = row.lost === 'attachment' ? backedUpFile : join(saved, 'files');
+
+    rmSync(lostPath, { recursive: true });
+  }
 
   const trial = join(ctx.folder, 'trial');
 
@@ -1854,115 +1833,41 @@ test.each([
   });
 });
 
-test('it refuses an incomplete backup renamed to match the local upgrade copy path', async () => {
+test('it refuses to replace the store when a required destination attachment is truncated', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
-  const filesDir = join(ctx.folder, 'kept-files');
+  const source = join(ctx.folder, 'kept-files');
 
-  await ctx.writeKeptFile(filesDir);
+  const kept = await ctx.writeKeptFile(source);
+  const other = await ctx.writeKeptFile(source);
 
   const saved = join(ctx.folder, 'saved');
 
-  const backedUp = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: filesDir });
+  const backupCode = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: source });
 
-  invariant(backedUp === 0, 'the backup did not complete');
-  rmSync(join(saved, 'files'), { recursive: true });
+  invariant(backupCode === 0, 'the backup did not complete');
 
-  const opened = await openSqliteStore(ctx.dataPath, { log: throwHookFailure });
-
-  invariant(opened.kind === 'opened', 'the store did not open');
-
-  let ran: number;
-
-  try {
-    const revisions = await opened.store.readMigrations([]);
-
-    ran = revisions.ran;
-  } finally {
-    await opened.store.close();
-  }
-
-  const renamed = `${ctx.dataPath}.schema-${String(ran)}`;
-
-  renameSync(saved, renamed);
-
-  const destination = ctx.writeFilesFolder('restore-files', { sentinel: 'keep this file' });
+  const destination = ctx.writeFilesFolder('restore-files', { [kept.fileID]: '' });
   const before = readFileSync(ctx.dataPath);
 
-  const code = await ctx.run(['restore', '--from', renamed, '--yes'], {
+  const code = await ctx.run(['restore', '--from', saved, '--yes'], {
     NIXIE_FILES_DIR: destination,
   });
 
   expect({
     code,
     line: ctx.lines.at(-1),
-    isOriginalKept: readFileSync(ctx.dataPath).equals(before),
-    files: ctx.readTexts('restore-files'),
+    storeKept: readFileSync(ctx.dataPath).equals(before),
+    existing: readFileSync(join(destination, kept.fileID)).byteLength,
+    copiedOther: existsSync(join(destination, other.fileID)),
   }).toStrictEqual({
     code: 1,
-    line: expect.stringContaining(
-      `refused files-missing: the restore from ${renamed} would lack 1 of the 1 files`,
-    ),
-    isOriginalKept: true,
-    files: { sentinel: 'keep this file' },
-  });
-});
-
-test('it restores a local upgrade copy after a file it names was forgotten', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
-
-  const filesDir = join(ctx.folder, 'kept-files');
-
-  const kept = await ctx.writeKeptFile(filesDir);
-  const opened = await openSqliteStore(ctx.dataPath, { log: throwHookFailure });
-
-  invariant(opened.kind === 'opened', 'the store did not open');
-
-  try {
-    const refused = await createUpgradeCopy(opened.store, {
-      dataPath: ctx.dataPath,
-      clock: systemClock,
-      ids: systemIDs,
-      log: throwHookFailure,
-    }).before();
-
-    invariant(refused === null, 'the upgrade copy was refused');
-  } finally {
-    await opened.store.close();
-  }
-
-  const [copy] = ctx.readUpgradeCopies();
-
-  invariant(copy !== undefined, 'the upgrade left no copy');
-
-  const forgetting = await ctx.startFilesHost(filesDir);
-
-  const forgotten = await forgetting.you.act('kernel.forget', {
-    subject: { type: 'files.file', id: kept.fileID },
-  });
-
-  invariant(forgotten.kind === 'done', 'the file was not forgotten');
-
-  await waitFor(() => {
-    invariant(!existsSync(join(filesDir, kept.fileID)), 'the forgotten file still exists');
-  });
-
-  await forgetting.stop({ graceMs: 0 });
-
-  invariant(!existsSync(`${ctx.dataPath}.upgrading`), 'the upgrade still has a pending mark');
-
-  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes'], {
-    NIXIE_FILES_DIR: filesDir,
-  });
-
-  expect({ code, line: ctx.lines.at(-1), files: ctx.readFiles('kept-files') }).toStrictEqual({
-    code: 0,
-    line: expect.stringMatching(/^restored .*; nixie starts held,/u),
-    files: [],
+    line: expect.stringMatching(/^refused files-missing:/u),
+    storeKept: true,
+    existing: 0,
+    copiedOther: false,
   });
 });
 
@@ -2066,13 +1971,64 @@ test('it starts without making an empty files folder in place of one that is gon
           part: 'files',
           isReady: false,
           reason:
-            "nixie can't find 1 of the 1 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup",
+            "nixie can't find complete copies of 1 of the 1 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup",
         },
       ]),
     });
   });
 
   expect(existsSync(filesDir)).toBeFalse();
+});
+
+test('it reports a truncated restored attachment in trial health', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const source = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(source);
+
+  const saved = join(ctx.folder, 'saved');
+
+  const backedUp = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: source });
+
+  invariant(backedUp === 0, 'the backup did not complete');
+
+  const trial = join(ctx.folder, 'trial');
+  const filesDir = join(trial, 'files');
+  const env = { NIXIE_DATA_PATH: join(trial, 'nixie.db'), NIXIE_FILES_DIR: filesDir };
+
+  mkdirSync(trial);
+
+  const restored = await ctx.run(['restore', '--from', saved, '--yes'], env);
+
+  invariant(restored === 0, 'the trial restore did not complete');
+
+  const path = join(filesDir, kept.fileID);
+
+  writeFileSync(path, readFileSync(path).subarray(0, -1));
+
+  await ctx.startRunning(env);
+
+  await waitFor(async () => {
+    const code = await ctx.run(['health'], env);
+
+    const report: unknown = JSON.parse(ctx.lines.at(-1) ?? 'null');
+
+    expect({ code, report }).toMatchObject({
+      code: 1,
+      report: {
+        parts: expect.arrayContaining([
+          {
+            part: 'files',
+            isReady: false,
+            reason: expect.stringContaining("can't find complete copies"),
+          },
+        ]),
+      },
+    });
+  });
 });
 
 test('it refuses a live backup while the files folder lacks a file that nixie keeps, and leaves no backup', async () => {
@@ -2102,6 +2058,38 @@ test('it refuses a live backup while the files folder lacks a file that nixie ke
       /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, lacks 1 of the 2 files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again$/u,
     ),
     made: [],
+  });
+});
+
+test('it refuses a live backup while a kept attachment is truncated and leaves no backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  const filesDir = join(ctx.folder, 'kept-files');
+
+  const kept = await ctx.writeKeptFile(filesDir);
+
+  const path = join(filesDir, kept.fileID);
+
+  writeFileSync(path, readFileSync(path).subarray(0, -1));
+
+  await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
+
+  const saved = join(ctx.folder, 'saved');
+
+  const code = await ctx.run(['backup', '--to', saved]);
+
+  expect({
+    code,
+    line: ctx.lines.at(-1),
+    backup: existsSync(saved),
+    partial: existsSync(`${saved}.partial`),
+  }).toStrictEqual({
+    code: 1,
+    line: expect.stringMatching(/^refused files-missing:/u),
+    backup: false,
+    partial: false,
   });
 });
 
@@ -3109,7 +3097,7 @@ test("it exits when the store's thread ends", async () => {
   });
 });
 
-test('it answers health --live with 0 through a whole start that copies and upgrades the store', async () => {
+test('it answers health --live with 0 through a whole start that upgrades the store', async () => {
   const ctx = setupTest();
 
   await ctx.installOneMigrationBehind();
@@ -3118,11 +3106,9 @@ test('it answers health --live with 0 through a whole start that copies and upgr
 
   const codes = await ctx.readExitsUntilRunning(['--live']);
 
-  const copies = ctx.readUpgradeCopies().length;
-
   await started.stop();
 
-  expect({ codes, copies }).toStrictEqual({ codes: [0], copies: 1 });
+  expect(codes).toStrictEqual([0]);
 });
 
 test('it answers health with each part and its line within seconds of a start', async () => {

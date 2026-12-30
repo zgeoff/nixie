@@ -37,6 +37,7 @@ export const WAIT_KINDS = {
   gone: 'threads.wait-gone',
   broken: 'threads.wait-broken',
   untilSet: 'threads.wait-until-set',
+  imported: 'threads.wait-imported',
   ended: 'threads.wait-ended',
 } as const;
 
@@ -51,6 +52,7 @@ export const WAKE_LIMIT_REACHED_TYPE = 'threads.wakeLimitReached';
 
 export const THREAD_KINDS = {
   opened: 'threads.opened',
+  imported: 'threads.inbox-imported',
   runBegan: 'threads.run-began',
   finished: 'threads.finished',
   delivered: 'threads.delivered',

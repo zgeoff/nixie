@@ -7,10 +7,9 @@ function setupTest() {
   const models: ModelsRead = {
     providers: [buildMockProvider()],
     conversation: { choice: null, waiting: null },
-    task: { choice: null, waiting: null },
     small: null,
-    taskModels: {},
-    contextWindows: { conversation: null, task: null },
+    agentModels: {},
+    contextWindows: { conversation: null },
     copies: null,
     issues: [],
   };

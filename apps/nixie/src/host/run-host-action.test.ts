@@ -15,16 +15,6 @@ async function setupTest() {
     stop: () => testHost.nixie.stop({ graceMs: 0 }),
     act: (operation: string, input: HostAction['input'] = {}) =>
       runHostAction(testHost.nixie.hostCommands, { operation, input }),
-    createTask: async () => {
-      const created = await you.act('tasks.create', {
-        name: 'Water the beans',
-        brief: 'Water the beans.',
-      });
-
-      invariant(created.kind === 'done', `the task ended ${created.kind}`);
-
-      return created.value.taskID;
-    },
     readHolds: async () => {
       const status = await you.act('kernel.status', {});
 
@@ -50,27 +40,6 @@ test('it pauses nixie unasked, and resumes it', async () => {
   });
 });
 
-test('it holds one task alone', async () => {
-  const ctx = await setupTest();
-  const taskID = await ctx.createTask();
-
-  const only = { type: 'tasks.task', id: taskID };
-
-  await ctx.act('kernel.pause', { only });
-
-  const holds = await ctx.readHolds();
-
-  expect(holds).toStrictEqual([only]);
-});
-
-test('it stops one task unasked', async () => {
-  const ctx = await setupTest();
-  const taskID = await ctx.createTask();
-  const stopped = await ctx.act('tasks.stop', { taskID });
-
-  expect(stopped).toStrictEqual({ kind: 'done', value: { kind: 'stopped' } });
-});
-
 test('it reads what the last restore cut, which is nothing for a store never restored', async () => {
   const ctx = await setupTest();
   const read = await ctx.act('threads.read-restored');
@@ -78,18 +47,7 @@ test('it reads what the last restore cut, which is nothing for a store never res
   expect(read).toStrictEqual({ kind: 'done', value: null });
 });
 
-test('it refuses a stop of no task in the words of the operation', async () => {
-  const ctx = await setupTest();
-  const refused = await ctx.act('tasks.stop', { taskID: 'pea-task' });
-
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    reason: 'not-found',
-    detail: 'There is no task with that ID.',
-  });
-});
-
-test.each(['devices.sign-out-all', 'log.export', 'conversation.post', 'tasks.raise-limits', ''])(
+test.each(['devices.sign-out-all', 'log.export', 'conversation.post', 'tasks.stop', ''])(
   'it runs nothing for %p, which no host command names',
   async (operation) => {
     const ctx = await setupTest();

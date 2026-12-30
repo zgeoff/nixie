@@ -39,13 +39,15 @@ export const GMAIL_ORIGIN = 'https://gmail.googleapis.com';
 
 // Calendar and Drive.
 export const APIS_ORIGIN = 'https://www.googleapis.com';
+export const DOCS_ORIGIN = 'https://docs.googleapis.com';
+export const SHEETS_ORIGIN = 'https://sheets.googleapis.com';
 
 // What the sign-in of an account is among the secrets.
 export const SIGN_IN_TYPE = 'account';
 
 // Where the sign-in of an account may go.
 export const SIGN_IN_SITES = {
-  origins: [GMAIL_ORIGIN, APIS_ORIGIN],
+  origins: [GMAIL_ORIGIN, APIS_ORIGIN, DOCS_ORIGIN, SHEETS_ORIGIN],
   methods: ['GET', 'POST', 'PATCH', 'DELETE'],
   placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
 } as const satisfies Sites;

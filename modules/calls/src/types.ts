@@ -1,5 +1,12 @@
-import type { Asks, ToolListOptions, ToolStep, ToolSurface } from '@heynixie/agent';
 import type {
+  Asks,
+  LiveToolResults,
+  ToolListOptions,
+  ToolStep,
+  ToolSurface,
+} from '@heynixie/agent';
+import type {
+  ActionOrigin,
   Actor,
   Clock,
   EventID,
@@ -137,6 +144,11 @@ export interface CallsOptions {
   readonly log: Log;
   readonly conversationThreadID: string;
 
+  readonly readAgentSubject?: WiredReadPort<
+    [call: { readonly startedBy: 'you' | 'nixie'; readonly action: ActionOrigin }],
+    SubjectRef | null
+  >;
+
   // What the assistant's texts call the user.
   readonly ownerName: string;
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
@@ -144,13 +156,26 @@ export interface CallsOptions {
   // The assistant's own tools, with a fixed list for a model whose list can't change.
   readonly openTools: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
 
+  readonly liveToolResults?: {
+    readonly binding: LiveToolResults;
+    readonly scrubText: (text: string) => string;
+  };
+
   // A message in the words that any thread gets, or null when nothing is left to read.
   readonly wordLateResult: (
     wired: WiredRead,
     message: Message,
     threadID: string,
   ) => Promise<string | null>;
-  readonly renderInstructions: (wired: WiredRead) => Promise<string>;
+  readonly renderInstructions: (
+    wired: WiredRead,
+    actorID: string,
+    tools: readonly SpeechTool[],
+  ) => Promise<string>;
+  readonly readOpening: WiredReadPort<
+    [query: { readonly threadID: string; readonly actorID: string; readonly limit: number }],
+    CallOpening
+  >;
 
   // The session that asks, from the cause of its action.
   readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;
@@ -170,6 +195,19 @@ export interface CallsOptions {
   // Runs once for each call, in the commit that ends it.
   readonly onCallEnd: WiredPort<[callID: string], void>;
 }
+
+interface CallOpening {
+  readonly pinned: string | null;
+  readonly chat: readonly ChatLine[];
+}
+
+export type ChatLine =
+  | { readonly who: 'user' | 'assistant'; readonly text: string }
+  | {
+      readonly who: 'others';
+      readonly text: string;
+      readonly sentBy: { readonly agentID: string; readonly thread?: string };
+    };
 
 // ---------------------------------------------------------------------------------------------
 // The calls.
@@ -250,9 +288,7 @@ type CallsValues = {
   // null until the user sets what the model costs, and again once they choose another.
   readonly dollarsPerMinute: number | null;
   readonly doNotDisturb: boolean;
-  readonly ringsInQuietHours: boolean;
   readonly ringSeconds: number;
-  readonly ringsPerHour: number;
   readonly reconnectLine: string;
 };
 

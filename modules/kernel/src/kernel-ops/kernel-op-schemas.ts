@@ -378,8 +378,10 @@ export const KERNEL_OP_SCHEMAS = {
       .describe('Which state to list. Leave it out for waiting proposals.')
       .exactOptional(),
     by: z
-      .enum(['me'])
-      .describe('Use me for proposals you made in this work. Leave it out for every asker.')
+      .enum(['me', 'others'])
+      .describe(
+        'Use me for your proposals or others for everyone else’s. Leave it out for every asker.',
+      )
       .exactOptional(),
     tool: z
       .string()
@@ -390,7 +392,14 @@ export const KERNEL_OP_SCHEMAS = {
   }) satisfies z.ZodType<QuestionsFilter>,
   questions: z.array(question),
   actorsRequest: z.strictObject({}) satisfies z.ZodType<Readonly<Record<string, never>>>,
-  actors: z.array(z.object({ id: z.string(), role: z.string(), label: z.string() })),
+  actors: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      role: z.string().exactOptional(),
+      state: z.enum(['active', 'retired']).exactOptional(),
+    }),
+  ),
   activityRequest: z
     .strictObject({
       afterSeq: cursor

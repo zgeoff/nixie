@@ -1,5 +1,5 @@
 import type { ChosenModel, ModelChoice, ModelUsage } from '@heynixie/agent';
-import type { FeatureNetwork } from '@heynixie/kernel';
+import type { Actor, FeatureNetwork, WiredRead } from '@heynixie/kernel';
 import type { DefaultSignIn, SecretHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { z } from 'zod';
@@ -7,7 +7,7 @@ import type { CopyRow } from './copies/types.ts';
 import type { addedModelSchema } from './settings/added-model-schema.ts';
 import type { modelsValuesSchema } from './settings/models-values-schema.ts';
 
-type ModelRole = 'conversation' | 'task' | 'small';
+type ModelRole = 'conversation' | 'small';
 
 // Dollars for each million tokens. A cache rate left out counts as the input rate.
 interface Rates {
@@ -137,30 +137,37 @@ export interface FirstModel {
   readonly choice: ModelChoice;
 }
 
-export interface TaskModel {
+export interface NamedModel {
   readonly choice: ModelChoice;
 
-  // When to pick it, for whoever starts a task.
+  // When to pick it.
   readonly about: string;
 }
 
-// null for the task role: whatever the conversation runs on. null for small: it is off.
+export interface ModelAgentTarget {
+  readonly actor: Actor;
+  readonly agentID?: string | undefined;
+}
+
+export type ReadAgentModelAccess = (
+  wired: WiredRead,
+  target: ModelAgentTarget,
+  models: Readonly<Record<string, NamedModel>>,
+) => Promise<ReadonlySet<string> | null>;
+
+// null for small turns off small requests.
 export interface Choices {
   readonly conversation: ModelChoice | null;
-  readonly task: ModelChoice | null;
   readonly small: ModelChoice | null;
-  readonly taskModels: Readonly<Record<string, TaskModel>>;
+  readonly agentModels: Readonly<Record<string, NamedModel>>;
 }
 
 // The most tokens a request of each may hold. null: the whole window of its model.
 export interface ContextWindows {
   readonly conversation: number | null;
-  readonly task: number | null;
 }
 
-// What a request is for: a role, or a task model by its name. null in place of the name is the task
-// role.
-export type AskedFor = { readonly role: ModelRole } | { readonly taskModel: string | null };
+export type AskedFor = { readonly role: ModelRole } | { readonly agentModel: string };
 
 export type WaitReason =
   | 'none-chosen'
@@ -209,8 +216,6 @@ export interface ProviderRow {
   // The action that connected it, or null for a key that an earlier release took from a file.
   action_id: string | null;
 
-  // deployment: only in the history of an earlier release, which took keys from files.
-  connected_by: 'you' | 'deployment' | null;
   last_day: string | null;
 
   // Where a key from a file goes, or null for one that the user connected.
@@ -219,9 +224,6 @@ export interface ProviderRow {
 
   // When it refused the credential it has now.
   refused_at_ms: number | null;
-
-  // Of the key file that an earlier release last read. Nothing reads it now.
-  taken_digest: string | null;
 
   // The last connect, whose event seals which account signed in.
   account_event_id: string | null;

@@ -351,7 +351,14 @@ test.each([
   [
     'agent.turn-ended',
     { turnID: 't-1', outcome: 'failed', reason: 'unanswered' },
-    { kind: 'turn-ended', turnID: 't-1', outcome: 'failed', silent: false, omitted: false },
+    {
+      kind: 'turn-ended',
+      turnID: 't-1',
+      outcome: 'failed',
+      reason: 'unanswered',
+      silent: false,
+      omitted: false,
+    },
   ],
   [
     'agent.compacted',
@@ -375,6 +382,11 @@ test.each([
     { kind: 'limited', turnID: 't-1', requestID: 'q-1' },
   ],
   ['agent.interrupt', { turnID: 't-1' }, { kind: 'interrupt', turnID: 't-1' }],
+  [
+    'agent.interrupt',
+    { turnID: 't-1', post: { type: 'workshop.post', id: 'p-1' } },
+    { kind: 'interrupt', turnID: 't-1', post: { type: 'workshop.post', id: 'p-1' } },
+  ],
   [
     'agent.news',
     { turnID: 't-1', version: '2.0.0', personaFingerprint: 'p-1', zone: 'Asia/Tokyo' },

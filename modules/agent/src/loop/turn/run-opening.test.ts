@@ -281,6 +281,29 @@ test('it keeps the prompt and tools through a rebuild in the middle of a turn', 
   ]);
 });
 
+test('it reuses the saved prompt and definitions across restart and opens the new prompt on the next turn', async () => {
+  const ctx = await setupTest({ systemRest: 'Sort the pots first.', promptVersion: 1 });
+
+  const pending = ctx.scriptHeld({ text: 'We can sort them.' });
+
+  ctx.script({ text: 'The pots are sorted.' }, { text: 'The trays are filled.' });
+
+  await ctx.say('What should I sort?');
+
+  await pending.entered;
+
+  await ctx.restart({ systemRest: 'Fill the trays first.', promptVersion: 2, hasPlanting: true });
+  await ctx.settle();
+  await ctx.say('What should I fill?');
+  await ctx.settle();
+
+  expect(ctx.readLeads().map((lead) => [lead.system, lead.plants])).toStrictEqual([
+    ['You tend a garden.\nSort the pots first.', false],
+    ['You tend a garden.\nSort the pots first.', false],
+    ['You tend a garden.\nFill the trays first.', true],
+  ]);
+});
+
 test('it offers a tool that a restart added in the next transcript', async () => {
   const ctx = await setupTest();
 
@@ -538,3 +561,54 @@ test.each([
     }).toStrictEqual({ before: 1, after: 1, sent: [true, true] });
   },
 );
+
+test('it opens a transcript during a turn with the agents its reply goes to, and tells the next turn who joined', async () => {
+  const usage = { inputTokens: 880, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 };
+  const others = { now: [{ id: 'fern', name: 'Fern' }] };
+
+  const ctx = await setupTest({
+    contextWindow: 1000,
+    readAudience: () => ['membership-fern'],
+    readOtherAgents: () => others.now,
+  });
+
+  ctx.script({ text: 'The kale is in.', usage });
+
+  await ctx.say('Is the kale in?');
+  await ctx.settle();
+
+  const summary = ctx.scriptHeld({ text: 'We planted the kale.' });
+
+  ctx.script({ text: 'Water it at noon.' }, { text: 'Rowan can help.' });
+
+  await ctx.say('When do I water it?');
+
+  await summary.entered;
+
+  others.now = [
+    { id: 'fern', name: 'Fern' },
+    { id: 'rowan', name: 'Rowan' },
+  ];
+
+  summary.release();
+
+  await ctx.settle();
+  await ctx.say('Who can help?');
+  await ctx.settle();
+
+  const reads = ctx.requests.slice(2).map((request) => {
+    const text = request.messages
+      .map((message) => ('text' in message ? message.text : ''))
+      .join('\n');
+
+    return {
+      opensWithFern: text.includes('The other agent in this thread is Fern.'),
+      hearsOfRowan: text.includes('Rowan joined this thread.'),
+    };
+  });
+
+  expect(reads).toStrictEqual([
+    { opensWithFern: true, hearsOfRowan: false },
+    { opensWithFern: true, hearsOfRowan: true },
+  ]);
+});

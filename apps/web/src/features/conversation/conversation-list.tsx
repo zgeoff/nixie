@@ -13,6 +13,9 @@ import type { Message } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
+  readonly threadID?: string | undefined;
+  readonly agentLabel?: string | undefined;
+  readonly isOrdinary?: boolean | undefined;
 
   // the files the assistant sent, by the reply they stand under
   readonly filesAfter: ReadonlyMap<string, readonly Message[]>;
@@ -26,12 +29,15 @@ export interface ConversationListProps {
   readonly previews: readonly {
     readonly text: string;
     readonly messageID?: string;
+    readonly key?: string;
+    readonly agentLabel?: string;
   }[];
   readonly entries: readonly UnsentEntry[];
   readonly isWorking: boolean;
 
   // what the assistant is doing now in a long turn, or null for the spinner alone
   readonly line: string | null;
+  readonly participantActivity?: ReactNode;
   readonly onSend: (clientActionID: string) => void;
   readonly onDiscard: (clientActionID: string) => void;
   readonly onForgotten: (messageID: string) => void;
@@ -81,6 +87,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
         entry={entry}
         key={entry.key}
         messages={props.messages}
+        threadID={entry.inboxID ?? props.threadID}
         youID={props.actors.youID}
       />
     ));
@@ -91,10 +98,16 @@ export function ConversationList(props: ConversationListProps): ReactNode {
         {renderLines(null)}
         {props.messages.map((message) => (
           <Fragment key={message.messageID}>
-            <MessageItem actors={props.actors} message={message} onForgotten={props.onForgotten} />
+            <MessageItem
+              actors={props.actors}
+              isOrdinary={props.isOrdinary}
+              message={message}
+              onForgotten={props.onForgotten}
+            />
             {(props.filesAfter.get(message.messageID) ?? []).map((sentFile) => (
               <MessageItem
                 actors={props.actors}
+                isOrdinary={props.isOrdinary}
                 key={sentFile.messageID}
                 message={sentFile}
                 onForgotten={props.onForgotten}
@@ -112,19 +125,36 @@ export function ConversationList(props: ConversationListProps): ReactNode {
             onSend={props.onSend}
           />
         ))}
-        {props.previews.map((reply) => (
-          <li key={reply.messageID ?? 'current'} aria-label="nixie is writing" className={preview}>
-            <strong className={css({ display: 'block', fontWeight: 'semibold' })}>nixie</strong>
-            <ReplyText text={reply.text} />
-          </li>
-        ))}
+        {props.previews
+          .filter((reply) => reply.messageID === undefined || !shown.has(reply.messageID))
+          .map((reply) => {
+            const label = reply.agentLabel ?? props.agentLabel ?? 'nixie';
+
+            return (
+              <li
+                key={reply.key ?? reply.messageID ?? 'current'}
+                aria-label={`${label} is writing`}
+                className={preview}
+              >
+                <strong className={css({ display: 'block', fontWeight: 'semibold' })}>
+                  {label}
+                </strong>
+                <ReplyText text={reply.text} />
+              </li>
+            );
+          })}
       </ol>
+      {props.participantActivity}
       <div
         className={css(column, { alignItems: 'center', display: 'flex', gap: '2', height: '6' })}
       >
         {props.isWorking ? (
           <>
-            <span aria-label="nixie is working" className={spinner} role="progressbar" />
+            <span
+              aria-label={`${props.agentLabel ?? 'nixie'} is working`}
+              className={spinner}
+              role="progressbar"
+            />
             <span
               aria-atomic="true"
               aria-live="polite"

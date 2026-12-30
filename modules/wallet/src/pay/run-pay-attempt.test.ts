@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildCardField } from '../test-utils/create-fake-checkouts.ts';
 import { startWalletHost } from '../test-utils/start-wallet-host.ts';
 
 async function setupTest() {
@@ -77,6 +78,62 @@ test('it is unconfirmed when nixie can’t read the page after pay was pressed',
   });
 });
 
+test('it keeps an in-place replacement of unmarked checkout fields unconfirmed and asks before a repeat', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    fields: [
+      buildCardField({ control: 'E1', role: null }),
+      buildCardField({ control: 'E2', role: 'card-expiry' }),
+      buildCardField({ control: 'E3', role: 'card-code' }),
+    ],
+    landing: { hasMoved: false, hasCardField: false, text: 'The merchant declined the card.' },
+  });
+
+  const paid = await ctx.pay({ card: { number: 'E1' } });
+  const repeat = await ctx.pay({ card: { number: 'E1' } });
+
+  expect({ paid, repeat, charges: ctx.countCharges() }).toMatchObject({
+    paid: { kind: 'done', value: { status: 'unconfirmed' } },
+    repeat: { kind: 'asked' },
+    charges: 1,
+  });
+});
+
+test('it lets the browser check for a bank challenge at a form receiver that held no card fields', async () => {
+  const ctx = await setupTest();
+
+  const frame = 'https://fields.example';
+  const receiver = 'https://receiver.example';
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    fields: [
+      buildCardField({
+        control: 'E1',
+        role: 'card-number',
+        origin: frame,
+        depth: 1,
+        postsTo: receiver,
+      }),
+      buildCardField({ control: 'E2', role: 'card-expiry' }),
+      buildCardField({ control: 'E3', role: 'card-code' }),
+    ],
+  });
+
+  await ctx.pay();
+
+  expect({ landing: ctx.checkouts.landingAsks, destinations: ctx.places[0] }).toStrictEqual({
+    landing: [[frame]],
+    destinations: [
+      { kind: 'host', id: 'shop.example' },
+      { kind: 'payment-frame', id: frame },
+      { kind: 'payment-frame', id: receiver },
+    ],
+  });
+});
+
 test('it is unconfirmed when the browser fails after it got the card', async () => {
   const ctx = await setupTest();
 
@@ -93,7 +150,7 @@ test('it is unconfirmed when the browser fails after it got the card', async () 
   });
 });
 
-test('it is unconfirmed when the bank’s check was still open, and says to look at the bank', async () => {
+test('it is unconfirmed while the bank’s check is open and says how to settle it', async () => {
   const ctx = await setupTest();
 
   ctx.checkouts.show({ viewID: 'vue_1', landing: { bankCheck: 'timeout' } });
@@ -106,7 +163,9 @@ test('it is unconfirmed when the bank’s check was still open, and says to look
       kind: 'done',
       value: {
         status: 'unconfirmed',
-        reason: expect.stringContaining("Ask marlow to look at the bank's app."),
+        reason: expect.stringMatching(
+          /receipt.*wallet_mark_paid.*wallet_mark_not_charged.*bank's app/u,
+        ),
       },
     },
     purchases: [{ status: 'unconfirmed' }],

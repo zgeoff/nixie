@@ -119,7 +119,7 @@ test.each<[string, Partial<RuleDraft>, string]>([
   [
     'an ID with no type',
     { partOf: 'seed-order' },
-    'Start each line of Part of with a type, as in tasks.run.',
+    'Start each line of Part of with a type, as in threads.thread.',
   ],
   [
     'a comparison with a word',
@@ -147,6 +147,6 @@ test('it says that a line may be one ID when a type is implied', () => {
 
   expect(buildRuleBody(draft, 'UTC', 'tasks.task')).toStrictEqual({
     kind: 'invalid',
-    message: 'Write each line of Part of as a type, as in tasks.run, or as one ID.',
+    message: 'Write each line of Part of as a type, as in threads.thread, or as one ID.',
   });
 });

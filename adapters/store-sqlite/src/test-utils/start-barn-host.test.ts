@@ -1,16 +1,18 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { SendRefusedError, defineFeature } from '@heynixie/kernel';
 import type { Service } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
-import invariant from 'tiny-invariant';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
+import { openInlineStore } from './open-inline-store.ts';
+import { readTableRows } from './read-table-rows.ts';
 import { startBarnHost } from './start-barn-host.ts';
 import type { BarnPlan } from './start-barn-host.ts';
+import { throwHookFailure } from './throw-hook-failure.ts';
 
 type Barn = Awaited<ReturnType<typeof startBarnHost>>;
 
@@ -42,6 +44,16 @@ function setupTest() {
     return barn;
   };
 
+  // How many migrations nixie.db has run.
+  const readRan = async () => {
+    const opened = await openInlineStore(join(folder, 'nixie.db'), { log: throwHookFailure });
+    const ledger = await opened.readMigrations([]);
+
+    await opened.close();
+
+    return ledger.ran;
+  };
+
   const copy = (barn: Barn, name: string, takenAtMs: number) =>
     writeStoreCopy(barn.store, {
       folder: join(folder, name),
@@ -52,11 +64,35 @@ function setupTest() {
       lineID: crypto.randomUUID(),
     });
 
+  const readShedTables = () =>
+    readTableRows(join(folder, 'nixie.db'), 'sqlite_master')
+      .map((row) => row['name'])
+      .filter((name) => name === 'barn_shed_0');
+
   return {
     posted,
     plan,
     start,
     copy,
+    readRan,
+    readShedTables,
+
+    // Upgrades nixie.db in a process that is killed inside a migration, and gives the signal that
+    // ended it.
+    killUpgrade: async () => {
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          join(import.meta.dir, 'run-killed-upgrade-child.ts'),
+          join(folder, 'nixie.db'),
+        ],
+        { stdout: 'inherit', stderr: 'inherit' },
+      );
+
+      await child.exited;
+
+      return child.signalCode;
+    },
     restore: (data: string, keys: string) =>
       restoreStoreCopy({
         dataPath: join(folder, data, COPY_FILES.data),
@@ -66,15 +102,6 @@ function setupTest() {
         lineID: crypto.randomUUID(),
       }),
     readDataFile: (name: string) => readFileSync(join(folder, name, COPY_FILES.data)),
-
-    // The folder of the copy a start took before it upgraded nixie.db, and the files in it.
-    readUpgradeCopy: () => {
-      const name = readdirSync(folder).find((entry) => entry.startsWith('nixie.db.schema-'));
-
-      invariant(name !== undefined, 'a start upgraded nixie.db and copied it first');
-
-      return { name, files: readdirSync(join(folder, name)).toSorted() };
-    },
 
     // A letter waits under a pause when the copy is taken, and the original posts it after.
     copyWithQueued: async () => {
@@ -299,111 +326,7 @@ test('it never posts a keyed letter again after a restore, inside its window too
   expect({ sends, posted: ctx.posted.length }).toStrictEqual({ sends: ['unknown'], posted: 1 });
 });
 
-test('it restores both notes from the upgrade snapshot despite a later forget', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
-  const forgotten = await original.capability.act('barn.note', { note: 'the gate code' });
-  const kept = await original.capability.act('barn.note', { note: 'buy seed' });
-
-  invariant(forgotten.kind === 'done' && kept.kind === 'done', 'both notes were kept');
-
-  await original.stop();
-
-  const upgraded = await ctx.start('nixie.db', 2000, { isUpgradeCopied: true, sheds: 1 });
-
-  await upgraded.capability.act('kernel.forget', {
-    subject: { type: 'barn.note', id: forgotten.value },
-  });
-
-  await upgraded.stop();
-
-  const copy = ctx.readUpgradeCopy();
-
-  await ctx.restore(copy.name, copy.name);
-
-  const restored = await ctx.start('restored.db', 86_400_000, { sheds: 1 });
-  const gone = await restored.capability.act('barn.read', { note: forgotten.value });
-  const left = await restored.capability.act('barn.read', { note: kept.value });
-
-  expect({ files: copy.files, read: [gone, left] }).toMatchObject({
-    files: ['keys.db', 'nixie.db'],
-    read: [
-      { kind: 'done', value: false },
-      { kind: 'done', value: false },
-    ],
-  });
-});
-
-test('it keeps the keys of the upgrade copy apart from its data, and through a failed start', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
-
-  await original.capability.act('barn.note', { note: 'the gate code' });
-
-  const keys = await original.readWrappedKeys();
-
-  await original.stop();
-
-  const failed = ctx.start('nixie.db', 2000, {
-    isUpgradeCopied: true,
-    sheds: 1,
-    wrap: (store) => ({
-      ...store,
-      runMigrations: (owners, atMs) =>
-        owners.some((owner) => owner.name === 'barn')
-          ? Promise.reject(new Error('the disk is full'))
-          : store.runMigrations(owners, atMs),
-    }),
-  });
-
-  await expect(failed).rejects.toThrow('the disk is full');
-
-  const copy = ctx.readUpgradeCopy();
-  const data = ctx.readDataFile(copy.name);
-
-  expect({
-    files: copy.files,
-    hasKeys: keys.length > 0,
-    inData: keys.filter((key) => data.includes(key)),
-  }).toStrictEqual({
-    files: ['keys.db', 'nixie.db'],
-    hasKeys: true,
-    inData: [],
-  });
-});
-
-test('it takes an upgrade copy before a rebuild when no migration is pending', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
-
-  await original.capability.act('barn.note', { note: 'buy seed' });
-  await original.stop();
-
-  const refused = ctx.start('nixie.db', 2000, {
-    isUpgradeCopied: true,
-    notes: { version: 2, isReadable: false },
-  });
-
-  await expect(refused).rejects.toThrow('barn.noted has no usable words');
-
-  expect(ctx.readUpgradeCopy().files).toStrictEqual(['keys.db', 'nixie.db']);
-});
-
-test('it takes no upgrade copy when every projection has the version the store holds', async () => {
-  const ctx = setupTest();
-
-  const original = await ctx.start('nixie.db', 1000, { isUpgradeCopied: true });
-
-  await original.stop();
-  await ctx.start('nixie.db', 2000, { isUpgradeCopied: true });
-
-  expect(() => ctx.readUpgradeCopy()).toThrow();
-});
-
-test('it refuses a store whose projection a newer release rebuilt, and takes no copy', async () => {
+test('it refuses a store whose projection a newer release rebuilt, and changes nothing', async () => {
   const ctx = setupTest();
 
   const newer = await ctx.start('nixie.db', 1000, { notes: { version: 10, isReadable: true } });
@@ -411,15 +334,12 @@ test('it refuses a store whose projection a newer release rebuilt, and takes no 
   await newer.stop();
 
   const refused = ctx.start('nixie.db', 2000, {
-    isUpgradeCopied: true,
     notes: { version: 9, isReadable: true },
   });
 
   await expect(refused).rejects.toThrow(
     'a newer release wrote this store: it holds version 10 of barn.notes, and this release has version 9',
   );
-
-  expect(() => ctx.readUpgradeCopy()).toThrow();
 });
 
 test('it asks once when the first start was cut before it finished', async () => {
@@ -490,4 +410,43 @@ test('it tells each service of a restored copy while nixie is held, and again wh
   const held = [{ kind: 'paused' }, { kind: 'restored', copyID: 'copy', takenAtMs: 10_000 }];
 
   expect(heard).toStrictEqual([...held, ...held]);
+});
+
+test('it leaves the store as it was when an upgrade is killed inside a migration', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000);
+
+  await original.stop();
+
+  const before = await ctx.readRan();
+  const signal = await ctx.killUpgrade();
+
+  expect({ signal, ran: await ctx.readRan(), sheds: ctx.readShedTables() }).toStrictEqual({
+    signal: 'SIGKILL',
+    ran: before,
+    sheds: [],
+  });
+});
+
+test('it keeps the migrations of an upgrade whose start then fails to rebuild a projection, and the release before refuses the store', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start('nixie.db', 1000);
+
+  await original.capability.act('barn.note', { note: 'buy seed' });
+  await original.stop();
+
+  const before = await ctx.readRan();
+
+  const failed = ctx.start('nixie.db', 2000, {
+    sheds: 1,
+    notes: { version: 2, isReadable: false },
+  });
+
+  await expect(failed).rejects.toThrow('barn.noted has no usable words');
+
+  expect((await ctx.readRan()) - before).toBe(1);
+
+  await expect(ctx.start('nixie.db', 3000)).rejects.toThrow('newer-store');
 });

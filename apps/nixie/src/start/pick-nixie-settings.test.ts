@@ -384,12 +384,11 @@ test('it reads the owner name a start shows the model, with no model set', () =>
   });
 });
 
-test("it passes the notebook's limits on to a start", () => {
+test("it passes the notebook's character limit on to a start", () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_NOTEBOOK_MAX_NOTES: '400',
       NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
     }).settings,
     'start',
@@ -397,30 +396,9 @@ test("it passes the notebook's limits on to a start", () => {
 
   expect(picked).toMatchObject({
     kind: 'picked',
-    settings: { maxNotes: 400, noteChars: 20_000 },
+    settings: { noteChars: 20_000 },
   });
 });
-
-test.each([
-  { command: 'start', expected: 5 },
-  { command: 'install', expected: undefined },
-] as const)(
-  'it picks the least time between two times of a reminder as $expected on $command',
-  (row) => {
-    const picked = pickNixieSettings(
-      readNixieSettings({
-        NIXIE_DATA_PATH: '/data/nixie.db',
-        NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-        NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
-      }).settings,
-      row.command,
-    );
-
-    invariant(picked.kind === 'picked', `the settings answered ${picked.kind}`);
-
-    expect(picked.settings.remindersMinGapMinutes).toBe(row.expected);
-  },
-);
 
 test('it picks the settings of tool servers', () => {
   const picked = pickNixieSettings(
@@ -494,19 +472,6 @@ test('it reads the idle wake of a start with a model as milliseconds', () => {
     kind: 'picked',
     settings: { wakeAfterMs: 900_000, model: { impdURL: 'http://127.0.0.1:7070' } },
   });
-});
-
-test('it passes on how many tasks work at once', () => {
-  const picked = pickNixieSettings(
-    readNixieSettings({
-      NIXIE_DATA_PATH: '/data/nixie.db',
-      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
-      NIXIE_TASKS_RUNNERS: '5',
-    }).settings,
-    'start',
-  );
-
-  expect(picked).toMatchObject({ kind: 'picked', settings: { taskRunners: 5 } });
 });
 
 test('it answers usage for a start that sets an idle wake with no model to wake', () => {
@@ -818,7 +783,7 @@ test('it hands on what the settings say of copies, of a turn and of a key that e
       NIXIE_REQUEST_COPIES_DIR: '/data/copies',
       NIXIE_REQUEST_COPIES_DAYS: '30',
       NIXIE_REQUEST_COPIES_BYTES: '1000000',
-      NIXIE_MODEL_CALLS_PER_TURN: '40',
+      NIXIE_UNANSWERED_REQUESTS: '5',
       NIXIE_KEY_WARN_DAYS: '10',
     }).settings,
     'start',
@@ -828,7 +793,7 @@ test('it hands on what the settings say of copies, of a turn and of a key that e
     kind: 'picked',
     settings: {
       requestCopies: { folder: '/data/copies', startsOn: false, days: 30, bytes: 1_000_000 },
-      loop: { maxRequestsPerTurn: 40 },
+      loop: { unansweredLimit: 5 },
       keyWarnDays: 10,
     },
   });

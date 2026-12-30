@@ -5,7 +5,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { listOffered } from '../choices/list-offered.ts';
 import { readChoices } from '../choices/read-choices.ts';
-import { CHANGES_MODELS, TASK_MODEL_NAME_PATTERN } from '../constants.ts';
+import { CHANGES_MODELS, MODEL_NAME_PATTERN } from '../constants.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
 import type {
   AddedEntry,
@@ -13,8 +13,8 @@ import type {
   ContextWindows,
   ModelsDeps,
   ModelsScope,
+  NamedModel,
   Provider,
-  TaskModel,
 } from '../types.ts';
 
 const choiceInput = z.strictObject({
@@ -32,14 +32,14 @@ const choiceInput = z.strictObject({
     .describe('The one provider behind this one that may answer, where the model can be pinned.'),
 });
 
-const taskModelInput = z.strictObject({
+const namedModelInput = z.strictObject({
   choice: choiceInput,
-  about: z.string().trim().min(1).describe('When to pick it for a task.'),
+  about: z.string().trim().min(1).describe('When to pick this model.'),
 });
 
-const taskModelName = z
+const modelName = z
   .string()
-  .regex(TASK_MODEL_NAME_PATTERN, 'a name is a lowercase word, such as careful or deep-work');
+  .regex(MODEL_NAME_PATTERN, 'a name is a lowercase word, such as careful or deep-work');
 
 const mostTokens = z
   .int()
@@ -54,22 +54,18 @@ const chooseInput = z.strictObject({
   conversation: choiceInput
     .optional()
     .describe('The model to use for chat. Leave it out to keep the current choice.'),
-  task: choiceInput
-    .nullable()
-    .optional()
-    .describe('null for the same model as the conversation. Left out, it stays as it is.'),
   small: choiceInput
     .nullable()
     .optional()
     .describe('The cheap model for small requests. null turns them off.'),
-  taskModels: z
-    .record(taskModelName, taskModelInput.nullable())
+  agentModels: z
+    .record(modelName, namedModelInput.nullable())
     .optional()
-    .describe('Models that a task may run on, by name. null removes a name.'),
+    .describe('Models that agents may choose, by name. null removes a name.'),
   contextWindows: z
-    .strictObject({ conversation: mostTokens, task: mostTokens })
+    .strictObject({ conversation: mostTokens })
     .optional()
-    .describe('Set how much text each request can hold in chat and tasks.'),
+    .describe('Set how much text a chat request can hold.'),
 });
 
 const effortList = z.array(z.string());
@@ -90,7 +86,7 @@ type ChooseInput = z.infer<typeof chooseInput>;
 
 type ChooseRefusal = z.infer<typeof chooseRefusal>;
 
-const CHOICE_FIELDS = ['conversation', 'task', 'small', 'taskModels'] as const;
+const CHOICE_FIELDS = ['conversation', 'small', 'agentModels'] as const;
 
 // Chooses what everything runs on. It takes a provider that isn't connected yet, and the role then
 // waits for it.
@@ -99,7 +95,7 @@ export function buildChoose<Profile>(
 ): Operation<ModelsScope, ChooseInput, null, ChooseRefusal> {
   return {
     description:
-      'Chooses the models that the conversation, tasks and small requests run on. What is left out stays as it is.',
+      'Chooses the default conversation model, the model for small requests, and the models agents can choose. Use it to change model settings for this nixie. Fields you leave out stay as they are.',
     input: chooseInput,
     output: z.null(),
     refusal: chooseRefusal,
@@ -171,13 +167,11 @@ function listChanges<Profile>(
 
   return [
     ...show('Conversation', input.conversation, ''),
-    ...show('Tasks', input.task, 'the same as the conversation'),
     ...show('Small requests', input.small, 'off'),
-    ...Object.entries(input.taskModels ?? {}).flatMap(([name, model]) =>
-      show(`Tasks on ${name}`, model?.choice ?? null, 'removed'),
+    ...Object.entries(input.agentModels ?? {}).flatMap(([name, model]) =>
+      show(`Agent model ${name}`, model?.choice ?? null, 'removed'),
     ),
     ...showWindow('Window of the conversation', input.contextWindows?.conversation),
-    ...showWindow('Window of tasks', input.contextWindows?.task),
   ];
 }
 
@@ -213,11 +207,10 @@ function mergeChoices<Profile>(
 ): Merged {
   const roles = {
     conversation: current.conversation,
-    task: current.task,
     small: current.small,
   };
 
-  for (const role of ['conversation', 'task', 'small'] as const) {
+  for (const role of ['conversation', 'small'] as const) {
     const asked = input[role];
 
     if (asked === undefined) {
@@ -233,24 +226,16 @@ function mergeChoices<Profile>(
     roles[role] = picked;
   }
 
-  const taskModels = new Map<string, TaskModel>(Object.entries(current.taskModels));
+  const agentModels = mergeNamed(offers, current.agentModels, input.agentModels);
 
-  for (const [name, asked] of Object.entries(input.taskModels ?? {})) {
-    if (asked === null) {
-      taskModels.delete(name);
-      continue;
-    }
-
-    const choice = pickChoice(offers, asked.choice);
-
-    if ('kind' in choice) {
-      return choice;
-    }
-
-    taskModels.set(name, { choice, about: asked.about });
+  if (agentModels.kind !== 'merged') {
+    return agentModels;
   }
 
-  return { kind: 'merged', choices: { ...roles, taskModels: Object.fromEntries(taskModels) } };
+  return {
+    kind: 'merged',
+    choices: { ...roles, agentModels: agentModels.models },
+  };
 }
 
 function pickChoice<Profile>(
@@ -289,12 +274,38 @@ function pickChoice<Profile>(
   };
 }
 
+function mergeNamed<Profile>(
+  offers: Offers<Profile>,
+  current: Readonly<Record<string, NamedModel>>,
+  input: ChooseInput['agentModels'],
+):
+  | { readonly kind: 'merged'; readonly models: Readonly<Record<string, NamedModel>> }
+  | ChooseRefusal {
+  const models = new Map(Object.entries(current));
+
+  for (const [name, asked] of Object.entries(input ?? {})) {
+    if (asked === null) {
+      models.delete(name);
+      continue;
+    }
+
+    const choice = pickChoice(offers, asked.choice);
+
+    if ('kind' in choice) {
+      return choice;
+    }
+
+    models.set(name, { choice, about: asked.about });
+  }
+
+  return { kind: 'merged', models: Object.fromEntries(models) };
+}
+
 function mergeWindows(
   current: ContextWindows,
   input: NonNullable<ChooseInput['contextWindows']>,
 ): ContextWindows {
   return {
     conversation: input.conversation === undefined ? current.conversation : input.conversation,
-    task: input.task === undefined ? current.task : input.task,
   };
 }

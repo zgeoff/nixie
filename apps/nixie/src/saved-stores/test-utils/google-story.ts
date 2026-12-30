@@ -6,7 +6,6 @@ import { HOUR_MS, STORY_MARK } from './constants.ts';
 import { enrolStoryDevice } from './enrol-story-device.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeStoryTap } from './write-story-tap.ts';
-import { writeStoryTask } from './write-story-task.ts';
 
 type ActWithTap = (operation: string, input: JsonObject) => ReturnType<StoryNixie['actOn']>;
 
@@ -17,7 +16,7 @@ const CLIENT = {
 
 // A sign-in that you give up, an account that you forget, and a client that you take away. The next
 // account finds a mail, sends one and looks for new ones. You turn it off and on, its sign-in ends, which
-// a task and the conversation hear, and you sign in to it again.
+// the conversation hears, and you sign in to it again.
 export const GOOGLE_STORY: StoryPart = {
   feature: 'google',
   origin: 'https://nixie.example',
@@ -147,24 +146,11 @@ async function writeMail(nixie: StoryNixie): Promise<void> {
   await nixie.runWorker('threads.conversation-1');
 }
 
-// Google ends the sign-in when nixie renews it, and a task does without the account.
+// Google ends the sign-in when nixie renews it.
 async function writeEnded(nixie: StoryNixie): Promise<void> {
   nixie.advance(8 * 24 * HOUR_MS);
 
   await nixie.runWorker('secrets.renew-sign-ins');
-
-  await writeStoryTask(nixie, {
-    name: 'Sort the seed orders',
-    brief: 'Say which orders came.',
-    context: { persona: false, memory: false },
-  });
-
-  nixie.queueAnswers(
-    { toolUses: [{ name: 'gmail_search', input: { query: 'orders' } }] },
-    { text: 'None came.' },
-  );
-
-  await nixie.runWorker('threads.tasks-1');
 
   nixie.queueAnswers({ text: 'I heard.' });
 

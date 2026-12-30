@@ -29,13 +29,22 @@ export type ThreadDraft =
 // same wait, a caller with other limits changes no wait but its own, and the match stays sealed.
 export async function readThreadDraft(
   tx: ReadTx<ThreadsScope>,
-  deps: Pick<TriggerDeps, 'operationsFor' | 'waits'>,
-  action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
+  deps: Pick<TriggerDeps, 'operationsFor' | 'waits' | 'targets'>,
+  action: ActionOrigin,
   wait: ThreadWait,
 ): Promise<ThreadDraft> {
   const caller = await readCallingThread(tx, action.cause);
 
-  const threadID = wait.threadID ?? caller?.thread_id;
+  const target =
+    deps.targets === undefined || wait.threadID === undefined
+      ? null
+      : await deps.targets.readClientInbox(tx.wired, { threadID: wait.threadID, action });
+
+  if (target?.kind === 'refused') {
+    return { kind: 'refused', path: 'thread', reason: target.reason };
+  }
+
+  const threadID = target?.inboxID ?? wait.threadID ?? caller?.thread_id;
 
   if (threadID === undefined) {
     return {
@@ -85,8 +94,7 @@ export async function readThreadDraft(
       grant,
       cause: caller === null ? action.cause : toLastingCause(action.cause, caller),
 
-      // What the woken thread is for, such as a task. The wait holds through a forget of it, unless the
-      // forget also ends the thread, as a forget of an open task does.
+      // A wait keeps the thread's subjects so their holds also apply to the wait.
       subjects: SUBJECT_LIST.parse(JSON.parse(woken.cause)),
       windowMs: wait.windowMs ?? pickDefaultWindow(deps.waits.windowMs, wait.untilMs, tx.nowMs),
       untilMs: wait.untilMs,

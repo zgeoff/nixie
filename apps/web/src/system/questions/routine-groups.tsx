@@ -16,7 +16,6 @@ export interface RoutineGroupsProps {
 
 const column = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 
-// The routine cards, with those of one task under its name.
 export function RoutineGroups(props: RoutineGroupsProps): ReactNode {
   const modules = useWebModules();
   const groups = Map.groupBy(props.cards, (card) => pickQuestionGroup(modules, card.question));
@@ -30,9 +29,11 @@ export function RoutineGroups(props: RoutineGroupsProps): ReactNode {
 
         return (
           <div className={column} key={group}>
-            <h3 className={pageStyles.muted}>
-              {source === null ? 'Not part of a task' : <SourceName source={source} />}
-            </h3>
+            {source === null ? null : (
+              <h3 className={pageStyles.muted}>
+                <SourceName source={source} />
+              </h3>
+            )}
             {cards.map((card) => props.renderCard(card))}
           </div>
         );

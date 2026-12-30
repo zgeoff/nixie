@@ -1,7 +1,7 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
-import { TASK_RULE_WRITTEN_KIND } from '../grant/constants.ts';
+import { TASK_RULE_WRITTEN_KIND } from './constants.ts';
 
 const storedTaskRule = z.object({
   taskType: z.string(),

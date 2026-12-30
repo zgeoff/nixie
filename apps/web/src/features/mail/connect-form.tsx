@@ -38,29 +38,33 @@ export function ConnectForm(): ReactNode {
         reads the mail that arrives from now on.
       </p>
       <div className={pageStyles.form}>
-        <label htmlFor="mailbox-address">Address</label>
-        <input
-          autoCapitalize="none"
-          autoComplete="off"
-          id="mailbox-address"
-          onChange={(event) => {
-            setAddress(event.target.value);
-          }}
-          placeholder="nixie@example.org"
-          spellCheck={false}
-          type="email"
-          value={address}
-        />
-        <label htmlFor="mailbox-token">API token</label>
-        <input
-          autoComplete="off"
-          id="mailbox-token"
-          onChange={(event) => {
-            setToken(event.target.value);
-          }}
-          type="password"
-          value={token}
-        />
+        <div className={pageStyles.form}>
+          <label htmlFor="mailbox-address">Address</label>
+          <input
+            autoCapitalize="none"
+            autoComplete="off"
+            id="mailbox-address"
+            onChange={(event) => {
+              setAddress(event.target.value);
+            }}
+            placeholder="nixie@example.org"
+            spellCheck={false}
+            type="email"
+            value={address}
+          />
+        </div>
+        <div className={pageStyles.form}>
+          <label htmlFor="mailbox-token">API token</label>
+          <input
+            autoComplete="off"
+            id="mailbox-token"
+            onChange={(event) => {
+              setToken(event.target.value);
+            }}
+            type="password"
+            value={token}
+          />
+        </div>
         <button
           className={pageStyles.button}
           disabled={connect.isPending || address.trim() === '' || token.trim() === ''}

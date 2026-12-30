@@ -40,4 +40,4 @@ with its new place in the history. Before doing so, it checks that it still foll
 the same service. A late reply can't bring back a session the user closed or overwrite the history
 of a replacement service.
 
-Closing a finished session removes it from the tasks page but keeps its history and result.
+Closing a finished session removes it from **Coding** but keeps its history and result.

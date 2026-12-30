@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createCalls } from '../create-calls.ts';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
+import type { ChatLine } from '../types.ts';
 import { buildTestGarden } from './build-test-garden.ts';
 import { createScriptedSpeech } from './create-scripted-speech.ts';
 import { createTestPaid } from './create-test-paid.ts';
@@ -34,7 +35,10 @@ interface World {
 
   // How many browsers have notifications on.
   ringable: number;
+  callAgent: SubjectRef | null;
   quietEndMs: number | null;
+  pinned: string | null;
+  chat: readonly ChatLine[];
   readonly lockedSessions: Set<string>;
 }
 
@@ -56,7 +60,10 @@ export async function startCallsHost() {
     failsAtEnd: false,
     deniesSpeech: false,
     ringable: 1,
+    callAgent: null,
     quietEndMs: null,
+    pinned: null,
+    chat: [],
     lockedSessions: new Set<string>(),
   };
 
@@ -73,6 +80,7 @@ export async function startCallsHost() {
         logged.push(name);
       },
       conversationThreadID: CONVERSATION,
+      readAgentSubject: () => Promise.resolve(world.callAgent),
       ownerName: 'robin',
       isOwner: (actor) => actor.id === 'owner',
       openTools: openTestTools,
@@ -86,6 +94,7 @@ export async function startCallsHost() {
         return Promise.resolve(words);
       },
       renderInstructions: () => Promise.resolve('Talk like a gardener.'),
+      readOpening: () => Promise.resolve({ pinned: world.pinned, chat: world.chat }),
       pickSessionID: (cause) => cause.find((one) => one.type === 'garden.session')?.id ?? null,
       isSessionOpen: (_wired, sessionID) => Promise.resolve(!world.lockedSessions.has(sessionID)),
       countRingable: () => Promise.resolve(world.ringable),
@@ -119,25 +128,27 @@ export async function startCallsHost() {
       send: () => Promise.reject(new Error('the scripted model sends nothing')),
     } as const;
 
+    const threading = threads.create({
+      actorID: 'assistant',
+      userID: 'owner',
+      operationsFor: (kind) =>
+        kind === 'calls'
+          ? [
+              'garden.dig',
+              'garden.hoe',
+              'garden.look',
+              'garden.sow',
+              'garden.graft',
+              'calls.goodbye',
+              'calls.list',
+            ]
+          : [],
+      isKindNamed: () => true,
+      wakeLimit: { times: 20, tells: CONVERSATION },
+    });
+
     const services = [
-      threads.create({
-        actorID: 'assistant',
-        userID: 'owner',
-        operationsFor: (kind) =>
-          kind === 'calls'
-            ? [
-                'garden.dig',
-                'garden.hoe',
-                'garden.look',
-                'garden.sow',
-                'garden.graft',
-                'calls.goodbye',
-                'calls.list',
-              ]
-            : [],
-        isKindNamed: () => true,
-        wakeLimit: { times: 20, tells: CONVERSATION },
-      }),
+      threading,
       agent.create({
         harness: () => summaries.provider,
         model: {
@@ -157,7 +168,13 @@ export async function startCallsHost() {
       secrets.create({ alsoKnown: new Set() }),
     ];
 
-    return { garden, calls, features: [calls.feature, garden.feature] as const, services };
+    return {
+      garden,
+      calls,
+      threading,
+      features: [calls.feature, garden.feature] as const,
+      services,
+    };
   };
 
   const first = createParts();
@@ -284,6 +301,10 @@ export async function startCallsHost() {
     network,
     act,
     actAsThread,
+    endForAgent: (retiring: SubjectRef) =>
+      running.host.host.writePorts((wired) =>
+        running.calls.endForAgent(wired, retiring, running.threading.readCause),
+      ),
 
     // Moves the clock half a second at a time, so each wait ends at its own time.
     pass,

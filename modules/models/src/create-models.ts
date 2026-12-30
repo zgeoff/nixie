@@ -6,19 +6,25 @@ import invariant from 'tiny-invariant';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
 import { findAdded } from './choices/find-added.ts';
+import { readAgentModelOptions } from './choices/read-agent-model-options.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
 import { runRecorder } from './choices/run-recorder.ts';
 import { DEFAULT_WARN_DAYS, SIGN_IN_KINDS } from './constants.ts';
 import { buildCopiesWorker } from './copies/build-copies-worker.ts';
+import { buildInspectionResults } from './copies/build-inspection-results.ts';
+import { INSPECTION_TOOLS } from './copies/constants.ts';
 import { COPIES_PROJECTION } from './copies/copies-projection.ts';
 import { createCopyPorts } from './copies/create-copy-ports.ts';
 import type { RequestCopies } from './copies/create-request-copies.ts';
+import type { ModelInspection } from './copies/types.ts';
 import { buildChoose } from './operations/build-choose.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
+import { buildInspectReply } from './operations/build-inspect-reply.ts';
+import { buildInspectRequest } from './operations/build-inspect-request.ts';
 import { buildKeepCopies } from './operations/build-keep-copies.ts';
-import { buildListForTasks } from './operations/build-list-for-tasks.ts';
+import { buildList } from './operations/build-list.ts';
 import { buildReadCopies } from './operations/build-read-copies.ts';
 import { buildReadCopy } from './operations/build-read-copy.ts';
 import { buildReadModels } from './operations/build-read-models.ts';
@@ -34,7 +40,14 @@ import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { modelsSettings } from './settings/models-settings.ts';
 import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
 import { SIGN_INS_PROJECTION } from './sign-in/sign-ins-projection.ts';
-import type { AskedFor, FirstModel, ModelsTables, Provider } from './types.ts';
+import type {
+  AskedFor,
+  FirstModel,
+  ModelAgentTarget,
+  ModelsTables,
+  Provider,
+  ReadAgentModelAccess,
+} from './types.ts';
 
 export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
@@ -48,6 +61,8 @@ export interface ModelsOptions<Profile> {
 
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly warnDays?: number;
+
+  readonly readAgentModelAccess?: ReadAgentModelAccess;
 }
 
 // How a request ended, as the agent tells it.
@@ -127,21 +142,22 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     work: plansWatch.readPlans,
   });
 
-  const feature = kit.feature({
+  const operations = {
+    'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock, copies)),
+    'models.read-sign-in': kit.operation(buildReadSignIn()),
+    'models.connect': kit.operation(buildConnect(deps)),
+    'models.disconnect': kit.operation(buildDisconnect(deps)),
+    'models.choose': kit.operation(buildChoose(deps)),
+    'models.set-model': kit.operation(buildSetModel(deps)),
+    'models.list': kit.operation(buildList(deps, options.readAgentModelAccess)),
+    'models.context': kit.operation(buildReadWarning(deps)),
+    'models.keep-copies': kit.operation(buildKeepCopies(copies)),
+    'models.read-copies': kit.operation(buildReadCopies()),
+    'models.read-copy': kit.operation(buildReadCopy(copyPorts, copyFiles, copies?.ownerActorID)),
+  };
+
+  const definition = {
     about: 'connect model providers, choose models and inspect kept model requests.',
-    operations: {
-      'models.read': kit.operation(buildReadModels(deps, signInRunner.findBlock, copies)),
-      'models.read-sign-in': kit.operation(buildReadSignIn()),
-      'models.connect': kit.operation(buildConnect(deps)),
-      'models.disconnect': kit.operation(buildDisconnect(deps)),
-      'models.choose': kit.operation(buildChoose(deps)),
-      'models.set-model': kit.operation(buildSetModel(deps)),
-      'models.list-for-tasks': kit.operation(buildListForTasks(deps)),
-      'models.context': kit.operation(buildReadWarning(deps)),
-      'models.keep-copies': kit.operation(buildKeepCopies(copies)),
-      'models.read-copies': kit.operation(buildReadCopies()),
-      'models.read-copy': kit.operation(buildReadCopy(copyPorts, copyFiles, copies?.ownerActorID)),
-    },
     projections: [
       kit.projection(modelsSettings.projection),
       kit.projection(PROVIDERS_PROJECTION),
@@ -153,21 +169,18 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       ...(signInRunner.hasCodes ? [runSignIns] : []),
       ...(copies === null ? [] : [buildCopiesWorker(kit, copies)]),
     ],
-  });
+  };
+
+  const feature = kit.feature({ ...definition, operations });
 
   const readModel = kit.readPort(
     (tx, asked: AskedFor & { readonly inTurn?: ModelChoice | undefined }) =>
       readChosenModel(tx, deps, asked),
   );
 
-  const listTaskModels = kit.readPort(async (tx) => {
-    const read = await readChoices(tx, deps);
-
-    return Object.entries(read.choices.taskModels).map(([name, model]) => ({
-      name,
-      about: model.about,
-    }));
-  });
+  const listAgentModels = kit.readPort((tx, target: ModelAgentTarget) =>
+    readAgentModelOptions(tx, deps, target, options.readAgentModelAccess),
+  );
 
   // What a request cost in dollars, or null when nixie knows no price for its model.
   const findPrice = kit.readPort(
@@ -205,8 +218,34 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     hasLooked: () => plansWatch.getLine() !== null,
   } as const;
 
+  const readInModels = kit.readPort((tx) => Promise.resolve(tx));
+
   return {
     feature,
+    withInspection: (inspection: ModelInspection) => {
+      const reply = buildInspectReply(inspection, copyPorts);
+      const request = buildInspectRequest(inspection, copyPorts);
+
+      return kit.feature({
+        ...definition,
+        operations: {
+          ...operations,
+          'models.read-copy': kit.operation(
+            buildReadCopy(copyPorts, copyFiles, copies?.ownerActorID, inspection),
+          ),
+          'models.inspect-reply': kit.operation(reply.client),
+          'models.inspect-request': kit.operation(request.client),
+          [INSPECTION_TOOLS.reply.operation]: kit.operation(reply.tool),
+          [INSPECTION_TOOLS.request.operation]: kit.operation(request.tool),
+        },
+      });
+    },
+    buildInspectionResults: (inspection: ModelInspection) =>
+      buildInspectionResults(
+        readInModels,
+        buildInspectReply(inspection, copyPorts).lookup,
+        buildInspectRequest(inspection, copyPorts).lookup,
+      ),
     readModel,
 
     // All that the agent needs of this feature, in one value.
@@ -221,7 +260,7 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
         },
         needs,
       ),
-    listTaskModels,
+    listAgentModels,
     findPrice,
     noteRequestEnded,
     check,

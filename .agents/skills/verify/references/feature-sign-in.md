@@ -16,13 +16,13 @@ conversation.
   after nixie itself stopped and started again.
 - passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press
   that needs one, and nixie asks for it again before later ones.
-- sign-out: "Sign out" in the header ends the session, and the form comes back.
+- sign-out: "Sign out" ends the session, and the form comes back.
 
 ## How a user reaches it
 
 - Open `/` in a browser with no session.
 - On the host, run `nixie enrol-code` for a code.
-- Press "Sign out" on any page.
+- Press "Sign out" on any page. On a narrow screen, such as a phone, open "Menu" to find it.
 
 ## How to drive it
 
@@ -75,7 +75,8 @@ bun verify db query "select seq, kind, subject_id from events_log where seq > <b
 
 Expect `devices.passkey-added` followed by `devices.passkey-used` for the same `subject_id`.
 
-Sign out, and read that the form is back and the device has left the list:
+Sign out, and read that the form is back and the device has left the list. On a narrow screen, press
+"Menu" before "Sign out":
 
 ```wringer
 bun verify browser click --role button --name 'Sign out'
@@ -94,9 +95,9 @@ bun verify http request --method POST --path /control/devices
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when
   a command runs past its deadline. nixie still counts them, so the next tap fails. Run
   `up --restart` to start with no live passkeys.
-- You can add a passkey on `preview` too. When the dialog "Add a passkey" never opens there and
-  nixie holds no passkey, the preview runs an old build that can't take one. Push a new commit, and
-  open its build as [the preview setup](preview-setup.md) says.
+- Use `local` to [add the first live passkey](feature-devices.md) with a code from the host. On
+  `preview`, nixie signs in the browser before the page loads, which skips the enrol form and its
+  automatic passkey offer.
 - Only a browser with no session shows the form. After `up`, the browser has none until the first
   `sign-in` or `enrol-code`. Run `bun verify browser reset` to drop the session. `sign-in --reset`
   drops it and signs in again, so it never shows the form.

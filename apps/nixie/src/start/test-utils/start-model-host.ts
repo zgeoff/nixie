@@ -47,8 +47,6 @@ export interface ModelHostPlan {
   // Where the copies of the requests go. Left out, nixie offers none.
   readonly requestCopyStorage?: FileStorage;
 
-  readonly modelOptions?: Pick<NonNullable<NixieModelPorts['model']>, 'copies' | 'warnDays'>;
-
   // Makes the network of the start. Left out, the real one.
   readonly openNetwork?: NixieStartDeps['openNetwork'];
 
@@ -103,11 +101,10 @@ export async function startModelHost(plan: ModelHostPlan) {
       }),
     readGuestScript: plan.readGuestScript ?? readGuestProgram,
     mounted: { readText: (path) => readFile(path, 'utf8'), secrets: mountedSecrets },
-    ...(providers.length === 0 && plan.modelOptions === undefined
+    ...(providers.length === 0
       ? {}
       : {
           model: {
-            ...plan.modelOptions,
             providers,
             ...(plan.isNew === true
               ? {}

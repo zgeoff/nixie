@@ -1,0 +1,284 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { css } from '../../../styled-system/css';
+import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
+import { readAgain } from '../../../system/act/read-again.ts';
+import { useActors } from '../../../system/actors/use-actors.ts';
+import { useLiveUnavailable } from '../../../system/live/use-live-unavailable.ts';
+import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import { pickField } from '../../../system/utils/pick-field.ts';
+import { mergeMessages } from '../merge-messages.ts';
+import { OpenTurnContext } from '../open-turn-context.ts';
+import { OutboxContext } from '../outbox-context.ts';
+import { RetryWaitContext } from '../retry-wait-context.ts';
+import { ThreadConversation } from '../thread-conversation.tsx';
+import { useOutbox } from '../use-outbox.ts';
+import { ThreadParticipantControls } from './thread-participant-controls.tsx';
+import { toThreadMessage } from './to-thread-message.ts';
+import type { Participant } from './types.ts';
+import { useThreadAgents } from './use-thread-agents.ts';
+import { useThreadDraft } from './use-thread-draft.ts';
+import { useThreadHistory } from './use-thread-history.ts';
+import { useThreadPreviews } from './use-thread-previews.ts';
+
+const heading = css({
+  flex: '1',
+  fontWeight: 'bold',
+  lineClamp: '2',
+  lineHeight: 'tight',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+});
+
+const noParticipants: readonly Participant[] = [];
+
+export interface ThreadPageProps {
+  readonly threadID: string;
+  readonly linkedMessageID?: string | undefined;
+}
+
+export function ThreadPage(props: ThreadPageProps): ReactNode {
+  const threadID = props.threadID;
+  const isOriginal = threadID === CONVERSATION_THREAD_ID;
+  const linkedMessageID = props.linkedMessageID;
+  const queryClient = useQueryClient();
+  const actors = useActors();
+  const agents = useThreadAgents();
+  const originalOutbox = use(OutboxContext);
+  const originalWait = use(RetryWaitContext);
+  const originalTurnID = use(OpenTurnContext);
+  const isLiveUnavailable = useLiveUnavailable();
+  const [wantedPages, setWantedPages] = useState(0);
+  const [erased, setErased] = useState<readonly string[]>([]);
+
+  const onErased = useCallback((messageID: string) => {
+    setErased((current) => (current.includes(messageID) ? current : [...current, messageID]));
+  }, []);
+
+  const read = useThreadHistory(threadID, onErased);
+  const history = read.history;
+  const thread = history.data?.pages[0]?.thread;
+  const participants = thread?.participants ?? noParticipants;
+  const [member] = participants;
+  const membershipVersion = thread?.membershipVersion;
+  const inboxID = member?.inboxID ?? threadID;
+  const draft = useThreadDraft(threadID, membershipVersion);
+  const draftMembershipVersion = draft.draftMembershipVersion;
+  const currentFields = membershipVersion === undefined ? undefined : { membershipVersion };
+
+  const outbox = useOutbox(
+    {
+      about: { type: 'conversation.thread', id: threadID },
+      operation: 'conversation.send',
+      ...(draftMembershipVersion === undefined
+        ? {}
+        : { fields: { membershipVersion: draftMembershipVersion } }),
+    },
+    inboxID,
+  );
+
+  const isShown = outbox.isShown;
+
+  const [previousPosts] = useState(
+    () =>
+      new Set(
+        outbox.entries.flatMap((entry) =>
+          entry.state === 'sent' ? [entry.message.clientActionID] : [],
+        ),
+      ),
+  );
+
+  useEffect(() => {
+    isShown.current = true;
+
+    return () => {
+      isShown.current = false;
+    };
+  }, [isShown]);
+
+  const names = new Map(
+    (agents.agents ?? []).flatMap((agent) =>
+      agent.name === null ? [] : [[agent.agentID, agent.name] as const],
+    ),
+  );
+
+  const pages = (history.data?.pages ?? []).toReversed();
+  const visibleMessages = pages.flatMap((page) => page.messages);
+
+  const messages = mergeMessages(
+    visibleMessages.map((message) => toThreadMessage(message, actors.youID, names)),
+    [],
+    erased,
+  );
+
+  const previews = useThreadPreviews(participants);
+  const live = member === undefined ? undefined : previews.get(member.inboxID);
+
+  const linkedMessage =
+    linkedMessageID === undefined
+      ? undefined
+      : messages.find(
+          (message) =>
+            message.messageID === linkedMessageID || message.sourceMessageID === linkedMessageID,
+        );
+
+  const pageCount = pages.length;
+
+  // A read of the thread again cancels the load of older messages, and what loads above the message
+  // you read can move the view away from the start. So the page still wants them until they load.
+  const updateEarlierWanted = useCallback(
+    (isWanted: boolean) => {
+      if (isWanted) {
+        setWantedPages(pageCount + 1);
+      }
+    },
+    [pageCount],
+  );
+
+  const needsEarlier =
+    pageCount < wantedPages || (linkedMessageID !== undefined && linkedMessage === undefined);
+
+  const fetchNextPage = history.fetchNextPage;
+  const hasNextPage = history.hasNextPage;
+  const isFetching = history.isFetching;
+  const isFetchNextPageError = history.isFetchNextPageError;
+
+  useEffect(() => {
+    if (needsEarlier && hasNextPage && !isFetching && !isFetchNextPageError) {
+      void fetchNextPage({ cancelRefetch: false });
+    }
+  }, [fetchNextPage, hasNextPage, isFetching, isFetchNextPageError, needsEarlier]);
+
+  const refreshed = useRef(new Set<string>());
+  const pendingEntries = outbox.entries;
+
+  useEffect(() => {
+    const settled = pendingEntries.filter(
+      (entry) =>
+        (entry.state === 'sent' || entry.state === 'refused') &&
+        !refreshed.current.has(entry.message.clientActionID),
+    );
+
+    if (settled.length > 0) {
+      for (const entry of settled) {
+        refreshed.current.add(entry.message.clientActionID);
+      }
+
+      void readAgain(queryClient, [...buildOperationKey('conversation.read-thread'), threadID]);
+    }
+  }, [pendingEntries, queryClient, threadID]);
+
+  const entries = outbox.entries.filter(
+    (entry) =>
+      entry.state !== 'sent' ||
+      (entry.isEarlier !== true &&
+        !previousPosts.has(entry.message.clientActionID) &&
+        !erased.includes(String(pickField(entry.value, 'messageID')))),
+  );
+
+  const oldEntries = isOriginal
+    ? (originalOutbox?.entries.filter((entry) => entry.state !== 'sent') ?? [])
+    : [];
+
+  const oldActionIDs = new Set(oldEntries.map((entry) => entry.message.clientActionID));
+
+  const agentLabel = member === undefined ? undefined : names.get(member.agentID);
+
+  const readOn = async () => {
+    await readAgain(queryClient, read.queryKey);
+  };
+
+  const readMembership = async () => {
+    await Promise.all([
+      readOn(),
+      readAgain(queryClient, buildOperationKey('conversation.list')),
+      readAgain(queryClient, buildOperationKey('conversation.find')),
+    ]);
+  };
+
+  const missingStatus = history.isError ? 'failed' : 'pending';
+  const status = thread === undefined ? missingStatus : 'ready';
+
+  return (
+    <ThreadConversation
+      agentLabel={agentLabel}
+      conversation={{
+        status,
+        messages,
+        replies: live?.live.replies ?? [],
+        turn:
+          live?.live.turn ??
+          (isOriginal && originalTurnID !== null
+            ? { turnID: originalTurnID, text: '', calls: [] }
+            : null),
+        endedTurns: live?.live.endedTurns ?? [],
+        isLiveUnavailable,
+        hasEarlier: hasNextPage,
+        pageStarts: pages.flatMap((page) =>
+          page.messages.slice(0, 1).map((message) => message.atMs),
+        ),
+        isEarlierLoading: history.isFetchingNextPage,
+        isEarlierFailed: isFetchNextPageError,
+        onEarlierRetry: () => {
+          void fetchNextPage({ cancelRefetch: false });
+        },
+        onReloadRetry: () => {
+          void readOn();
+        },
+        onReadOn: readOn,
+        onForgotten: (messageID) => {
+          onErased(messageID);
+          void readOn();
+        },
+      }}
+      header={
+        <>
+          <Link className={pageStyles.link} to="/threads">
+            Threads
+          </Link>
+          {thread === undefined ? null : <h1 className={heading}>{thread.subject}</h1>}
+        </>
+      }
+      participants={
+        thread === undefined ? undefined : (
+          <ThreadParticipantControls
+            agents={agents.agents}
+            hasAgentsError={agents.isError}
+            messages={visibleMessages.filter((message) => !erased.includes(message.messageID))}
+            onChanged={readMembership}
+            onRetryAgents={agents.refetch}
+            thread={thread}
+          />
+        )
+      }
+      inboxID={inboxID}
+      isOrdinary
+      isSendDisabled={membershipVersion === undefined}
+      members={participants}
+      departedMembers={history.data?.pages[0]?.departedParticipants}
+      names={names}
+      previews={previews}
+      erasedMessageIDs={erased}
+      linkedMessageID={linkedMessage?.messageID ?? linkedMessageID}
+      onEarlierWanted={updateEarlierWanted}
+      outbox={{
+        ...outbox,
+        draft: draft.draft,
+        updateDraft: draft.updateDraft,
+        entries: [...oldEntries, ...entries],
+        send: (clientActionID) => {
+          if (oldActionIDs.has(clientActionID)) {
+            originalOutbox?.send(clientActionID);
+          } else {
+            outbox.send(clientActionID, currentFields);
+          }
+        },
+      }}
+      shownWait={live?.retryWait ?? (isOriginal ? originalWait : null)}
+      threadID={threadID}
+    />
+  );
+}

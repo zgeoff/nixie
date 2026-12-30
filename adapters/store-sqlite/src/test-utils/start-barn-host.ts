@@ -7,7 +7,7 @@ import type { RetryRule } from '@heynixie/kernel/test-utils';
 import type { Migration, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { createUpgradeCopy } from '../backup/create-upgrade-copy.ts';
+import { createStageCleanup } from '../backup/create-stage-cleanup.ts';
 import { openInlineStore } from './open-inline-store.ts';
 import { throwHookFailure } from './throw-hook-failure.ts';
 
@@ -27,20 +27,21 @@ export interface BarnPlan {
   // upgrades the store. Left out, none.
   readonly sheds?: number;
 
+  // Clears what a cut restore left once the start is good, as nixie start does, keeping the folder of
+  // files.
+  readonly clearsStages?: boolean;
+  readonly filesDir?: string;
+
   // The version of the barn's one projection, and whether it can still read a kept note. Left out,
   // version 1, which can.
   readonly notes?: { readonly version: number; readonly isReadable: boolean };
 
   // The services beside the barn. Left out, none.
   readonly services?: readonly Service[];
-
-  // Copies the store beside it before an upgrade, as nixie start does.
-  readonly isUpgradeCopied?: boolean;
-  readonly filesDir?: string;
 }
 
 // One key for every start, so each opens the same log.
-const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
+export const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index + 9);
 
 // The kernel on a SQLite file, with one feature that posts letters and keeps notes it can forget.
 // Time stands still at the plan's time, so a test sets the time of each start.
@@ -58,25 +59,23 @@ export async function startBarnHost(plan: BarnPlan) {
   };
 
   const barn = buildBarnFeature(plan);
-
-  const upgrade = createUpgradeCopy(store, { dataPath: plan.path, clock, ids, log: () => {} }, [
-    plan.filesDir ?? null,
-  ]);
+  const clearStages = createStageCleanup(plan.path, [plan.filesDir ?? null], () => {});
 
   const started = await startInstalledHost(store, {
     isNew,
     keyRing: openLocalKeyRing(BARN_ROOT_KEY),
     clock,
     ids,
-    ...(plan.isUpgradeCopied === true
-      ? { beforeUpgrade: upgrade.before, endUpgrade: upgrade.end }
-      : {}),
     roles: { owner: 'Owner' },
     features: [barn],
     ...(plan.services === undefined ? {} : { services: plan.services }),
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
+
+  if (plan.clearsStages === true) {
+    clearStages();
+  }
 
   const host = started.host;
   const owner = host.actors.get('owner');

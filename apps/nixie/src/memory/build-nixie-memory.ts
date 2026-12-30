@@ -30,8 +30,8 @@ export interface NixieMemoryNeeds
   readonly readMomentsOf: ReadMomentsOf;
   readonly settings: NixieMemorySettings;
 
-  // Whether the task on a thread was given notes about the assistant itself.
-  readonly readTaskOwnNotes: (wired: WiredRead, threadID: string) => Promise<boolean>;
+  // Whether this inbox belongs to an ordinary thread.
+  readonly readOrdinaryOwnNotes: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
 // Memory as the standard distribution wires it. A message has no thread in its ID, so nixie looks for
@@ -87,12 +87,10 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     },
     probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
 
-    // The conversation writes the assistant's notes about itself, and so does a call, where the
-    // assistant talks with you too. A task does only when it was given that.
     readOwnNotesGrant: (wired, threadID) =>
       threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
         ? Promise.resolve(true)
-        : needs.readTaskOwnNotes(wired, threadID),
+        : needs.readOrdinaryOwnNotes(wired, threadID),
   });
 }
 

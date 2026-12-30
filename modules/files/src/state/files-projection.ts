@@ -21,11 +21,12 @@ const UNSAVED = {
   is_shared: 0,
   is_listed: 1,
   thread_id: null,
+  made_in_thread_id: null,
 };
 
 export const FILES_PROJECTION: Projection<FilesTables> = {
   name: 'files',
-  version: 4,
+  version: 5,
   kinds: Object.values(FILE_KINDS),
   reset: async (db) => {
     await db.deleteFrom('files_files').execute();
@@ -95,6 +96,7 @@ async function writeEvent(db: Db, event: EventEnvelope): Promise<void> {
           is_shared: clear.isShared ? 1 : 0,
           is_listed: clear.isListed ? 1 : 0,
           thread_id: clear.threadIDs[0] ?? null,
+          made_in_thread_id: clear.threadIDs[0] ?? null,
         })
         .where('file_id', '=', fileID)
         .execute();

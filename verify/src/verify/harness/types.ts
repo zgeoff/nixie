@@ -53,6 +53,11 @@ export interface FollowedEvent {
 // off, the stand-in tool server refuses every request; changed, it lists other tools than at first
 export type ToolServerState = 'on' | 'off' | 'changed';
 
+export interface ControlFixtureURLs {
+  readonly privateURL?: string;
+  readonly widgetURL: string;
+}
+
 // the model that answers nixie: the provider's own, or the script of a check
 export type ModelKind = 'real' | 'scripted';
 

@@ -27,6 +27,7 @@ const restoredThreads = z.array(
 
 // What each event keeps in the clear: IDs, names of kinds, and counts, never anyone's words.
 export const THREAD_SCHEMAS = {
+  imported: z.object({ feature: z.string(), membership: subjectRef }),
   opened: z.object({
     feature: z.string(),
     kind: z.string(),
@@ -60,6 +61,8 @@ export const THREAD_SCHEMAS = {
       actionID: z.string().nullable(),
     }),
     wakes: z.boolean(),
+    wakeLimitReached: z.literal(true).optional(),
+    wakeChain: z.enum(['peer', 'reset']).optional(),
     wakesAtMs: z.int(),
     wakesInRow: z.int().nonnegative(),
     actionID: z.string().nullable(),

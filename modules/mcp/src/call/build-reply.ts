@@ -72,22 +72,29 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
   const data = parsed.structuredContent;
   const leftOut = parsed.content.length - texts.length - pictures.length;
 
-  if (plan.data !== null) {
-    return data !== undefined && plan.data.safeParse(data).success
-      ? { kind: 'done', text: '', data, pictures, leftOut, isBlank: isBlankData(data) }
-      : { kind: 'broken', fault: "answered, but its answer doesn't fit the form that it lists" };
+  if (plan.data !== null && data !== undefined && plan.data.safeParse(data).success) {
+    return { kind: 'done', text: '', data, pictures, leftOut, isBlank: isBlankData(data) };
   }
 
-  // A server that answers with data should repeat it as text, so the data counts only alone.
-  const lone = texts.length === 0 ? data : undefined;
-  const body = lone === undefined ? texts.join('\n\n') : JSON.stringify(lone);
+  const text = texts.join('\n\n');
+  const hasWords = text.trim() !== '';
+  const lone = (plan.data === null ? texts.length === 0 : !hasWords) ? data : undefined;
+  const isBlank = lone === undefined ? !hasWords : isBlankData(lone);
+  const body = lone === undefined ? text : JSON.stringify(lone);
+
+  if (plan.data !== null && isBlank && pictures.length === 0) {
+    return {
+      kind: 'broken',
+      fault: leftOut === 0 ? 'answered with nothing' : "answered in a form that nixie can't read",
+    };
+  }
 
   return {
     kind: 'done',
     text: cutText(body, plan.textChars),
     pictures,
     leftOut,
-    isBlank: lone === undefined ? body.trim() === '' : isBlankData(lone),
+    isBlank,
   };
 }
 

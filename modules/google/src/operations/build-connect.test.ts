@@ -34,7 +34,7 @@ async function setupTest(options: { readonly returnURL?: null } = {}) {
   };
 }
 
-test('it widens access to sign in again to an account from an earlier nixie, and only once', async () => {
+test('it asks the rules to widen access each time you sign in again and keeps the account ID', async () => {
   const ctx = await setupTest();
 
   await ctx.setClient();
@@ -52,8 +52,10 @@ test('it widens access to sign in again to an account from an earlier nixie, and
   const judged = ctx.judged.slice(before).filter((one) => one.operation === 'google.connect');
 
   // The rules are asked as the action is made, and again as it is saved.
-  expect(judged.map((one) => one.widensAccess)).toStrictEqual([true, true, false, false]);
-  expect(again).toBe(accountID);
+  expect({ widensAccess: judged.map((one) => one.widensAccess), accountID: again }).toStrictEqual({
+    widensAccess: [true, true, true, true],
+    accountID,
+  });
 });
 
 test('it refuses while nixie has no web address', async () => {

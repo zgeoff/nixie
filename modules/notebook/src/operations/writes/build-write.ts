@@ -1,5 +1,5 @@
 import { done, invalid, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNoteLines } from '../../cards/build-note-lines.ts';
@@ -27,7 +27,7 @@ const writeOutput = z.strictObject({
   version: z.int(),
 });
 
-const writeRefusal = z.union([noteRefusals.tooLong, noteRefusals.full]);
+const writeRefusal = noteRefusals.tooLong;
 
 type WriteRefusal = z.infer<typeof writeRefusal>;
 
@@ -42,12 +42,12 @@ export function buildWrite(
     output: writeOutput,
     refusal: writeRefusal,
     describeRefusal: describeNoteRefusal,
-    check: async (input, tx) => {
+    check: (input) => {
       if ((input.body === undefined) === (input.checklist === undefined)) {
         return invalid('body', 'pass body or checklist, and not both');
       }
 
-      const refusal = await readWriteRefusal(tx, parts, input);
+      const refusal = findWriteRefusal(parts, input);
 
       return findRetireIssue(input) ?? (refusal === undefined ? undefined : refuse(refusal));
     },
@@ -58,7 +58,7 @@ export function buildWrite(
       approveLabel: 'Write note',
     }),
     apply: async (tx, input) => {
-      const refusal = await readWriteRefusal(tx, parts, input);
+      const refusal = findWriteRefusal(parts, input);
 
       if (refusal !== undefined) {
         return refuse(refusal);
@@ -89,23 +89,9 @@ export function buildWrite(
   };
 }
 
-async function readWriteRefusal(
-  tx: ReadTx<NotebookScope>,
-  parts: NotebookParts,
-  input: WriteInput,
-): Promise<WriteRefusal | undefined> {
-  if (countNoteCharacters(buildWrittenText(input)) > parts.noteChars) {
-    return { kind: 'too-long', maxChars: parts.noteChars };
-  }
-
-  const held = await tx.db
-    .selectFrom('notebook_note_items')
-    .select((select) => select.fn.countAll<number>().as('count'))
-    .where('is_forgotten', '=', 0)
-    .executeTakeFirst();
-
-  return (held?.count ?? 0) >= parts.maxNotes
-    ? { kind: 'full', maxNotes: parts.maxNotes }
+function findWriteRefusal(parts: NotebookParts, input: WriteInput): WriteRefusal | undefined {
+  return countNoteCharacters(buildWrittenText(input)) > parts.noteChars
+    ? { kind: 'too-long', maxChars: parts.noteChars }
     : undefined;
 }
 

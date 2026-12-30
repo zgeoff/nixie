@@ -123,6 +123,43 @@ test('it names the session that the service does not have', () => {
   }).toThrow('the coding service has no session named Fix the gate');
 });
 
+test('it opens a permission menu for a session that nixie did not start', async () => {
+  const ctx = setupTest();
+
+  ctx.api.updateSession({ name: 'Edit the garden', add: true, permissionMenu: true });
+
+  const menu = await ctx.service.readMenu(ctx.line, 'studio.3f9a1c2e.added-1');
+
+  expect(menu).toStrictEqual({
+    kind: 'ok',
+    value: {
+      text: 'May I edit the garden layout?',
+      token: 'garden-layout-menu',
+      options: [
+        { number: 1, label: 'Allow once', isTicked: null, isPicked: true },
+        { number: 2, label: 'Decline', isTicked: null, isPicked: false },
+      ],
+    },
+  });
+});
+
+test('it records the menu option the assistant chose', async () => {
+  const ctx = setupTest();
+
+  ctx.api.updateSession({ name: 'Edit the garden', add: true, permissionMenu: true });
+
+  const chosen = await ctx.service.choose(ctx.line, 'studio.3f9a1c2e.added-1', {
+    token: 'garden-layout-menu',
+    option: 1,
+    label: 'Allow once',
+  });
+
+  expect({ chosen, received: ctx.api.list()[0]?.received }).toStrictEqual({
+    chosen: { kind: 'ok', value: { pressed: '1', menu: null } },
+    received: [{ kind: 'choose', text: 'Allow once' }],
+  });
+});
+
 test('it starts empty again, and takes the key again, after a reset', async () => {
   const ctx = setupTest();
 

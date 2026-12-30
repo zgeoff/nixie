@@ -4,14 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature } from '@heynixie/kernel';
-import type { InputOf } from '@heynixie/kernel/test-utils';
 import type { RuleBody } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { NixieOperations } from '../start/build-nixie-features.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
@@ -112,7 +110,7 @@ async function setupTest() {
         impact: { destinations: [{ kind: 'address', in: ['@known'] }] },
       }),
     approve: (
-      questionID: InputOf<NixieOperations['kernel.answer']>['questionID'],
+      questionID: Parameters<typeof nixie.you.act<'kernel.answer'>>[1]['questionID'],
       seenDescriptionVersion: string,
     ) =>
       nixie.you.act('kernel.answer', {

@@ -1,6 +1,6 @@
 import type { ToolSurface } from '@heynixie/agent';
 import { toErrorFields } from '@heynixie/logger';
-import { REOPEN_EVERY_MS } from '../constants.ts';
+import { CONTEXT_LINES, REOPEN_EVERY_MS } from '../constants.ts';
 import { readKey } from '../state/read-key.ts';
 import type { CallParts, CallRow, SpeechSession } from '../types.ts';
 import { isRuledOut } from './is-ruled-out.ts';
@@ -63,11 +63,24 @@ async function tryOpenSpeech(
   call: CallRow,
   options: OpenOptions,
 ): Promise<SpeechOpened | null> {
-  const read = await step.commit(async (tx) => ({
-    key: await readKey(tx),
-    instructions: await parts.options.renderInstructions(tx.wired),
-    tools: await options.tools.readTools({ wired: tx.wired, canLoad: true, carried: [] }),
-  }));
+  const read = await step.commit(async (tx) => {
+    const tools = await options.tools.readTools({ wired: tx.wired, canLoad: true, carried: [] });
+
+    return {
+      key: await readKey(tx),
+      instructions: await parts.options.renderInstructions(
+        tx.wired,
+        step.capability.actor.id,
+        tools.loaded,
+      ),
+      opening: await parts.options.readOpening(tx.wired, {
+        threadID: call.thread_id,
+        actorID: step.capability.actor.id,
+        limit: CONTEXT_LINES,
+      }),
+      tools: tools.loaded,
+    };
+  });
 
   if (read.key === null) {
     return { kind: 'no-key' };
@@ -75,15 +88,20 @@ async function tryOpenSpeech(
 
   const lines = await readCallLines(parts, step);
 
-  const context = pickContext(lines);
+  const context = pickContext(lines, read.opening.chat, parts.options.ownerName);
+
+  const instructions =
+    read.opening.pinned === null
+      ? read.instructions
+      : `${read.instructions}\n\n${read.opening.pinned}`;
 
   try {
     const opened = await parts.options.speech.open(
       {
         model: call.model,
-        instructions: read.instructions,
+        instructions,
         voice: call.voice,
-        tools: read.tools.loaded,
+        tools: read.tools,
         signal: options.signal,
       },
       {

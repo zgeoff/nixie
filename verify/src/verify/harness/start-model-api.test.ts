@@ -5,12 +5,12 @@ function setupTest() {
   const asked: string[] = [];
   const refused: string[] = [];
 
-  // the real model's API, behind a path of its own, which answers in gzip
+  // the real model's API, which answers in gzip
   const real = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     routes: {
-      '/orchard/v1/messages': async (request) => {
+      '/v1/messages': async (request) => {
         asked.push(`${request.headers.get('authorization') ?? ''} ${await request.text()}`);
 
         return new Response(Bun.gzipSync('the plums are ripe'), {
@@ -25,7 +25,7 @@ function setupTest() {
 
   const model = startModelAPI({
     model: 'real',
-    realURL: new URL('/orchard', real.url).href,
+    realURL: real.url.origin,
     onRefused: (reason) => {
       refused.push(reason);
     },
@@ -38,6 +38,7 @@ function setupTest() {
     refused,
     model,
     upstreamHost: real.url.host,
+    stopReal: () => real.stop(true),
     ask: () =>
       fetch(`${model.url}/v1/messages`, {
         method: 'POST',
@@ -67,12 +68,26 @@ test('it keeps a request, and passes it to the real model and the answer back', 
   });
 });
 
-test('it forwards a double slash as part of the gateway path', async () => {
+test('it answers 502 when it cannot reach the real model', async () => {
+  const ctx = setupTest();
+
+  await ctx.stopReal();
+
+  const answer = await ctx.ask();
+  const body = await answer.json();
+
+  expect({ status: answer.status, body }).toStrictEqual({
+    status: 502,
+    body: { type: 'error', error: { type: 'api_error', message: 'could not reach the model API' } },
+  });
+});
+
+test('it forwards a double slash as part of the path', async () => {
   const ctx = setupTest();
 
   const modelOrigin = new URL(ctx.model.url).origin;
 
-  const answer = await fetch(`${modelOrigin}//${ctx.upstreamHost}/orchard/v1/messages`, {
+  const answer = await fetch(`${modelOrigin}//${ctx.upstreamHost}/v1/messages`, {
     method: 'POST',
     redirect: 'error',
   });

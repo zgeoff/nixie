@@ -1,12 +1,12 @@
 import { nameLog } from '@heynixie/logger';
 import invariant from 'tiny-invariant';
 import { readRuledContacts } from '../act/read-ruled-contacts.ts';
+import { createActorDirectory } from '../actors/create-actor-directory.ts';
 import { createFailureRecorder } from '../failures/create-failure-recorder.ts';
 import type { FailureRecorder } from '../failures/create-failure-recorder.ts';
 import { portsKey } from '../feature-kit/ports-key.ts';
 import { readIsAllHeld, readRestoredCopyID } from '../holds/read-holds.ts';
 import { installationKey } from '../installation/installation-key.ts';
-import type { HeldInstallation } from '../installation/installation-key.ts';
 import type { OpenedInstallation } from '../installation/open-installation.ts';
 import { runAnswerSweep } from '../kernel-ops/answer/run-answer-sweep.ts';
 import { createClosedNetwork } from '../reach/create-closed-network.ts';
@@ -44,7 +44,6 @@ import { openHostStore } from './open-host-store.ts';
 import type { OpenedStore } from './open-host-store.ts';
 import { openKernel } from './open-kernel.ts';
 import type { OpenedKernel } from './open-kernel.ts';
-import { runUpgradeEnd } from './run-upgrade-end.ts';
 import { createScrubber } from './scrub/create-scrubber.ts';
 import { stopServices } from './stop-services.ts';
 import { waitForServices } from './wait-for-services.ts';
@@ -58,9 +57,8 @@ export interface StartOptions {
 
 const DEFAULT_STOP_TIMEOUT_MS = 5000;
 
-// Takes the opened installation's store over, and ends an upgrade only once the host is whole. A
-// refusal closes the store and changes nothing past the step that refused, and stop closes it too.
-// Refuses a plan that doesn't scrub the root key.
+// Takes the opened installation's store over. A refusal closes the store and changes nothing past
+// the step that refused, and stop closes it too. Refuses a plan that doesn't scrub the root key.
 export async function startHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
@@ -90,7 +88,6 @@ export async function startHost<
     ...options,
     step: 'start',
     workers: 'running',
-    upgrade: held,
   });
 
   return started.result;
@@ -137,9 +134,6 @@ export interface KernelStartOptions extends StartOptions {
 
   // held attempts no send, for a test that must leave a store as it found it; running by default.
   readonly sends?: 'running' | 'held';
-
-  // Copies the store before a feature's migration or a rebuild, and ends the upgrade once the host is whole.
-  readonly upgrade?: Pick<HeldInstallation, 'beforeUpgrade' | 'endUpgrade'>;
 }
 
 export async function startKernelHost<
@@ -159,7 +153,6 @@ export async function startKernelHost<
   const points = {
     onProjectionStopped: failures.recordStopped,
     onProjectionMarked: failures.recordMarked,
-    ...(options.upgrade === undefined ? {} : { beforeUpgrade: options.upgrade.beforeUpgrade }),
   };
 
   const cleanup: StartCleanup = { stop: () => plan.store.close() };
@@ -247,7 +240,18 @@ async function runStart<
     ),
   );
 
+  const directory = createActorDirectory(
+    store.installation.actors.values(),
+    plan.findActor,
+    plan.listActors,
+    plan.managedActorID,
+  );
+
   const opened = openKernel({
+    findLifetime: directory.findLifetime,
+    isActorBound: directory.isBound,
+    isActorRetired: directory.isRetired,
+    listAddedActors: directory.listAdded,
     store: gate.store,
     log: store.log,
     writeLine: plan.log,
@@ -413,6 +417,7 @@ async function runStart<
     workers: setup ? 'manual' : options.workers,
     scrubber,
     actors: store.installation.actors,
+    directory,
     sends: setup ? 'held' : (options.sends ?? 'running'),
     gate,
   });
@@ -449,9 +454,6 @@ async function runStart<
   }
 
   await runAnswerSweep(opened.kit);
-
-  // Clear the rollback mark before workers can commit, even on a restart after a cut upgrade.
-  await runUpgradeEnd(options.upgrade, plan.log);
 
   created.begin();
 

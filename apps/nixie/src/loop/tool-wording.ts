@@ -11,16 +11,11 @@ const MAIL_LINKS = {
     'Pass a link tag as linkID to computer_browser_navigate to reuse an open tab.',
 };
 
-// How the assistant and its tasks read a tool whose own package can't name what its text needs, such
+// How the assistant reads a tool whose own package can't name what its text needs, such
 // as a tool of another feature.
 export const TOOL_WORDING = {
+  'kernel.questions': { clientFields: ['cause', 'questionID', 'state'] },
   'kernel.withdraw': {
-    description: [
-      "Takes back a proposal of yours that still waits, so it leaves {{ owner.name }}'s list.",
-      'Use it when a proposal no longer fits, such as after {{ owner.name }} changed the plan.',
-      'It returns closed when the proposal was already answered, lapsed or withdrawn.',
-      "You can't withdraw a proposal that another task made.",
-    ].join(' '),
     alongside: {
       'kernel.questions': 'To find the ID of a proposal, use proposals_list.',
     },
@@ -37,7 +32,7 @@ export const TOOL_WORDING = {
     ].join(' '),
     fields: {
       about:
-        'Lists only the actions done for this one thing, such as a task, and those that read or drew on it.',
+        'Lists only the actions done for this one thing, such as a thread, and those that read or drew on it.',
     },
     alongside: {
       'threads.read': 'To find what was said, use log_read.',
@@ -61,55 +56,42 @@ export const TOOL_WORDING = {
   },
   'reminders.set': {
     alongside: {
-      'tasks.create': 'For work at a time, use tasks_create.',
+      'conversation.schedule': 'To open a fresh thread each time, use threads_schedule.',
       'threads.wait': 'To hear of something that happens, use triggers_set.',
     },
   },
   'reminders.list': {
     alongside: { 'threads.list-waits': 'What you wait for with triggers_set is in triggers_list.' },
   },
-  'tasks.create': {
-    alongside: {
-      'reminders.set': 'For a note to {{ owner.name }} at a time, use reminders_set.',
-    },
-  },
-  'coding.start': {
-    alongside: {
-      'tasks.create':
-        'For a task that starts sessions itself, name the host of each repository in the places of tasks_create, such as "repository-host code.example".',
-    },
-  },
-  'tasks.list': {
-    alongside: {
-      'time.skip':
-        'To skip or move the next time of a task that repeats, pass its triggerID to triggers_skip or triggers_postpone.',
-    },
+  'conversation.schedule': {
+    alongside: { 'reminders.set': 'To bring a note to an existing thread, use reminders_set.' },
   },
   'threads.wait': {
+    clientFields: ['threadID'],
     alongside: {
       'reminders.set':
-        'For a note that comes into the conversation at a time, to {{ owner.name }} or to yourself, once or on a repeat, use reminders_set.',
-      'tasks.create': 'To start separate work each time instead, use tasks_create.',
+        'For a note that comes into a thread at a time, once or on a repeat, use reminders_set.',
+      'conversation.schedule': 'To open a fresh thread at a time, use threads_schedule.',
     },
   },
   'threads.list-waits': {
     alongside: {
-      'tasks.list': "The times that start a task aren't here; tasks_list shows them.",
+      'conversation.list-schedules': "Scheduled threads aren't here. Use threads_list_schedules.",
     },
   },
   'threads.stop-wait': {
-    alongside: { 'tasks.stop': 'To stop what starts a task, use tasks_stop.' },
+    alongside: {
+      'conversation.cancel-schedule': 'To cancel a scheduled thread, use threads_cancel_schedule.',
+    },
   },
   'time.skip': {
     alongside: {
       'threads.list-waits': 'triggers_list gives the triggerID.',
-      'tasks.list': 'For a task that repeats, tasks_list gives its triggerID.',
     },
   },
   'time.postpone': {
     alongside: {
       'threads.list-waits': 'triggers_list gives the triggerID.',
-      'tasks.list': 'For a task that repeats, tasks_list gives its triggerID.',
       'reminders.snooze': 'To move the next time of a reminder, use reminders_snooze.',
     },
   },

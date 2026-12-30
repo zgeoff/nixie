@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
+import { field } from '@heynixie/kernel';
 import { readRecalled } from '@heynixie/memory/test-utils';
 import { openRootKeyRing } from '@heynixie/store-sqlite';
 import { openInlineStore, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -28,14 +29,14 @@ import { writeInstalledStore } from './write-installed-store.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 import type { JourneyTurn } from './write-journey-model.ts';
 
-async function setupTest() {
+async function setupTest(startAtMs = Date.UTC(2026, 11, 28, 12)) {
   const stack = createTestStack();
 
   const folder = await mkdtemp(join(tmpdir(), 'nixie-imported-journey-'));
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 
-  const clock = buildJourneyClock(Date.UTC(2026, 11, 28, 12));
+  const clock = buildJourneyClock(startAtMs);
 
   return {
     clock,
@@ -51,6 +52,29 @@ async function setupTest() {
             message.state === 'present' ? message.text : { state: message.state },
           )
         : [];
+    },
+    readSchedules: async (you: NixieHost['you']) => {
+      const listed = await you.act('conversation.list-schedules', {});
+
+      invariant(listed.kind === 'done', JSON.stringify(listed));
+
+      return listed.value.items;
+    },
+    readThread: async (you: NixieHost['you'], threadID: string) => {
+      const read = await you.act('conversation.read-thread', {
+        threadID: field.id('conversation.thread').parse(threadID),
+      });
+
+      invariant(read.kind === 'done', JSON.stringify(read));
+
+      return read.value.messages;
+    },
+    readThreads: async (you: NixieHost['you'], subject: string) => {
+      const found = await you.act('conversation.find', { query: subject });
+
+      invariant(found.kind === 'done', JSON.stringify(found));
+
+      return found.value.items;
     },
     startDirect: async (
       store: InstalledStore,
@@ -257,8 +281,9 @@ test('it keeps you signed in with the same user ID after an imported store resta
   const hostID = '56226fd8-74d2-4113-9381-b35882d22e0e';
   const signInID = '8e985bf0-3080-48c1-bd4a-f26ead6b5862';
   const screenID = 'e24ce661-259a-4cbd-8b88-4399176821ef';
+  const bodies = rules.value.map((rule) => rule.body);
 
-  expect(rules.value.map((rule) => rule.body)).toIncludeSameMembers([
+  expect(bodies).toIncludeSameMembers([
     {
       name: 'allow-reads',
       ruling: 'allow',
@@ -349,22 +374,9 @@ test('it keeps you signed in with the same user ID after an imported store resta
     {
       name: 'allow-host-tasks',
       ruling: 'allow',
+      actors: [hostID],
       effects: ['agent.interrupt', 'tasks.stop'],
-      actors: [hostID],
       note: "Interrupting or stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
-    },
-    {
-      name: 'allow-log-export',
-      ruling: 'allow',
-      effects: ['log.export'],
-      actors: [hostID],
-      note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
-    },
-    {
-      name: 'allow-notifications',
-      ruling: 'allow',
-      effects: ['notifications.push'],
-      note: 'Telling your own browsers that something waits never asks.',
     },
     {
       name: 'allow-tasks',
@@ -381,6 +393,19 @@ test('it keeps you signed in with the same user ID after an imported store resta
       ],
       impact: { destinations: 'none' },
       note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
+    },
+    {
+      name: 'allow-log-export',
+      ruling: 'allow',
+      effects: ['log.export'],
+      actors: [hostID],
+      note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
+    },
+    {
+      name: 'allow-notifications',
+      ruling: 'allow',
+      effects: ['notifications.push'],
+      note: 'Telling your own browsers that something waits never asks.',
     },
     {
       name: 'allow-coding-starts',
@@ -627,34 +652,44 @@ test('it attributes an imported lapse to the system actor at the item end time',
 });
 
 test('it rebuilds imported history and lets the model recall and retire memory without repeating messages after restart', async () => {
-  const ctx = await setupTest();
+  // The reminders have come due, and the imported schedule has yet to open a separate thread.
+  const ctx = await setupTest(Date.UTC(2026, 11, 16, 12));
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
   const store = await openInlineStore(imported.dataPath, { log: throwHookFailure });
 
   try {
-    await seedStaleProjections(store);
+    await seedStaleProjections(store, { owner: 'agent', name: 'records' });
+    await seedStaleProjections(store, { owner: 'memory', name: 'facts' });
+    await seedStaleProjections(store, { owner: 'memory', name: 'item-versions' });
+    await seedStaleProjections(store, { owner: 'threads', name: 'threads' });
   } finally {
     await store.close();
   }
 
-  const question = 'Which plant gets water on Thursdays?';
+  const reminder = 'Call the plumber about the boiler.';
+  const followUp = 'Thanks.';
 
-  // The imported reminders wake the model at start too, so each turn answers from what its request holds.
   const answer: JourneyTurn = (body) => {
+    if (!body.includes(reminder) || body.includes(followUp)) {
+      return { blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' };
+    }
+
     const found = readModelToolResult(body, 'toolu_recall');
 
     const recalled = /"shortID":"(?<item>\w+)","version":(?<version>\d+)/u.exec(
       found ?? '',
     )?.groups;
 
-    if (body.includes(question) && readModelToolResult(body, 'toolu_search') === null) {
-      return buildSearchTurn(['memory_retire'])(body);
-    }
-
-    if (body.includes(question) && found === null) {
+    if (found === null) {
       return {
         blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_search',
+            name: 'tool_search',
+            input: { query: 'memory_retire', limit: 1 },
+          },
           { type: 'tool_use', id: 'toolu_recall', name: 'memory_recall', input: { query: 'fern' } },
           {
             type: 'tool_use',
@@ -681,51 +716,46 @@ test('it rebuilds imported history and lets the model recall and retire memory w
       };
     }
 
-    const isRetireAnswered =
-      readModelToolResult(body, 'toolu_retire') !== null && !body.includes('The fern is retired.');
-
-    const text = isRetireAnswered ? 'The fern is retired.' : 'Noted.';
-
-    return { blocks: [{ type: 'text', text }], stopReason: 'end_turn' };
+    return { blocks: [{ type: 'text', text: 'The fern is retired.' }], stopReason: 'end_turn' };
   };
 
   const model = createJourneyResponder(Array.from({ length: 12 }, () => answer));
 
   const first = await ctx.startDirect(imported, model);
 
-  // the model's answer to the reminders the start delivers, before you ask anything
-  await waitFor(async () => {
-    const texts = await ctx.readConversation(first.you);
+  await waitFor(() => {
+    const hasRetirement = model.requests.some(
+      (body) => readModelToolResult(body, 'toolu_retire') !== null,
+    );
 
-    expect(texts.slice(-3)).toStrictEqual([
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
-      `Report from the task "${reachable.job.name}":\n\nNoted.`,
-      'Noted.',
-    ]);
+    expect(hasRetirement).toBe(true);
   });
 
-  await first.you.act('conversation.post', { text: question });
-
-  await waitFor(async () => {
+  const beforeRestart = await waitFor(async () => {
     const texts = await ctx.readConversation(first.you);
 
     expect(texts.at(-1)).toBe('The fern is retired.');
-  });
 
-  const beforeRestart = await ctx.readConversation(first.you);
+    return texts;
+  });
 
   const requestsBeforeRestart = model.requests.length;
 
   await first.stop();
 
   const second = await ctx.startDirect(imported, model);
+  const thanked = await second.you.act('conversation.post', { text: followUp });
 
-  await second.you.act('conversation.post', { text: 'Thanks.' });
+  invariant(thanked.kind === 'done', JSON.stringify(thanked));
+
+  await waitFor(() => {
+    expect(model.requests.length).toBeGreaterThan(requestsBeforeRestart);
+  });
 
   const afterRestart = await waitFor(async () => {
     const texts = await ctx.readConversation(second.you);
 
-    expect(texts.at(-1)).toBe('Noted.');
+    expect(texts.slice(-2)).toStrictEqual([followUp, 'Noted.']);
 
     return texts;
   });
@@ -781,7 +811,7 @@ test('it rebuilds imported history and lets the model recall and retire memory w
     return [readBlock(item.text), item.state, versions];
   });
 
-  const firstConversation = model.requests.find((body) => body.includes('Call the plumber'));
+  const firstConversation = model.requests.find((body) => body.includes(reminder));
 
   invariant(typeof firstConversation === 'string');
 
@@ -790,7 +820,7 @@ test('it rebuilds imported history and lets the model recall and retire memory w
     pinnedInFirstRequest: firstConversation.includes(
       String.raw`>\n${reachable.memory.pinned}\n</memory-text`,
     ),
-    isOnPinnedClock: /Mon 28 Dec, 12:\d\d, UTC/u.test(firstConversation),
+    isOnPinnedClock: /Wed 16 Dec, 12:\d\d, UTC/u.test(firstConversation),
     summaryInFirstRequest: firstConversation.includes(
       'Summary two (latest): tomatoes at seven; the owner asked nixie not to keep one detail.',
     ),
@@ -827,27 +857,24 @@ test('it rebuilds imported history and lets the model recall and retire memory w
       'Noted: tomatoes at seven, every evening.',
       { state: 'forgotten' },
       'Understood, I will not keep that.',
-      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
-      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
-      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
-      `Report from the task "${reachable.job.name}":\n\nNoted.`,
-      'Noted.',
-      question,
+      'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 11 h 56 min late.',
+      'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 11 h late.',
+      'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 10 h late.',
       'The fern is retired.',
     ],
-    afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
+    afterRestart: [...beforeRestart, followUp, 'Noted.'],
     requestsAfterRestart: 1,
   });
 });
 
-test('it lets the model read imported notes, tasks and reminders through its regular tools', async () => {
+test('it lets the model read imported notes, threads and reminders through its regular tools', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
   const question = 'What is planned in the garden?';
 
-  // The imported reminders and the job wake the model too, so each turn answers from what its request holds.
+  // An overdue opening or reminder can reach the model first, depending on which commits first.
   const answer: JourneyTurn = (body) => {
     const notes = readModelToolResult(body, 'toolu_notes');
 
@@ -856,14 +883,28 @@ test('it lets the model read imported notes, tasks and reminders through its reg
     )?.groups;
 
     if (body.includes(question) && readModelToolResult(body, 'toolu_search') === null) {
-      return buildSearchTurn(['notebook_list'])(body);
+      return buildSearchTurn(['notebook_list', 'notebook_read', 'reminders_list'])(body);
+    }
+
+    if (body.includes(question) && readModelToolResult(body, 'toolu_thread_search') === null) {
+      return {
+        blocks: [
+          {
+            type: 'tool_use',
+            id: 'toolu_thread_search',
+            name: 'tool_search',
+            input: { query: 'threads_list', limit: 1 },
+          },
+        ],
+        stopReason: 'tool_use',
+      };
     }
 
     if (body.includes(question) && notes === null) {
       return {
         blocks: [
           { type: 'tool_use', id: 'toolu_notes', name: 'notebook_list', input: {} },
-          { type: 'tool_use', id: 'toolu_tasks', name: 'tasks_list', input: {} },
+          { type: 'tool_use', id: 'toolu_threads', name: 'threads_list', input: {} },
           {
             type: 'tool_use',
             id: 'toolu_reminders',
@@ -939,19 +980,17 @@ test('it lets the model read imported notes, tasks and reminders through its reg
       .find((result) => result !== null) ?? null;
 
   const listedNote = z.object({ title: z.string(), isPrivate: z.boolean() });
-  const listedTask = z.object({ name: z.string() });
+  const listedThread = z.object({ subject: z.string() });
   const listedReminder = z.object({ name: z.string(), state: z.string() });
   const readNote = z.object({ kind: z.literal('note'), body: z.string() });
   const notesJSON: unknown = JSON.parse(resultOf('toolu_notes') ?? 'null');
-
-  // What each task is about stands in a block of its own, after the JSON on the first line.
-  const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks')?.split('\n')[0] ?? 'null');
+  const threadsJSON: unknown = JSON.parse(resultOf('toolu_threads') ?? 'null');
   const remindersJSON: unknown = JSON.parse(resultOf('toolu_reminders') ?? 'null');
 
   // the title of each linked note follows the note's own line, in a block for text from outside
   const readJSON: unknown = JSON.parse(resultOf('toolu_read')?.split('\n')[0] ?? 'null');
   const modelNotes = z.object({ notes: z.array(listedNote) }).parse(notesJSON).notes;
-  const modelTasks = z.object({ tasks: z.array(listedTask) }).parse(tasksJSON).tasks;
+  const modelThreads = z.object({ items: z.array(listedThread) }).parse(threadsJSON).items;
 
   const modelReminders = z
     .object({ reminders: z.array(listedReminder) })
@@ -970,7 +1009,7 @@ test('it lets the model read imported notes, tasks and reminders through its reg
 
   expect({
     modelNotes: modelNotes.map((note) => [note.title, note.isPrivate]),
-    modelTasks: modelTasks.map((task) => task.name).toSorted(),
+    modelThreads: modelThreads.map((thread) => thread.subject),
     modelReminders: modelReminders.map((reminder) => [reminder.name, reminder.state]),
     modelReadLength: modelBody?.length ?? null,
     isReadAsYouRead: modelBody !== null && modelBody === ownerBody,
@@ -982,7 +1021,11 @@ test('it lets the model read imported notes, tasks and reminders through its reg
       [reachable.notes.private, true],
       [reachable.notes.active, false],
     ],
-    modelTasks: [reachable.tasks.held, reachable.tasks.open, reachable.job.name],
+    modelThreads: expect.arrayContaining([
+      reachable.tasks.held,
+      reachable.tasks.open,
+      reachable.job.name,
+    ]),
     modelReminders: [
       ['Chimney', 'scheduled'],
       ['Plumber', 'delivered'],
@@ -1001,7 +1044,6 @@ test('it lets the model read imported notes, tasks and reminders through its reg
       'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
       'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
       'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
-      `Report from the task "${reachable.job.name}":\n\nNoted.`,
       'Noted.',
       question,
       'Here is the plan.',
@@ -1050,149 +1092,40 @@ test('it asks no questions and delivers each overdue reminder once across a rest
   });
 
   const questions = await you.act('kernel.questions', {});
-  const tasks = await you.act('tasks.list', {});
   const reminders = await you.act('reminders.list', {});
 
   invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
-  invariant(tasks.kind === 'done', `the tasks list ended ${tasks.kind}`);
   invariant(reminders.kind === 'done', `the reminders list ended ${reminders.kind}`);
 
-  const weekly = tasks.value.tasks.find((task) => task.name === reachable.job.name);
-
-  invariant(weekly);
-
-  const history = await you.act('tasks.runs', { taskID: weekly.taskID });
-
-  invariant(history.kind === 'done');
-
   expect({
-    runs: history.value.runs.map((run) => run.startedBy),
     questions: questions.value,
-    tasks: tasks.value,
-    reminders: reminders.value,
+    reminders: reminders.value.reminders.map((reminder) => ({
+      name: reminder.name,
+      state: reminder.state,
+      nextAtMs: reminder.nextAtMs,
+      cameAtMs: reminder.cameAtMs,
+      threadID: reminder.threadID,
+    })),
     beforeRestart,
     afterRestart,
   }).toStrictEqual({
-    runs: [{ on: 'time.repeats', dueAtMs: Date.UTC(2026, 11, 26, 9), isLate: true }],
     questions: [],
-    tasks: {
-      tasks: [
-        {
-          taskID: expect.any(String),
-          name: reachable.tasks.held,
-          about: 'Read the mail from the nursery.',
-          state: 'waiting',
-          isOngoing: false,
-          isAsking: false,
-          isPausedByNixie: false,
-          startsOn: 'time.at',
-          startsWhen: 'once on Wed 1 Dec 2027 at 09:00 (UTC)',
-          triggerID: expect.any(String),
-          nextAtMs: Date.UTC(2027, 11, 1, 9),
-          tools: ['gmail_read'],
-          openActions: 0,
-          problem: null,
-          report: null,
-          run: null,
-          startedBy: null,
-          createdAtMs: expect.any(Number),
-          lastActiveAtMs: expect.any(Number),
-          endedAtMs: null,
-          waitsFor: [],
-          waitedForBy: [],
-        },
-        {
-          taskID: expect.any(String),
-          name: reachable.job.name,
-          about: 'Check the seed tray and note which seeds sprouted.',
-          state: 'waiting',
-          isOngoing: false,
-          isAsking: false,
-          isPausedByNixie: false,
-          startsOn: 'time.repeats',
-          startsWhen: 'every Saturday at 09:00 from Sat 19 Dec 2026 (Europe/London)',
-          triggerID: expect.any(String),
-          nextAtMs: Date.UTC(2027, 0, 2, 9),
-          tools: ['time_now'],
-          openActions: 0,
-          problem: null,
-          report: 'Noted.',
-          run: null,
-          startedBy: null,
-          createdAtMs: expect.any(Number),
-          lastActiveAtMs: expect.any(Number),
-          endedAtMs: null,
-          waitsFor: [],
-          waitedForBy: [],
-        },
-        {
-          taskID: expect.any(String),
-          name: reachable.tasks.open,
-          about: 'Keep the count of the seed jars.',
-          state: 'waiting',
-          isOngoing: true,
-          isAsking: false,
-          isPausedByNixie: false,
-          startsOn: null,
-          startsWhen: null,
-          triggerID: null,
-          nextAtMs: null,
-          tools: ['time_now'],
-          openActions: 0,
-          problem: null,
-          report: null,
-          run: null,
-          startedBy: null,
-          createdAtMs: expect.any(Number),
-          lastActiveAtMs: expect.any(Number),
-          endedAtMs: null,
-          waitsFor: [],
-          waitedForBy: [],
-        },
-      ],
-      otherWork: [],
-    },
-    reminders: {
-      reminders: [
-        {
-          reminderID: expect.any(String),
-          name: 'Chimney',
-          note: 'Book the chimney sweep.',
-          timing: 'once on Tue 16 Mar 2027 at 00:00 (UTC)',
-          state: 'scheduled',
-          nextAtMs: Date.UTC(2027, 2, 16),
-          cameAtMs: [],
-        },
-        {
-          reminderID: expect.any(String),
-          name: 'Plumber',
-          note: 'Call the plumber about the boiler.',
-          timing: 'once on Wed 16 Dec 2026 at 02:00 (UTC)',
-          state: 'delivered',
-          nextAtMs: null,
-          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
-        },
-        {
-          reminderID: expect.any(String),
-          name: 'Kiln',
-          note: 'Unload the kiln.',
-          timing: 'once on Wed 16 Dec 2026 at 01:00 (UTC)',
-          state: 'delivered',
-          nextAtMs: null,
-          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
-        },
-        {
-          reminderID: expect.any(String),
-          name: 'Bins',
-          note: 'Put the bins out.',
-          timing: 'once on Wed 16 Dec 2026 at 00:04 (UTC)',
-          state: 'delivered',
-          nextAtMs: null,
-          cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
-        },
-      ],
-      next: null,
-    },
+    reminders: [
+      {
+        name: 'Chimney',
+        state: 'scheduled',
+        nextAtMs: Date.UTC(2027, 2, 16),
+        cameAtMs: [],
+        threadID: 'conversation',
+      },
+      ...['Plumber', 'Kiln', 'Bins'].map((name) => ({
+        name,
+        state: 'delivered' as const,
+        nextAtMs: null,
+        cameAtMs: [expect.toBeWithin(startedAtMs, startedAtMs + 60_000)],
+        threadID: 'conversation',
+      })),
+    ],
     beforeRestart: [
       reachable.messages.kept,
       'Noted: tomatoes at seven, every evening.',
@@ -1201,7 +1134,6 @@ test('it asks no questions and delivers each overdue reminder once across a rest
       'Reminder: Put the bins out.\nName: Bins\nIt was set for Wed 16 Dec, 00:04, UTC, and came 12 days 11 h late.',
       'Reminder: Unload the kiln.\nName: Kiln\nIt was set for Wed 16 Dec, 01:00, UTC, and came 12 days 11 h late.',
       'Reminder: Call the plumber about the boiler.\nName: Plumber\nIt was set for Wed 16 Dec, 02:00, UTC, and came 12 days 10 h late.',
-      `Report from the task "${reachable.job.name}":\n\nNoted.`,
       'Noted.',
     ],
     afterRestart: [...beforeRestart, 'Thanks.', 'Noted.'],
@@ -1212,72 +1144,80 @@ test.each([
   { month: 'January', dueAtMs: Date.UTC(2027, 0, 2, 9), nextDue: Date.UTC(2027, 0, 9, 9) },
   { month: 'July', dueAtMs: Date.UTC(2027, 6, 3, 8), nextDue: Date.UTC(2027, 6, 10, 8) },
 ])(
-  'it runs the imported task at 09:00 London time after restart in $month and schedules the next Saturday',
+  'it opens a thread at 09:00 London time from an imported schedule after restart in $month',
   async (row) => {
-    const dueAtMs = row.dueAtMs;
-
     const ctx = await setupTest();
-    const reachable = await ctx.readReachable();
     const imported = await ctx.copyImport('journey');
 
     const model = createJourneyResponder(
-      Array.from({ length: 8 }, (): JourneyTurn => () => ({
+      Array.from({ length: 16 }, (): JourneyTurn => () => ({
         blocks: [{ type: 'text', text: 'Seeds checked.' }],
         stopReason: 'end_turn',
       })),
     );
 
-    ctx.clock.advance(dueAtMs - 86_400_000 - ctx.clock.now());
+    ctx.clock.advance(row.dueAtMs - 86_400_000 - ctx.clock.now());
 
     const first = await ctx.startDirect(imported, model);
 
     await first.stop();
 
     const second = await ctx.startDirect(imported, model);
+    const records = await ctx.readSchedules(second.you);
 
-    const job = await waitFor(async () => {
-      const listed = await second.you.act('tasks.list', {});
+    const schedule = records.find((item) => item.nextAtMs === row.dueAtMs);
 
-      invariant(listed.kind === 'done');
+    invariant(schedule, JSON.stringify(records));
 
-      const task = listed.value.tasks.find((item) => item.name === reachable.job.name);
+    const subject = schedule.message.split('\n')[0]?.trim();
 
-      invariant(task);
+    invariant(
+      subject !== undefined && subject !== '',
+      'the imported schedule has an opening message',
+    );
 
-      expect(task.nextAtMs).toBe(dueAtMs);
+    const before = await ctx.readThreads(second.you, subject);
 
-      return task;
+    ctx.clock.advance(row.dueAtMs - ctx.clock.now());
+
+    const thread = await waitFor(async () => {
+      const threads = await ctx.readThreads(second.you, subject);
+
+      const opened = threads.filter((item) =>
+        before.every((older) => older.threadID !== item.threadID),
+      );
+
+      expect(opened).toHaveLength(1);
+
+      return opened[0];
     });
 
-    ctx.clock.advance(dueAtMs - ctx.clock.now());
+    invariant(thread, 'the due schedule opened a thread');
 
-    const runs = await waitFor(async () => {
-      const read = await second.you.act('tasks.runs', { taskID: job.taskID });
+    const messages = await waitFor(async () => {
+      const history = await ctx.readThread(second.you, thread.threadID);
 
-      invariant(read.kind === 'done');
+      expect(history.map((message) => message.text)).toContain('Seeds checked.');
 
-      expect(read.value.runs).not.toBeEmpty();
-
-      return read.value.runs;
+      return history;
     });
 
-    const after = await second.you.act('tasks.read', { taskID: job.taskID });
-
-    invariant(after.kind === 'done');
+    const afterwards = await ctx.readSchedules(second.you);
 
     expect({
-      runs: runs.map((run) => [run.startedBy, run.outcome, run.report]),
-      state: after.value.state,
-      nextDue: after.value.nextAtMs,
+      messages: messages.map((message) => [message.text, message.scheduleID, message.author]),
+      schedule: afterwards.find((item) => item.scheduleID === schedule.scheduleID),
     }).toStrictEqual({
-      runs: [[{ on: 'time.repeats', dueAtMs, isLate: false }, 'done', 'Seeds checked.']],
-      state: 'waiting',
-      nextDue: row.nextDue,
+      messages: [
+        [schedule.message, schedule.scheduleID, schedule.author],
+        ['Seeds checked.', null, { kind: 'agent', agentID: schedule.agentID }],
+      ],
+      schedule: { ...schedule, nextAtMs: row.nextDue },
     });
   },
 );
 
-test('it limits Gmail searches to the account of the imported task', async () => {
+test('it uses the normal Gmail account access of the agent in an imported thread', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
@@ -1315,12 +1255,10 @@ test('it limits Gmail searches to the account of the imported task', async () =>
   const model = createJourneyResponder(Array.from({ length: 10 }, () => answer));
 
   const journey = await ctx.startDirect(imported, model);
-  const listed = await journey.you.act('tasks.list', {});
+  const [held] = await ctx.readThreads(journey.you, reachable.tasks.held);
   const accounts = await journey.you.act('google.list-accounts', {});
 
-  invariant(listed.kind === 'done' && accounts.kind === 'done');
-
-  const held = listed.value.tasks.find((task) => task.name === reachable.tasks.held);
+  invariant(accounts.kind === 'done');
 
   const market = accounts.value.accounts.find(
     (account) => account.address === 'market@bothy.example',
@@ -1335,19 +1273,13 @@ test('it limits Gmail searches to the account of the imported task', async () =>
   const marketID = market.accountID;
   const allotmentID = allotment.accountID;
 
-  // The import has no saved message IDs. A search checks the account without needing one.
-  const changed = await journey.you.act('tasks.change', {
-    taskID: held.taskID,
-    actions: [...held.tools, 'gmail_search'],
+  const posted = await journey.you.act('conversation.send', {
+    threadID: field.id('conversation.thread').parse(held.threadID),
+    membershipVersion: held.membershipVersion,
+    message: question,
   });
 
-  invariant(changed.kind === 'done');
-
-  const posted = await journey.you.act('tasks.post', { to: held.taskID, text: question });
-
-  invariant(posted.kind === 'done' && held.nextAtMs !== null);
-
-  ctx.clock.advance(held.nextAtMs - ctx.clock.now());
+  invariant(posted.kind === 'done', JSON.stringify(posted));
 
   const request = await waitFor(() => {
     const found = model.requests.find((body) => body.includes('toolu_market'));
@@ -1363,21 +1295,22 @@ test('it limits Gmail searches to the account of the imported task', async () =>
     market: readModelToolResult(request, 'toolu_market'),
     allotment: readModelToolResult(request, 'toolu_allotment'),
   }).toStrictEqual({
-    market: expect.stringContaining('No Google account is connected that this work may use.'),
+    market: expect.stringContaining('Google ended the sign-in of this account.'),
     allotment: expect.stringContaining('Google ended the sign-in of this account.'),
   });
 });
 
-test('it keeps one imported task limited to its account and wakes another when you send it a message', async () => {
+test('it answers in the imported thread you write to and leaves the other thread alone', async () => {
   const ctx = await setupTest();
   const reachable = await ctx.readReachable();
   const imported = await ctx.copyImport('journey');
 
   const question = 'How many seed jars are left?';
+  const answer = 'Nine jars.';
 
   const model = createJourneyResponder(
-    Array.from({ length: 8 }, (): JourneyTurn => (body) => ({
-      blocks: [{ type: 'text', text: body.includes(question) ? 'Nine jars.' : 'Noted.' }],
+    Array.from({ length: 16 }, (): JourneyTurn => (body) => ({
+      blocks: [{ type: 'text', text: body.includes(question) ? answer : 'Noted.' }],
       stopReason: 'end_turn',
     })),
   );
@@ -1386,49 +1319,36 @@ test('it keeps one imported task limited to its account and wakes another when y
 
   const you = journey.you;
 
-  const readTask = async (name: string) => {
-    const listed = await you.act('tasks.list', {});
+  const [receiving] = await ctx.readThreads(you, reachable.tasks.open);
+  const [other] = await ctx.readThreads(you, reachable.tasks.held);
 
-    invariant(listed.kind === 'done', `the tasks list: ${listed.kind}`);
+  invariant(receiving && other, 'you can find both imported threads');
 
-    const task = listed.value.tasks.find((one) => one.name === name);
+  const untouched = await ctx.readThread(you, other.threadID);
+  const before = await ctx.readThread(you, receiving.threadID);
 
-    invariant(task !== undefined, `you see no task ${name}`);
-
-    const read = await you.act('tasks.read', { taskID: task.taskID });
-
-    invariant(read.kind === 'done', `${name} reads: ${read.kind}`);
-
-    return read.value;
-  };
-
-  const held = await readTask(reachable.tasks.held);
-  const resting = await readTask(reachable.tasks.open);
-
-  await you.act('tasks.post', { to: resting.taskID, text: question });
-
-  const request = await waitFor(() => {
-    const found = model.requests.find((body) => body.includes(question));
-
-    expect(found).toBeString();
-
-    return found;
+  const posted = await you.act('conversation.send', {
+    threadID: field.id('conversation.thread').parse(receiving.threadID),
+    membershipVersion: receiving.membershipVersion,
+    message: question,
   });
 
-  await waitFor(async () => {
-    const task = await readTask(reachable.tasks.open);
+  invariant(posted.kind === 'done', JSON.stringify(posted));
 
-    expect([task.state, task.report]).toStrictEqual(['waiting', 'Nine jars.']);
+  const after = await waitFor(async () => {
+    const messages = await ctx.readThread(you, receiving.threadID);
+
+    expect(messages.at(-1)?.text).toBe(answer);
+
+    return messages;
   });
 
   expect({
-    held: { state: held.state, accounts: held.accounts },
-    resting: { state: resting.state, isOngoing: resting.isOngoing, report: resting.report },
-    hasBrief: request?.includes('Keep the count of the seed jars.') ?? false,
+    receiving: after.map((message) => message.text),
+    other: await ctx.readThread(you, other.threadID),
   }).toStrictEqual({
-    held: { state: 'waiting', accounts: [reachable.tasks.account] },
-    resting: { state: 'waiting', isOngoing: true, report: null },
-    hasBrief: true,
+    receiving: [...before.map((message) => message.text), question, answer],
+    other: untouched,
   });
 });
 
@@ -1439,7 +1359,7 @@ test('it recalls your message and an imported note as sources for the same memor
 
   const question = 'Remember that the garden plan is mine.';
 
-  // Imported reminders and the job wake the model too, so each turn answers from what its request holds.
+  // An overdue opening or reminder can reach the model first, depending on which commits first.
   const answer: JourneyTurn = (body) => {
     // The id of the owner-message frame that holds your question, which comes last before its text.
     const beforeQuestion = body.slice(0, Math.max(body.indexOf(question), 0));

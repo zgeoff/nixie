@@ -51,6 +51,7 @@ export interface ThreadsTables {
     // 1 from a step that ends with its turn unfinished, such as for a retry, until one ends with it
     // finished.
     is_turn_open: 0 | 1;
+    has_user_input: 0 | 1;
 
     // 1 while the open turn takes no more messages, so none starts a step before next_at_ms but one of
     // the user's.
@@ -89,6 +90,9 @@ export interface ThreadsTables {
     // The ID of the thread it tells of, or null when its sender named none.
     about_thread_id: string | null;
     wakes: 0 | 1;
+    delivered_wake: 0 | 1;
+    wake_limit_reached: 0 | 1;
+    wake_chain: 'peer' | 'reset' | null;
 
     // The earliest time it may start a step; 0 for at once.
     wakes_at_ms: number;
@@ -177,6 +181,7 @@ export interface ThreadsTables {
     gone_since_ms: number | null;
     broken: Exclude<WaitBreak, 'forgotten'> | null;
     is_forgotten: 0 | 1;
+    imported_brief_id?: string | null;
   };
 
   // A digest of each message key a wait heard, since a key may hold words.

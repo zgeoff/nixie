@@ -1,4 +1,5 @@
 import type {
+  Actor,
   AnsweredAsk,
   KernelPorts,
   PolicyInput,
@@ -14,18 +15,12 @@ import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { buildChangeRule } from './change/build-change-rule.ts';
 import { buildRuleHistory } from './change/build-rule-history.ts';
+import { createArchivedRules } from './change/create-archived-rules.ts';
 import { createRuleItems } from './change/create-rule-items.ts';
 import { LATER_TIMES, READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
-import { buildGrantRules } from './grant/build-grant-rules.ts';
-import { buildOfferWorker } from './grant/build-offer-worker.ts';
-import { buildTakeBackGrant } from './grant/build-take-back-grant.ts';
 import { collectWiderPlaces } from './grant/collect-wider-places.ts';
-import { PLACE_KINDS } from './grant/constants.ts';
-import { createGrantOffers } from './grant/create-grant-offers.ts';
-import { createGrants } from './grant/create-grants.ts';
 import { parseGrantPlaces } from './grant/parse-grant-places.ts';
-import type { GrantWiring } from './grant/types.ts';
 import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
 import { buildEndMandate } from './mandate/build-end-mandate.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
@@ -38,19 +33,13 @@ import { toMandateMoment } from './mandate/to-mandate-moment.ts';
 import { toRuleWords } from './mandate/to-rule-words.ts';
 import { collectRuleIssues } from './match/collect-rule-issues.ts';
 import { isLooserUse } from './match/is-looser-use.ts';
-import { pickRuling } from './match/pick-ruling.ts';
-import { buildOfferedAsk } from './policy/build-offered-ask.ts';
-import { collectRulesSince } from './policy/collect-rules-since.ts';
-import { pickConsent } from './policy/pick-consent.ts';
-import { readCardOffers } from './policy/read-card-offers.ts';
-import { readConditionZone } from './policy/read-condition-zone.ts';
-import { readContacts } from './policy/read-contacts.ts';
+import { pickLimitsNaming } from './policy/pick-limits-naming.ts';
 import { readNamesByShortID } from './policy/read-names-by-short-id.ts';
 import type { NamedUse } from './policy/read-names-by-short-id.ts';
-import { readPlaces } from './policy/read-places.ts';
+import { readPolicyRuling } from './policy/read-policy-ruling.ts';
 import { readUses } from './policy/read-uses.ts';
 import { readWordsZone } from './policy/read-words-zone.ts';
-import { toConditionInput, toRuledAction } from './policy/to-ruled-action.ts';
+import { renderLimitWords } from './policy/render-limit-words.ts';
 import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
@@ -77,19 +66,24 @@ import { runSuggestRound } from './suggest/run-suggest-round.ts';
 import type { SuggestOptions, SuggestionDeps } from './suggest/types.ts';
 import { writeAnswer } from './suggest/write-answer.ts';
 import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
-import { readEffects } from './tables/read-effects.ts';
 import { readNoteWriters } from './tables/read-note-writers.ts';
-import { readOperationArguments } from './tables/read-operation-arguments.ts';
 import type { InstalledNames, ListedRule, NoteWriter, RuleBody, UseNames } from './types.ts';
 import { buildReadLaterTimes } from './waiting/build-read-later-times.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
 
 export interface RulesOptions {
-  // What reads the grant a card offers rules for, or null in an app that offers none. An app says so
-  // itself, because every card would otherwise answer that nothing has that ID.
-  readonly grants: GrantWiring | null;
   readonly consent: ConsentOptions;
+
+  // The actor whose ask and deny rules bind the named actor too, such as your first assistant for an
+  // agent you added later, or null. Its allow rules never cover the named actor. Left out, no actor
+  // is bound by another's rules.
+  readonly readCeiling?: WiredReadPort<[actorID: string], string | null>;
+
+  // Outside these places, this actor needs a rule that covers where it goes or what it does.
+  readonly readPlaceScope?: WiredReadPort<[actorID: string], readonly string[] | null>;
+
+  readonly starterRules?: readonly RuleBody[];
 
   // Whether the app shipped a note's words, so that they read as nixie's in a rule under your name.
   // Left out, the app ships none.
@@ -97,9 +91,6 @@ export interface RulesOptions {
 
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
   readonly placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
-
-  // each kind of place that a task may list; left out, addresses, sites and payment frames
-  readonly placeKinds?: readonly string[];
 
   // What else a card can do about the action it asks about, such as marking a place known.
   readonly cardOffers?: WiredReadPort<[asked: PolicyInput], readonly CardOffer[]>;
@@ -145,6 +136,11 @@ export function createRules(options: RulesOptions) {
 
   const items = createRuleItems(core, options.isShippedNote ?? (() => false));
 
+  const archived = createArchivedRules({
+    retire: (tx, rule) => core.retire(tx, rule.item, rule.version),
+    readVersion: (tx, id, version) => core.read(tx, { type: 'rules.rule', id }, version),
+  });
+
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
     subjects: {
@@ -152,7 +148,6 @@ export function createRules(options: RulesOptions) {
       answer: { shortIDPrefix: 'ans', forget: 'plain' },
       suggestion: { shortIDPrefix: 'sug', forget: 'plain' },
       mandate: { shortIDPrefix: 'man', forget: 'plain' },
-      'grant-offer': { shortIDPrefix: 'ofr', forget: 'plain' },
     },
     migrations: [
       ...core.migrations,
@@ -247,25 +242,6 @@ export function createRules(options: RulesOptions) {
     return written.item;
   };
 
-  const grants = createGrants({
-    consent,
-    items,
-    placeLists,
-    readActiveRules: (tx) => readStoredRules(tx, 'active'),
-    readEffects,
-    readZone,
-    readUseNames,
-    writeRule,
-    writeRestoredOffer: async (tx, subject, restored) => {
-      const grant = await options.grants?.read(tx.wired, subject);
-
-      if (grant !== undefined && grant !== null) {
-        await offers.writeRestoredOffer(tx, subject, grant, restored);
-      }
-    },
-  });
-
-  const offers = createGrantOffers({ readProposal: grants.readProposal, readEffects, consent });
   const messages = 'messages' in kit.uses ? kit.uses.messages : null;
 
   const mandates = createMandates({
@@ -306,6 +282,7 @@ export function createRules(options: RulesOptions) {
     }),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
+    ...(options.readCeiling === undefined ? {} : { readCeiling: options.readCeiling }),
   };
 
   const operations = {
@@ -385,21 +362,6 @@ export function createRules(options: RulesOptions) {
       buildChangeRule({ you: consent.you, items, mandates, readZone, readUseNames }),
     ),
 
-    'rules.grant': kit.operation(
-      buildGrantRules({
-        readGrant: options.grants?.read ?? (() => Promise.resolve(null)),
-        readChanges: grants.readChanges,
-        writeChange: grants.writeChange,
-        writeOffersClosed: offers.writeOffersClosed,
-        readZone,
-        readUseNames,
-      }),
-    ),
-
-    'rules.take-back-grant': kit.operation(
-      buildTakeBackGrant({ writeTakenBack: grants.writeTakenBack }),
-    ),
-
     'rules.test': kit.operation(
       buildTestRules({
         consent,
@@ -409,6 +371,7 @@ export function createRules(options: RulesOptions) {
         readNames,
         items,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
+        ...(options.readCeiling === undefined ? {} : { readCeiling: options.readCeiling }),
       }),
     ),
   } as const;
@@ -436,7 +399,6 @@ export function createRules(options: RulesOptions) {
       wakesOn: { kinds: [ANSWER_KEPT_KIND] },
       work: (context) => runSuggestRound(suggesting, context),
     }),
-    kit.worker(buildOfferWorker()),
   ];
 
   const feature = kit.feature({
@@ -452,6 +414,7 @@ export function createRules(options: RulesOptions) {
       buildMandatesProjection(),
       buildGrantOffersProjection(),
     ],
+    inMemory: [archived.projection],
     workers,
   });
 
@@ -459,48 +422,26 @@ export function createRules(options: RulesOptions) {
     // Your own action is judged by no rule.
     const isRuled = input.actor.id !== consent.you;
     const stored = isRuled ? await readStoredRules(tx, 'active') : [];
-    const hasCondition = stored.some((rule) => rule.body?.condition !== undefined);
 
-    const places = await readPlaces(tx.wired, input.impact.destinations, placeLists);
-    const contacts = await readContacts(tx.wired, input.impact.contacts, placeLists);
+    const effective = await archived.readForAttempts(tx, input, stored);
 
-    const subjects = input.impact.uses ?? [];
-
-    const uses = await readUses(subjects, tx.readShortID);
-
-    const zone = hasCondition ? await readConditionZone(readZone, tx.wired) : null;
-    const action = toRuledAction(input, zone, { places, contacts, uses });
-    const condition = toConditionInput(action);
-
-    const named =
-      isRuled && subjects.length > 0 ? await options.readNamedUses?.(tx.wired, subjects) : [];
-
-    const names = await readNamesByShortID(named ?? [], tx.readShortID);
-
-    const ruling = pickConsent(consent, {
-      names,
-      input,
-      ruleRuling: (latestAfterSeq) =>
-        pickRuling(collectRulesSince(stored, action, latestAfterSeq), action, () => ({
-          condition,
-        })),
-      uses: collectNamedUses(uses, consent.leftOutOfOfferedRules),
-      resolveArguments: () => readOperationArguments(tx.wired, input.operation),
-    });
-
-    // Nobody sees a question from work with no action.
-    if (ruling.kind !== 'ask' || input.check.kind === 'reach') {
-      return ruling;
-    }
-
-    const cardOffers = await readCardOffers(options.cardOffers, tx.wired, input);
-
-    return buildOfferedAsk(ruling, cardOffers);
+    return readPolicyRuling(tx, input, effective, options);
   });
 
   return {
     feature,
     policy,
+    parseGrantPlaces: (lines: readonly string[]) =>
+      parseGrantPlaces(lines, {
+        placeLists: new Set(Object.keys(placeLists)),
+        kinds: new Set(['address', 'host', 'origin', 'payment-frame']),
+      }),
+    collectWiderPlaces,
+    archiveScopedRules: kit.port(async (tx, scope: string) => {
+      const active = await readStoredRules(tx, 'active');
+
+      await archived.writeRetired(tx, active, scope);
+    }),
 
     // Each card that waits for you, in the shape that notifications read.
     waiting: {
@@ -517,6 +458,20 @@ export function createRules(options: RulesOptions) {
             });
       }),
     },
+
+    // The words of each of your rules that asks or refuses by naming the actor, for the card that adds
+    // an actor which those rules bind too.
+    readLimitsNaming: kit.readPort(
+      async (tx, actor: Pick<Actor, 'id' | 'label'>): Promise<readonly string[]> => {
+        const stored = await readStoredRules(tx, 'active');
+        const zone = await readWordsZone(readZone, tx.wired);
+        const names = await readUseNames(tx.wired);
+
+        return pickLimitsNaming(stored, actor.id, tx.nowMs).map((body) =>
+          renderLimitWords(body, { actor, zone, names }),
+        );
+      },
+    ),
 
     // Whether nixie would let more through for some action that uses the second thing in place of the
     // first, so moving something from one group to the other widens access.
@@ -537,30 +492,5 @@ export function createRules(options: RulesOptions) {
     // Hears each answer to a card that the rules raised, in the commit that takes it, and keeps what
     // may suggest a rule.
     recordAnswer: kit.port((tx, answered: AnsweredAsk) => writeAnswer(suggesting, tx, answered)),
-
-    // Has nixie open a card with the rules that would let the subject run without asking, and gives them
-    // in words, or null when no rule is due. It writes none of the rules. A later offer for the same
-    // subject closes the card of the one before it.
-    offerGrant: kit.port(offers.writeOffer),
-
-    // Takes back what a yes to the subject's card added, once the subject has ended, and closes a card
-    // that still waits.
-    takeBackGrant: kit.port(async (tx, subject: SubjectRef) => {
-      await offers.writeOffersClosed(tx, subject);
-      await grants.writeTakenBack(tx, { subject });
-    }),
-
-    // Takes out of the subject's rules each tool and place that it no longer has, and adds nothing.
-    trimGrant: kit.port(grants.writeTrimmed),
-
-    // Each place that a grant asks for, in the one form that rules compare, or why one is no place.
-    parseGrantPlaces: (lines: readonly string[]) =>
-      parseGrantPlaces(lines, {
-        placeLists: new Set(Object.keys(placeLists)),
-        kinds: new Set(options.placeKinds ?? PLACE_KINDS),
-      }),
-
-    // The places asked for that other places don't cover, both as parseGrantPlaces gives them.
-    collectWiderPlaces,
   };
 }

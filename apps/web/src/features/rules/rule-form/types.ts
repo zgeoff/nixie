@@ -24,7 +24,7 @@ export interface RuleDraft {
   // a kind and a place, a kind alone for any place of it, or nowhere
   readonly places: string;
 
-  // a type such as tasks.run, one task's ID, or any other type and an ID
+  // A type, a type with an ID, or an ID by itself when the type is known
   readonly partOf: string;
 
   // the most it may cost, in dollars

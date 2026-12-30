@@ -4,7 +4,6 @@ import { buildMigrateRefusal } from '../host/build-migrate-refusal.ts';
 import type { MigrateRefusal } from '../host/build-migrate-refusal.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import type { HeldInstallation } from './installation-key.ts';
-import type { UpgradeRefusal } from './open-installation.ts';
 import { resolveInstallation } from './resolve-installation.ts';
 import type { ResolvedInstallation } from './resolve-installation.ts';
 import type { InstallationRefusal } from './types.ts';
@@ -20,7 +19,7 @@ const KEY_REFUSAL = {
 export async function resolveKernelInstallation(
   held: HeldInstallation,
   step: 'start' | 'stage',
-): Promise<ResolvedInstallation | InstallationRefusal | MigrateRefusal | UpgradeRefusal> {
+): Promise<ResolvedInstallation | InstallationRefusal | MigrateRefusal> {
   const schemas = listOwnerSchemas([]);
 
   const ledger = await held.store.readMigrations(schemas);
@@ -37,14 +36,6 @@ export async function resolveKernelInstallation(
 
     if (mismatched) {
       return KEY_REFUSAL;
-    }
-  }
-
-  if (ledger.pending > 0) {
-    const refusal = await held.beforeUpgrade();
-
-    if (refusal !== null) {
-      return refusal;
     }
   }
 

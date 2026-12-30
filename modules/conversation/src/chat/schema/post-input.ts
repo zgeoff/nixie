@@ -1,5 +1,6 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
+import { agentLeftRefusal } from './agent-left-refusal.ts';
 import { pastedSpansSchema } from './pasted-spans-schema.ts';
 
 export const TEXT_ISSUE = 'set text to the words of the message';
@@ -42,11 +43,11 @@ export const postInput = z.object(
 );
 
 // The first file that kept the message from posting: one the poster may not open, or one more of
-// its kind than a message takes.
-export const postRefusal = z.object({
-  kind: z.enum(['no-file', 'too-many-files']),
-  fileID: z.string(),
-});
+// its kind than a message takes. Or no agent is left to read the message.
+export const postRefusal = z.discriminatedUnion('kind', [
+  z.object({ kind: z.enum(['no-file', 'too-many-files']), fileID: z.string() }),
+  agentLeftRefusal,
+]);
 
 export const postOutput = z.object({ messageID: z.string() });
 

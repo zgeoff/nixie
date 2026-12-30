@@ -1,4 +1,5 @@
 import type {
+  ActionOrigin,
   ActionResult,
   AnyScope,
   FeatureNetwork,
@@ -27,6 +28,8 @@ export interface Step<S extends Scope = AnyScope> {
     UntypedCapability,
     'actor' | 'listOffered' | 'findListing' | 'onlyUses' | 'cause'
   >;
+
+  readonly origin: ActionOrigin;
 
   // The messages no step has taken yet, oldest first. Ask again during a long step.
   readonly unread: () => Promise<readonly Message[]>;

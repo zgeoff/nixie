@@ -4,12 +4,10 @@ import type { StandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import type { AppClient } from './app-client.ts';
 import { buildGoogleHandlers } from './build-google-handlers.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
-import { collectListedTasks } from './collect-listed-tasks.ts';
 import { CODING_SERVICE_ORIGIN } from './constants.ts';
 import type { Log } from './create-log.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { hasText } from './has-text.ts';
-import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
@@ -19,7 +17,7 @@ import type { MailAPI } from './start-mail-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ToolServer } from './start-tool-server.ts';
-import type { ModelKind } from './types.ts';
+import type { ControlFixtureURLs, ModelKind } from './types.ts';
 import type { SeenRecords } from './write-record-lines.ts';
 
 // The program's own signed-in client of one store, and what it has seen there.
@@ -32,6 +30,7 @@ export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
   readonly toolServer: ToolServer;
+  readonly fixtureURLs: ControlFixtureURLs | undefined;
 
   // The stand-in for the provider of texts, or null where the real one answers.
   readonly texts: StandInTwilio | null;
@@ -116,21 +115,6 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { minutes: advance.minutes };
     },
-    advanceToTask: async (task) => {
-      const session = parts.readSession();
-
-      const tasks = await session.app.readTasks();
-
-      const move = pickTaskMove(tasks, task.name, readNowMs(), session.seen.events);
-
-      if (move === null) {
-        return { dueAt: null };
-      }
-
-      nixie.advanceClock(move.skipMs);
-
-      return { dueAt: new Date(move.dueAtMs).toISOString() };
-    },
     updateSandboxHost: async (host) => {
       await nixie.updateSandboxHost(host.state);
 
@@ -146,7 +130,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
         server.update(asked.state);
       }
 
-      return { url: server.url, state: server.readState() };
+      return { url: server.url, state: server.readState(), ...parts.fixtureURLs };
     },
     deliverText: (text) => {
       requireTexts(parts).deliver(text);
@@ -252,6 +236,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
     speechSessions: () => ({
       sessions: (parts.speech?.sessions ?? []).map((session) => ({
         voice: session.voice,
+        instructions: session.instructions,
         tools: [...session.tools],
         told: [...session.told],
         results: [...session.results],
@@ -264,13 +249,6 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       text: readLastModelInput(model.requests),
       system: readLastSystemPrompt(model.requests),
     }),
-    tasks: async () => {
-      const session = parts.readSession();
-
-      const tasks = await session.app.readTasks();
-
-      return { tasks: collectListedTasks(tasks, session.seen.events) };
-    },
     actionProposals: async () => {
       const held = await parts.readSession().app.readHeldActions();
 

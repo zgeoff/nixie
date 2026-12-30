@@ -11,7 +11,8 @@ The user locks a browser. It then shows only a cover, until the user opens it wi
 
 ## How a user reaches it
 
-- Press "Lock now" on any page. The button shows once nixie holds a passkey.
+- Press "Lock now" on any page. The button shows once nixie holds a passkey. On a narrow screen,
+  such as a phone, open "Menu" to find it.
 - Open "Passkeys" in the main navigation to set the minutes.
 
 ## How to drive it
