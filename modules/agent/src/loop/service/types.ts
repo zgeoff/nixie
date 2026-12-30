@@ -204,7 +204,7 @@ export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>
   ) => Promise<ForgetResult>;
 
   // Not ready once a turn of the conversation gives up, or at the first credential a provider refuses,
-  // until the model answers again.
+  // until the model answers again or the thread's agent is gone.
   readonly healthCheck: HealthCheck;
 
   // The thread's open turn, which runs or waits to go on, or null when none is open.
