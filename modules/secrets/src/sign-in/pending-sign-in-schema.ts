@@ -3,18 +3,12 @@ import { z } from 'zod';
 import { bindingSchema } from '../binding/binding-schema.ts';
 import { httpsURL, privateRange } from '../service/sign-in-schema.ts';
 
-const providerSchema = z
-  .strictObject({
-    authorizeURL: httpsURL,
-    tokenURL: httpsURL,
-    revokeURL: httpsURL.exactOptional(),
-    issuer: z.string().min(1).exactOptional(),
-    namesNoIssuer: z.literal(true).exactOptional(),
-  })
-  .refine(
-    (provider) => provider.issuer !== undefined || provider.namesNoIssuer === true,
-    'a provider gives its issuer, or says that it names none',
-  );
+const providerSchema = z.strictObject({
+  authorizeURL: httpsURL,
+  tokenURL: httpsURL,
+  revokeURL: httpsURL.exactOptional(),
+  issuer: z.string().min(1),
+});
 
 // A path of nixie's own pages, and never the address of another site. The path that is judged is the
 // one that is kept, as a browser reads it: /a/..//b.test is a path that names another site.

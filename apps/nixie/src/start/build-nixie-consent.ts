@@ -29,7 +29,6 @@ export function buildNixieConsent(
 ): ConsentOptions {
   return {
     you: actors.owner.id,
-    widensAccess: 'ask',
     widenByRule: [
       {
         actorID: actors.host.id,

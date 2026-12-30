@@ -57,9 +57,8 @@ export function parseTokenAnswer(
   const idToken = namedSchema.safeParse(reply.body).data?.id_token;
   const issuer = pending.provider.issuer;
 
-  // With no issuer to hold it to, an ID token proves nothing.
   const account =
-    idToken === undefined || issuer === undefined
+    idToken === undefined
       ? null
       : parseIDToken(idToken, { issuer, audience: pending.clientID, nowMs });
 

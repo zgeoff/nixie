@@ -17,7 +17,7 @@ export function buildLapsesProjection(): Projection<RulesTables> {
 
       await db
         .insertInto('rules_lapses')
-        .values({ item_id: event.subject.id, version: clear.version, at_ms: event.atMs })
+        .values({ item_id: event.subject.id, version: clear.version })
         .onConflict((conflict) => conflict.doNothing())
         .execute();
     },
@@ -26,7 +26,7 @@ export function buildLapsesProjection(): Projection<RulesTables> {
 
       await db
         .insertInto('rules_lapses')
-        .values({ item_id: event.subject.id, version: clear.version, at_ms: event.atMs })
+        .values({ item_id: event.subject.id, version: clear.version })
         .onConflict((conflict) => conflict.doNothing())
         .execute();
     },

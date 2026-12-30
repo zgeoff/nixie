@@ -49,7 +49,6 @@ export async function startDeskHost(settings: DeskOptions = {}) {
       ...options,
       consent: {
         you: YOU.id,
-        widensAccess: 'ask',
         widenByRule: [],
         alwaysAsk: [],
         neverAsk: [],

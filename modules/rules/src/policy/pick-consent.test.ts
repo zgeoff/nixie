@@ -19,7 +19,6 @@ function setupTest() {
       pickConsent(
         {
           you: 'owner',
-          widensAccess: 'ask',
           widenByRule: [],
           alwaysAsk: [],
           neverAsk: [],
@@ -247,31 +246,6 @@ test('it asks about an action of the assistant that widens access, whatever the 
     },
     expiresAtMs: Date.UTC(2031, 2, 3) + 60_000,
   });
-});
-
-test('it leaves a widening of the assistant to the rules when the config says so', () => {
-  const ctx = setupTest();
-  const allow = buildMockStoredRule({ name: 'all', ruling: 'allow' });
-
-  const input = buildMockPolicyInput({
-    impact: {
-      changesData: true,
-      undoable: false,
-      destinations: [],
-      contacts: [],
-      widensAccess: true,
-    },
-  });
-
-  const ruling = ctx.pick(
-    {
-      input,
-      ruleRuling: () => ({ kind: 'allow', text: 'the rule all allows it', credits: [allow] }),
-    },
-    { widensAccess: 'by-rule' },
-  );
-
-  expect(ruling.kind).toBe('allow');
 });
 
 test.each([

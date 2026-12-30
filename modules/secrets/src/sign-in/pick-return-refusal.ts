@@ -12,16 +12,12 @@ interface ReturnFacts {
 // handed another provider's code.
 export function pickReturnRefusal(facts: ReturnFacts): SignInFailure | null {
   const asked = facts.asked;
-  const provider = facts.provider;
 
   if (facts.nowMs >= facts.expiresAtMs) {
     return 'expired';
   }
 
-  const isFromProvider =
-    asked.issuer === null ? provider.namesNoIssuer === true : asked.issuer === provider.issuer;
-
-  if (!isFromProvider) {
+  if (asked.issuer !== facts.provider.issuer) {
     return 'wrong-issuer';
   }
 

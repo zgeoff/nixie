@@ -16,8 +16,6 @@ export function toKeptSignIn(pending: PendingSignIn, subject: string | null): Ke
     ...(pending.clientRef === undefined ? {} : { clientRef: pending.clientRef }),
     ...(pending.resource === undefined ? {} : { resource: pending.resource }),
     ...(pending.within === undefined ? {} : { within: pending.within }),
-    ...(subject === null || provider.issuer === undefined
-      ? {}
-      : { account: { issuer: provider.issuer, subject } }),
+    ...(subject === null ? {} : { account: { issuer: provider.issuer, subject } }),
   };
 }

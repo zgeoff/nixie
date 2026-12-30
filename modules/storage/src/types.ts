@@ -113,9 +113,6 @@ export type MigrationResult =
   | {
       readonly kind: 'migrated';
       readonly applied: readonly AppliedRevision[];
-
-      // Owners the ledger knows that no schema in this run declares. Their objects stay untouched.
-      readonly dormant: readonly string[];
     }
   | Refused;
 
@@ -244,6 +241,5 @@ export type MigrationPlan =
   | {
       readonly kind: 'plan';
       readonly steps: readonly MigrationStep[];
-      readonly dormant: readonly string[];
     }
   | Refused;

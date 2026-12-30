@@ -30,10 +30,8 @@ export interface ConsentOptions {
   // your actor ID: your own actions never meet the rules
   readonly you: string;
 
-  // ask: an action of the assistant's that widens access always becomes a question
-  readonly widensAccess: 'ask' | 'by-rule';
-
-  // the operations each actor may widen access with by rule alone, past the ask above
+  // An action of anyone but you that widens access always asks, but for the operations that an actor may
+  // widen access with by rule alone.
   readonly widenByRule: readonly WidenByRule[];
 
   // An action of anyone but you with one of these effects asks, whatever an allow rule says.

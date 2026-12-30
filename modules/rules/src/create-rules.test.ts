@@ -137,7 +137,6 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     readPlaceScope: () => Promise.resolve(heldPlaces.current),
     consent: {
       you: 'owner',
-      widensAccess: 'ask',
       widenByRule: [{ actorID: 'system/host', operations: ['devices.issue-operator-code'] }],
       alwaysAsk: [],
       neverAsk: [],

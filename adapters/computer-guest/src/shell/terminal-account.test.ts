@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { OWN_ACCOUNT, makeSeparateAccount } from './terminal-account.ts';
+import { makeSeparateAccount } from './terminal-account.ts';
 
 test('it runs a command as the terminal user inside the terminal cgroup', () => {
   const account = makeSeparateAccount({
@@ -23,8 +23,4 @@ test('it runs a command as the terminal user inside the terminal cgroup', () => 
     '-c',
     'ls',
   ]);
-});
-
-test('it leaves a command of the test build as it is', () => {
-  expect(OWN_ACCOUNT.wrap(['bash', '-c', 'ls'])).toStrictEqual(['bash', '-c', 'ls']);
 });

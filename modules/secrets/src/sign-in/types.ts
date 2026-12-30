@@ -20,14 +20,10 @@ export interface SignInProvider {
   // Left out, the provider has no way to be told that a sign-in ended.
   readonly revokeURL?: string;
 
-  // Who its returns and its ID tokens say they are from. Left out only with namesNoIssuer. Take it
-  // from the feature's own code, or from a description that the issuer's own address served: a
-  // server that could name another's issuer would be handed that provider's codes.
-  readonly issuer?: string;
-
-  // Its returns carry no issuer, by its own documents. Set it only for a provider that the feature's
-  // own code names, and never from what a server says about itself.
-  readonly namesNoIssuer?: true;
+  // Who its returns and its ID tokens say they are from. Take it from the feature's own code, or from a
+  // description that the issuer's own address served: a server that could name another's issuer would be
+  // handed that provider's codes.
+  readonly issuer: string;
 }
 
 // The transaction of the action that asks.

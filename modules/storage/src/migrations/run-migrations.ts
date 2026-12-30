@@ -71,7 +71,6 @@ export async function runMigrations(
       return {
         kind: 'migrated',
         applied: plan.steps.map((step) => ({ owner: step.owner, name: step.migration.name })),
-        dormant: plan.dormant,
       } satisfies MigrationResult;
     });
   } catch (error) {
