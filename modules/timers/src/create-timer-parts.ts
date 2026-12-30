@@ -1,6 +1,4 @@
 import { defineFeature } from '@heynixie/kernel';
-import { readPassedTimes } from './delivery/read-passed-times.ts';
-import { runCheckedHandler } from './delivery/run-checked-handler.ts';
 import { runDueTimers } from './delivery/run-due-timers.ts';
 import { readMatchingRepeat } from './repeats/read-matching-repeat.ts';
 import { readNextTimes } from './repeats/read-next-times.ts';
@@ -70,12 +68,11 @@ export function createTimerParts(options: TimerPartsOptions) {
       readPostponeRefusal(tx, readZone, { key, untilMs }),
     ),
     readNext: kit.readPort((tx, key, count) => readNextTimes(tx, readZone, { key, count })),
-    readPassed: kit.readPort(readPassedTimes),
   };
 
   const zoneTries = new Map<string, ZoneTry>();
 
-  const ports = { handlers, deliver: kit.port(runCheckedHandler), readZone, waiting: new Map() };
+  const ports = { handlers, readZone };
 
   const feature = kit.feature({
     operations: {},

@@ -70,16 +70,21 @@ test('it lists whether nixie still follows a session, let it go or saw it end', 
 
   await ctx.runWorker('coding.follow');
 
-  const work = await ctx.readWork();
+  const followed = await ctx.readAs(null, 'coding.list', {});
+  const over = await ctx.readAs(null, 'coding.list', { ended: true });
 
-  expect(work).toIncludeSameMembers([
-    expect.objectContaining({ name: 'Paint the shed', standing: 'let-go', state: null }),
-    expect.objectContaining({ name: 'Mend the fence', standing: 'ended', state: null }),
-    expect.objectContaining({ name: 'Clean the pond', standing: 'open', state: null }),
-  ]);
+  expect({ followed, over }).toMatchObject({
+    followed: { sessions: [{ name: 'Clean the pond' }] },
+    over: {
+      sessions: expect.toIncludeSameMembers([
+        expect.objectContaining({ name: 'Paint the shed', state: 'running' }),
+        expect.objectContaining({ name: 'Mend the fence', state: 'ended' }),
+      ]),
+    },
+  });
 });
 
-test('it lists a session whose start is still out as open', async () => {
+test('it lists a session whose start is still out as starting', async () => {
   const ctx = await startCodingHost();
 
   await ctx.connect();
@@ -89,13 +94,13 @@ test('it lists a session whose start is still out as open', async () => {
 
   await held.reached;
 
-  const work = await ctx.readWork();
+  const listed = await ctx.readAs(null, 'coding.list', {});
 
   held.release();
 
   await starting;
 
-  expect(work).toMatchObject([{ state: 'Starting', standing: 'open' }]);
+  expect(listed).toMatchObject({ sessions: [{ state: 'starting' }] });
 });
 
 test('it tries a stop again that the service did not take', async () => {
@@ -134,7 +139,7 @@ test('it can be joined again after nixie let go of it', async () => {
   expect(joinedAgain).toBe(codingID);
 });
 
-test('it stops showing a session as waiting after disconnecting and reconnecting', async () => {
+test('it stops listing a waiting session as at work after disconnecting and reconnecting', async () => {
   const ctx = await startCodingHost();
 
   await ctx.connect();
@@ -144,15 +149,15 @@ test('it stops showing a session as waiting after disconnecting and reconnecting
 
   await ctx.runWorker('coding.follow');
 
-  const before = await ctx.readWork();
+  const before = await ctx.readAs(null, 'coding.list', {});
 
   await ctx.readAs(null, 'coding.disconnect', {});
   await ctx.connect();
 
-  const after = await ctx.readWork();
+  const after = await ctx.readAs(null, 'coding.list', {});
 
   expect({ before, after }).toMatchObject({
-    before: [{ state: 'Waiting for you', waitsForYou: true }],
-    after: [{ standing: 'let-go', state: null, waitsForYou: false }],
+    before: { sessions: [{ state: 'waiting' }] },
+    after: { sessions: [] },
   });
 });

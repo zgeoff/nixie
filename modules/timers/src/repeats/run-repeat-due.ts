@@ -1,7 +1,5 @@
 import type { JsonObject, WriteTx } from '@heynixie/kernel';
-import { getLateLimitMs } from '../schedule/get-late-limit-ms.ts';
 import type { PassReason } from '../schedule/pick-due-fire.ts';
-import { toNormalizedSchedule } from '../schedule/to-normalized-schedule.ts';
 import { parseSubjects } from '../timers/parse-subjects.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type { HandlerOutcome, TimersScope } from '../types.ts';
@@ -36,9 +34,6 @@ export interface RepeatOutcome {
   // again as it ran, under a new event.
   readonly isStillArmed: boolean;
 
-  // The last moment the time may come, or null when it may come however late.
-  readonly lastAtMs: number | null;
-
   // The time that came or passed, with why it passed, or null when none did.
   readonly time: {
     readonly dueAtMs: number;
@@ -47,7 +42,7 @@ export interface RepeatOutcome {
   } | null;
 }
 
-const DONE: HandlerOutcome = { kind: 'returned', value: { kind: 'done' } };
+const DONE: HandlerOutcome = { kind: 'done' };
 
 // Hands the newest time that came due to its feature, or lets it pass, then arms the next.
 export async function runRepeatDue(
@@ -79,7 +74,7 @@ export async function runRepeatDue(
       reason: 'moved-zone',
     });
 
-    return { outcome: DONE, lastAtMs: null, time: null, isStillArmed: false };
+    return { outcome: DONE, time: null, isStillArmed: false };
   }
 
   const outcome =
@@ -93,10 +88,9 @@ export async function runRepeatDue(
       : DONE;
 
   const time = { dueAtMs: step.dueAtMs, missed: step.missed, reason: step.reason };
-  const lastAtMs = step.dueAtMs + getLateLimitMs(toNormalizedSchedule(content.schedule));
 
-  if (outcome.kind === 'threw' || outcome.value.kind !== 'done') {
-    return { outcome, lastAtMs, time, isStillArmed: true };
+  if (outcome.kind === 'threw') {
+    return { outcome, time, isStillArmed: true };
   }
 
   const armed = await readStillArmed(tx, due, content);
@@ -113,7 +107,7 @@ export async function runRepeatDue(
     });
   }
 
-  return { outcome, lastAtMs, time, isStillArmed: armed !== null };
+  return { outcome, time, isStillArmed: armed !== null };
 }
 
 // The zone it was last armed in stands in for the user's while that can't be read, so a due time never

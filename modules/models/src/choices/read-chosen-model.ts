@@ -113,7 +113,6 @@ async function readReady<Profile>(
     contextWindow: Math.min(model.contextWindow, facts.mostTokens ?? Infinity),
     ...(connectedSeq === null ? {} : { connectedSeq }),
     profile: provider.buildProfile(effectiveChoice, findAdded(facts.added, choice)),
-    isPriced: model.prices !== null,
     ...(model.pictures === undefined ? {} : { pictures: model.pictures }),
     ...(canLoadTools === undefined ? {} : { canLoadTools }),
     owner: 'models',

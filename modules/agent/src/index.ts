@@ -8,7 +8,6 @@ export type {
   ChosenModel,
   ModelReader,
   ModelReply,
-  ModelRequestEnd,
   ModelThreads,
   ModelThreadsOptions,
   ModelTurnEnd,

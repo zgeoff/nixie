@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { pickTimerCompletion } from './pick-timer-completion.ts';
 
-test('it marks the timer fired with this attempt when the handler is done', () => {
+test('it marks the timer fired with this attempt when the handler returns', () => {
   const completion = pickTimerCompletion({
     delivered: { key: 'garden/1', setEventID: 'set-a', attempts: 2 },
     after: { setEventID: 'set-a', state: 'pending' },
-    outcome: { kind: 'returned', value: { kind: 'done' } },
+    outcome: { kind: 'done' },
     passed: null,
     nowMs: 1000,
   });
@@ -15,28 +15,6 @@ test('it marks the timer fired with this attempt when the handler is done', () =
     clear: { passed: null },
     subject: { type: 'timers.timer', id: 'garden/1' },
     payload: { key: 'garden/1', setEventID: 'set-a', attempt: 3 },
-  });
-});
-
-test('it defers the timer past the backoff when the handler asks to retry', () => {
-  const completion = pickTimerCompletion({
-    delivered: { key: 'garden/1', setEventID: 'set-a', attempts: 2 },
-    after: { setEventID: 'set-a', state: 'pending' },
-    outcome: { kind: 'returned', value: { kind: 'retry', reason: 'the bed is frozen' } },
-    passed: null,
-    nowMs: 1000,
-  });
-
-  expect(completion).toStrictEqual({
-    kind: 'timers.deferred',
-    subject: { type: 'timers.timer', id: 'garden/1' },
-    payload: {
-      key: 'garden/1',
-      setEventID: 'set-a',
-      attempt: 3,
-      reason: 'the bed is frozen',
-      retryAtMs: 241_000,
-    },
   });
 });
 
@@ -69,7 +47,7 @@ test.each([
   const completion = pickTimerCompletion({
     delivered: { key: 'garden/1', setEventID: 'set-a', attempts: 2 },
     after,
-    outcome: { kind: 'returned', value: { kind: 'done' } },
+    outcome: { kind: 'done' },
     passed: null,
     nowMs: 1000,
   });

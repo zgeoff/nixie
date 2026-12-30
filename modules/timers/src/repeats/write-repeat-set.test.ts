@@ -215,7 +215,7 @@ test('it goes on after a forget of what it served before', async () => {
 test('it goes on after a forget of what it served before, when it was set again as it came due', async () => {
   const ctx = await setupTest();
 
-  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
+  ctx.script.answer = () => Promise.reject(new Error('the hose burst'));
 
   await ctx.writeDelivery('bed-1');
   await ctx.repeat({ subjects: [{ type: 'garden.delivery', id: 'bed-1' }] });

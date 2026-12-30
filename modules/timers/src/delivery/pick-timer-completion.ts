@@ -1,10 +1,9 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { timerEventKinds, timerSubjectType } from '../constants.ts';
-import type { FiredClear } from '../timers/parse-fired-clear.ts';
 import type {
   HandlerOutcome,
-  TimerDeferredPayload,
+  PassedTime,
   TimerFailedPayload,
   TimerFiredPayload,
   TimerRow,
@@ -13,7 +12,7 @@ import { pickRetryAtMs } from './pick-retry-at-ms.ts';
 
 // The event that ends one try, as the timers service appends it.
 export interface TimerEnd {
-  readonly kind: (typeof timerEventKinds)['failed' | 'deferred' | 'fired'];
+  readonly kind: (typeof timerEventKinds)['failed' | 'fired'];
   readonly subject: { readonly type: typeof timerSubjectType; readonly id: string };
   readonly clear?: JsonObject;
   readonly payload: JsonObject;
@@ -28,12 +27,12 @@ export interface TimerCompletion {
   readonly outcome: HandlerOutcome;
 
   // What to keep of a time that came late or passed, or null for one on time.
-  readonly passed: FiredClear['passed'];
+  readonly passed: PassedTime | null;
   readonly nowMs: number;
 }
 
 // The event that closes one delivery, or null when the handler cancelled, erased or replaced the
-// timer it was given, so its own change stands. A time that waits stays due, and nothing is kept.
+// timer it was given, so its own change stands.
 export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | null {
   const delivered = completion.delivered;
 
@@ -46,11 +45,10 @@ export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | nul
 
   const attempt = delivered.attempts + 1;
   const subject = { type: timerSubjectType, id: delivered.key } as const;
-  const retryAtMs = pickRetryAtMs(attempt, completion.nowMs);
 
   return match(completion.outcome)
-    .returnType<TimerEnd | null>()
-    .with({ kind: 'threw' }, (threw): TimerEnd => ({
+    .returnType<TimerEnd>()
+    .with({ kind: 'threw' }, (threw) => ({
       kind: timerEventKinds.failed,
       subject,
       payload: {
@@ -58,30 +56,18 @@ export function pickTimerCompletion(completion: TimerCompletion): TimerEnd | nul
         setEventID: delivered.setEventID,
         attempt,
         error: threw.error,
-        retryAtMs,
+        retryAtMs: pickRetryAtMs(attempt, completion.nowMs),
       } satisfies TimerFailedPayload,
     }))
-    .with({ kind: 'returned', value: { kind: 'retry' } }, (returned): TimerEnd => ({
-      kind: timerEventKinds.deferred,
-      subject,
-      payload: {
-        key: delivered.key,
-        setEventID: delivered.setEventID,
-        attempt,
-        reason: returned.value.reason,
-        retryAtMs,
-      } satisfies TimerDeferredPayload,
-    }))
-    .with({ kind: 'returned', value: { kind: 'done' } }, (): TimerEnd => ({
+    .with({ kind: 'done' }, () => ({
       kind: timerEventKinds.fired,
       subject,
-      clear: { passed: completion.passed } satisfies FiredClear,
+      clear: { passed: completion.passed === null ? null : { ...completion.passed } },
       payload: {
         key: delivered.key,
         setEventID: delivered.setEventID,
         attempt,
       } satisfies TimerFiredPayload,
     }))
-    .with({ kind: 'returned', value: { kind: 'wait' } }, () => null)
     .exhaustive();
 }

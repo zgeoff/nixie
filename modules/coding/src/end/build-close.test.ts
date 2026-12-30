@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startCodingHost } from '../test-utils/start-coding-host.ts';
 
-test('it takes an ended session off the work that the tasks page shows, and keeps its history', async () => {
+test('it closes an ended session, and keeps its history', async () => {
   const ctx = await startCodingHost();
 
   await ctx.connect();
@@ -9,17 +9,13 @@ test('it takes an ended session off the work that the tasks page shows, and keep
   const codingID = await ctx.start('home');
 
   await ctx.readAs(null, 'coding.stop', { codingID });
-
-  const before = await ctx.readWork();
-
   await ctx.readAs(null, 'coding.close', { codingID });
 
-  const after = await ctx.readWork();
   const page = await ctx.readAs(null, 'coding.open', { codingID });
 
-  expect({ before, after, page }).toMatchObject({
-    before: [{ name: 'Fix the gate', state: 'Ended', href: `/coding/${codingID}` }],
-    after: [],
-    page: { brief: 'Make the gate close.', isClosed: true, history: [{ what: 'ended' }] },
+  expect(page).toMatchObject({
+    brief: 'Make the gate close.',
+    isClosed: true,
+    history: [{ what: 'ended' }],
   });
 });

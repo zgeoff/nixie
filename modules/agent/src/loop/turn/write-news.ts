@@ -28,13 +28,12 @@ export interface NewTurn {
   // Who takes part as the turn takes its messages, or nothing for a thread whose feature names nobody.
   readonly audience: TurnAudience | null | undefined;
 
-  // When the turn opened, for one that a restore cut. Its model hears of that also on a thread that
-  // works for a run.
+  // When the turn opened, for one that a restore cut.
   readonly cutOpenedAtMs?: number;
 }
 
 // Tells the turn what happened outside the conversation, in the transaction that keeps its messages,
-// so each event is told once. The first record of a thread that lasts says nothing, and only holds what
+// so each event is told once. The first record of a thread says nothing, and only holds what
 // later news is compared with.
 export async function writeNews(
   tx: WriteTx<LoopScope>,
@@ -45,7 +44,9 @@ export async function writeNews(
   const step = run.thread.step;
   const start = step.start;
   const told = pickToldNews(run.allRecords);
-  const retried = step.isLasting ? await readRetried(tx, run.records) : [];
+
+  const retried = await readRetried(tx, run.records);
+
   const persona = definitions.persona === null ? null : tx.fingerprint(definitions.persona);
   const tools = collectOfferedNames(definitions);
   const otherAgents = turn.audience?.otherAgents ?? null;
@@ -58,8 +59,9 @@ export async function writeNews(
 
   const pastHolds = await readPastHolds(tx, run);
 
-  const openedAtMs = turn.cutOpenedAtMs ?? (step.isLasting ? step.openedAtMs : null);
-  const restore = openedAtMs === null ? null : await readRestore(tx, run.thread.cause, openedAtMs);
+  const openedAtMs = turn.cutOpenedAtMs ?? step.openedAtMs;
+
+  const restore = await readRestore(tx, run.thread.cause, openedAtMs);
 
   const news = collectNews({
     told,
@@ -81,12 +83,9 @@ export async function writeNews(
     restore,
     retried,
     timeZone: run.runtime.timeZone,
-    isLasting: step.isLasting,
   });
 
-  const isCompared = !step.isLasting || told?.version === start.version;
-
-  if (isCompared && news.items.length === 0) {
+  if (told?.version === start.version && news.items.length === 0) {
     return;
   }
 

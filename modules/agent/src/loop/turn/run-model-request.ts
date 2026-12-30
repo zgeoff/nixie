@@ -26,7 +26,6 @@ import { sendUpdate } from './send-update.ts';
 import { sendWaitEnded } from './send-wait-ended.ts';
 import { toJsonObject } from './to-json-object.ts';
 import type { StepRun } from './types.ts';
-import { writeRequestVerdict } from './write-request-verdict.ts';
 
 export type AnswerEvent = Extract<ModelEvent, { kind: 'answer' }>;
 
@@ -377,7 +376,7 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
       payload: { detail: end.detail },
     });
 
-    await writeRequestVerdict(tx, run, {
+    await run.runtime.hearPriced(tx.wired, {
       turnID: end.turnID,
       requestID: end.requestID,
       startedAtMs: end.startedAtMs,

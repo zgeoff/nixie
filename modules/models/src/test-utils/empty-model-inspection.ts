@@ -5,7 +5,6 @@ export const EMPTY_MODEL_INSPECTION: ModelInspection = {
     readReport: () => Promise.resolve(null),
     readAgentName: () => Promise.resolve(null),
     readReply: () => Promise.resolve(null),
-    readTurn: () => Promise.resolve([]),
     reconstruct: () => Promise.resolve({ kind: 'unavailable' }),
   },
   messageSubjectType: 'garden.message',

@@ -285,7 +285,7 @@ type SessionHow = 'found' | 'started' | 'joined';
 
 // starting: its start is still out. failed: the start failed, and no session exists. lost: the start
 // may have reached the service, and nixie has no name for the session.
-export type StoredState = SessionState | 'starting' | 'failed' | 'lost';
+type StoredState = SessionState | 'starting' | 'failed' | 'lost';
 
 export interface SessionRow {
   session_id: string;

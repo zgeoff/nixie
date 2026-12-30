@@ -50,9 +50,6 @@ export interface Timers {
 
   // The next times of a repeat, the soonest first, or the one time of a timer that doesn't repeat.
   readonly readNext: WiredReadPort<[key: string, count: number], readonly number[]>;
-
-  // The times of a topic that came late or passed, the newest first, 200 at most.
-  readonly readPassed: WiredReadPort<[query: PassedQuery], readonly PassedTime[]>;
 }
 
 export type SavedTiming = NonNullable<Awaited<ReturnType<typeof readTimingForUpgrade>>>;
@@ -60,29 +57,6 @@ export type SavedTiming = NonNullable<Awaited<ReturnType<typeof readTimingForUpg
 export interface ImportedTiming extends Omit<TimerDraft, 'dueAtMs'> {
   readonly previousKey: string;
   readonly timing: SavedTiming;
-}
-
-export interface PassedQuery {
-  readonly topic: string;
-
-  // Those due at this time or later.
-  readonly sinceMs: number;
-
-  // Those whose key starts with this, or all.
-  readonly keyPrefix?: string;
-}
-
-// A time that came late, or that passed and never came.
-export interface PassedTime {
-  readonly key: string;
-  readonly dueAtMs: number;
-
-  // null: it never came, and reason says why.
-  readonly cameAtMs: number | null;
-
-  // How many earlier times of a repeat went by unheard with it.
-  readonly missed: number;
-  readonly reason: PassReason | null;
 }
 
 export interface RepeatDraft {
@@ -133,19 +107,9 @@ export interface Due {
   readonly missed: number;
 }
 
-// wait: whoever would hear the time still works, so it stays due, and the timers look at it again
-// within a minute.
-export type DueResult =
-  | { readonly kind: 'done' }
-  | { readonly kind: 'wait' }
-  | { readonly kind: 'retry'; readonly reason: string };
-
 // The receiving feature's port, run inside the transaction that marks the timer fired. A throw
 // rolls back only the handler's own writes, and the timer is tried again later.
-export type DueHandler = WiredPort<[due: Due], DueResult>;
-
-// The service's port around a handler, which checks what the handler returned.
-export type DeliverDue = WiredPort<[handler: DueHandler, due: Due], DueResult>;
+export type DueHandler = WiredPort<[due: Due], void>;
 
 export interface TimerSetPayload {
   readonly key: string;
@@ -225,19 +189,21 @@ interface RepeatTable {
   subjects: string;
 }
 
-// The times that came late or passed.
-interface PassedTable {
-  event_id: string;
-  topic: string;
-  key: string;
-  due_at_ms: number;
-  came_at_ms: number | null;
-  missed: number;
-  reason: PassReason | null;
+// A time that came late, or that passed and never came, as the end of its timer keeps it in the log.
+export interface PassedTime {
+  readonly topic: string;
+  readonly key: string;
+  readonly dueAtMs: number;
+
+  // null: it never came, and reason says why
+  readonly cameAtMs: number | null;
+
+  // how many earlier times of a repeat went by unheard with it
+  readonly missed: number;
+  readonly reason: PassReason | null;
 }
 
 export interface TimersTables {
-  timers_passed: PassedTable;
   timers_timers: TimerTable;
   timers_repeats: RepeatTable;
 }
@@ -262,5 +228,5 @@ export interface TimerRow {
 
 // The outcome of one call to a handler, as the delivery saw it.
 export type HandlerOutcome =
-  | { readonly kind: 'returned'; readonly value: DueResult }
+  | { readonly kind: 'done' }
   | { readonly kind: 'threw'; readonly error: string };

@@ -52,12 +52,6 @@ export function buildRequestInspector(
 
         return pickReplyRequest(records, reference);
       }),
-    readTurn: (wired, inboxID, turnID) =>
-      loop.readPort(wired, async (tx) => {
-        const records = await readThreadRecords(tx, inboxID);
-
-        return collectInspectedRequests(records, turnID);
-      }),
     reconstruct: (wired, options) =>
       loop.readPort(wired, async (tx) => {
         const origin = options.origin;

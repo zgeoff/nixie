@@ -63,7 +63,6 @@ export interface CodingHost {
 
   // The ID of a session at work, for one whose start gave none yet.
   readonly readSessionID: (name: string) => Promise<string>;
-  readonly readWork: () => Promise<unknown>;
   readonly readLoggedText: () => Promise<string>;
 
   // Every call that the rules judged, in order.
@@ -325,8 +324,6 @@ export async function startCodingHostWithRows(
     },
     readCoding: (work) => running.host.read(running.coding.feature, work),
     rebuild: () => startNext('rebuild'),
-    readWork: () =>
-      running.host.read(running.bench.feature, (tx) => running.coding.readWork(tx.wired)),
     readLoggedText: async () => {
       const events = await running.host.readOpenedLog();
 

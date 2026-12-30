@@ -8,7 +8,7 @@ import { formatHold } from '../time/format-hold.ts';
 import { collectHeldSpans } from './collect-held-spans.ts';
 import type { Restore } from './pick-restore.ts';
 import type { ToldLists } from './read-told-lists.ts';
-import type { OtherAgent, Outage, ProcessStart, ThreadStep, UnreadMessage } from './types.ts';
+import type { OtherAgent, Outage, ProcessStart, UnreadMessage } from './types.ts';
 
 // What the thread's model was told the last time it was told anything.
 export interface ToldNews {
@@ -20,7 +20,7 @@ export interface ToldNews {
   readonly restoredCopyID: string | null;
 }
 
-export interface NewsFacts extends Pick<ThreadStep, 'isLasting'> {
+export interface NewsFacts {
   readonly told: ToldNews | null;
   readonly start: ProcessStart;
 
@@ -69,7 +69,7 @@ export interface CollectedNews {
 export function collectNews(facts: NewsFacts): CollectedNews {
   const outage = pickOutage(facts);
   const spans = collectHeldSpans({ ...facts, outage });
-  const restart = facts.isLasting ? collectRestart(facts) : [];
+  const restart = collectRestart(facts);
 
   const items: NewsItem[] = [
     ...spans.map((span) => ({
@@ -80,7 +80,7 @@ export function collectNews(facts: NewsFacts): CollectedNews {
     ...facts.events.flatMap((event) =>
       event.text === null ? [] : [{ atMs: event.atMs, text: event.text, isLiveOnly: false }],
     ),
-    ...(facts.isLasting ? collectRetries(facts) : []),
+    ...collectRetries(facts),
     ...(restart.length === 0 ? collectToolChange(facts) : restart),
     ...collectAgentChange(facts),
   ];

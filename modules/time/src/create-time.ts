@@ -3,7 +3,7 @@ import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { NewlySetWait, StoppedWait, Wait } from '@heynixie/threads';
 import { formatTiming, timers } from '@heynixie/timers';
-import type { DueResult, DueTime } from '@heynixie/timers';
+import type { DueTime } from '@heynixie/timers';
 import { TIMER_KINDS, TIMER_SUBJECT_TYPE } from './constants.ts';
 import { buildPostponeTime } from './moves/build-postpone-time.ts';
 import { buildSkipTime } from './moves/build-skip-time.ts';
@@ -15,13 +15,7 @@ import { TIMERS_PROJECTION } from './state/timers-projection.ts';
 import { findTimeRefusal } from './triggers/find-time-refusal.ts';
 import { parseDuePayload } from './triggers/parse-due-payload.ts';
 import { TIME_OFFERS, atMatch, came, repeatsMatch } from './triggers/time-offers.ts';
-import type {
-  CreateTimeOptions,
-  PassedTimesQuery,
-  PassedWaitTime,
-  TimeScope,
-  TimeTables,
-} from './types.ts';
+import type { CreateTimeOptions, TimeScope, TimeTables } from './types.ts';
 
 // A time heard later than this after it was due came late.
 const LATE_MS = 60_000;
@@ -147,7 +141,7 @@ export function createTime(options: CreateTimeOptions) {
     }
   };
 
-  const writeDue = async (tx: WriteTx<TimeScope>, due: DueTime): Promise<DueResult> => {
+  const writeDue = async (tx: WriteTx<TimeScope>, due: DueTime): Promise<void> => {
     const timer = parseDuePayload(due.payload);
     const waitID = timer.waitID;
     const isLast = timer.name === 'at';
@@ -159,7 +153,7 @@ export function createTime(options: CreateTimeOptions) {
 
     // A wait can be overdue when the host starts. Count from the due time so a late
     // wake still reaches a wait that was open then.
-    const fired = await kit.uses.triggers.fire(tx.wired, timer.name, {
+    await kit.uses.triggers.fire(tx.wired, timer.name, {
       atMs: tx.nowMs,
       fromMs: due.dueAtMs,
       isMatch: (_match, candidateID) => candidateID === waitID,
@@ -175,13 +169,7 @@ export function createTime(options: CreateTimeOptions) {
       },
     });
 
-    if (fired.kind === 'busy') {
-      return { kind: 'wait' };
-    }
-
     await tx.withdrawQuestions({ type: TIMER_SUBJECT_TYPE, id: waitID });
-
-    return { kind: 'done' };
   };
 
   const moves = {
@@ -200,27 +188,8 @@ export function createTime(options: CreateTimeOptions) {
     projections: [kit.projection(TIMERS_PROJECTION)],
   });
 
-  // The times of one wait that came late or passed, the newest first, 200 at most, for the feature whose
-  // thread waits.
-  const readPassed = kit.readPort(
-    async (tx, query: PassedTimesQuery): Promise<readonly PassedWaitTime[]> => {
-      const passed = await kit.uses.due.readPassed(tx.wired, {
-        sinceMs: query.sinceMs,
-        keyPrefix: `${query.waitID}/`,
-      });
-
-      return passed.map((time) => ({
-        dueAtMs: time.dueAtMs,
-        cameAtMs: time.cameAtMs,
-        missed: time.missed,
-        reason: time.reason,
-      }));
-    },
-  );
-
   return {
     feature,
-    readPassed,
     readUpgradeTiming: kit.readPort(async (tx, waitID: string) => {
       const timerKey = await readWaitTimerKey(tx, waitID);
 

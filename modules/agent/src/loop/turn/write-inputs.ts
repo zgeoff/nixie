@@ -11,7 +11,6 @@ import type { Batch } from './pick-batch.ts';
 import { pickDeviceFacts } from './pick-device-facts.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
-import { pickTurnScope } from './pick-turn-scope.ts';
 import { toPastedPayload } from './to-pasted-payload.ts';
 import type { LoopThread, TurnAudience, UnreadMessage } from './types.ts';
 
@@ -57,7 +56,6 @@ export async function writeInputs(
               ...pickAudienceClear(taken.audience),
             }
           : {}),
-        ...pickTurnScope(thread),
       },
       payload: {
         text: message.text,

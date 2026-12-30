@@ -1,14 +1,6 @@
-import type {
-  ForgetResult,
-  Scope,
-  SubjectRef,
-  UseBinding,
-  WiredRead,
-  WiredTx,
-} from '@heynixie/kernel';
+import type { Scope, SubjectRef, UseBinding, WiredTx } from '@heynixie/kernel';
 import type { Step, StepEnd } from '@heynixie/threads';
 import type { Answered, Ask } from '../asks/types.ts';
-import type { TurnState } from '../types.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
 // Joins a use to the running service. Only this package holds the symbol.
@@ -23,11 +15,9 @@ export interface RunningThreads<S extends Scope> {
   readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
 }
 
-interface EndedThread {
+interface StoppedThread {
   readonly feature: string;
   readonly threadID: string;
-  readonly run: SubjectRef | null;
-  readonly endsTurn?: true;
 }
 
 export interface AgentPorts {
@@ -35,23 +25,17 @@ export interface AgentPorts {
     step: Step<S>,
     running: RunningThreads<S>,
   ) => Promise<StepEnd | void>;
-  readonly eraseTranscript: (
-    wired: WiredTx,
-    feature: string,
-    threadID: string,
-  ) => Promise<ForgetResult>;
   readonly runAsk: (feature: string, ask: Ask) => Promise<Answered>;
 
-  // For a thread that ended: closes the request that was out, whose end no step will write, and gives
-  // up its sandboxes. run is the run that ended with it.
-  readonly closeEnded: (wired: WiredTx, ended: EndedThread) => Promise<void>;
+  // For a thread whose cause was stopped: closes the request that was out, whose end no step will
+  // write, ends the open turn, and gives up the thread's sandboxes.
+  readonly closeStopped: (wired: WiredTx, stopped: StoppedThread) => Promise<void>;
   readonly writeDraftInterrupt: (
     wired: WiredTx,
     inboxID: string,
     post: SubjectRef,
   ) => Promise<boolean>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
-  readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
 }
 
 export interface Attachable {

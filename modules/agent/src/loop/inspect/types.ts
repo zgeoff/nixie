@@ -85,11 +85,6 @@ export interface RequestInspector {
     inboxID: string,
     reference: ReplyReference,
   ) => Promise<RequestReference | null>;
-  readonly readTurn: (
-    wired: WiredRead,
-    inboxID: string,
-    turnID: string,
-  ) => Promise<readonly InspectedRequest[]>;
   readonly reconstruct: (
     wired: WiredRead,
     options: ReconstructionReadOptions,

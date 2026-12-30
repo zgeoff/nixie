@@ -43,19 +43,6 @@ export interface ThreadToolUse {
   readonly result: string | null;
 }
 
-export interface TurnFailureQuery {
-  readonly threadID: string;
-  readonly fromSeq: number;
-  readonly toSeq: number;
-}
-
-export interface TurnFailureEntry {
-  readonly turnID: string;
-  readonly seq: number;
-  readonly atMs: number;
-  readonly reason: string | null;
-}
-
 // A transcript, whose ID changes with every opening.
 export interface TranscriptRef {
   readonly id: string;

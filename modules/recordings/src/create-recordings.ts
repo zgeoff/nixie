@@ -2,7 +2,6 @@ import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { LISTENER_PROJECTION } from './listener/listener-projection.ts';
-import { readHasKey } from './listener/read-has-key.ts';
 import { buildAsk } from './operations/build-ask.ts';
 import { buildChange } from './operations/build-change.ts';
 import { buildConnect } from './operations/build-connect.ts';
@@ -58,10 +57,5 @@ export function createRecordings(options: RecordingsOptions) {
     projections: [kit.projection(settings.projection), kit.projection(LISTENER_PROJECTION)],
   });
 
-  return {
-    feature,
-
-    // Whether a key is kept, so nixie takes a sound file only while something can listen to it.
-    isListening: kit.readPort(readHasKey),
-  };
+  return { feature };
 }
