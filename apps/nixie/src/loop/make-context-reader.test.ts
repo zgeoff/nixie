@@ -312,3 +312,24 @@ test('it tells an agent that was added to the conversation what changed in memor
     expect(ctx.readInputOf('You are Juniper')).toContain('Memory changed outside');
   });
 });
+
+test('it tells an agent with memory off and no tool that reads memory that it can write it', async () => {
+  const ctx = await setupTest('2027-05-08T00:00:00Z');
+  const listed = await ctx.you.act('agents.list', {});
+
+  invariant(listed.kind === 'done', 'the agents were listed');
+
+  const original = listed.value.agents.find((agent) => agent.isOriginal);
+
+  invariant(original !== undefined, 'the original agent is registered');
+
+  await ctx.you.act('agents.edit', {
+    agentID: original.agentID,
+    memory: false,
+    tools: ['memory_remember'],
+  });
+
+  await ctx.post('Good morning.', 'Australia/Sydney');
+
+  expect(ctx.readSystem()).toContain('You can write memory.');
+});

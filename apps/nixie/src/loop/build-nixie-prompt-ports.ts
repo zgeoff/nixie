@@ -295,14 +295,25 @@ function buildProfile(agent: Extract<AgentRead, { kind: 'active' }>): PromptProf
   };
 }
 
+// The operations that give an agent the words of its memories.
+const READING_OPERATIONS = [
+  'memory.recall',
+  'memory.list',
+  'memory.list-unused',
+  'memory.read-versions',
+  'memory.notices',
+];
+
 // What the agent can do with memory: what its tools allow, and reading where nixie puts memory in
 // front of it. The read that does so is no tool.
 function pickMemory(
   hasMemory: boolean,
   operations: ReadonlySet<string>,
-): Exclude<ThreadPromptFacts['memory'], 'write'> {
+): ThreadPromptFacts['memory'] {
   if (operations.has('memory.remember') || operations.has('memory.edit')) {
-    return 'read-write';
+    const canRead = hasMemory || READING_OPERATIONS.some((operation) => operations.has(operation));
+
+    return canRead ? 'read-write' : 'write';
   }
 
   const hasTool = [...operations].some(
