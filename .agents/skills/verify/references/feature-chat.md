@@ -16,13 +16,14 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   result. A text over 600 characters opens cut, with a button such as "Show all 4,812 characters".
   The line stays after a reload.
 - memories: when a turn was shown memories, its line counts them. Open the line to see the list.
-- cut-in: when you send a message while the assistant writes, that answer ends. Its words stay on
-  the open page marked as unfinished until you reload. "This turn was interrupted." stands below
-  them, and the next turn answers. While a tool runs, the message waits for the tool to finish.
+- cut-in: when you send a message while the assistant writes, that answer ends. The words it had
+  stay under a name that ends in "· unfinished", until you reload or leave the page. "This turn was
+  interrupted." stands below them, and the next turn answers. While a tool runs, the message waits
+  for the tool to finish.
 - interrupt: while a turn runs, the button "Interrupt" stands above "Send". A page that you open
-  partway through the turn shows it too. Press it. Below the words that the answer had so far, the
-  page shows "This turn was interrupted." Your next message starts a turn. In a thread with several
-  agents, each agent that works has a button of its own, such as "Interrupt Wren".
+  partway through the turn shows it too. Press it, and the page shows "This turn was interrupted."
+  below any words of the answer it had shown. Your next message starts a turn. In a thread with
+  several agents, each agent that works has a button of its own, such as "Interrupt Wren".
 - options: open "Options" at the top of a thread for its agents and their models, "Start fresh",
   "Show what the model was sent", "Show transcript records", "Pause", "Stop" and "Queued sends and
   timers". Press "Options" again to close it.
@@ -48,8 +49,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
 - failed-turn: when the model gives no answer, read why in the message after "nixie · conversation".
-  In the original conversation, while one agent takes part, press "Retry" in the alert above the
-  composer. Anywhere else, send a message to go on.
+  In the original conversation, at `/`, press "Retry" in the alert above the composer. When several
+  agents take part, or in any other thread, there is no "Retry", so send a message to go on.
 - forget: each message and reply has a "Forget" button. When you press it, nixie says what text
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
   as "— forgotten". Open a tool to find its own "Forget" button, which erases the action's input and
@@ -82,8 +83,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open `/`, or press "Threads" in the main navigation and open the thread. Type into "Message" and
-  press "Send".
+- Open `/` for the original conversation. For another thread, press "Threads" in the main navigation
+  and open it from the list. Type into "Message" and press "Send".
 
 ## How to drive it
 
