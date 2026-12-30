@@ -86,8 +86,6 @@ test('it keeps the imported key and clears retired provider fields on rebuild', 
 
   const ctx = await setupTest(provider);
 
-  const digest = 'digest-1';
-
   await ctx.act('models.connect', { provider, key: 'file-key' });
 
   await ctx.act('models.choose', {
@@ -105,14 +103,12 @@ test('it keeps the imported key and clears retired provider fields on rebuild', 
         origin: 'https://openai-key.test',
       },
     });
-
-    await writeProviderEvent(tx, { kind: 'models.key-taken', clear: { provider, digest } });
   });
 
   await ctx.host.store.withWriteTransaction(async (tx) => {
     await sql`
       update models_providers
-      set connected_by = 'deployment', taken_digest = ${digest}
+      set connected_by = 'deployment', taken_digest = 'digest-1'
       where provider = ${provider}
     `.execute(EVENTS_OWNER.toTables(tx));
   });

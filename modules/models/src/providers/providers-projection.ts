@@ -17,7 +17,7 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
     const parsed = parseProviderClear(event.kind, event.clear);
 
     const change = match(parsed)
-      .returnType<Partial<ProviderRow> | null>()
+      .returnType<Partial<ProviderRow>>()
       .with({ kind: PROVIDER_KINDS.connected }, (connected) => ({
         is_connected: 1,
         connected_seq: event.seq,
@@ -40,12 +40,9 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
         refused_at_ms: null,
         account_event_id: null,
       }))
-      .with({ kind: PROVIDER_KINDS.keyTaken }, () => null)
       .exhaustive();
 
-    if (change !== null) {
-      await writeRow(db, event, parsed.clear.provider, change);
-    }
+    await writeRow(db, event, parsed.clear.provider, change);
   },
   forget: () => Promise.resolve(),
 };

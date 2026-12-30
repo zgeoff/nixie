@@ -21,17 +21,13 @@ const connected = z.object({
 const refused = z.object({ provider: z.string(), atMs: z.int() });
 const disconnected = z.object({ provider: z.string() });
 
-// Only an earlier release wrote it, for each key file it read. Stored logs still hold it.
-const taken = z.object({ provider: z.string(), digest: z.string() });
-
 export type ProviderClear =
   | { readonly kind: typeof PROVIDER_KINDS.connected; readonly clear: z.infer<typeof connected> }
   | { readonly kind: typeof PROVIDER_KINDS.keyRefused; readonly clear: z.infer<typeof refused> }
   | {
       readonly kind: typeof PROVIDER_KINDS.disconnected;
       readonly clear: z.infer<typeof disconnected>;
-    }
-  | { readonly kind: typeof PROVIDER_KINDS.keyTaken; readonly clear: z.infer<typeof taken> };
+    };
 
 // The one reader of what the events of a provider keep in the clear.
 export function parseProviderClear(kind: string, clear: unknown): ProviderClear {
@@ -48,10 +44,6 @@ export function parseProviderClear(kind: string, clear: unknown): ProviderClear 
     .with(PROVIDER_KINDS.disconnected, (named) => ({
       kind: named,
       clear: parseStored(named, disconnected, clear),
-    }))
-    .with(PROVIDER_KINDS.keyTaken, (named) => ({
-      kind: named,
-      clear: parseStored(named, taken, clear),
     }))
     .otherwise(() => {
       throw new Error(`${kind} is not an event kind of a model provider`);

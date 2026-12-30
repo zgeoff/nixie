@@ -106,13 +106,7 @@ function describeConnectRefusal(refusal: ConnectRefusal): string {
 }
 
 function collectContacts<Profile>(provider: Provider<Profile>) {
-  const site = toContact(provider.reaches);
+  const origin = provider.reaches.origin;
 
-  return provider.connect.kind === 'code' ? [site, provider.connect.signInOrigin] : [site];
-}
-
-function toContact(reaches: Provider<never>['reaches']) {
-  return reaches.within === undefined
-    ? reaches.origin
-    : { origin: reaches.origin, within: reaches.within };
+  return provider.connect.kind === 'code' ? [origin, provider.connect.signInOrigin] : [origin];
 }

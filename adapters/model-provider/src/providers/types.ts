@@ -113,7 +113,7 @@ export interface ModelSource<Connect> {
   readonly id: string;
   readonly name: string;
   readonly connect: Connect;
-  readonly reaches: { readonly origin: string; readonly within?: string };
+  readonly reaches: { readonly origin: string };
   readonly models: readonly OfferedModel[];
 
   // Whether a choice may name the one provider behind this one that answers.
