@@ -28,6 +28,12 @@ test.each([
     { kind: 'apply', items: [] },
   ],
   [
+    'an item that is as asked already, at a version that moved on',
+    { held: [['bed-1', { agentID: 'juniper', isSystem: true, isOwn: false }]], isSystem: true },
+    2,
+    { kind: 'apply', items: [] },
+  ],
+  [
     'the caller own item',
     { held: [['bed-1', { agentID: 'juniper', isSystem: false, isOwn: true }]], isSystem: true },
     1,

@@ -33,13 +33,14 @@ export function pickMarkStep(wanted: readonly MarkedItem[], facts: MarkFacts): M
     return { kind: 'missing', itemIDs: missing.map((item) => item.itemID) };
   }
 
-  const stale = items.filter((item) => facts.versions.get(item.itemID) !== item.version);
+  const changed = items.filter((item) => facts.held.get(item.itemID)?.isSystem !== facts.isSystem);
+
+  // an item that is as asked already is done, so its version no longer matters
+  const stale = changed.filter((item) => facts.versions.get(item.itemID) !== item.version);
 
   if (stale.length > 0) {
     return { kind: 'stale', itemIDs: stale.map((item) => item.itemID) };
   }
-
-  const changed = items.filter((item) => facts.held.get(item.itemID)?.isSystem !== facts.isSystem);
 
   const others = facts.isSystem
     ? []
