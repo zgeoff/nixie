@@ -23,6 +23,9 @@ const writtenRuleSchema = z.strictObject({
   name: z.string().min(1),
   ruling: z.enum(['allow', 'ask', 'deny']),
   effects: effectsSchema,
+
+  // the agents it is for, by agent ID, or every caller when absent
+  agents: z.array(z.string().min(1)).min(1).optional(),
 });
 
 const markedPlaceSchema = z.strictObject({
