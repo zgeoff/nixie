@@ -3,9 +3,6 @@ import type { Clock } from '@heynixie/kernel';
 export interface TimeLimit extends Disposable {
   // Aborts at the limit, or when the given signal does.
   readonly signal: AbortSignal;
-
-  // whether the limit was reached
-  readonly hasPassed: () => boolean;
 }
 
 // A limit on the clock that the feature was given. Dispose it once the work ends.
@@ -29,7 +26,6 @@ export function startTimeLimit(
 
   return {
     signal: AbortSignal.any([signal, passed.signal]),
-    hasPassed: () => passed.signal.aborted,
     [Symbol.dispose]: () => {
       ended.abort();
     },

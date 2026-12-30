@@ -28,7 +28,7 @@ export interface DrawContext {
 }
 
 type DrawReply =
-  | { readonly kind: 'image'; readonly bytes: Uint8Array; readonly reportedDollars?: number }
+  | { readonly kind: 'image'; readonly bytes: Uint8Array }
   | {
       readonly kind: 'rate-limited';
       readonly retryAfterMs: number | null;

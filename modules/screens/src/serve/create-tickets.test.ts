@@ -12,7 +12,6 @@ function setupTest() {
       kind: 'picture',
       shownID: 'shown-1',
       fileID,
-      originalID: fileID,
       isPhoto: false,
     } as const,
   });

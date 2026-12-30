@@ -6,8 +6,9 @@ export type ConvertedPNG =
   | { readonly kind: 'unreadable'; readonly reason: string };
 
 export interface PNGFit {
-  // The long side to shrink the picture to, and further while it is too large. null keeps its size.
-  readonly longEdge: number | null;
+  // The long side to shrink the picture to, and further while it is too large. Infinity starts at
+  // the picture's own size.
+  readonly longEdge: number;
 }
 
 const SHRINK_FACTOR = 0.75;
@@ -19,7 +20,7 @@ export async function convertToPNG(bytes: Uint8Array, fit: PNGFit): Promise<Conv
   try {
     const given = await new Bun.Image(bytes, { maxPixels: IMAGE_LIMITS.pixels }).metadata();
 
-    let edge = Math.min(fit.longEdge ?? Infinity, Math.max(given.width, given.height));
+    let edge = Math.min(fit.longEdge, Math.max(given.width, given.height));
 
     for (let attempt = 0; attempt < SHRINK_TRIES; attempt += 1) {
       const png = await new Bun.Image(bytes, { maxPixels: IMAGE_LIMITS.pixels })
@@ -35,10 +36,6 @@ export async function convertToPNG(bytes: Uint8Array, fit: PNGFit): Promise<Conv
           bytes: new Uint8Array(png),
           size: { width: size.width, height: size.height },
         };
-      }
-
-      if (fit.longEdge === null) {
-        return { kind: 'unreadable', reason: 'as a PNG it is past the 8 MiB that nixie keeps' };
       }
 
       edge = Math.floor(edge * SHRINK_FACTOR);

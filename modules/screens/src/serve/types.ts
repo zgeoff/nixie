@@ -38,9 +38,6 @@ export type TicketTarget =
       readonly kind: 'picture';
       readonly shownID: string;
       readonly fileID: string;
-
-      // the file that it was copied from
-      readonly originalID: string;
       readonly isPhoto: boolean;
     };
 

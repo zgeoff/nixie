@@ -41,7 +41,6 @@ export async function readScene(
             kind: 'picture',
             shownID,
             fileID: block.fileID,
-            originalID: block.originalID,
             isPhoto: block.isPhoto,
           }),
           fit: block.fit,
