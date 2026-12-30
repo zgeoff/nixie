@@ -3,7 +3,7 @@ import type { OutputOf } from '@heynixie/contract';
 type Hold = OutputOf<'kernel.status'>['holds'][number];
 
 export interface Pause {
-  // Whether a restore paused all of nixie. For any other pause, the hold doesn't say who asked.
+  // A hold says no more of who paused nixie than whether a restore did.
   readonly isRestore: boolean;
   readonly sinceMs: number;
 }
