@@ -15,8 +15,7 @@ interface KeptFile {
   readonly uploadedAtMs: number;
 }
 
-// The name, sealed size, type and upload time of each saved file whose bytes the store itself doesn't
-// hold.
+// Each saved file whose bytes the store itself doesn't hold.
 // It reads the store with no host, so a backup of a stopped nixie can ask it too.
 export async function listKeptInFolder(
   store: Pick<Store, 'withReadTransaction'>,

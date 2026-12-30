@@ -111,8 +111,8 @@ the local copy. Leave room in the volume for a second copy of the store and its 
    docker compose exec -T nixie rm -rf "/data/$parent/$name"
 
    # An older backup can hold the only copy of a missing attachment.
-   if grep -q '^missing ' <<<"$report"; then
-     echo 'attachments are missing, so no backup was deleted' >&2
+   if [[ "$report" == *'this backup is not whole'* ]]; then
+     echo 'attachments are missing, so every older backup stays' >&2
      exit 1
    fi
 

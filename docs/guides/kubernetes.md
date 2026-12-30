@@ -128,8 +128,8 @@ restic backup --host nixie --stdin-filename nixie.tar --stdin-from-command -- \
 "${in_nixie[@]}" rm -rf "$parent/$name"
 
 # An older backup can hold the only copy of a missing attachment.
-if grep -q '^missing ' <<<"$report"; then
-  echo 'attachments are missing, so no backup was deleted' >&2
+if [[ "$report" == *'this backup is not whole'* ]]; then
+  echo 'attachments are missing, so every older backup stays' >&2
   exit 1
 fi
 
