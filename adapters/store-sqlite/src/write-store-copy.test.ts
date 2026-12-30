@@ -78,7 +78,10 @@ async function setupTest() {
         try {
           db.run('alter table storage_copy drop column apart_rows');
           db.run('alter table storage_copy add column seq integer not null default 1');
-          db.run("alter table storage_copy add column lines text not null default '[]'");
+
+          db.run(
+            'alter table storage_copy add column lines text not null default \'[{"lineID":"line-1","fromSeq":0}]\'',
+          );
         } finally {
           db.close();
         }

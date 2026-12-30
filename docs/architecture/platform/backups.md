@@ -32,10 +32,10 @@ storage.
 
 ## Data and keys that belong together
 
-Both databases carry the same mark, which names the copy and its position in the store's history.
-New backups also record how many keys the store had when nixie copied it. A restore requires
-matching marks and checks the number of keys when the mark records it. That count detects a change
-in the number of rows. It can't identify which keys are missing.
+Both databases carry the same mark, which names the copy and the time that nixie took it. New
+backups also record how many keys the store had when nixie copied it. A restore requires matching
+marks and checks the number of keys when the mark records it. That count detects a change in the
+number of rows. It can't identify which keys are missing.
 
 ## Held work after a restore
 

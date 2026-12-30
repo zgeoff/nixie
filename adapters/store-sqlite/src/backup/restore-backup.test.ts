@@ -385,14 +385,22 @@ function setupTest() {
       writeFileSync(join(folder, file), '');
     },
 
-    // Leaves a backup's two marks as releases before the count of the keys wrote them.
-    makeUncounted: (name: string) => {
+    // Leaves a backup's two marks as earlier releases wrote them. The first of those kept no count of
+    // the keys.
+    makeEarlier: (name: string, marks: 'counted' | 'uncounted') => {
       for (const file of [COPY_FILES.data, COPY_FILES.apart]) {
         const copy = new Database(join(folder, name, file));
 
-        copy.run(`alter table ${COPY_MARK_TABLE} drop column apart_rows`);
+        if (marks === 'uncounted') {
+          copy.run(`alter table ${COPY_MARK_TABLE} drop column apart_rows`);
+        }
+
         copy.run(`alter table ${COPY_MARK_TABLE} add column seq integer not null default 1`);
-        copy.run(`alter table ${COPY_MARK_TABLE} add column lines text not null default '[]'`);
+
+        copy.run(
+          `alter table ${COPY_MARK_TABLE} add column lines text not null default '[{"lineID":"line-1","fromSeq":0}]'`,
+        );
+
         copy.close();
       }
     },
@@ -1703,7 +1711,7 @@ test('it restores a set that an earlier release staged for its backup job, and l
     { name: 'b7e3c1a0-file', sealedBytes: 9 },
   ]);
 
-  ctx.makeUncounted('000000000041');
+  ctx.makeEarlier('000000000041', 'uncounted');
   ctx.writeFilesFolder('000000000041', { 'manifest.json': '{"format":1,"set":41}', complete: '' });
   ctx.removeStore();
   ctx.removeFile(join('kept-files', 'b7e3c1a0-file'));
@@ -1753,26 +1761,29 @@ test('it refuses a backup whose keys lack a row, and leaves the store in place a
   });
 });
 
-test('it restores a complete ordinary backup with matching marks that have no key count', async () => {
-  const ctx = setupTest();
+test.each(['counted', 'uncounted'] as const)(
+  'it restores a backup of an earlier release with %s keys',
+  async (marks) => {
+    const ctx = setupTest();
 
-  const notes = await ctx.writeBackupThenForget();
+    const notes = await ctx.writeBackupThenForget();
 
-  ctx.makeUncounted('saved');
+    ctx.makeEarlier('saved', marks);
 
-  const ended = await ctx.restore('saved');
-  const restored = await ctx.start(3000);
+    const ended = await ctx.restore('saved');
+    const restored = await ctx.start(3000);
 
-  expect({
-    ended,
-    erased: await ctx.readIsErased(restored, notes.gone),
-    holds: await restored.readHolds(),
-  }).toStrictEqual({
-    ended: 'restored',
-    erased: false,
-    holds: ['kernel.restored'],
-  });
-});
+    expect({
+      ended,
+      erased: await ctx.readIsErased(restored, notes.gone),
+      holds: await restored.readHolds(),
+    }).toStrictEqual({
+      ended: 'restored',
+      erased: false,
+      holds: ['kernel.restored'],
+    });
+  },
+);
 
 test('it refuses keys from a different uncounted backup', async () => {
   const ctx = setupTest();
@@ -1780,8 +1791,8 @@ test('it refuses keys from a different uncounted backup', async () => {
   await ctx.writeBackupThenForget();
   await ctx.backup('later');
 
-  ctx.makeUncounted('saved');
-  ctx.makeUncounted('later');
+  ctx.makeEarlier('saved', 'uncounted');
+  ctx.makeEarlier('later', 'uncounted');
 
   const folder = dirname(ctx.dataPath);
 
