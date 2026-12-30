@@ -47,7 +47,7 @@ export interface WordsPlace {
 }
 
 export interface WordsReader extends WordsPlace {
-  // The thread whose files the words may name, or null to show each file by its ID alone.
+  // The thread that reads the words, or null to show each file by its ID alone.
   readonly threadID: string | null;
 
   // Shown, as a model reads them, unless a program reads the value: Date takes no weekday.

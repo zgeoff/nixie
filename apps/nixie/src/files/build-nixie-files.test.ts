@@ -435,7 +435,7 @@ test('it refuses a message from another session that names an upload of this one
   expect(posted).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file', fileID: file } });
 });
 
-test('it lets the conversation and other tasks read a picture you sent to a task', async () => {
+test('it reads a picture that you sent to a thread', async () => {
   const actors = buildMockActors();
   const service = buildNixieFiles(createOutsideStorage().storage, (bytes) => bytes);
 
@@ -472,17 +472,9 @@ test('it lets the conversation and other tasks read a picture you sent to a task
 
   const fit = { longEdge: 1568, maxBytes: 5_000_000 };
 
-  const reads = {
-    task: await service.readThreadFile.readPicture('tasks/fence', file, fit),
-    conversation: await service.readThreadFile.readPicture(CONVERSATION_THREAD_ID, file, fit),
-    otherTask: await service.readThreadFile.readPicture('tasks/seeds', file, fit),
-  };
+  const read = await service.readThreadFile.readPicture(file, fit);
 
-  expect(reads).toMatchObject({
-    task: { kind: 'picture' },
-    conversation: { kind: 'picture' },
-    otherTask: { kind: 'picture' },
-  });
+  expect(read).toMatchObject({ kind: 'picture' });
 });
 
 test('it takes a picture that the web client uploads, and shows it on the message that names it', async () => {

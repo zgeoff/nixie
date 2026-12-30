@@ -21,7 +21,6 @@ export async function writeKept(
 
   await files.save(tx.wired, staged, {
     madeWith: image,
-    isShared: true,
     isListed: false,
   });
 

@@ -47,9 +47,6 @@ export interface FileAsker {
 export interface SaveOptions {
   readonly madeWith?: SubjectRef | undefined;
 
-  // Keeps the existing shared marker on a save.
-  readonly isShared?: true;
-
   // Left out of files.list, for a working part of something else.
   readonly isListed?: false;
 }
@@ -57,7 +54,8 @@ export interface SaveOptions {
 export type FileRead =
   | { readonly kind: 'read'; readonly file: FileInfo; readonly bytes: Uint8Array<ArrayBuffer> }
 
-  // unknown, forgotten, unattached, or saved by another feature when using readOwn
+  // unknown, forgotten, never saved, without its stored bytes, or another feature's in a read of the
+  // feature's own files
   | { readonly kind: 'missing' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
@@ -202,7 +200,7 @@ export type PictureRead =
       readonly height: number;
     }
 
-  // unknown, forgotten, or not the thread's to open
+  // unknown, forgotten, never saved, or without its stored bytes
   | { readonly kind: 'missing' }
   | { readonly kind: 'damaged'; readonly detail: string }
 
@@ -236,15 +234,10 @@ export interface ListedFile {
 export interface ThreadFiles {
   // The type of a file's subject, by which its short ID is found.
   readonly subjectType: string;
-  readonly readInfo: (
-    threadID: string,
-    fileID: string,
-    wired?: WiredRead,
-  ) => Promise<FileInfo | DamagedFile | null>;
-  readonly readBytes: (threadID: string, fileID: string) => Promise<FileRead>;
+  readonly readInfo: (fileID: string, wired?: WiredRead) => Promise<FileInfo | DamagedFile | null>;
 
   // The picture, or the part that fit names, as a copy that nixie never stores.
-  readonly readPicture: (threadID: string, fileID: string, fit: PictureFit) => Promise<PictureRead>;
+  readonly readPicture: (fileID: string, fit: PictureFit) => Promise<PictureRead>;
 }
 
 export interface FilesTables {

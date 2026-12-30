@@ -199,9 +199,9 @@ export async function startThreadFilesHost() {
       return page.map((message) => message.value);
     },
 
-    // The name of a file as a thread reads it, or null when the thread may not open it.
-    readName: async (threadID: string, fileID: string) => {
-      const info = await filing.readThreadFile.readInfo(threadID, fileID);
+    // The name of a file as a thread reads it, or null when the file is missing or its record is damaged.
+    readName: async (fileID: string) => {
+      const info = await filing.readThreadFile.readInfo(fileID);
 
       return info !== null && 'name' in info ? info.name : null;
     },

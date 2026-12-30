@@ -99,7 +99,7 @@ export function createModelWords(options: ModelWordsOptions): ModelWords {
         readFile: (fileID) =>
           reader.threadID === null || options.files === null
             ? Promise.resolve(null)
-            : options.files.readInfo(reader.threadID, fileID, reader.wired),
+            : options.files.readInfo(fileID, reader.wired),
       }),
     buildSchema: buildModelSchema,
     buildIssues: buildShownIssues,

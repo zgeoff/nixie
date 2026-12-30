@@ -15,7 +15,7 @@ export async function readFileInfo(
   wired?: WiredRead,
 ): Promise<ThreadFileInfo | UnreadFile> {
   try {
-    const info = await files.readInfo(run.thread.threadID, fileID, wired);
+    const info = await files.readInfo(fileID, wired);
 
     return info ?? { kind: 'missing' };
   } catch (error) {

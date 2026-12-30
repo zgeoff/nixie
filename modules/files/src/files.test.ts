@@ -167,6 +167,14 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
 
       return info !== null && 'id' in info ? info : null;
     },
+    readBytes: (fileID: string) =>
+      current.parts.shed.files.readBytes(
+        {
+          action: { actor: assistant, cause: [] },
+          read: (work) => running.host.read(current.parts.shed.feature, work),
+        },
+        fileID,
+      ),
     findPainted: (once: string) =>
       capabilityOf(assistant, [{ type: 'desk.thread', id: 'home' }]).findAction('shed.paint', once),
     writeFile: async (mediaType: string, byteCount: number) => {
@@ -874,7 +882,7 @@ test.each([
     await ctx.crash();
     await ctx.cleanUp();
 
-    const read = await ctx.service.readThreadFile.readBytes('home', fileID);
+    const read = await ctx.readBytes(fileID);
     const kept = await ctx.readKept();
 
     invariant(read.kind === 'read', `the saved file reads back: ${read.kind}`);
@@ -1263,7 +1271,7 @@ test('it stores an uploaded photo byte for byte', async () => {
   await ctx.service.web.writeUpload(file, { name: 'allotment.jpg', bytes: photo });
   await ctx.giveAs(ctx.user, [], [file]);
 
-  const read = await ctx.service.readThreadFile.readBytes('home', file);
+  const read = await ctx.readBytes(file);
 
   expect(read).toStrictEqual({
     kind: 'read',
@@ -1400,7 +1408,7 @@ test('it stores an uploaded recording with the type and length its bytes give, w
   await ctx.service.web.writeUpload(file, { name: 'robin.mp3', bytes: flac });
   await ctx.giveAs(ctx.user, [], [file]);
 
-  const info = await ctx.service.readThreadFile.readInfo('home', file);
+  const info = await ctx.service.readThreadFile.readInfo(file);
 
   expect(info).toStrictEqual({
     id: file,
@@ -1460,7 +1468,7 @@ test('it stores audio that it cannot read with its declared type and no duration
   await ctx.service.web.writeUpload(file, { name: 'song.mp3', bytes });
   await ctx.giveAs(ctx.user, [], [file]);
 
-  const read = await ctx.service.readThreadFile.readBytes('home', file);
+  const read = await ctx.readBytes(file);
 
   expect(read).toStrictEqual({
     kind: 'read',

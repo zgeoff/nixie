@@ -72,21 +72,16 @@ test('it shows an attached photo from any thread', async () => {
     await host.actInThread('other', 'files.look', { fileID: file }),
   ];
 
-  const pictures = [
-    await host.service.readThreadFile.readPicture('task', file, fit),
-    await host.service.readThreadFile.readPicture('home', file, fit),
-    await host.service.readThreadFile.readPicture('other', file, fit),
-  ];
-
+  const picture = await host.service.readThreadFile.readPicture(file, fit);
   const opened = await host.actInThread('other', 'files.open', { file });
 
   expect({
     looks: looks.map((looked) => looked.kind),
-    pictures: pictures.map((picture) => picture.kind),
+    picture: picture.kind,
     opened: opened.kind,
   }).toStrictEqual({
     looks: ['done', 'done', 'done'],
-    pictures: ['picture', 'picture', 'picture'],
+    picture: 'picture',
     opened: 'done',
   });
 });

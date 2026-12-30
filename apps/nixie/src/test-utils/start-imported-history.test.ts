@@ -77,27 +77,17 @@ test('it brings forward an ordinary thread for imported work without asking on s
   }).toStrictEqual({ participants: [1], asked: [] });
 });
 
-test('it opens an imported file from both threads and preserves its original bytes', async () => {
+test('it opens an imported file and preserves its original bytes', async () => {
   const ctx = await setupTest();
-  const listed = await ctx.listThreads();
-
-  invariant(listed.kind === 'done');
-
-  const imported = listed.value.items.find((thread) => thread.threadID !== 'conversation');
-
-  invariant(imported !== undefined);
-
-  const inImportedThread = await ctx.readThreadFile('meterraw01', imported.threadID);
-  const inConversation = await ctx.readThreadFile('meterraw01', 'conversation');
+  const file = await ctx.readThreadFile('meterraw01');
   const text = await ctx.readFileText('meterraw01');
 
-  expect({ inImportedThread, inConversation, text }).toStrictEqual({
-    inImportedThread: expect.objectContaining({
+  expect({ file, text }).toStrictEqual({
+    file: expect.objectContaining({
       name: 'raw.csv',
       bytes: 7,
       mediaType: 'text/csv',
     }),
-    inConversation: inImportedThread,
     text: '412,413',
   });
 });

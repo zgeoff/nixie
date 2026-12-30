@@ -9,7 +9,6 @@ export interface Saving {
   readonly feature: string;
   readonly madeWith: SubjectRef | undefined;
   readonly threadIDs: readonly string[];
-  readonly isShared?: true | undefined;
   readonly isListed?: false | undefined;
 }
 
@@ -43,7 +42,6 @@ export async function writeSaved(
       ruleType: held.ruleType,
       bytes: held.bytes,
       threadIDs: [...new Set(saving.threadIDs)],
-      ...(saving.isShared === true ? { isShared: true } : {}),
       ...(saving.isListed === false ? { isListed: false } : {}),
     },
     payload: {

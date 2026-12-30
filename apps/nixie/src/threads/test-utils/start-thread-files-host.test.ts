@@ -9,7 +9,7 @@ function setupTest() {
 test('it delivers a saved picture from another thread by ID', async () => {
   const ctx = await setupTest();
   const picture = await ctx.paint('home');
-  const before = await ctx.readName('job', picture);
+  const before = await ctx.readName(picture);
   const sent = await ctx.sendFrom('home', 'job', 'look', [picture]);
   const record = await ctx.readRecord('job');
 
@@ -29,7 +29,7 @@ test("it opens a file inside a nested field of a feature's own message", async (
     { label: 'poster', picture },
   ]);
 
-  const name = await ctx.readName('job', picture);
+  const name = await ctx.readName(picture);
 
   expect({ sent: sent.kind, name }).toStrictEqual({ sent: 'accepted', name: 'beans.png' });
 });
@@ -112,7 +112,7 @@ test('it brings a late result to the thread that started the one that ended, and
 
   const transcript = await ctx.readHomeTranscript();
 
-  const names = [await ctx.readName('home', gone), await ctx.readName('home', kept)];
+  const names = [await ctx.readName(gone), await ctx.readName(kept)];
 
   expect({ transcript, names }).toStrictEqual({
     transcript: [
@@ -130,7 +130,7 @@ test('it opens no file of a late result that the thread which acted could not op
   await ctx.approveLate([picture]);
 
   const transcript = await ctx.readHomeTranscript();
-  const name = await ctx.readName('home', picture);
+  const name = await ctx.readName(picture);
 
   expect({ transcript, name }).toStrictEqual({
     transcript: [expect.stringContaining(picture), 'ok'],
@@ -174,7 +174,7 @@ test('it takes the uploads of a refused message in the next one', async () => {
   await ctx.sendAsUser('home', 'birds', [robin, wren, finch]);
 
   const sent = await ctx.sendAsUser('home', 'birds', [robin, wren]);
-  const name = await ctx.readName('home', wren);
+  const name = await ctx.readName(wren);
 
   expect({ sent: sent.kind, name }).toStrictEqual({ sent: 'accepted', name: 'wren.png' });
 });
@@ -205,7 +205,7 @@ test('it keeps the words of a message whose file was forgotten', async () => {
   await ctx.forgetFile(picture);
 
   const record = await ctx.readRecord('job');
-  const name = await ctx.readName('job', picture);
+  const name = await ctx.readName(picture);
 
   expect({ record, name }).toStrictEqual({
     record: [{ text: 'look', fileIDs: [picture] }],
@@ -223,7 +223,7 @@ test('it keeps an upload and a file made elsewhere once the message that brought
 
   const forgotten = await ctx.forgetMessage('home', sent.messageID);
 
-  const names = [await ctx.readName('home', painted), await ctx.readName('home', uploaded)];
+  const names = [await ctx.readName(painted), await ctx.readName(uploaded)];
 
   expect(forgotten.kind).toBe('forgotten');
   expect(names).toStrictEqual(['beans.png', 'wren.png']);
@@ -236,7 +236,7 @@ test('it opens nothing for a firing whose file the source may not hand on, marks
   await ctx.setWait();
 
   const fired = await ctx.fire('parcel-1', picture);
-  const name = await ctx.readName('home', picture);
+  const name = await ctx.readName(picture);
   const transcript = await ctx.readHomeTranscript();
   const waits = await ctx.readWaits();
 
@@ -259,7 +259,7 @@ test('it opens a file that the source saved to the thread that waits for it', as
   await ctx.setWait();
 
   const picture = await ctx.fireSaved('parcel-1');
-  const name = await ctx.readName('home', picture);
+  const name = await ctx.readName(picture);
   const waits = await ctx.readWaits();
 
   expect({ name, waits }).toStrictEqual({

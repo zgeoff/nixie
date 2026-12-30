@@ -27,7 +27,6 @@ export type {
   PictureRead,
   SaveOptions,
   StagedFile,
-  ThreadFiles,
   UploadRule,
   UploadedFile,
 } from './types.ts';

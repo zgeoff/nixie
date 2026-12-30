@@ -259,14 +259,14 @@ async function setupTest(image: string | null = 'code-test') {
 
     // Reads part of a picture as a request of the conversation does.
     readPicture: (file: string, region: PictureRegion) =>
-      first.service.readThreadFile.readPicture('conversation', file, {
+      first.service.readThreadFile.readPicture(file, {
         longEdge: 80,
         maxBytes: 1_000_000,
         region,
       }),
 
-    // Saves a picture that every thread may open, as a library of pictures does.
-    writeSharedPicture: async () => {
+    // Saves a picture that no thread made, as a worker of a feature does.
+    writeThreadlessPicture: async () => {
       const staged = await first.shed.files.stage({
         name: 'cove.png',
         mediaType: 'image/png',
@@ -274,7 +274,7 @@ async function setupTest(image: string | null = 'code-test') {
       });
 
       const saved = await testHost.host.writePorts((wired) =>
-        first.shed.files.save(wired, staged, { isShared: true }),
+        first.shed.files.save(wired, staged, {}),
       );
 
       return saved.id;
@@ -664,12 +664,21 @@ test('it sends a photo that you attached to another task', async () => {
   expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: photo } });
 });
 
-test('it sends a shared picture from any thread', async () => {
+test('it sends a picture that no thread made', async () => {
   const ctx = await setupTest();
-  const picture = await ctx.writeSharedPicture();
+  const picture = await ctx.writeThreadlessPicture();
   const sent = await ctx.task('seeds').act('code.send-file', { fileID: picture });
 
-  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: picture } });
+  expect(sent).toMatchObject({
+    kind: 'done',
+    value: {
+      kind: 'sent',
+      fileID: picture,
+      name: 'cove.png',
+      mediaType: 'image/png',
+      bytes: PNG.byteLength,
+    },
+  });
 });
 
 test('it leaves the kept streams of a run out of the list of files', async () => {

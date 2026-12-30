@@ -16,7 +16,7 @@ export const STORY_FILES: ReadonlyMap<string, StoryFile> = new Map<string, Story
     {
       mediaType: 'text/plain',
       text: `${STORY_MARK} Beans by the wall`,
-      options: { isShared: true },
+      options: {},
     },
   ],
   [

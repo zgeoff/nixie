@@ -323,7 +323,6 @@ export function createFilesService(options: FilesOptions): FilesService {
               feature,
               madeWith: saveOptions.madeWith,
               threadIDs: owner === null ? [] : [owner],
-              isShared: saveOptions.isShared,
               isListed: saveOptions.isListed,
             });
 
@@ -366,7 +365,7 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   const readThreadFile: ThreadFiles = {
     subjectType: FILE_SUBJECT_TYPE,
-    readInfo: async (_threadID, fileID, wired) => {
+    readInfo: async (fileID, wired) => {
       const saved =
         wired === undefined
           ? await readContext().read((tx) => readSaved(tx.wired, fileID))
@@ -374,12 +373,7 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return pickInfo(saved);
     },
-    readBytes: async (_threadID, fileID) => {
-      const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
-
-      return readContents(saved, toFileRead);
-    },
-    readPicture: async (_threadID, fileID, fit) => {
+    readPicture: async (fileID, fit) => {
       const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
 
       return readContents(saved, (_file, bytes) => fitPicture(bytes, fit));

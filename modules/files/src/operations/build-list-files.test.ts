@@ -191,7 +191,7 @@ test('it lists the files of an older store with the same facts after its tables 
 
   await host.writeFile('home', { name: 'harvest.csv' }, { madeWith: run });
   await host.writeFile(null, { name: 'part.csv' }, { isListed: false });
-  await host.writeFile(null, { name: 'library.csv' }, { isShared: true });
+  await host.writeFile(null, { name: 'library.csv' });
 
   const before = await host.readList();
 

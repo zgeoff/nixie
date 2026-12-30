@@ -184,6 +184,15 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
         fileID,
       ),
 
+    readBytes: (fileID: string) =>
+      current.parts.shed.files.readBytes(
+        {
+          action: { actor: ASSISTANT, cause: [] },
+          read: (work) => running.host.read(current.parts.shed.feature, work),
+        },
+        fileID,
+      ),
+
     // Reads a file's facts in the transaction of an operation's check, for the thread that acts.
     readInfoInCheck: (threadID: string, fileID: string) =>
       running.host.read(current.parts.shed.feature, (tx) =>
