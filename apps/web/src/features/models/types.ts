@@ -7,8 +7,6 @@ export type ShownProvider = ModelsRead['providers'][number];
 
 export type ShownModel = ShownProvider['models'][number];
 
-export type NamedModelsField = 'agentModels' | 'taskModels';
-
 export type ShownNamedModel = ModelsRead['agentModels'][string];
 
 // What the user types of one model.

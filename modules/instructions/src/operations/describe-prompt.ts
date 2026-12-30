@@ -8,6 +8,5 @@ export function describePrompt(prompt: string): string {
     .with(INSTRUCTIONS_NAME, () => 'the agent instructions')
     .with('shared', () => 'the prompt shared by every agent')
     .with('session', () => 'the prompt of the conversation')
-    .with('task', () => 'the prompt of your tasks')
     .otherwise((name) => `the prompt "${name}"`);
 }

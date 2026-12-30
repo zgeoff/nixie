@@ -675,7 +675,7 @@ test('it posts nothing for a browser signed out before its message commits, and 
   });
 });
 
-test('it lets a reader token read the conversation and the tasks, and lists nothing else', async () => {
+test('it lets a reader token read the conversation, and lists nothing else', async () => {
   const ctx = await setupTest();
   const nixie = await ctx.startHost();
 
@@ -689,16 +689,13 @@ test('it lets a reader token read the conversation and the tasks, and lists noth
 
   const listed = await reader.list({});
   const read = await reader.act('conversation.read', {});
-  const tasks = await reader.act('tasks.list', {});
 
   expect({
     operations: listed.operations.map((listing) => listing.operation).toSorted(),
     read,
-    tasks,
   }).toMatchObject({
-    operations: ['conversation.read', 'tasks.list'],
+    operations: ['conversation.read'],
     read: { kind: 'done', value: [{ text: 'Water the ferns.' }] },
-    tasks: { kind: 'done', value: { tasks: [] } },
   });
 });
 

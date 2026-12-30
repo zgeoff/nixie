@@ -10,6 +10,7 @@ import { buildSkipTime } from './moves/build-skip-time.ts';
 import { buildTimeNow } from './now/build-time-now.ts';
 import { TIME_MIGRATIONS } from './schema/time-migrations.ts';
 import { readTimerRow } from './state/read-timer-row.ts';
+import { readWaitTimerKey } from './state/read-wait-timer-key.ts';
 import { TIMERS_PROJECTION } from './state/timers-projection.ts';
 import { findTimeRefusal } from './triggers/find-time-refusal.ts';
 import { parseDuePayload } from './triggers/parse-due-payload.ts';
@@ -217,7 +218,30 @@ export function createTime(options: CreateTimeOptions) {
     },
   );
 
-  return { feature, readPassed };
+  return {
+    feature,
+    readPassed,
+    readUpgradeTiming: kit.readPort(async (tx, waitID: string) => {
+      const timerKey = await readWaitTimerKey(tx, waitID);
+
+      if (timerKey === null) {
+        return null;
+      }
+
+      const timing = await kit.uses.due.readUpgradeTiming(tx.wired, timerKey);
+
+      return timing === null ? null : { previousKey: `time/${timerKey}`, timing };
+    }),
+    retireUpgradeTimer: kit.port(async (tx, waitID: string) => {
+      const row = await readTimerRow(tx, waitID);
+
+      if (row !== undefined) {
+        await kit.uses.due.cancel(tx.wired, row.timer_key);
+
+        await writeCleared(tx, waitID);
+      }
+    }),
+  };
 }
 
 async function writeCleared(tx: WriteTx<TimeScope>, waitID: string): Promise<void> {

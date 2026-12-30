@@ -2,8 +2,8 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import { toMessageAnchor } from './to-message-anchor.ts';
-import { useThreadOrigin } from './use-thread-origin.ts';
 
 export interface ThreadMessageItemProps {
   readonly messageID: string;
@@ -18,7 +18,7 @@ export interface ThreadMessageItemProps {
 
 const quiet = css({ color: 'textMuted', fontSize: 'sm' });
 
-// A message from another thread, such as a task's, as one line that opens the page of that thread.
+// A message from another thread, with a link to that thread.
 export function ThreadMessageItem(props: ThreadMessageItemProps): ReactNode {
   const read = useThreadOrigin({ threadID: props.threadID, atMs: props.atMs });
   const origin = read.origin;

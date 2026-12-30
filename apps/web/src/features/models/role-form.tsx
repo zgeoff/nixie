@@ -11,7 +11,7 @@ import type { ModelsRead, ShownChoice } from './types.ts';
 import { useModelsChange } from './use-models-change.ts';
 
 export interface RoleFormProps {
-  readonly role: 'conversation' | 'task' | 'small';
+  readonly role: 'conversation' | 'small';
   readonly label: string;
 
   // What the role does with no model of its own, or null for a role that needs one.
@@ -43,11 +43,8 @@ export function RoleForm(props: RoleFormProps): ReactNode {
 
   const picked = draft === null ? current : draft.choice;
 
-  // Tasks with no model of their own run on the conversation's.
-  const runsOn = picked ?? (role === 'task' ? models.conversation.choice : null);
-
   const most =
-    runsOn === null ? 0 : (findShownModel(models.providers, runsOn)?.model.contextWindow ?? 0);
+    picked === null ? 0 : (findShownModel(models.providers, picked)?.model.contextWindow ?? 0);
 
   const kept = role === 'small' ? null : models.contextWindows[role];
   const tokens = windowDraft === null ? kept : parseWindow(windowDraft, most);

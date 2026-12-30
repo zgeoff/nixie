@@ -5,7 +5,7 @@ import { writeScheduleTimer } from './write-schedule-timer.ts';
 
 export async function writeScheduleSet(
   tx: ScheduleWriteTx,
-  timers: SchedulePorts['timers'],
+  timers: SchedulePorts['timers'] | null,
   content: ScheduledThread,
 ) {
   const subject = tx.newSubject(SCHEDULE_SUBJECT);
@@ -17,7 +17,9 @@ export async function writeScheduleSet(
     payload: { ...content },
   });
 
-  await writeScheduleTimer(tx, timers, subject.id, { when: content.when });
+  if (timers !== null) {
+    await writeScheduleTimer(tx, timers, subject.id, { when: content.when });
+  }
 
   return subject.id;
 }

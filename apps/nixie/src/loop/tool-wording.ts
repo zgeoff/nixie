@@ -11,9 +11,10 @@ const MAIL_LINKS = {
     'Pass a link tag as linkID to computer_browser_navigate to reuse an open tab.',
 };
 
-// How the assistant and its tasks read a tool whose own package can't name what its text needs, such
+// How the assistant reads a tool whose own package can't name what its text needs, such
 // as a tool of another feature.
 export const TOOL_WORDING = {
+  'kernel.questions': { clientFields: ['cause', 'questionID', 'state'] },
   'kernel.withdraw': {
     alongside: {
       'kernel.questions': 'To find the ID of a proposal, use proposals_list.',
@@ -31,7 +32,7 @@ export const TOOL_WORDING = {
     ].join(' '),
     fields: {
       about:
-        'Lists only the actions done for this one thing, such as a task, and those that read or drew on it.',
+        'Lists only the actions done for this one thing, such as a thread, and those that read or drew on it.',
     },
     alongside: {
       'threads.read': 'To find what was said, use log_read.',
@@ -64,23 +65,6 @@ export const TOOL_WORDING = {
   },
   'conversation.schedule': {
     alongside: { 'reminders.set': 'To bring a note to an existing thread, use reminders_set.' },
-  },
-  'tasks.create': {
-    alongside: {
-      'reminders.set': 'For a note to {{ owner.name }} at a time, use reminders_set.',
-    },
-  },
-  'coding.start': {
-    alongside: {
-      'tasks.create':
-        'For a task that starts sessions itself, name the host of each repository in the places of tasks_create, such as "repository-host code.example".',
-    },
-  },
-  'tasks.list': {
-    alongside: {
-      'time.skip':
-        'To skip or move the next time of a task that repeats, pass its triggerID to triggers_skip or triggers_postpone.',
-    },
   },
   'threads.wait': {
     clientFields: ['threadID'],

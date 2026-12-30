@@ -7,7 +7,7 @@ import type { CopyRow } from './copies/types.ts';
 import type { addedModelSchema } from './settings/added-model-schema.ts';
 import type { modelsValuesSchema } from './settings/models-values-schema.ts';
 
-type ModelRole = 'conversation' | 'task' | 'small';
+type ModelRole = 'conversation' | 'small';
 
 // Dollars for each million tokens. A cache rate left out counts as the input rate.
 interface Rates {
@@ -155,27 +155,19 @@ export type ReadAgentModelAccess = (
   models: Readonly<Record<string, NamedModel>>,
 ) => Promise<ReadonlySet<string> | null>;
 
-// null for the task role: whatever the conversation runs on. null for small: it is off.
+// null for small turns off small requests.
 export interface Choices {
   readonly conversation: ModelChoice | null;
-  readonly task: ModelChoice | null;
   readonly small: ModelChoice | null;
-  readonly taskModels: Readonly<Record<string, NamedModel>>;
   readonly agentModels: Readonly<Record<string, NamedModel>>;
 }
 
 // The most tokens a request of each may hold. null: the whole window of its model.
 export interface ContextWindows {
   readonly conversation: number | null;
-  readonly task: number | null;
 }
 
-// What a request is for: a role, or a task model by its name. null in place of the name is the task
-// role.
-export type AskedFor =
-  | { readonly role: ModelRole }
-  | { readonly taskModel: string | null }
-  | { readonly agentModel: string };
+export type AskedFor = { readonly role: ModelRole } | { readonly agentModel: string };
 
 export type WaitReason =
   | 'none-chosen'

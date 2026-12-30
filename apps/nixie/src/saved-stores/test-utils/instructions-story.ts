@@ -1,3 +1,4 @@
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { StoryNixie, StoryPart } from './types.ts';
 
@@ -7,8 +8,7 @@ export const INSTRUCTIONS_STORY: StoryPart = {
   feature: 'instructions',
   write: async (nixie) => {
     await nixie.act('instructions.edit', {
-      prompt: 'task',
-      part: 'instructions',
+      prompt: 'persona',
       version: null,
       body: 'Plan the surprise party.',
     });
@@ -16,10 +16,10 @@ export const INSTRUCTIONS_STORY: StoryPart = {
     await forgetOnlyPrompt(nixie);
 
     await nixie.act('instructions.edit', {
-      prompt: 'task',
+      prompt: 'call',
       part: '_template',
       version: null,
-      body: 'You are {{ task.name }}. Leave the shed tidy.',
+      body: 'Leave the shed tidy.',
       reason: 'The shed was left open.',
     });
 
@@ -33,47 +33,47 @@ export const INSTRUCTIONS_STORY: StoryPart = {
     });
 
     await nixie.act('instructions.edit', {
-      prompt: 'session',
-      part: 'conversation',
+      prompt: 'shared',
+      part: 'explanation',
       version: null,
       body: 'Name each plant in full.',
     });
 
     await nixie.act('instructions.edit', {
-      prompt: 'session',
-      part: 'output',
+      prompt: 'shared',
+      part: 'safety',
       version: 1,
-      append: ' Write in full sentences.',
+      append: ' Check the label on anything left outside.',
     });
 
     await nixie.act('instructions.edit', {
-      prompt: 'session',
-      part: 'conversation',
+      prompt: 'shared',
+      part: 'explanation',
       version: 2,
       reset: true,
     });
 
     // Last, so the read gives back an override that holds both.
     await nixie.act('instructions.edit', {
-      prompt: 'session',
+      prompt: 'shared',
       part: '_template',
       version: 3,
-      body: '{{ parts.output }}{{ parts.safety }}',
+      body: '{{ parts.explanation }}{{ parts.safety }}',
     });
   },
   reads: [
     { operation: 'instructions.list', input: {} },
     { operation: 'instructions.read', input: { prompt: 'persona' } },
-    { operation: 'instructions.read', input: { prompt: 'session' } },
-    { operation: 'instructions.read', input: { prompt: 'task' } },
+    { operation: 'instructions.read', input: { prompt: 'shared' } },
+    { operation: 'instructions.read', input: { prompt: 'call' } },
     { operation: 'instructions.versions', input: { prompt: 'persona' } },
-    { operation: 'instructions.versions', input: { prompt: 'session' } },
+    { operation: 'instructions.versions', input: { prompt: 'shared' } },
   ],
   dataKeys: ['payload.body.parts'],
 };
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });
-const changeRecord = z.object({ sources: z.tuple([subjectRef]) });
+const changeRecord = z.object({ sources: z.array(subjectRef) });
 const forgotten = z.object({ erasedEvents: z.int().positive() });
 const activityPage = z.object({ records: z.tuple([changeRecord]) });
 
@@ -83,7 +83,9 @@ async function forgetOnlyPrompt(nixie: StoryNixie): Promise<void> {
   const page = await nixie.act('kernel.activity', { newestFirst: true, limit: 1 });
 
   const [record] = activityPage.parse(page).records;
-  const [subject] = record.sources;
+  const subject = record.sources.find((source) => source.type === 'instructions.prompt');
+
+  invariant(subject !== undefined, 'the edit names its prompt');
 
   const forget = await nixie.act('kernel.forget', { subject });
 

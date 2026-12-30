@@ -4,12 +4,12 @@ import type { z } from 'zod';
 import type { ChatScope } from '../chat/types.ts';
 import { readCanonical } from './read-canonical.ts';
 import { schemas } from './schemas.ts';
-import type { RecordPlaceQuery } from './types.ts';
+import type { OrdinaryOptions, RecordPlaceQuery } from './types.ts';
 
 export async function readRecordPlaces(
   tx: ReadTx<ChatScope>,
   query: RecordPlaceQuery,
-  scrubText: (text: string) => string,
+  options: Pick<OrdinaryOptions, 'scrubText' | 'readImportedWords'>,
 ): ReturnType<OrdinaryRecordLookup['readPlaces']> {
   let select = tx.db.selectFrom('conversation_threads').select('thread_id');
 
@@ -74,17 +74,28 @@ export async function readRecordPlaces(
 
   const rows = await messages.orderBy('seq', 'asc').execute();
 
+  const byInbox = new Map(
+    memberships.map((membership) => [membership.inbox_id, membership.thread_id]),
+  );
+
   const named = rows
     .filter((row) => selected.has(row.thread_id))
-    .map((row) => ({
-      row,
-      metadata: schemas.messageMetadata.parse(JSON.parse(row.metadata)),
-    }));
+    .map((row) => {
+      const { historySource, ...metadata } = schemas.storedMetadata.parse(JSON.parse(row.metadata));
+
+      const origin =
+        historySource === undefined || metadata.originThreadID === null
+          ? metadata.originThreadID
+          : (byInbox.get(metadata.originThreadID) ?? null);
+
+      return { row, metadata: { ...metadata, originThreadID: origin } };
+    });
 
   const failures = query.includesFailures
     ? await readCanonical(
         tx,
         named.filter((one) => one.metadata.turnID !== null).map((one) => one.row),
+        options.readImportedWords,
       )
     : [];
 
@@ -142,7 +153,7 @@ export async function readRecordPlaces(
                 participantID: message.author.agentID,
                 seq: message.seq,
                 atMs: message.atMs,
-                failure: scrubText(message.words.text),
+                failure: options.scrubText(message.words.text),
               },
             ]
           : [],

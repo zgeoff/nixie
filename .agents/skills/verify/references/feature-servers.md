@@ -1,7 +1,7 @@
 # servers
 
-The user connects an outside tool server, and the assistant and its tasks then use its tools beside
-nixie's own. The page is `/servers`.
+The user connects an outside tool server, and the assistant then uses its tools beside nixie's own.
+The page is `/servers`.
 
 ## Sub-features
 

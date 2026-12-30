@@ -128,6 +128,7 @@ test('it keeps the replacing match forgotten live and after a rebuild, when only
     gone_since_ms: null,
     broken: null,
     is_forgotten: 1 as const,
+    imported_brief_id: null,
   };
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -164,6 +165,7 @@ test('it keeps the replacing match live and after a rebuild, when only the repla
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,
+    imported_brief_id: null,
   };
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -203,6 +205,7 @@ test('it keeps an ended wait gone live and after a rebuild, when its set is eras
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,
+    imported_brief_id: null,
   };
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -240,6 +243,7 @@ test.each(['ended', 'unknown', 'no-file', 'too-many-files'] as const)(
       gone_since_ms: null,
       broken: null,
       is_forgotten: 0 as const,
+      imported_brief_id: null,
     };
 
     const rows = await ctx.readLiveAndRebuilt();
@@ -295,6 +299,7 @@ test('it keeps a wait of a thread with the end it got later, live and after a re
     gone_since_ms: null,
     broken: null,
     is_forgotten: 0 as const,
+    imported_brief_id: null,
   };
 
   const rows = await ctx.readLiveAndRebuilt();

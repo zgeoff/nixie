@@ -1331,15 +1331,6 @@
 @heynixie/kernel/test-utils TestHostOptions.whenUnknown
 @heynixie/kernel/test-utils TestHostOptions.workers
 @heynixie/kernel/test-utils buildMarket
-@heynixie/kernel/test-utils buildStall
-@heynixie/kernel/test-utils buildStall.about
-@heynixie/kernel/test-utils buildStall.description
-@heynixie/kernel/test-utils buildStall.effects
-@heynixie/kernel/test-utils buildStall.extra
-@heynixie/kernel/test-utils buildStall.name
-@heynixie/kernel/test-utils buildStall.needs
-@heynixie/kernel/test-utils buildStall.toolName
-@heynixie/kernel/test-utils buildStall.words
 @heynixie/kernel/test-utils buildSubjectsService
 @heynixie/kernel/test-utils buildTestPlan
 @heynixie/kernel/test-utils buildTestPlan.clock

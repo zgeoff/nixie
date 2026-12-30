@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { useSubjectNames } from '../../system/subjects/use-subject-names.ts';
-import { toWriterSubject } from './to-writer-subject.ts';
+import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
 import type { MemoryItem, MemoryVersion } from './types.ts';
 
 export interface MemoryWriterProps {
@@ -10,10 +9,13 @@ export interface MemoryWriterProps {
 // Who wrote the words: you, or nixie, with where and with which model.
 export function MemoryWriter(props: MemoryWriterProps): ReactNode {
   const written = props.written;
-  const subject = written.threadID === null ? null : toWriterSubject(written.threadID);
-  const subjects = subject === null ? [] : [subject];
-  const [name] = useSubjectNames(subjects);
-  const place = written.threadID !== null && subject === null ? 'a task' : name;
+
+  const source =
+    written.threadID === null || written.writtenBy !== 'assistant'
+      ? null
+      : { threadID: written.threadID, atMs: null };
+
+  const origin = useThreadOrigin(source).origin;
 
   if (written.writtenBy === null) {
     return null;
@@ -26,7 +28,7 @@ export function MemoryWriter(props: MemoryWriterProps): ReactNode {
   return (
     <>
       Written by nixie
-      {place === undefined ? '' : ` in ${place}`}
+      {origin === null ? '' : ` in ${origin.label}`}
       {written.model === null ? '' : ` with ${written.model}`}
     </>
   );

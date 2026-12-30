@@ -8,7 +8,7 @@ export interface ChosenModelsProps {
   readonly models: ModelsRead;
 }
 
-// What the conversation, tasks and small requests run on.
+// What the conversation and small requests run on.
 export function ChosenModels(props: ChosenModelsProps): ReactNode {
   const models = props.models;
 
@@ -19,18 +19,10 @@ export function ChosenModels(props: ChosenModelsProps): ReactNode {
       </h2>
       <p className={pageStyles.muted}>A new choice counts from the next turn.</p>
       <RoleForm label="Conversation" none={null} models={models} role="conversation" />
-      <RoleForm label="Tasks" none="The same as the conversation" models={models} role="task" />
       <RoleForm label="Small requests" none="Off" models={models} role="small" />
       <NamedModels
         addLabel="Add a model for agents"
-        field="agentModels"
         heading="Models that agents can choose"
-        models={models}
-      />
-      <NamedModels
-        addLabel="Add a model for tasks"
-        field="taskModels"
-        heading="Models that a task can ask for"
         models={models}
       />
     </section>

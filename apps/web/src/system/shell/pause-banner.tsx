@@ -89,8 +89,7 @@ export function PauseBanner(): ReactNode {
   return (
     <section aria-label="nixie is paused" className={banner}>
       <p role="status">
-        nixie is paused by {paused.by} since <ShownTime atMs={paused.sinceMs} />. No task takes a
-        new step until you resume it.
+        nixie is paused by {paused.by} since <ShownTime atMs={paused.sinceMs} />.
       </p>
       {paused.by === 'a restore' ? (
         <p>Approvals you gave before the restore will be asked again.</p>

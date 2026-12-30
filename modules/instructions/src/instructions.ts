@@ -34,14 +34,16 @@ import type {
   ThreadPromptFacts,
 } from './types.ts';
 
-interface RenderedTask extends Omit<PromptContexts['task'], 'persona'> {
-  readonly hasPersona: boolean;
-}
-
 // The user's persona and prompt overrides, each a versioned item that is edited a part at a time, and
 // the prompts rendered from them. One per host.
 export function instructions(options: InstructionsOptions) {
-  const registry = buildPromptRegistry(options);
+  const definitions = buildPromptRegistry(options);
+
+  const registry =
+    options.threads === undefined
+      ? definitions
+      : { shared: definitions.shared, added: definitions.added };
+
   const versions = createPromptVersions();
 
   const kit = defineFeature<InstructionsTables>()({
@@ -57,7 +59,7 @@ export function instructions(options: InstructionsOptions) {
     placements: options.threadPlacements ?? options.placements ?? {},
     registry,
     versions,
-    promptField: buildPromptField(options.prompts ?? {}),
+    promptField: buildPromptField(options.prompts ?? {}, options.threads !== undefined),
     agentIDField: markPromptID(agentIDSchema, options.threads?.subjects.agent),
     listHeld: () => current.list(),
     isOwner: options.isOwner,
@@ -138,18 +140,10 @@ export function instructions(options: InstructionsOptions) {
     // has started, when the replay has filled them in.
     renderSession: (context: Omit<PromptContexts['session'], 'persona'>) =>
       renderPrompt(
-        registry.session,
+        definitions.session,
         { ...context, persona: pickPersona() },
         collectUsed()['session'],
       ),
-
-    // The prompt of one task. A task created without the persona reads none.
-    renderTask: (context: RenderedTask) => {
-      const { hasPersona, ...shown } = context;
-      const persona = hasPersona ? pickPersona() : '';
-
-      return renderPrompt(registry.task, { ...shown, persona }, collectUsed()['task']);
-    },
 
     // A prompt that another package brought, from the values it names.
     render: (

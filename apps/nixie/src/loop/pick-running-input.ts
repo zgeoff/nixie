@@ -1,6 +1,6 @@
 import type { Feature } from '@heynixie/kernel';
-import { pickToolName } from '@heynixie/tasks';
 import { isRecord } from '@zgeoff/std';
+import { pickToolName } from '../agents/pick-tool-name.ts';
 
 // The input of a tool that still runs, as JSON text without the fields that its operation keeps
 // secret, or null when those can't be told apart. Operations can share a tool name, so it leaves out

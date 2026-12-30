@@ -23,7 +23,7 @@ export async function readProfileModel<Profile>(
     return parts.model.readModel(wired, asked);
   }
 
-  const chosen = await parts.readModel(wired, { taskModel: preferred, inTurn: asked.inTurn });
+  const chosen = await parts.readModel(wired, { agentModel: preferred, inTurn: asked.inTurn });
 
   if (chosen === null) {
     return parts.model.readModel(wired, asked);

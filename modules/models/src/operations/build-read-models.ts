@@ -109,12 +109,10 @@ const namedModelOutput = z.object({
 const readModelsOutput = z.object({
   providers: z.array(providerOutput),
   conversation: roleOutput,
-  task: roleOutput.describe("With no choice, tasks run on the conversation's model."),
   small: roleOutput.nullable(),
-  taskModels: z.record(z.string(), namedModelOutput),
   agentModels: z.record(z.string(), namedModelOutput),
   contextWindows: z
-    .object({ conversation: z.int().nullable(), task: z.int().nullable() })
+    .object({ conversation: z.int().nullable() })
     .describe('The most tokens that a request of each may hold, or null for all its model can.'),
   copies: z
     .object({ isOn: z.boolean(), untilMs: z.int().nullable() })
@@ -153,23 +151,21 @@ export function buildReadModels<Profile>(
         return model?.kind === 'waiting' ? model.text : null;
       };
 
-      const readRole = async (role: 'conversation' | 'task' | 'small') => ({
+      const readRole = async (role: 'conversation' | 'small') => ({
         choice: choices[role] === null ? null : toRunningChoice(deps, read, choices[role]),
         waiting: await readWait({ role }),
       });
 
-      const readNamedModels = async (field: 'taskModels' | 'agentModels') => {
+      const readNamedModels = async () => {
         const entries = [];
 
-        for (const [name, model] of Object.entries(choices[field])) {
-          const asked = field === 'taskModels' ? { taskModel: name } : { agentModel: name };
-
+        for (const [name, model] of Object.entries(choices.agentModels)) {
           entries.push([
             name,
             {
               ...model,
               choice: toRunningChoice(deps, read, model.choice),
-              waiting: await readWait(asked),
+              waiting: await readWait({ agentModel: name }),
             },
           ] as const);
         }
@@ -180,10 +176,8 @@ export function buildReadModels<Profile>(
       return done({
         providers: await readProviders(tx, deps, read, findBlock),
         conversation: await readRole('conversation'),
-        task: await readRole('task'),
         small: choices.small === null ? null : await readRole('small'),
-        taskModels: await readNamedModels('taskModels'),
-        agentModels: await readNamedModels('agentModels'),
+        agentModels: await readNamedModels(),
         contextWindows: { ...read.contextWindows },
         copies: copies === null ? null : toCopiesOutput(read.keepCopies, copies.startsOn, tx.nowMs),
         issues: read.issues.map((issue) => issue.message),

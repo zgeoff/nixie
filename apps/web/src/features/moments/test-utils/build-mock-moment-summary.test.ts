@@ -5,5 +5,5 @@ test('it builds a listed moment, with what you give in place of its own', () => 
   const moment = buildMockMomentSummary({ state: 'retired' });
 
   expect(moment.state).toBe('retired');
-  expect(moment.taskName).toBeNull();
+  expect(moment.threadID).toBe('conversation');
 });

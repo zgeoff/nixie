@@ -6,7 +6,7 @@ export function findPromptShape(registry: PromptRegistry, prompt: string): Promp
   const own = PROMPT_IDS.find((id) => id === prompt);
 
   if (own !== undefined) {
-    return registry[own];
+    return registry[own] ?? null;
   }
 
   return Object.hasOwn(registry.added, prompt) ? (registry.added[prompt] ?? null) : null;

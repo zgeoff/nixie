@@ -228,10 +228,7 @@ async function startCopy(store: InstalledStore, filesDir: string, stack: AsyncDi
           browser.act(request.operation, input, { tap }),
       };
     },
-    listTasks: () =>
-      nixie.host
-        .capability(nixie.actors.owner, ['tasks.list'])
-        .act('tasks.list', { include: 'all' }),
+    listThreads: () => nixie.you.act('conversation.list', {}),
     listOpenQuestions: () =>
       nixie.host
         .capability(nixie.actors.owner, ['kernel.questions'])

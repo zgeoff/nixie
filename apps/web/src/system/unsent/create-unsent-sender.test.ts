@@ -26,7 +26,12 @@ function setupTest() {
 
   const stub = buildStubNixie({
     'conversation.post': { messageID: 'message-1' },
-    'tasks.post': { kind: 'sent', messageID: 'message-2', woke: false, note: null },
+    'conversation.send': {
+      threadID: 'bed-plan',
+      messageID: 'message-2',
+      wakes: true,
+      wakeLimitReached: false,
+    },
   });
 
   // Opens the page in a tab, as a first visit, a reload or a second tab does.
@@ -57,9 +62,10 @@ function setupTest() {
             return value;
           },
         },
-        buildMessageSend('tasks.post', (message) => ({
-          to: message.about?.id ?? '',
-          text: message.text,
+        buildMessageSend('conversation.send', (message) => ({
+          threadID: message.about?.id ?? '',
+          membershipVersion: Number(message.fields?.['membershipVersion']),
+          message: message.text,
         })),
       ],
       onSignedOut: () => {
@@ -682,15 +688,16 @@ test('it keeps an unreadable result as maybe sent on this page alone when the up
   }).toStrictEqual({ id, isStored: false, other: [], posts: 1 });
 });
 
-test('it posts a message written on the page of a task to that task after a reload', async () => {
+test('it posts a message to the same thread and audience version after a reload', async () => {
   const ctx = setupTest();
   const page = ctx.openPage();
 
-  ctx.stub.hold('tasks.post').reject(new TypeError('Failed to fetch'));
+  ctx.stub.hold('conversation.send').reject(new TypeError('Failed to fetch'));
 
   page.add({
-    operation: 'tasks.post',
-    about: { type: 'tasks.task', id: 'task-7' },
+    operation: 'conversation.send',
+    about: { type: 'conversation.thread', id: 'bed-plan' },
+    fields: { membershipVersion: 3 },
     text: 'Plant the beans first.',
   });
 
@@ -699,14 +706,14 @@ test('it posts a message written on the page of a task to that task after a relo
   });
 
   page.close();
-  ctx.stub.release('tasks.post');
+  ctx.stub.release('conversation.send');
   ctx.openPage();
   ctx.timer.advance(2000);
 
   await waitFor(() => {
     expect(ctx.stub.calls.at(-1)).toStrictEqual({
-      operation: 'tasks.post',
-      input: { to: 'task-7', text: 'Plant the beans first.' },
+      operation: 'conversation.send',
+      input: { threadID: 'bed-plan', membershipVersion: 3, message: 'Plant the beans first.' },
       clientActionID: expect.any(String),
     });
   });
@@ -720,8 +727,9 @@ test('it sends a message about one thing while another about a second thing gets
   page.add({ operation: 'conversation.post', about: null, text: 'Water the ferns.' });
 
   page.add({
-    operation: 'tasks.post',
-    about: { type: 'tasks.task', id: 'task-7' },
+    operation: 'conversation.send',
+    about: { type: 'conversation.thread', id: 'bed-plan' },
+    fields: { membershipVersion: 3 },
     text: 'Plant the beans first.',
   });
 

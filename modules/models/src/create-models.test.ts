@@ -66,7 +66,6 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
     readModel: (
       asked: AskedFor & { inTurn?: { provider: string; model: string; effort: string } },
     ) => testHost.host.writePorts((wired) => built.models.readModel(wired, asked)),
-    listTaskModels: () => testHost.host.writePorts((wired) => built.models.listTaskModels(wired)),
     readPrice: (model: Pick<ModelChoice, 'provider' | 'model'>) =>
       testHost.host.writePorts((wired) => built.models.findPrice(wired, model, usage)),
 
@@ -165,16 +164,14 @@ test('it waits for a choice when nothing is chosen or set up', async () => {
 
   expect([
     await ctx.readModel({ role: 'conversation' }),
-    await ctx.readModel({ role: 'task' }),
     await ctx.readModel({ role: 'small' }),
   ]).toStrictEqual([
-    { kind: 'waiting', provider: null, reason: 'none-chosen', text: 'No model is chosen yet.' },
     { kind: 'waiting', provider: null, reason: 'none-chosen', text: 'No model is chosen yet.' },
     null,
   ]);
 });
 
-test('it runs the conversation and tasks on the first choice of the distribution, once you connect its provider', async () => {
+test('it uses the distribution’s first conversation model once you connect its provider', async () => {
   const choice = { provider: 'orchard', model: 'pear-1', effort: 'high' };
 
   const ctx = await setupTest({ first: { choice } });
@@ -182,10 +179,7 @@ test('it runs the conversation and tasks on the first choice of the distribution
 
   invariant('actionID' in connected, 'the provider did not connect');
 
-  const models = [
-    await ctx.readModel({ role: 'conversation' }),
-    await ctx.readModel({ role: 'task' }),
-  ];
+  const models = [await ctx.readModel({ role: 'conversation' })];
 
   expect(models).toStrictEqual(
     models.map(() => ({
@@ -294,53 +288,6 @@ test('it keeps your choice across a restart when the first model no longer offer
   expect(model.choice).toStrictEqual(conversation);
 });
 
-test('it runs the conversation, tasks and a named task model each on the model chosen for it, with its own key', async () => {
-  const ctx = await setupTest();
-
-  const pear = { model: 'pear-1', effort: 'medium' };
-
-  await ctx.act('models.connect', { provider: 'orchard', key: 'orchard-key-1111' });
-  await ctx.act('models.connect', { provider: 'meadow', key: 'meadow-key-2222' });
-
-  await ctx.act('models.choose', {
-    conversation: { provider: 'orchard', model: 'pear-1' },
-    task: { provider: 'meadow', model: 'pear-1' },
-    taskModels: {
-      careful: {
-        choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-        about: 'For long research.',
-      },
-    },
-  });
-
-  const conversation = await ctx.readModel({ role: 'conversation' });
-  const task = await ctx.readModel({ role: 'task' });
-  const careful = await ctx.readModel({ taskModel: 'careful' });
-
-  for (const model of [conversation, task]) {
-    await ctx.send(model);
-  }
-
-  expect({
-    choices: [conversation, task, careful].map((model) =>
-      model?.kind === 'ready' ? model.choice : model,
-    ),
-    sent: ctx.sent,
-    taskModels: await ctx.listTaskModels(),
-  }).toStrictEqual({
-    choices: [
-      { provider: 'orchard', ...pear },
-      { provider: 'meadow', ...pear },
-      { provider: 'orchard', model: 'pear-1', effort: 'high' },
-    ],
-    sent: [
-      { url: 'https://orchard.test/v1', authorization: 'Bearer orchard-key-1111' },
-      { url: 'https://meadow.test/v1', authorization: 'Bearer meadow-key-2222' },
-    ],
-    taskModels: [{ name: 'careful', about: 'For long research.' }],
-  });
-});
-
 test('it covers the place of a provider by the action that connected it', async () => {
   const ctx = await setupTest();
   const connected = await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
@@ -356,49 +303,6 @@ test('it covers the place of a provider by the action that connected it', async 
   ]);
 });
 
-test('it keeps a turn on the choice it began with, and puts tasks back on the conversation once their own is cleared', async () => {
-  const ctx = await setupTest();
-
-  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
-  await ctx.act('models.connect', { provider: 'meadow', key: 'key-2' });
-
-  await ctx.act('models.choose', {
-    conversation: { provider: 'orchard', model: 'pear-1' },
-    task: { provider: 'meadow', model: 'pear-1' },
-  });
-
-  const inTurn = { provider: 'meadow', model: 'pear-1', effort: 'high' };
-
-  await ctx.act('models.choose', { task: null });
-
-  const kept = await ctx.readModel({ role: 'task', inTurn });
-  const next = await ctx.readModel({ role: 'task' });
-
-  expect([kept?.provider, next?.provider]).toStrictEqual(['meadow', 'orchard']);
-});
-
-test('it makes a turn wait once the name of its task model is gone', async () => {
-  const ctx = await setupTest();
-
-  const choice = { provider: 'orchard', model: 'pear-1' };
-
-  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
-  await ctx.act('models.choose', { taskModels: { careful: { choice, about: 'For a plan.' } } });
-  await ctx.act('models.choose', { taskModels: { careful: null } });
-
-  const read = await ctx.readModel({
-    taskModel: 'careful',
-    inTurn: { ...choice, effort: 'medium' },
-  });
-
-  expect(read).toStrictEqual({
-    kind: 'waiting',
-    provider: null,
-    reason: 'model-gone',
-    text: 'There is no model for tasks named careful any more.',
-  });
-});
-
 test.each([
   {
     name: 'a provider that is not connected',
@@ -407,13 +311,13 @@ test.each([
     wait: { provider: 'meadow', reason: 'not-connected', text: "The meadow isn't connected." },
   },
   {
-    name: 'a task model whose name is gone',
+    name: 'an agent model whose name is gone',
     choose: {},
-    asked: { taskModel: 'careful' },
+    asked: { agentModel: 'careful' },
     wait: {
       provider: null,
       reason: 'model-gone',
-      text: 'There is no model for tasks named careful any more.',
+      text: 'The model named careful was removed. Choose a model that is still available.',
     },
   },
 ] as const)('it waits for $name', async (row) => {
@@ -488,11 +392,11 @@ test.each([
   });
 });
 
-test('it takes no name for a task model that is more than one word', async () => {
+test('it takes no name for an agent model that is more than one word', async () => {
   const ctx = await setupTest();
 
   const result = await ctx.act('models.choose', {
-    taskModels: {
+    agentModels: {
       'Deep Work': { choice: { provider: 'orchard', model: 'pear-1' }, about: 'For research.' },
     },
   });
@@ -524,12 +428,14 @@ test('it turns tool loading off for a model pinned to one upstream', async () =>
 
   await ctx.act('models.choose', {
     conversation: { provider: 'orchard', model: 'pear-1', upstream: 'hedge' },
-    task: { provider: 'orchard', model: 'pear-1' },
+    agentModels: {
+      standard: { choice: { provider: 'orchard', model: 'pear-1' }, about: 'Standard model.' },
+    },
   });
 
   const models = [
     await ctx.readModel({ role: 'conversation' }),
-    await ctx.readModel({ role: 'task' }),
+    await ctx.readModel({ agentModel: 'standard' }),
   ];
 
   expect(
@@ -631,14 +537,16 @@ test('it tells two providers with the same model name apart in a refusal', async
 
   await ctx.act('models.choose', {
     conversation: { provider: 'orchard', model: 'pear-1' },
-    task: { provider: 'meadow', model: 'pear-1' },
+    agentModels: {
+      alternative: { choice: { provider: 'meadow', model: 'pear-1' }, about: 'Alternative model.' },
+    },
   });
 
   await ctx.endRequest('meadow');
 
   const kinds = [
     await ctx.readModel({ role: 'conversation' }),
-    await ctx.readModel({ role: 'task' }),
+    await ctx.readModel({ agentModel: 'alternative' }),
   ].map((model) => model?.kind);
 
   expect(kinds).toStrictEqual(['ready', 'waiting']);
@@ -751,11 +659,9 @@ test('it shows no last day for a key that you connected without one', async () =
       choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
       waiting: null,
     },
-    task: { choice: null, waiting: null },
     small: null,
-    taskModels: {},
     agentModels: {},
-    contextWindows: { conversation: null, task: null },
+    contextWindows: { conversation: null },
     copies: null,
     issues: [],
   });
@@ -854,26 +760,7 @@ test('it finds no price for a model whose provider sets none, and the price of t
   expect({ orchard, meadow }).toStrictEqual({ orchard: null, meadow: 3 });
 });
 
-test('it reads the selectable models and the task run limits that the config sets into their typed shape', async () => {
-  const ctx = await setupTest();
-
-  const choice = { provider: 'orchard', model: 'pear-1' };
-
-  await ctx.act('models.choose', {
-    taskModels: {
-      quick: { choice, about: 'For a short look.' },
-      careful: { choice, about: 'For long research.' },
-    },
-  });
-
-  await ctx.act('models.choose', { taskModels: { quick: null } });
-
-  const taskModels = await ctx.listTaskModels();
-
-  expect(taskModels).toStrictEqual([{ name: 'careful', about: 'For long research.' }]);
-});
-
-test("it holds a request to the smaller of the window you set and the model's own, tasks and named task models on theirs", async () => {
+test("it holds a request to the smaller of the window you set and the model's own, using the same context limit for named agent models", async () => {
   const ctx = await setupTest();
 
   await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
@@ -883,22 +770,23 @@ test("it holds a request to the smaller of the window you set and the model's ow
   await ctx.act('models.choose', {
     conversation: choice,
     small: choice,
-    taskModels: { careful: { choice, about: 'For long research.' } },
-    agentModels: { swift: { choice, about: 'For short replies.' } },
-    contextWindows: { conversation: 300_000, task: 60_000 },
+    agentModels: {
+      careful: { choice, about: 'For long research.' },
+      swift: { choice, about: 'For short replies.' },
+    },
+    contextWindows: { conversation: 300_000 },
   });
 
   const models = [
     await ctx.readModel({ role: 'conversation' }),
-    await ctx.readModel({ role: 'task' }),
-    await ctx.readModel({ taskModel: 'careful' }),
+    await ctx.readModel({ agentModel: 'careful' }),
     await ctx.readModel({ agentModel: 'swift' }),
     await ctx.readModel({ role: 'small' }),
   ];
 
   expect(
     models.map((model) => (model?.kind === 'ready' ? model.contextWindow : model)),
-  ).toStrictEqual([100_000, 60_000, 60_000, 100_000, 100_000]);
+  ).toStrictEqual([100_000, 100_000, 100_000, 100_000]);
 });
 
 test('it keeps the concrete model for a turn after you remove its named agent choice', async () => {
@@ -957,7 +845,7 @@ test('it reads a changed window for a turn that has begun, and gives the whole o
 
 test('it takes no window of nothing', async () => {
   const ctx = await setupTest();
-  const result = await ctx.act('models.choose', { contextWindows: { task: 0 } });
+  const result = await ctx.act('models.choose', { contextWindows: { conversation: 0 } });
 
   expect(result.kind).toBe('invalid');
 });
@@ -967,7 +855,7 @@ test("it keeps following the distribution's model when you set a window alone", 
     first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } },
   });
 
-  await ctx.act('models.choose', { contextWindows: { task: 60_000 } });
+  await ctx.act('models.choose', { contextWindows: { conversation: 60_000 } });
 
   await ctx.restart({
     first: { choice: { provider: 'meadow', model: 'pear-1', effort: 'high' } },

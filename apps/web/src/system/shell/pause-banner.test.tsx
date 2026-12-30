@@ -137,12 +137,7 @@ test.each([
 });
 
 test.each([
-  [
-    'that you paused nixie',
-    'kernel.paused',
-    /^nixie is paused by you since .+\. No task takes/u,
-    0,
-  ],
+  ['that you paused nixie', 'kernel.paused', /^nixie is paused by you since .+\.$/u, 0],
   ['that a restore did', 'kernel.restored', /^nixie is paused by a restore since /u, 1],
 ])('it says %s and since when, until you resume it', async (_who, reason, text, warnings) => {
   const ctx = setupTest();

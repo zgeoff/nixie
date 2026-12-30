@@ -21,7 +21,6 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - [Model choices and spending](architecture/assistant/models.md)
 - [Request copies](architecture/assistant/request-copies.md)
 - [Threads, triggers and timers](architecture/assistant/threads.md)
-- [Tasks and their work](architecture/assistant/tasks.md)
 - [Scripts](architecture/assistant/scripts.md)
 - [What the assistant remembers](architecture/assistant/memory.md)
 - [Schedules and the user's time zone](architecture/assistant/times.md)
@@ -66,6 +65,8 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
   schedule, upgrade and restore.
 - [Run nixie on Kubernetes](guides/kubernetes.md) from a Pulumi program. Change settings, back up on
   your own schedule, upgrade and restore.
+- [Upgrade from tasks to threads](guides/upgrade-to-threads.md). Settle pending work before
+  switching releases and update clients that call the task API.
 - [Set up the sandbox host](guides/sandbox-host.md) to run the model's sandboxes. The assistant
   needs the host before it can answer.
 - [Connect a model](guides/models.md) with a plan or an API key. Check what runs on each.
@@ -85,16 +86,17 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - [Connect a coding service](guides/coding-service.md) to run coding sessions on your own machines.
 - [Connect a tool server](guides/tool-servers.md) to use another program's tools over MCP.
 - [Bring in a skill](guides/bring-in-a-skill.md) after checking its folder.
-- [Have nixie reflect on your moments](guides/reflect-on-moments.md) with a nightly task that covers
-  moments without a reflection.
+- [Have nixie reflect on your moments](guides/reflect-on-moments.md) with a nightly reminder in a
+  thread.
 
 ### Examples to copy
 
-- Copy a brief from one of the five [example tasks](guides/examples/tasks.md).
+- Try [example threads](guides/examples/threads.md) for recurring checks, fresh openings and mail
+  replies.
 - Browse [things to ask for](guides/examples/requests.md) by feature and copy a message into the
   conversation.
 - Fill in six rules and a mandate using the [example rules](guides/examples/rules.md).
-- Copy a persona or standing instructions for the conversation and tasks from the
+- Copy a persona, shared guidance or an agent's instructions from the
   [example instructions](guides/examples/instructions.md).
 - Try the [example skills](guides/examples/skills.md). Use the packing list to try a skill with a
   second file, or use the invitations example to cover a tool with a skill.

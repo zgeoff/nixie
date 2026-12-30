@@ -196,11 +196,6 @@ export interface RuleAddedProps {
   readonly saved: SavedRule;
 }
 
-export interface GrantUndoProps {
-  // the action of the approved card that gave the rules
-  readonly grantActionID: string;
-}
-
 // What a question's card shows of the rules, from the module that owns them.
 export interface RuleCardParts<Feature extends string> {
   // The operation that suggests a rule. It asks for nothing, so leaving its card is one press.
@@ -211,10 +206,6 @@ export interface RuleCardParts<Feature extends string> {
 
   // the rule that Always allow saved
   readonly RuleAdded: ComponentType<RuleAddedProps>;
-
-  // the operation whose approved card gives a set of rules, which GrantUndo takes back
-  readonly grantOperation: `${Feature}.${string}`;
-  readonly GrantUndo: ComponentType<GrantUndoProps>;
 }
 
 interface FollowedLine<Feature extends string> {

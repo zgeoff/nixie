@@ -387,6 +387,19 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
 
   await post(send);
 
+  await waitFor(() => {
+    const receipt = ctx.requests
+      .findLast((request) => !readsBoard(request))
+      ?.messages.findLast(
+        (message) => message.role === 'result' && message.name === 'threads_send',
+      );
+
+    invariant(receipt?.role === 'result', 'the source read the send receipt');
+
+    expect(receipt.isError).toBeFalse();
+    expect(receipt.text).toContain('"wakes":true');
+  });
+
   await waitFor(async () => {
     const sourceTurns = await readTurns(source.inboxID);
     const boardTurns = await readTurns(board.inboxID);

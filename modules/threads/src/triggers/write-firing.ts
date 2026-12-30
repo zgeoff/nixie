@@ -84,6 +84,18 @@ export async function writeFiring(
       wakes.set(outcome.threadID, outcome.wakeAtMs);
     }
 
+    if (
+      outcome.threadID !== null &&
+      outcome.refused === null &&
+      typeof row.imported_brief_id === 'string'
+    ) {
+      await deps.targets?.writeImportedBrief?.(tx.wired, {
+        waitID: row.wait_id,
+        inboxID: outcome.threadID,
+        briefID: row.imported_brief_id,
+      });
+    }
+
     await tx.append({
       kind: WAIT_KINDS.heard,
       subject: { type: WAIT_SUBJECT_TYPE, id: row.wait_id },

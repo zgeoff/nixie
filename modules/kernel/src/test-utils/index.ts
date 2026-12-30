@@ -1,5 +1,5 @@
 export { readInstallation } from './read-installation.ts';
-export { buildMarket, buildStall } from './build-market.ts';
+export { buildMarket } from './build-market.ts';
 export { capabilityAllExcept } from './capability-all-except.ts';
 export { listAllReach } from './list-all-reach.ts';
 export { buildSubjectsService } from './build-subjects-service.ts';

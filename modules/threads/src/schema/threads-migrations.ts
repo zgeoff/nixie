@@ -237,4 +237,10 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`ALTER TABLE threads_messages ADD COLUMN wake_chain TEXT`.execute(db);
     },
   },
+  {
+    name: 'keep-imported-trigger-brief',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_waits ADD COLUMN imported_brief_id TEXT`.execute(db);
+    },
+  },
 ];

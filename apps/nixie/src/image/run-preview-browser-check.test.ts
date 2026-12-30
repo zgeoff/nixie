@@ -15,7 +15,7 @@ test('it lists operations with the browser cookie and keeps it on the next page'
         'devices.list',
         'rules.list',
         'kernel.activity',
-        'tasks.list',
+        'conversation.list',
         'conversation.read',
       ];
 
@@ -68,7 +68,7 @@ test('it lists operations with the browser cookie and keeps it on the next page'
         'devices.list',
         'rules.list',
         'kernel.activity',
-        'tasks.list',
+        'conversation.list',
         'conversation.read',
       ],
     },

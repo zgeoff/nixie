@@ -45,8 +45,8 @@ as it saves a browser [action](actions.md), so an operation that began before th
 be refused. An idle browser can still hang up a [call](../connections/calls.md). Locking by hand
 ends the call itself.
 
-A task acts on its own behalf. The session that started it explains why the task exists, but signing
-out doesn't cancel it. An approved [send](sends.md) can also outlive the session that approved it.
+Agents work under their own identities after the user signs out. An approved [send](sends.md) can
+also outlive the session that approved it.
 
 ## What a tap proves
 

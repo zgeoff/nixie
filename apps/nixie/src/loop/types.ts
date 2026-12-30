@@ -1,4 +1,5 @@
 import type { AgentOptions, AgentSurface, ContextSource, PricedRequest } from '@heynixie/agent';
+import type { AgentsOptions } from '@heynixie/agents';
 import type { CodingOptions } from '@heynixie/coding';
 import type { createConversation } from '@heynixie/conversation';
 import type { FilesService } from '@heynixie/files';
@@ -20,7 +21,6 @@ import type { SandboxHost } from '@heynixie/sandboxes';
 import type { SecretsService } from '@heynixie/secrets';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
-import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 
 type Ordinary = NonNullable<ReturnType<typeof createConversation>['ordinary']>;
@@ -43,9 +43,6 @@ export interface NixieReach {
   readonly forKind: (kind: string) => readonly string[];
   readonly isKindNamed: (kind: string) => boolean;
 
-  // A task keeps permission to use a tool even while this host lacks the service to run it.
-  readonly listGrantable: () => readonly string[];
-
   // Every feature installed, some of which bring tools of their own.
   readonly listFeatures: () => readonly Feature[];
 }
@@ -55,13 +52,7 @@ export interface NixieAssistantNeeds {
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<
     ReturnType<typeof createRules>,
-    | 'readLimitsNaming'
-    | 'policy'
-    | 'collectWiderPlaces'
-    | 'offerGrant'
-    | 'parseGrantPlaces'
-    | 'takeBackGrant'
-    | 'trimGrant'
+    'readLimitsNaming' | 'archiveScopedRules' | 'policy' | 'parseGrantPlaces' | 'collectWiderPlaces'
   >;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
@@ -76,9 +67,7 @@ export interface NixieAssistantNeeds {
 
   // The status lines of the Google accounts.
   readonly googleStatus: ContextSource;
-
-  // The accounts of yours that a task is held to.
-  readonly taskAccounts: NonNullable<NixieTasksOptions['accounts']>;
+  readonly agentAccounts: NonNullable<AgentsOptions['accounts']>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;

@@ -1,11 +1,12 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
 import { readThreadSummary } from './read-thread-summary.ts';
+import type { OrdinaryOptions } from './types.ts';
 
 export async function readAgentThreads(
   tx: ReadTx<ChatScope>,
   agentID: string,
-  scrubText: (text: string) => string,
+  options: Pick<OrdinaryOptions, 'readImportedWords' | 'scrubText'>,
 ) {
   const rows = await tx.db
     .selectFrom('conversation_threads')
@@ -20,5 +21,5 @@ export async function readAgentThreads(
     .orderBy('changed_seq', 'desc')
     .execute();
 
-  return Promise.all(rows.map((row) => readThreadSummary(tx, row, scrubText)));
+  return Promise.all(rows.map((row) => readThreadSummary(tx, row, options)));
 }

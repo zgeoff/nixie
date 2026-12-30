@@ -16,11 +16,7 @@ import { writeJourneyStore } from './write-journey-store.ts';
 import { writeWebClientBuild } from './write-web-client-build.ts';
 
 export interface WebJourneyPlan extends Pick<NotifiedJourneyPlan, 'standIns'> {
-  // What the model answers in the conversation, in order.
   readonly conversation: readonly JourneyTurn[];
-
-  // What it answers in the task of this name, whose requests mix with the conversation's.
-  readonly task?: { readonly name: string; readonly turns: readonly JourneyTurn[] };
 }
 
 const STARTED_AT_MS = Date.UTC(2026, 11, 16, 12);
@@ -37,7 +33,7 @@ export async function startWebJourney(plan: WebJourneyPlan) {
   registerTestCleanup(() => rm(folder, { recursive: true, force: true }));
 
   const clock = buildJourneyClock(STARTED_AT_MS);
-  const model = createJourneyResponder(buildTurns(plan));
+  const model = createJourneyResponder(plan.conversation);
 
   const served = await startNotifiedJourney({
     clock,
@@ -167,25 +163,4 @@ export async function startWebJourney(plan: WebJourneyPlan) {
       return tab;
     },
   };
-}
-
-// Each request gets the next answer of its own thread, whichever thread asks first. A request past the
-// last answer of its thread gets an error, as one of a model out of service does.
-function buildTurns(plan: WebJourneyPlan): readonly JourneyTurn[] {
-  const task = plan.task;
-  const conversation = [...plan.conversation];
-  const taskTurns = [...(task?.turns ?? [])];
-
-  // how the prompt of the task begins, as the JSON of a request writes it
-  const marker =
-    task === undefined ? null : JSON.stringify(`You are "${task.name}", a task`).slice(1, -1);
-
-  return Array.from({ length: conversation.length + taskTurns.length }, () => (body) => {
-    const isTask = marker !== null && body.includes(marker);
-    const turn = (isTask ? taskTurns : conversation).shift();
-
-    return turn === undefined
-      ? Promise.reject(new Error('the script holds no more answers for this thread'))
-      : turn(body);
-  });
 }

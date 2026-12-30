@@ -22,11 +22,6 @@ interface ToolUseResult extends Pick<ThreadToolUse, 'name' | 'result'> {
   readonly outcome: string | null;
 }
 
-interface TaskOfThread {
-  readonly name: string;
-  readonly task: SubjectRef;
-}
-
 interface LinkedItem {
   readonly subject: SubjectRef;
   readonly words: string;
@@ -106,7 +101,6 @@ export interface MomentOptions {
   readonly readThreadModel: AgentReads['readThreadModel'];
 
   // The task whose thread it is and its name, or null for any other thread.
-  readonly readTask: (wired: WiredRead, threadID: string) => Promise<TaskOfThread | null>;
 
   // A stored message in words, as the user's own page shows it, or null when nothing is left to read.
   readonly wordForUser: (

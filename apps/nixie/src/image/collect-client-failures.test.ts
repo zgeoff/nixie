@@ -4,8 +4,8 @@ import { collectClientFailures } from './collect-client-failures.ts';
 test('it reports shared omissions once and distinguishes browser and device omissions', () => {
   const failures = collectClientFailures({
     pageFailures: [],
-    browserOperations: ['devices.list', 'kernel.activity', 'tasks.list'],
-    operations: ['rules.list', 'kernel.activity', 'tasks.list'],
+    browserOperations: ['devices.list', 'kernel.activity', 'conversation.list'],
+    operations: ['rules.list', 'kernel.activity', 'conversation.list'],
   });
 
   expect(failures).toStrictEqual([

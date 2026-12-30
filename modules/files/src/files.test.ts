@@ -387,17 +387,6 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
   };
 }
 
-test('it opens saved files to any thread and to an action with no thread', async () => {
-  const ctx = await setupTest();
-  const atHome = await ctx.paint('home');
-  const inCorner = await ctx.paint('home/corner');
-  const shared = await ctx.inThread('home/corner', 'files.open', { file: atHome });
-  const back = await ctx.inThread('home', 'files.open', { file: inCorner });
-  const elsewhere = await ctx.actAs(ctx.assistant, [], 'files.open', { file: atHome });
-
-  expect([shared.kind, back.kind, elsewhere.kind]).toStrictEqual(['done', 'done', 'done']);
-});
-
 test('it opens a picture to the thread that made it, with the bytes sealed outside', async () => {
   const ctx = await setupTest();
   const fileID = await ctx.paint('home');

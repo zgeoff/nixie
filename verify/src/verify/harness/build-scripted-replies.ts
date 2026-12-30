@@ -19,17 +19,14 @@ import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
-import { hasText } from './has-text.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
-import type { ScriptedBody, ScriptedReply } from './types.ts';
+import type { ScriptedReply } from './types.ts';
 
-// The replies one `script-reply` queues. A started task's first turn asks the same model while the
-// conversation's next turn does, so each reply names the thread it answers.
+// Queue the calls and text for one scripted model turn.
 export function buildScriptedReplies(
   reply: z.output<typeof controlRoutes.addReply.input>,
   clock: Pick<WaitClock, 'nowMs'>,
 ): ScriptedReply[] {
-  const turn = pickMatch(reply);
   const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
 
   const ruleCondition =
@@ -53,7 +50,7 @@ export function buildScriptedReplies(
   const draw = reply.draw === undefined ? [] : buildImageReplies(reply.draw);
   const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
-  const parent = addToolSearches(named, [
+  const replies = addToolSearches(named, [
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
@@ -72,7 +69,6 @@ export function buildScriptedReplies(
     ...buildRingReplies(reply),
     ...buildWebReplies(reply),
     ...buildGoogleReplies(reply),
-    ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     ...(reply.forget === undefined
       ? []
       : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
@@ -82,18 +78,8 @@ export function buildScriptedReplies(
     },
   ]);
 
-  const replies: ScriptedReply[] = [];
-
-  for (const entry of parent) {
-    replies.push({ ...entry, ...turn });
-  }
-
   if (reply.workingLine !== undefined) {
     replies.push({ text: reply.workingLine, when: isWorkingLineRequest });
-  }
-
-  if (reply.task !== undefined) {
-    replies.push(...addToolSearches([], buildTaskTurn(reply.task)));
   }
 
   const firstCall = replies.findIndex((queued) => 'toolUse' in queued);
@@ -102,53 +88,4 @@ export function buildScriptedReplies(
   return reply.sayFirst === undefined || call === undefined
     ? replies
     : replies.with(firstCall, { ...call, sayFirst: reply.sayFirst });
-}
-
-// A reply as a task answers that task alone. One that starts a task answers the conversation, and any
-// other answers whoever asks first.
-function pickMatch(
-  reply: z.output<typeof controlRoutes.addReply.input>,
-): Pick<ScriptedReply, 'when'> {
-  const name = reply.as;
-
-  if (name !== undefined) {
-    return { when: buildTaskMatch(name) };
-  }
-
-  return reply.task === undefined ? {} : { when: isConversationTurn };
-}
-
-function buildTaskMatch(name: string) {
-  return (body: ScriptedBody) =>
-    !isWorkingLineRequest(body) && hasText(body.system, `You are "${name}", a task working for `);
-}
-
-type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
-
-function buildTaskStart(task: TaskScript): ScriptedReply {
-  const { reply: _reply, memory: _memory, askRecording: _asked, persona, ...start } = task;
-
-  return {
-    toolUse: {
-      name: 'tasks_create',
-      input: persona === 'none' ? { ...start, context: { persona: false } } : start,
-    },
-  };
-}
-
-function buildTaskTurn(task: TaskScript): ScriptedReply[] {
-  const isTaskTurn = buildTaskMatch(task.name);
-
-  return [
-    ...(task.memory === undefined ? [] : buildMemoryReplies(task.memory, isTaskTurn)),
-    ...(task.askRecording === undefined
-      ? []
-      : buildRecordingReplies(task.askRecording, { when: isTaskTurn })),
-    { text: task.reply, when: isTaskTurn },
-  ];
-}
-
-// Only the prompt of a task says that it is one. The ask for a working line is no turn.
-export function isConversationTurn(body: ScriptedBody): boolean {
-  return !hasText(body.system, ', a task working for ') && !isWorkingLineRequest(body);
 }

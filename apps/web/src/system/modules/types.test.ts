@@ -34,15 +34,15 @@ test('it takes a forget that only the assistant may call as one that erases, and
 
 test("it watches its own feature's names and core's, and no other feature's", () => {
   interface Watching<Prefix extends string> {
-    readonly name: 'tasks';
+    readonly name: 'reminders';
     readonly watches: readonly [
-      { readonly eventKindPrefix: Prefix; readonly operations: readonly ['tasks.list'] },
+      { readonly eventKindPrefix: Prefix; readonly operations: readonly ['reminders.list'] },
     ];
   }
 
-  expectTypeOf<Watching<'tasks.'>>().toExtend<WebModule<'tasks'>>();
-  expectTypeOf<Watching<'kernel.held'>>().toExtend<WebModule<'tasks'>>();
-  expectTypeOf<Watching<'time.'>>().not.toExtend<WebModule<'tasks'>>();
+  expectTypeOf<Watching<'reminders.'>>().toExtend<WebModule<'reminders'>>();
+  expectTypeOf<Watching<'kernel.held'>>().toExtend<WebModule<'reminders'>>();
+  expectTypeOf<Watching<'time.'>>().not.toExtend<WebModule<'reminders'>>();
 });
 
 test("it describes a forget with its own feature's action alone", () => {

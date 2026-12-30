@@ -1,9 +1,9 @@
+import { z } from 'zod';
 import { HOUR_MS, IDLE_WAKE_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
-import { writeStoryTask } from './write-story-task.ts';
 
-// The assistant wakes on its own, fills its transcript and sums it up, and starts fresh. A task writes
-// a transcript too.
+// The assistant wakes on its own, sums up its transcript and starts fresh. It writes a separate
+// transcript in another thread.
 export const AGENT_TRANSCRIPT_STORY: StoryPart = {
   feature: 'agent',
   name: 'agent-transcript',
@@ -12,7 +12,7 @@ export const AGENT_TRANSCRIPT_STORY: StoryPart = {
     await writeLong(nixie);
     await writeFresh(nixie);
     await writeLoaded(nixie);
-    await writeTask(nixie);
+    await writeOtherThread(nixie);
   },
   reads: [{ operation: 'agent.transcript', input: { threadID: 'conversation' } }],
 };
@@ -101,15 +101,26 @@ async function writeLoaded(nixie: StoryNixie): Promise<void> {
   });
 }
 
-const TASKS = 'threads.tasks-1';
+const opening = z.object({ threadID: z.string() });
+const inbox = z.object({ inboxID: z.string() });
+const participation = z.object({ participants: z.tuple([inbox]) });
+const listed = z.object({ thread: participation });
 
-async function writeTask(nixie: StoryNixie): Promise<void> {
-  await writeStoryTask(nixie, { name: 'Count the slugs', brief: 'Count them all.' });
+async function writeOtherThread(nixie: StoryNixie): Promise<void> {
+  const opened = await nixie.act('conversation.create-thread', { message: 'Count the slugs.' });
+
+  const threadID = opening.parse(opened).threadID;
+
+  const history = await nixie.act('conversation.read-thread', { threadID });
+
+  const [participant] = listed.parse(history).thread.participants;
 
   nixie.queueAnswers(
     { toolUses: [{ name: 'time_now', input: {} }] },
     { text: 'There are nine slugs.' },
   );
 
-  await nixie.runWorker(TASKS);
+  await nixie.runWorker(CONVERSATION);
+
+  nixie.addRead({ operation: 'agent.transcript', input: { threadID: participant.inboxID } });
 }

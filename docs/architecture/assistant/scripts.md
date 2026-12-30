@@ -45,9 +45,8 @@ that some work may have happened.
 
 ## Whose permission counts
 
-A script works within the limits of the conversation or [task](tasks.md) that started it. It can't
-start another script to get around those limits. A wait the script sets on the caller's behalf can
-survive the script itself.
+A script works within the limits of the agent who started it. It can't start another script to get
+around those limits. A wait the script sets on the caller's behalf can survive the script itself.
 
 The assistant can look up [tools](tools.md) while writing the program. Before the first action,
 nixie checks which operations the program names and whether the model has read the instructions they

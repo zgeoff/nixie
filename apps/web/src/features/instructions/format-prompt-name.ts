@@ -1,6 +1,5 @@
 const NAMES: Readonly<Record<string, string>> = {
   session: 'The conversation',
-  task: 'Tasks',
   compaction: 'Summaries',
   call: 'Calls',
   shared: 'Shared guidance',

@@ -204,7 +204,7 @@ test('it gives the model the real result of an action that a crash cut off befor
     words: [
       'The north bed is dug.',
       expect.stringMatching(
-        /^<system-message type="task-state" [^>]+>\nThis is where the task stands in nixie’s records, which a summary may have lost\.\nActions:\n- action act_\w+ \(garden_dig\): done\n<\/system-message [^>]+>$/u,
+        /^<system-message type="task-state" [^>]+>\nThese are the proposals and actions in nixie’s records, which a summary may have lost\.\nActions:\n- action act_\w+ \(garden_dig\): done\n<\/system-message [^>]+>$/u,
       ),
     ],
   });
@@ -256,7 +256,8 @@ test('it tells a turn once where its actions stand when a second crash cuts the 
 
   const counts = ctx.requests.map(
     (_, index) =>
-      ctx.readWords(index).filter((words) => words.includes('where the task stands')).length,
+      ctx.readWords(index).filter((words) => words.startsWith('<system-message type="task-state" '))
+        .length,
   );
 
   expect(counts).toStrictEqual([0, 1, 1]);
@@ -291,7 +292,7 @@ test('it tells the model that a turn moves to after a restart where the turn sta
   expect({
     count: ctx.requests.length,
     hasResult: words.includes('The north bed is dug.'),
-    states: words.filter((line) => line.includes('where the task stands')).length,
+    states: words.filter((line) => line.startsWith('<system-message type="task-state" ')).length,
   }).toStrictEqual({ count: 3, hasResult: true, states: 1 });
 });
 
@@ -312,7 +313,9 @@ test('it tells a cut turn of a proposal that the user approved, beside the actio
 
   await ctx.waitForStart();
 
-  const state = ctx.readWords(2).find((words) => words.includes('where the task stands'));
+  const state = ctx
+    .readWords(2)
+    .find((words) => words.startsWith('<system-message type="task-state" '));
 
   expect(state?.split('\n').slice(2, -1)).toStrictEqual([
     'Proposals:',
@@ -2038,7 +2041,7 @@ test('it wakes an idle thread, which may end the turn with nothing said', async 
   });
 });
 
-test('it keeps task state when a message goes during a retry', async () => {
+test('it keeps the turn’s action state when a message goes during a retry', async () => {
   const ctx = await setupTest();
 
   const dig = { toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] };
@@ -2071,7 +2074,7 @@ test('it keeps task state when a message goes during a retry', async () => {
 
   expect({
     count: ctx.requests.length,
-    hasState: words.includes('where the task stands'),
+    hasState: words.includes('<system-message type="task-state" '),
   }).toStrictEqual({ count: 6, hasState: true });
 });
 

@@ -791,6 +791,19 @@ test('it rings, and tells whoever rang that you answered, once', async () => {
   });
 });
 
+test('it tells the conversation that an agent rang from another thread', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring('The shed door is open.', TASK);
+
+  await ctx.deliverText(CONVERSATION, 'Check the shed.');
+
+  expect(ctx.listTold()).toContainEqual({
+    threadID: CONVERSATION,
+    words: `An agent rang Robin. The call, ${callID}, runs on a thread of its own, calls/${callID}. The reason for the call:\nThe shed door is open.`,
+    isWaking: false,
+  });
+});
+
 test('it ends a ring that nobody answers as missed, with no charge and no summary', async () => {
   const ctx = await setupTest();
   const callID = await ctx.ring();

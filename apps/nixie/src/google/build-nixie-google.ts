@@ -19,7 +19,6 @@ export function buildNixieGoogle(
 
   return createGoogle({
     news: { threadID: CONVERSATION_THREAD_ID },
-    runType: 'tasks.run',
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     returnURL: parts.origin === undefined ? null : buildSignInReturnURL(parts.origin),
     clock: parts.clock,

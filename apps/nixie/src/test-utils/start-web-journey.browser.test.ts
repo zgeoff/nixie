@@ -4,8 +4,10 @@ import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildSearchTurn } from './build-search-turn.ts';
+import { readModelToolResult } from './read-model-tool-result.ts';
 import { startWebJourney } from './start-web-journey.ts';
 import type { WebJourneyPlan } from './start-web-journey.ts';
+import type { JourneyTurn } from './write-journey-model.ts';
 
 function setupTest(plan: WebJourneyPlan) {
   return startWebJourney(plan);
@@ -566,45 +568,68 @@ test('it shows the fresh-start marker after returning to the original conversati
   expect(shown).toInclude('I see three seedlings.');
 });
 
-test('it starts the task that you ask for, and shows you its report on the page of its past runs', async () => {
+test('it keeps the reply in the thread the agent opens when you ask', async () => {
+  const answer = 'The copper kettle is quietest.';
+  const subject = 'Compare kettles';
+  const acknowledgement = 'I opened a thread for the comparison.';
+
+  const reply: JourneyTurn = (body) => ({
+    blocks: [
+      {
+        type: 'text',
+        text: readModelToolResult(body, 'toolu_open') === null ? answer : acknowledgement,
+      },
+    ],
+    stopReason: 'end_turn',
+  });
+
   const ctx = await setupTest({
     conversation: [
-      buildSearchTurn(['tasks_create']),
+      buildSearchTurn(['threads_create']),
       () => ({
         blocks: [
           {
             type: 'tool_use',
-            id: 'toolu_task',
-            name: 'tasks_create',
-            input: { name: 'Compare kettles', brief: 'Compare three kettles for the quietest.' },
+            id: 'toolu_open',
+            name: 'threads_create',
+            input: { message: `${subject}\nCompare three kettles for the quietest.` },
           },
         ],
         stopReason: 'tool_use',
       }),
-      () => ({ blocks: [{ type: 'text', text: 'It is on its way.' }], stopReason: 'end_turn' }),
-      () => ({ blocks: [{ type: 'text', text: 'Get the copper one.' }], stopReason: 'end_turn' }),
+      reply,
+      reply,
     ],
-    task: {
-      name: 'Compare kettles',
-      turns: [
-        () => ({
-          blocks: [{ type: 'text', text: 'The copper kettle is quietest.' }],
-          stopReason: 'end_turn',
-        }),
-      ],
-    },
   });
 
-  await ctx.send('Find me the quietest kettle.');
-  await ctx.waitForText('Get the copper one.');
-  await ctx.openPage('Tasks');
-  await ctx.openPageLink('Past runs');
-  await ctx.waitForText('The copper kettle is quietest.');
-  await ctx.openPageLink('Compare kettles');
+  await ctx.openPage('Rules');
+  await ctx.openPageLink('New rule');
+  await ctx.writeLabelled('Name', 'allow thread openings');
+  await ctx.updateLabelled('What nixie does', 'allow');
+  await ctx.writeLabelled('Actions', 'conversation.create');
+  await ctx.clickButton('Save');
+  await ctx.waitForSelector('section[aria-label="Edit the rule"]');
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('New thread');
 
-  const task = await ctx.waitForText('Its last report');
+  await ctx.writeField(
+    'textarea[aria-label=Message]',
+    'Kettle notes\nOpen a separate thread and compare kettles there.',
+  );
 
-  expect(task).toInclude('The copper kettle is quietest.');
+  await ctx.clickButton('Start thread');
+
+  const source = await ctx.waitForText(acknowledgement);
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink(subject);
+
+  const thread = await ctx.waitForText(answer);
+
+  expect({
+    answerInSource: source.includes(answer),
+    openingInDestination: thread.includes('Compare three kettles for the quietest.'),
+  }).toStrictEqual({ answerInSource: false, openingInDestination: true });
 });
 
 test('it remembers what you tell it, and shows on the Memory page which words of yours it came from', async () => {

@@ -1,7 +1,6 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { readRefusalKind } from '../../../system/act/read-refusal-kind.ts';
 import type { WebModule } from '../../../system/modules/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
 import { buildMessageSend } from '../../../system/unsent/build-message-send.ts';
@@ -9,6 +8,7 @@ import { readConversationSearch } from '../read-conversation-search.ts';
 import { buildCreateInput } from './build-create-input.ts';
 import { buildSendInput } from './build-send-input.ts';
 import { buildThreadPath } from './build-thread-path.ts';
+import { describeOrdinaryThread } from './describe-ordinary-thread.ts';
 import { NewThreadPage } from './new-thread-page.tsx';
 import { ThreadPage } from './thread-page.tsx';
 import { ThreadsPage } from './threads-page.tsx';
@@ -64,24 +64,15 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
     buildMessageSend('conversation.send', buildSendInput),
   ],
   linkThread: buildThreadPath,
-  describeThread: async (source, read) => {
-    const threadID = source.threadID;
-
-    if (threadID === CONVERSATION_THREAD_ID) {
-      return { label: 'Conversation', to: '/' };
+  describeThread: (source, read) => describeOrdinaryThread(source.threadID, read),
+  describeFile: async (file, read) => {
+    if (file.threadID === null || file.threadID === CONVERSATION_THREAD_ID) {
+      return null;
     }
 
-    try {
-      const page = await read('conversation.read-thread', { threadID });
+    const origin = await describeOrdinaryThread(file.threadID, read);
 
-      return { label: page.thread.subject, to: buildThreadPath(threadID) };
-    } catch (error) {
-      if (readRefusalKind(error) === 'unknown-thread') {
-        return null;
-      }
-
-      throw error;
-    }
+    return origin === null ? null : { ...origin, label: `From “${origin.label}”` };
   },
 };
 

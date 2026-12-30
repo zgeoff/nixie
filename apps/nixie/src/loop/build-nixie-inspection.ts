@@ -5,7 +5,7 @@ import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { isUseAllowed } from '@heynixie/kernel';
 import type { ActionOrigin, Policy, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { ModelInspection } from '@heynixie/models';
-import type { ThreadsService } from '@heynixie/threads';
+import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
 import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { readAgentsInstalled } from '../agents/read-agents-installed.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -16,7 +16,7 @@ interface InspectionOptions {
   readonly requests: AgentService['requestInspector'];
   readonly readOrdinary: () => ReturnType<typeof createConversation>['ordinary'];
   readonly registry: ReturnType<typeof buildNixieAgents>;
-  readonly readRecord: ThreadsService['readRecord'];
+  readonly readRecordedMessage: ThreadsService['readRecordedMessage'];
   readonly readCause: ThreadsService['readCause'];
   readonly policy: Policy;
   readonly requestCopyPolicy: Policy;
@@ -145,6 +145,38 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
       : { actorID: agent.identity.actor.id, agentID: participant.agentID };
   };
 
+  const mayReadRecordedMessage = async (
+    wired: WiredRead,
+    caller: ActionOrigin,
+    message: RecordedMessage,
+  ) => {
+    const ordinary = options.readOrdinary();
+
+    const member = await ordinary?.readParticipation(wired, message.threadID, 'historical');
+
+    const subject = { type: 'threads.message', id: message.id };
+
+    if (member === null || member === undefined) {
+      if (message.threadID !== CONVERSATION_THREAD_ID) {
+        return false;
+      }
+
+      if (isOwner(caller)) {
+        return caller.mayUse('conversation.read', [subject]);
+      }
+    }
+
+    const threadID = member?.threadID ?? CONVERSATION_THREAD_ID;
+    const uses = [{ type: 'conversation.thread', id: threadID }, subject];
+
+    return isOwner(caller)
+      ? caller.mayUse('conversation.read-thread', uses)
+      : (await judgeRead(wired, caller, 'conversation.history', {
+          uses,
+          input: { threadID, messageID: message.id },
+        })) === 'allow';
+  };
+
   return {
     requests: options.requests,
     messageSubjectType: 'conversation.message',
@@ -155,28 +187,38 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
       const message = await ordinary?.readInspectionMessage(wired, messageID);
 
       if (message === null || message === undefined) {
-        const mayRead = isOwner(caller)
-          ? caller.mayUse('conversation.read', [{ type: 'threads.message', id: messageID }])
-          : (await judgeRead(wired, caller, 'conversation.history', {
-              uses: [
-                { type: 'conversation.thread', id: CONVERSATION_THREAD_ID },
-                { type: 'threads.message', id: messageID },
-              ],
-              input: { threadID: CONVERSATION_THREAD_ID, messageID },
-            })) === 'allow';
+        const recorded = await options.readRecordedMessage(wired, messageID);
 
-        if (!mayRead) {
+        if (
+          recorded?.state !== 'present' ||
+          !(await mayReadRecordedMessage(wired, caller, recorded))
+        ) {
           return null;
         }
 
-        const [legacy] = await options.readRecord(wired, CONVERSATION_THREAD_ID, {
-          messageID,
-          limit: 1,
-        });
+        const report = pickLegacyReportReply(recorded);
 
-        return legacy?.state === 'present'
-          ? { inboxID: CONVERSATION_THREAD_ID, reference: { kind: 'message', messageID } }
-          : null;
+        const reply =
+          report === null ? recorded : await options.readRecordedMessage(wired, report.messageID);
+
+        if (
+          reply?.state !== 'present' ||
+          reply.type !== 'threads.text' ||
+          reply.from.kind !== 'thread' ||
+          reply.from.threadID !== reply.threadID ||
+          (report !== null &&
+            (report.inboxID !== reply.threadID ||
+              !(await mayReadRecordedMessage(wired, caller, reply)))) ||
+          (await readTurn(wired, caller, reply.threadID)) === null
+        ) {
+          return null;
+        }
+
+        return {
+          inboxID: reply.threadID,
+          reference: { kind: 'message', messageID: reply.id },
+          ...(reply.sender === 'tasks' ? { replyAuthorName: options.actors.assistant.label } : {}),
+        };
       }
 
       if (message.words === null || message.author.kind !== 'agent' || message.turnID !== null) {
@@ -400,6 +442,19 @@ export function buildNixieInspection(options: InspectionOptions): ModelInspectio
 
 function canReadOwnerTurn(caller: ActionOrigin, inboxID: string): boolean {
   return caller.mayUse('agent.turns', [{ type: 'threads.thread', id: inboxID }]);
+}
+
+function pickLegacyReportReply(message: RecordedMessage) {
+  const value = message.value;
+
+  return message.type === 'tasks.report' &&
+    message.from.kind === 'thread' &&
+    typeof value === 'object' &&
+    value !== null &&
+    'replyMessageID' in value &&
+    typeof value.replyMessageID === 'string'
+    ? { inboxID: message.from.threadID, messageID: value.replyMessageID }
+    : null;
 }
 
 function pickReplyReference(message: OrdinaryMessage): ReplyReference | null {

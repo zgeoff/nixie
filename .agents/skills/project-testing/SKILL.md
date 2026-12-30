@@ -58,8 +58,8 @@ this still be true?" When the answer is yes, take 3. When it is no, take 4.
 - Register cleanup as soon as you acquire a resource, so a later setup failure still releases it.
   Check who owns shutdown before registering it. Leave a helper's cleanup to the helper.
 - Keep dependent cleanups on the same registry or stack. If a fixture uses
-  [`registerTestCleanup`](../../../apps/nixie/e2e/recover-task-run.test.ts) from `@zgeoff/testing`,
-  use it too. When you own both resources and have no registry, see how
+  [`registerTestCleanup`](../../../apps/nixie/e2e/recover-ordinary-thread.test.ts) from
+  `@zgeoff/testing`, use it too. When you own both resources and have no registry, see how
   [the Google test](../../../apps/nixie/src/google/build-nixie-google.test.ts) uses
   [`createTestStack`](../../../apps/nixie/src/test-utils/create-test-stack.ts).
 - Within one registry or stack, register folder removal first, then host shutdown. Both run cleanup

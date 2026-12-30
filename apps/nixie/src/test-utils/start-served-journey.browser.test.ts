@@ -325,17 +325,14 @@ test('it pauses nixie from the banner, says who paused it, and resumes it', asyn
   await page.signIn();
   await page.clickButton('Pause nixie');
 
-  const paused = await page.waitForText('No task takes a new step until you resume it.');
+  const paused = await page.waitForText('nixie is paused by you');
 
   await page.clickButton('Resume nixie');
 
   const resumed = await page.waitForText('Pause nixie');
 
   expect({
-    paused:
-      /nixie is paused by you since .+\. No task takes a new step until you resume it\./u.test(
-        paused,
-      ),
+    paused: /nixie is paused by you since .+\./u.test(paused),
     offersPause: paused.includes('Pause nixie'),
     isBannerGone: !resumed.includes('nixie is paused'),
   }).toStrictEqual({ paused: true, offersPause: false, isBannerGone: true });
@@ -357,7 +354,7 @@ test('it shows a pause and a resume that another device makes while the window i
   await page.hide();
   await laptop.act('kernel.pause', {});
 
-  const paused = await page.waitForText('No task takes a new step until you resume it.');
+  const paused = await page.waitForText('nixie is paused by you');
 
   await laptop.act('kernel.resume', {});
 
@@ -389,10 +386,7 @@ test('it says a restore paused nixie, that approvals will be asked again, and re
   const resumed = await page.waitForText('Pause nixie');
 
   expect({
-    paused:
-      /nixie is paused by a restore since .+\. No task takes a new step until you resume it\./u.test(
-        paused,
-      ),
+    paused: /nixie is paused by a restore since .+\./u.test(paused),
     isBannerGone: !resumed.includes('nixie is paused'),
   }).toStrictEqual({ paused: true, isBannerGone: true });
 });
@@ -3037,5 +3031,5 @@ test('it sends from five visible windows beside one minimized window on HTTP/1',
   expect(states).toStrictEqual(['visible', 'visible', 'visible', 'visible', 'visible', 'hidden']);
 
   await first.clickButton('Pause nixie');
-  await first.waitForText('No task takes a new step until you resume it.');
+  await first.waitForText('nixie is paused by you');
 });

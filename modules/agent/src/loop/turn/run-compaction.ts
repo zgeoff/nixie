@@ -126,6 +126,7 @@ export async function runCompaction(run: StepRun, asked: AskedSummary): Promise<
         event: { ...sent.event, stop: 'tool_uses' },
         reply: null,
         isRepeat: false,
+        live: run.runtime.liveToolResults,
       });
 
       await writeRequestVerdict(tx, run, ended);

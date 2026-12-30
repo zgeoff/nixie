@@ -63,7 +63,6 @@ export function wireTestNixie(
   const tables = {
     features: own.features,
     capabilities: keepRows(addRows(own.capabilities, added.rows), isKept),
-    grantable: keepRows(addRows(own.grantable, added.rows), isKept),
   };
 
   return { nixie: assembleNixie(actors, parts, built, tables), reach, surfaces: listed };

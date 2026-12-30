@@ -17,7 +17,6 @@ interface HeldAction {
 
 export interface AppClient {
   readonly readDeviceNames: () => Promise<readonly string[]>;
-  readonly readTasks: () => Promise<OutputOf<'tasks.list'>['tasks']>;
 
   // each action that waits for the user's answer, by its question's short ID
   readonly readHeldActions: () => Promise<readonly HeldAction[]>;
@@ -98,11 +97,6 @@ export async function createAppClient(
 
       return requireDone(listed).map((device) => device.deviceName ?? '');
     },
-    readTasks: async () => {
-      const listed = await withSession((client) => client.act('tasks.list', { include: 'all' }));
-
-      return requireDone(listed).tasks;
-    },
     readHeldActions: async () => {
       const listed = await withSession((client) =>
         client.act('kernel.questions', { state: 'open' }),
@@ -174,11 +168,9 @@ export async function createAppClient(
 
 export interface ReaderClient {
   readonly readMessageCount: () => Promise<number>;
-  readonly readTaskCount: () => Promise<number>;
 }
 
-// The two reads of a nixie that somebody uses, on a token whose sessions can only read. The client
-// offers no other call, so no command can send one.
+// Read the newest messages with a token whose sessions can only read.
 export function createReaderClient(url: string, token: string): ReaderClient {
   const client = buildNixieClient({
     baseURL: url,
@@ -191,11 +183,6 @@ export function createReaderClient(url: string, token: string): ReaderClient {
       const read = await client.act('conversation.read', { newest: true, limit: 5 });
 
       return requireDone(read).length;
-    },
-    readTaskCount: async () => {
-      const listed = await client.act('tasks.list', {});
-
-      return requireDone(listed).tasks.length;
     },
   };
 }

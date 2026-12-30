@@ -25,7 +25,6 @@ async function setupTest() {
     },
     failCall: () =>
       host.getHost().write(host.getFeature().feature, (tx) => writeFailedCall(tx, accountID)),
-    startRun: (id: string) => host.act('google.read-status', {}, [{ type: 'bench.job', id }]),
     listStates: async () => {
       const listed = await host.listAccounts();
 
@@ -71,16 +70,13 @@ test('it tells once more after 2 days, of an account that is still broken', asyn
   );
 });
 
-test('it counts what went without an account in the break, and tells when it works again', async () => {
+test('it counts calls that failed during a break, and tells when the account works again', async () => {
   const ctx = await setupTest();
 
   await ctx.failCall();
-  await ctx.startRun('run-1');
   await ctx.breakGrant();
   await ctx.failCall();
   await ctx.failCall();
-  await ctx.startRun('run-2');
-  await ctx.startRun('run-2');
   await ctx.connect(ctx.robin, { accountID: ctx.accountID });
 
   const news = await ctx.readNews();
@@ -90,7 +86,7 @@ test('it counts what went without an account in the break, and tells when it wor
   const later = await ctx.readNews();
 
   expect(news[1]).toBe(
-    "A Google account works again. While it didn't, 2 calls failed and 1 task run went without it. The account: robin@library.example",
+    "A Google account works again. While it didn't, 2 calls failed. The account: robin@library.example",
   );
 
   expect(later).toHaveLength(2);
@@ -101,7 +97,6 @@ test('it starts the counts afresh with each break', async () => {
 
   await ctx.breakGrant();
   await ctx.failCall();
-  await ctx.startRun('run-1');
   await ctx.connect(ctx.robin, { accountID: ctx.accountID });
   await ctx.breakGrant();
   await ctx.connect(ctx.robin, { accountID: ctx.accountID });
@@ -111,7 +106,7 @@ test('it starts the counts afresh with each break', async () => {
   expect(news).toHaveLength(4);
 
   expect(news[3]).toBe(
-    "A Google account works again. While it didn't, 0 calls failed and 0 task runs went without it. The account: robin@library.example",
+    "A Google account works again. While it didn't, 0 calls failed. The account: robin@library.example",
   );
 });
 

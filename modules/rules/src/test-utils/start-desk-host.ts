@@ -39,7 +39,6 @@ export async function startDeskHost(settings: DeskOptions = {}) {
   // Everything a process builds as it starts, so a crash can start the next one on new parts.
   const createParts = () => {
     const rules = createRules({
-      grants: null,
       readZone: () => Promise.resolve('UTC'),
       waiting: {
         readQuestions: ports?.readWaitingQuestions ?? (() => Promise.resolve([])),

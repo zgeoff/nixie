@@ -10,7 +10,7 @@
   </p>
 </div>
 
-**nixie** is a self-hosted personal assistant that can run tasks in the background.
+**nixie** is a self-hosted personal assistant that can work in threads while you are away.
 
 ## Quick start
 

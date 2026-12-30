@@ -1,5 +1,5 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
-import { GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND } from '../grant/constants.ts';
+import { GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND } from './constants.ts';
 import { parseGrantOfferedClear } from './parse-grant-offered-clear.ts';
 import type { RulesTables } from './rules-tables.ts';
 

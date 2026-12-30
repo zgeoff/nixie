@@ -24,7 +24,6 @@ import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildInspectReply } from './operations/build-inspect-reply.ts';
 import { buildInspectRequest } from './operations/build-inspect-request.ts';
 import { buildKeepCopies } from './operations/build-keep-copies.ts';
-import { buildListForTasks } from './operations/build-list-for-tasks.ts';
 import { buildList } from './operations/build-list.ts';
 import { buildReadCopies } from './operations/build-read-copies.ts';
 import { buildReadCopy } from './operations/build-read-copy.ts';
@@ -151,7 +150,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
     'models.choose': kit.operation(buildChoose(deps)),
     'models.set-model': kit.operation(buildSetModel(deps)),
     'models.list': kit.operation(buildList(deps, options.readAgentModelAccess)),
-    'models.list-for-tasks': kit.operation(buildListForTasks(deps)),
     'models.context': kit.operation(buildReadWarning(deps)),
     'models.keep-copies': kit.operation(buildKeepCopies(copies)),
     'models.read-copies': kit.operation(buildReadCopies()),
@@ -183,15 +181,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const listAgentModels = kit.readPort((tx, target: ModelAgentTarget) =>
     readAgentModelOptions(tx, deps, target, options.readAgentModelAccess),
   );
-
-  const listTaskModels = kit.readPort(async (tx) => {
-    const read = await readChoices(tx, deps);
-
-    return Object.entries(read.choices.taskModels).map(([name, model]) => ({
-      name,
-      about: model.about,
-    }));
-  });
 
   // What a request cost in dollars, or null when nixie knows no price for its model.
   const findPrice = kit.readPort(
@@ -271,7 +260,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
         },
         needs,
       ),
-    listTaskModels,
     listAgentModels,
     findPrice,
     noteRequestEnded,

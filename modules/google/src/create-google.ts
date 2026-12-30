@@ -190,7 +190,7 @@ export function createGoogle(options: GoogleOptions) {
           readLastWorkedAtMs: (accountID) => memory.lastWorkedAtMs.get(accountID) ?? null,
         }),
       ),
-      'google.read-status': kit.operation(buildReadStatus(options)),
+      'google.read-status': kit.operation(buildReadStatus()),
       ...gmail,
       ...buildCalendarOperations(services),
       ...buildDriveOperations({ ...services, files: kit.uses.files }),

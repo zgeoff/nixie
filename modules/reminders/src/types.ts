@@ -112,6 +112,7 @@ export type ReminderRow = Readonly<ReminderItemsTable>;
 // Every event's subject is the reminder.
 
 export type ReminderEvent =
+  | { readonly kind: 'reminders.destination-imported'; readonly payload: ReminderDestination }
   | {
       readonly kind: 'reminders.set';
       readonly payload: ReminderContent & {

@@ -36,6 +36,8 @@ interface Came {
   readonly outcome: ToolOutcome | null;
 }
 
+const RESULT_TOO_LONG = 'The result is too long for a call. Ask for a smaller result.';
+
 // Runs the tools that one reply asks for, in order. Each acts under the service's own request ID, so a
 // request that comes again acts no second time.
 export async function runToolRequests(
@@ -79,10 +81,7 @@ export async function runToolRequests(
 
     texts.push({
       id: saved.request.id,
-      text:
-        text.length > MOST_RESULT_CHARS
-          ? 'The result is too long for a call. Ask for a smaller result.'
-          : text,
+      text: text.length > MOST_RESULT_CHARS ? RESULT_TOO_LONG : text,
     });
   }
 
@@ -115,7 +114,7 @@ async function runToolRequest(
     });
 
     return outcome.text.length > MOST_RESULT_CHARS
-      ? { text: 'The result is too long for a call. Ask for a smaller result.', outcome: null }
+      ? { text: RESULT_TOO_LONG, outcome: null }
       : { text: outcome.text, outcome };
   } catch {
     return {

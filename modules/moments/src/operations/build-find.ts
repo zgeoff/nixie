@@ -61,7 +61,6 @@ const foundMoment = z.strictObject({
 
   // The thread it is from, whose model kept it, and the name of the task it works for.
   threadID: field.id(THREAD_SUBJECT_TYPE),
-  taskName: z.string().nullable(),
   editedAtMs: field.time().nullable(),
   reflectionCount: z.int(),
 });
@@ -219,16 +218,6 @@ async function readFound(
     rows.map((row) => ({ type: MOMENT_TYPE, id: row.moment_id })),
   );
 
-  const threadIDs = [...new Set(rows.map((row) => row.thread_id))];
-
-  const taskNames = new Map<string, string | null>();
-
-  for (const threadID of threadIDs) {
-    const worked = await parts.options.readTask(tx.wired, threadID);
-
-    taskNames.set(threadID, worked?.name ?? null);
-  }
-
   return rows.map((row, index) => {
     const read = reads[index];
 
@@ -239,7 +228,6 @@ async function readFound(
       state: row.is_retired === 1 ? 'retired' : 'active',
       keptAtMs: row.kept_at_ms,
       threadID: threadIDOutput.parse(row.thread_id),
-      taskName: taskNames.get(row.thread_id) ?? null,
       editedAtMs: row.edited_at_ms,
       reflectionCount: row.reflection_count,
     };

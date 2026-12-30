@@ -130,14 +130,14 @@ test('it checks standard operations in a client installed from the contract tarb
     `
     import { buildNixieClient } from '@heynixie/contract';
     const nixie = buildNixieClient({ baseURL: 'https://api.example.org', fetch, headers: {} });
-    const listed = await nixie.act('tasks.list', {});
+    const listed = await nixie.act('conversation.list', {});
     if (listed.kind === 'done') {
-      const tasks: readonly { taskID: string }[] = listed.value.tasks;
+      const threads: readonly { threadID: string }[] = listed.value.items;
     }
     // @ts-expect-error Unknown operation
-    await nixie.act('tasks.missing', {});
-    // @ts-expect-error Invalid filter
-    await nixie.act('tasks.list', { include: 'closed' });
+    await nixie.act('conversation.missing', {});
+    // @ts-expect-error Invalid cursor
+    await nixie.act('conversation.list', { cursor: 42 });
     // @ts-expect-error Invalid result field
     if (listed.kind === 'done') listed.value.missing;
   `,
@@ -147,16 +147,16 @@ test('it checks standard operations in a client installed from the contract tarb
     import assert from 'node:assert/strict';
     import { buildNixieClient } from '@heynixie/contract';
 
-    const answer = { kind: 'done', value: { tasks: [] } };
+    const answer = { kind: 'done', value: { items: [], next: null } };
     async function answerRequest(url, init) {
       const request = new Request(url, init);
       assert.equal(request.url, 'https://api.example.org/rpc/operations/act');
-      assert.deepEqual((await request.json()).json, { operation: 'tasks.list', input: {} });
+      assert.deepEqual((await request.json()).json, { operation: 'conversation.list', input: {} });
       return Response.json({ json: answer });
     }
 
     const nixie = buildNixieClient({ baseURL: 'https://api.example.org', fetch: answerRequest });
-    assert.deepEqual(await nixie.act('tasks.list', {}), answer);
+    assert.deepEqual(await nixie.act('conversation.list', {}), answer);
   `;
 
   const [result, loaded] = await Promise.all([

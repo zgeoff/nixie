@@ -3,7 +3,6 @@ import { SUMMARY_ROLE } from '@heynixie/calls';
 import type { Participant } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import type { createModels } from '@heynixie/models';
-import { TASKS_FEATURE } from '../start/constants.ts';
 import type { buildNixieAgents } from './build-nixie-agents.ts';
 import { readOriginalProfile } from './read-original-profile.ts';
 import { readProfileModel } from './read-profile-model.ts';
@@ -19,7 +18,6 @@ interface ProfileNeeds<Profile> {
     Parameters<ModelChoice<Profile>['buildAgentModel']>[0],
     'readSandboxHost' | 'onRequestPriced' | 'log'
   >;
-  readonly readTaskModel: (wired: WiredRead, threadID: string) => Promise<string | null>;
 }
 
 export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
@@ -28,7 +26,6 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
 
   const model = needs.modelChoice.buildAgentModel({
     ...needs.modelOptions,
-    tasks: { feature: TASKS_FEATURE, readTaskModel: needs.readTaskModel },
     askRoles: { [SUMMARY_ROLE]: 'conversation' },
     alsoWakesOn: ['rules.rule', AGENT_SUBJECT_TYPE, 'conversation.membership'],
     readAgentModels: async (wired, inboxID) => {

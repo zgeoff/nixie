@@ -26,6 +26,19 @@ function setupTest() {
       renderWithRouter(<MomentsPage onSearch={onSearch} search={search} />, {
         nixie: stub.nixie,
         lock: lock.lock,
+        modules: [
+          {
+            name: 'threads',
+            describeThread: (source) => {
+              const origin =
+                source.threadID === 'garden-plan'
+                  ? { label: 'Garden plan', to: '/threads/garden-plan' }
+                  : null;
+
+              return Promise.resolve(origin);
+            },
+          },
+        ],
       }),
   };
 }
@@ -78,7 +91,7 @@ test('it says who kept a moment, when it changed, its reflections and that it is
   ctx.stub.updateValue('moments.find', {
     moments: [
       buildMockMomentSummary({
-        taskName: 'Garden plan',
+        threadID: 'garden-plan',
         editedAtMs,
         reflectionCount: 2,
         state: 'retired',
@@ -94,10 +107,10 @@ test('it says who kept a moment, when it changed, its reflections and that it is
 
   const times = [...row.querySelectorAll('time')].map((time) => time.dateTime);
 
-  expect(row).toHaveTextContent(
-    /Kept by the task “Garden plan”.* · edited .* · 2 reflections · retired$/u,
-  );
+  const origin = await within(row).findByRole('link', { name: 'Garden plan' });
 
+  expect(origin).toHaveAttribute('href', '/threads/garden-plan');
+  expect(row).toHaveTextContent(/Kept in Garden plan.* · edited .* · 2 reflections · retired$/u);
   expect(times).toStrictEqual(['2026-10-01T09:00:00.000Z', new Date(editedAtMs).toISOString()]);
 });
 

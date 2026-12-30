@@ -103,26 +103,29 @@ function setupTest() {
     setPurchases,
     user: userEvent.setup(),
     render: () =>
-      renderWithRouter(
-        <WalletPage
-          cardsPage="/cards"
-          linkPayer={(threadID) =>
-            threadID === 'garden' ? { label: 'The garden that made it', to: '/garden' } : null
-          }
-        />,
-        {
-          nixie: stub.nixie,
-          modules: [
-            {
-              name: 'rules',
-              subjects: {
-                types: ['rules.rule'],
-                name: (subject) => Promise.resolve(`the rule ${subject.id}`),
-              },
+      renderWithRouter(<WalletPage cardsPage="/cards" />, {
+        nixie: stub.nixie,
+        modules: [
+          {
+            name: 'threads',
+            describeThread: (source) => {
+              const origin =
+                source.threadID === 'garden'
+                  ? { label: 'The garden that made it', to: '/threads/garden' }
+                  : null;
+
+              return Promise.resolve(origin);
             },
-          ],
-        },
-      ),
+          },
+          {
+            name: 'rules',
+            subjects: {
+              types: ['rules.rule'],
+              name: (subject) => Promise.resolve(`the rule ${subject.id}`),
+            },
+          },
+        ],
+      }),
     readMonths: () =>
       stub.calls.flatMap((call) =>
         call.operation === 'wallet.read' &&
@@ -184,12 +187,11 @@ test('it lists a purchase with the rule that allowed it, its page total and wher
   const rendered = ctx.render();
 
   const line = await rendered.findByText(/allowed by the rule allow-spending/u);
-
-  const payer = rendered.getByRole('link', { name: 'The garden that made it' });
+  const payer = await rendered.findByRole('link', { name: 'The garden that made it' });
 
   expect([line.textContent, payer.getAttribute('href')]).toStrictEqual([
     'page total 42.50 AUD · allowed by the rule allow-spending · repeats monthly',
-    '/garden',
+    '/threads/garden',
   ]);
 });
 

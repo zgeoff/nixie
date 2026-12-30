@@ -22,7 +22,7 @@ async function setupTest() {
   };
 }
 
-test('it gives a task run only the accounts that it may use, and counts it for those', async () => {
+test('it gives a read only the accounts that it may use', async () => {
   const ctx = await setupTest();
 
   await ctx.act('google.turn-off', { accountID: ctx.robinID });
@@ -36,14 +36,14 @@ test('it gives a task run only the accounts that it may use, and counts it for t
 
   expect(read).toMatchObject({
     kind: 'done',
-    value: { accounts: [{ accountID: ctx.kitID, isOn: false, isNew: true }] },
+    value: { accounts: [{ accountID: ctx.kitID, isOn: false }] },
   });
 
   expect(read).not.toHaveProperty('value.accounts.1');
-  expect(told).toBe(1);
+  expect(told).toBe(0);
 });
 
-test('it counts nothing for a read in no task run', async () => {
+test('it returns an ended sign-in without recording a new notification', async () => {
   const ctx = await setupTest();
 
   ctx.google.endGrants('kit@example.org');
@@ -55,7 +55,7 @@ test('it counts nothing for a read in no task run', async () => {
 
   expect(read).toMatchObject({
     kind: 'done',
-    value: { accounts: [{ accountID: ctx.kitID, state: 'ended', isNew: false }] },
+    value: { accounts: [{ accountID: ctx.kitID, state: 'ended' }] },
   });
 
   expect(told).toBe(0);

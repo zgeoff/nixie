@@ -237,6 +237,16 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
   const host = started.host;
 
+  if (plan.purpose === 'write') {
+    await host.writePorts(async (wired) => {
+      if (readAgentsInstalled(wired)) {
+        await nixie.built.assistant.agents.registerOriginal(wired);
+      }
+
+      await nixie.built.assistant.conversation.open(wired);
+    });
+  }
+
   // The host runs no worker loop of its own, so a stop ends the rounds still under way here.
   const stopping = new AbortController();
   const rounds = new Set<Promise<number | null>>();
@@ -261,14 +271,6 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   let you: ReturnType<typeof makeYours>;
 
   try {
-    if (plan.purpose === 'write') {
-      await host.writePorts((wired) =>
-        readAgentsInstalled(wired)
-          ? nixie.built.assistant.agents.registerOriginal(wired)
-          : Promise.resolve(null),
-      );
-    }
-
     await nixie.built.assistant.openConversation(host);
 
     you = makeYours([]);

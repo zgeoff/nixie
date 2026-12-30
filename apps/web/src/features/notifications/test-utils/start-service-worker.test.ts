@@ -28,7 +28,7 @@ test('it opens a new window when a forced reload left the only window uncontroll
 test('it passes over an uncontrolled window for a controlled one behind it', async () => {
   const worker = await startServiceWorker([
     { name: 'garden', url: 'https://nixie.example.test/', isControlled: false },
-    { name: 'kitchen', url: 'https://nixie.example.test/tasks', isControlled: true },
+    { name: 'kitchen', url: 'https://nixie.example.test/threads', isControlled: true },
   ]);
 
   await worker.tapNotice('https://nixie.example.test/approvals');

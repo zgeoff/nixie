@@ -16,7 +16,6 @@ import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
-import type { Grant } from '@heynixie/rules';
 import { createScreens } from '@heynixie/screens';
 import { createKagiSearch } from '@heynixie/search-kagi';
 import { secrets } from '@heynixie/secrets';
@@ -63,7 +62,6 @@ import {
   PENDING_NOTICE_AFTER_MS,
   READER_KIND,
   RULE_SETTINGS,
-  TASK_PLACE_KINDS,
   WALLET_CONVERSION_MARGIN,
   WEB_TRANSPORT,
   WIDGET_FILE_LIMITS,
@@ -195,7 +193,6 @@ export function buildNixieFeatures(
       ...places.lists,
       '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
     },
-    placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
     readNamedUses: (wired, subjects) =>
       wired.readInstalled().subjectTypes.has('vault.group')
@@ -218,14 +215,6 @@ export function buildNixieFeatures(
         ? assistant.agents.readCeiling(wired, actorID)
         : Promise.resolve(null),
     readPlaceScope: (wired, actorID) => readAgentPlaces(wired, actorID, assistant.agents),
-
-    grants: {
-      read: async (wired, subject): Promise<Grant | null> => {
-        const grant = await assistant.readTaskGrant(wired, subject);
-
-        return grant === null ? null : { ...grant, actorID: actors.assistant.id };
-      },
-    },
   });
 
   const requestCopies =
@@ -247,7 +236,7 @@ export function buildNixieFeatures(
   const rates = createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL });
 
   const mcp = createMCP({
-    usableBy: ['you', 'conversation', 'tasks', 'calls'],
+    usableBy: ['you', 'conversation', 'calls'],
     clock: parts.clock,
     news: { threadID: CONVERSATION_THREAD_ID },
     returnURL,
@@ -287,7 +276,7 @@ export function buildNixieFeatures(
       }
     },
     googleStatus: google.statusContext,
-    taskAccounts: { types: [ACCOUNT_SUBJECT_TYPE], list: google.readAccounts },
+    agentAccounts: { types: [ACCOUNT_SUBJECT_TYPE], list: google.readAccounts },
     pages: {
       subjectType: 'web.page',
       read: (wired, action, pageID) => web.readPageText(wired, action, pageID),

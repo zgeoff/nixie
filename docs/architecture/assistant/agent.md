@@ -82,8 +82,7 @@ successful without posting a reply.
 
 ## When a request cannot finish
 
-The conversation can wait through repeated temporary failures. Each new message can cut one retry
-delay short. An open turn that began in a [task run](tasks.md) can continue only in that task run.
+An agent can wait through repeated temporary failures. A new message can shorten a retry delay once.
 
 If the model can't fit any more words into its history, a
 [summary](conversation.md#when-the-history-grows) can make room. A separate limit protects the

@@ -4,13 +4,21 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import { text, threads } from '@heynixie/threads';
-import type { RecordQuery, RecordedMessage, StoppedWait, Wait } from '@heynixie/threads';
+import type {
+  RecordQuery,
+  RecordedMessage,
+  StoppedWait,
+  TriggerTargets,
+  Wait,
+} from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
-import { CONVERSATION_THREAD_ID } from '../constants.ts';
+import { CONVERSATION_THREAD_ID, LEGACY_THREADS_CONVERTED } from '../constants.ts';
 import { createInboxMessageTypes } from '../ordinary/create-inbox-message-types.ts';
 import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
+import { HELD_LEGACY_STARTS_MIGRATION } from '../ordinary/held-legacy-starts-migration.ts';
+import { HISTORY_IMPORT_MIGRATION } from '../ordinary/history-import-migration.ts';
 import { ORDINARY_MIGRATION } from '../ordinary/ordinary-migration.ts';
 import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
@@ -31,6 +39,7 @@ import {
 } from '../schedule/index.ts';
 import { readAgentSchedules } from '../schedule/read-agent-schedules.ts';
 import { readScheduleContent } from '../schedule/read-schedule-content.ts';
+import { writeImportedSchedule } from '../schedule/write-imported-schedule.ts';
 import { buildWakeLimitOperations } from '../settings/build-wake-limit-operations.ts';
 import { readWakeLimit } from '../settings/read-wake-limit.ts';
 import type { WakeLimitSnapshot } from '../settings/types.ts';
@@ -79,6 +88,11 @@ interface QuietWait {
 }
 
 type ReadAudience = NonNullable<ModelThreadsOptions<ChatScope>['readAudience']>;
+
+interface HeldLegacyStart {
+  readonly waitID: string;
+  readonly reason: string;
+}
 
 export function createConversation(options: CreateConversationOptions) {
   const renderCompaction = options.renderCompaction;
@@ -160,6 +174,8 @@ export function createConversation(options: CreateConversationOptions) {
       ORDINARY_MIGRATION,
       SCHEDULE_MIGRATION,
       ORDINARY_SHARES_MIGRATION,
+      HISTORY_IMPORT_MIGRATION,
+      HELD_LEGACY_STARTS_MIGRATION,
     ],
     uses: {
       chat,
@@ -367,7 +383,7 @@ export function createConversation(options: CreateConversationOptions) {
 
   const writeQuietCleared = async (
     tx: WriteTx<ChatScope>,
-    wait: Wait | StoppedWait,
+    wait: Pick<Wait | StoppedWait, 'waitID'>,
   ): Promise<void> => {
     const row = await readQuietRow(tx, wait.waitID);
 
@@ -458,6 +474,43 @@ export function createConversation(options: CreateConversationOptions) {
   });
 
   return {
+    retireUpgradeQuietWait: kit.port((tx, waitID: string) => writeQuietCleared(tx, { waitID })),
+    writeImportedTriggerBrief: kit.port(
+      async (tx, input: Parameters<NonNullable<TriggerTargets['writeImportedBrief']>>[1]) => {
+        const post = await ordinary?.readMessage(tx.wired, {
+          messageID: input.briefID,
+          inboxID: input.inboxID,
+        });
+
+        if (post?.words !== null && post?.words !== undefined) {
+          await kit.uses.messages.deliver(tx.wired, input.inboxID, 'inbox-imported-brief', {
+            key: `imported-trigger-brief/${input.waitID}`,
+            value: post.words,
+            reference: { type: 'conversation.message', id: post.messageID },
+            wake: false,
+          });
+        }
+      },
+    ),
+    importSchedule: kit.port((tx, input: Parameters<typeof writeImportedSchedule>[2]) =>
+      writeImportedSchedule(tx, kit.uses.due, input),
+    ),
+    readHeldLegacyStarts: kit.readPort(async (tx): Promise<readonly HeldLegacyStart[]> => {
+      const rows = await tx.db
+        .selectFrom('conversation_held_legacy_starts')
+        .select(['wait_id as waitID', 'reason'])
+        .orderBy('wait_id')
+        .execute();
+
+      return rows;
+    }),
+    markLegacyThreadsConverted: kit.port(async (tx, held: readonly HeldLegacyStart[] = []) => {
+      await tx.append({
+        kind: LEGACY_THREADS_CONVERTED,
+        subject: tx.newSubject('conversation.stop'),
+        clear: { held: held.map((start) => ({ ...start })) },
+      });
+    }),
     feature: {
       ...legacyFeature,
       operations: {

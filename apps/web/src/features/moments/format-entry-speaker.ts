@@ -18,5 +18,5 @@ export function formatEntrySpeaker(
     return 'reminderID' in entry.sentBy ? 'nixie · reminder' : 'nixie';
   }
 
-  return entry.sentBy.thread === threadID ? 'nixie' : 'nixie · another task';
+  return entry.sentBy.thread === threadID ? 'nixie' : 'nixie · another thread';
 }

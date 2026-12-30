@@ -94,7 +94,6 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   const options: GoogleOptions = {
     ...buildGmailOptions(gmail),
     news: { threadID: 'home' },
-    runType: RUN_TYPE,
     ownerName: 'Wren',
     clock: {
       now: () => running.clock.now(),

@@ -9,7 +9,6 @@ import type {
 } from '../types.ts';
 import { buildSessionPrompt } from './build-session-prompt.ts';
 import { sharedPrompt } from './shared-prompt.ts';
-import { taskPrompt } from './task-prompt.ts';
 
 const OWN_NAMES: ReadonlySet<string> = new Set([
   PERSONA_NAME,
@@ -21,7 +20,7 @@ const OWN_NAMES: ReadonlySet<string> = new Set([
 
 export function buildPromptRegistry(
   options: Pick<InstructionsOptions, 'placements' | 'safetyDelivered' | 'prompts'>,
-): PromptRegistry {
+): Required<PromptRegistry> {
   const added = Object.entries(options.prompts ?? {});
   const taken = added.find(([name]) => OWN_NAMES.has(name));
 
@@ -33,7 +32,6 @@ export function buildPromptRegistry(
   return {
     shared: sharedPrompt,
     session: buildSessionPrompt(options),
-    task: taskPrompt,
     added: Object.fromEntries(added.map(([name, prompt]) => [name, buildAddedEntry(prompt)])),
   };
 }

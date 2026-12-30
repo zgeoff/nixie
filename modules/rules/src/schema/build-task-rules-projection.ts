@@ -1,5 +1,5 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
-import { TASK_RULE_WRITTEN_KIND } from '../grant/constants.ts';
+import { TASK_RULE_WRITTEN_KIND } from './constants.ts';
 import { parseTaskRuleClear } from './parse-task-rule-clear.ts';
 import type { RulesTables } from './rules-tables.ts';
 

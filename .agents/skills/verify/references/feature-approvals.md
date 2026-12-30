@@ -11,7 +11,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 ## Sub-features
 
 - parts: `/approvals` lists the cards as "Did it happen?", "Waiting for a tap", "Always asks",
-  "Routine" by task, and "Put off". For when a card waits for a tap, read the
+  "Routine", and "Put off". For when a card waits for a tap, read the
   [locked-secrets map](feature-locked-secrets.md).
 - card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
   own name, "Reject" and "Ask me later".
@@ -31,8 +31,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - put-off: a card that the user put off pops up when its time comes. Can't be driven: the browser
   keeps real time, and `advance-clock` moves only nixie's clock.
 - rule-card: a card for a rule or a mandate, as the [rules map](feature-rules.md) says.
-- list: the assistant can list every waiting card, including questions from tasks. Each result
-  includes the card ID, tool and seen state, and who asked when that information is available.
+- list: an agent can list every waiting card. Each result includes the short ID, tool, seen state
+  and who asked.
 - key: a request to connect with a pasted key waits on a card without showing the key there.
 - sign-in: approving a Google or tool server sign-in opens that service's page in the browser.
 - device code: approving a request to enrol a device shows its code on the answered card.
@@ -63,12 +63,10 @@ bun verify model received --text 'approved it at'
 
 Check the name before the approval time in `bun verify model input`. The preview uses Juniper Vale.
 
-To check the assistant's list, leave a card from chat and a question from a task waiting. Use the
-[tasks map](feature-tasks.md) to raise the task question. Queue `proposals_list` with
-`action script-reply --tool-calls` and send a message. Omit `by` to see every waiting card. Compare
-the result in `model input` with a second request using `{"by":"me"}`, which shows the assistant's
-own proposals in the current work. Filter by tool name and compare the returned IDs and seen state
-with the cards you opened.
+To check the assistant's list, leave cards from two agents waiting. Queue `proposals_list` with
+`action script-reply --tool-calls` and send a message. Omit `by` to see every waiting card. Use
+`{"by":"me"}` to see the calling agent's proposals across threads, or `{"by":"others"}` to see the
+rest. Filter by tool name and compare the returned IDs and seen state with the Approvals page.
 
 To check a held key, start the web search connection from chat as the [web map](feature-web.md)
 says. Restart the server with `bun verify action advance-clock --minutes 1 --off` to keep the
@@ -81,29 +79,9 @@ device code, queue `devices_issue_code` and approve its card. Read the code on t
 the approving browser. Compare each answer with activity and `model input`. The activity record
 leaves out the address and code, and the model sees marks in place of those values.
 
-A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, take
-`tasks.create` out of the actions of the rule `allow-tasks`, as the [rules map](feature-rules.md)
-says. Queue a task as the [tasks map](feature-tasks.md) says, and send a message. Open the card's
-line, edit the brief, and approve the task:
-
-```wringer
-bun verify browser goto /approvals
-bun verify browser click --role button --name 'Create a task'
-bun verify browser click --role button --name Edit
-bun verify browser type --role textbox --name Brief --value 'Write down the harbour tides.'
-bun verify browser click --role button --name Approve
-bun verify browser snapshot --until-text 'nixie ran it'
-```
-
-Hold a second task to save a permission from its card, and take it back:
-
-```wringer
-bun verify browser goto /approvals
-bun verify browser click --role button --name 'Create a task'
-bun verify browser click --text 'Remember a permission'
-bun verify browser click --role button --name 'Always allow'
-bun verify browser click --role button --name Undo
-```
+To check "Edit" on an approval card, queue a proposal from the
+[instructions map](feature-instructions.md#how-to-drive-it). Open the card in Approvals and change
+the proposed text before you approve. Open Instructions to read the saved version.
 
 Check the web fetch only on `local` with the scripted model. If you approve a fetch on `preview`,
 nixie can send a real request. To track the fetch, write a rule that asks before each fetch of
@@ -121,8 +99,8 @@ bun verify db query "select question_id from kernel_questions join kernel_action
 - Queue the next reply before you answer a card. Each answer starts a conversation turn, including
   "Ask me later".
 - Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you press "Always allow".
-- Start the next feature with fresh data after changing `allow-tasks` or saving a permission. Other
-  maps use the starter rules.
+- Start the next feature with fresh data after saving a permission. Other maps use the starter
+  rules.
 - The pop-up's buttons that answer or dismiss a card stay off for the first moment that the card is
   in front.
 - "Reject" and "Ask me later" have the same name on every open card, so press them by ref when

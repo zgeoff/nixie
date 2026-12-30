@@ -3,7 +3,7 @@ import type { Feature } from '@heynixie/kernel';
 import type { NixieOperations } from './build-nixie-features.ts';
 import type { NIXIE_TRIGGERS, NixieFeatureName } from './constants.ts';
 
-// A trigger's row names the conversation, which sets a wait, and the tasks that wait. A feature that is
+// A trigger's row names the callers that can set a wait. A feature that is
 // left out has no row for its triggers.
 type NixieTrigger = Extract<(typeof NIXIE_TRIGGERS)[number], `${NixieFeatureName}.${string}`>;
 
@@ -30,7 +30,7 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 // the host commands, sign-in, a wall screen, a reader's token, and context, for the reads nixie makes as a turn
 // begins.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
-  const callers = ['conversation', 'tasks', 'calls'] as const;
+  const callers = ['conversation', 'calls'] as const;
   const ordinaryCallers = ['conversation', 'calls'] as const;
   const coders = options.hasCode ? callers : [];
   const computing = options.hasComputer ? callers : [];
@@ -193,29 +193,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'scripts.run': scripters,
     'scripts.result': ['you', ...scripters],
     'scripts.stop': ['you', ...scripters],
-    'tasks.create': ['you', ...callers],
-    'tasks.change': ['you', 'conversation'],
-    'tasks.list': ['you', ...callers, 'reader'],
-    'tasks.read': ['you', 'conversation', 'host'],
-    'tasks.runs': ['you', 'conversation'],
-    'tasks.stop': ['you', 'conversation', 'tasks', 'host'],
 
     'models.list': ['you', ...callers],
-
-    // What starts a legacy task can still pick its model.
-    'models.list-for-tasks': callers,
-    'tasks.message': ['conversation', 'calls'],
-
-    // Each shares its tool name with tasks.message, so only one of the three goes to each caller.
-    'tasks.send': ['tasks'],
-    'tasks.post': ['you'],
-
-    // What the assistant changed, and the way back, which the conversation shows you.
-    'tasks.notices': ['you'],
-    'tasks.undo': ['you'],
-
-    // Only an ongoing task ends itself. Anyone else stops it.
-    'tasks.end': ['tasks'],
 
     // The record of every thread, with what was said on it.
     'threads.read': ['you', ...callers],
@@ -270,10 +249,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
-    // Only rules' own worker asks for a task's rules, so your yes is always to a card that you saw.
-    'rules.grant': [],
-    'rules.take-back-grant': ['you', ...callers],
-
     'google.read-setup': ['you', ...callers],
     'google.set-client': ['you', ...callers],
     'google.remove-client': ['you', ...callers],
@@ -316,7 +291,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // Whether the key of its model ends soon, which no model sees as a tool either.
     'models.context': ['you', 'context'],
 
-    'agent.interrupt': ['you', 'host'],
+    'agent.interrupt': ['you'],
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
     'agent.read-results': callers,
@@ -476,9 +451,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'reminders.forget': ['you', ...callers],
     'code.forget': ['you', ...callers],
     'code.read-sent': ['you', ...callers],
-    'tasks.forget': ['you'],
-    'tasks.read-wake-limit': ['you'],
-    'tasks.set-wake-limit': ['you'],
     'kernel.answer': ['you', 'host'],
     'kernel.mark-seen': ['you'],
     'kernel.questions': ['you', ...callers, 'host'],

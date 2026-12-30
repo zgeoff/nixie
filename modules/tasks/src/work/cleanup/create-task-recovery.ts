@@ -1,23 +1,20 @@
-import type { EventEnvelope, MemoryProjection, WriteTx } from '@heynixie/kernel';
+import type { EventEnvelope, MemoryProjection, ReadTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toThreadID } from '../../to-thread-id.ts';
 import type { TasksScope } from '../../types.ts';
-import { writeAskedEnded } from '../asks/write-asked-ended.ts';
 import { TASK_KINDS } from '../constants.ts';
-import { writeRulesSettled } from '../grant/write-rules-settled.ts';
 import { toTaskID } from '../state/to-task-id.ts';
 import { WORK_SCHEMAS } from '../state/work-schemas.ts';
-import type { TaskParts } from '../types.ts';
 
 interface PendingTask {
   readonly threadID: string | null;
   isEnded: boolean;
-  readonly runs: Map<string, string>;
+  readonly runs: Set<string>;
 }
 
 // A legacy copy can predate the stop and cleanup events but open with keys from after the forget.
 // Replay keeps just the IDs needed to finish that work, even when the task never ran.
-export function createTaskRecovery(parts: TaskParts) {
+export function createTaskRecovery() {
   const pending = new Map<string, PendingTask>();
 
   const remember = (event: EventEnvelope) => {
@@ -43,7 +40,7 @@ export function createTaskRecovery(parts: TaskParts) {
       const opened = WORK_SCHEMAS.runOpened.safeParse(event.clear);
 
       if (opened.success && isTaskThread(opened.data.taskID, opened.data.threadID)) {
-        pending.get(opened.data.taskID)?.runs.set(opened.data.threadID, id);
+        pending.get(opened.data.taskID)?.runs.add(opened.data.threadID);
       }
 
       return;
@@ -57,7 +54,7 @@ export function createTaskRecovery(parts: TaskParts) {
       pending.set(id, {
         threadID: event.clear['isOngoing'] === true ? toThreadID(id) : null,
         isEnded: false,
-        runs: new Map(),
+        runs: new Set(),
       });
     }
 
@@ -65,7 +62,7 @@ export function createTaskRecovery(parts: TaskParts) {
       pending.set(id, {
         threadID: typeof threadID === 'string' && isTaskThread(id, threadID) ? threadID : null,
         isEnded: false,
-        runs: pending.get(id)?.runs ?? new Map<string, string>(),
+        runs: pending.get(id)?.runs ?? new Set<string>(),
       });
     }
 
@@ -99,71 +96,28 @@ export function createTaskRecovery(parts: TaskParts) {
 
   return {
     projection,
-    writeRecovered: async (tx: WriteTx<TasksScope>, limit: number) => {
-      for (const [taskID, task] of pending.entries().take(limit)) {
-        const subject = { type: TASK_SUBJECT_TYPE, id: taskID } as const;
+    readErasedInboxes: async (tx: Pick<ReadTx<TasksScope>, 'readIsErased'>) => {
+      const inboxIDs = new Set<string>();
 
-        tx.afterCommit(() => {
-          pending.delete(taskID);
-        });
-
-        const isErased = await tx.readIsErased(subject);
-
-        if (!isErased) {
+      for (const [taskID, task] of pending) {
+        if (!(await tx.readIsErased({ type: TASK_SUBJECT_TYPE, id: taskID }))) {
           continue;
         }
 
-        if (!task.isEnded) {
-          await writeMissingStop(tx, parts, taskID, task);
+        if (task.threadID !== null) {
+          inboxIDs.add(task.threadID);
         }
 
-        for (const [threadID, runID] of task.runs) {
-          await tx.append({
-            kind: TASK_KINDS.transcriptQueued,
-            subject: { type: RUN_SUBJECT_TYPE, id: runID },
-            clear: { threadID },
-          });
+        for (const inboxID of task.runs.keys()) {
+          inboxIDs.add(inboxID);
         }
       }
+
+      return inboxIDs;
     },
   };
 }
 
 function isTaskThread(taskID: string, threadID: string): boolean {
   return threadID === toThreadID(taskID) || threadID.startsWith(`${toThreadID(taskID)}/`);
-}
-
-async function writeMissingStop(
-  tx: WriteTx<TasksScope>,
-  parts: TaskParts,
-  taskID: string,
-  task: PendingTask,
-): Promise<void> {
-  const threads = new Set(task.runs.keys());
-
-  if (task.threadID !== null) {
-    threads.add(task.threadID);
-  }
-
-  for (const threadID of threads) {
-    const thread = await parts.messages.readThread(tx.wired, threadID);
-
-    if (thread?.state === 'open') {
-      const run = await parts.work.stop(tx.wired, threadID, { leave: 'ended' });
-
-      if (run?.type === RUN_SUBJECT_TYPE) {
-        await tx.append({
-          kind: TASK_KINDS.runEnded,
-          subject: { type: RUN_SUBJECT_TYPE, id: run.id },
-          clear: { outcome: 'stopped' },
-        });
-      }
-    }
-  }
-
-  await parts.waits.stop(tx.wired, taskID);
-  await tx.withdrawQuestions({ type: TASK_SUBJECT_TYPE, id: taskID });
-
-  await writeAskedEnded(tx, parts, taskID, { state: 'forgotten', stopperThreadID: null });
-  await writeRulesSettled(tx, parts, taskID);
 }

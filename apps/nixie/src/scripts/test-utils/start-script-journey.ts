@@ -143,22 +143,8 @@ export async function startScriptJourney(
 
       invariant(written.kind === 'done', `the note write ended ${written.kind}`);
     },
-    readTaskNames: async () => {
-      const listed = await current.nixie.you.act('tasks.list', { include: 'all' });
-
-      invariant(listed.kind === 'done', `the task list ended ${listed.kind}`);
-
-      return listed.value.tasks.map((task) => task.name);
-    },
     office,
     listQuestions,
-    listTasks: async () => {
-      const read = await current.nixie.you.act('tasks.list', {});
-
-      invariant(read.kind === 'done', `the tasks read ended ${read.kind}`);
-
-      return read.value.tasks;
-    },
 
     // Waits until the conversation shows this reply, so its turn is over.
     waitForReply: (text: string) =>
@@ -187,14 +173,10 @@ export async function startScriptJourney(
       return act('scripts.result', { scriptID: script?.id });
     },
 
-    // The sends that wait in the queue for the conversation, or for the task when one is given, named
-    // as the conversation's page names them.
-    readQueuedSends: async (taskID?: string) => {
+    // The sends that wait in the conversation's queue.
+    readQueuedSends: async () => {
       const read = await current.nixie.you.act('kernel.activity', {
-        about:
-          taskID === undefined
-            ? { type: 'threads.thread', id: 'conversation' }
-            : { type: 'tasks.task', id: taskID },
+        about: { type: 'threads.thread', id: 'conversation' },
         state: 'open',
       });
 

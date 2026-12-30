@@ -186,7 +186,7 @@ function collectThreadParts(
   const send = facts.canSend ? 'To tell another thread something, send a message there.' : null;
 
   const reminders = facts.hasReminders
-    ? `A reminder arrives here as a message marked as one. It waits until you finish the reply you’re writing.`
+    ? 'A due reminder posts one note to its thread for everyone currently taking part. You can finish the reply you are writing before you take up the note.'
     : null;
 
   const audience = `${name} can read this thread and write here at any time. ${name} sees the text you write outside tool calls, including text before a call. Your replies stay in this thread.`;

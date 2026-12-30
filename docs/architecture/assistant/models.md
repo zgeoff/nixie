@@ -1,12 +1,12 @@
 # Model choices and spending
 
-The user can choose different models for conversation, background work and small requests. The
-choice determines where the assistant sends its words. The bill depends on which provider actually
-took each request and how much work it reported, even when the assistant never got a usable reply.
+The user can choose models for agents, individual threads and small requests. The choice determines
+where the assistant sends its words. The bill depends on which provider actually took each request
+and how much work it reported, even when the assistant never got a usable reply.
 
 ```mermaid
 flowchart LR
-    Role[Role or task model name] --> Choice[Model choice]
+    Role[Role or named model] --> Choice[Model choice]
     Choice --> Connection[Provider connection]
     Connection --> Request[Model request]
     Request -->|Usage| Price[Price for that provider and model]
@@ -19,14 +19,9 @@ requests during a turn. A feature can also [ask a question](asks-and-reads.md) o
 
 ## What an empty choice means
 
-In an ordinary thread, nixie uses the model chosen for the agent there. If nobody chose a model for
-the thread, nixie uses the agent's preferred model. If the agent has no preference, nixie uses the
-conversation model.
-
-A task without a named model uses the default for tasks. If the user left that choice empty, it uses
-the conversation model. A named model that disappears has a different meaning. The task waits, even
-in the middle of a turn. Falling back could send the task's words somewhere the user never chose for
-it.
+An agent uses the model chosen for it in that thread, then its own preferred model if the thread has
+no choice. If neither is set, the agent uses the conversation model. If a named model the agent uses
+disappears, the agent waits for a usable choice.
 
 Leaving the small model empty turns off small requests. A feature can still ask a question using
 another role. For example, nixie asks the conversation model to summarise a voice call, so turning

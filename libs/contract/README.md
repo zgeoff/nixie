@@ -55,10 +55,10 @@ const nixie = buildNixieClient({
   headers: { [clientHeaderName]: 'my-client', authorization: `Bearer ${token}` },
 });
 
-const listed = await nixie.act('tasks.list', {});
+const listed = await nixie.act('conversation.list', {});
 
 if (listed.kind === 'done') {
-  console.log(listed.value.tasks);
+  console.log(listed.value.items);
 }
 ```
 

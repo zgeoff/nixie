@@ -13,8 +13,8 @@ work in a [skill](skills.md).
 
 ## A persona
 
-Paste this in **Persona** for the selected agent. The agent uses these words in its threads and on
-its calls. Tasks that use a persona take it from the original agent.
+Paste this in **Persona** for the selected agent. The agent uses its persona in threads and on
+calls.
 
 ```text
 Speak plainly and use British spelling.
@@ -22,10 +22,9 @@ Answer in three sentences or fewer, unless I ask for more.
 Tell me when you are not sure, and say what would settle it.
 ```
 
-## Standing instructions for one agent
+## Guidance for all agents
 
-Paste this in **Agent instructions** for the selected agent. Edit **Shared guidance** for wording
-that applies across agents.
+Paste this in **Shared guidance**.
 
 ```text
 When you name a date, give the weekday too.
@@ -33,14 +32,13 @@ When I ask you to buy or book something, give me the total with delivery before 
 My week starts on Monday.
 ```
 
-## Standing instructions for every task
+## Instructions for one agent
 
-Paste this in the part "instructions" of "Tasks". Write what one task alone needs in that task's
-brief.
+Select the agent who checks timetables and paste this in **Agent instructions**.
 
 ```text
-Start a report with the one thing that changed since your last report.
-When nothing changed, say so in one line and stop.
+When you check a timetable again, start with what changed since the last check in this thread.
+When nothing changed, say so in one line.
 ```
 
 ## When an instruction doesn't work out

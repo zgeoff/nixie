@@ -3,7 +3,6 @@ import {
   HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
   HOST_PLACE_OPERATIONS,
-  HOST_TASK_ACTIONS,
   SCREEN_CHANGES,
   SIGN_IN_OPERATIONS,
   WALL_SCREEN_OPERATIONS,
@@ -97,13 +96,6 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: "Forgetting a fact never asks on nixie's own machine, because you typed the command.",
     },
     {
-      name: 'allow-host-tasks',
-      ruling: 'allow',
-      actors: [actors.host.id],
-      effects: [...HOST_TASK_ACTIONS],
-      note: "Interrupting or stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
-    },
-    {
       name: 'allow-log-export',
       ruling: 'allow',
       actors: [actors.host.id],
@@ -119,26 +111,17 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
   ];
 }
 
-// Starter rules allow background work by name. The solver's host is the site that answers a page's
+// The solver's host is the site that answers a page's
 // challenge. An installation without a solver has its rule too, so one set up later may be asked.
 export function buildNixieStarterRules(actors: Actors, solverHost: string): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),
     {
-      name: 'allow-tasks',
+      name: 'allow-trigger-time-changes',
       ruling: 'allow',
-      effects: [
-        'tasks.create',
-        'tasks.change',
-        'tasks.message',
-        'tasks.send',
-        'tasks.stop',
-        'tasks.end',
-        'time.skip',
-        'time.postpone',
-      ],
+      effects: ['time.skip', 'time.postpone'],
       impact: { destinations: 'none' },
-      note: 'Creating, steering and scheduling a task never asks. What the task does meets the rules itself.',
+      note: 'Skipping or postponing a trigger occurrence never asks.',
     },
     {
       name: 'allow-coding-starts',
@@ -316,7 +299,6 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
         'wallet.mark-not-charged',
         'wallet.mark-paid',
         'rules.end-mandate',
-        'rules.take-back-grant',
         'screens.switch',
         'screens.remove',
         'conversation.start-fresh',

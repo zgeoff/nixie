@@ -82,13 +82,12 @@ These hold for every feature, so keep them here and out of each map. The help ma
 
 - Check a change on `local`, the read-write test build with a scripted model. Run
   `bun verify use --target local`, then `bun verify up`.
-- When your task names `preview`, check the pull request's preview, which is read-write. Push and
-  open the pull request before you check it, then attach with the steps in
-  [the preview setup](references/preview-setup.md). To check a later fix, push it, because a preview
-  holds only what you pushed. Then run `attach --restart` in place of `up --restart`.
-- On `preview`, run `action reset-data --model scripted`, then `sign-in`, wherever this skill or a
-  map has `up --restart` for a fresh start. Do it before you queue the first reply too, because a
-  preview starts with the real model.
+- When your task names `preview`, push your commit, open the pull request and follow the
+  [preview setup](references/preview-setup.md). To check a later fix, push it and run
+  `attach --restart` to build the new commit.
+- On `preview`, follow the [preview reset steps](references/preview-setup.md#check-a-feature-there)
+  when a map calls for `up --restart` to clear data. Reset before queuing your first scripted reply
+  too, because a preview starts with the real model.
 - `prod` is the nixie somebody uses, and it is read-only. Run `bun verify use --target prod`, then
   `bun verify attach`, as [the prod check](references/prod-check.md) says.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
@@ -102,17 +101,14 @@ These hold for every feature, so keep them here and out of each map. The help ma
   installs the image's npm packages again.
 - Find a page element by its role and accessible name, or by its text where a map says so. Wait for
   what a user would see next with `browser snapshot --until-text`. Wait for a fixed time only to
-  show that nothing happens, such as a paused task that doesn't start.
+  show that nothing happens, such as a message waiting while nixie is paused.
 - Run `bun verify sign-in` before you open a page, to sign the browser in as `hallway tablet`, or as
   `Preview browser` on `preview`. Add `--reset` to clear the browser's cookies, storage and tabs
   first. Skip it only to drive the enrol form, as the [sign-in map](references/feature-sign-in.md)
   says.
-- A scripted model answers every turn from one queue. Queue each reply with `action script-reply`
-  before the message or the event that starts its turn. An approval's answer and a reminder that
-  comes due each start a conversation turn. Queue a reply to a task report only when `report` is
-  `wake`. If a parent task started the reporting task, queue the reply for the parent. The default
-  is `wake` without a trigger and `next-turn` with any trigger. With `none`, the report stays on the
-  task.
+- Queue each reply with `action script-reply` before the message, approval answer or event that
+  starts the turn. All threads share one queue. When order matters, wait for one turn to finish
+  before starting the next.
 - A turn with no queued reply fails, because the scripted model refuses its request, and the failed
   turn waits until you press "Retry" or send a message. Read why in the `scripted-model.refused`
   record of `conversation turn`. When a leftover reply answers the wrong turn, run `up --restart`.
@@ -142,7 +138,9 @@ These hold for every feature, so keep them here and out of each map. The help ma
   feature's name, summary and area in
   [`verify-features.ts`](../../../verify/src/verify/verify-features.ts) beside it. Keep every call
   to nixie's API in [`app-client.ts`](../../../verify/src/verify/harness/app-client.ts), so a change
-  of the API changes one file. Run `bun verify lint` after you change any of them.
+  of the API changes one file. When you change the feature registry,
+  [regenerate the index](references/edit-the-skill.md#edit-the-skill) from it. Run `bun verify lint`
+  after you change any of these files.
 
 <!-- /repo -->
 

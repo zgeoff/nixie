@@ -53,26 +53,6 @@ test('it turns an account off and on again without a tap', async () => {
   expect([off, on]).toMatchObject([{ kind: 'done' }, { kind: 'done' }]);
 });
 
-test('it holds a new task to the accounts that are on', async () => {
-  const ctx = await startGoogleTestNixie();
-
-  await ctx.connect();
-
-  const made = await ctx.browser.act('tasks.create', {
-    name: 'Seed post',
-    brief: 'Look for seed catalogues.',
-    actions: ['google.mail-search'],
-  });
-
-  invariant(made.kind === 'done', `the task ended ${made.kind}`);
-
-  const read = await ctx.browser.act('tasks.read', { taskID: made.value.taskID });
-
-  invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-  expect(read.value.accounts).toStrictEqual(['wren@example.org']);
-});
-
 test('it shows your browser the setup and the accounts while no client is set', async () => {
   const ctx = await startGoogleTestNixie();
   const offered = await ctx.listOffered();
@@ -1101,6 +1081,81 @@ test.each(['copy', 'reconstructed'] as const)(
   },
 );
 
+test('it refuses to send an oversized protected result to speech and keeps the full copy available', async () => {
+  const ctx = await startGoogleTestNixie(true);
+
+  const you = ctx.nixie.you;
+  const marker = 'The copper marker identifies this survey.';
+  const message = `${marker}\n${'The ridge slopes toward the meadow.\n'.repeat(1000)}`;
+
+  ctx.script({ text: 'I have recorded the survey.' });
+
+  const opened = await you.act('conversation.create-thread', { message });
+
+  invariant(opened.kind === 'done');
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  const messageID = await waitFor(async () => {
+    const history = await ctx.readOrdinaryThread(threadID);
+
+    const reply = history.messages.at(-1);
+
+    invariant(reply?.text === 'I have recorded the survey.');
+
+    return field.id('conversation.message').parse(reply.messageID);
+  });
+
+  const [sent] = ctx.requests;
+
+  invariant(sent !== undefined);
+
+  const body = JSON.stringify(sent);
+
+  invariant(body.includes(marker) && body.length > 32_000);
+
+  const speech = ctx.startSpeech();
+
+  await ctx.startCall();
+
+  const [session] = speech.sessions;
+
+  invariant(session !== undefined);
+
+  speech.script({
+    use: [{ name: 'tool_call', input: { name: 'models_inspect_reply', input: { messageID } } }],
+  });
+
+  speech.hear('Open the input for the survey reply.');
+
+  await waitFor(() => {
+    expect(session.results).toHaveLength(1);
+  });
+
+  const inspected = await you.act('models.inspect-reply', { messageID });
+  const activity = await you.act('kernel.activity', { newestFirst: true, limit: 30 });
+
+  invariant(activity.kind === 'done');
+
+  const reference = activity.value.records.find(
+    (action) => action.operation === 'models.inspect-reply-reference',
+  );
+
+  invariant(reference !== undefined);
+
+  const retained = await you.act('kernel.result', { actionID: reference.id });
+
+  expect({ speech: session.results, inspected }).toStrictEqual({
+    speech: ['The result is too long for a call. Ask for a smaller result.'],
+    inspected: expect.objectContaining({
+      kind: 'done',
+      value: expect.objectContaining({ source: 'copy', body }),
+    }),
+  });
+
+  expect(JSON.stringify(retained)).not.toInclude(marker);
+});
+
 test('it opens the originating request behind a cross-thread post after restarting', async () => {
   const ctx = await startGoogleTestNixie(true);
 
@@ -1659,98 +1714,6 @@ test('it uses the participating agent’s accounts and skills in an ordinary thr
   ]);
 });
 
-test('it keeps a mail trigger while the account is off and leaves it alone when the account is forgotten', async () => {
-  const ctx = await startGoogleTestNixie();
-  const connected = await ctx.connect();
-
-  const accountID = connected.accountID;
-
-  const created = await ctx.browser.act('tasks.create', {
-    name: 'Seed check',
-    brief: 'Count seeds.',
-    ongoing: true,
-    report: 'none',
-    when: { on: 'google.mail-arrived', match: { accountID, from: ['seeds@orchard.example'] } },
-  });
-
-  invariant(created.kind === 'done', 'the mail starts a task');
-
-  const taskID = created.value.taskID;
-
-  const before = await ctx.readTask(taskID);
-  const off = await ctx.browser.act('google.turn-off', { accountID });
-
-  ctx.advance(84 * 60_000);
-
-  const paused = await ctx.readTask(taskID);
-
-  expect(off.kind).toBe('done');
-  expect(before.triggerID).not.toBeNull();
-  expect(paused).toMatchObject({ triggerID: before.triggerID, problem: null });
-  expect(ctx.requests).toHaveLength(0);
-
-  ctx.script({ text: 'I will ask about a new trigger.' });
-
-  const forgotten = await ctx.browser.act('google.forget-account', { accountID });
-
-  expect(forgotten.kind).toBe('done');
-
-  ctx.advance(60_000);
-
-  const after = await ctx.readTask(taskID);
-
-  expect(after.triggerID).toBe(before.triggerID);
-  expect(ctx.requests).toHaveLength(0);
-});
-
-test.each(['task', 'account'])(
-  'it gives no warning about a forgotten task when the %s goes first',
-  async (first) => {
-    const ctx = await startGoogleTestNixie();
-    const connected = await ctx.connect();
-
-    const accountID = connected.accountID;
-
-    const created = await ctx.browser.act('tasks.create', {
-      name: 'Seed check',
-      brief: 'Count seeds.',
-      when: { on: 'google.mail-arrived', match: { accountID } },
-    });
-
-    invariant(created.kind === 'done', 'the mail starts a task');
-
-    const taskID = created.value.taskID;
-
-    // Hold the conversation so a warning queued just before the task goes cannot be read yet.
-    const only = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
-
-    await ctx.browser.act('kernel.pause', { only });
-
-    const forgetTask = () => ctx.browser.act('tasks.forget', { taskID });
-    const forgetAccount = () => ctx.browser.act('google.forget-account', { accountID });
-    const before = first === 'task' ? await forgetTask() : await forgetAccount();
-    const after = first === 'task' ? await forgetAccount() : await forgetTask();
-
-    ctx.advance(84 * 60_000);
-    ctx.script({ text: 'Dry.' });
-
-    await ctx.browser.act('kernel.resume', { only });
-    await ctx.post('How is the soil?');
-
-    await waitFor(() => {
-      expect(ctx.requests).toHaveLength(1);
-    });
-
-    const heard = JSON.stringify(ctx.requests[0]?.messages);
-
-    expect(before.kind).toBe('done');
-    expect(after.kind).toBe('done');
-    expect(heard).toInclude('How is the soil?');
-    expect(heard).not.toInclude('Seed check');
-    expect(heard).not.toInclude('This trigger can no longer start the task');
-  },
-);
-
 test('it wakes the conversation on matching mail and keeps delivered words after you forget the account', async () => {
   const ctx = await startGoogleTestNixie();
   const connected = await ctx.connect();
@@ -1812,123 +1775,4 @@ test('it wakes the conversation on matching mail and keeps delivered words after
   expect(forgotten.kind).toBe('done');
   expect(after).toInclude('Your marrows');
   expect(after).toInclude('orchard.example');
-});
-
-test('it tells the conversation of an account whose sign-in ended, and each run of a task once', async () => {
-  const ctx = await startGoogleTestNixie();
-
-  ctx.script(
-    { toolUses: [{ name: 'time_now', input: {} }], when: ctx.isTask },
-    { text: 'The beds look dry.', when: ctx.isTask },
-    { text: 'They still do.', when: ctx.isTask },
-    {
-      text: 'Noted.',
-      gate: Promise.withResolvers<void>().promise,
-      when: (request: ModelRequest) => !ctx.isTask(request),
-    },
-  );
-
-  await ctx.connect();
-
-  ctx.google.endGrants('wren@example.org');
-  ctx.advance(25 * 60 * 60_000);
-
-  await waitFor(async () => {
-    const listed = await ctx.listAccounts();
-
-    expect(listed.accounts).toMatchObject([{ state: 'ended' }]);
-  });
-
-  await ctx.post('Good morning.');
-
-  const taskID = await ctx.createTask('Look at the beds');
-
-  await ctx.messageTask(taskID);
-
-  const readTaskRequests = () => ctx.requests.filter((request) => ctx.isTask(request));
-
-  await waitFor(() => {
-    expect(readTaskRequests()).toHaveLength(2);
-  });
-
-  await ctx.messageTask(taskID);
-
-  await waitFor(() => {
-    expect(readTaskRequests()).toHaveLength(3);
-  });
-
-  const line = "The Google account wren@example.org doesn't work.";
-
-  const countLines = (request: ModelRequest | undefined) =>
-    JSON.stringify(request?.messages).split(line).length - 1;
-
-  expect({
-    conversation: countLines(ctx.requests.find((request) => !ctx.isTask(request))),
-    task: readTaskRequests().map((request) => countLines(request)),
-  }).toStrictEqual({ conversation: 1, task: [1, 1, 2] });
-});
-
-test.each([
-  ['with every tool', undefined],
-  ['given only the tool that sends', ['gmail_send']],
-  ['given the tool that sends and the trigger', ['gmail_send', 'google.mail-arrived']],
-])('it ends a one-off task once it read the answer to its mail, %s', async (_case, actions) => {
-  const ctx = await startGoogleTestNixie();
-
-  await ctx.connect();
-
-  ctx.script(
-    {
-      toolUses: [
-        {
-          name: 'gmail_send',
-          input: { to: ['wren@example.org'], subject: 'Seeds', text: 'When do they come?' },
-        },
-      ],
-      when: ctx.isTask,
-    },
-    { text: 'I asked, and wait for the answer.', when: ctx.isTask },
-    { text: 'They come on Tuesday.', when: ctx.isTask },
-    { text: 'Noted.', when: (request: ModelRequest) => !ctx.isTask(request) },
-  );
-
-  const taskID = await ctx.createOneOff('Look at the beds', actions);
-
-  const mailbox = ctx.google.gmail.open('wren@example.org');
-  const readTaskRequests = () => ctx.requests.filter((request) => ctx.isTask(request));
-
-  // The first look takes its place in the mailbox, and a later one finds what came since.
-  await waitFor(() => {
-    expect(readTaskRequests()).toHaveLength(2);
-    expect(mailbox.listSent()).toHaveLength(1);
-    expect(ctx.google.requests.some((request) => request.address.endsWith('/profile'))).toBeTrue();
-  });
-
-  await ctx.google.waitForAnswers();
-
-  const waiting = await ctx.readTask(taskID);
-
-  mailbox.deliver({
-    from: 'seeds@orchard.example',
-    subject: 'Re: Seeds',
-    threadID: mailbox.listSent()[0]?.threadID ?? '',
-  });
-
-  ctx.advance(3 * 60_000);
-
-  await waitFor(() => {
-    expect(readTaskRequests()).toHaveLength(3);
-  });
-
-  await waitFor(async () => {
-    const task = await ctx.readTask(taskID);
-
-    expect(task).toMatchObject({ state: 'done', report: 'They come on Tuesday.', waitsFor: [] });
-  });
-
-  const woken = JSON.stringify(readTaskRequests()[2]?.messages);
-
-  expect(waiting).toMatchObject({ state: 'waiting', waitsFor: [{ kind: 'trigger' }] });
-  expect(woken).toInclude('When do they come?');
-  expect(woken).toInclude('Re: Seeds');
 });

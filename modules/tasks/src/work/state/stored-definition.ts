@@ -5,7 +5,8 @@ const flag = z.boolean();
 const source = z.enum(['nixie', 'server', 'trigger']);
 
 // Whether a report wakes the conversation, waits for its next turn, or stays with the task.
-export const reportMode = z.enum(['wake', 'next-turn', 'none']);
+const reportMode = z.enum(['wake', 'next-turn', 'none']);
+
 export const storedActions = z.array(z.object({ name: text, source }));
 const storedUseLimit = z.object({ type: text, in: z.array(text) });
 
@@ -32,11 +33,3 @@ export const storedDefinition = z.object({
 });
 
 export type TaskDefinition = z.infer<typeof storedDefinition>;
-
-export interface WholeDefinition extends TaskDefinition {
-  // Where its tools may send, each in the one form that rules compare. Only the sealed part of an event
-  // keeps them.
-  places: string[];
-}
-
-export type ReportMode = z.infer<typeof reportMode>;

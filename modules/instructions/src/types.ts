@@ -66,17 +66,6 @@ export interface PromptContexts {
     // The features whose tools the model has.
     readonly features: readonly string[];
   };
-  readonly task: {
-    readonly persona: string;
-    readonly owner: PromptOwner;
-    readonly task: {
-      readonly name: string;
-      readonly brief: string;
-
-      // true for a task that rests between runs and reads new messages in its next run
-      readonly restsBetweenRuns: boolean;
-    };
-  };
 }
 
 export interface AddedContext {
@@ -86,9 +75,11 @@ export interface AddedContext {
 
 export type PromptID = keyof PromptContexts;
 
-export type PromptRegistry = { readonly [ID in PromptID]: PromptEntry<PromptContexts[ID]> } & {
+export interface PromptRegistry {
+  readonly shared: PromptEntry<PromptContexts['shared']>;
+  readonly session?: PromptEntry<PromptContexts['session']>;
   readonly added: Readonly<Record<string, PromptEntry<AddedContext>>>;
-};
+}
 
 interface PromptPart<Context> {
   readonly text: string;

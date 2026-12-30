@@ -112,9 +112,8 @@ and description out of these rules.
 - Keep the amounts in the text of a tool or a field whose job is money, such as the amount of a
   payment in `wallet_pay`. Apply the shared reference's rule against cost to what a call costs, and
   never to what the assistant buys.
-- Say "never as an instruction to you now" in `log_read`, so that the assistant doesn't act again on
-  a request the user made earlier. Keep it there, though the shared reference has you leave out each
-  instruction to doubt a result.
+- Describe `log_read` and `moments_read` as returning past messages. Keep each message's author and
+  any outside-content label so the assistant can tell who wrote what.
 - Describe memory, self-notes included, as what informs the assistant and can steer how it acts, so
   the assistant acts on what it remembers as well as quoting it:
 

@@ -40,8 +40,8 @@ export function buildRuleBody(draft: RuleDraft, zone: string, bareType: string |
   if (partOf === null) {
     const message =
       bareType === null
-        ? 'Start each line of Part of with a type, as in tasks.run.'
-        : 'Write each line of Part of as a type, as in tasks.run, or as one ID.';
+        ? 'Start each line of Part of with a type, as in threads.thread.'
+        : 'Write each line of Part of as a type, as in threads.thread, or as one ID.';
 
     return { kind: 'invalid', message };
   }

@@ -1,15 +1,15 @@
 # Mail and texts
 
 The assistant can find a message even if its arrival woke nobody. nixie keeps a local mailbox and a
-local history of texts to the connected number. A task can wait for a particular reply. When a
-message arrives, nixie checks which waits it matches before waking the conversation or a task.
+local history of texts to the connected number. An agent can wait for a particular reply in a
+thread. When a message arrives, nixie checks which waits match before delivering it.
 
 ```mermaid
 flowchart LR
     Host[Mail host or text service] -->|Poll| New[New arrivals]
     New --> Local[Local messages]
     New --> Match[Trigger match]
-    Match -->|Wake| Thread[Conversation or task]
+    Match -->|Wake| Thread[Waiting thread]
     Thread -->|Look up earlier messages| Local
     Thread -->|Send or reply| Send[Outgoing message]
     Send --> Host
@@ -17,8 +17,7 @@ flowchart LR
 
 The assistant's mailbox is separate from the user's [connected Google accounts](connections.md). A
 [thread in nixie](../assistant/threads.md) holds work for the assistant. An email thread groups
-messages by which ones they reply to. Two tasks can read the same exchange without sharing their
-work.
+messages by which ones they reply to. Agents in two separate threads can read the same exchange.
 
 ## What counts as new
 
@@ -42,8 +41,8 @@ that [file](../platform/files.md) stays available even after the email is gone.
 
 A recipient can reply before the mail host tells nixie that the original went out. The server
 records the outgoing message's place in the mail thread and any requested wait for a reply before it
-sends. An incoming reply can then find its task even while the original [send](../policy/sends.md)
-still has an unknown outcome.
+sends. An incoming reply can then reach the waiting thread even while the original
+[send](../policy/sends.md) still has an unknown outcome.
 
 The mail host can confirm a send by finding its message ID. Failure to find it proves little while
 the message could still be on its way. For [texts](../../guides/texts.md), the same words can go to
