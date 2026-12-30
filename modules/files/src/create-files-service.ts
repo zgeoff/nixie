@@ -373,11 +373,6 @@ export function createFilesService(options: FilesOptions): FilesService {
 
       return pickInfo(saved);
     },
-    readBytes: async (fileID) => {
-      const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
-
-      return readContents(saved, toFileRead);
-    },
     readPicture: async (fileID, fit) => {
       const saved = await readContext().read((tx) => readSaved(tx.wired, fileID));
 

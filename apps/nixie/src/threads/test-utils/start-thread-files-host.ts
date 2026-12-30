@@ -199,7 +199,7 @@ export async function startThreadFilesHost() {
       return page.map((message) => message.value);
     },
 
-    // The name of a file as a thread reads it, or null when it is gone.
+    // The name of a file as a thread reads it, or null when nixie has no name to give.
     readName: async (fileID: string) => {
       const info = await filing.readThreadFile.readInfo(fileID);
 

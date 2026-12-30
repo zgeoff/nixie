@@ -43,7 +43,7 @@ async function setupTest() {
   createSurfaceHost({ host: { ...running.host, shortIDs }, words });
 
   return {
-    show: (input: JsonValue, asked: { threadID?: string; count?: number } = {}) =>
+    show: (input: JsonValue, asked: { count?: number } = {}) =>
       running.read(shed, (tx) =>
         readPictureAnswer(words, tx.wired, { input, threadID: 'home', count: 0, ...asked }),
       ),

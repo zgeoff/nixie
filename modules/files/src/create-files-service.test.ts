@@ -153,7 +153,7 @@ test('it keeps a saved file readable and in the list a backup checks after repla
   const folder = await listKeptInFolder(host.host.store);
 
   expect({
-    read: await host.service.readThreadFile.readBytes(file),
+    read: await host.readBytes(file),
     folder: folder.map((kept) => kept.name),
   }).toStrictEqual({
     read: {

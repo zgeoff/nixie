@@ -54,7 +54,8 @@ export interface SaveOptions {
 export type FileRead =
   | { readonly kind: 'read'; readonly file: FileInfo; readonly bytes: Uint8Array<ArrayBuffer> }
 
-  // unknown, forgotten, or saved by another feature when using readOwn
+  // unknown, forgotten, never saved, without its stored bytes, or another feature's in a read of the
+  // feature's own files
   | { readonly kind: 'missing' }
   | { readonly kind: 'damaged'; readonly detail: string };
 
@@ -199,7 +200,7 @@ export type PictureRead =
       readonly height: number;
     }
 
-  // unknown or forgotten
+  // unknown, forgotten, never saved, or without its stored bytes
   | { readonly kind: 'missing' }
   | { readonly kind: 'damaged'; readonly detail: string }
 
@@ -234,7 +235,6 @@ export interface ThreadFiles {
   // The type of a file's subject, by which its short ID is found.
   readonly subjectType: string;
   readonly readInfo: (fileID: string, wired?: WiredRead) => Promise<FileInfo | DamagedFile | null>;
-  readonly readBytes: (fileID: string) => Promise<FileRead>;
 
   // The picture, or the part that fit names, as a copy that nixie never stores.
   readonly readPicture: (fileID: string, fit: PictureFit) => Promise<PictureRead>;

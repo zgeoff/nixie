@@ -479,7 +479,7 @@ export interface ThreadFiles {
   // The type of a file's subject, by which its short ID is found.
   readonly subjectType: string;
 
-  // null for a file that is unknown or forgotten. With wired, it reads inside that transaction.
+  // null for a file that is unknown, forgotten or never saved. With wired, it reads inside that transaction.
   readonly readInfo: (
     fileID: string,
     wired?: WiredRead,
