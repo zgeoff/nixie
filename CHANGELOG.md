@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.207.2](https://github.com/zgeoff/nixie/compare/v0.207.1...v0.207.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* **restore:** reject conflicting backup attachments ([#2966](https://github.com/zgeoff/nixie/issues/2966)) ([3fc1398](https://github.com/zgeoff/nixie/commit/3fc1398c6d45dbd230b50505e76928d27718428e))
+
 ## [0.207.1](https://github.com/zgeoff/nixie/compare/v0.207.0...v0.207.1) (2026-12-30)
 
 
