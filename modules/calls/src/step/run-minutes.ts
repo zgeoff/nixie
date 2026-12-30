@@ -1,5 +1,6 @@
 import { toErrorFields } from '@heynixie/logger';
 import { MINUTE_MS, TICK_MS } from '../constants.ts';
+import { hasMissedMinute } from '../end/has-missed-minute.ts';
 import { writeCallEnd } from '../end/write-call-end.ts';
 import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { readCall } from '../state/read-call.ts';
@@ -8,7 +9,8 @@ import { readIsRuledOut } from './read-is-ruled-out.ts';
 import type { CallStep } from './types.ts';
 
 // Charges each minute of a live call as it starts, though the browser or the speech service may be away
-// by then, until the signal. A rule that denies the speech service ends the call in place of a charge.
+// by then, until the signal. A rule that denies the speech service ends the call in place of a charge,
+// and so does a time that nixie was off.
 export async function runMinutes(
   parts: CallParts,
   step: CallStep,
@@ -56,8 +58,12 @@ async function writeNextMinute(parts: CallParts, step: CallStep, callID: string)
       return;
     }
 
-    await (isDenied
-      ? writeCallEnd(tx, parts, { callID, endedBy: 'dropped', isRuledOut: true })
-      : writeOwedMinutes(tx, parts, call));
+    if (isDenied) {
+      await writeCallEnd(tx, parts, { callID, endedBy: 'dropped', isRuledOut: true });
+    } else if (hasMissedMinute(call, tx.nowMs)) {
+      await writeCallEnd(tx, parts, { callID, endedBy: 'dropped' });
+    } else {
+      await writeOwedMinutes(tx, parts, call);
+    }
   });
 }
