@@ -139,7 +139,7 @@ export function skills(options: SkillsOptions) {
         return pickDecision({ ...query, listed }, signal);
       },
 
-    // Checks the names that an action gives something else, such as a new task.
+    // Checks the names that an action gives something else, such as an agent.
     pickNamed: kit.readPort(
       async (tx, action: AskingTx['action'], names: readonly string[]): Promise<NamedSkills> => {
         const asker = await readAsker({ wired: tx.wired, action });

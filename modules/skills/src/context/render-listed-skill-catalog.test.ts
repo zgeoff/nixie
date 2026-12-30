@@ -6,7 +6,7 @@ test('it gives the line of missing skills alone when no skill of the list is lef
   expect(renderListedSkillCatalog([], ['orchard', 'garden'], 1000)).toBe(
     [
       '<missing-skills>',
-      "Your skill list names these skills, but nixie no longer has them, so you can't read them: orchard, garden. Say so in your report.",
+      "Your skill list names these skills, but nixie no longer has them, so you can't read them: orchard, garden. Say so in your reply.",
       '</missing-skills>',
     ].join('\n'),
   );
@@ -19,7 +19,7 @@ test('it keeps the line of missing skills when the cap leaves room for no descri
     0,
   );
 
-  expect(catalog).toEndWith('orchard. Say so in your report.\n</missing-skills>');
+  expect(catalog).toEndWith('orchard. Say so in your reply.\n</missing-skills>');
 });
 
 test('it gives nothing for an empty list', () => {
