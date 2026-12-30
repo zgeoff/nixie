@@ -944,7 +944,6 @@ test.each([
   const stage = 'nixie.db.restoring-a1B2c3';
   const kept = join(stage, row.subfolder);
 
-  ctx.writeFilesFolder(stage, { '.nixie-restore': '' });
   ctx.writeFilesFolder(kept, { attachment: 'a picture of the beans' });
   ctx.linkFolder('files-alias', kept);
 

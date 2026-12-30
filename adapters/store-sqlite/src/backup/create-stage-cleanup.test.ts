@@ -51,6 +51,18 @@ test('it clears the stage of a store that sits in the files folder', () => {
   expect(ctx.readStages()).toStrictEqual([]);
 });
 
+test('it leaves a backup in a folder that is named as a stage', () => {
+  const ctx = setupTest();
+
+  ctx.writeStoreWithStage('nixie.db');
+
+  writeFileSync(join(ctx.folder, 'nixie.db.restoring-a1B2c3', 'keys.db'), 'the keys of a backup');
+
+  ctx.createCleanup('nixie.db')();
+
+  expect(ctx.readStages()).toStrictEqual(['nixie.db.restoring-a1B2c3']);
+});
+
 test('it leaves the stage of a store that the symlink is moved to after the store was opened', () => {
   const ctx = setupTest();
 
