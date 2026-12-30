@@ -22,12 +22,14 @@ import type {
   Capability,
   CapabilityOptions,
   Feature,
+  FindActor,
   Host,
   HostPlan,
   IDSource,
   KernelPorts,
   LateNotice,
   LeftOut,
+  ListActors,
   OperationMap,
   OperationsOf,
   Outbox,
@@ -91,6 +93,12 @@ export interface TestHostOptions<
   // Cuts the host's own secrets from each payload the log keeps; nothing by default.
   readonly scrubPayload?: ScrubPayload;
   readonly actors?: readonly TestActor[];
+
+  // The actors added beyond those, as a distribution looks them up; none by default.
+  readonly findActor?: FindActor;
+  readonly listActors?: ListActors;
+
+  // Whether the chain of callers behind work resolves; every one does by default.
   readonly startMs?: number;
 
   // Receives each late notice; by default the test outbox records it and delivers.
@@ -296,6 +304,8 @@ async function startOnStore<
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
     yourActorID: OWNER.id,
+    ...(options.findActor === undefined ? {} : { findActor: options.findActor }),
+    ...(options.listActors === undefined ? {} : { listActors: options.listActors }),
     ...(options.network === undefined ? {} : { network: options.network }),
     whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),

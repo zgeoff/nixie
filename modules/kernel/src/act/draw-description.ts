@@ -2,7 +2,7 @@ import type { ReadTransaction } from '../core-tier/types.ts';
 import type { InstalledOperation } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildTxScope } from '../transactions/build-tx-scope.ts';
-import type { Description, Question } from '../types.ts';
+import type { ActionID, Description, Question } from '../types.ts';
 import { buildActionOrigin } from './build-action-origin.ts';
 import { buildJSONDigest } from './build-json-digest.ts';
 import { parsePlainData } from './parse-plain-data.ts';
@@ -14,6 +14,7 @@ export interface DrawnQuestion {
 }
 
 export interface DrawRequest {
+  readonly actionID: ActionID;
   readonly installed: InstalledOperation;
   readonly asker: ActionAsker;
   readonly value: unknown;
@@ -43,6 +44,7 @@ export async function drawDescription(
         nowMs: deps.context.clock.now(),
         reads: null,
         writes: null,
+        actionID: request.actionID,
       },
     ),
   );

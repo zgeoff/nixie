@@ -38,6 +38,7 @@ import { writeLookDue } from '../runs/write-look-due.ts';
 import { writeRunBegan } from '../runs/write-run-began.ts';
 import { writeRunStopped } from '../runs/write-run-stopped.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
+import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import { THREADS_PROJECTION } from '../state/threads-projection.ts';
 import { readNextThread } from '../steps/read-next-thread.ts';
@@ -378,6 +379,11 @@ export function createThreadsService(
     readRecord: kit.readPort((tx, threadID, query) =>
       readRecordMessages(tx, { threadID, query }, known.types),
     ),
+    readCause: kit.readPort(async (tx, threadID) => {
+      const thread = await readThreadRow(tx, threadID);
+
+      return thread === null ? [] : collectThreadSubjects(thread);
+    }),
     wasTyped: kit.readPort((tx, action, typed) =>
       readWasTyped(tx, { action, text: typed }, known.types),
     ),
@@ -426,8 +432,10 @@ export function createThreadsService(
           ...stepPorts,
           operationsFor: options.operationsFor,
           isTrigger,
-          makeCapability: (reach, cause, grantOptions) =>
-            context.capability(options.actorID, reach, cause, grantOptions),
+          actorID: options.actorID,
+          ...(options.resolveWorker === undefined ? {} : { resolveWorker: options.resolveWorker }),
+          makeCapability: (actorID, reach, cause, grantOptions) =>
+            context.capability(actorID, reach, cause, grantOptions),
           openNetwork: context.openNetwork,
         };
 
@@ -445,8 +453,8 @@ export function createThreadsService(
               subjectTypes: [THREAD_SUBJECT_TYPE, HOLD_SUBJECT_TYPE],
             },
             work: async (ctx) => {
-              // Threads whose cause was stopped this round, which wait for the next wake.
-              const revoked = new Set<string>();
+              // Threads that nothing can step this round, which wait for the next wake.
+              const skipped = new Set<string>();
 
               while (!ctx.closing.aborted) {
                 const next = await ctx.read((tx) =>
@@ -456,7 +464,7 @@ export function createThreadsService(
                       feature: installed.feature,
                       runsWhileHeld: deps.options.runsWhileHeld,
                     },
-                    new Set([...steps.keys(), ...revoked]),
+                    new Set([...steps.keys(), ...skipped]),
                     failed,
                   ),
                 );
@@ -477,8 +485,8 @@ export function createThreadsService(
 
                   failed.delete(threadID);
 
-                  if (end === 'revoked') {
-                    revoked.add(threadID);
+                  if (end !== 'ended') {
+                    skipped.add(threadID);
                   }
                 } catch (error) {
                   // Moved to the back, behind each thread that failed before it.

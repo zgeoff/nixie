@@ -14,8 +14,7 @@ import type {
   SummaryTarget,
   ThreadToolUses,
 } from '@heynixie/agent';
-import { CALL_PROMPT, SUMMARY_ROLE, isCallThreadID } from '@heynixie/calls';
-import type { CallsOptions } from '@heynixie/calls';
+import { CALL_PROMPT } from '@heynixie/calls';
 import type { CodingOptions } from '@heynixie/coding';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
@@ -43,10 +42,13 @@ import { WIDGET_SKILL } from '@heynixie/screens';
 import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
-import type { ThreadSkills } from '@heynixie/skills';
 import { toTaskID } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
+import { buildNixieAgents } from '../agents/build-nixie-agents.ts';
+import { buildProfilePorts } from '../agents/build-profile-ports.ts';
+import { readInboxSkills } from '../agents/read-inbox-skills.ts';
+import { readInboxWorker } from '../agents/read-inbox-worker.ts';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { buildNixieCoding } from '../coding/build-nixie-coding.ts';
@@ -61,6 +63,7 @@ import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
   NIXIE_TRIGGERS,
+  RULE_SETTINGS,
   TASKS_FEATURE,
   TASK_SETTING_TOOLS,
   TRIGGER_DESCRIPTIONS,
@@ -72,11 +75,13 @@ import type { NixieTasksOptions } from '../tasks/build-nixie-tasks.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
+import { collectNixieOperations } from './collect-nixie-operations.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
 import { logUnusedPrompts } from './log-unused-prompts.ts';
 import { makeContextReader } from './make-context-reader.ts';
+import { makeReadCallOpening } from './make-read-call-opening.ts';
 import { makeThreadNames } from './make-thread-names.ts';
 import { pickNixieTaskTools } from './pick-nixie-task-tools.ts';
 import { SESSION_PARTS } from './session-parts.ts';
@@ -101,7 +106,12 @@ export interface NixieAssistantNeeds {
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<
     ReturnType<typeof createRules>,
-    'collectWiderPlaces' | 'offerGrant' | 'parseGrantPlaces' | 'takeBackGrant' | 'trimGrant'
+    | 'readLimitsNaming'
+    | 'collectWiderPlaces'
+    | 'offerGrant'
+    | 'parseGrantPlaces'
+    | 'takeBackGrant'
+    | 'trimGrant'
   >;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
@@ -128,6 +138,7 @@ export interface NixieAssistantNeeds {
 
   // Each card that waits for the user.
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
+  readonly onRetireAgent: Parameters<typeof buildNixieAgents>[1]['onRetire'];
 
   // Sends a due reminder's name to the user's phone, in the commit that delivers it.
   readonly notifyDue: (wired: WiredTx, name: string) => Promise<unknown>;
@@ -163,6 +174,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   // It delivers each late result.
   const threading = threads.create({
     actorID: actors.assistant.id,
+    resolveWorker: (wired, inboxID, cause) =>
+      readInboxWorker(wired, inboxID, cause, { registry, originalActorID: actors.assistant.id }),
     userID: actors.owner.id,
     operationsFor: (kind) => [...reach.forKind(kind), ...listContextOperations()],
     isKindNamed: reach.isKindNamed,
@@ -220,11 +233,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const skilling = skills({
     isOwner,
 
-    // The conversation and a call have every skill that is on, and a task those it was given.
-    readListed: (wired, threadID): Promise<ThreadSkills> =>
-      threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
-        ? Promise.resolve('all')
-        : tasked.readTaskSkills(wired, threadID),
+    readListed: (wired, threadID, actorID) =>
+      readInboxSkills(wired, threadID, actorID, { registry, tasked }),
     included: [WIDGET_SKILL],
   });
 
@@ -286,8 +296,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readIsRetired: (wired, action, subject): Promise<boolean> =>
       remembering.readIsRetired(wired, action, subject),
     readShortID: makeReadShortID(words),
-    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
-      running.readThreadModel(wired, threadID),
+    readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
     readZone,
     scrubText: needs.secretsService.scrubText,
     noteChars: parts.noteChars,
@@ -305,10 +314,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     scrubText: needs.secretsService.scrubText,
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
-    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
-      running.readThreadModel(wired, threadID),
-    readTranscript: (wired, action): Promise<{ readonly openedSeq: number } | null> =>
-      running.readTranscript(wired, action),
+    readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
+    readTranscript: (wired, action) => running.readTranscript(wired, action),
     readTaskOwnNotes: (wired, threadID): Promise<boolean> =>
       tasked.readOwnNotesGrant(wired, threadID),
   });
@@ -372,6 +379,21 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const surfaces = needs.listSurfaces(execute);
 
+  const registry = buildNixieAgents(actors, {
+    ownerName,
+    reach,
+    surfaces,
+    collectOperations: collectNixieOperations,
+    memory: remembering.feature,
+    accounts: needs.taskAccounts,
+    pickSkills: skilling.pickNamed,
+    places: needs.ruling,
+    lapseDays: (parts.ruleSettings ?? RULE_SETTINGS).lapseDays.action,
+    readLimitsNaming: needs.ruling.readLimitsNaming,
+    readWaitingQuestions: needs.readWaitingQuestions,
+    onRetire: needs.onRetireAgent,
+  });
+
   const listTriggers = () => {
     const usable = reach.forKind(TASKS_FEATURE);
 
@@ -424,22 +446,24 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const guest = parts.model?.sandboxes?.kind;
 
+  const profilePorts = buildProfilePorts({
+    registry,
+    originalActorID: actors.assistant.id,
+    modelChoice: needs.modelChoice,
+    modelOptions: {
+      readSandboxHost: needs.readSandboxHost,
+      onRequestPriced: needs.onRequestPriced,
+      log: needs.log,
+    },
+    readTaskModel: tasked.readTaskModel,
+  });
+
   // With no model the service still owns the transcript and agent.thread, which installation
   // needs, and each turn waits for a model.
   const running: AgentService = agent.create<ProviderProfile>({
     harness: parts.model?.harness ?? null,
     ...(guest === undefined ? {} : { guest: sandboxes.persistent(guest) }),
-    model: needs.modelChoice.buildAgentModel({
-      tasks: {
-        feature: TASKS_FEATURE,
-        readTaskModel: tasked.readTaskModel,
-      },
-      readSandboxHost: needs.readSandboxHost,
-      askRoles: { [SUMMARY_ROLE]: 'conversation' },
-      alsoWakesOn: ['rules.rule'],
-      onRequestPriced: needs.onRequestPriced,
-      log: needs.log,
-    }),
+    model: profilePorts.model,
     scrubber: needs.secretsService,
     ...(parts.loop === undefined ? {} : { loop: parts.loop }),
     watchedThreadID: CONVERSATION_THREAD_ID,
@@ -453,6 +477,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readSkills: (ask, signal) =>
         hostReads.read((wired) => skilling.catalog(wired, ask, signal), signal),
       readTaskContext: tasked.readTaskContext,
+      readSharedMemory: profilePorts.readSharedMemory,
       readWeekLine: momentKeeping.readWeekLine,
     }),
     listContextOperations,
@@ -476,39 +501,25 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     outage: parts.outage ?? null,
   });
 
-  const readCallOpening: CallsOptions['readOpening'] = async (wired, query) => {
-    const zone = await readZone(wired);
-
-    const pinned = await remembering.readPinnedContext(wired, {
-      threadID: query.threadID,
-      conversationThreadID: CONVERSATION_THREAD_ID,
-      zone,
-      newID: () => parts.ids.uuid(),
-    });
-
-    const chat = await chatting.readRecentChat(wired, query.limit);
-
-    return {
-      pinned,
-      chat: chat.map((line) => ({
-        who: line.who,
-        text: needs.secretsService.scrubText(line.text),
-      })),
-    };
-  };
-
   return {
     isOwner,
     isCodeFile: coding.isCodeFile,
     readTaskGrant: tasked.readTaskGrant,
+    agents: registry,
     threads: threading,
     agent: running,
     readShortID: hostReads.readShortID,
     resolveShortID: hostReads.resolveShortID,
 
-    // What the speech model is told as a call opens.
     renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
-    readCallOpening,
+    readCallOpening: makeReadCallOpening({
+      readAgent: registry.readByActor,
+      readChat: chatting.readRecentChat,
+      readPinned: remembering.readPinnedContext,
+      readZone,
+      newID: () => parts.ids.uuid(),
+      scrubText: needs.secretsService.scrubText,
+    }),
 
     // What each start logs about the prompts.
     instructions: {
@@ -527,6 +538,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     // What keeps a send that the user stopped from going.
     guardPolicy: chatting.guardPolicy,
     features: [
+      registry.feature,
       chatting.feature,
       skilling.feature,
       keeping.feature,

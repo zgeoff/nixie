@@ -13,6 +13,7 @@ export async function readInstructions(
   gate: InstructionGate | undefined,
   use: ToolUse,
   named: readonly GatedOperation[],
+  actorID: string,
 ): Promise<ToolOutcome | null> {
   const texts: string[] = [];
   const shownItems: string[] = [];
@@ -22,6 +23,7 @@ export async function readInstructions(
     const decision = await gate?.(
       {
         threadID: use.threadID,
+        actorID,
         operation: one.operation,
         name: one.name,
         toolName: one.toolName,

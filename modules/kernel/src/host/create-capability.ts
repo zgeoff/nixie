@@ -8,6 +8,7 @@ import type { ActionsEnv } from '../act/types.ts';
 import { isBroughtAllowed } from '../authoring/is-brought-allowed.ts';
 import type { UseLimit } from '../authoring/is-use-allowed.ts';
 import type { EventEnvelope, SubjectRef } from '../core-tier/types.ts';
+import { readActorHold } from '../holds/read-actor-hold.ts';
 import type { InstalledOperation, KernelContext } from '../kernel-parts.ts';
 import type { ActOptions, ActionResult, Actor, Listing, UntypedCapability } from '../types.ts';
 import { buildListing, isEntryResultKept } from './build-listing.ts';
@@ -26,6 +27,7 @@ export interface CapabilityDeps {
 export interface CapabilityGrant {
   readonly actor: Actor;
   readonly reach: readonly string[];
+  readonly onlyOperations?: readonly string[];
   readonly cause: readonly SubjectRef[];
   readonly onlyUses: readonly UseLimit[];
 
@@ -42,13 +44,17 @@ export interface CapabilityGrant {
 // the reach is unreachable even when a caller gets past the type check, and narrowing never widens.
 // An entry that stands for what a feature brings reaches the operations it brings at each call.
 export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): UntypedCapability {
-  const reach = new Set(grant.reach);
-
+  const isAllowed = (name: string) => grant.onlyOperations?.includes(name) ?? true;
   const operations = deps.context.operations;
 
-  const bringers = new Set(grant.reach.flatMap((name) => operations.findBringer(name) ?? []));
+  const granted = grant.reach.filter(
+    (name) => isAllowed(name) || operations.findBringer(name) !== null,
+  );
 
-  const installed = grant.reach
+  const reach = new Set(granted);
+  const bringers = new Set(granted.flatMap((name) => operations.findBringer(name) ?? []));
+
+  const installed = granted
     .filter((name) => operations.findBringer(name) === null)
     .map((name) => readInstalled(deps, name));
 
@@ -84,14 +90,22 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
   const listBrought = (by: string): readonly InstalledOperation[] =>
     operations
       .listBrought(by)
-      .filter((entry) => isBroughtAllowed(grant.onlyUses, { ...entry, broughtBy: by }));
+      .filter(
+        (entry) =>
+          isAllowed(entry.name) && isBroughtAllowed(grant.onlyUses, { ...entry, broughtBy: by }),
+      );
 
   const listReached = (): readonly InstalledOperation[] =>
-    grant.reach.flatMap((name) => {
+    granted.flatMap((name) => {
       const bringer = operations.findBringer(name);
 
       return bringer === null ? readInstalled(deps, name) : listBrought(bringer);
     });
+
+  const readActionReach = (): readonly string[] =>
+    grant.onlyOperations === undefined
+      ? granted.filter((name) => (operations.get(name)?.broughtBy ?? null) === null)
+      : listReached().map((entry) => entry.name);
 
   const findReached = (name: string): InstalledOperation | undefined => {
     const entry = operations.get(name);
@@ -154,7 +168,7 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       actor: grant.actor,
       cause: grant.cause,
       onlyUses: grant.onlyUses,
-      reach: grant.reach,
+      reach: readActionReach(),
       run: grant.run,
       operation: name,
       input,
@@ -185,9 +199,11 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
   return {
     actor: grant.actor,
     cause: grant.cause,
-    reach: grant.reach,
+    reach: granted,
     onlyUses: grant.onlyUses,
-    origin: buildActionOrigin(operations, grant),
+    get origin() {
+      return buildActionOrigin(operations, { ...grant, reach: readActionReach() });
+    },
     actByName,
     digest: (name, input) => {
       const entry = findReached(name);
@@ -258,16 +274,10 @@ export function createCapability(deps: CapabilityDeps, grant: CapabilityGrant): 
       }
 
       return createCapability(deps, {
-        actor: grant.actor,
+        ...grant,
         reach: narrower,
         cause: [...grant.cause, ...cause],
         onlyUses: [...grant.onlyUses, ...onlyUses],
-        run: grant.run,
-        inspection: grant.inspection,
-        transport: grant.transport,
-        ...(grant.marksSecretOutput === undefined
-          ? {}
-          : { marksSecretOutput: grant.marksSecretOutput }),
       });
     },
     findAction: readFoundAction,
@@ -302,6 +312,7 @@ const FOLLOW_EVERY_MS = 250;
 interface FollowScope {
   readonly isWholeLog: boolean;
   readonly features: ReadonlySet<string>;
+  readonly actorID: string;
   readonly cause: readonly SubjectRef[];
 }
 
@@ -317,10 +328,18 @@ async function* followLog(
   while (!signal.aborted) {
     const query = { afterSeq: cursor, limit: 100 };
 
-    const page = await deps.context.read(async (ktx) => ({
-      stopped: await readStoppedCause(ktx, scope.cause),
-      events: await deps.context.log.read(ktx.tx, query),
-    }));
+    // An actor the host can't resolve reads nothing until the lookup names it again.
+    const page = await deps.context.read(async (ktx) => {
+      const unbound = await readActorHold(ktx, deps.context, {
+        actorID: scope.actorID,
+        cause: scope.cause,
+      });
+
+      return {
+        stopped: await readStoppedCause(ktx, scope.cause),
+        events: unbound === null ? await deps.context.log.read(ktx.tx, query) : [],
+      };
+    });
 
     if (page.stopped !== null) {
       return;
@@ -353,6 +372,7 @@ function buildFollowScope(
   return {
     isWholeLog: grant.inspection,
     features: new Set(installed.map((entry) => entry.feature)),
+    actorID: grant.actor.id,
     cause: grant.cause,
   };
 }

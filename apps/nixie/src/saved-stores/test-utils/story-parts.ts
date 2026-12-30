@@ -1,5 +1,6 @@
 import { AGENT_STORY } from './agent-story.ts';
 import { AGENT_TRANSCRIPT_STORY } from './agent-transcript-story.ts';
+import { AGENTS_STORY } from './agents-story.ts';
 import { CALLS_STORY } from './calls-story.ts';
 import { CODE_STORY } from './code-story.ts';
 import { CODING_STORY } from './coding-story.ts';
@@ -59,6 +60,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   THREADS_STORY,
   THREAD_TASKS_STORY,
   AGENT_STORY,
+  AGENTS_STORY,
   AGENT_TRANSCRIPT_STORY,
   NOTEBOOK_STORY,
   PLACES_STORY,

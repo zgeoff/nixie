@@ -23,7 +23,7 @@ export function buildKernelOperations(
     ['kernel.activity', buildActivityEntry(kit)],
     ['kernel.result', buildResultEntry(kit)],
     ['kernel.forget', buildForgetEntry(kit)],
-    ['kernel.actors', buildActorsEntry()],
+    ['kernel.actors', buildActorsEntry(kit)],
     ['kernel.pause', buildPauseEntry(kit)],
     ['kernel.resume', buildResumeEntry(kit)],
     ['kernel.status', buildStatusEntry(kit)],

@@ -24,6 +24,9 @@ memories and recent chat. xAI charges for each minute.
 1. Press "Start a call", and let the browser use the microphone. Expect: "Connected".
 2. Talk. You can move to any other page of nixie during the call.
 
+When you start a call, you talk to your default agent. When you answer a ring, you talk to the agent
+that rang you.
+
 When the call ends, the conversation gets a summary of it. To read every word, press "Show the
 words" on the "Calls" page before you load the page again or start another call. nixie keeps no
 sound.

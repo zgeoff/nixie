@@ -26,6 +26,7 @@ import { claimQuestion, readCurrentCard, readQuestionRow } from './claim-questio
 import { closeQuestion } from './close-question.ts';
 import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
 import { isCausedBy } from './decisions/is-caused-by.ts';
+import { isWithdrawnOnStop } from './decisions/is-withdrawn-on-stop.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
 import { QUESTION_SCHEMAS } from './question-schemas.ts';
 import { readCanRetry } from './read-can-retry.ts';
@@ -198,7 +199,7 @@ async function withdrawQuestions(
 
       const action = await parts().actions.readActionFacts(ktx, actionID);
 
-      if (action === null || !isCausedBy(action.cause, by.cause)) {
+      if (action === null || !isWithdrawnOnStop(row.reason, action.cause, by.cause)) {
         continue;
       }
     }

@@ -1,5 +1,6 @@
-import type { ParseResult } from '@marcbachmann/cel-js';
+import type { ASTNode, ParseResult } from '@marcbachmann/cel-js';
 import { buildConditionView } from './build-condition-view.ts';
+import { collectConditionChildren } from './collect-condition-children.ts';
 import { collectPlaceLiterals } from './collect-place-literals.ts';
 import { maxConditionChars, maxConditionDepth, maxConditionNodes } from './constants.ts';
 import { getConditionDepth } from './get-condition-depth.ts';
@@ -52,6 +53,7 @@ export function makeConditionCompiler(): ConditionCompiler {
     }
 
     const view = buildConditionView(parsed.ast);
+    const readsActor = hasActorName(parsed.ast);
 
     const capitals = collectPlaceLiterals(parsed.ast)
       .map((literal) => literal.text)
@@ -73,7 +75,10 @@ export function makeConditionCompiler(): ConditionCompiler {
     const wrapped = pickTypeRefusal(runnable.check());
 
     return (
-      wrapped ?? { check: { ok: true, view, capitals: [...new Set(capitals)] }, run: runnable }
+      wrapped ?? {
+        check: { ok: true, view, readsActor, capitals: [...new Set(capitals)] },
+        run: runnable,
+      }
     );
   };
 }
@@ -101,6 +106,18 @@ function describeError(error: unknown): string {
     typeof error.summary === 'string'
     ? error.summary
     : 'the condition does not parse';
+}
+
+function hasActorName(node: ASTNode): boolean {
+  if (node.op === 'id') {
+    return node.args === 'actor';
+  }
+
+  if (node.op === 'rcall' && (node.args[0] === 'all' || node.args[0] === 'exists')) {
+    return hasActorName(node.args[1]);
+  }
+
+  return collectConditionChildren(node).some((child) => hasActorName(child));
 }
 
 // The type check runs on the text as written, which holds each macro's receiver at its own type, and

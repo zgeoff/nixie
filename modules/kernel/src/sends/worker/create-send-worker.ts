@@ -323,7 +323,10 @@ export function createSendWorker(deps: SendsDeps, waker: Waker): SendWorker {
       for (const row of rows) {
         const send = deps.context.operations.get(row.operation)?.operation.send;
 
-        const holds = await readSendHolds(ktx, facts, row, send?.runsWhileHeld === true);
+        const holds = await readSendHolds(ktx, deps.context, facts, {
+          row,
+          runsWhileHeld: send?.runsWhileHeld === true,
+        });
 
         const isAway = isSendAway(deps.context.operations, row);
 

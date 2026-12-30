@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { ACTION_SETTLED } from '../act/constants.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { buildMarket, buildStall } from '../test-utils/build-market.ts';
 import type { StallSpec } from '../test-utils/build-market.ts';
+import { buildTestService } from '../test-utils/build-test-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { UntypedCapability } from '../types.ts';
+import type { ServiceContext, UntypedCapability } from '../types.ts';
 
 async function setupTest() {
   const testHost = await startTestHost({
@@ -277,6 +279,58 @@ test('it offers only the brought features a use limit lists', async () => {
     names: ['stall.wave', 'cart.honk'],
     rolled: { kind: 'unreachable', operation: 'cart.roll' },
   });
+});
+
+test('it saves only the permitted brought operations in an action waiting for approval', async () => {
+  const held: { context: ServiceContext | null } = { context: null };
+
+  const service = buildTestService({
+    key: 'crew',
+    start: (_uses, context) => {
+      held.context = context;
+
+      return {};
+    },
+  });
+
+  const ctx = await startTestHost({
+    features: [buildMarket()],
+    services: [service.service],
+    policy: (_wired, input) =>
+      Promise.resolve({
+        kind: input.operation === 'stall.wave' ? 'ask' : 'allow',
+        reason: { text: 'Ask before waving.', credits: [] },
+      }),
+  });
+
+  const owner = ctx.capability();
+
+  const opened = await owner.act('market.open', { name: 'stall', words: ['wave', 'nod', 'smile'] });
+
+  invariant(opened.kind === 'done' && held.context !== null);
+
+  const narrow = held.context.capability(owner.actor.id, ['what market brings'], [], {
+    onlyOperations: ['stall.wave', 'stall.nod'],
+    onlyUses: [{ type: 'market', in: ['stall.wave', 'stall.smile'] }],
+  });
+
+  const asked = await narrow.actByName('stall.wave', {});
+
+  invariant(asked.kind === 'asked');
+
+  const events = await ctx.readOpenedLog();
+
+  const settled = events.find(
+    (event) =>
+      event.envelope.kind === ACTION_SETTLED && event.envelope.subject.id === asked.actionID,
+  );
+
+  expect({
+    wave: narrow.origin.mayUse('stall.wave'),
+    nod: narrow.origin.mayUse('stall.nod'),
+    smile: narrow.origin.mayUse('stall.smile'),
+    reach: settled?.envelope.clear['reach'],
+  }).toStrictEqual({ wave: true, nod: false, smile: false, reach: ['stall.wave'] });
 });
 
 test('it reaches no brought feature from a capability that names only fixed operations', async () => {

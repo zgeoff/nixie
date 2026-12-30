@@ -1,5 +1,6 @@
 import type { Asks, ToolListOptions, ToolStep, ToolSurface } from '@heynixie/agent';
 import type {
+  ActionOrigin,
   Actor,
   Clock,
   EventID,
@@ -137,6 +138,11 @@ export interface CallsOptions {
   readonly log: Log;
   readonly conversationThreadID: string;
 
+  readonly readAgentSubject?: WiredReadPort<
+    [call: { readonly startedBy: 'you' | 'nixie'; readonly action: ActionOrigin }],
+    SubjectRef | null
+  >;
+
   // What the assistant's texts call the user.
   readonly ownerName: string;
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
@@ -152,7 +158,7 @@ export interface CallsOptions {
   ) => Promise<string | null>;
   readonly renderInstructions: (wired: WiredRead) => Promise<string>;
   readonly readOpening: WiredReadPort<
-    [query: { readonly threadID: string; readonly limit: number }],
+    [query: { readonly threadID: string; readonly actorID: string; readonly limit: number }],
     CallOpening
   >;
 

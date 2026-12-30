@@ -1,0 +1,823 @@
+import { expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Actor } from '@heynixie/kernel';
+import type { RuleBody } from '@heynixie/rules';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { systemClock } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
+import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
+import type { Nixie } from '../start/assemble-nixie.ts';
+import type { NixieHost } from '../start/open-nixie-host.ts';
+import { systemIDs } from '../start/system-ids.ts';
+import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
+import { stopTestNixie } from '../start/test-utils/stop-test-nixie.ts';
+import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+
+interface NewAgent {
+  readonly tools: readonly string[];
+  readonly memory?: boolean;
+}
+
+async function setupTest() {
+  const stack = createTestStack();
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-agents-'));
+
+  stack.defer(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const store = await writeInstalledStore(folder);
+
+  const running: { built: Nixie | null; nixie: NixieHost | null } = { built: null, nixie: null };
+
+  const start = async () => {
+    const started = await startTestNixie({
+      config: { ...store, homeZone: 'UTC' },
+      deps: { clock: systemClock, ids: systemIDs, log: throwHookFailure },
+      onBuilt: (built) => {
+        running.built = built;
+      },
+    });
+
+    invariant(started.kind === 'started', 'the host did not start');
+
+    const nixie = started.nixie;
+
+    running.nixie = nixie;
+
+    stack.defer(() => stopTestNixie(nixie));
+
+    return nixie;
+  };
+
+  const readRunning = () => {
+    invariant(running.built !== null && running.nixie !== null, 'nixie runs');
+
+    return { built: running.built, nixie: running.nixie };
+  };
+
+  await start();
+
+  return {
+    start,
+    readRunning,
+    listAgents: async () => {
+      const listed = await readRunning().nixie.you.act('agents.list', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return listed.value.agents;
+    },
+
+    // An agent that you create yourself, with the actor it acts as.
+    createAgent: async (agent: NewAgent) => {
+      const nixie = readRunning().nixie;
+      const registry = readRunning().built.built.assistant.agents;
+
+      const created = await nixie.you.act('agents.create', {
+        name: 'Juniper',
+        tools: [...agent.tools],
+        memory: agent.memory ?? false,
+      });
+
+      invariant(created.kind === 'done', () => `the create ended ${JSON.stringify(created)}`);
+
+      const read = await nixie.host.readPorts((wired) =>
+        registry.readAgent(wired, created.value.agentID),
+      );
+
+      invariant(read.kind === 'active', 'the new agent is active');
+
+      return { agentID: created.value.agentID, actor: read.identity.actor };
+    },
+    setReminder: (actor: Actor) =>
+      readRunning()
+        .nixie.host.capability(actor, ['reminders.set'])
+        .act('reminders.set', {
+          name: 'Gate',
+          note: 'Oil the gate',
+          when: { at: systemClock.now() + 3_600_000 },
+        }),
+    writeRule: async (body: RuleBody) => {
+      const written = await readRunning().nixie.you.act('rules.change', { kind: 'write', body });
+
+      invariant(written.kind === 'done', () => `the rule ended ${JSON.stringify(written)}`);
+    },
+  };
+}
+
+test("it asks you before the assistant's request for a new agent takes effect", async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+  const assistant = nixie.host.capability(nixie.actors.assistant, ['agents.create']);
+
+  const asked = await assistant.act('agents.create', { name: 'Juniper' });
+  const listed = await ctx.listAgents();
+
+  expect({ kind: asked.kind, count: listed.length }).toStrictEqual({ kind: 'asked', count: 1 });
+});
+
+test("it asks you before an agent's request for another agent takes effect", async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['agents_create'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  const asked = await nixie.host
+    .capability(agent.actor, ['agents.create'])
+    .act('agents.create', { name: 'Sedge' });
+
+  const listed = await ctx.listAgents();
+
+  expect({ kind: asked.kind, count: listed.length }).toStrictEqual({ kind: 'asked', count: 2 });
+});
+
+test.each([
+  [{ name: 'wider', ruling: 'allow', impact: { widensAccess: true } }],
+  [{ name: 'new-agents', ruling: 'allow', effects: ['agents.create'] }],
+] satisfies [RuleBody][])(
+  'it asks you about a new agent though a rule of yours allows it: %j',
+  async (rule) => {
+    const ctx = await setupTest();
+
+    const nixie = ctx.readRunning().nixie;
+    const assistant = nixie.host.capability(nixie.actors.assistant, ['agents.create']);
+
+    await ctx.writeRule(rule);
+
+    const asked = await assistant.act('agents.create', { name: 'Juniper' });
+    const listed = await ctx.listAgents();
+
+    expect({ kind: asked.kind, count: listed.length }).toStrictEqual({ kind: 'asked', count: 1 });
+  },
+);
+
+test("it shows your rules for the assistant on a new agent's card, as they bind it too", async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'no-reminders',
+    ruling: 'deny',
+    effects: ['reminders.set'],
+    actors: [nixie.actors.assistant.id],
+  });
+
+  await nixie.host
+    .capability(nixie.actors.assistant, ['agents.create'])
+    .act('agents.create', { name: 'Juniper', accounts: [], skills: [], places: [] });
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+  const [question] = questions.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card has its description');
+
+  expect(question.description.value.fields).toStrictEqual([
+    { label: 'Shared memory', value: 'Off' },
+    { label: 'Tools', value: 'None' },
+    { label: 'Accounts', value: 'None' },
+    { label: 'Skills', value: 'None' },
+    { label: 'Places', value: 'External places need approval or a rule' },
+    { label: 'With no tool', value: expect.stringContaining('Google accounts') },
+    { label: 'Also bound by', value: 'Deny reminders.set.' },
+  ]);
+});
+
+test.each([
+  {
+    settings: {},
+    accountLabel: 'Connected accounts under the usual rules',
+    skillLabel: 'All enabled skills',
+    placeLabel: 'Usual place rules everywhere',
+  },
+  {
+    settings: { accounts: [], skills: ['bookbinding'], places: ['host bindery.example'] },
+    accountLabel: 'None',
+    skillLabel: 'bookbinding',
+    placeLabel: 'host bindery.example',
+  },
+] satisfies {
+  settings: { accounts?: string[]; skills?: string[]; places?: string[] };
+  accountLabel: string;
+  skillLabel: string;
+  placeLabel: string;
+}[])('it shows and saves a new agent’s settings with $placeLabel', async (row) => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const requester = await ctx.createAgent({ tools: ['agents_create'] });
+
+  const skill = await nixie.you.act('skills.write', {
+    name: 'bookbinding',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: bookbinding\ndescription: Bind loose pages.\n---\nFold each sheet in half.\n',
+      },
+    ],
+  });
+
+  invariant(skill.kind === 'done');
+
+  const limited = await nixie.you.act('agents.edit', {
+    agentID: requester.agentID,
+    accounts: [],
+    skills: [],
+    places: ['host ceramics.example'],
+  });
+
+  invariant(limited.kind === 'done');
+
+  const asked = await nixie.host
+    .capability(requester.actor, ['agents.create'])
+    .act('agents.create', { name: 'Sedge', ...row.settings });
+
+  invariant(asked.kind === 'asked');
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done');
+
+  const [question] = questions.value;
+
+  invariant(question?.description.kind === 'drawn');
+
+  const widened = await nixie.you.act('agents.edit', {
+    agentID: requester.agentID,
+    places: ['host ceramics.example', 'host framing.example'],
+  });
+
+  invariant(widened.kind === 'done');
+
+  const answer = await nixie.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  const agents = await ctx.listAgents();
+
+  const created = agents.find((agent) => agent.name === 'Sedge');
+
+  invariant(created);
+  invariant(answer.kind === 'done');
+
+  expect({
+    fields: question.description.value.fields.filter((field) =>
+      ['Accounts', 'Skills', 'Places'].includes(field.label),
+    ),
+    answer: answer.value.kind,
+    accounts: created.accounts,
+    skills: created.skills,
+    places: created.places,
+  }).toStrictEqual({
+    fields: [
+      { label: 'Accounts', value: row.accountLabel },
+      { label: 'Skills', value: row.skillLabel },
+      { label: 'Places', value: row.placeLabel },
+    ],
+    answer: 'answered',
+    accounts: row.settings.accounts,
+    skills: row.settings.skills,
+    places: row.settings.places,
+  });
+});
+
+test.each([
+  ['', ['`actor` is "the assistant"']],
+  [
+    ' && operation == "reminders.set"',
+    ['`actor` is "the assistant"', '`operation` is "reminders.set"'],
+  ],
+])('it shows inherited conditions on the creation card (%s)', async (other, words) => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'quiet-assistant',
+    ruling: 'deny',
+    effects: ['reminders.set'],
+    condition: `actor == "${nixie.actors.assistant.id}"${other}`,
+    note: 'The assistant sets none.',
+  });
+
+  await nixie.host
+    .capability(nixie.actors.assistant, ['agents.create'])
+    .act('agents.create', { name: 'Juniper' });
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+  const [question] = questions.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card has its description');
+
+  const limit = question.description.value.fields.find((field) => field.label === 'Also bound by');
+
+  invariant(limit !== undefined && 'value' in limit);
+
+  expect({
+    namesActorID: limit.value.includes(nixie.actors.assistant.id),
+    showsConditions: words.map((word) => limit.value.includes(word)),
+  }).toStrictEqual({
+    namesActorID: false,
+    showsConditions: words.map(() => true),
+  });
+});
+
+test('it makes the agent once you approve what a rule of yours would have allowed', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({ name: 'wider', ruling: 'allow', impact: { widensAccess: true } });
+
+  await nixie.host
+    .capability(nixie.actors.assistant, ['agents.create'])
+    .act('agents.create', { name: 'Juniper' });
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+  const [question] = questions.value;
+
+  invariant(question?.description.kind === 'drawn', 'the card has its description');
+
+  await nixie.you.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  const listed = await ctx.listAgents();
+
+  expect(listed.map((listedAgent) => listedAgent.name)).toStrictEqual(['the assistant', 'Juniper']);
+});
+
+test('it gives an agent no allow that a rule gives the assistant', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'forget-notes',
+    ruling: 'allow',
+    actors: [nixie.actors.assistant.id],
+    effects: ['notebook.forget'],
+  });
+
+  const first = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
+  const second = await writeTestNote(nixie, { title: 'Bulbs', body: 'Rows.' });
+
+  invariant(first.kind === 'done' && second.kind === 'done', 'both notes are written');
+
+  const byAssistant = await nixie.host
+    .capability(nixie.actors.assistant, ['notebook.forget'])
+    .act('notebook.forget', { noteID: first.value.noteID, version: 1 });
+
+  const byAgent = await nixie.host
+    .capability(agent.actor, ['notebook.forget'])
+    .act('notebook.forget', { noteID: second.value.noteID, version: 1 });
+
+  expect({ byAssistant: byAssistant.kind, byAgent: byAgent.kind }).toStrictEqual({
+    byAssistant: 'done',
+    byAgent: 'asked',
+  });
+});
+
+test('it lets a rule that names an agent allow what asks the assistant', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'forget-notes',
+    ruling: 'allow',
+    actors: [agent.actor.id],
+    effects: ['notebook.forget'],
+  });
+
+  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
+
+  invariant(note.kind === 'done', 'the note is written');
+
+  const byAgent = await nixie.host
+    .capability(agent.actor, ['notebook.forget'])
+    .act('notebook.forget', { noteID: note.value.noteID, version: 1 });
+
+  expect(byAgent.kind).toBe('done');
+});
+
+test('it lets an agent do with a tool it was given what a rule for every caller allows', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['reminders_set'] });
+  const set = await ctx.setReminder(agent.actor);
+
+  expect(set.kind).toBe('done');
+});
+
+test.each([
+  ['deny', 'denied'],
+  ['ask', 'asked'],
+] as const)("it holds an agent to the assistant's %s as a ceiling", async (ruling, expected) => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['reminders_set'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'assistant-reminders',
+    ruling,
+    actors: [nixie.actors.assistant.id],
+    effects: ['reminders.set'],
+  });
+
+  const set = await ctx.setReminder(agent.actor);
+
+  expect(set.kind).toBe(expected);
+});
+
+test('it edits the installed profile while keeping its actor over a restart', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const [original] = await ctx.listAgents();
+
+  invariant(original);
+
+  const edit = await nixie.you.act('agents.edit', {
+    agentID: original.agentID,
+    name: 'Larch',
+    model: 'careful',
+    memory: false,
+  });
+
+  invariant(edit.kind === 'done');
+
+  await stopTestNixie(nixie);
+
+  const restarted = await ctx.start();
+
+  const currentRegistry = ctx.readRunning().built.built.assistant.agents;
+
+  const profile = await restarted.host.readPorts((wired) =>
+    currentRegistry.readAgent(wired, original.agentID),
+  );
+
+  expect(profile).toStrictEqual({
+    kind: 'active',
+    identity: {
+      agentID: original.agentID,
+      actor: { id: nixie.actors.assistant.id, label: 'Larch' },
+      isOriginal: true,
+      lifetime: { type: 'agents.lifetime', id: expect.any(String) },
+    },
+    profile: {
+      name: 'Larch',
+      model: 'careful',
+      sharedMemory: false,
+      accounts: null,
+      skills: null,
+      places: null,
+      persona: null,
+      instructions: null,
+      version: 2,
+    },
+    access: { kind: 'distribution' },
+  });
+});
+
+test('it copies access settings on clone and keeps them when an edit omits them', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const skill = await nixie.you.act('skills.write', {
+    name: 'glazing',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: glazing\ndescription: Glaze clay bowls.\n---\nGlaze the rim first.\n',
+      },
+    ],
+  });
+
+  invariant(skill.kind === 'done', () => JSON.stringify(skill));
+
+  const created = await nixie.you.act('agents.create', {
+    name: 'Birch',
+    tools: ['skills_read'],
+    accounts: [],
+    skills: [],
+    places: ['host kiln.example'],
+  });
+
+  invariant(created.kind === 'done');
+
+  const cloned = await nixie.you.act('agents.clone', {
+    name: 'Pear',
+    agentID: created.value.agentID,
+  });
+
+  invariant(cloned.kind === 'done');
+
+  const edited = await nixie.you.act('agents.edit', {
+    agentID: cloned.value.agentID,
+    name: 'Maple',
+  });
+
+  invariant(edited.kind === 'done');
+
+  const actor = ctx
+    .readRunning()
+    .built.built.assistant.agents.directory.listActors()
+    .find((entry) => entry.actor.label === 'Maple')?.actor;
+
+  invariant(actor);
+
+  const read = await nixie.host
+    .capability(actor, ['skills.read'])
+    .act('skills.read', { name: 'glazing' });
+
+  const agents = await ctx.listAgents();
+
+  const copy = agents.find((agent) => agent.agentID === cloned.value.agentID);
+
+  invariant(copy);
+
+  expect({ accounts: copy.accounts, skills: copy.skills, places: copy.places }).toStrictEqual({
+    accounts: [],
+    skills: [],
+    places: ['host kiln.example'],
+  });
+
+  expect(read).toMatchObject({ kind: 'done', value: { kind: 'not-listed', skill: 'glazing' } });
+});
+
+test.each([
+  ['allow', 'done'],
+  ['deny', 'denied'],
+] as const)('it follows a standing %s rule when an agent adds a place', async (ruling, outcome) => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const agent = await ctx.createAgent({ tools: ['agents_edit'] });
+  const limited = await nixie.you.act('agents.edit', { agentID: agent.agentID, places: [] });
+
+  invariant(limited.kind === 'done');
+
+  await ctx.writeRule({
+    name: 'Change settings',
+    ruling,
+    actors: [agent.actor.id],
+    effects: ['agents.edit'],
+  });
+
+  const changed = await nixie.host.capability(agent.actor, ['agents.edit']).act('agents.edit', {
+    agentID: agent.agentID,
+    places: ['host ceramics.example'],
+  });
+
+  expect(changed.kind).toBe(outcome);
+});
+
+test('it can retire the installed agent after choosing another default', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: [] });
+
+  const running = ctx.readRunning();
+  const nixie = running.nixie;
+
+  const [original] = await ctx.listAgents();
+
+  invariant(original);
+
+  const chosen = await nixie.you.act('agents.choose-default', { agentID: agent.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  const oldCapability = nixie.host.capability(nixie.actors.assistant, ['agents.list']);
+
+  const retired = await nixie.you.act('agents.retire', { agentID: original.agentID });
+  const oldResult = await oldCapability.act('agents.list', {});
+
+  await stopTestNixie(nixie);
+
+  const restarted = await ctx.start();
+
+  const selected = await restarted.host.readPorts(
+    ctx.readRunning().built.built.assistant.agents.readDefault,
+  );
+
+  expect({ retired: retired.kind, oldResult: oldResult.kind, selected }).toStrictEqual({
+    retired: 'done',
+    oldResult: 'revoked',
+    selected: agent.agentID,
+  });
+});
+
+test('it prevents retirement while an agent is the current default', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const [original] = await ctx.listAgents();
+
+  invariant(original);
+
+  const retired = await nixie.you.act('agents.retire', { agentID: original.agentID });
+
+  expect(retired.kind).toBe('refused');
+});
+
+test('it withdraws an open approval after the agent loses the tool', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  const note = await writeTestNote(nixie, { title: 'Packing list', body: 'Two rolls of tape.' });
+
+  invariant(note.kind === 'done');
+
+  const capability = nixie.host.capability(agent.actor, ['notebook.forget']);
+
+  const asked = await capability.act('notebook.forget', { noteID: note.value.noteID, version: 1 });
+
+  invariant(asked.kind === 'asked');
+
+  const edited = await nixie.you.act('agents.edit', { agentID: agent.agentID, tools: [] });
+
+  invariant(edited.kind === 'done');
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done');
+
+  expect(open.value).toStrictEqual([]);
+});
+
+test('it shows waiting approvals on the retirement card and withdraws them when approved', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'profile changes',
+    ruling: 'ask',
+    effects: ['agents.edit', 'agents.retire'],
+  });
+
+  const note = await writeTestNote(nixie, { title: 'Plant labels', body: 'Use a waterproof pen.' });
+
+  invariant(note.kind === 'done');
+
+  const pending = await nixie.host
+    .capability(agent.actor, ['notebook.forget'])
+    .act('notebook.forget', { noteID: note.value.noteID, version: 1 });
+
+  invariant(pending.kind === 'asked');
+
+  const edit = await nixie.host
+    .capability(nixie.actors.assistant, ['agents.edit'])
+    .act('agents.edit', { agentID: agent.agentID, name: 'Clover' });
+
+  invariant(edit.kind === 'asked');
+
+  const listed = await ctx.listAgents();
+
+  const ownerPreview = listed.find((candidate) => candidate.agentID === agent.agentID);
+
+  expect(ownerPreview?.pendingApprovals).toStrictEqual([
+    { operation: 'notebook.forget', shortID: pending.shortID },
+    { operation: 'agents.edit', shortID: edit.shortID },
+  ]);
+
+  const retirement = await nixie.host
+    .capability(nixie.actors.assistant, ['agents.retire'])
+    .act('agents.retire', { agentID: agent.agentID });
+
+  invariant(retirement.kind === 'asked');
+
+  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done');
+
+  const card = questions.value.find((question) => question.operation === 'agents.retire');
+
+  invariant(card?.description.kind === 'drawn');
+
+  await nixie.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+  });
+
+  const remaining = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(remaining.kind === 'done');
+
+  expect({ fields: card.description.value.fields, remaining: remaining.value }).toStrictEqual({
+    fields: [
+      { label: 'Approval to withdraw', value: `notebook.forget (${pending.shortID})` },
+      { label: 'Approval to withdraw', value: `agents.edit (${edit.shortID})` },
+    ],
+    remaining: [],
+  });
+});
+
+test('it previews and withdraws a request to retire the same target', async () => {
+  const ctx = await setupTest();
+  const target = await ctx.createAgent({ tools: [] });
+
+  const nixie = ctx.readRunning().nixie;
+
+  await ctx.writeRule({
+    name: 'review retirement',
+    ruling: 'ask',
+    effects: ['agents.retire'],
+    actors: [nixie.actors.assistant.id],
+  });
+
+  const pending = await nixie.host
+    .capability(nixie.actors.assistant, ['agents.retire'])
+    .act('agents.retire', { agentID: target.agentID });
+
+  invariant(pending.kind === 'asked');
+
+  const listed = await ctx.listAgents();
+
+  const preview = listed.find((agent) => agent.agentID === target.agentID);
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(open.kind === 'done');
+
+  const [card] = open.value;
+
+  const retired = await nixie.you.act('agents.retire', { agentID: target.agentID });
+  const remaining = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  invariant(retired.kind === 'done' && remaining.kind === 'done');
+  invariant(card?.description.kind === 'drawn');
+
+  expect({
+    preview: preview?.pendingApprovals,
+    cardFields: card.description.value.fields,
+    remaining: remaining.value,
+  }).toStrictEqual({
+    preview: [{ operation: 'agents.retire', shortID: pending.shortID }],
+    cardFields: [],
+    remaining: [],
+  });
+});
+
+test('it prevents a cached grant from reading shared memory after the setting is switched off', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['memory_recall'], memory: true });
+
+  const nixie = ctx.readRunning().nixie;
+  const capability = nixie.host.capability(agent.actor, ['memory.recall']);
+
+  const edited = await nixie.you.act('agents.edit', { agentID: agent.agentID, memory: false });
+
+  invariant(edited.kind === 'done');
+
+  const old = await capability.act('memory.recall', { query: 'Wallpaper samples' });
+
+  const current = await nixie.host
+    .capability(agent.actor, ['memory.recall'])
+    .act('memory.recall', { query: 'Wallpaper samples' });
+
+  expect([old.kind, current.kind]).toStrictEqual(['revoked', 'denied']);
+});
+
+test('it knows each agent and its actor again at the next start', async () => {
+  const ctx = await setupTest();
+  const agent = await ctx.createAgent({ tools: ['reminders_set'] });
+
+  await stopTestNixie(ctx.readRunning().nixie);
+
+  await ctx.start();
+
+  const set = await ctx.setReminder(agent.actor);
+
+  expect(set.kind).toBe('done');
+});

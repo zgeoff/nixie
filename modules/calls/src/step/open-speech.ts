@@ -68,6 +68,7 @@ async function tryOpenSpeech(
     instructions: await parts.options.renderInstructions(tx.wired),
     opening: await parts.options.readOpening(tx.wired, {
       threadID: call.thread_id,
+      actorID: step.capability.actor.id,
       limit: CONTEXT_LINES,
     }),
     tools: await options.tools.readTools({ wired: tx.wired, canLoad: true, carried: [] }),

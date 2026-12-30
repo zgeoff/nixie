@@ -15,6 +15,8 @@ import type { ConsentOptions, Tap } from './types.ts';
 
 export interface ConsentFacts {
   readonly input: PolicyInput;
+  readonly outsidePlaces?: boolean;
+  readonly isOfferApplicable?: (body: RuleBody) => boolean;
 
   // the rules' ruling on this action
   readonly ruleRuling: (latestAfterSeq: number | null) => RulesRuling;
@@ -133,7 +135,15 @@ function pickReachRuling(facts: ConsentFacts): Ruling {
   const ruled = facts.ruleRuling(null);
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
-  return { kind: ruled.kind, reason: { text: ruled.text, credits } };
+  return { kind: ruled.kind, reason: { text: pickRuleText(facts, ruled), credits } };
+}
+
+const OUTSIDE_PLACES = "it reaches outside the agent's places";
+
+function pickRuleText(facts: ConsentFacts, ruled: RulesRuling): string {
+  return facts.outsidePlaces === true && ruled.kind === 'ask' && ruled.credits.length === 0
+    ? OUTSIDE_PLACES
+    : ruled.text;
 }
 
 // An answer stands against every rule but a deny that changed after the given place in the log, or any
@@ -176,7 +186,9 @@ function pickErrors(ruled: RulesRuling) {
 
 function pickByRules(consent: ConsentOptions, facts: ConsentFacts): Ruling {
   const input = facts.input;
-  const ruled = pickUnaskedRuling(consent, input, facts.ruleRuling(null));
+  const standing = facts.ruleRuling(null);
+  const unasked = pickUnaskedRuling(consent, input, standing);
+  const ruled = facts.outsidePlaces === true && unasked.kind === 'allow' ? standing : unasked;
 
   if (ruled.kind === 'deny') {
     return buildRuledDeny(ruled);
@@ -235,7 +247,7 @@ function buildRuledAsk(
   credits: Ruling['reason']['credits'],
 ): Ruling {
   const input = facts.input;
-  const ask = buildAsk(consent, input, ruled.text, credits);
+  const ask = buildAsk(consent, input, pickRuleText(facts, ruled), credits);
   const held = ruled.held === undefined ? {} : { held: { ...ruled.held, effects: input.effects } };
 
   const always =
@@ -248,7 +260,7 @@ function buildRuledAsk(
 
   // an offered rule never ends, so its words hold no time for a zone to read
   const offered =
-    always?.kind === 'rule'
+    always?.kind === 'rule' && facts.isOfferApplicable?.(always.body) !== false
       ? {
           always: always.body,
           alwaysWords: renderOfferWords(

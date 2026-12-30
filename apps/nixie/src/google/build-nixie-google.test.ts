@@ -6,13 +6,16 @@ import type { ModelRequest } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createTestAuthenticator } from '@heynixie/devices/test-utils';
+import { ACCOUNT_SUBJECT_TYPE } from '@heynixie/google';
 import { startStandInGoogle } from '@heynixie/google/test-utils';
 import type { InputOf } from '@heynixie/kernel/test-utils';
 import type { Network } from '@heynixie/network';
+import { ruleBodySchema } from '@heynixie/rules';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
@@ -24,7 +27,13 @@ import { createTestStack } from '../test-utils/create-test-stack.ts';
 import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
-type TappedOperation = 'calls.connect' | 'google.set-client' | 'google.connect';
+type TappedOperation =
+  | 'agents.create'
+  | 'agents.clone'
+  | 'calls.connect'
+  | 'google.set-client'
+  | 'google.connect'
+  | 'rules.change';
 
 // The standard distribution on a web address, with a browser that you signed in and gave a passkey. Its
 // requests to Google and to the speech service reach stand-ins on this machine, and any other request
@@ -146,6 +155,7 @@ async function setupTest() {
   return {
     google,
     browser,
+    nixie,
     client: setClient,
     isTask: (request: ModelRequest) => request.system.includes('Look at the beds'),
 
@@ -378,6 +388,85 @@ test('it lets a mail go at once to your own address and to people you know, and 
   });
 });
 
+test.each([
+  ['allow', 'done', 'asked'],
+  ['ask', 'asked', 'asked'],
+  ['deny', 'denied', 'denied'],
+] as const)(
+  'it applies a calendar %s for the installed actor to the right agents',
+  async (ruling, originalKind, addedKind) => {
+    const ctx = await setupTest();
+    const connected = await ctx.connect();
+
+    ctx.google.calendar.seed('wren@example.org', {
+      id: 'PondSlot',
+      summary: 'Measure pond depth',
+      organizer: 'wren@example.org',
+      start: '2027-03-02T10:00:00Z',
+      end: '2027-03-02T11:00:00Z',
+    });
+
+    const created = await ctx.actWithTap('agents.create', {
+      name: 'Tern',
+      tools: ['calendar_list_events'],
+    });
+
+    invariant(created.kind === 'done', () => JSON.stringify(created));
+
+    const actors = await ctx.nixie.you.act('kernel.actors', {});
+
+    invariant(actors.kind === 'done');
+
+    const added = actors.value.find((actor) => actor.label === 'Tern');
+
+    invariant(added);
+
+    const original = ctx.nixie.actors.assistant;
+
+    const rules = await ctx.nixie.you.act('rules.list', {});
+
+    invariant(rules.kind === 'done');
+
+    const broadReads = rules.value.find((rule) => rule.body?.name === 'allow-reads');
+
+    invariant(broadReads);
+
+    const removed = await ctx.actWithTap('rules.change', {
+      kind: 'retire',
+      rule: broadReads.rule,
+      base: broadReads.version,
+    });
+
+    invariant(removed.kind === 'done');
+
+    const written = await ctx.actWithTap('rules.change', {
+      kind: 'write',
+      body: {
+        name: 'Calendar access',
+        ruling,
+        actors: [original.id],
+        effects: ['google.calendar-list-events'],
+      },
+    });
+
+    invariant(written.kind === 'done');
+
+    const input = {
+      accountID: connected.accountID,
+      from: '2027-03-02T00:00:00Z',
+      to: '2027-03-03T00:00:00Z',
+    };
+
+    const first = ctx.nixie.host.capability(original, ['google.calendar-list-events']);
+    const second = ctx.nixie.host.capability(added, ['google.calendar-list-events']);
+
+    const own = await first.act('google.calendar-list-events', input);
+    const other = await second.act('google.calendar-list-events', input);
+
+    expect([own.kind, other.kind]).toStrictEqual([originalKind, addedKind]);
+  },
+);
+
 test('it lets a call find Google tools by search after the account connects', async () => {
   const ctx = await setupTest();
 
@@ -455,6 +544,309 @@ test('it names Google in the health of nixie', async () => {
   const health = await ctx.readHealth();
 
   expect(health).toContain('google');
+});
+
+test('it refuses a connected account outside the creation capability’s recorded limits', async () => {
+  const ctx = await setupTest();
+  const connected = await ctx.connect();
+
+  const creator = ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['agents.create'])
+    .narrow(['agents.create'], [], [{ type: ACCOUNT_SUBJECT_TYPE, in: [] }]);
+
+  const result = await creator.act('agents.create', {
+    name: 'Cedar',
+    accounts: [connected.accountID],
+  });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'unknown-accounts', unknown: [connected.accountID], available: [] },
+  });
+});
+
+test.each([
+  { places: ['address desk@bindery.example'], rulings: [], outcome: 'done' },
+  { places: ['address desk@bindery.example'], rulings: ['allow'], outcome: 'done' },
+  { places: [], rulings: [], outcome: 'asked' },
+  { places: [], rulings: ['allow'], outcome: 'done' },
+  { places: [], rulings: ['allow', 'ask'], outcome: 'asked' },
+  { places: [], rulings: ['allow', 'deny'], outcome: 'denied' },
+  { places: ['address desk@bindery.example'], rulings: ['deny'], outcome: 'denied' },
+] as const)('it applies $outcome with mail rules $rulings and places $places', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const known = await ctx.markKnown('desk@bindery.example');
+
+  invariant(known.kind === 'done');
+
+  const created = await ctx.actWithTap('agents.create', {
+    name: 'Maple',
+    tools: ['gmail_send'],
+    accounts: ['wren@example.org'],
+    places: [...row.places],
+  });
+
+  invariant(created.kind === 'done', () => JSON.stringify(created));
+
+  const actors = await ctx.nixie.you.act('kernel.actors', {});
+
+  invariant(actors.kind === 'done');
+
+  const actor = actors.value.find((entry) => entry.label === 'Maple');
+
+  invariant(actor);
+
+  for (const ruling of row.rulings) {
+    const rule = await ctx.actWithTap('rules.change', {
+      kind: 'write',
+      body: {
+        name: `${ruling} bindery mail`,
+        ruling,
+        actors: [actor.id],
+        effects: ['google.mail-send'],
+      },
+    });
+
+    invariant(rule.kind === 'done', () => JSON.stringify(rule));
+  }
+
+  const sent = await ctx.nixie.host
+    .capability(actor, ['google.mail-send'])
+    .act('google.mail-send', {
+      to: ['desk@bindery.example'],
+      subject: 'Book cover',
+      text: 'Please leave the cover untrimmed.',
+    });
+
+  expect(sent).toMatchObject({ kind: row.outcome });
+});
+
+test('it applies an edited starter rule outside the agent’s places with its original note', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const created = await ctx.actWithTap('agents.create', {
+    name: 'Aster',
+    tools: ['gmail_send'],
+    accounts: ['wren@example.org'],
+    places: [],
+  });
+
+  invariant(created.kind === 'done');
+
+  const actors = await ctx.nixie.you.act('kernel.actors', {});
+
+  invariant(actors.kind === 'done');
+
+  const actor = actors.value.find((entry) => entry.label === 'Aster');
+
+  invariant(actor);
+
+  const listed = await ctx.nixie.you.act('rules.list', {});
+
+  invariant(listed.kind === 'done');
+
+  const starter = listed.value.find(
+    (rule) =>
+      rule.body?.name === 'allow-sends-to-known' &&
+      rule.body.effects?.includes('google.mail-send') === true,
+  );
+
+  invariant(starter?.body?.note !== undefined);
+
+  const edited = await ctx.actWithTap('rules.change', {
+    kind: 'edit',
+    rule: starter.rule,
+    base: starter.version,
+    body: {
+      ...starter.body,
+      actors: [actor.id],
+      effects: ['google.mail-send'],
+      impact: { destinations: [{ kind: 'address', in: ['studio@ceramics.example'] }] },
+    },
+  });
+
+  invariant(edited.kind === 'done');
+
+  const sent = await ctx.nixie.host
+    .capability(actor, ['google.mail-send'])
+    .act('google.mail-send', {
+      to: ['studio@ceramics.example'],
+      subject: 'Kiln shelf',
+      text: 'Please leave the blue bowls on the top shelf.',
+    });
+
+  expect(sent).toMatchObject({ kind: 'done' });
+});
+
+test('it applies an accepted Always allow offer outside the agent’s places on the next calendar read', async () => {
+  const ctx = await setupTest();
+  const connected = await ctx.connect();
+
+  const created = await ctx.actWithTap('agents.create', {
+    name: 'Linden',
+    tools: ['calendar_list_events'],
+    accounts: ['wren@example.org'],
+    places: [],
+  });
+
+  invariant(created.kind === 'done');
+
+  const actors = await ctx.nixie.you.act('kernel.actors', {});
+
+  invariant(actors.kind === 'done');
+
+  const actor = actors.value.find((entry) => entry.label === 'Linden');
+
+  invariant(actor);
+
+  const calendar = ctx.nixie.host.capability(actor, ['google.calendar-list-events']);
+
+  const input = {
+    accountID: connected.accountID,
+    from: '2027-03-02T00:00:00Z',
+    to: '2027-03-03T00:00:00Z',
+  };
+
+  const asked = await calendar.act('google.calendar-list-events', input);
+
+  invariant(asked.kind === 'asked');
+  invariant(asked.reason?.text === "it reaches outside the agent's places");
+
+  const offer = z.object({ always: ruleBodySchema }).parse(asked.reason.detail).always;
+
+  const questions = await ctx.browser.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done');
+
+  const question = questions.value.find((entry) => entry.id === asked.questionID);
+
+  invariant(question?.description.kind === 'drawn');
+
+  const approved = await ctx.browser.act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
+
+  invariant(approved.kind === 'done' && approved.value.kind === 'answered');
+
+  const saved = await ctx.actWithTap('rules.change', { kind: 'write', body: offer });
+
+  invariant(saved.kind === 'done');
+
+  const later = await calendar.act('google.calendar-list-events', input);
+
+  expect(later).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    sources: [{ type: 'google.account', id: connected.accountID }],
+    value: { accountID: connected.accountID, events: [], next: null },
+  });
+});
+
+test('it shows the connected account address on a clone approval', async () => {
+  const ctx = await setupTest();
+  const connected = await ctx.connect();
+
+  const source = await ctx.actWithTap('agents.create', {
+    name: 'Sorrel',
+    accounts: [connected.accountID],
+  });
+
+  invariant(source.kind === 'done');
+
+  const asked = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['agents.clone'])
+    .act('agents.clone', { agentID: source.value.agentID, name: 'Chicory' });
+
+  invariant(asked.kind === 'asked');
+
+  const questions = await ctx.browser.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done');
+
+  const [question] = questions.value;
+
+  invariant(question?.description.kind === 'drawn');
+
+  expect(question.description.value.fields).toContainEqual({
+    label: 'Accounts',
+    value: 'wren@example.org',
+  });
+});
+
+test.each([
+  { accounts: ['wren@example.org'], response: 'Prune the pears' },
+  { accounts: [], response: 'No Google account is connected that this work may use' },
+])('it uses the cloned agent’s account setting on a call with $accounts', async (row) => {
+  const ctx = await setupTest();
+  const connected = await ctx.connect();
+
+  ctx.google.calendar.seed('wren@example.org', {
+    id: 'fruit',
+    summary: 'Prune the pears',
+    organizer: 'robin@library.example',
+    start: '2027-03-02T09:00:00Z',
+    end: '2027-03-02T10:00:00Z',
+  });
+
+  const created = await ctx.actWithTap('agents.create', {
+    name: 'Alder',
+    tools: ['calendar_list_events'],
+    accounts: [...row.accounts],
+  });
+
+  invariant(created.kind === 'done', () => JSON.stringify(created));
+
+  const cloned = await ctx.actWithTap('agents.clone', {
+    name: 'Hazel',
+    agentID: created.value.agentID,
+  });
+
+  invariant(cloned.kind === 'done', () => JSON.stringify(cloned));
+
+  const chosen = await ctx.browser.act('agents.choose-default', { agentID: cloned.value.agentID });
+
+  invariant(chosen.kind === 'done');
+
+  const speech = ctx.startSpeech();
+
+  speech.script(
+    { use: [{ name: 'tool_search', input: { query: 'calendar_list_events' } }] },
+    {
+      use: [
+        {
+          name: 'tool_call',
+          input: {
+            name: 'calendar_list_events',
+            input: {
+              accountID: connected.accountID,
+              from: '2027-03-02T00:00:00Z',
+              to: '2027-03-03T00:00:00Z',
+            },
+          },
+        },
+      ],
+    },
+    { say: 'I checked the calendar.' },
+  );
+
+  await ctx.startCall();
+
+  speech.hear('What is on tomorrow?');
+
+  await waitFor(() => {
+    const [search, result] = speech.sessions[0]?.results ?? [];
+
+    expect(search).toContain('calendar_list_events');
+    expect(result).toContain(row.response);
+    expect(result?.includes('Prune the pears')).toBe(row.accounts.length > 0);
+  });
 });
 
 test('it keeps a mail trigger while the account is off and leaves it alone when the account is forgotten', async () => {

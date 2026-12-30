@@ -61,6 +61,8 @@ export interface Definitions extends ToolList {
 }
 
 export interface LoopRuntime {
+  readonly actorID?: string;
+
   // Read before each step of an open turn, outside any transaction, with the choice that the turn's
   // newest request went out on, or null before the first. A wait leaves the turn waiting.
   readonly readModel: (inTurn: ModelChoice | null) => Promise<LoopModel | ModelWait>;

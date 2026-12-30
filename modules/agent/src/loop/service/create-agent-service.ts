@@ -353,6 +353,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         };
 
         const runtime: LoopRuntime = {
+          actorID: step.capability.actor.id,
           readModel,
           guests,
           sleep: (durationMs, signal) => context.clock.sleep(durationMs, signal),

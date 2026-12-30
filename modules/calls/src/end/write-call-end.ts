@@ -16,6 +16,8 @@ interface Ending {
 
   // A rule keeps the call from its speech service, so no minute that began since is charged.
   readonly isRuledOut?: true;
+
+  readonly agentRetired?: true;
 }
 
 // Ends a call in one commit, whoever ends it, and returns who ended it. A second end changes nothing
@@ -53,10 +55,11 @@ export async function writeCallEnd(
   });
 
   const ended = await readCall(tx, callID);
-  const hasSummary = await readHasSummary(tx, parts, call);
+
+  const hasSummary = ending.agentRetired === true ? false : await readHasSummary(tx, parts, call);
 
   // A call that was never live has nothing to report.
-  if (call.live_at_ms === null) {
+  if (call.live_at_ms === null || ending.agentRetired === true) {
     await parts.threads.finish(tx.wired, call.thread_id, { leave: 'ended' });
   } else {
     await parts.threads.interrupt(tx.wired, call.thread_id);

@@ -25,7 +25,8 @@ export function buildActionOrigin(
     }
 
     return (
-      asker.reach.some((name) => operations.findBringer(name) === broughtBy) &&
+      (asker.reach.includes(operation) ||
+        asker.reach.some((name) => operations.findBringer(name) === broughtBy)) &&
       isBroughtAllowed(asker.onlyUses, { ...installed, broughtBy })
     );
   };

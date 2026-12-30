@@ -1,4 +1,4 @@
-import type { SubjectID, WriteTx } from '@heynixie/kernel';
+import type { ApplyTx, NoIntent, SubjectID } from '@heynixie/kernel';
 import { CALL_KINDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { toCallThreadID } from '../state/to-call-thread-id.ts';
 import type { CallParts, CallsScope } from '../types.ts';
@@ -19,7 +19,7 @@ interface OpenedCall {
 
 // Opens a call and its thread, with the model, the voice and the price of now.
 export async function writeCallOpened(
-  tx: WriteTx<CallsScope>,
+  tx: ApplyTx<CallsScope, NoIntent>,
   parts: Pick<CallParts, 'options' | 'settings' | 'threads'>,
   call: NewCall,
 ): Promise<OpenedCall> {
@@ -28,6 +28,11 @@ export async function writeCallOpened(
   const values = settings.values;
   const subject = tx.newSubject(CALL_SUBJECT_TYPE);
   const threadID = toCallThreadID(subject.id);
+
+  const agent = await parts.options.readAgentSubject?.(tx.wired, {
+    startedBy: call.startedBy,
+    action: tx.action,
+  });
 
   const opened = {
     kind: CALL_KINDS.opened,
@@ -52,7 +57,7 @@ export async function writeCallOpened(
 
   await parts.threads.open(tx.wired, {
     id: threadID,
-    cause: [subject],
+    cause: agent === null || agent === undefined ? [subject] : [subject, agent],
     startedBy: parts.options.conversationThreadID,
   });
 

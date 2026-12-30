@@ -69,7 +69,10 @@ async function runProbe(
     return {
       intent: await readSendIntent(ktx.tx, deps.context.log, due, send),
       action: await deps.parts().actions.readAction(ktx, actionID),
-      holds: await readSendHolds(ktx, facts, due, send.runsWhileHeld === true),
+      holds: await readSendHolds(ktx, deps.context, facts, {
+        row: due,
+        runsWhileHeld: send.runsWhileHeld === true,
+      }),
       kept: await readKeptPlaces(ktx, deps, due),
     };
   });

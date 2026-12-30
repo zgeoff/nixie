@@ -923,6 +923,34 @@ test('it refuses an answer once the time of the ring has passed, before the ring
   expect(answered).toStrictEqual({ refused: { kind: 'ring-over' } });
 });
 
+test('it ends a retired agent’s ring and lets another agent take a new call', async () => {
+  const ctx = await setupTest();
+
+  const retiring = { type: 'garden.bed', id: 'rosemary' };
+
+  ctx.world.callAgent = retiring;
+
+  const callID = await ctx.ring('The greenhouse window is open.');
+
+  await ctx.endForAgent(retiring);
+
+  const answered = await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
+  const ended = await ctx.act('calls.read', { callID });
+
+  ctx.world.callAgent = { type: 'garden.bed', id: 'mint' };
+
+  const fresh = await ctx.start();
+
+  expect({ answered, ended, openedAnother: fresh !== callID }).toStrictEqual({
+    answered: { refused: { kind: 'ring-over' } },
+    ended: expect.objectContaining({
+      call: null,
+      asked: { state: 'ended', endedBy: 'nixie', isHere: false, wasLive: false },
+    }),
+    openedAnother: true,
+  });
+});
+
 test('it leaves a call to hang-up and keeps spoken messages independently forgettable', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();

@@ -19,8 +19,11 @@ export interface ActionWork {
 }
 
 export interface KernelReads {
-  // Every open question, oldest first.
-  readonly readWaitingQuestions: WiredReadPort<[], readonly WaitingQuestion[]>;
+  // Open questions, oldest first. Filter by the stop and subject change that would withdraw them.
+  readonly readWaitingQuestions: WiredReadPort<
+    [withdrawnBy?: { readonly stop: SubjectRef | null; readonly change: SubjectRef }],
+    readonly WaitingQuestion[]
+  >;
 
   // An action, or the one behind a question, with its input. null for an unknown one, and for an
   // action whose input was forgotten or can't be read, or whose operation has gone.

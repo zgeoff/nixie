@@ -1,4 +1,13 @@
-import type { ActionOrigin, Feature, Outbox, Service, WiredRead } from '@heynixie/kernel';
+import type {
+  ActionOrigin,
+  Feature,
+  Outbox,
+  Service,
+  SubjectRef,
+  UseLimit,
+  WiredRead,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { THREADS_SERVICE } from '../constants.ts';
 import type { WakeLimit } from '../messages/write-delivery.ts';
 import type { ReadRecordOperation } from '../record/build-read-record.ts';
@@ -11,8 +20,11 @@ import type { WaitDefaults, WordRecent } from '../triggers/types.ts';
 import type { GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
 
 export interface ThreadsOptions {
-  // The actor every thread acts as.
   readonly actorID: string;
+  readonly resolveWorker?: WiredReadPort<
+    [inboxID: string, cause: readonly SubjectRef[]],
+    ThreadWorker
+  >;
 
   // The actor whose messages read as the user's. Every other actor is named for what it is.
   readonly userID: string;
@@ -85,6 +97,8 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
   // a feature as a port. A thread nixie doesn't know has none.
   readonly readRecord: ReadRecord;
 
+  readonly readCause: WiredReadPort<[threadID: string], readonly SubjectRef[]>;
+
   // Whether the user typed the whole text in one part of one of their newest 50 messages on the
   // action's last thread. Words they pasted, or that a runner heard, never count.
   readonly wasTyped: (
@@ -100,5 +114,18 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
   // Whether readZone's answer comes from a message or from homeZone.
   readonly readZoneSource: (wired: WiredRead) => Promise<ZoneSource>;
 }
+
+export type ThreadWorker =
+  | {
+      readonly kind: 'active';
+      readonly actorID: string;
+      readonly subject: SubjectRef;
+      readonly grant: SubjectRef | null;
+      readonly operations?: readonly string[];
+      readonly onlyUses?: readonly UseLimit[];
+    }
+  | { readonly kind: 'held'; readonly reason: 'missing-identity' | 'inconsistent-binding' }
+  | { readonly kind: 'stopped' }
+  | { readonly kind: 'unmanaged' };
 
 export type ZoneSource = 'message' | 'settings';

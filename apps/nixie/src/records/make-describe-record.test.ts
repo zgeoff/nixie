@@ -43,6 +43,8 @@ async function setupTest() {
   invariant(linked.kind === 'done', `the link ended ${linked.kind}`);
 
   return {
+    nixie,
+
     // The model lists the notes in the conversation, and the note links to that tool use.
     linkToolUse: async () => {
       testHost.scripted.push(
@@ -228,4 +230,33 @@ test('it gives a memory no words for a caller that may not recall it', async () 
   const titles = await ctx.readTitlesWithoutMemory();
 
   expect(titles).not.toContain('greenhouse vent hours');
+});
+
+test('it withholds the gist of linked memory from an agent walking a note with shared memory off', async () => {
+  const ctx = await setupTest();
+
+  await ctx.linkMemory();
+
+  const listed = await ctx.nixie.you.act('agents.list', {});
+
+  invariant(listed.kind === 'done', 'the agents were listed');
+
+  const original = listed.value.agents.find((agent) => agent.isOriginal);
+
+  invariant(original !== undefined, 'the original agent is registered');
+
+  const edited = await ctx.nixie.you.act('agents.edit', {
+    agentID: original.agentID,
+    tools: ['notebook_walk'],
+    memory: false,
+  });
+
+  invariant(edited.kind === 'done', 'the agent now has notebook walk without shared memory');
+
+  const result = await ctx.readToolResult('notebook_walk');
+
+  expect({
+    hasNote: result.includes('Hives'),
+    hasMemoryGist: result.includes('greenhouse vent hours'),
+  }).toStrictEqual({ hasNote: true, hasMemoryGist: false });
 });
