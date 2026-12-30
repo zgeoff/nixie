@@ -519,16 +519,6 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(forgotten.kind === 'done', `the reminder forget ended ${forgotten.kind}`);
     },
-    readReminders: async () => {
-      const read = await readYou().act('reminders.list', {});
-
-      invariant(read.kind === 'done', `the reminder list ended ${read.kind}`);
-
-      return read.value.reminders.map((reminder) => ({
-        note: reminder.note,
-        state: reminder.state,
-      }));
-    },
     readRequestCount: () => testHost.scripted.requests.length,
     readCurrentPreviews: () => nixie.readCurrentPreviews(),
 

@@ -117,7 +117,6 @@ async function setupTest(
   return {
     ...ctx,
     site,
-    server,
     denied,
     asking,
     contacts,

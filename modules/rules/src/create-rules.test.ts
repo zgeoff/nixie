@@ -481,17 +481,6 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
           impact: { destinations: [{ kind: 'host', in: [...hosts] }] },
         },
       }),
-    inJob: (jobID: string) =>
-      testHost.host.capability(
-        { id: 'assistant', label: 'the assistant' },
-        ['notebook.write', 'notebook.tag'],
-        {
-          cause: [
-            { type: 'tasks.run', id: `run-${jobID}` },
-            { type: 'tasks.task', id: jobID },
-          ],
-        },
-      ),
   };
 }
 

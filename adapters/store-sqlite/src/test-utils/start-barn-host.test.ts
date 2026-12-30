@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
@@ -101,7 +101,6 @@ function setupTest() {
         storePath: join(folder, 'restored.db'),
         lineID: crypto.randomUUID(),
       }),
-    readDataFile: (name: string) => readFileSync(join(folder, name, COPY_FILES.data)),
 
     // A letter waits under a pause when the copy is taken, and the original posts it after.
     copyWithQueued: async () => {

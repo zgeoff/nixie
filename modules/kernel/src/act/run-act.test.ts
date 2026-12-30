@@ -9,7 +9,6 @@ import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
 import { buildTestPost } from '../sends/test-utils/build-test-post.ts';
 import type { Outside, OutsideAnswer } from '../sends/test-utils/build-test-post.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { PolicyInput } from '../types.ts';
 
 async function setupTest() {
   const outside: Outside = {
@@ -17,15 +16,12 @@ async function setupTest() {
     asked: [],
   };
 
-  const judged: PolicyInput[] = [];
   const post = buildTestPost(outside);
 
   const testHost = await startTestHost({
     features: [post],
     workers: 'running',
     policy: (_wired, input) => {
-      judged.push(input);
-
       const blocked = input.impact.destinations.some((place) => place.id === 'blocked.test');
 
       return Promise.resolve({
@@ -38,8 +34,6 @@ async function setupTest() {
   return {
     ...testHost,
     outside,
-    judged,
-    post,
     buildPost: () => buildTestPost(outside),
     you: testHost.capability([
       'post.fetch',

@@ -9,7 +9,6 @@ import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import type { ProbeContext } from '../../types.ts';
 
 async function setupTest() {
-  const looks: (() => Promise<string>)[] = [];
   const net = createTestPassNetwork();
   const reached: string[] = [];
 
@@ -78,7 +77,6 @@ async function setupTest() {
   return {
     ...testHost,
     harbour,
-    looks,
     net,
     reached,
     rulings,

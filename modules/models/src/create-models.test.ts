@@ -22,7 +22,6 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
   };
 
   const sent: { url: string; authorization: string | null }[] = [];
-  const lines: string[] = [];
 
   const network = {
     localOrigins: new Set<string>(),
@@ -59,16 +58,13 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
     startMs: 1_000_000,
     workers: 'running',
     scrubText: (text) => built.secretsService.scrubText(text),
-    log: (kind, fields) => {
-      lines.push(JSON.stringify([kind, fields]));
-    },
+    log: () => {},
   });
 
   await waitForQuiet();
 
   return {
     sent,
-    lines,
     act: (operation: string, input: object) => testHost.capability().actByName(operation, input),
     readConnectionRulings: () => testHost.readKindPayloads('kernel.action-ruled'),
     clock: testHost.clock,

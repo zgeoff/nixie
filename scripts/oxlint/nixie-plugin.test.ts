@@ -504,3 +504,49 @@ test('it accepts a distribution whose part names one made further down inside a 
 
   expect(reports).toStrictEqual([]);
 });
+
+test.each([
+  { how: 'straight', body: 'return { shed: 1, rake: 2 };' },
+  { how: 'through a variable', body: 'const made = { shed: 1, rake: 2 };\n\n  return made;' },
+  { how: 'as a constant', body: 'return { shed: 1, rake: 2 } as const;' },
+  {
+    how: 'beside a copy of its own ctx',
+    body: 'const ctx = openYard();\n\n  return { ...ctx, shed: 1, rake: 2 };',
+  },
+])('it refuses a member that setupTest returns $how and the file never reads', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('used-setup', {
+    file: 'modules/alpha/src/alpha.test.ts',
+    source: `async function setupTest() {\n  ${row.body}\n}\n\nconst ctx = await setupTest();\n\nopenShed(ctx);\n\nfunction openShed(given) {\n  return given.shed;\n}\n`,
+  });
+
+  expect(reports).toStrictEqual([{ messageId: 'unused', data: { name: 'rake' } }]);
+});
+
+test.each([
+  { how: 'by its name', use: 'const ctx = setupTest();\n\nexpect(ctx.rake).toBe(2);\n' },
+  { how: 'taken apart', use: 'const { rake } = setupTest();\n' },
+  {
+    how: 'by a name in a string',
+    use: "const ctx = setupTest();\n\nexpect(ctx['rake']).toBe(2);\n",
+  },
+  {
+    how: 'by code the file imports',
+    use: "import { dig } from './dig.ts';\n\nconst ctx = setupTest();\n\ndig(ctx);\n",
+  },
+  {
+    how: 'by code the file imports, straight from setupTest',
+    use: "import { dig } from './dig.ts';\n\ndig(setupTest());\n",
+  },
+  { how: 'by a copy of the whole result', use: 'const ctx = setupTest();\n\ndig({ ...ctx });\n' },
+])('it accepts a member of setupTest that is read $how', async (row) => {
+  const ctx = await setupTest();
+
+  const reports = ctx.collectReports('used-setup', {
+    file: 'modules/alpha/src/alpha.test.ts',
+    source: `function setupTest() {\n  return { rake: 2 };\n}\n\n${row.use}`,
+  });
+
+  expect(reports).toStrictEqual([]);
+});

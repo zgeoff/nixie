@@ -10,7 +10,6 @@ import type { SubjectRef } from '../../core-tier/types.ts';
 import { defineFeature } from '../../feature-kit/define-feature.ts';
 import { readTestKernel } from '../../test-utils/read-test-kernel.ts';
 import { startTestHost } from '../../test-utils/start-test-host.ts';
-import { testKernelContexts } from '../../test-utils/test-kernel-contexts.ts';
 import { waitForQuiet } from '../../test-utils/wait-for-quiet.ts';
 import type { ActionID, ActivityRequest } from '../../types.ts';
 import { readActivityPage } from './read-activity-page.ts';
@@ -209,10 +208,6 @@ async function setupTest() {
     ],
   });
 
-  const kernelContext = testKernelContexts.get(host);
-
-  invariant(kernelContext !== undefined, 'a test host holds its kernel context');
-
   const view = host.capability(undefined, { inspection: true });
 
   const as = (actorID: string, cause: readonly SubjectRef[] = []) =>
@@ -241,7 +236,6 @@ async function setupTest() {
         sends: record.sends.map((send) => `${send.outcome} ${send.state ?? 'no state'}`),
       }));
     },
-    kernelContext,
     view,
     as,
     lend: async (title: string, reader: string, note?: string) => {

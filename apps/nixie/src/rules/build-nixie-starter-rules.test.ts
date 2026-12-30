@@ -57,13 +57,6 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         },
       };
     },
-    readRuleBodies: async () => {
-      const listed = await nixie.you.act('rules.list', {});
-
-      invariant(listed.kind === 'done', `the rules list ended ${listed.kind}`);
-
-      return listed.value.map((rule) => rule.body);
-    },
     retireRule: async (name: string) => {
       const listed = await nixie.you.act('rules.list', {});
 

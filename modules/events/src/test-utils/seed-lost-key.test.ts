@@ -35,7 +35,6 @@ async function setupTest() {
 
   return {
     store,
-    log,
     countKeys: () =>
       store.withReadTransaction(async (tx) => {
         const keys = await EVENTS_OWNER.toTables(tx)
