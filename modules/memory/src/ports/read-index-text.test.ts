@@ -139,6 +139,36 @@ test.each([
   );
 });
 
+test('it takes a secret out of the heading that names the user', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('The pond pump runs on Tuesdays', 'pond pump day');
+
+  const shown = await ctx.readIndexText();
+
+  const name = /About (?<name>.+):/u.exec(shown ?? '')?.groups?.['name'] ?? '';
+
+  ctx.writeSecret(name);
+
+  const text = await ctx.readIndexText();
+
+  expect(text).toContain('About [secret removed]:');
+});
+
+test('it keeps two topics apart that differ only in their spaces', async () => {
+  const ctx = await setupTest();
+
+  await ctx.remember('The pond pump runs on Tuesdays', 'pond pump day', 'garden notes');
+  await ctx.remember('The greenhouse vent opens at nine', 'greenhouse vent hours', 'garden  notes');
+
+  const text = await ctx.readIndexText();
+
+  expect(text?.match(/garden notes \(\d+\)/gu)).toStrictEqual([
+    'garden notes (1)',
+    'garden notes (1)',
+  ]);
+});
+
 test.each([
   { name: 'memory is empty', options: {}, gists: [] },
   {

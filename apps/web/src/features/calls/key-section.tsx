@@ -40,8 +40,8 @@ export function KeySection(props: KeySectionProps): ReactNode {
         reconnects, we send recent chat. For an agent with shared memory, we also send{' '}
         {read.company} the memory index: a short line for each memory (or the start of its text, if
         it has none), grouped by topic, with some left out or folded when space runs short. For a
-        short memory, that can be its whole text. Text that the index leaves out goes only when the
-        assistant looks it up on the call.
+        short memory, that can be its whole text. When the assistant looks up a memory on the call,
+        we send what it finds too.
       </p>
       <form
         aria-label={`Connect ${read.service}`}

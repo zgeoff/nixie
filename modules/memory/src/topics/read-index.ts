@@ -26,9 +26,16 @@ export async function readIndex(tx: ReadTx<MemoryScope>, parts: MemoryParts): Pr
 }
 
 // Scrubbed before the layout, which wraps, cuts and collapses spaces. A value can match the words as
-// typed or only with their spaces collapsed, so both forms are scrubbed.
+// typed or only with their spaces collapsed, so both forms are scrubbed. Words that hold no value keep
+// their spaces, because two topics can differ by those alone.
 function toScrubbedRow(row: LabelRow, scrubText: (text: string) => string): LabelRow {
-  const scrubBothForms = (text: string): string => scrubText(flattenText(scrubText(text)));
+  const scrubBothForms = (text: string): string => {
+    const typed = scrubText(text);
+    const flat = flattenText(typed);
+    const scrubbed = scrubText(flat);
+
+    return scrubbed === flat ? typed : scrubbed;
+  };
 
   return { ...row, gist: scrubBothForms(row.gist), topic: scrubBothForms(row.topic) };
 }
