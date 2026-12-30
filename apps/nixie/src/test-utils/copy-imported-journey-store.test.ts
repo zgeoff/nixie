@@ -327,9 +327,6 @@ test('it keeps you signed in with the same user ID after an imported store resta
 
   const second = await ctx.start(imported, first.port);
   const after = await second.client(laptop.token).session.current({});
-  const rules = await second.client(laptop.token).act('rules.list', {});
-
-  invariant(rules.kind === 'done');
 
   expect({ before, after }).toStrictEqual({
     before: {
@@ -359,9 +356,16 @@ test('it keeps you signed in with the same user ID after an imported store resta
       },
     },
   });
+});
+
+test('it still allows sign-in by the imported rule for it', async () => {
+  const ctx = await setupTest();
+  const imported = await ctx.copyImport('empty');
+  const host = await ctx.start(imported, 0);
+  const laptop = await host.enrol('Laptop');
 
   // Sign-in's starter rule was saved by its actor ID, and still decides for sign-in.
-  const tested = await second.client(laptop.token).act('rules.test', {
+  const tested = await host.client(laptop.token).act('rules.test', {
     draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
     action: {
       operation: 'devices.enrol',
@@ -374,6 +378,16 @@ test('it keeps you signed in with the same user ID after an imported store resta
   invariant(tested.kind === 'done', JSON.stringify(tested));
 
   expect(tested.value.current.kind).toBe('allow');
+});
+
+test('it keeps each imported rule with its ruling', async () => {
+  const ctx = await setupTest();
+  const imported = await ctx.copyImport('empty');
+  const host = await ctx.start(imported, 0);
+  const laptop = await host.enrol('Laptop');
+  const rules = await host.client(laptop.token).act('rules.list', {});
+
+  invariant(rules.kind === 'done');
 
   expect(rules.value.map((rule) => [rule.body?.name, rule.body?.ruling])).toIncludeSameMembers([
     ['allow-reads', 'allow'],

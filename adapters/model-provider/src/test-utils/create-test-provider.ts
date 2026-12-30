@@ -1,6 +1,6 @@
 import { buildProvider } from '../providers/build-provider.ts';
 import type { ModelSource } from '../providers/types.ts';
-import type { Effort, ModelPrices, PictureLimits, ProviderProfile } from '../types.ts';
+import type { Effort, ModelPrices, ProviderProfile } from '../types.ts';
 
 interface TestProviderOptions {
   readonly id?: string;
@@ -8,7 +8,6 @@ interface TestProviderOptions {
   readonly profile: ProviderProfile;
   readonly contextWindow: number;
   readonly prices?: ModelPrices;
-  readonly pictures?: PictureLimits | null;
 }
 
 const EFFORTS = ['medium', 'low', 'high', 'xhigh', 'max'] as const satisfies readonly Effort[];
@@ -29,7 +28,6 @@ export function createTestProvider(
         contextWindow: options.contextWindow,
         efforts: [profile.effort, ...EFFORTS.filter((effort) => effort !== profile.effort)],
         rates: options.prices ?? null,
-        ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
       },
     ],
     route: { api: profile.api, baseURL: profile.baseURL, credential: profile.credential },
