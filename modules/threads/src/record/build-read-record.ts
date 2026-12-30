@@ -305,7 +305,6 @@ function buildOrdinarySchemas(lookup: OrdinaryRecordLookup) {
   const messageID = z.union([field.id(lookup.messageType), field.id(MESSAGE_SUBJECT_TYPE)]);
   const participantID = field.id(lookup.participant.subjectType);
   const participantFields = { [lookup.participant.field]: participantID };
-  const reminderID = lookup.reminderType === undefined ? z.string() : field.id(lookup.reminderType);
   const shared = { ...rest, messageID, threadID: threadID.exactOptional() };
 
   const participantWords = passedOn.extend({
@@ -320,9 +319,11 @@ function buildOrdinarySchemas(lookup: OrdinaryRecordLookup) {
     text: field.modelText().nullable(),
   });
 
+  const fromReminder = z.strictObject({ reminderID: z.string() });
+
   const outsideWords = passedOn.extend({
     ...shared,
-    sentBy: z.union([fromFeature, z.strictObject({ reminderID })]),
+    sentBy: z.union([fromFeature, fromReminder]),
   });
 
   const failedTurn = z.strictObject({
