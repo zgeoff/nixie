@@ -3,12 +3,12 @@
 
   <p>
     <a href="https://www.npmjs.com/package/@heynixie/contract"><img src="https://img.shields.io/npm/v/@heynixie/contract" alt="npm version"></a>
-    <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+    <a href="https://github.com/zgeoff/nixie/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   </p>
 
   <p>
-    <a href="../../docs/README.md">Documentation</a> •
-    <a href="../../docs/architecture/server/features.md">Features and operations</a>
+    <a href="https://github.com/zgeoff/nixie/blob/main/docs/README.md">Documentation</a> •
+    <a href="https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md">Features and operations</a>
   </p>
 </div>
 
@@ -67,11 +67,11 @@ ended.
 
 ## Features
 
-- **[Operations](../../docs/architecture/server/features.md):** `act` runs each operation, with its
-  input, result and refusal typed.
+- **[Operations](https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md):**
+  `act` runs each operation, with its input, result and refusal typed.
 - **Live events:** `follow` streams what nixie records, as it happens.
 - **Files:** `uploadFile` and `openFile` send and read a file's bytes.
 
 ## Documentation
 
-Read more in [the documentation](../../docs/README.md).
+Read more in [the documentation](https://github.com/zgeoff/nixie/blob/main/docs/README.md).

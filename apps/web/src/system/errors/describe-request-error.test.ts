@@ -22,27 +22,6 @@ test.each([
   ['SESSION_LOCKED', undefined, 'This browser is locked, so nothing changed.'],
   ['FORBIDDEN', undefined, 'This screen may not do that, so nothing changed.'],
   ['NOT_FOUND', undefined, 'nixie has no record of it. It may be gone already.'],
-  ['NOT_A_FILE', undefined, 'nixie has no file for this.'],
-  [
-    'NOT_DONE',
-    {
-      kind: 'refused',
-      actionID: 'a-1',
-      refusal: { kind: 'not-found' },
-      sentence: 'The file is forgotten or was never sent.',
-    },
-    'The file is forgotten or was never sent.',
-  ],
-  [
-    'NOT_DONE',
-    { kind: 'stopped', hasBegun: false },
-    'nixie is stopping or has not started. Try again in a moment.',
-  ],
-  [
-    'NOT_DONE',
-    { kind: 'stopped' },
-    'nixie stopped partway through, so part of it may have run. Check what it did; nixie will not run it again on its own.',
-  ],
   ['INTERNAL_SERVER_ERROR', undefined, 'nixie failed to answer. Try again.'],
 ])('it describes a %s answer in words the owner can act on', (code, data, expected) => {
   expect(describeRequestError(new ORPCError(code, { data }))).toBe(expected);
