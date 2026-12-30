@@ -326,14 +326,14 @@ test('it pauses nixie from the banner, says who paused it, and resumes it', asyn
   await page.signIn();
   await page.clickButton('Pause nixie');
 
-  const paused = await page.waitForText('nixie is paused by you');
+  const paused = await page.waitForText('nixie is paused since');
 
   await page.clickButton('Resume nixie');
 
   const resumed = await page.waitForText('Pause nixie');
 
   expect({
-    paused: /nixie is paused by you since .+\./u.test(paused),
+    paused: /nixie is paused since .+\./u.test(paused),
     offersPause: paused.includes('Pause nixie'),
     isBannerGone: !resumed.includes('nixie is paused'),
   }).toStrictEqual({ paused: true, offersPause: false, isBannerGone: true });
@@ -355,7 +355,7 @@ test('it shows a pause and a resume that another device makes while the window i
   await page.hide();
   await laptop.act('kernel.pause', {});
 
-  const paused = await page.waitForText('nixie is paused by you');
+  const paused = await page.waitForText('nixie is paused since');
 
   await laptop.act('kernel.resume', {});
 
@@ -364,7 +364,7 @@ test('it shows a pause and a resume that another device makes while the window i
   await page.show();
 
   expect({
-    isPaused: paused.includes('nixie is paused by you'),
+    isPaused: paused.includes('nixie is paused since'),
     isBannerGone: !resumed.includes('nixie is paused'),
   }).toStrictEqual({ isPaused: true, isBannerGone: true });
 });
@@ -3052,5 +3052,5 @@ test('it sends from five visible windows beside one minimized window on HTTP/1',
   expect(states).toStrictEqual(['visible', 'visible', 'visible', 'visible', 'visible', 'hidden']);
 
   await first.clickButton('Pause nixie');
-  await first.waitForText('nixie is paused by you');
+  await first.waitForText('nixie is paused since');
 });

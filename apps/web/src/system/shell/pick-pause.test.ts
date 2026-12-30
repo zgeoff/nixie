@@ -9,7 +9,7 @@ test.each([
     expected: null,
   },
   {
-    name: 'your pause',
+    name: 'a pause',
     holds: [
       {
         subject: { type: 'kernel.everything', id: 'everything' },
@@ -17,10 +17,10 @@ test.each([
         sinceMs: 5,
       },
     ],
-    expected: { by: 'you', sinceMs: 5 },
+    expected: { isRestore: false, sinceMs: 5 },
   },
   {
-    name: 'a restore over your earlier pause',
+    name: 'a restore over an earlier pause',
     holds: [
       {
         subject: { type: 'kernel.everything', id: 'everything' },
@@ -33,7 +33,7 @@ test.each([
         sinceMs: 9,
       },
     ],
-    expected: { by: 'a restore', sinceMs: 5 },
+    expected: { isRestore: true, sinceMs: 5 },
   },
 ])('it reads the pause of all of nixie from $name', (row) => {
   expect(pickPause(row.holds)).toStrictEqual(row.expected);
