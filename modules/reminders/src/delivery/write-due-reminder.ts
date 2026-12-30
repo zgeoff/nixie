@@ -62,7 +62,7 @@ export async function writeDueReminder(
     return;
   }
 
-  await ports.notify?.(tx.wired, delivered.name ?? 'A reminder is due.');
+  await ports.notify?.(tx.wired, delivered.name ?? 'A reminder is due.', delivered.threadID);
   await tx.append({ kind: 'reminders.delivered', subject: reminder });
 
   if (row.repeats === 0) {
@@ -71,7 +71,7 @@ export async function writeDueReminder(
 }
 
 type DeliveryResult =
-  | { readonly kind: 'delivered'; readonly name: string | null }
+  | { readonly kind: 'delivered'; readonly name: string | null; readonly threadID: string }
   | { readonly kind: 'unavailable'; readonly reason: string };
 
 async function writeDueNote(
@@ -114,7 +114,7 @@ async function writeDueNote(
       value,
     });
 
-    return { kind: 'delivered', name: value.name };
+    return { kind: 'delivered', name: value.name, threadID };
   }
 
   const delivered = await ports.deliver(tx.wired, ports.threadID, 'due', {
@@ -129,5 +129,5 @@ async function writeDueNote(
     () => `the thread ${ports.threadID} took no reminder: ${delivered.kind}`,
   );
 
-  return { kind: 'delivered', name: value.name };
+  return { kind: 'delivered', name: value.name, threadID: ports.threadID };
 }

@@ -286,9 +286,15 @@ export function buildNixieFeatures(
         assistant.threads.readCause,
       ),
 
-    // A tap on a due reminder's notice opens the conversation, and quiet hours hold it.
-    notifyDue: (wired, name) =>
-      notifications.notify(wired, { text: name, isUrgent: false, link: '/' }),
+    // A tap on a due reminder's notice opens the thread it came to, and quiet hours hold it. The web
+    // app shows the conversation on its first page.
+    notifyDue: (wired, name, threadID) =>
+      notifications.notify(wired, {
+        text: name,
+        isUrgent: false,
+        link:
+          threadID === CONVERSATION_THREAD_ID ? '/' : `/threads/${encodeURIComponent(threadID)}`,
+      }),
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
