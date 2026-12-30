@@ -36,7 +36,7 @@ export type MatchFields = StoredBlock;
 export type ShownMatchFields = ShownBlock;
 
 // An agent that a rule can name.
-export interface NamedAgent {
+interface NamedAgent {
   // the short ID, or the full one for an agent with none
   readonly id: string;
   readonly agentID: string;

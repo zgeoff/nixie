@@ -15,7 +15,7 @@ export interface WordedRule extends MatchFields {
 
 // marked: with Markdown around the ruling and each value, as a model reads it. plain: with no marks, as
 // a card shows it.
-export type RuleWording = 'marked' | 'plain';
+type RuleWording = 'marked' | 'plain';
 
 type RenderValue = (text: string) => string;
 
