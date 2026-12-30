@@ -1,3 +1,4 @@
+import { AGENT_CARRY_OVER_STORY } from './agent-carry-over-story.ts';
 import { AGENT_STORY } from './agent-story.ts';
 import { AGENT_TRANSCRIPT_STORY } from './agent-transcript-story.ts';
 import { AGENTS_STORY } from './agents-story.ts';
@@ -58,6 +59,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   AGENT_STORY,
   AGENTS_STORY,
   AGENT_TRANSCRIPT_STORY,
+  AGENT_CARRY_OVER_STORY,
   NOTEBOOK_STORY,
   PLACES_STORY,
   TEXTS_STORY,
