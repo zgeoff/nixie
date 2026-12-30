@@ -38,7 +38,6 @@ type ForgetOf<Feature extends string> = `${Feature}.forget` | `${Feature}.forget
 // The reads to do again when the stream sends an event whose kind starts with the prefix.
 export interface LiveWatch {
   readonly subjectPrefixes?: readonly string[];
-  readonly batch?: boolean;
   readonly eventKindPrefix: string;
   readonly operations: readonly OperationName[];
 }
@@ -331,10 +330,6 @@ export interface WebModule<Feature extends string> {
   // One module at most. With none, a card edits a rule as JSON and shows no way to take one back.
   readonly ruleCardParts?: RuleCardParts<Feature>;
 
-  // The type of this module's own thing that a rule may name by its ID alone, such as a task. One
-  // module at most. With none, a rule names each thing by its type and its ID.
-  readonly ruleSubject?: NameFor<Feature>;
-
   // Each operation that posts what you write on one of this module's pages. The browser keeps an
   // unsent message with the operation's name, and asks here for its input when it sends it.
   readonly sends?: readonly MessageSend[];
@@ -394,8 +389,7 @@ export interface WebModule<Feature extends string> {
   readonly shouldRefreshInspection?: (event: WireEvent) => boolean;
 
   // What this module adds to the timeline of the thread on show. A module whose notes belong to the
-  // main conversation gives none for any other. sinceMs is when the oldest message shown came, or null
-  // while none shows, and it moves back as you scroll.
-  readonly useTimelineNotes?: (thread: ShownThread, sinceMs: number | null) => TimelineNotes;
+  // main conversation gives none for any other.
+  readonly useTimelineNotes?: (thread: ShownThread) => TimelineNotes;
   readonly FileView?: ComponentType<{ readonly file: string }>;
 }

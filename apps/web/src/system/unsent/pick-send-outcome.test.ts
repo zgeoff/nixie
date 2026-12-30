@@ -15,7 +15,7 @@ test.each(['STOPPED', 'INTERNAL_SERVER_ERROR', 'TOO_MANY_REQUESTS', 'SESSION_LOC
   },
 );
 
-test('it keeps a held send for the owner, pointing to Approvals', () => {
+test('it keeps a send that waits for an approval for the owner, as not sent', () => {
   expect(
     pickSendOutcome(
       new ActionFailureError('conversation.post', {
@@ -28,7 +28,6 @@ test('it keeps a held send for the owner, pointing to Approvals', () => {
   ).toStrictEqual({
     status: 'refused',
     reason: 'It waits for your approval. Answer it in Approvals.',
-    isHeld: true,
   });
 });
 
@@ -44,7 +43,6 @@ test('it keeps a denied send for the owner, with the rule reason', () => {
   ).toStrictEqual({
     status: 'refused',
     reason: 'A rule refuses this: quiet hours.',
-    isHeld: false,
   });
 });
 
@@ -114,7 +112,6 @@ test('it keeps a send that nixie called off for the owner, as not sent', () => {
   ).toStrictEqual({
     status: 'refused',
     reason: 'It did not go through, and nixie will not try to send it again.',
-    isHeld: false,
   });
 });
 

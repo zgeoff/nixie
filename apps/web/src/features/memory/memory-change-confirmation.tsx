@@ -12,7 +12,6 @@ import {
 } from '../../system/forget/constants.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { MemoryForgetButton } from './memory-forget-button.tsx';
 import type { MemoryChange, MemoryItem } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
@@ -69,29 +68,20 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
     onSettled: refresh,
   });
 
-  const isOff = isCatchingUp || write.isPending;
-
-  const confirm = () => {
-    write.mutate(props.change);
-  };
-
   return (
     <div aria-label={confirmLabels[props.change]} className={pageStyles.confirmation} role="group">
       <span>
         {questions[props.change]} It applies to version {props.version}.
       </span>
-      {props.change === 'forget' ? (
-        <MemoryForgetButton
-          isOff={isOff}
-          itemID={props.item.itemID}
-          label={confirmLabels.forget}
-          onPress={confirm}
-        />
-      ) : (
-        <button disabled={isOff} onClick={confirm} type="button">
-          {confirmLabels[props.change]}
-        </button>
-      )}
+      <button
+        disabled={isCatchingUp || write.isPending}
+        onClick={() => {
+          write.mutate(props.change);
+        }}
+        type="button"
+      >
+        {confirmLabels[props.change]}
+      </button>
       <button disabled={write.isPending} onClick={props.onClosed} type="button">
         Keep it as it is
       </button>

@@ -18,10 +18,8 @@ const UNSAVED = {
   made_with_type: null,
   made_with_id: null,
   has_legacy_reference: 0,
-  is_shared: 0,
   is_listed: 1,
   thread_id: null,
-  made_in_thread_id: null,
 };
 
 export const FILES_PROJECTION: Projection<FilesTables> = {
@@ -30,7 +28,6 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
   kinds: Object.values(FILE_KINDS),
   reset: async (db) => {
     await db.deleteFrom('files_files').execute();
-    await db.deleteFrom('files_opens').execute();
   },
   apply: writeEvent,
   forget: async (db, event, isReplaying) => {
@@ -51,8 +48,6 @@ export const FILES_PROJECTION: Projection<FilesTables> = {
       .set({ ...UNSAVED, state: 'dropped' })
       .where('file_id', '=', event.subject.id)
       .execute();
-
-    await db.deleteFrom('files_opens').where('file_id', '=', event.subject.id).execute();
   },
 };
 
@@ -93,15 +88,11 @@ async function writeEvent(db: Db, event: EventEnvelope): Promise<void> {
           made_with_type: madeWith?.target.type ?? null,
           made_with_id: madeWith?.target.id ?? null,
           has_legacy_reference: madeWith?.role === 'copies' ? 1 : 0,
-          is_shared: clear.isShared ? 1 : 0,
           is_listed: clear.isListed ? 1 : 0,
           thread_id: clear.threadIDs[0] ?? null,
-          made_in_thread_id: clear.threadIDs[0] ?? null,
         })
         .where('file_id', '=', fileID)
         .execute();
-
-      await writeOpens(db, fileID, clear.threadIDs);
     })
     .with(FILE_KINDS.opened, async () => {
       const threadID = parseOpenedClear(event.clear).threadID;
@@ -123,8 +114,6 @@ async function writeEvent(db: Db, event: EventEnvelope): Promise<void> {
         .where('file_id', '=', fileID)
         .where('thread_id', 'is', null)
         .execute();
-
-      await writeOpens(db, fileID, [threadID]);
     })
     .with(FILE_KINDS.dropped, async () => {
       await db
@@ -135,17 +124,6 @@ async function writeEvent(db: Db, event: EventEnvelope): Promise<void> {
     })
     .with(FILE_KINDS.removed, async () => {
       await db.deleteFrom('files_files').where('file_id', '=', fileID).execute();
-      await db.deleteFrom('files_opens').where('file_id', '=', fileID).execute();
     })
     .otherwise(() => Promise.resolve());
-}
-
-async function writeOpens(db: Db, fileID: string, threadIDs: readonly string[]): Promise<void> {
-  for (const threadID of threadIDs) {
-    await db
-      .insertInto('files_opens')
-      .values({ file_id: fileID, thread_id: threadID })
-      .onConflict((conflict) => conflict.doNothing())
-      .execute();
-  }
 }

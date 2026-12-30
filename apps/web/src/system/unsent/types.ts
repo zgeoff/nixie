@@ -18,7 +18,7 @@ export interface PastedSpan {
 // Why a message waits for you, besides its age and the session that wrote it. maybe-sent: nixie may
 // have posted it, so it never goes out again.
 export interface UnsentRefusal {
-  readonly kind: 'refused' | 'asked' | 'maybe-sent' | 'files-missing';
+  readonly kind: 'refused' | 'maybe-sent' | 'files-missing';
   readonly reason: string;
 }
 
@@ -63,7 +63,6 @@ export type UnsentState =
   | 'waiting'
   | 'held'
   | 'refused'
-  | 'asked'
   | 'maybe-sent'
   | 'files-missing'
 
@@ -146,9 +145,6 @@ export interface UnsentSender {
 
   // Pass the forgotten message ID, null for an erased action, or no argument on reconnect.
   readonly lookAgain: (messageID?: string | null) => void;
-
-  // Asks nixie again about each message that waits for your approval, after an action ended.
-  readonly lookAtAsked: () => void;
 
   // Sends what waits until the returned function runs.
   readonly start: () => () => void;

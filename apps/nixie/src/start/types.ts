@@ -258,12 +258,8 @@ export interface NixiePlanOptions {
   // How much of memory each turn gets. Each one left out takes memory's own default.
   readonly memory?: NixieMemorySettings;
 
-  // How many notes the notebook holds, the retired ones too. Left out, it is 250.
-
   // The most characters one note holds. Left out, it is 50,000.
   readonly noteChars?: number;
-
-  // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
 
   // What the user set about tool servers. Left out, each has its default.
   readonly mcp?: MCPSettings;

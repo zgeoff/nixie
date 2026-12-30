@@ -61,7 +61,7 @@ export function LockedSecrets(): ReactNode {
         <p role="alert">Your locks did not load. {describeRequestError(failure)}</p>
       )}
       {lock.isPending || listed.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
-      {lock.isSuccess && listed.isSuccess ? (
+      {lock.data === undefined || listed.data === undefined ? null : (
         <>
           {lock.data.lock === null ? (
             <SetUp
@@ -73,6 +73,7 @@ export function LockedSecrets(): ReactNode {
             />
           ) : (
             <Holders
+              isCurrent={lock.isSuccess && listed.isSuccess}
               isPending={change.isPending}
               onCopy={(view, passkeyID, opener) => {
                 change.mutate(async () => {
@@ -118,7 +119,7 @@ export function LockedSecrets(): ReactNode {
             </button>
           </div>
         </>
-      ) : null}
+      )}
     </section>
   );
 }
@@ -178,6 +179,9 @@ function SetUp(props: SetUpProps): ReactNode {
 interface HoldersProps {
   readonly view: LockView;
   readonly passkeys: readonly ShownPasskey[];
+
+  // false once a later read failed, so the passkeys and copies may be old
+  readonly isCurrent: boolean;
   readonly isPending: boolean;
   readonly onCopy: (view: LockView, passkeyID: string, opener: LockOpener) => void;
   readonly onWrongCode: () => void;
@@ -196,7 +200,7 @@ function Holders(props: HoldersProps): ReactNode {
       <p>
         {view.locked === 1 ? '1 secret is locked.' : `${String(view.locked)} secrets are locked.`}
       </p>
-      {without.length === 0 && props.passkeys.length > 0 ? (
+      {props.isCurrent && without.length === 0 && props.passkeys.length > 0 ? (
         <p>Every passkey opens your locked secrets.</p>
       ) : null}
       {without.map((passkey) => (

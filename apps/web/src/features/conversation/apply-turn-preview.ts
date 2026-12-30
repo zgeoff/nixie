@@ -1,6 +1,6 @@
 import type { WirePreview } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
-import type { CutReply, ReplyPreview, ToolUseEnded, TurnCall, TurnPreview } from './types.ts';
+import type { CutReply, ReplyPreview, TurnPreview } from './types.ts';
 
 export interface LiveConversation {
   readonly replies: readonly ReplyPreview[];
@@ -31,7 +31,7 @@ export function applyTurnPreview(state: LiveConversation, preview: WirePreview):
     .returnType<LiveConversation>()
     .with({ kind: 'turn-started' }, (started) => ({
       ...state,
-      turn: { turnID: started.turnID, text: '', calls: [] },
+      turn: { turnID: started.turnID, text: '' },
     }))
     .with({ kind: 'text-delta' }, (delta) => {
       const turn = pickTurn(state.turn, delta.turnID);
@@ -64,14 +64,13 @@ export function applyTurnPreview(state: LiveConversation, preview: WirePreview):
       return {
         ...state,
         replies: keepReply(state, turn),
-        turn: { ...clearText(turn), calls: [...turn.calls, { name: use.name, outcome: null }] },
+        turn: clearText(turn),
       };
     })
-    .with({ kind: 'tool-use-ended' }, (ended) => {
-      const turn = pickTurn(state.turn, ended.turnID);
-
-      return { ...state, turn: { ...turn, calls: endCall(turn.calls, ended) } };
-    })
+    .with({ kind: 'tool-use-ended' }, (ended) => ({
+      ...state,
+      turn: pickTurn(state.turn, ended.turnID),
+    }))
     .with({ kind: P.union('retry-wait', 'model-wait') }, () => ({
       ...state,
 
@@ -101,7 +100,7 @@ export function applyTurnPreview(state: LiveConversation, preview: WirePreview):
 
 // A preview of a turn whose start the page missed starts the turn.
 function pickTurn(turn: TurnPreview | null, turnID: string): TurnPreview {
-  return turn?.turnID === turnID ? turn : { turnID, text: '', calls: [] };
+  return turn?.turnID === turnID ? turn : { turnID, text: '' };
 }
 
 // A later request can stream before the read catches up with the earlier answer.
@@ -112,17 +111,7 @@ function keepReply(state: LiveConversation, turn: TurnPreview): readonly ReplyPr
 }
 
 function clearText(turn: TurnPreview): TurnPreview {
-  return { turnID: turn.turnID, calls: turn.calls, text: '' };
-}
-
-function endCall(calls: readonly TurnCall[], ended: ToolUseEnded): readonly TurnCall[] {
-  const index = calls.findIndex((call) => call.name === ended.name && call.outcome === null);
-
-  return index === -1
-    ? [...calls, { name: ended.name, outcome: ended.outcome }]
-    : calls.map((call, position) =>
-        position === index ? { name: ended.name, outcome: ended.outcome } : call,
-      );
+  return { turnID: turn.turnID, text: '' };
 }
 
 function keepCutReply(state: LiveConversation): readonly CutReply[] {

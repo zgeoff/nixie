@@ -1,11 +1,12 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, WiredRead } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { createOrdinaryThreads } from '../../ordinary/create-ordinary-threads.ts';
+import { readKeptMessage } from '../../ordinary/read-kept-message.ts';
 import { forgetInput, forgetOutput } from '../schema/forget-input.ts';
 import type { ForgetInput, Forgotten } from '../schema/forget-input.ts';
 import { forgetRefusal } from '../schema/forget-refusal.ts';
-import type { ChatKit, CreateConversationOptions } from '../types.ts';
+import type { ChatKit, ChatScope, CreateConversationOptions } from '../types.ts';
 import { pickForgetTarget } from './pick-forget-target.ts';
 import { readGone } from './read-gone.ts';
 import { readMessageWords } from './read-message-words.ts';
@@ -80,7 +81,7 @@ export function buildChatForget(
           fields: [
             {
               label: 'Message',
-              value: await readForgetWords({ chat, options, ordinary }, tx.wired, target.messageID),
+              value: await readForgetWords({ chat, options, ordinary }, tx, target.messageID),
             },
           ],
           approveLabel: 'Forget',
@@ -147,31 +148,31 @@ interface ForgetReads {
 
 async function readForgetWords(
   reads: ForgetReads,
-  wired: WiredRead,
+  tx: ReadTx<ChatScope>,
   messageID: string,
 ): Promise<string> {
-  const canonical = await reads.ordinary?.readForgetTarget(wired, messageID);
+  const canonical = await reads.ordinary?.readForgetTarget(tx.wired, messageID);
 
   return canonical === undefined || canonical === null
-    ? readShownText(reads.chat, reads.options, wired, messageID)
+    ? readShownText(reads.chat, reads.options, tx, messageID)
     : (canonical.text ?? GONE);
 }
 
 async function readShownText(
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'wordForUser'>,
-  wired: WiredRead,
+  tx: ReadTx<ChatScope>,
   messageID: string,
 ): Promise<string> {
-  const [message] = await chat.readMessages(wired, { messageID, limit: 1 });
+  const message = await readKeptMessage(tx, messageID, chat.readRecord);
 
-  if (message === undefined || message.state === 'forgotten') {
+  if (message === null || message.state === 'forgotten') {
     return GONE;
   }
 
   return message.state === 'damaged'
     ? 'could not be opened'
-    : readMessageWords(wired, message, options);
+    : readMessageWords(tx.wired, message, options);
 }
 
 const CALL_STAYS =

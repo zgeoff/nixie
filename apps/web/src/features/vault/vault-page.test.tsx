@@ -434,7 +434,7 @@ test('it asks for a passkey first when you lock an entry and have none', async (
   expect(alert).toHaveTextContent('This takes a passkey, so nothing changed. Add one first.');
 });
 
-test('it sets up your locks at the first lock, shows the recovery code, and then locks the entry', async () => {
+test('it sets up your locks at the first lock, locks the entry, and shows the recovery code even once the vault fails to load', async () => {
   const ctx = setupTest();
 
   ctx.addPasskey();
@@ -519,6 +519,17 @@ test('it sets up your locks at the first lock, shows the recovery code, and then
       { entryID: 'entry-1' },
     ]);
   });
+
+  ctx.stub.updateResult('vault.read-entries', {
+    kind: 'unreachable',
+    operation: 'vault.read-entries',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await shown.rendered.findByText('The vault did not load.', { exact: false });
+
+  expect(code).toBeInTheDocument();
 });
 
 test('it forgets an entry only once you confirm', async () => {
@@ -905,4 +916,45 @@ test('it keeps a group and says why nixie refused to remove it', async () => {
 
   expect(alert).toHaveTextContent('Nothing changed. An entry still sits in that group.');
   expect(shown.rendered.getByRole('listitem', { name: 'market' })).toHaveTextContent('1 entry');
+});
+
+test('it keeps the entry you were typing when it can no longer read the vault', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+  const rendered = ctx.show();
+
+  const form = await rendered.findByRole('form', { name: 'Add an entry' });
+
+  await user.type(within(form).getByLabelText('Label'), 'Harbour library');
+
+  ctx.stub.updateResult('vault.read-entries', {
+    kind: 'unreachable',
+    operation: 'vault.read-entries',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The vault did not load.', { exact: false });
+
+  expect(rendered.queryByDisplayValue('Harbour library')).toBeInTheDocument();
+});
+
+test('it keeps the new password you typed on an entry when it can no longer read the vault', async () => {
+  const ctx = setupTest();
+  const user = userEvent.setup();
+
+  const shown = await ctx.showEntries(ctx.buildEntry());
+
+  await user.type(shown.rows.getByLabelText('New password'), 'pear-tree-gate');
+
+  ctx.stub.updateResult('vault.read-entries', {
+    kind: 'unreachable',
+    operation: 'vault.read-entries',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await shown.rendered.findByText('The vault did not load.', { exact: false });
+
+  expect(shown.rendered.queryByDisplayValue('pear-tree-gate')).toBeInTheDocument();
 });

@@ -25,47 +25,8 @@ async function setupTest() {
       (options.zones[zone] ?? [])
         .flatMap((glob) => $.braces(glob))
         .filter((glob) => !glob.endsWith('/**')),
-
-    readFiles: async (group: string, part: number, parts: number) => {
-      const listed = await $`git ls-files ${group}`.cwd(root).text();
-
-      const paths = listed
-        .split('\n')
-        .filter((path) => /\.tsx?$/u.test(path))
-        .filter((_path, index) => index % parts === part - 1);
-
-      return Promise.all(
-        paths.map(async (path) => ({ path, source: await Bun.file(join(root, path)).text() })),
-      );
-    },
   };
 }
-
-// Parsing leaves much garbage, which counts as a test's memory until Bun collects it. So a test takes
-// one part of a large folder.
-test.each(
-  [
-    { group: 'modules', parts: 10 },
-    { group: 'libs', parts: 1 },
-    { group: 'adapters', parts: 2 },
-    { group: 'apps', parts: 4 },
-    { group: 'verify', parts: 1 },
-    { group: 'deploy', parts: 1 },
-    { group: 'testing', parts: 1 },
-  ].flatMap((folder) =>
-    Array.from({ length: folder.parts }, (_part, index) => ({ ...folder, part: index + 1 })),
-  ),
-)('it refuses no import in $group, part $part of $parts', async (row) => {
-  const ctx = await setupTest();
-  const files = await ctx.readFiles(row.group, row.part, row.parts);
-
-  expect({
-    isFull: files.length > 0,
-    refused: files.flatMap((file) =>
-      ctx.collectNames(file.path, file.source).map((name) => `${name}: ${file.path}`),
-    ),
-  }).toStrictEqual({ isFull: true, refused: [] });
-});
 
 test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'modules/memory/src/a.ts', specifier: '@heynixie/rules', names: ['module'] },

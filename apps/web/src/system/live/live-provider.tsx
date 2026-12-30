@@ -103,7 +103,6 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 
   const [feed] = useState(() => {
     const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
-    const batchedWatches = watches.filter((watch) => watch.batch === true);
 
     // Answers whether the page now shows what nixie holds.
     const readOperation = (operation: OperationName, event: WireEvent | null): Promise<boolean> => {
@@ -156,10 +155,6 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         operation,
         shouldRead: (event) =>
           collectWatchedOperations(watches, event.eventKind, event.subject.type).includes(
-            operation,
-          ),
-        shouldBatch: (event) =>
-          collectWatchedOperations(batchedWatches, event.eventKind, event.subject.type).includes(
             operation,
           ),
         isReading: () =>

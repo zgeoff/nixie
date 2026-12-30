@@ -2,7 +2,6 @@ import { expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { openPresses } from '../../system/act/open-presses.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { ConnectForm } from './connect-form.tsx';
@@ -15,34 +14,6 @@ function setupTest() {
     onClosed: mock<() => void>(),
   };
 }
-
-test('it drops a key secret that got no answer once the form is gone', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateResult('texts.connect', { kind: 'stopped', hasBegun: false });
-
-  const page = render(
-    <QueryClientProvider client={ctx.queryClient}>
-      <ConnectForm number="+15550100002" />
-    </QueryClientProvider>,
-    { nixie: ctx.stub.nixie },
-  );
-
-  await ctx.user.type(page.getByLabelText('Account SID'), 'AC01');
-  await ctx.user.type(page.getByLabelText('API key SID'), 'SK01');
-  await ctx.user.type(page.getByLabelText('API key secret'), 'an-invented-secret');
-  await ctx.user.click(page.getByRole('button', { name: 'Save the key' }));
-  await page.findByRole('alert');
-
-  page.unmount();
-
-  await waitFor(() => {
-    expect({
-      saves: ctx.queryClient.getMutationCache().getAll().length,
-      presses: openPresses.get(ctx.stub.nixie),
-    }).toStrictEqual({ saves: 0, presses: undefined });
-  });
-});
 
 test('it empties the key and closes once nixie has one you typed with spaces around it', async () => {
   const ctx = setupTest();

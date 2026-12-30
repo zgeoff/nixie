@@ -5,16 +5,11 @@ export interface DiffPart {
 
 // The most cells the exact diff may fill: its table grows with the product of the 2 token counts,
 // so 2 long texts could otherwise freeze the page.
-const maxTableCells = 250_000;
+const maxTableCells = 1_000_000;
 
 export function buildWordDiff(before: string, after: string): readonly DiffPart[] {
   const left = splitTokens(before);
   const right = splitTokens(after);
-
-  if (left.length * right.length <= maxTableCells) {
-    return buildExactParts(left, right);
-  }
-
   const prefixLength = countSharedPrefix(left, right);
   const suffixLength = countSharedSuffix(left, right, prefixLength);
   const leftMiddle = left.slice(prefixLength, left.length - suffixLength);
@@ -34,6 +29,34 @@ export function buildWordDiff(before: string, after: string): readonly DiffPart[
 
 function splitTokens(text: string): readonly string[] {
   return text.split(/(?<space>\s+)/u).filter((token) => token !== '');
+}
+
+function countSharedPrefix(left: readonly string[], right: readonly string[]): number {
+  let count = 0;
+
+  while (count < left.length && count < right.length && left[count] === right[count]) {
+    count += 1;
+  }
+
+  return count;
+}
+
+function countSharedSuffix(
+  left: readonly string[],
+  right: readonly string[],
+  prefixLength: number,
+): number {
+  let count = 0;
+
+  while (
+    count < left.length - prefixLength &&
+    count < right.length - prefixLength &&
+    left[left.length - 1 - count] === right[right.length - 1 - count]
+  ) {
+    count += 1;
+  }
+
+  return count;
 }
 
 function buildExactParts(left: readonly string[], right: readonly string[]): readonly DiffPart[] {
@@ -57,7 +80,7 @@ function mergeParts(parts: readonly DiffPart[]): readonly DiffPart[] {
 function collectParts(
   left: readonly string[],
   right: readonly string[],
-  lengths: readonly (readonly number[])[],
+  lengths: readonly Uint32Array[],
 ): DiffPart[] {
   const parts: DiffPart[] = [];
   let row = 0;
@@ -78,7 +101,7 @@ function collectParts(
 interface DiffCursor {
   readonly left: readonly string[];
   readonly right: readonly string[];
-  readonly lengths: readonly (readonly number[])[];
+  readonly lengths: readonly Uint32Array[];
   readonly row: number;
   readonly column: number;
 }
@@ -109,10 +132,11 @@ function pickNextPart(cursor: DiffCursor): NextPart {
   return { part: { kind: 'added', text: rightToken ?? '' }, row, column: column + 1 };
 }
 
-function buildCommonLengths(left: readonly string[], right: readonly string[]): number[][] {
-  const lengths = Array.from({ length: left.length + 1 }, () =>
-    Array.from({ length: right.length + 1 }, () => 0),
-  );
+function buildCommonLengths(
+  left: readonly string[],
+  right: readonly string[],
+): readonly Uint32Array[] {
+  const lengths = Array.from({ length: left.length + 1 }, () => new Uint32Array(right.length + 1));
 
   for (let row = left.length - 1; row >= 0; row -= 1) {
     for (let column = right.length - 1; column >= 0; column -= 1) {
@@ -126,34 +150,6 @@ function buildCommonLengths(left: readonly string[], right: readonly string[]): 
   }
 
   return lengths;
-}
-
-function countSharedPrefix(left: readonly string[], right: readonly string[]): number {
-  let count = 0;
-
-  while (count < left.length && count < right.length && left[count] === right[count]) {
-    count += 1;
-  }
-
-  return count;
-}
-
-function countSharedSuffix(
-  left: readonly string[],
-  right: readonly string[],
-  prefixLength: number,
-): number {
-  let count = 0;
-
-  while (
-    count < left.length - prefixLength &&
-    count < right.length - prefixLength &&
-    left[left.length - 1 - count] === right[right.length - 1 - count]
-  ) {
-    count += 1;
-  }
-
-  return count;
 }
 
 // The linear fallback for a middle too long to compare: all of it removed, then all of it added.

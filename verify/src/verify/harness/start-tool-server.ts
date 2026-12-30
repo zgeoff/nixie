@@ -5,9 +5,6 @@ export interface ToolServer {
   readonly origin: string;
   readonly url: string;
 
-  // the token that it takes, which protects nothing
-  readonly token: string;
-
   readonly connection: string;
 
   readonly readState: () => ToolServerState;
@@ -130,7 +127,6 @@ export function startToolServer(options: ToolServerOptions): ToolServer {
   return {
     origin,
     url,
-    token: TOKEN,
     connection: JSON.stringify({
       name: 'greenhouse',
       url,

@@ -287,7 +287,7 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
       publicKey: added.credential.publicKey,
       counter: added.credential.counter,
       origin: added.setUp.origin,
-      label: label.text,
+      label,
       isSynced: added.credential.isSynced,
       actionDigest: digestAction(tx, added.press),
       allowedBy: check.allowedBy,
@@ -305,10 +305,9 @@ async function writeNewPasskey(tx: WriteTx<DeviceScope>, added: NewPasskey): Pro
 
 const MAX_LABEL_LENGTH = 64;
 
-function pickLabel(given: string | null, deviceName: string | null) {
+function pickLabel(given: string | null, deviceName: string | null): string {
   const own = given?.trim() ?? '';
-  const isDeviceName = own === '' && deviceName !== null;
-  const text = isDeviceName ? deviceName : own || 'Passkey';
+  const label = own || (deviceName ?? 'Passkey');
 
-  return { text: text.slice(0, MAX_LABEL_LENGTH), isDeviceName };
+  return label.slice(0, MAX_LABEL_LENGTH);
 }

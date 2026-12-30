@@ -1,5 +1,8 @@
-import { streamModelAnswer } from '@heynixie/model-provider';
-import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provider/test-utils';
+import {
+  buildMessagesStream,
+  buildScriptedFetch,
+  streamModelAnswer,
+} from '@heynixie/model-provider/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import type { NixieModelDeps } from '../start/types.ts';
 import { buildTestModel } from './build-test-model.ts';

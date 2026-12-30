@@ -5,7 +5,7 @@ import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { AddScreen } from './add-screen.tsx';
 
-test('it retries a lost request under the same input ID until the screen gets an answer', async () => {
+test('it asks for a new code when you press again after no answer', async () => {
   const timer = buildStubTimer();
   const stub = buildStubNixie({});
 
@@ -32,10 +32,17 @@ test('it retries a lost request under the same input ID until the screen gets an
 
   await user.click(button);
   await page.findByText('The code did not come. Ask again.');
-  await user.click(button);
-  await page.findByText('The code did not come. Ask again.');
 
-  expect(stub.calls).toHaveLength(3);
-  expect(stub.calls[1]).toStrictEqual(stub.calls[0]);
-  expect(stub.calls[2]?.input).not.toStrictEqual(stub.calls[0]?.input);
+  expect(stub.calls).toStrictEqual([
+    {
+      operation: 'devices.issue-code',
+      input: { clientActionID: expect.toBeString(), sessionKind: 'screen' },
+    },
+    {
+      operation: 'devices.issue-code',
+      input: { clientActionID: expect.toBeString(), sessionKind: 'screen' },
+    },
+  ]);
+
+  expect(stub.calls[1]?.input).not.toStrictEqual(stub.calls[0]?.input);
 });

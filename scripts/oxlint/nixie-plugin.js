@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { buildAssembleOnce } from './build-assemble-once.js';
 import { buildDeclaredNames } from './build-declared-names.js';
+import { buildKeepForms } from './build-keep-forms.js';
 import { buildOpenInEntry } from './build-open-in-entry.js';
 import { buildUsedSetup } from './build-used-setup.js';
 import { isGlobal, pickName, pickPropertyName } from './is-global.js';
@@ -17,6 +18,7 @@ const nixiePlugin = {
     'assemble-once': buildAssembleOnce(),
     'declared-names': buildDeclaredNames(),
     'used-setup': buildUsedSetup(),
+    'keep-forms': buildKeepForms(),
   },
 };
 

@@ -143,10 +143,7 @@ test('it waits for a choice when nothing is chosen or set up', async () => {
   expect([
     await ctx.readModel({ role: 'conversation' }),
     await ctx.readModel({ role: 'small' }),
-  ]).toStrictEqual([
-    { kind: 'waiting', provider: null, reason: 'none-chosen', text: 'No model is chosen yet.' },
-    null,
-  ]);
+  ]).toStrictEqual([{ kind: 'waiting', provider: null, text: 'No model is chosen yet.' }, null]);
 });
 
 test('it uses the distribution’s first conversation model once you connect its provider', async () => {
@@ -285,7 +282,7 @@ test.each([
     name: 'a provider that is not connected',
     choose: { conversation: { provider: 'meadow', model: 'pear-1' } },
     asked: { role: 'conversation' },
-    wait: { provider: 'meadow', reason: 'not-connected', text: "The meadow isn't connected." },
+    wait: { provider: 'meadow', text: "The meadow isn't connected." },
   },
   {
     name: 'an agent model whose name is gone',
@@ -293,7 +290,6 @@ test.each([
     asked: { agentModel: 'careful' },
     wait: {
       provider: null,
-      reason: 'model-gone',
       text: 'The model named careful was removed. Choose a model that is still available.',
     },
   },
@@ -314,7 +310,6 @@ test.each([
     model: 'pear-1',
     wait: {
       provider: 'meadow',
-      reason: 'provider-gone',
       text: 'This nixie has no provider meadow.',
     },
   },
@@ -322,7 +317,7 @@ test.each([
     name: 'a model that its provider lists no more',
     provider: 'orchard',
     model: 'pear-1',
-    wait: { provider: 'orchard', reason: 'model-gone', text: "The orchard doesn't offer pear-1." },
+    wait: { provider: 'orchard', text: "The orchard doesn't offer pear-1." },
   },
 ])('it keeps a choice of $name, and waits', async (row) => {
   const ctx = await setupTest();
@@ -365,7 +360,7 @@ test.each([
     model,
   }).toStrictEqual({
     refusal: row.refusal,
-    model: expect.objectContaining({ reason: 'none-chosen' }),
+    model: expect.objectContaining({ text: 'No model is chosen yet.' }),
   });
 });
 
@@ -481,7 +476,6 @@ test('it makes a refused key wait for an hour, or until the provider is connecte
     refused: {
       kind: 'waiting',
       provider: 'orchard',
-      reason: 'key-refused',
       text: 'The orchard refused its key.',
     },
     kinds: ['ready', 'waiting', 'ready'],
@@ -588,7 +582,6 @@ test('it waits once a provider is disconnected, and keeps the choice', async () 
       model: {
         kind: 'waiting',
         provider: 'orchard',
-        reason: 'not-connected',
         text: "The orchard isn't connected.",
       },
     },
@@ -671,7 +664,6 @@ test('it keeps a provider that you disconnected apart from the first choice acro
   expect(model).toStrictEqual({
     kind: 'waiting',
     provider: 'orchard',
-    reason: 'not-connected',
     text: "The orchard isn't connected.",
   });
 });
@@ -751,7 +743,6 @@ test('it keeps the concrete model for a turn after you remove its named agent ch
     {
       kind: 'waiting',
       provider: null,
-      reason: 'model-gone',
       text: 'The model named steady was removed. Choose a model that is still available.',
     },
   ]);

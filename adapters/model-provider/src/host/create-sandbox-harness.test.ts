@@ -175,7 +175,6 @@ test('it carries a smaller request beside a long profile, so the guest still rea
 
   const frame = JSON.stringify({
     type: 'request',
-    request: 0,
     profile: toGuestProfile(profile, '3f0c9a52-7d1e-4b86-a2c4-91d05e7b6f38'),
     body: null,
   });

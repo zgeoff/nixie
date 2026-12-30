@@ -17,26 +17,26 @@ test.each<{ name: string; kind: Partial<SandboxKind> }>([
   expect(findKindIssue('press.run', kind, ['none', 'public'])).toBeNull();
 });
 
-test.each<{ name: string; kind: Partial<SandboxKind>; issue: string | null }>([
-  {
-    name: 'takes a kind whose network access it can check only later',
-    kind: { network: 'public' },
-    issue: null,
-  },
-  {
-    name: 'refuses an empty list of hosts',
-    kind: { network: { hosts: [] } },
-    issue: 'press.run allows a list of hosts and names none; list them, or leave network out',
-  },
-])('it $name while the host is down', (row) => {
+test('it takes a kind whose network access it can check only later while the host is down', () => {
   const kind = {
     name: 'run',
     image: 'press:1',
     limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
-    ...row.kind,
-  };
+    network: 'public',
+  } as const;
 
-  expect(findKindIssue('press.run', kind, null)).toBe(row.issue);
+  expect(findKindIssue('press.run', kind, null)).toBeNull();
+});
+
+test('it refuses a kind with network access the runtime lacks', () => {
+  const kind = {
+    name: 'run',
+    image: 'press:1',
+    limits: { vcpus: 1, memoryMiB: 512, diskMiB: 4096 },
+    network: 'public',
+  } as const;
+
+  expect(findKindIssue('press.run', kind, ['none'])).toMatch(/can't enforce/u);
 });
 
 test.each<{ name: string; kind: Partial<PersistentKind>; issue: RegExp }>([
@@ -45,16 +45,10 @@ test.each<{ name: string; kind: Partial<PersistentKind>; issue: RegExp }>([
     kind: { network: 'public', answer: () => Promise.resolve(new Response()) },
     issue: /one of the two/u,
   },
-  { name: 'an empty list of hosts', kind: { network: { hosts: [] } }, issue: /names none/u },
   {
     name: 'a page account and no public network',
     kind: { pageAccount: 'browser' },
     issue: /names the account browser in pageAccount/u,
-  },
-  {
-    name: 'network access the runtime lacks',
-    kind: { network: { hosts: ['garden.test'] } },
-    issue: /can't enforce/u,
   },
 ])('it refuses a kind with $name', (row) => {
   const kind = {

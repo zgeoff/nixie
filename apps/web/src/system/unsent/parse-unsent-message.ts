@@ -112,7 +112,7 @@ function pickNumber(value: unknown): number | null {
   return typeof value === 'number' ? value : null;
 }
 
-const refusalKinds = ['refused', 'asked', 'maybe-sent', 'files-missing'] as const;
+const refusalKinds = ['refused', 'maybe-sent', 'files-missing'] as const;
 
 function parseRefusal(value: unknown): UnsentRefusal | null {
   if (!isRecord(value) || !isOneOf(value['kind'], refusalKinds)) {

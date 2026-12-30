@@ -6,7 +6,6 @@ import type { BoundProjection, KeyRing, MarkedProjection, ProjectionSync } from 
 import { parseRecordedVersion } from './parse-recorded-version.ts';
 import { rebuildProjection } from './rebuild-projection.ts';
 import { ReplayError } from './replay-error.ts';
-import type { ReplayLog } from './types.ts';
 
 // Rebuilds each projection whose ledger row is missing, names another version or is marked stale,
 // each in its own savepoint, and records the version and the kinds it rebuilt. Only a new version
@@ -36,13 +35,8 @@ export async function syncAllProjections(
 
   const ledger = new Map(rows.map((row) => [JSON.stringify([row.owner, row.name]), row]));
 
-  const whole: ReplayLog = {
-    kind: 'whole',
-    isEmpty: rows.length === 0 && hasSeveralReaders(projections) ? null : false,
-  };
-
   for (const projection of projections) {
-    const key = toLedgerKey(projection);
+    const key = JSON.stringify([projection.owner, projection.name]);
     const recorded = ledger.get(key);
 
     const isSameVersion =
@@ -50,7 +44,7 @@ export async function syncAllProjections(
 
     if (!isSameVersion || recorded.stale === 1) {
       try {
-        const mode = isSameVersion && !projection.mustForget ? 'skipping' : whole;
+        const mode = isSameVersion && !projection.mustForget ? 'skipping' : 'whole';
 
         const skipped = await tx.withSavepoint((inner) =>
           rebuildProjection(inner, keyRing, projection, mode),
@@ -97,29 +91,4 @@ function findDuplicateProjection(
 
     return repeated;
   });
-}
-
-function hasSeveralReaders(projections: readonly BoundProjection[]): boolean {
-  let first: string | undefined;
-
-  for (const projection of projections) {
-    if (projection.kinds.length === 0) {
-      continue;
-    }
-
-    const key = toLedgerKey(projection);
-
-    first ??= key;
-
-    if (first !== key) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-// SQLite binds text as UTF-8, replacing an unpaired surrogate.
-function toLedgerKey(projection: BoundProjection): string {
-  return JSON.stringify([projection.owner.toWellFormed(), projection.name.toWellFormed()]);
 }

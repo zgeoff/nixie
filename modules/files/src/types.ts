@@ -1,12 +1,4 @@
-import type {
-  ActionOrigin,
-  ReadTx,
-  Scope,
-  SubjectRef,
-  WiredRead,
-  WiredReadPort,
-  WiredTx,
-} from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, Scope, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { PictureFit } from './pictures/types.ts';
 
 // Where the bytes are. It gets only sealed bytes, under an ID that says nothing. write replaces, and
@@ -152,10 +144,6 @@ export type GiveFiles = (wired: WiredTx, request: GiveRequest) => Promise<GiveRe
 export interface UploadRule {
   readonly types: readonly string[] | '*';
 
-  // Whether nixie takes these types now, read each time room is made for an upload. Always, when left
-  // out.
-  readonly isOn?: WiredReadPort<[], boolean>;
-
   // as the bytes arrive
   readonly maxBytes: number;
 
@@ -285,19 +273,12 @@ export interface FilesTables {
     // Older saves listed what they copied, which need not be the owner.
     has_legacy_reference: number;
 
-    // 1 when every thread may open it
-    is_shared: number;
-
     // 0 when the list leaves it out
     is_listed: number;
 
     // the thread it was made in, or else the first it was opened to
     thread_id: string | null;
-
-    // The thread recorded by the save, before a later message could open it to another thread.
-    made_in_thread_id: string | null;
   };
-  files_opens: { file_id: string; thread_id: string };
 }
 
 // Written by the storage that keeps bytes in nixie's own store, and by no projection.

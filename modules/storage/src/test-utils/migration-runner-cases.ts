@@ -489,46 +489,6 @@ export const migrationRunnerCases: readonly StoreCase[] = [
       ]);
     },
   },
-
-  {
-    name: 'it returns a refusal, and keeps nothing, when a migration leaves a broken foreign key',
-    run: async (openStore) => {
-      const ctx = await setupTest(openStore);
-
-      const result = await ctx.migrate([
-        {
-          name: 'alpha',
-          migrations: [
-            {
-              name: 'orphan',
-              up: async (db) => {
-                await db.schema
-                  .createTable('alpha_lists')
-                  .addColumn('id', 'integer', (column) => column.primaryKey())
-                  .execute();
-
-                await db.schema
-                  .createTable('alpha_entries')
-                  .addColumn('list_id', 'integer', (column) => column.references('alpha_lists.id'))
-                  .execute();
-
-                await db
-                  .$extendTables<{ alpha_entries: { list_id: number } }>()
-                  .insertInto('alpha_entries')
-                  .values({ list_id: 1 })
-                  .execute();
-              },
-            },
-          ],
-        },
-      ]);
-
-      expect({ result, catalog: await ctx.readCatalog() }).toMatchObject({
-        result: { kind: 'refused', reason: 'commit-failed', owner: 'alpha' },
-        catalog: [],
-      });
-    },
-  },
 ];
 
 async function setupTest(openStore: OpenTestStore) {

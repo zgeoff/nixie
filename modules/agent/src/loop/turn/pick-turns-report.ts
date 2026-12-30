@@ -1,6 +1,7 @@
 import type { PartReport } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { FailureKind } from '../../types.ts';
+import { toSentenceStart } from '../../words/render/to-sentence-start.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { isFailedCompaction } from './is-failed-compaction.ts';
 
@@ -10,6 +11,7 @@ import { isFailedCompaction } from './is-failed-compaction.ts';
 export function pickTurnsReport(
   sinceMessage: readonly LoopRecord[],
   failureLimit: number,
+  threadName: string,
 ): PartReport {
   const summarizedAt = sinceMessage.findLastIndex((record) => record.kind === 'compacted');
   const sinceAnswer = sinceMessage.slice(summarizedAt + 1);
@@ -29,7 +31,7 @@ export function pickTurnsReport(
   );
 
   if (!hasGivenUp && !errors.includes('auth')) {
-    return pickTryingReport(sinceAnswer, failureLimit);
+    return pickTryingReport(sinceAnswer, failureLimit, threadName);
   }
 
   const lastError = errors.at(-1);
@@ -38,14 +40,18 @@ export function pickTurnsReport(
     isReady: false,
     reason:
       lastError === undefined
-        ? 'A turn of the conversation failed.'
-        : `${formatCount(errors.length)}, ${formatCause(lastError)}.`,
+        ? `A turn of ${threadName} failed.`
+        : `${formatCount(errors.length, threadName)}, ${formatCause(lastError)}.`,
   };
 }
 
 // The report of a turn that still tries again. The turn goes on after a restart or without a summary,
 // so neither counts as a failed try.
-function pickTryingReport(sinceAnswer: readonly LoopRecord[], failureLimit: number): PartReport {
+function pickTryingReport(
+  sinceAnswer: readonly LoopRecord[],
+  failureLimit: number,
+  threadName: string,
+): PartReport {
   const failures = sinceAnswer.flatMap((record) =>
     record.kind === 'request-ended' && record.error !== null && !isFailedCompaction(record)
       ? [record.error]
@@ -56,13 +62,18 @@ function pickTryingReport(sinceAnswer: readonly LoopRecord[], failureLimit: numb
 
   return lastFailure === undefined || failures.length < failureLimit
     ? { isReady: true }
-    : { isReady: false, reason: `${formatCount(failures.length)}, ${formatCause(lastFailure)}.` };
+    : {
+        isReady: false,
+        reason: `${formatCount(failures.length, threadName)}, ${formatCause(lastFailure)}.`,
+      };
 }
 
-function formatCount(count: number): string {
+function formatCount(count: number, threadName: string): string {
+  const owner = `${toSentenceStart(threadName)}'s`;
+
   return count === 1
-    ? "The conversation's last model request failed"
-    : `The conversation's last ${String(count)} model requests failed`;
+    ? `${owner} last model request failed`
+    : `${owner} last ${String(count)} model requests failed`;
 }
 
 function formatCause(cause: FailureKind | 'restart'): string {

@@ -109,76 +109,10 @@ test('it opens a user upload from another ordinary inbox', async () => {
   expect(looked).toMatchObject({ kind: 'done', value: { picture: { file: uploaded.file } } });
 });
 
-test('it opens a picture the same agent made in another inbox', async () => {
+test('it opens a file to no thread once it is forgotten', async () => {
   const host = await startFilesHost();
   const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
-  const file = await host.writeFile('pond', { mediaType: 'image/png', bytes: picture });
-
-  const looked = await host.service.readThreadFile.readPicture('garden', file, {
-    longEdge: 1568,
-    maxBytes: 5_000_000,
-  });
-
-  expect(looked).toMatchObject({ kind: 'picture', width: 40, height: 30 });
-});
-
-test('it opens saved pictures in another inbox whether or not they were given to it', async () => {
-  const host = await startFilesHost();
-  const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
-  const withheld = await host.writeFile('pond', { mediaType: 'image/png', bytes: picture });
-  const given = await host.writeFile('pond', { mediaType: 'image/png', bytes: picture });
-
-  await host.giveFile(given, 'garden');
-
-  const fit = { longEdge: 1568, maxBytes: 5_000_000 };
-
-  const reads = await Promise.all([
-    host.service.readThreadFile.readPicture('garden', withheld, fit),
-    host.service.readThreadFile.readPicture('garden', given, fit),
-  ]);
-
-  expect(reads).toMatchObject([
-    { kind: 'picture', width: 40, height: 30 },
-    { kind: 'picture', width: 40, height: 30 },
-  ]);
-});
-
-test('it gives a picture by ID from another inbox of the agent who made it', async () => {
-  const host = await startFilesHost();
-  const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
-  const file = await host.writeFile('pond', { mediaType: 'image/png', bytes: picture });
-
-  await host.giveFile(file, 'deck', 'garden');
-
-  const looked = await host.actInThread('deck', 'files.look', { fileID: file });
-
-  expect(looked).toMatchObject({ kind: 'done', value: { picture: { file } } });
-});
-
-test('it opens a file saved as shared to every thread', async () => {
-  const host = await startFilesHost();
-  const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
-
-  const file = await host.writeFile(
-    null,
-    { mediaType: 'image/png', bytes: picture },
-    { isShared: true },
-  );
-
-  const looked = await host.actInThread('task', 'files.look', { fileID: file });
-
-  expect(looked.kind).toBe('done');
-});
-
-test('it opens a shared file to no thread once it is forgotten', async () => {
-  const host = await startFilesHost();
-  const picture = await encodeTestPicture({ width: 40, height: 30 }, 'png');
-
-  const file = await host.writeFile(
-    null,
-    { mediaType: 'image/png', bytes: picture },
-    { isShared: true },
-  );
+  const file = await host.writeFile(null, { mediaType: 'image/png', bytes: picture });
 
   await host.forgetFile(file);
 

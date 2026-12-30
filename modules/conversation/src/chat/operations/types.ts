@@ -2,6 +2,7 @@ import type { ActionOrigin, ReadTx, WiredRead, WiredTx } from '@heynixie/kernel'
 import type {
   ForgottenMessage,
   OwnThreads,
+  ReadRecord,
   RecordQuery,
   RecordedMessage,
   Threads,
@@ -32,7 +33,14 @@ export interface ChatThread {
     wired: WiredTx,
     options?: Parameters<OwnThreads['interrupt']>[2],
   ) => Promise<void>;
-  readonly forgetMessage: (wired: WiredTx, messageID: string) => Promise<ForgottenMessage>;
+
+  // Those of any inbox that the conversation feature runs.
+  readonly readRecord: ReadRecord;
+  readonly forgetMessage: (
+    wired: WiredTx,
+    inboxID: string,
+    messageID: string,
+  ) => Promise<ForgottenMessage>;
 }
 
 // A look at the store for the action that runs.

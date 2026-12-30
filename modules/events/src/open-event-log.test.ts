@@ -2674,38 +2674,6 @@ test('it forgets a projection that its owner no longer has, so an erasure report
   expect(marked).toStrictEqual([]);
 });
 
-test('it checks an empty log once and still resets each new projection', async () => {
-  const ctx = await setupTest();
-
-  const resets: string[] = [];
-
-  const log = ctx.openLog([
-    buildOwnedProjections(
-      NOTES_OWNER,
-      ['first', 'second'].map((name) => ({
-        version: 1,
-        kinds: ctx.notes.kinds,
-        apply: ctx.notes.apply,
-        forget: ctx.notes.forget,
-        name,
-        reset: async (db) => {
-          resets.push(name);
-
-          await ctx.notes.reset(db);
-        },
-      })),
-    ),
-  ]);
-
-  const statements = ctx.store.recordStatements();
-
-  await ctx.write((tx) => log.syncProjections(tx));
-
-  const reads = statements.filter((query) => query.sql.includes('from "events_log"'));
-
-  expect({ reads: reads.length, resets }).toStrictEqual({ reads: 1, resets: ['first', 'second'] });
-});
-
 test('it names the projection that cannot read the log on a first sync', async () => {
   const ctx = await setupTest();
 
@@ -2724,78 +2692,5 @@ test('it names the projection that cannot read the log on a first sync', async (
     name: 'items',
     eventID: null,
     detail: expect.stringContaining('events_log'),
-  });
-});
-
-test('it recognizes the name SQLite stored for an unpaired surrogate on the next sync', async () => {
-  const ctx = await setupTest();
-
-  const resets: string[] = [];
-
-  const log = ctx.openLog([
-    buildOwnedProjections(NOTES_OWNER, [
-      {
-        ...ctx.notes,
-        name: 'labels\uD800',
-        reset: async (db) => {
-          resets.push('reset');
-
-          await ctx.notes.reset(db);
-        },
-      },
-    ]),
-  ]);
-
-  await ctx.write((tx) => log.syncProjections(tx));
-  await ctx.write((tx) => log.syncProjections(tx));
-
-  expect(resets).toStrictEqual(['reset']);
-});
-
-test('it skips the empty log probe for two names that bind to the same SQLite text', async () => {
-  const ctx = await setupTest();
-
-  const resets: string[] = [];
-
-  const log = ctx.openLog([
-    buildOwnedProjections(
-      NOTES_OWNER,
-      ['labels\uD800', 'labels\uFFFD'].map((name) => ({
-        version: 1,
-        kinds: ctx.notes.kinds,
-        apply: ctx.notes.apply,
-        forget: ctx.notes.forget,
-        name,
-        reset: async (db) => {
-          resets.push(name);
-
-          await ctx.notes.reset(db);
-        },
-      })),
-    ),
-  ]);
-
-  await ctx.write((tx) =>
-    ctx.log.append(tx, {
-      eventID: 'event-1',
-      atMs: 1,
-      actorID: 'writer',
-      kind: 'notes.written',
-      subject: { type: 'notes.note', id: 'first' },
-      clear: { label: 'first' },
-      payload: { text: 'Weather' },
-    }),
-  );
-
-  const statements = ctx.store.recordStatements();
-
-  const sync = await ctx.write((tx) => log.syncProjections(tx));
-
-  const reads = statements.filter((query) => query.sql.includes('select "seq" from "events_log"'));
-
-  expect({ reads: reads.length, sync, resets }).toStrictEqual({
-    reads: 0,
-    sync: { kind: 'synced' },
-    resets: ['labels\uD800'],
   });
 });

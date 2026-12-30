@@ -60,6 +60,13 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
 
   const encoder = new TextEncoder();
 
+  // a sandbox that works and has killed nothing
+  const memory: GuestChannel['memory'] = {
+    limitMiB: 512,
+    killsBefore: Promise.resolve({ kind: 'count', kills: 0 }),
+    readKills: () => Promise.resolve({ kind: 'count', kills: 0 }),
+  };
+
   const buildFakeChannel = (frames: readonly unknown[]): GuestChannel => ({
     send: () => Promise.resolve(),
     messages: new ReadableStream<Uint8Array>({
@@ -72,6 +79,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
       },
     }),
     stop: () => Promise.resolve(),
+    memory,
   });
 
   const sent: string[] = [];
@@ -101,6 +109,7 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
 
       return script.onStop?.() ?? Promise.resolve();
     },
+    memory,
   });
 
   // the guest sends a frame on its channel
@@ -222,7 +231,7 @@ test('it refuses a frame from the guest in a shape the loop does not read', asyn
   const ctx = setupTest([]);
 
   const events = await ctx.readEvents(() =>
-    Promise.resolve(ctx.buildFakeChannel([{ request: 0, kind: 'tool-run', text: 'rm' }])),
+    Promise.resolve(ctx.buildFakeChannel([{ kind: 'tool-run', text: 'rm' }])),
   );
 
   expect(events).toStrictEqual([
@@ -238,7 +247,7 @@ test('it fails a request whose guest closes before it answers', async () => {
   const ctx = setupTest([]);
 
   const events = await ctx.readEvents(() =>
-    Promise.resolve(ctx.buildFakeChannel([{ request: 0, kind: 'text-delta', text: 'Pe' }])),
+    Promise.resolve(ctx.buildFakeChannel([{ kind: 'text-delta', text: 'Pe' }])),
   );
 
   expect(events).toStrictEqual([
@@ -402,10 +411,9 @@ test("it takes the usage of the guest's end frame though the abort frame never l
 
   const usage = { inputTokens: 300, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 20 };
 
-  await ctx.writeGuestFrame({ request: 0, kind: 'text-delta', text: 'late' });
+  await ctx.writeGuestFrame({ kind: 'text-delta', text: 'late' });
 
   await ctx.writeGuestFrame({
-    request: 0,
     kind: 'failed',
     error: 'unknown',
     detail: 'the request was stopped',
@@ -498,10 +506,14 @@ test('it ends the request without waiting on a guest whose stop never ends', asy
   await requestSent.promise;
 
   await ctx.writeGuestFrame({
-    request: 0,
     kind: 'failed',
     error: 'rate_limit',
     detail: 'slow down',
+  });
+
+  // the clock runs only once the stop is under way, because it also runs the watch on a quiet guest
+  await waitFor(() => {
+    expect(ctx.stops.count).toBe(1);
   });
 
   await runClockUntil(ctx.clock, () => reading.state.isDone, { maxMs: 10_000 });
@@ -585,7 +597,6 @@ test('it waits on a guest that stays quiet for as long as its sandbox answers', 
   await runClockUntil(ctx.clock, () => checks.count === 3, { maxMs: 300_000 });
 
   await ctx.writeGuestFrame({
-    request: 0,
     kind: 'failed',
     error: 'overloaded',
     detail: 'the API is overloaded',
@@ -628,7 +639,6 @@ test('it stops asking whether the sandbox works once the request ends', async ()
   await runClockUntil(ctx.clock, () => asked.length === 1, { maxMs: 90_000 });
 
   await ctx.writeGuestFrame({
-    request: 0,
     kind: 'failed',
     error: 'overloaded',
     detail: 'the API is overloaded',
@@ -646,7 +656,7 @@ test('it names the memory limit when the kill count rose while the guest closed 
 
   const events = await ctx.readEvents(() =>
     Promise.resolve({
-      ...ctx.buildFakeChannel([{ request: 0, kind: 'text-delta', text: 'Pe' }]),
+      ...ctx.buildFakeChannel([{ kind: 'text-delta', text: 'Pe' }]),
       memory: {
         limitMiB: 512,
         killsBefore: Promise.resolve({ kind: 'count', kills: 2 }),
@@ -690,7 +700,7 @@ test('it takes the kill count from before the guest from the sandbox, and reads 
     }),
   );
 
-  await ctx.writeGuestFrame({ request: 0, kind: 'text-delta', text: 'Pe' });
+  await ctx.writeGuestFrame({ kind: 'text-delta', text: 'Pe' });
 
   await waitFor(() => {
     expect(reading.events).toHaveLength(1);
@@ -711,7 +721,7 @@ test("it keeps the guest's own failure as it is when the kill count rose", async
   const events = await ctx.readEvents(() =>
     Promise.resolve({
       ...ctx.buildFakeChannel([
-        { request: 0, kind: 'failed', error: 'overloaded', detail: 'the API is overloaded' },
+        { kind: 'failed', error: 'overloaded', detail: 'the API is overloaded' },
       ]),
       memory: {
         limitMiB: 512,
@@ -778,7 +788,7 @@ test('it names the memory limit when the guest sent a frame the host refused and
 
   const events = await ctx.readEvents(() =>
     Promise.resolve({
-      ...ctx.buildFakeChannel([{ request: 0, kind: 'text-delta' }]),
+      ...ctx.buildFakeChannel([{ kind: 'text-delta' }]),
       memory: {
         limitMiB: 512,
         killsBefore: Promise.resolve({ kind: 'count', kills: 4 }),

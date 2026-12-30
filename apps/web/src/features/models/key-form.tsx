@@ -17,25 +17,17 @@ export function KeyForm(props: KeyFormProps): ReactNode {
   const provider = props.provider;
   const queryClient = useQueryClient();
   const [isOpen, setOpen] = useState(false);
-  const [key, setKey] = useState('');
   const [lastDay, setLastDay] = useState('');
 
   const close = () => {
     setOpen(false);
-    setKey('');
     setLastDay('');
   };
 
   const connect = useSecretSave('models.connect', provider, {
     onSaved: (saved) => {
-      if (key !== saved.key) {
-        return;
-      }
-
       if (lastDay === (saved.lastDay ?? '')) {
         close();
-      } else {
-        setKey('');
       }
     },
     refresh: () => queryClient.invalidateQueries({ queryKey: buildOperationKey('models.read') }),
@@ -64,7 +56,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
 
         connect.mutate({
           provider: provider.id,
-          key,
+          key: connect.secret,
           ...(lastDay === '' ? {} : { lastDay }),
         });
       }}
@@ -75,10 +67,10 @@ export function KeyForm(props: KeyFormProps): ReactNode {
           aria-label="Key"
           autoComplete="off"
           onChange={(event) => {
-            setKey(event.target.value);
+            connect.setSecret(event.target.value);
           }}
           type="password"
-          value={key}
+          value={connect.secret}
         />
         <label>
           Last day it works, if it has one{' '}
@@ -95,7 +87,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}
-          disabled={connect.isPending || key.trim() === ''}
+          disabled={connect.isPending || connect.secret.trim() === ''}
           type="submit"
         >
           {connect.isPending ? 'Connecting…' : 'Save the key'}

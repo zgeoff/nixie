@@ -1,4 +1,5 @@
 import { isOneOf, isRecord } from '@zgeoff/std';
+import { isCount } from '../protocol/is-count.ts';
 import { parseAnswerMessage } from '../protocol/parse-answer-message.ts';
 import type { FailureKind, ModelEvent, ModelUsage, Stop } from '../types.ts';
 
@@ -124,8 +125,4 @@ function parseUsage(value: unknown): ModelUsage | null {
     cacheWriteHourTokens: hourTokens,
     outputTokens,
   };
-}
-
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }

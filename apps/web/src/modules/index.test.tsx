@@ -66,7 +66,7 @@ import {
 
 test.each([
   { subject: 'computer.desktop', reads: [] },
-  { subject: 'agent.thread', reads: ['agent.turns'] },
+  { subject: 'agent.thread', reads: [] },
   { subject: 'threads.message', reads: [] },
   { subject: 'kernel.action', reads: [] },
 ])('it refreshes $reads for an erasure of $subject', (row) => {

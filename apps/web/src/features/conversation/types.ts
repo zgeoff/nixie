@@ -1,24 +1,27 @@
 import type { OutputOf, WirePreview } from '@heynixie/contract';
-import type { PastedSpan } from '../../system/unsent/types.ts';
 
 export type ThreadID = string & { readonly subjectType?: 'conversation.thread' };
 
-export type Message = OutputOf<'conversation.read'>[number] & {
+interface MessageHeader {
+  readonly messageID: string;
+  readonly atMs: number;
+  readonly author:
+    | { readonly kind: 'actor'; readonly actorID: string }
+    | { readonly kind: 'sender'; readonly sender: string; readonly threadID?: string };
   readonly agentLabel?: string;
   readonly agentName?: string;
   readonly originThreadID?: string;
   readonly scheduleID?: string;
   readonly sourceMessageID?: string;
   readonly replyTo?: string;
-  readonly pasted?: readonly PastedSpan[];
-};
-
-export type ToolUseEnded = Extract<WirePreview, { kind: 'tool-use-ended' }>;
-
-export interface TurnCall {
-  readonly name: string;
-  readonly outcome: ToolUseEnded['outcome'] | null;
 }
+
+export type Message = MessageHeader &
+  (
+    | { readonly state: 'present'; readonly text: string; readonly files?: readonly string[] }
+    | { readonly state: 'forgotten' }
+    | { readonly state: 'fresh-start' }
+  );
 
 export interface ReplyPreview {
   readonly messageID: string;
@@ -34,7 +37,6 @@ export interface TurnPreview {
   readonly messageID?: string;
   readonly turnID: string;
   readonly text: string;
-  readonly calls: readonly TurnCall[];
 }
 
 // What the running turn needs before it can reach its model.

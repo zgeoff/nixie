@@ -11,7 +11,6 @@ export { openInstallation, type OpenedInstallation } from './installation/open-i
 export { scrubJSON, scrubJSONObject } from './act/scrub-json.ts';
 export { allowAll } from './authoring/allow-all.ts';
 export { defineCapabilities } from './authoring/define-capabilities.ts';
-export { listOperations } from './authoring/list-operations.ts';
 export { createKernelPorts } from './feature-kit/create-kernel-ports.ts';
 export { checkAttempt, type CheckedAttempt } from './network/check-attempt.ts';
 export { checkNetworkPass } from './network/check-network-pass.ts';

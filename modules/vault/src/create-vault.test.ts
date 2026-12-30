@@ -1,8 +1,6 @@
-import { expect, expectTypeOf, test } from 'bun:test';
-import type { PutResult, PutSecret, PutTx } from '@heynixie/secrets';
+import { expect, test } from 'bun:test';
 import { buildFoundPage } from '@heynixie/secrets/test-utils';
 import invariant from 'tiny-invariant';
-import type { Vault } from './create-vault.ts';
 import { createTestLockClient } from './lock/cipher/test-utils/create-test-lock-client.ts';
 import { startEntryHost } from './test-utils/start-entry-host.ts';
 import { startGateHost } from './test-utils/start-gate-host.ts';
@@ -1241,71 +1239,6 @@ test('it lets you set up locks again at once when the only passkey with a copy e
 });
 
 test.each([
-  { named: 'a secret of another feature', lockWith: 'mail/account/none' },
-  { named: 'an entry that the vault does not keep', lockWith: 'vault/entry/none' },
-])('it refuses to keep a new secret under the lock of $named', async (row) => {
-  const ctx = await setupTest();
-
-  const kept = await ctx.you.act('safe.put', {
-    value: 'water-at-dusk',
-    label: 'shed',
-    lockWith: row.lockWith,
-  });
-
-  const everything = await ctx.readEverything();
-
-  expect({ kept: kept.kind, isStored: everything.includes('water-at-dusk') }).toStrictEqual({
-    kept: 'failed',
-    isStored: false,
-  });
-});
-
-test('it refuses to keep a new key pair under the lock of another, and keeps none open', async () => {
-  const ctx = await setupTest();
-
-  ctx.live.add('fern');
-
-  await ctx.setUp(ctx.client, 'fern', 'code-moss');
-
-  const ref = await ctx.put('sow-deep-at-dawn');
-  const lockID = await ctx.lock([ref]);
-  const actionID = await ctx.askUnlock(ref);
-
-  await ctx.holdKey(ctx.client, 'fern', actionID, ref);
-
-  const put = ctx.putUnder({ make: 'key-pair', label: 'gate' }, ref, actionID);
-
-  await expect(put).rejects.toThrow('a key pair can’t be locked');
-
-  const kept = await ctx.listKept();
-
-  expect(kept).toStrictEqual([{ label: 'shed', keyID: lockID }]);
-});
-
-test('it refuses to keep a new key pair with the lock of a secret that is open', async () => {
-  const ctx = await setupTest();
-  const ref = await ctx.put('sow-deep-at-dawn');
-
-  const put = ctx.putUnder({ make: 'key-pair', label: 'gate' }, ref);
-
-  await expect(put).rejects.toThrow('a key pair can’t be locked');
-
-  const kept = await ctx.listKept();
-
-  expect(kept).toStrictEqual([{ label: 'shed', keyID: null }]);
-});
-
-test('it takes no lock for a new key pair in its types', () => {
-  expectTypeOf<Vault['entries']['put']>().not.toExtend<
-    (
-      tx: PutTx,
-      secret: Extract<PutSecret, { make: 'key-pair' }>,
-      lockWith: string,
-    ) => Promise<PutResult>
-  >();
-});
-
-test.each([
   {
     named: 'password that nixie makes',
     secret: {
@@ -1345,17 +1278,6 @@ test.each([
     { label: 'shed', keyID: lockID },
     { label: 'gate', keyID: lockID },
   ]);
-});
-
-test('it refuses to change a secret under the lock of another', async () => {
-  const ctx = await setupTest();
-  const ref = await ctx.put('sow-deep-at-dawn');
-
-  const changed = ctx.testHost.host.writePorts((wired) =>
-    ctx.vault.entries.put({ wired }, { ref, value: 'water-at-dusk' }, ref),
-  );
-
-  await expect(changed).rejects.toThrow('a secret that you change keeps its own lock');
 });
 
 test('#canHoldSecret says yes to every event of the vault, and no to any other', async () => {

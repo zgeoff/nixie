@@ -76,7 +76,7 @@ export function SkillsPage(): ReactNode {
           );
         })}
       </ul>
-      {listed.isSuccess ? <AddSkill skills={skills} /> : null}
+      {listed.data === undefined ? null : <AddSkill skills={skills} />}
     </main>
   );
 }

@@ -34,13 +34,13 @@ import type { InboxPreview } from './threads/use-thread-previews.ts';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import { toTimelineMessage } from './to-timeline-message.ts';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
-import { collectTurnWindows } from './turns/collect-turn-windows.ts';
 import { placeInboxTurns } from './turns/place-inbox-turns.ts';
 import { placeSentFiles } from './turns/place-sent-files.ts';
 import { placeTurns } from './turns/place-turns.ts';
 import { TranscriptSwitch } from './turns/transcript-switch.tsx';
 import type { TurnEntry } from './turns/types.ts';
 import { useTranscriptSwitch } from './turns/use-transcript-switch.ts';
+import { useTurnWindows } from './turns/use-turn-windows.ts';
 import { useTurns } from './turns/use-turns.ts';
 import type { Message, ReplyPreview, RetryWait, ThreadID, TurnPreview } from './types.ts';
 import type { Outbox } from './use-outbox.ts';
@@ -171,7 +171,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const line = useWorkingLine(inboxID);
 
   const turns = useTurns(
-    collectTurnWindows(conversation.pageStarts, conversation.hasEarlier),
+    useTurnWindows(conversation.pageStarts, conversation.hasEarlier),
     conversation.status === 'ready',
     historicalInboxes,
   );
@@ -212,7 +212,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
       !conversation.endedTurnIDs.includes(stored.turnID),
   );
 
-  const storedTurn = running === undefined ? null : { turnID: running.turnID, text: '', calls: [] };
+  const storedTurn = running === undefined ? null : { turnID: running.turnID, text: '' };
   const turn = hasTurnEnded ? storedTurn : (conversation.turn ?? storedTurn);
   const retryWait = hasTurnEnded ? null : props.shownWait;
   const hasTurn = turn !== null || retryWait !== null;

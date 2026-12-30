@@ -69,7 +69,7 @@ export interface FakeRuntime {
 // A sandbox runtime in memory, whose sandboxes hold files as a disk does, and listen for their
 // answer while awake as a real runtime does.
 export function createFakeRuntime(
-  networks: SandboxRuntime['networks'] = ['none', 'public', 'hosts'],
+  networks: SandboxRuntime['networks'] = ['none', 'public'],
 ): FakeRuntime {
   const held = new Map<string, FakeSandbox>();
 

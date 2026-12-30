@@ -14,7 +14,7 @@ import type { OnPromptPreview, PreviewDraft } from './types.ts';
 export function InstructionsPage(): ReactNode {
   const nixie = useNixieClient();
   const listed = useQuery(buildOperationQuery(nixie, 'instructions.list', {}));
-  const selection = listed.isError ? undefined : listed.data?.selection;
+  const selection = listed.data?.selection;
   const [chosenAgent, setAgent] = useState<string | null>(null);
   const [chosenThread, setThread] = useState<string | null>(null);
   const [isPreviewing, setPreviewing] = useState(false);

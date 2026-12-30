@@ -122,8 +122,8 @@ export interface Provider<Profile> {
   // Whether it bills a plan of the user's, which they sign in to.
   readonly isPlan?: true;
 
-  // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
-  readonly pricesFrom?: string;
+  // The day its prices were listed, as YYYY-MM-DD.
+  readonly pricesFrom: string;
 
   // added is the user's own entry for the model.
   readonly buildProfile: (choice: ModelChoice, added?: AddedModel) => Profile;
@@ -169,19 +169,10 @@ export interface ContextWindows {
 
 export type AskedFor = { readonly role: ModelRole } | { readonly agentModel: string };
 
-export type WaitReason =
-  | 'none-chosen'
-  | 'provider-gone'
-  | 'model-gone'
-  | 'not-connected'
-  | 'sign-in-ended'
-  | 'key-refused';
-
 // No request can go out, and text says why, in words for the user.
 export interface WaitingModel {
   readonly kind: 'waiting';
   readonly provider: string | null;
-  readonly reason: WaitReason;
   readonly text: string;
 }
 

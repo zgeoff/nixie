@@ -56,3 +56,20 @@ test('it turns a skill off with its switch', async () => {
     clientActionID: expect.any(String),
   });
 });
+
+test('it keeps the skill you were typing when it can no longer read the skills', async () => {
+  const stub = buildStubNixie({ 'skills.list': { skills: [] } });
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<SkillsPage />, { nixie: stub.nixie });
+
+  const name = await rendered.findByLabelText('Name');
+
+  await user.type(name, 'tides');
+
+  stub.updateResult('skills.list', { kind: 'unreachable', operation: 'skills.list' });
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The skills did not load.', { exact: false });
+
+  expect(rendered.queryByDisplayValue('tides')).toBeInTheDocument();
+});

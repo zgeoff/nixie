@@ -11,6 +11,7 @@ test('it removes the 3 singleton links, dangling or not, and keeps the rest of t
 
   await mkdir(join(profile, 'Default'));
   await writeFile(join(profile, 'Default', 'Cookies'), 'session=ada');
+  await writeFile(join(profile, 'Default', 'Preferences'), '{}');
   await writeFile(join(profile, 'Local State'), '{}');
 
   await Promise.all(
@@ -23,5 +24,10 @@ test('it removes the 3 singleton links, dangling or not, and keeps the rest of t
 
   const left = await readdir(profile, { recursive: true });
 
-  expect(left.toSorted()).toStrictEqual(['Default', 'Default/Cookies', 'Local State']);
+  expect(left.toSorted()).toStrictEqual([
+    'Default',
+    'Default/Cookies',
+    'Default/Preferences',
+    'Local State',
+  ]);
 });

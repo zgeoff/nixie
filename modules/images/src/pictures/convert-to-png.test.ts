@@ -17,7 +17,7 @@ test('it drops the text that a PNG carries beside its pixels', async () => {
   // a PNG opens with 8 bytes of signature and a 25-byte header chunk
   const labelled = Buffer.concat([png.subarray(0, 33), length, chunk, checksum, png.subarray(33)]);
 
-  const converted = await convertToPNG(labelled, { longEdge: null });
+  const converted = await convertToPNG(labelled, { longEdge: Infinity });
 
   invariant(converted.kind === 'png', converted.kind);
 

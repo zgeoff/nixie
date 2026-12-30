@@ -27,6 +27,7 @@ test('it removes the VNC socket and the display lock and socket, and keeps their
   await writeFile(ctx.locations.vncSocketPath, '');
   await writeFile(join(ctx.folder, 'tmp', '.X99-lock'), '1234');
   await writeFile(join(ctx.folder, 'tmp', '.X11-unix', 'X99'), '');
+  await writeFile(join(ctx.folder, 'tmp', '.X1-lock'), '5678');
   await writeFile(join(ctx.folder, 'tmp', '.X11-unix', 'X1'), '');
   await removeDesktopStaleFiles(ctx.locations);
 
@@ -35,5 +36,5 @@ test('it removes the VNC socket and the display lock and socket, and keeps their
     readdir(join(ctx.folder, 'tmp'), { recursive: true }).then((names) => names.toSorted()),
   ]);
 
-  expect(left).toStrictEqual([[], ['.X11-unix', '.X11-unix/X1']]);
+  expect(left).toStrictEqual([[], ['.X1-lock', '.X11-unix', '.X11-unix/X1']]);
 });

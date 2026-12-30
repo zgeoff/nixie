@@ -415,7 +415,7 @@ test('it hands a second refusal to the caller, and keeps the sign-in', async () 
       'https://accounts.test/token',
       'https://mail.test/inbox',
     ],
-    kept: [expect.objectContaining({ ref: account, isEnded: false, trouble: null })],
+    kept: [expect.objectContaining({ ref: account, isEnded: false })],
   });
 });
 
@@ -499,14 +499,12 @@ test.each([
     answer: () => new Response('', { status: 503 }),
     why: 'renewal-failed',
     canClear: true,
-    reason: 'busy',
   },
   {
     name: 'a provider that says no',
     answer: () => Response.json({ error: 'invalid_request' }, { status: 400 }),
     why: 'renewal-failed',
     canClear: true,
-    reason: 'refused',
   },
   {
     name: 'a provider that never answers',
@@ -515,7 +513,6 @@ test.each([
     },
     why: 'renewal-failed',
     canClear: true,
-    reason: 'no-answer',
   },
   {
     name: 'a network that refuses the address',
@@ -524,43 +521,25 @@ test.each([
     },
     why: 'not-allowed',
     canClear: false,
-    reason: 'denied',
   },
-])('it says why a sign-in is in trouble with $name, until a renewal works', async (row) => {
+])('it says why a request fails with $name, and sends one once a renewal works', async (row) => {
   const ctx = await setupTest();
   const account = await ctx.connect();
 
   const secret = ctx.mail.accounts.seal(account);
-
-  const readTrouble = async () => {
-    const list = await ctx.host.readPorts((wired) => ctx.mail.accounts.list({ wired }));
-
-    return list.kept[0]?.trouble;
-  };
-
   const answer = ctx.answers.get('https://accounts.test/token');
 
   invariant(answer !== undefined, 'the provider renews');
 
   ctx.answers.set('https://accounts.test/token', row.answer);
 
-  const sinceMs = ctx.clock.now();
-
   const [first] = await Promise.allSettled([ctx.web.fetch('https://mail.test/inbox', { secret })]);
-
-  ctx.clock.advance(60_000);
-
-  await Promise.allSettled([ctx.web.fetch('https://mail.test/inbox', { secret })]);
-
-  const during = await readTrouble();
 
   ctx.answers.set('https://accounts.test/token', answer);
 
-  await ctx.web.fetch('https://mail.test/inbox', { secret });
+  const later = await ctx.web.fetch('https://mail.test/inbox', { secret });
 
-  const after = await readTrouble();
-
-  expect({ first, during, after }).toStrictEqual({
+  expect({ first, later: later.status }).toStrictEqual({
     first: {
       status: 'rejected',
       reason: expect.objectContaining({
@@ -570,12 +549,11 @@ test.each([
         message: expect.stringMatching(/^(?!.*parsnip)/u),
       }),
     },
-    during: { sinceMs, reason: row.reason },
-    after: null,
+    later: 200,
   });
 });
 
-test('it says that the provider ended a sign-in, which is no trouble', async () => {
+test('it says that the provider ended a sign-in', async () => {
   const ctx = await setupTest();
   const account = await ctx.connect();
 
@@ -591,7 +569,7 @@ test('it says that the provider ended a sign-in, which is no trouble', async () 
 
   expect({ refused, kept: list.kept }).toMatchObject({
     refused: { status: 'rejected', reason: { why: 'ended', canClear: false } },
-    kept: [{ isEnded: true, trouble: null }],
+    kept: [{ isEnded: true }],
   });
 });
 

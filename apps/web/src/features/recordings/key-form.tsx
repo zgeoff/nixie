@@ -16,15 +16,11 @@ export interface KeyFormProps {
 export function KeyForm(props: KeyFormProps): ReactNode {
   const recordings = props.recordings;
   const queryClient = useQueryClient();
-  const [key, setKey] = useState('');
   const [isSaved, setSaved] = useState(false);
 
   const connect = useSecretSave('recordings.connect', recordings, {
-    onSaved: (saved) => {
-      if (key === saved.key) {
-        setKey('');
-        setSaved(true);
-      }
+    onSaved: () => {
+      setSaved(true);
     },
     refresh: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('recordings.read') }),
@@ -39,7 +35,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
 
         setSaved(false);
 
-        connect.mutate({ key });
+        connect.mutate({ key: connect.secret });
       }}
     >
       <div className={pageStyles.form}>
@@ -47,15 +43,15 @@ export function KeyForm(props: KeyFormProps): ReactNode {
           aria-label="Key"
           autoComplete="off"
           onChange={(event) => {
-            setKey(event.target.value);
+            connect.setSecret(event.target.value);
           }}
           placeholder={recordings.isConnected ? 'Paste another key to replace it' : 'Paste a key'}
           type="password"
-          value={key}
+          value={connect.secret}
         />
         <button
           className={pageStyles.button}
-          disabled={connect.isPending || key.trim() === ''}
+          disabled={connect.isPending || connect.secret.trim() === ''}
           type="submit"
         >
           {connect.isPending ? 'Saving…' : 'Save'}

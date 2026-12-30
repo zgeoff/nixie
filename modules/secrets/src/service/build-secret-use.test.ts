@@ -172,7 +172,6 @@ test('it lists a key pair with no site, even where its feature has some', async 
       isTooShortToScrub: false,
       fingerprint: null,
       keyID: null,
-      trouble: null,
     },
   ]);
 });

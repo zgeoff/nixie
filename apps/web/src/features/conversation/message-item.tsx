@@ -79,9 +79,6 @@ export function MessageItem(props: MessageItemProps): ReactNode {
       )}
       {match(message)
         .with({ state: 'forgotten' }, () => <span className={muted}>— forgotten</span>)
-        .with({ state: 'damaged' }, () => (
-          <span className={muted}>— this message would not open, so its text can't be shown</span>
-        ))
         .with({ state: 'present' }, (present) => {
           const FileView = fileView;
 

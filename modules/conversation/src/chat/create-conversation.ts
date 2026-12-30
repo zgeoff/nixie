@@ -432,8 +432,8 @@ export function createConversation(options: CreateConversationOptions) {
     interrupt: async (wired, interrupt) => {
       await chat.interrupt(wired, CONVERSATION_THREAD_ID, interrupt);
     },
-    forgetMessage: (wired: WiredTx, messageID: string) =>
-      chat.forgetMessage(wired, CONVERSATION_THREAD_ID, messageID),
+    readRecord: chat.readRecord,
+    forgetMessage: chat.forgetMessage,
   };
 
   const wakeLimitOperations = buildWakeLimitOperations(kit);

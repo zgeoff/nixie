@@ -1,16 +1,15 @@
 import { expect, test } from 'bun:test';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
-import type { GuestFrame } from '../protocol/types.ts';
 import { buildMessagesStream } from '../test-utils/build-messages-stream.ts';
 import { buildScriptedFetch } from '../test-utils/build-scripted-fetch.ts';
 import type { ScriptedAnswer } from '../test-utils/build-scripted-fetch.ts';
-import type { ProviderProfile } from '../types.ts';
+import type { ModelEvent, ProviderProfile } from '../types.ts';
 import { runModelGuest } from './run-model-guest.ts';
 
 function setupTest(answers: readonly ScriptedAnswer[]) {
   const scripted = buildScriptedFetch(answers);
-  const written: GuestFrame[] = [];
+  const written: ModelEvent[] = [];
   const aborted: string[] = [];
   const firstWrite = Promise.withResolvers<void>();
   const input = Promise.withResolvers<ReadableStreamDefaultController<unknown>>();
@@ -30,12 +29,8 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
     cacheLifetime: 'short',
   };
 
-  const requestFrame = (
-    request: number,
-    pictures: readonly Readonly<Record<string, unknown>>[] = [],
-  ) => ({
+  const requestFrame = (pictures: readonly Readonly<Record<string, unknown>>[] = []) => ({
     type: 'request',
-    request,
     profile,
     body: {
       cacheKey: 'thread-garden',
@@ -87,19 +82,19 @@ function setupTest(answers: readonly ScriptedAnswer[]) {
   };
 }
 
-test('it answers a request with its deltas and answer, each under the request number', async () => {
+test('it answers a request with its deltas and answer', async () => {
   const ctx = setupTest([
     buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
   ]);
 
-  await ctx.sendFrame(ctx.requestFrame(7));
+  await ctx.sendFrame(ctx.requestFrame());
   await ctx.close();
 
   await ctx.run;
 
   expect(ctx.written).toMatchObject([
-    { request: 7, kind: 'text-delta', text: 'Peas.' },
-    { request: 7, kind: 'answer', stop: 'end' },
+    { kind: 'text-delta', text: 'Peas.' },
+    { kind: 'answer', stop: 'end' },
   ]);
 });
 
@@ -108,7 +103,7 @@ test('it sends the limit of a request that asks for a short answer', async () =>
     buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
   ]);
 
-  const frame = ctx.requestFrame(1);
+  const frame = ctx.requestFrame();
 
   invariant(frame.type === 'request');
 
@@ -122,25 +117,6 @@ test('it sends the limit of a request that asks for a short answer', async () =>
   expect(body).toMatchObject({ max_tokens: 48 });
 });
 
-test('it answers two open requests on one channel', async () => {
-  const ctx = setupTest([
-    buildMessagesStream({ blocks: [{ type: 'text', text: 'Peas.' }], stopReason: 'end_turn' }),
-    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
-  ]);
-
-  await ctx.sendFrame(ctx.requestFrame(1));
-  await ctx.sendFrame(ctx.requestFrame(2));
-  await ctx.close();
-
-  await ctx.run;
-
-  const answered = ctx.written
-    .filter((frame) => frame.kind === 'answer')
-    .map((frame) => frame.request);
-
-  expect(answered.toSorted((left, right) => left - right)).toStrictEqual([1, 2]);
-});
-
 test('it ends an aborted request with a failure', async () => {
   const ctx = setupTest([
     {
@@ -149,17 +125,16 @@ test('it ends an aborted request with a failure', async () => {
     },
   ]);
 
-  await ctx.sendFrame(ctx.requestFrame(3));
+  await ctx.sendFrame(ctx.requestFrame());
 
   await ctx.firstWrite;
 
-  await ctx.sendFrame({ type: 'abort', request: 3 });
+  await ctx.sendFrame({ type: 'abort' });
   await ctx.close();
 
   await ctx.run;
 
   expect(ctx.written.at(-1)).toMatchObject({
-    request: 3,
     kind: 'failed',
     detail: 'the request was stopped',
   });
@@ -174,7 +149,7 @@ test('it carries no reply that repeats the stand-in out of the guest', async () 
     },
   ]);
 
-  await ctx.sendFrame(ctx.requestFrame(4));
+  await ctx.sendFrame(ctx.requestFrame());
   await ctx.close();
 
   await ctx.run;
@@ -185,7 +160,6 @@ test('it carries no reply that repeats the stand-in out of the guest', async () 
   }).toStrictEqual({
     frames: [
       {
-        request: 4,
         kind: 'failed',
         error: 'auth',
         detail: 'the model API answered 401 (auth)',
@@ -197,7 +171,7 @@ test('it carries no reply that repeats the stand-in out of the guest', async () 
 
 test('it ends a request it cannot route as a guest failure', async () => {
   const ctx = setupTest([]);
-  const frame = ctx.requestFrame(6);
+  const frame = ctx.requestFrame();
 
   await ctx.sendFrame({
     ...frame,
@@ -217,7 +191,6 @@ test('it ends a request it cannot route as a guest failure', async () => {
 
   expect(ctx.written).toStrictEqual([
     {
-      request: 6,
       kind: 'failed',
       error: 'sandbox',
       detail:
@@ -235,15 +208,14 @@ test('it ends a request whose answer the host would refuse as a guest failure', 
     }),
   ]);
 
-  await ctx.sendFrame(ctx.requestFrame(7));
+  await ctx.sendFrame(ctx.requestFrame());
   await ctx.close();
 
   await ctx.run;
 
   expect(ctx.written).toStrictEqual([
-    { request: 7, kind: 'text-delta', text: 'Peas.' },
+    { kind: 'text-delta', text: 'Peas.' },
     {
-      request: 7,
       kind: 'failed',
       error: 'sandbox',
       detail: 'the guest built an answer the host would refuse',
@@ -254,14 +226,14 @@ test('it ends a request whose answer the host would refuse as a guest failure', 
 test('it rejects a host frame it cannot read, so the guest exits', async () => {
   const ctx = setupTest([]);
 
-  await ctx.sendFrame({ type: 'request', request: 5, profile: { api: 'gemini' } });
+  await ctx.sendFrame({ type: 'request', profile: { api: 'gemini' } });
 
   const error = await ctx.run.catch(String);
 
   expect(error).toContain("the host sent a frame the guest can't read");
 });
 
-test('it rejects a host frame it cannot read and aborts the open requests', async () => {
+test('it rejects a second request, and aborts the first', async () => {
   const ctx = setupTest([
     {
       ...buildMessagesStream({ blocks: [{ type: 'text', text: 'Pe' }], stopReason: null }),
@@ -269,29 +241,15 @@ test('it rejects a host frame it cannot read and aborts the open requests', asyn
     },
   ]);
 
-  await ctx.sendFrame(ctx.requestFrame(3));
+  await ctx.sendFrame(ctx.requestFrame());
 
   await ctx.firstWrite;
 
-  await ctx.sendFrame({ type: 'request', request: 4 });
+  await ctx.sendFrame(ctx.requestFrame());
 
   await expect(ctx.run).toReject();
 
   expect(ctx.aborted).toStrictEqual(['https://model.test/v1/messages?beta=true']);
-});
-
-test('it rejects a request that reuses the number of an open request', async () => {
-  const ctx = setupTest([
-    {
-      ...buildMessagesStream({ blocks: [{ type: 'text', text: 'Pe' }], stopReason: null }),
-      isHeldOpen: true,
-    },
-  ]);
-
-  await ctx.sendFrame(ctx.requestFrame(6));
-  await ctx.sendFrame(ctx.requestFrame(6));
-
-  await expect(ctx.run).rejects.toThrowWithMessage(Error, /request 6 while it is open/u);
 });
 
 test('it holds back answer text that holds the stand-in', async () => {
@@ -302,20 +260,18 @@ test('it holds back answer text that holds the stand-in', async () => {
     }),
   ]);
 
-  await ctx.sendFrame(ctx.requestFrame(14));
+  await ctx.sendFrame(ctx.requestFrame());
   await ctx.close();
 
   await ctx.run;
 
   expect(ctx.written).toStrictEqual([
     {
-      request: 14,
       kind: 'failed',
       error: 'sandbox',
       detail: 'the guest held back an answer that holds the stand-in credential',
     },
     {
-      request: 14,
       kind: 'failed',
       error: 'sandbox',
       detail: 'the guest held back an answer that holds the stand-in credential',
@@ -328,7 +284,6 @@ test('it rejects when an answer fails to write', async () => {
     start: (controller) => {
       controller.enqueue({
         type: 'request',
-        request: 2,
         profile: {
           api: 'anthropic-messages',
           model: 'claude-haiku-5-5',
@@ -362,7 +317,7 @@ test('it rejects when an answer fails to write', async () => {
   await expect(run).rejects.toThrowWithMessage(Error, /stdout closed/u);
 });
 
-test('it stops reading, aborts every open request and writes nothing more on the first failed write', async () => {
+test('it stops reading, aborts the request and writes nothing more on the first failed write', async () => {
   const input = Promise.withResolvers<ReadableStreamDefaultController<unknown>>();
 
   const frames = new ReadableStream<unknown>({
@@ -373,10 +328,9 @@ test('it stops reading, aborts every open request and writes nothing more on the
 
   const scripted = buildScriptedFetch([
     {
-      ...buildMessagesStream({ blocks: [], stopReason: null }),
+      ...buildMessagesStream({ blocks: [{ type: 'text', text: 'Ka' }], stopReason: null }),
       isHeldOpen: true,
     },
-    buildMessagesStream({ blocks: [{ type: 'text', text: 'Kale.' }], stopReason: 'end_turn' }),
   ]);
 
   const aborted: string[] = [];
@@ -410,15 +364,19 @@ test('it stops reading, aborts every open request and writes nothing more on the
       effort: 'medium',
       cacheLifetime: 'short',
     },
-    body: { system: '', tools: [], messages: [{ role: 'user', text: 'Plant?' }] },
+    body: {
+      cacheKey: 'thread-garden',
+      system: '',
+      tools: [],
+      messages: [{ role: 'user', text: 'Plant?' }],
+    },
   };
 
-  controller.enqueue({ ...frame, request: 1, body: { ...frame.body, cacheKey: 'held' } });
-  controller.enqueue({ ...frame, request: 2, body: { ...frame.body, cacheKey: 'answered' } });
+  controller.enqueue(frame);
 
   await Promise.allSettled([run]);
 
-  controller.enqueue({ ...frame, request: 3, body: { ...frame.body, cacheKey: 'after' } });
+  controller.enqueue(frame);
 
   expect({
     result: await Promise.allSettled([run]),
@@ -427,11 +385,8 @@ test('it stops reading, aborts every open request and writes nothing more on the
     writes: writes.count,
   }).toStrictEqual({
     result: [{ status: 'rejected', reason: new Error('stdout closed') }],
-    requests: 2,
-    aborted: [
-      'https://model.test/v1/messages?beta=true',
-      'https://model.test/v1/messages?beta=true',
-    ],
+    requests: 1,
+    aborted: ['https://model.test/v1/messages?beta=true'],
     writes: 1,
   });
 });
@@ -441,7 +396,7 @@ test('it sends on the pictures of a frame', async () => {
     buildMessagesStream({ blocks: [{ type: 'text', text: 'A fern.' }], stopReason: 'end_turn' }),
   ]);
 
-  await ctx.sendFrame(ctx.requestFrame(1, [{ mediaType: 'image/png', data: 'QQ==' }]));
+  await ctx.sendFrame(ctx.requestFrame([{ mediaType: 'image/png', data: 'QQ==' }]));
   await ctx.close();
 
   await ctx.run;
@@ -452,7 +407,7 @@ test('it sends on the pictures of a frame', async () => {
 test('it stops at a frame whose picture is of a type that no model takes', async () => {
   const ctx = setupTest([]);
 
-  await ctx.sendFrame(ctx.requestFrame(1, [{ mediaType: 'image/svg+xml', data: 'QQ==' }]));
+  await ctx.sendFrame(ctx.requestFrame([{ mediaType: 'image/svg+xml', data: 'QQ==' }]));
 
   await expect(ctx.run).rejects.toThrow("the host sent a frame the guest can't read");
 });

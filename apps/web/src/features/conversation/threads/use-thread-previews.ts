@@ -67,7 +67,7 @@ export function useThreadPreviews(
     inboxIDs.map((id) => {
       const streamed = previews.get(id) ?? emptyInbox;
       const turnID = liveTurns.get(id)?.turnID ?? null;
-      const opened = turnID === null ? null : { turnID, text: '', calls: [] };
+      const opened = turnID === null ? null : { turnID, text: '' };
 
       return [
         id,

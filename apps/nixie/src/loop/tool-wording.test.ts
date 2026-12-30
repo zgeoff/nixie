@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { listOperations } from '@heynixie/kernel';
+import { listOperations } from '@heynixie/kernel/test-utils';
 import { isRecord } from '@zgeoff/std';
 import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { ABILITIES } from './abilities.ts';

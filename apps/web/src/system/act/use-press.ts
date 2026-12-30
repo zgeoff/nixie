@@ -1,5 +1,6 @@
 import type { InputOf, OperationName } from '@heynixie/contract';
 import { useEffect, useRef, useState } from 'react';
+import { P, match } from 'ts-pattern';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { openPresses } from './open-presses.ts';
@@ -21,8 +22,9 @@ export function usePress<Name extends OperationName>(
   shown: unknown,
 
   // Where the open presses stay in place of the page's own list, for an input that holds a secret:
-  // an open press keeps its input.
-  ownPresses?: Map<string, OpenPress>,
+  // an open press keeps its input. 'none' for an operation whose answer nixie keeps no copy of, such as
+  // one that shows a secret: each press then runs anew, with no ID.
+  ownPresses?: Map<string, OpenPress> | 'none',
 ): Press<Name> {
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');
@@ -44,7 +46,11 @@ export function usePress<Name extends OperationName>(
 
     const left = new Error('The passkey button left the page.');
 
-    const open = ownPresses ?? openPresses.get(nixie) ?? new Map<string, OpenPress>();
+    const open =
+      ownPresses === 'none'
+        ? new Map<string, OpenPress>()
+        : (ownPresses ?? openPresses.get(nixie) ?? new Map<string, OpenPress>());
+
     const key = JSON.stringify([name, input]);
     const kept = open.get(key);
     const sinceEndMs = nixie.now() - (kept?.endedAtMs ?? nixie.now());
@@ -78,7 +84,7 @@ export function usePress<Name extends OperationName>(
 
     try {
       const ended = await runTappedPress(nixie, name, input, {
-        clientActionID,
+        clientActionID: ownPresses === 'none' ? null : clientActionID,
         onWait: () => {
           setState('waiting-for-tap');
         },
@@ -144,12 +150,31 @@ export function usePress<Name extends OperationName>(
 
 // No answer came, no tap allowed it, or nixie stopped before the action began.
 function isStillOpen(ended: PressEnd<OperationName>): boolean {
-  return (
-    ended.kind === 'no-answer' ||
-    ended.kind === 'tap-cancelled' ||
-    ended.kind === 'no-passkey' ||
-    ended.kind === 'tap-refused' ||
-    ended.kind === 'lock-closed' ||
-    (ended.kind === 'stopped' && !ended.hasBegun)
-  );
+  return match(ended)
+    .with(
+      { kind: P.union('no-answer', 'tap-cancelled', 'no-passkey', 'tap-refused', 'lock-closed') },
+      () => true,
+    )
+    .with({ kind: 'stopped' }, (stopped) => !stopped.hasBegun)
+    .with(
+      {
+        kind: P.union(
+          'done',
+          'sending',
+          'sent',
+          'asked',
+          'denied',
+          'invalid',
+          'refused',
+          'rejected',
+          'withdrawn',
+          'expired',
+          'unreachable',
+          'revoked',
+          'failed',
+        ),
+      },
+      () => false,
+    )
+    .exhaustive();
 }

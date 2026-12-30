@@ -53,6 +53,7 @@ import { buildNixieRecordings } from './build-nixie-recordings.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { buildNixieTexts } from './build-nixie-texts.ts';
+import { buildThreadLink } from './build-thread-link.ts';
 import {
   DEFAULT_RATES_URL,
   FAILED_PAGES_KEPT,
@@ -67,6 +68,7 @@ import {
   WIDGET_FILE_LIMITS,
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
+import { makeNoticeLinkRead } from './make-notice-link-read.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import { pickTextsSettings } from './pick-texts-settings.ts';
 import type { Actors, NixieParts } from './types.ts';
@@ -100,7 +102,7 @@ export function buildNixieFeatures(
       : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
 
     // You can still end the call that a browser carries once that browser has locked itself.
-    whileLocked: [{ operation: 'calls.hang-up', by: 'idle' }],
+    whileIdleLocked: ['calls.hang-up'],
     onSessionEnd: [
       (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
       (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
@@ -298,15 +300,9 @@ export function buildNixieFeatures(
         assistant.threads.readCause,
       ),
 
-    // A tap on a due reminder's notice opens the thread it came to, and quiet hours hold it. The web
-    // app shows the conversation on its first page.
+    // A tap on a due reminder's notice opens the thread it came to, and quiet hours hold it.
     notifyDue: (wired, name, threadID) =>
-      notifications.notify(wired, {
-        text: name,
-        isUrgent: false,
-        link:
-          threadID === CONVERSATION_THREAD_ID ? '/' : `/threads/${encodeURIComponent(threadID)}`,
-      }),
+      notifications.notify(wired, { text: name, isUrgent: false, link: buildThreadLink(threadID) }),
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -439,6 +435,7 @@ export function buildNixieFeatures(
     batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
     presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
     pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    readLink: makeNoticeLinkRead(assistant.conversation.ordinary),
     isSessionLive: devices.isSessionLive,
     readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
     calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },

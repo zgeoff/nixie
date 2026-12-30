@@ -1,19 +1,11 @@
 import { TRANSCRIPT_CHARS } from '../constants.ts';
 import type { CallLine } from '../step/types.ts';
 
-interface Transcript {
-  readonly text: string;
-
-  // The lines it was drawn from.
-  readonly lines: readonly CallLine[];
-}
-
 // The end of a call, as one JSON line for each thing that was said or done, oldest first. Of the line
 // that passes the size limit, spoken words are cut at their start. Any other is left out, because a cut
 // could take off the mark that its words came from outside. None before that line is taken.
-export function collectTranscript(lines: readonly CallLine[]): Transcript {
+export function collectTranscript(lines: readonly CallLine[]): string {
   const written: string[] = [];
-  const taken: CallLine[] = [];
   let left = TRANSCRIPT_CHARS;
 
   for (const line of lines.toReversed()) {
@@ -28,10 +20,9 @@ export function collectTranscript(lines: readonly CallLine[]): Transcript {
     const text = whole.length <= left ? whole : whole.slice(whole.length - left);
 
     written.unshift(text);
-    taken.unshift(line);
 
     left -= text.length;
   }
 
-  return { text: written.join('\n'), lines: taken };
+  return written.join('\n');
 }

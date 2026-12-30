@@ -11,7 +11,6 @@ import { openReplayPayload } from './open-replay-payload.ts';
 import { readReplayPage } from './read-replay-page.ts';
 import { readRowPage } from './read-row-page.ts';
 import { ReplayError } from './replay-error.ts';
-import type { ReplayLog } from './types.ts';
 
 // Replays the projection's kinds in seq order, so the rows match what the live path left. whole throws
 // at the first event it can't replay. skipping leaves each such event out, keeps the projection marked
@@ -20,13 +19,13 @@ export async function rebuildProjection(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
-  mode: ReplayLog | 'skipping',
+  mode: 'whole' | 'skipping',
 ): Promise<string | null> {
   stopTransactionMemory(tx);
 
   const skipped = await match(mode)
-    .with({ kind: 'whole' }, async (log) => {
-      await replayWhole(tx, keyRing, projection, log);
+    .with('whole', async () => {
+      await replayWhole(tx, keyRing, projection);
 
       return null;
     })
@@ -58,25 +57,8 @@ async function replayWhole(
   tx: WriteTransaction,
   keyRing: KeyRing,
   projection: BoundProjection,
-  log: ReplayLog,
 ): Promise<void> {
   await projection.reset(tx);
-
-  if (projection.kinds.length === 0) {
-    return;
-  }
-
-  // Probe after reset inside the projection's savepoint, so a read failure still names the projection.
-  log.isEmpty ??=
-    (await EVENTS_OWNER.toTables(tx)
-      .selectFrom('events_log')
-      .select('seq')
-      .limit(1)
-      .executeTakeFirst()) === undefined;
-
-  if (log.isEmpty) {
-    return;
-  }
 
   let throughSeq = 0;
 

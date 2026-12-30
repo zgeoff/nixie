@@ -19,7 +19,7 @@ async function setupTest() {
     sessionKinds: [{ name: 'app', actor: owner }],
     origin: 'https://nixie.example',
     transport: 'http',
-    whileLocked: [{ operation: 'garden.sow', by: 'idle' }],
+    whileIdleLocked: ['garden.sow'],
   });
 
   const sown: string[] = [];

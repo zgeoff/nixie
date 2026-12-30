@@ -210,8 +210,6 @@ export const LONG_QUESTIONS = {
   Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
 >;
 
-export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
-
 // What the vault's operations do beside the act that each is named for, as a rule's effects.
 type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group';
 

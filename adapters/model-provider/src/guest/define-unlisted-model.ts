@@ -3,7 +3,7 @@ import type { ProviderProfile } from '../types.ts';
 
 const MAX_OUTPUT_TOKENS = 32_000;
 
-// A model that the package's list doesn't hold, such as one that runs at home. It costs nothing
+// A model that the user added and the package's list doesn't hold. It costs nothing
 // here, because the host prices each request. A model that sees no picture is sent none, so a picture
 // that comes is one to send.
 export function defineUnlistedModel(

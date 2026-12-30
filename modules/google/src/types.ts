@@ -15,9 +15,6 @@ export interface GoogleOptions {
   // The thread that hears that an account broke, works again or was turned off.
   readonly news: { readonly threadID: string };
 
-  // The type of the subject that one stretch of background work has in its cause, so the news can
-  // count those that went without an account.
-
   // The user's configured name.
   readonly ownerName: string;
 

@@ -23,15 +23,9 @@ test.each([
     isNew: false,
   },
 ] as const)('it answers $isNew for $title', (row) => {
-  const act = { operation: 'garden.sow', foundBefore: null, result: row.result };
+  const act = { operation: 'garden.sow', result: row.result };
 
   expect(isNewAndDone(act)).toBe(row.isNew);
-});
-
-test('it answers false for an act that an earlier try had done', () => {
-  const done = { kind: 'done', actionID: 'a-1', value: {} } as const;
-
-  expect(isNewAndDone({ operation: 'garden.sow', foundBefore: done, result: done })).toBeFalse();
 });
 
 test.each([
@@ -55,5 +49,5 @@ test.each([
 ])('it answers $isNew for an answer that $title', (row) => {
   const result = { kind: 'done', actionID: 'a-1', value: row.value } as const;
 
-  expect(isNewAndDone({ operation: 'kernel.answer', foundBefore: null, result })).toBe(row.isNew);
+  expect(isNewAndDone({ operation: 'kernel.answer', result })).toBe(row.isNew);
 });

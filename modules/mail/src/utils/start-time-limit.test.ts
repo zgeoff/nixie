@@ -17,17 +17,17 @@ test('it aborts once the limit passes', async () => {
 
   await waitForQuiet();
 
-  expect([before, limit.signal.aborted, limit.hasPassed()]).toStrictEqual([false, true, true]);
+  expect([before, limit.signal.aborted]).toStrictEqual([false, true]);
 });
 
-test('it aborts with the signal it was given, and says that the limit was not reached', () => {
+test('it aborts with the signal it was given', () => {
   const work = new AbortController();
 
   using limit = startTimeLimit(manualClock(0), 1000, work.signal);
 
   work.abort();
 
-  expect([limit.signal.aborted, limit.hasPassed()]).toStrictEqual([true, false]);
+  expect(limit.signal.aborted).toBe(true);
 });
 
 test('it never aborts once the work has ended', async () => {

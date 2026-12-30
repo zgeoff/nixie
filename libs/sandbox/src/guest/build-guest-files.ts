@@ -4,7 +4,7 @@ import type { ProcessIO } from '../exec/start-exec-stream.ts';
 import { parseMemoryEvents } from '../memory/parse-memory-events.ts';
 import type { ExecResult, ExecSpec, FileSpec, Guest, MemoryKillRead } from '../types.ts';
 
-export type StartGuestProcess = (command: ExecSpec) => Promise<ProcessIO>;
+type StartGuestProcess = (command: ExecSpec) => Promise<ProcessIO>;
 
 export interface GuestProcesses {
   readonly startProcess: StartGuestProcess;

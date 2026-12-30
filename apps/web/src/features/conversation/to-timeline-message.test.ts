@@ -12,12 +12,6 @@ test.each([
     'present',
     'incoming',
   ],
-  [
-    'a notice about another thread',
-    { kind: 'sender', sender: 'garden', threadID: 'garden/bed-1', isAbout: true },
-    'present',
-    'in-turn',
-  ],
   ['a reply', { kind: 'sender', sender: 'assistant' }, 'present', 'in-turn'],
   ['a fresh start of yours', { kind: 'actor', actorID: 'actor-you' }, 'fresh-start', 'fresh-start'],
 ] as const)('it reads %s for its place in the timeline', (_what, author, state, place) => {

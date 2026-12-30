@@ -10,7 +10,6 @@ import { RuleForm } from './rule-form/rule-form.tsx';
 import type { RuleDraft } from './rule-form/types.ts';
 import { useAgentChoices } from './use-agent-choices.ts';
 import type { AgentChoices } from './use-agent-choices.ts';
-import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 // Edits the rule that a card suggests, in the same form as the Rules page.
 export function SuggestedRuleEditor(props: RuleEditorProps): ReactNode {
@@ -23,7 +22,6 @@ export function SuggestedRuleEditor(props: RuleEditorProps): ReactNode {
 function SuggestedRuleForm(props: RuleEditorProps & Pick<AgentChoices, 'agents'>): ReactNode {
   // the zone that the form opened in, because the end is written on its clock
   const [zone] = useState(props.zone);
-  const bareType = useBareSubjectType();
 
   const [draft, setDraft] = useState(() => {
     const held = props.draft;
@@ -34,10 +32,10 @@ function SuggestedRuleForm(props: RuleEditorProps & Pick<AgentChoices, 'agents'>
 
     const rule = held?.kind === 'built' && isOfferedRule(held.value) ? held.value : props.rule;
 
-    return buildRuleDraft(rule, zone, bareType, props.agents);
+    return buildRuleDraft(rule, zone, props.agents);
   });
 
-  const built = buildRuleBody(draft, zone, bareType);
+  const built = buildRuleBody(draft, zone);
 
   return (
     <>
@@ -47,7 +45,7 @@ function SuggestedRuleForm(props: RuleEditorProps & Pick<AgentChoices, 'agents'>
         isDisabled={props.isReadOnly}
         label={props.label}
         onDraft={(next) => {
-          const changed = buildRuleBody(next, zone, bareType);
+          const changed = buildRuleBody(next, zone);
 
           setDraft(next);
 

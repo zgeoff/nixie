@@ -114,8 +114,6 @@ const STOP_REASONS = [
   // the tab left the page, or the control is gone or reads differently
   'changed',
 
-  // the form posts to another origin
-
   // nixie's scan kept the page's request in
   'scan',
 

@@ -20,14 +20,7 @@ import type {
   StoreEngine,
   WriteTransaction,
 } from './types.ts';
-import {
-  countStream,
-  createWatch,
-  endWatch,
-  ensureLive,
-  runCounted,
-  watchWork,
-} from './watch-work.ts';
+import { createWatch, endWatch, ensureLive, runCounted, watchWork } from './watch-work.ts';
 import type { Watch } from './watch-work.ts';
 
 // The scope of one transaction's work, seen by every call in its async chain.
@@ -366,10 +359,8 @@ function guardConnection(connection: DatabaseConnection, watch: Watch): Database
 
       return runStatement(() => runCounted(watch, () => connection.executeQuery(compiledQuery)));
     },
-    streamQuery: (compiledQuery, chunkSize) => {
-      ensureStatementAllowed(compiledQuery.sql);
-
-      return countStream(watch, connection.streamQuery(compiledQuery, chunkSize));
+    streamQuery: () => {
+      throw new Error('this store does not stream rows');
     },
   };
 }

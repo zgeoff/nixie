@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { parseUnsentMessage } from './parse-unsent-message.ts';
 import { pickNextStep } from './pick-next-step.ts';
 
@@ -104,39 +105,9 @@ test('it passes over a message that waits for you, and has nothing to do with no
   ]);
 });
 
-test.each([
-  { approvalMs: 1_001_000, postMs: 1_002_000, untilMs: 1_001_000 },
-  { approvalMs: 1_004_000, postMs: 1_002_000, untilMs: 1_002_000 },
-])('it waits until $untilMs for the earlier approval lookup or post', (row) => {
+test('it asks nixie about a message that waits for you before the wait for another', () => {
   const messages = [
-    {
-      clientActionID: 'press-1',
-      refusal: { kind: 'asked', reason: 'It waits.' },
-      retryAtMs: row.approvalMs,
-    },
-    { clientActionID: 'press-2', retryAtMs: row.postMs },
-  ]
-    .map((message) =>
-      parseUnsentMessage(
-        JSON.stringify({
-          operation: 'conversation.post',
-          text: 'Route',
-          sessionID: 'session-1',
-          writtenAtMs: 1_000_000,
-          ...message,
-        }),
-      ),
-    )
-    .filter((message) => message !== null);
-
-  expect(
-    pickNextStep(messages, { sessionID: 'session-1', nowMs: 1_000_000, looked: new Set() }),
-  ).toStrictEqual({ kind: 'wait', untilMs: row.untilMs });
-});
-
-test('it asks nixie once about a message that waits for you, before the wait for another', () => {
-  const messages = [
-    { clientActionID: 'press-1', refusal: { kind: 'asked', reason: 'It waits.' } },
+    { clientActionID: 'press-1', refusal: { kind: 'refused', reason: 'A rule refuses this.' } },
     { clientActionID: 'press-2', retryAtMs: 1_002_000 },
   ]
     .map((message) =>
@@ -152,13 +123,38 @@ test('it asks nixie once about a message that waits for you, before the wait for
     )
     .filter((message) => message !== null);
 
-  const view = { sessionID: 'session-1', nowMs: 1_000_000 };
+  const [first] = messages;
 
-  expect([
-    pickNextStep(messages, { ...view, looked: new Set() }),
-    pickNextStep(messages, { ...view, looked: new Set(['press-1']) }),
-  ]).toStrictEqual([
-    { kind: 'look', message: expect.objectContaining({ clientActionID: 'press-1' }) },
-    { kind: 'wait', untilMs: 1_002_000 },
-  ]);
+  invariant(first);
+
+  expect(
+    pickNextStep(messages, { sessionID: 'session-1', nowMs: 1_000_000, looked: new Set() }),
+  ).toStrictEqual({ kind: 'look', message: first });
+});
+
+test('it asks nixie only once about a message that waits for you', () => {
+  const messages = [
+    { clientActionID: 'press-1', refusal: { kind: 'refused', reason: 'A rule refuses this.' } },
+    { clientActionID: 'press-2', retryAtMs: 1_002_000 },
+  ]
+    .map((message) =>
+      parseUnsentMessage(
+        JSON.stringify({
+          operation: 'conversation.post',
+          text: 'Water the ferns.',
+          sessionID: 'session-1',
+          writtenAtMs: 1_000_000,
+          ...message,
+        }),
+      ),
+    )
+    .filter((message) => message !== null);
+
+  expect(
+    pickNextStep(messages, {
+      sessionID: 'session-1',
+      nowMs: 1_000_000,
+      looked: new Set(['press-1']),
+    }),
+  ).toStrictEqual({ kind: 'wait', untilMs: 1_002_000 });
 });

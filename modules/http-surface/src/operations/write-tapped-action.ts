@@ -69,7 +69,7 @@ async function runTappedAction(
     return result;
   }
 
-  await tap.settle(isNewAndDone({ operation: request.operation, foundBefore, result }));
+  await tap.settle(isNewAndDone({ operation: request.operation, result }));
 
   const level = pickNeededTap(request.operation, result);
 
@@ -180,10 +180,7 @@ function makeRunWithKey(
 
       acted.result = result;
 
-      return (
-        result.kind !== 'diverged' &&
-        isNewAndDone({ operation: request.operation, foundBefore: null, result })
-      );
+      return result.kind !== 'diverged' && isNewAndDone({ operation: request.operation, result });
     });
 
     if (held.kind === 'refused') {

@@ -1,5 +1,4 @@
 import type { WriteTransaction } from '@heynixie/storage';
-import invariant from 'tiny-invariant';
 import { buildSealContext } from '../crypto/build-seal-context.ts';
 import { createContentKey } from '../crypto/create-content-key.ts';
 import { sealBytes } from '../crypto/seal-bytes.ts';
@@ -13,7 +12,7 @@ import type {
   SubjectRef,
 } from '../types.ts';
 import { EVENTS_OWNER } from './events-owner.ts';
-import { openEnvelope, readEnvelope } from './read-envelope.ts';
+import { openEnvelope } from './read-envelope.ts';
 import type { LogRow } from './read-log-rows.ts';
 import { readShortIDs, toSubjectKey } from './read-short-ids.ts';
 import { writeShortID } from './write-short-id.ts';
@@ -70,14 +69,6 @@ export async function writeEventRecord(
     attachment_id: attachment.attachmentID,
     size_bytes: attachment.bytes.byteLength,
   }));
-
-  if (!isStoredAsGiven(record)) {
-    const envelope = await readEnvelope(tx, record.eventID);
-
-    invariant(envelope !== null, `event ${record.eventID} vanished after its write`);
-
-    return envelope;
-  }
 
   const shortID = await readRecordShortID(tx, record);
 
@@ -164,27 +155,6 @@ async function writeLogRow(
     .executeTakeFirstOrThrow();
 
   return { ...values, seq: inserted.seq };
-}
-
-// SQLite replaces half of a surrogate pair in text, and stores -0 as 0, so a record that holds
-// either comes back with other values.
-function isStoredAsGiven(record: EventRecord): boolean {
-  const texts = [
-    record.eventID,
-    record.actorID,
-    record.kind,
-    record.subject.type,
-    record.subject.id,
-    record.shortID ?? '',
-    ...record.references.flatMap((reference) => [
-      reference.role,
-      reference.target.type,
-      reference.target.id,
-    ]),
-    ...record.attachments.map((attachment) => attachment.attachmentID),
-  ];
-
-  return texts.every((text) => text.isWellFormed()) && !Object.is(record.atMs, -0);
 }
 
 async function readRecordShortID(

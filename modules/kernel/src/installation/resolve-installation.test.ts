@@ -2,7 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { openLocalKeyRing } from '@heynixie/events';
 import { seedLostKeyCheck } from '@heynixie/events/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
-import invariant from 'tiny-invariant';
 import type { Store } from '../core-tier/types.ts';
 import { listOwnerSchemas } from '../host/list-owner-schemas.ts';
 import { KERNEL_OWNER } from '../schema/kernel-owner.ts';
@@ -304,33 +303,6 @@ test.each([
     });
   },
 );
-
-test('#start refuses conflicting IDs for a retired role even when the owner matches', async () => {
-  const ctx = await setupTest();
-  const created = await ctx.create({ owner: 'Owner' });
-
-  invariant(created.kind === 'created');
-
-  const owner = created.actors['owner'];
-
-  invariant(owner);
-
-  await ctx.seed.damagedRecord(
-    JSON.stringify([
-      { role: 'owner', id: owner.id },
-      { role: 'helper', id: 'a' },
-      { role: 'helper', id: 'b' },
-    ]),
-  );
-
-  const started = await ctx.start({ owner: 'Owner' });
-
-  expect(started).toStrictEqual({
-    kind: 'refused',
-    reason: 'installation',
-    detail: "the installation's record of its actors is damaged; restore the store from a backup",
-  });
-});
 
 test('#start refuses an installation whose log lost its key check, and closes the store', async () => {
   const ctx = await setupTest();

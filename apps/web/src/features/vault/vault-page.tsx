@@ -37,7 +37,7 @@ export function VaultPage(): ReactNode {
           </button>
         </p>
       ) : null}
-      {vault.isSuccess ? (
+      {vault.data === undefined ? null : (
         <>
           <section aria-labelledby="vault-entries-heading" className={pageStyles.stack}>
             <h2 className={pageStyles.subheading} id="vault-entries-heading">
@@ -52,7 +52,6 @@ export function VaultPage(): ReactNode {
                     entry={entry}
                     groups={vault.data.groups}
                     key={entry.entryID}
-                    onForgotten={() => {}}
                     takesCards={vault.data.takesCards}
                   />
                 ))}
@@ -75,7 +74,7 @@ export function VaultPage(): ReactNode {
           ) : null}
           <VaultGroups entries={vault.data.entries} groups={vault.data.groups} />
         </>
-      ) : null}
+      )}
       {vault.isPending ? null : <LockedSecrets />}
     </main>
   );

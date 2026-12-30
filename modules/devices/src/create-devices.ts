@@ -67,7 +67,7 @@ export function createDevices(options: DevicesOptions): DevicesService & Passkey
   const kinds = resolveSessionKinds(options);
   const waits = createSessionWaits();
   const inputs = createInputTimes();
-  const canRunLocked = makeCanRunLocked(options.whileLocked ?? []);
+  const canRunLocked = makeCanRunLocked(options.whileIdleLocked ?? []);
   const running: { context: ServiceContext | null } = { context: null };
 
   const readContext = (): ServiceContext => {

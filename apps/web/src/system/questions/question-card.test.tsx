@@ -1601,3 +1601,85 @@ test('it keeps the question description and hides the failed send reason after a
   expect(rendered.getByText('two bags of beans')).toBeVisible();
   expect(rendered.container).not.toHaveTextContent('The shop is closed');
 });
+
+test('it keeps and sends the structured value you typed when a later read of the action fails', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: null,
+    input: { kind: 'present', value: { beds: ['north'] } },
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        choices: [{ choice: 'approve', label: 'Water', takesEdits: true }],
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Water the beds',
+            fields: [
+              {
+                label: 'Beds',
+                value: 'north',
+                edit: { path: ['beds'], kind: 'schema', schema: { type: 'array' } },
+              },
+            ],
+          },
+          version: 'version-1',
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const box = await rendered.findByLabelText('Beds, as JSON');
+
+  await ctx.user.clear(box);
+
+  // a bracket typed twice stands for one
+  await ctx.user.type(box, '[["south"]');
+
+  ctx.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('This did not load.', { exact: false });
+
+  const shown = rendered.queryByDisplayValue('["south"]');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
+
+  expect({ shown, answers: ctx.readAnswers() }).toStrictEqual({
+    shown: box,
+    answers: [
+      {
+        questionID: 'question-1',
+        choice: 'approve',
+        seenDescriptionVersion: 'version-1',
+        edits: [{ path: ['beds'], value: ['south'] }],
+      },
+    ],
+  });
+});
+
+test('it still shows the time that it sends when a later read of the action fails', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.startTimeCard(Date.parse('2031-05-09T00:00:00Z'), 'Asia/Tokyo');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const picker = await rendered.findByLabelText('When, on the clock of Asia/Tokyo');
+
+  fireEvent.change(picker, { target: { value: '2031-05-10T18:30' } });
+  ctx.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await rendered.findByText('The time did not load.', { exact: false });
+
+  expect(rendered.queryByDisplayValue('2031-05-10T18:30')).toBe(picker);
+});
