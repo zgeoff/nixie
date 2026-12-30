@@ -240,7 +240,9 @@ function buildLead(
     .filter((record) => record.kind === 'context')
     .flatMap((record) =>
       collectBlocks(payloads.get(record.eventID)).flatMap((block) =>
-        block.opensAs === undefined ? [] : [frameRecord(record, block.opensAs, block.text)],
+        block.opensAs === undefined || block.text === ''
+          ? []
+          : [frameRecord(record, block.opensAs, block.text)],
       ),
     );
 
@@ -440,7 +442,9 @@ function buildNotice(notice: PictureNotice | undefined, openedZone: string): Mod
 
 // The blocks of a context record beside those that lead the transcript, or null when it has none.
 function renderContext(opened: Opened | undefined): string | null {
-  const blocks = collectBlocks(opened).filter((block) => block.opensAs === undefined);
+  const blocks = collectBlocks(opened).filter(
+    (block) => block.opensAs === undefined && block.text !== '',
+  );
 
   return blocks.length === 0
     ? null
