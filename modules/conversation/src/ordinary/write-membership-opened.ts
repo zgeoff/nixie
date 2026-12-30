@@ -31,7 +31,11 @@ export async function writeMembershipOpened(
     clear: participant,
   });
 
-  await open(tx.wired, { id: participant.inboxID, cause: [membership] });
+  // The thread stands in the cause too, so one hold on it pauses every agent that takes part.
+  await open(tx.wired, {
+    id: participant.inboxID,
+    cause: [membership, { type: 'conversation.thread', id: input.threadID }],
+  });
 
   return { ...participant, membershipID: membership.id };
 }

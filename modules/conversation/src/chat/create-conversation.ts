@@ -47,6 +47,7 @@ import { wakeLimitSettings } from '../settings/wake-limit-settings.ts';
 import { writeImportedWakeLimit } from '../settings/write-imported-wake-limit.ts';
 import { CHAT_MESSAGE_TYPES } from './chat-message-types.ts';
 import { QUIET_KINDS, WINDOW_SUBJECT_TYPE } from './constants.ts';
+import { makeInterruptEveryone } from './make-interrupt-everyone.ts';
 import { buildChatForget } from './operations/build-chat-forget.ts';
 import { buildChatPost } from './operations/build-chat-post.ts';
 import { buildChatRead } from './operations/build-chat-read.ts';
@@ -462,7 +463,11 @@ export function createConversation(options: CreateConversationOptions) {
       'conversation.forget': buildChatForget(kit, parts, options, ordinary),
       'conversation.retry': buildChatRetry(kit, parts, options),
       'conversation.start-fresh': buildChatStartFresh(kit, parts),
-      'conversation.stop': buildChatStop(kit, parts, ordinary !== undefined),
+      'conversation.stop': buildChatStop(
+        kit,
+        { ...parts, interrupt: makeInterruptEveryone(chat.interrupt, ordinary) },
+        ordinary !== undefined,
+      ),
     },
     projections: [
       kit.projection(QUIET_PROJECTION),

@@ -46,6 +46,9 @@ function setupTest() {
     updateActivity,
     user: userEvent.setup(),
     conversation: { type: 'threads.thread', id: 'conversation' },
+
+    // what every agent of the conversation works for
+    wholeThread: { type: 'conversation.thread', id: 'conversation' },
     render: (hasTurn = false, isOrdinary = false) =>
       render(<ConversationControls hasTurn={hasTurn} isOrdinary={isOrdinary} />, {
         nixie: stub.nixie,
@@ -120,6 +123,7 @@ test('it stops the ordinary turn and lets you cancel a queued send and a timer s
 
   await waitFor(() => {
     expect(ctx.readPresses()).toStrictEqual([
+      { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
       { operation: 'kernel.pause', input: { only: ctx.conversation } },
       { operation: 'conversation.stop', input: { sendIDs: [] } },
     ]);
@@ -135,10 +139,36 @@ test('it stops the ordinary turn and lets you cancel a queued send and a timer s
   await rendered.findByText('Timer cancelled.');
 
   expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
     { operation: 'kernel.pause', input: { only: ctx.conversation } },
     { operation: 'conversation.stop', input: { sendIDs: [] } },
     { operation: 'conversation.stop', input: { sendIDs: ['queued-post'] } },
     { operation: 'threads.stop-wait', input: { triggerID: 'morning-timer' } },
+  ]);
+});
+
+test('it pauses and resumes every agent of an ordinary conversation', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render(false, true);
+
+  const pause = await rendered.findByRole('button', { name: 'Pause' });
+
+  ctx.updateHolds([{ subject: ctx.conversation, reason: 'kernel.paused', sinceMs: 1000 }]);
+
+  await ctx.user.click(pause);
+
+  const resume = await rendered.findByRole('button', { name: 'Resume' });
+
+  ctx.updateHolds([]);
+
+  await ctx.user.click(resume);
+  await rendered.findByRole('button', { name: 'Pause' });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'kernel.pause', input: { only: ctx.wholeThread } },
+    { operation: 'kernel.pause', input: { only: ctx.conversation } },
+    { operation: 'kernel.resume', input: { only: ctx.wholeThread } },
+    { operation: 'kernel.resume', input: { only: ctx.conversation } },
   ]);
 });
 

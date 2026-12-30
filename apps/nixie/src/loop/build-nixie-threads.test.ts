@@ -4,6 +4,7 @@ import type { ModelRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { openTestProcess } from '@heynixie/script-replay/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -493,6 +494,60 @@ test('it interrupts overlapping drafts at the canonical human and peer posts and
   expect(opened).toMatchObject({
     text: expect.stringContaining('The other agent in this thread is Kestrel.'),
   });
+});
+
+test('it stops the turn of every agent in the conversation, and wakes none until you restart it', async () => {
+  const ctx = await setupTest(['threads_send']);
+  const joined = await ctx.addGuest();
+
+  const you = ctx.readNixie().you;
+  const originalDraft = ctx.scripted.hold({ text: 'Discarded weights.', when: ctx.isOriginal });
+  const guestDraft = ctx.scripted.hold({ text: 'Discarded labels.', when: ctx.isGuest });
+
+  await ctx.send('Weigh and label the seed trays.', joined.membershipVersion);
+  await Promise.all([originalDraft.entered, guestDraft.entered]);
+
+  // What the page does on Stop and on Restart.
+  const holds = [
+    { type: 'conversation.thread', id: CONVERSATION_THREAD_ID },
+    { type: 'threads.thread', id: CONVERSATION_THREAD_ID },
+  ];
+
+  for (const only of holds) {
+    await you.act('kernel.pause', { only });
+  }
+
+  await you.act('conversation.stop', { sendIDs: [] });
+
+  await waitFor(async () => {
+    const turns = await Promise.all([
+      ctx.readTurns(ctx.original.inboxID),
+      ctx.readTurns(joined.guest.inboxID),
+    ]);
+
+    expect(turns.map((read) => read.map((turn) => turn.outcome))).toStrictEqual([
+      ['interrupted'],
+      ['interrupted'],
+    ]);
+  });
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+
+  await ctx.send('Weigh them again.', joined.membershipVersion);
+
+  await waitForQuiet();
+
+  const requestsWhileStopped = ctx.scripted.requests.length;
+
+  for (const only of holds) {
+    await you.act('kernel.resume', { only });
+  }
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(4);
+  });
+
+  expect(requestsWhileStopped).toBe(2);
 });
 
 test('it delivers reminders once to current agents, leaves drafts running and avoids replay after restart', async () => {
