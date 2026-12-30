@@ -14,6 +14,8 @@ const plainRefusal = z.strictObject({
     'not-linked',
     'already-retired',
     'not-retired',
+    'not-own',
+    'stale-items',
   ]),
 });
 
@@ -29,6 +31,7 @@ export const momentRefusal = z.discriminatedUnion('kind', [plainRefusal, staleRe
 export type MomentRefusal = z.infer<typeof momentRefusal>;
 
 const SENTENCES: Readonly<Record<MomentRefusal['kind'], string>> = {
+  'stale-items': 'Some moments changed since they were read, so nothing was marked.',
   'not-found': 'There is no moment with that ID.',
   damaged: 'nixie cannot read the moment. It can still be forgotten.',
   stale: 'The moment changed since it was read, so nothing was done.',
@@ -42,6 +45,8 @@ const SENTENCES: Readonly<Record<MomentRefusal['kind'], string>> = {
   'not-linked': 'The item is not linked to the moment.',
   'already-retired': 'The moment is retired already.',
   'not-retired': 'The moment is not retired.',
+  'not-own':
+    'Only the agent that kept a moment, or the user, can forget it or make it agent level again.',
 };
 
 export function describeMomentRefusal(refusal: MomentRefusal): string {

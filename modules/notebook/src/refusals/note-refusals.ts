@@ -5,6 +5,8 @@ const version = z.int();
 // Every refusal of the notebook. An operation takes the ones it needs.
 export const noteRefusals = {
   notFound: z.strictObject({ kind: z.literal('not-found') }),
+  notOwn: z.strictObject({ kind: z.literal('not-own') }),
+  staleItems: z.strictObject({ kind: z.literal('stale-items') }),
   unchanged: z.strictObject({ kind: z.literal('unchanged') }),
   bodyAndChanges: z.strictObject({ kind: z.literal('body-and-changes') }),
   versionRequired: z.strictObject({ kind: z.literal('version-required') }),

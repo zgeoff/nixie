@@ -19,8 +19,15 @@ moves, retires, restores, forgets and exports facts there.
   nixie's self-notes, ending soon, unused, retired and forgotten.
 - item: an opened fact shows its words, its sources and who wrote it, a form to correct it, and a
   "History" group with the words that changed and each time it was retired or restored.
-- several: a tick on each fact opens the buttons that move, retire, restore or forget them together.
-  A tick or an untick closes a confirmation that is open.
+- several: tick facts to open the buttons that move, retire, restore, mark system, make agent level
+  or forget them together. A tick or an untick closes a confirmation that is open.
+- system: a fact belongs to the agent that saved it. Tick "System" on an opened fact to let every
+  agent see it. Its row then says "System".
+- whose: with two or more agents, each row names its agent, with "(Retired)" on a retired one. Pick
+  in the combobox "Whose" to list every agent's facts, one agent's or the system ones. With one
+  agent, the page shows neither the names nor the combobox.
+- memory-off: with "Memory" unticked on an agent on `/agents`, that agent gets no index, recalled
+  facts or news of changes. Its memory tools still work.
 - forget-everything: asks once more before it forgets all the facts.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
@@ -94,6 +101,9 @@ bun verify model received '--text=Changed in memory by'
 - To move facts of different kinds, tick them, press "Move" and type the new topic. Then choose
   whose they are: click the combobox "Whose it is", and press `ArrowDown` and `Enter` with
   `browser press`. "Move them" stays off until you do.
+- To see that another agent can't recall a fact, add an agent on the Agents page and open a thread
+  with it. Script `memory_recall` for the fact, before and after you tick "System" on the fact's
+  page, and read what the model got with `model received`.
 - To see a forget, tick a fact and press "Forget". Read its events before and after, with the query
   in [Drive this app](../SKILL.md#drive-this-app).
 

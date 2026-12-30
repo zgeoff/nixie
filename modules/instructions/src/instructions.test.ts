@@ -1908,7 +1908,7 @@ test('it warns before a draft layout leaves out safety and keeps the generated f
     warnings: preview.value.warnings,
   }).toStrictEqual({
     system: expect.stringContaining(
-      'Welcome.\n\nYou are Bee. You have no access to shared memory.',
+      'Welcome.\n\nYou are Bee. You have no access to memory. Your notes and moments are your own, unless they are marked system, which every agent sees.',
     ),
     safety: {
       id: 'shared.safety',

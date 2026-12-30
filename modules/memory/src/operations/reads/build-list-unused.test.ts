@@ -46,6 +46,8 @@ test('it lists what no search brought up in the days asked, and leaves out new i
           subject: 'owner',
           version: 1,
           usage: 'never came up',
+          agentID: 'assistant',
+          isSystem: false,
         },
         expect.objectContaining({
           gist: 'ladder',

@@ -10,7 +10,7 @@ import { parseFirstLine } from './parse-first-line.ts';
 interface LinkedMemoryNeeds {
   readonly isUser: (actor: Pick<Actor, 'id'>) => boolean;
   readonly words: Pick<ModelWords, 'resolveInput' | 'resolveOutput'>;
-  readonly memory: Pick<ReturnType<typeof memory>, 'describeItem' | 'itemSearch'>;
+  readonly memory: Pick<ReturnType<typeof memory>, 'describeItem' | 'itemSearch' | 'readIsHidden'>;
 }
 
 const ITEM_OUTPUT = z.toJSONSchema(z.object({ item: field.subject(['memory.item']) }), {
@@ -46,6 +46,7 @@ export function buildLinkedMemory(needs: LinkedMemoryNeeds): NonNullable<MomentO
 
       return { shortID: shownItem.parse(shown.value).item, words };
     },
+    readIsHidden: needs.memory.readIsHidden,
     search: needs.memory.itemSearch,
     cutResult: (use) =>
       use.name === RECALL_TOOL && use.outcome === 'done' && use.result !== null

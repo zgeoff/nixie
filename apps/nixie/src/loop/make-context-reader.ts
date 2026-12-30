@@ -1,6 +1,5 @@
 import type { AgentOptions, ContextSource } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { WiredRead, WiredReadPort } from '@heynixie/kernel';
+import type { Actor, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
 import { makeModelsContext } from '@heynixie/models';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -9,18 +8,22 @@ import type { StatusContextOptions } from './make-status-context.ts';
 
 interface ContextAccess {
   readonly memory: boolean;
+
   readonly recall: boolean;
   readonly skills: boolean;
   readonly moments: boolean;
   readonly connectionStatus: boolean;
   readonly modelStatus: boolean;
+
+  // the actor of the thread's agent, whose reach the week's count takes
+  readonly actorID: string;
 }
 
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
   readonly readSkills: ContextSource;
 
-  // How many moments the week has, for the conversation.
-  readonly readWeekLine: (wired: WiredRead) => Promise<string>;
+  // How many moments the week has, among those this actor may read, for the conversation.
+  readonly readWeekLine: (wired: WiredRead, actor: Pick<Actor, 'id'>) => Promise<string>;
 
   // The Google accounts that are broken, off or about to end.
   readonly googleStatus: ContextSource;
@@ -37,8 +40,6 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 
   const makeMemory = (canRecall: boolean): ContextSource =>
     makeMemoryContext({
-      includesThread: () => true,
-      includesNews: (threadID) => threadID === CONVERSATION_THREAD_ID,
       canRecall,
       relatedAfter: [
         'reminders.set',
@@ -47,14 +48,11 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
         'skills.write',
         'skills.edit',
       ],
-      conversationThreadID: CONVERSATION_THREAD_ID,
       nowMs: needs.nowMs,
       newID: needs.newID,
       ownerName: needs.ownerName,
     });
 
-  const remember = makeMemory(true);
-  const rememberWithoutRecall = makeMemory(false);
   const warnOfKey = makeModelsContext({ ownerName: needs.ownerName });
 
   return async (wired, _feature, threadID) => {
@@ -64,14 +62,16 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
       return [];
     }
 
-    const weekLine = access.moments ? await needs.readWeekLine(wired) : null;
+    const weekLine = access.moments
+      ? await needs.readWeekLine(wired, { id: access.actorID })
+      : null;
 
     return [
       makeStatusContext({ ...status, version: NIXIE_VERSION }),
       ...(access.modelStatus ? [warnOfKey] : []),
       ...(access.connectionStatus ? [needs.googleStatus] : []),
       ...(access.skills ? [needs.readSkills] : []),
-      ...(access.memory ? [access.recall ? remember : rememberWithoutRecall] : []),
+      ...(access.memory ? [makeMemory(access.recall)] : []),
       ...(weekLine === null ? [] : [makeWeekSource(weekLine)]),
     ];
   };

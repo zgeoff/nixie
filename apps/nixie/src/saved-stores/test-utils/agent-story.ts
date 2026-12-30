@@ -27,7 +27,7 @@ const USAGE = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 100, out
 
 // A turn that reads the memory, uses tools that keep words, ask and fail, and thinks as it goes.
 async function writeToolUses(nixie: StoryNixie): Promise<void> {
-  await nixie.act('memory.remember', {
+  const beans = await nixie.actAs('assistant', 'memory.remember', {
     text: 'The beans like the south bed.',
     subject: 'shared',
     gist: 'where the beans go',
@@ -78,6 +78,13 @@ async function writeToolUses(nixie: StoryNixie): Promise<void> {
   );
 
   await nixie.runWorker(CONVERSATION);
+
+  // your correction reaches the assistant as news, so a later turn has been given the memory
+  await nixie.act('memory.edit', {
+    itemID: z.object({ itemID: z.string() }).parse(beans).itemID,
+    version: 1,
+    text: 'The beans like the east bed.',
+  });
 }
 
 const postedMessage = z.object({ messageID: z.string() });

@@ -24,6 +24,7 @@ async function setupTest() {
 
         return Promise.resolve(text);
       },
+      readIsHidden: () => Promise.resolve(false),
       itemSearch: {
         encode: () => Promise.resolve({ kind: 'none', reason: 'no-encoder' }),
         read: () => Promise.resolve([]),

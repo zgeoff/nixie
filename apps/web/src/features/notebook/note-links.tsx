@@ -28,6 +28,7 @@ const order = ['supersedes', 'disputes', 'part-of', 'cites', 'related'] as const
 const UNTITLED_NOTE_NAME = 'A note';
 const list = css({ listStyleType: 'disc', paddingInlineStart: '5' });
 
+// A link that can't be opened has no ID, so its place in the list tells it apart.
 export function NoteLinks(props: NoteLinksProps): ReactNode {
   const links = props.note.links ?? [];
   const linkedFrom = props.note.linkedFrom ?? [];
@@ -46,8 +47,10 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
             <div key={type}>
               <h3>{labels[type]}</h3>
               <ul aria-label={labels[type]} className={list}>
-                {ofType.map((link) => (
-                  <li key={`${link.to.type}/${link.to.id}/${String(link.item)}`}>
+                {ofType.map((link, index) => (
+                  <li
+                    key={`${link.to.type}/${'id' in link.to ? link.to.id : index}/${String(link.item)}`}
+                  >
                     {link.item === null ? null : `Item ${String(link.item)} · `}
                     <LinkTarget link={link} linkedRecords={props.linkedRecords} />
                     <LinkReason link={link} />
@@ -100,9 +103,15 @@ function LinkTarget(props: LinkTargetProps): ReactNode {
     return <span className={pageStyles.muted}>Gone ({kind})</span>;
   }
 
+  if (!('id' in link.to)) {
+    return <span className={pageStyles.muted}>Can't be opened ({kind})</span>;
+  }
+
+  const targetID = link.to.id;
+
   if (link.to.type === NOTE_SUBJECT_TYPE) {
     return (
-      <Link className={pageStyles.link} params={{ noteID: link.to.id }} to="/notebook/$noteID">
+      <Link className={pageStyles.link} params={{ noteID: targetID }} to="/notebook/$noteID">
         {link.title ?? UNTITLED_NOTE_NAME}
       </Link>
     );
@@ -113,11 +122,7 @@ function LinkTarget(props: LinkTargetProps): ReactNode {
   return record?.to === undefined ? (
     (link.title ?? kind)
   ) : (
-    <Link
-      className={pageStyles.link}
-      search={record.buildSearch?.(link.to.id) ?? {}}
-      to={record.to}
-    >
+    <Link className={pageStyles.link} search={record.buildSearch?.(targetID) ?? {}} to={record.to}>
       {link.title ?? kind}
     </Link>
   );

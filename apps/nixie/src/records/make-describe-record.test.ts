@@ -6,6 +6,7 @@ import { readRecalled } from '@heynixie/memory/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 
 // A note that links to a message you sent in the conversation.
 async function setupTest() {
@@ -95,7 +96,7 @@ async function setupTest() {
 
     // You save a fact, and the note links to it.
     linkMemory: async () => {
-      const saved = await nixie.you.act('memory.remember', {
+      const saved = await buildAssistantMemory(nixie).act('memory.remember', {
         text: 'The greenhouse vent opens at nine.',
         gist: 'greenhouse vent hours',
         topic: 'Garden',
@@ -123,8 +124,8 @@ async function setupTest() {
       invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
     },
 
-    // The words that an assistant with no memory shows for what the note links to.
-    readTitlesWithoutMemory: async () => {
+    // The words that an assistant that may not recall memory shows for what the note links to.
+    readTitlesWithoutRecall: async () => {
       const read = await nixie.host
         .capability(nixie.actors.assistant, ['notebook.read'], {
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
@@ -182,7 +183,7 @@ test('it shows you, and an agent that got a message, its words by the ID that th
 
   invariant(inboxID !== undefined, 'an agent takes part in the thread');
 
-  const saved = await nixie.you.act('memory.remember', {
+  const saved = await buildAssistantMemory(nixie).act('memory.remember', {
     text: 'The orchard gate was oiled.',
     gist: 'orchard gate oiled',
     topic: 'Garden',
@@ -358,12 +359,12 @@ test('it gives a memory no words for a caller that may not recall it', async () 
 
   await ctx.linkMemory();
 
-  const titles = await ctx.readTitlesWithoutMemory();
+  const titles = await ctx.readTitlesWithoutRecall();
 
   expect(titles).not.toContain('greenhouse vent hours');
 });
 
-test('it withholds the gist of linked memory from an agent walking a note with shared memory off', async () => {
+test('it gives the gist of linked memory to an agent with memory off that may recall it', async () => {
   const ctx = await setupTest();
 
   await ctx.linkMemory();
@@ -378,16 +379,13 @@ test('it withholds the gist of linked memory from an agent walking a note with s
 
   const edited = await ctx.nixie.you.act('agents.edit', {
     agentID: original.agentID,
-    tools: ['notebook_walk'],
+    tools: ['notebook_walk', 'memory_recall'],
     memory: false,
   });
 
-  invariant(edited.kind === 'done', 'the agent now has notebook walk without shared memory');
+  invariant(edited.kind === 'done', 'the agent now has both tools without memory');
 
   const result = await ctx.readToolResult('notebook_walk');
 
-  expect({
-    hasNote: result.includes('Hives'),
-    hasMemoryGist: result.includes('greenhouse vent hours'),
-  }).toStrictEqual({ hasNote: true, hasMemoryGist: false });
+  expect(result).toContain('greenhouse vent hours');
 });

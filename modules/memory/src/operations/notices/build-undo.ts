@@ -1,5 +1,7 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
+import { requireReach } from '@heynixie/versions';
+import type { Reach } from '@heynixie/versions';
 import type { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { undoInput } from '../../inputs/notices-input.ts';
@@ -38,22 +40,32 @@ export function buildUndo(
     effects: listChangeEffects(NAME),
     impact: async (input, tx) => {
       const itemID = await readNoticeItem(tx, input.notice);
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
 
-      const subjects = itemID === null ? [] : await readTouchedSubjects(tx, itemID, input.notice);
+      const subjects =
+        itemID === null
+          ? []
+          : await readTouchedSubjects(tx, parts, { itemID, notice: input.notice, reach });
 
       return buildChangeImpact(NAME, subjects, []);
     },
     describe: () => ({ sentence: 'Undo a change to memory', fields: [] }),
     apply: async (tx, input) => {
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
       const itemID = await readNoticeItem(tx, input.notice);
 
-      const lookup = itemID === null ? null : await readMemoryItem(tx, parts.items, itemID);
+      const lookup = itemID === null ? null : await readMemoryItem(tx, parts, itemID, reach);
 
       if (itemID === null || lookup?.kind !== 'found') {
         return refuse({ kind: 'not-found', message: 'No notice that can be undone has that ID.' });
       }
 
-      const subjects = await readTouchedSubjects(tx, itemID, input.notice);
+      const subjects = await readTouchedSubjects(tx, parts, {
+        itemID,
+        notice: input.notice,
+        reach,
+      });
+
       const refusal = await readOwnNotesRefusal(tx, parts, tx.action, subjects);
 
       if (refusal !== null) {
@@ -103,12 +115,25 @@ async function readNoticeItem(tx: ReadTx<MemoryScope>, notice: string): Promise<
 
 // The subject that the item has now, and the one that the undo of an edit gives it back. Every other
 // undo keeps the item's version, and so its subject. It opens no words, as the impact can't.
+interface Touched {
+  readonly itemID: string;
+  readonly notice: string;
+  readonly reach: Reach;
+}
+
 async function readTouchedSubjects(
   tx: ReadTx<MemoryScope>,
-  itemID: string,
-  notice: string,
+  parts: MemoryParts,
+  touched: Touched,
 ): Promise<readonly MemorySubject[]> {
-  const now = await readItemSubjects(tx, [itemID]);
+  const itemID = touched.itemID;
+  const notice = touched.notice;
+
+  const now = await readItemSubjects(tx, parts, [itemID], touched.reach);
+
+  if (now.length === 0) {
+    return [];
+  }
 
   const earlier = await tx.db
     .selectFrom('memory_item_changes as change')

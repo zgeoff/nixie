@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
 
@@ -585,7 +586,9 @@ test('it keeps the earlier result of a note that a script read once you forget t
 
   const before = await ctx.waitForRequest(2);
 
-  await ctx.act('kernel.forget', { subject: { type: 'notebook.note', id: note?.noteID } });
+  invariant(note !== undefined, 'the notebook holds the note');
+
+  await ctx.act('notebook.forget', { noteID: note.noteID });
   await ctx.act('conversation.post', { text: 'And now?' });
 
   const after = await ctx.waitForRequest(3);

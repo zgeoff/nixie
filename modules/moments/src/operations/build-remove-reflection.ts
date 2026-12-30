@@ -1,8 +1,10 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
+import type { HeldQuery } from '@heynixie/versions';
 import { z } from 'zod';
 import { ERASES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { momentTarget } from '../inputs/constants.ts';
+import { readAsked } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { MomentLookup } from '../reads/read-changeable-moment.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
@@ -24,14 +26,19 @@ export function buildRemoveReflection(parts: MomentParts) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readRemovable(tx, parts, input);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const found = await readRemovable(tx, parts, asked);
 
       return found.kind === 'refused' ? found : undefined;
     },
     impact: (input) => ({ ...ERASES_MOMENT, uses: [{ type: MOMENT_TYPE, id: input.momentID }] }),
     describe: async (input, tx) => {
       const shown = await readShownTitle(tx, parts, input.momentID);
-      const found = await readRemovable(tx, parts, input);
+
+      // only the user reads a card
+      const asker = { agents: parts.options.agents, reach: { kind: 'every' } } as const;
+
+      const found = await readRemovable(tx, parts, { ...input, asker });
 
       const removed =
         found.kind === 'refused'
@@ -47,7 +54,8 @@ export function buildRemoveReflection(parts: MomentParts) {
     },
     sources: () => [],
     apply: async (tx, input) => {
-      const found = await readRemovable(tx, parts, input);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const found = await readRemovable(tx, parts, asked);
 
       if (found.kind === 'refused') {
         return found;
@@ -70,7 +78,7 @@ type RemoveInput = z.infer<typeof removeInput>;
 async function readRemovable(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
-  input: RemoveInput,
+  input: RemoveInput & { readonly asker: HeldQuery },
 ): Promise<MomentLookup> {
   const found = await readChangeableMoment(tx, parts, input);
 

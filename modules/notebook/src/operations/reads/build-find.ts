@@ -1,6 +1,7 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import type { QueryVector, SearchResult } from '@heynixie/search';
+import { isWhose } from '@heynixie/versions';
 import { z } from 'zod';
 import { MIN_SIMILARITY, NOTES_PER_PAGE, NOTE_SUBJECT_TYPE, READS_NOTES } from '../../constants.ts';
 import { findInput } from '../../inputs/find-input.ts';
@@ -9,6 +10,7 @@ import { getNoteText } from '../../notes/get-note-text.ts';
 import { hasEveryTag } from '../../notes/has-every-tag.ts';
 import { buildNoteSummary, noteSummary, readLinkedFromCounts } from '../../reads/note-summary.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readNoteContents } from '../../reads/read-note-contents.ts';
 import { readNoteRows } from '../../reads/read-note-row.ts';
 import { pickMatchPassage } from '../../text/pick-match-passage.ts';
@@ -55,9 +57,11 @@ export function buildFind(
     prepare: (input) =>
       input.by === 'words' ? Promise.resolve(NO_VECTOR) : parts.search.encodeQuery(input.query),
     apply: async (tx, input, vector) => {
-      const rows = await readNoteRows(tx);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const rows = await readNoteRows(tx, asker);
 
-      const listed = [...rows.values()].filter((row) => input.include === 'all' || !row.isRetired);
+      const narrowed = [...rows.values()].filter((row) => isWhose(row, input.whose));
+      const listed = narrowed.filter((row) => input.include === 'all' || !row.isRetired);
       const tags = input.tags ?? [];
 
       const tagged =

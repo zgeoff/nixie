@@ -1,6 +1,9 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
+import { heldItemFields } from '@heynixie/versions';
+import type { HeldQuery } from '@heynixie/versions';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { ACTION_TYPE, MESSAGE_TYPE, MOMENT_PAGE_BYTES, READS_MOMENTS } from '../constants.ts';
 import { momentIDField } from '../inputs/constants.ts';
@@ -10,7 +13,9 @@ import { measureJSON } from '../page/measure-json.ts';
 import { pickMomentCursor } from '../page/pick-moment-cursor.ts';
 import { pickReflections } from '../page/pick-reflections.ts';
 import { readMomentEntries } from '../page/read-moment-entries.ts';
+import { readAsker } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
+import { readHeldMoments } from '../reads/read-held-moments.ts';
 import type { KeptMoment } from '../state/build-moment-items.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
 import { momentIDOutput } from './moment-id-output.ts';
@@ -51,13 +56,18 @@ const reflection = z.strictObject({
 
 // What the moment links to. shortID and words are null for anyone but the user, and words is null when
 // the item can't be read too.
+const hiddenItem = z.strictObject({ type: z.string() });
+
 const linkedItem = z.strictObject({
-  subject: field.subject(),
+  // an item out of the reader's reach shows its type alone
+  subject: z.union([field.subject(), hiddenItem]),
+  isHidden: z.literal(true).exactOptional(),
   shortID: z.string().nullable(),
   words: z.string().nullable(),
 });
 
 const readOutput = z.strictObject({
+  ...heldItemFields,
   momentID: momentIDOutput,
   title: z.string(),
 
@@ -93,7 +103,8 @@ export function buildRead(parts: MomentParts) {
     impact: () => READS_MOMENTS,
     describe: () => ({ sentence: 'Read a moment', fields: [] }),
     apply: async (tx, input) => {
-      const found = await readChangeableMoment(tx, parts, { momentID: input.momentID });
+      const asker = await readAsker(tx, parts.options, tx.action.actor);
+      const found = await readChangeableMoment(tx, parts, { momentID: input.momentID, asker });
 
       if (found.kind === 'refused') {
         return refuse(found.refusal);
@@ -104,6 +115,7 @@ export function buildRead(parts: MomentParts) {
         includesToolUses: input.include === 'all',
         action: tx.action,
         momentID: input.momentID,
+        asker,
       });
 
       return done(page);
@@ -118,6 +130,7 @@ interface PageRequest {
   readonly after: string | undefined;
   readonly includesToolUses: boolean;
   readonly action: ActionOrigin;
+  readonly asker: HeldQuery;
 }
 
 // The longest cursor that a page carries.
@@ -208,7 +221,15 @@ async function readHead(
     .orderBy('item_id')
     .execute();
 
+  const held = await readHeldMoments(tx, parts, request.asker, [moment.item.id]);
+
+  const item = held.get(moment.item.id);
+
+  invariant(item !== undefined, 'a moment that was found is within reach');
+
   return {
+    agentID: item.agentID,
+    isSystem: item.isSystem,
     momentID: request.momentID,
     title: body.title,
     isTitleYours: body.isTitleYours,
@@ -276,6 +297,20 @@ async function readItems(
 
   for (const link of links) {
     const subject = itemID.parse({ type: link.item_type, id: link.item_id });
+
+    const isHidden = await linked?.readIsHidden(tx.wired, action.actor, subject);
+
+    if (isHidden === true) {
+      items.push({
+        subject: { type: subject.type },
+        isHidden: true,
+        shortID: null,
+        words: null,
+      });
+
+      continue;
+    }
+
     const described = linked === null ? null : await linked.describe(tx.wired, action, subject);
 
     items.push({

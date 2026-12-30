@@ -24,6 +24,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
 import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
@@ -41,6 +42,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   let nixie = testHost.nixie;
   const readYou = () => nixie.you;
+  const readRemembering = () => buildAssistantMemory(nixie);
 
   const readTexts = async () => {
     const read = await readYou().act('conversation.read', {});
@@ -579,7 +581,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
 
     remember: async (text: string) => {
-      const remembered = await readYou().act('memory.remember', {
+      const remembered = await readRemembering().act('memory.remember', {
         gist: text,
         topic: 'Misc',
         sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
@@ -590,7 +592,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
     },
     rememberWithPhrases: async (text: string, triggers: readonly string[]) => {
-      const remembered = await readYou().act('memory.remember', {
+      const remembered = await readRemembering().act('memory.remember', {
         gist: 'a note',
         topic: 'Misc',
         sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
@@ -832,7 +834,7 @@ Other agents may also exist in nixie. Each has its own identity and configuratio
 
 Each message shows who wrote it, and which thread it came from if that isn't this one.
 
-You are the assistant. You can read and write shared memory. Every agent with access to it sees the same memories.
+You are the assistant. You can read and write memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.
 
 You are in thread conversation.
 
@@ -2471,7 +2473,7 @@ test.each([
     const noteID = await ctx.readOnlyNoteID();
 
     await ctx.forget(messageID);
-    await ctx.forgetSubject('notebook.note', noteID);
+    await ctx.readYou().act('notebook.forget', { noteID });
 
     const text = await ctx.callTool(row.name, row.input);
 
@@ -3248,7 +3250,7 @@ test('it saves your own persona change without asking and places it between iden
   expect({ asked, system: ctx.requests[0]?.system }).toStrictEqual({
     asked: [],
     system: expect.stringContaining(
-      '\n\nYou are the assistant. You can read and write shared memory. Every agent with access to it sees the same memories.\n\nYou are Wren.\n\nYou are in thread conversation.\n\n',
+      '\n\nYou are the assistant. You can read and write memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.\n\nYou are Wren.\n\nYou are in thread conversation.\n\n',
     ),
   });
 });

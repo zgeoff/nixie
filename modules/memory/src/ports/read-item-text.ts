@@ -7,7 +7,7 @@ import type { MemoryScope } from '../types.ts';
 // counts as the item coming up.
 export async function readItemText(
   tx: ReadTx<MemoryScope>,
-  parts: Pick<MemoryParts, 'isOwner' | 'items'>,
+  parts: Pick<MemoryParts, 'isOwner' | 'items' | 'agents' | 'readAgentName'>,
   action: Pick<ActionOrigin, 'actor'>,
   item: SubjectRef,
 ): Promise<string | null> {
@@ -15,7 +15,7 @@ export async function readItemText(
     return null;
   }
 
-  const lookup = await readMemoryItem(tx, parts.items, item.id);
+  const lookup = await readMemoryItem(tx, parts, item.id, { kind: 'every' });
 
   return lookup.kind === 'found' ? lookup.item.body.text : null;
 }

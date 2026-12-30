@@ -3,7 +3,7 @@ import type { AgentsOptions } from '../types.ts';
 
 type StoredGrant = Pick<
   AgentBody,
-  'sharedMemory' | 'operations' | 'usesDefaultTools' | 'accounts' | 'skills' | 'places'
+  'operations' | 'usesDefaultTools' | 'accounts' | 'skills' | 'places'
 >;
 
 // Whether the next grant takes away anything that the current one gives, even if it adds something
@@ -19,7 +19,6 @@ export function isNarrowerGrant(
   const skills = next.skills;
 
   return (
-    (current.sharedMemory && !next.sharedMemory) ||
     (current.usesDefaultTools === true && next.usesDefaultTools !== true) ||
     (next.usesDefaultTools !== true &&
       current.operations.some((operation) => !kept.has(operation))) ||

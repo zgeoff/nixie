@@ -16,9 +16,8 @@ export type MovePlan =
   | { readonly kind: 'planned'; readonly topic: string; readonly moves: readonly ItemMove[] }
   | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
 
-// Which items a move files where. A whole-topic move rewrites the part of each topic that matches
-// from, so people/friends follows people to its new name. An item already under the target stays out
-// of the move, and a move with none left is refused.
+// A move takes only the caller's own items, and takes the new topic's spelling from every row within
+// its reach. A topic's sub-topics follow it, and an item already under the target stays out.
 export function buildMovePlan(rows: readonly LabelRow[], input: MoveTopicInput): MovePlan {
   const from = input.from;
   const to = input.to;
@@ -78,7 +77,7 @@ function pickMovedRows(rows: readonly LabelRow[], input: MoveTopicInput): Chosen
 
   if (from !== undefined) {
     const matched = rows.filter(
-      (row) => row.subject === from.subject && isUnderTopic(row.topic, from.topic),
+      (row) => row.isOwn && row.subject === from.subject && isUnderTopic(row.topic, from.topic),
     );
 
     return matched.length === 0
@@ -91,11 +90,21 @@ function pickMovedRows(rows: readonly LabelRow[], input: MoveTopicInput): Chosen
   const itemIDs: readonly string[] = [...new Set(input.items)];
   const missing = itemIDs.find((itemID) => !byID.has(itemID));
 
-  return missing === undefined
-    ? { kind: 'chosen', rows: itemIDs.flatMap((itemID) => byID.get(itemID) ?? []) }
+  if (missing !== undefined) {
+    return refusePlan(
+      'not-found',
+      `No memory item to move has the ID ${missing}. Find it with memory_recall.`,
+    );
+  }
+
+  const chosen = itemIDs.flatMap((itemID) => byID.get(itemID) ?? []);
+  const other = chosen.find((row) => !row.isOwn);
+
+  return other === undefined
+    ? { kind: 'chosen', rows: chosen }
     : refusePlan(
-        'not-found',
-        `No memory item to move has the ID ${missing}. Find it with memory_recall.`,
+        'not-own',
+        `Another agent made item ${other.shortID}, so only that agent can move it. Nothing moved.`,
       );
 }
 

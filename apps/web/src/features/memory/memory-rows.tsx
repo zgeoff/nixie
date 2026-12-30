@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { useContext, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
+import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MEMORY_FORGET_KEY } from './constants.ts';
 import { ForgottenItemsContext } from './forgotten-items-context.ts';
@@ -32,6 +34,7 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
   // a change of the ticks would take the forget they started off the page
   const isForgetting = useIsMutating({ mutationKey: MEMORY_FORGET_KEY }) > 0;
   const forgotten = useContext(ForgottenItemsContext);
+  const owners = useItemOwners();
 
   const visible = props.rows.filter(
     (row) => row.held === null || !forgotten.itemIDs.has(row.itemID),
@@ -90,7 +93,9 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
                     {row.title}
                   </Link>
                 )}
-                <span className={pageStyles.muted}>{row.meta}</span>
+                <span className={pageStyles.muted}>
+                  {[row.meta, ...formatOwnerParts(row.owned, owners)].join(' · ')}
+                </span>
               </div>
             </div>
           </li>

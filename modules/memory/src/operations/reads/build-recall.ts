@@ -1,6 +1,8 @@
 import { done, field } from '@heynixie/kernel';
 import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
+import { heldItemFields, requireReach } from '@heynixie/versions';
+import type { Reach } from '@heynixie/versions';
 import { z } from 'zod';
 import {
   DEFAULT_RECALL_LIMIT,
@@ -11,13 +13,15 @@ import {
 } from '../../constants.ts';
 import { recallInput } from '../../inputs/recall-input.ts';
 import type { RecallInput } from '../../inputs/recall-input.ts';
+import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import type { LabelRow } from '../../items/read-label-rows.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
+import type { FoundItem, ItemLookup } from '../../items/read-memory-items.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import { collectTopicCounts } from '../../topics/collect-topic-counts.ts';
 import { isUnderTopic } from '../../topics/is-under-topic.ts';
-import type { MemoryScope, MemorySubject, RecalledItem } from '../../types.ts';
+import type { MemoryScope, RecalledItem } from '../../types.ts';
 import { findReadingThread, writeSurfaced } from '../../usage/write-surfaced.ts';
 import {
   recalledItemOutput,
@@ -57,6 +61,10 @@ const topicLine = z.object({
   topic: field.outsideText(),
   subject: subjectOutput,
   version: z.int(),
+  ...heldItemFields,
+
+  // the agent that a note about itself is about, when that isn't you
+  about: z.string().exactOptional(),
 });
 
 const topicOutput = z.object({
@@ -69,6 +77,7 @@ const topicOutput = z.object({
 const topicCount = z.object({
   topic: field.outsideText(),
   subject: subjectOutput,
+  about: z.string().exactOptional(),
   count: z.int(),
 });
 
@@ -103,19 +112,27 @@ export function buildRecall(
         ? Promise.resolve(null)
         : parts.search.encodeQuery(input.query.trim()),
     apply: async (tx, input, vector) => {
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+
       if (input.topic !== undefined) {
-        const topicPage = await readTopicPage(tx, parts, input, input.topic);
+        const topicPage = await readTopicPage(tx, parts, { input, reach }, input.topic);
 
         return done(topicPage);
       }
 
       if (input.topics === true) {
-        const topicsPage = await readTopicsPage(tx, parts, input);
+        const topicsPage = await readTopicsPage(tx, parts, { input, reach });
 
         return done(topicsPage);
       }
 
-      const { reason, beyondLimit, ...recalled } = await readRecalled(tx, parts, input, vector);
+      const { reason, beyondLimit, ...recalled } = await readRecalled(
+        tx,
+        parts,
+        { input, reach },
+        vector,
+      );
+
       const noted = await addLinkedNotes(tx, parts, tx.action, recalled.items);
       const items = await addLinkedMoments(tx, parts, tx.action, noted);
 
@@ -141,13 +158,20 @@ export function buildRecall(
   };
 }
 
+interface Asked {
+  readonly input: RecallInput;
+  readonly reach: Reach;
+}
+
 async function readTopicPage(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
-  input: RecallInput,
+  asked: Asked,
   topic: string,
 ): Promise<RecallOutput> {
-  const rows = await readRows(tx, parts, input.subjects);
+  const input = asked.input;
+
+  const rows = await readRows(tx, parts, asked);
 
   const held = rows
     .filter((row) => row.state === 'active' && isUnderTopic(row.topic, topic))
@@ -167,6 +191,9 @@ async function readTopicPage(
       topic: row.topic,
       subject: row.subject,
       version: row.version,
+      agentID: row.agentID,
+      isSystem: row.isSystem,
+      ...(row.aboutName === null ? {} : { about: row.aboutName }),
     })),
     total: held.length,
     after: page.after,
@@ -176,9 +203,11 @@ async function readTopicPage(
 async function readRows(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
-  subjects: readonly MemorySubject[] | undefined,
+  asked: Asked,
 ): Promise<readonly LabelRow[]> {
-  const rows = await readLabelRows(tx, parts.labels);
+  const subjects = asked.input.subjects;
+
+  const rows = await readLabelRows(tx, parts, { reach: asked.reach, whose: asked.input.whose });
 
   return subjects === undefined ? rows : rows.filter((row) => subjects.includes(row.subject));
 }
@@ -202,9 +231,11 @@ function cutPage<Entry>(
 async function readTopicsPage(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
-  input: RecallInput,
+  asked: Asked,
 ): Promise<RecallOutput> {
-  const rows = await readRows(tx, parts, input.subjects);
+  const input = asked.input;
+
+  const rows = await readRows(tx, parts, asked);
 
   const active = rows.filter((row) => row.state === 'active');
   const counts = collectTopicCounts(active);
@@ -231,29 +262,40 @@ type Tx = ApplyTx<MemoryScope, NoIntent>;
 function readRecalled(
   tx: Tx,
   parts: MemoryParts,
-  input: RecallInput,
+  asked: Asked,
   vector: QueryVector | null,
 ): Promise<Recalled> {
+  const input = asked.input;
+
   if (input.itemIDs !== undefined) {
-    return readNamedItems(tx, parts, input, input.itemIDs);
+    return readNamedItems(tx, parts, asked, input.itemIDs);
   }
 
   return vector === null || input.query === undefined
-    ? readListedItems(tx, parts, input)
-    : readSearchedItems(tx, parts, input, { text: input.query.trim(), vector });
+    ? readListedItems(tx, parts, asked)
+    : readSearchedItems(tx, parts, asked, { text: input.query.trim(), vector });
 }
 
 async function readNamedItems(
   tx: Tx,
   parts: MemoryParts,
-  input: RecallInput,
+  asked: Asked,
   named: readonly string[],
 ): Promise<Recalled> {
+  const input = asked.input;
   const names = [...new Set(named)];
 
-  const lookups = await readMemoryItems(tx, parts.items, names);
+  const lookups = await readMemoryItems(tx, parts, names, asked.reach);
 
-  const found = lookups.filter((lookup) => lookup.kind === 'found');
+  const narrowed =
+    input.whose === undefined
+      ? null
+      : await readHeldMemory(tx, parts, { reach: asked.reach, whose: input.whose, itemIDs: names });
+
+  const isShown = (lookup: ItemLookup): lookup is FoundItem =>
+    lookup.kind === 'found' && narrowed?.has(lookup.item.item.id) !== false;
+
+  const found = lookups.filter((lookup) => isShown(lookup));
   const limit = input.limit ?? found.length;
 
   const items = await readRecalledItems(
@@ -267,7 +309,11 @@ async function readNamedItems(
     reason: 'named',
     items,
     beyondLimit: found.slice(limit).map((lookup) => lookup.item.shortID),
-    missing: names.filter((_name, index) => lookups[index]?.kind !== 'found'),
+    missing: names.filter((_name, index) => {
+      const lookup = lookups[index];
+
+      return lookup === undefined || !isShown(lookup);
+    }),
     after: null,
   };
 }
@@ -276,11 +322,12 @@ function toShape(action: ActionOrigin, input: RecallInput) {
   return { action, includeHistory: input.includeHistory === true, describesSources: true };
 }
 
-async function readListedItems(tx: Tx, parts: MemoryParts, input: RecallInput): Promise<Recalled> {
+async function readListedItems(tx: Tx, parts: MemoryParts, asked: Asked): Promise<Recalled> {
+  const input = asked.input;
   const limit = input.limit ?? DEFAULT_RECALL_LIMIT;
   const beforeSeq = input.after === undefined ? Number.POSITIVE_INFINITY : Number(input.after);
 
-  const rows = await readRows(tx, parts, input.subjects);
+  const rows = await readRows(tx, parts, asked);
 
   const listed = rows.filter(
     (row) =>
@@ -291,8 +338,9 @@ async function readListedItems(tx: Tx, parts: MemoryParts, input: RecallInput): 
 
   const lookups = await readMemoryItems(
     tx,
-    parts.items,
+    parts,
     page.map((row) => row.itemID),
+    asked.reach,
   );
 
   const items: RecalledItem[] = await readRecalledItems(
@@ -319,16 +367,23 @@ interface Search {
 async function readSearchedItems(
   tx: Tx,
   parts: MemoryParts,
-  input: RecallInput,
+  asked: Asked,
   search: Search,
 ): Promise<Recalled> {
+  const input = asked.input;
+
   const found = await readSearchHits(tx, parts, {
     ...search,
+    reach: asked.reach,
+    whose: input.whose,
     limit: input.limit ?? DEFAULT_RECALL_LIMIT,
     subjects: input.subjects,
   });
 
-  const items = await readHitItems(tx, parts, found.hits, toShape(tx.action, input));
+  const items = await readHitItems(tx, parts, found.hits, {
+    ...toShape(tx.action, input),
+    reach: asked.reach,
+  });
 
   return {
     reason: 'search',

@@ -2,7 +2,6 @@ import type { Operation, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { AGENT_SUBJECT_TYPE } from '../constants.ts';
-import { isMemoryTool } from '../grant/is-memory-tool.ts';
 import { pickAccountName } from '../grant/pick-account-name.ts';
 import { listInputSchema, listOutputSchema } from '../schema/constants.ts';
 import type { ListOutput } from '../schema/constants.ts';
@@ -85,9 +84,7 @@ export function buildList(
                   .listPermitted()
                   .filter(
                     (tool) =>
-                      (body.usesDefaultTools === true ||
-                        body.operations.includes(tool.operation)) &&
-                      (body.sharedMemory || !isMemoryTool(tool, parts.options.memoryOperations)),
+                      body.usesDefaultTools === true || body.operations.includes(tool.operation),
                   )
                   .map((tool) => tool.toolName),
               }

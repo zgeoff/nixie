@@ -3,9 +3,15 @@ import type { ReactNode } from 'react';
 import { useContext, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
+import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
+import { SystemSwitch } from '../../system/owners/system-switch.tsx';
+import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -17,6 +23,7 @@ import { MemoryHistory } from './memory-history.tsx';
 import { MemorySources } from './memory-sources.tsx';
 import { MemoryWriter } from './memory-writer.tsx';
 import type { MemoryChange, MemoryItem } from './types.ts';
+import { useRefreshMemory } from './use-refresh-memory.ts';
 
 export interface MemoryItemViewProps {
   readonly itemID: string;
@@ -96,6 +103,9 @@ const changeLabels = {
 function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
   const item = props.item;
   const isCatchingUp = useCatchingUp('memory.recall');
+  const owners = useItemOwners();
+  const mark = usePress('memory.mark-system', item);
+  const refresh = useRefreshMemory();
 
   // the change the owner opened, with the version shown then, so a read that lands while the
   // confirmation is open can't move the change onto a version the owner never saw
@@ -105,7 +115,24 @@ function MemoryItemBody(props: MemoryItemBodyProps): ReactNode {
   return (
     <>
       <p className={css({ whiteSpace: 'pre-wrap' })}>{item.text}</p>
-      <p className={pageStyles.muted}>{formatMemoryMeta(item)}</p>
+      <p className={pageStyles.muted}>
+        {[formatMemoryMeta(item), ...formatOwnerParts(item, owners)].join(' · ')}
+      </p>
+      <SystemSwitch
+        change={async (isSystem) => {
+          try {
+            await runOperation(mark, {
+              items: [{ itemID: item.itemID, version: item.version }],
+              isSystem,
+            });
+          } finally {
+            await refresh();
+          }
+        }}
+        isDisabled={isCatchingUp}
+        isSystem={item.isSystem}
+      />
+      <PressWait press={mark} />
       <p className={pageStyles.muted}>
         Topic {item.topic === '' ? 'none' : item.topic}
         {item.untilMs === null ? null : (

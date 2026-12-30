@@ -7,6 +7,8 @@ import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
+import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -16,6 +18,7 @@ import { MomentForgetControl } from './moment-forget-control.tsx';
 import { MomentLinks } from './moment-links.tsx';
 import { MomentNote } from './moment-note.tsx';
 import { MomentReflections } from './moment-reflections.tsx';
+import { MomentSystemSwitch } from './moment-system-switch.tsx';
 import { MomentTitle } from './moment-title.tsx';
 import type { LinkedMemory, MomentPartProps } from './types.ts';
 
@@ -86,6 +89,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
         <article aria-label={moment.title} className={pageStyles.stack}>
           <MomentTitle moment={moment} />
           <MomentDates moment={moment} />
+          <MomentSystemSwitch moment={moment} />
           <MomentNote moment={moment} />
           <MomentReflections
             moment={moment}
@@ -121,6 +125,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
 
 function MomentDates(props: MomentPartProps): ReactNode {
   const moment = props.moment;
+  const owners = useItemOwners();
 
   return (
     <p className={pageStyles.muted}>
@@ -132,6 +137,7 @@ function MomentDates(props: MomentPartProps): ReactNode {
         </>
       )}
       {moment.state === 'retired' ? ' · retired' : null}
+      {formatOwnerParts(moment, owners).map((part) => ` · ${part}`)}
     </p>
   );
 }

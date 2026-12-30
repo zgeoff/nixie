@@ -1,6 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
-import type { ItemRead } from '@heynixie/versions';
+import { heldItemFields, requireReach } from '@heynixie/versions';
+import type { HeldItem, ItemRead } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -8,6 +9,9 @@ import { DEFAULT_NOTICE_LIMIT, MEMORY_ITEM_TYPE, READS_MEMORY } from '../../cons
 import { noticesInput } from '../../inputs/notices-input.ts';
 import type { NoticesInput } from '../../inputs/notices-input.ts';
 import type { StoredBody } from '../../items/build-memory-items.ts';
+import { readAboutName } from '../../items/read-about-name.ts';
+import { readHeldMemory } from '../../items/read-held-memory.ts';
+import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryChange, MemoryScope } from '../../types.ts';
@@ -37,6 +41,10 @@ const itemNotice = z.object({
   untilMs: field.time().nullable(),
   sources: z.array(shownSourceOutput),
   state: z.enum(['active', 'retired']),
+  ...heldItemFields,
+
+  // the name of the agent that a note about itself is about, when that isn't you
+  about: z.string().exactOptional(),
   undo: z.enum(['available', 'undone', 'changed-since']),
 });
 
@@ -61,6 +69,9 @@ export function buildNotices(
     impact: () => READS_MEMORY,
     describe: () => ({ sentence: 'List the memory notices', fields: [] }),
     apply: async (tx, input) => {
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const held = await readHeldMemory(tx, parts, { reach });
+
       let changes = tx.db.selectFrom('memory_changes').where('made_by', '=', 'assistant');
 
       if (input.threadID !== undefined) {
@@ -73,25 +84,40 @@ export function buildNotices(
           'move_id',
           'thread_id',
           eb.fn.coalesce('move_id', 'change_id').as('notice_id'),
-          eb.fn.max('seq').as('seq'),
         ])
-        .groupBy('notice_id')
         .orderBy('seq', 'desc')
-        .limit(input.limit ?? DEFAULT_NOTICE_LIMIT)
         .execute();
+
+      // Reach is judged change by change before a move's changes become one notice, and the limit
+      // counts only what is within reach. A move's first row is its newest change within reach.
+      const notable = new Map<string, (typeof rows)[number]>();
+
+      for (const row of rows) {
+        if (held.has(row.item_id) && !notable.has(row.notice_id)) {
+          notable.set(row.notice_id, row);
+        }
+      }
+
+      const within = [...notable.values()].slice(0, input.limit ?? DEFAULT_NOTICE_LIMIT);
 
       const reads = await parts.items.readMany(
         tx,
-        rows.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.item_id })),
+        within.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.item_id })),
       );
 
-      const moveIDs = rows.flatMap((row) => (row.move_id === null ? [] : [row.move_id]));
+      const moveIDs = within.flatMap((row) => (row.move_id === null ? [] : [row.move_id]));
 
-      const topics = await readMoveTopics(tx, parts.labels, moveIDs);
+      const labelRows = await readLabelRows(tx, parts, { reach });
+
+      const topics = await readMoveTopics(
+        tx,
+        labelRows.map((row) => row.topic),
+        moveIDs,
+      );
 
       const notices: Notice[] = [];
 
-      for (const [index, row] of rows.entries()) {
+      for (const [index, row] of within.entries()) {
         const notice =
           row.move_id === null
             ? await readItemNotice(tx, parts, tx.action, {
@@ -99,11 +125,13 @@ export function buildNotices(
                 itemID: row.item_id,
                 threadID: row.thread_id,
                 current: reads[index],
+                held: held.get(row.item_id),
               })
             : await readMoveNotice(tx, {
                 moveID: row.move_id,
                 threadID: row.thread_id,
                 topics: topics.get(row.move_id) ?? null,
+                held,
               });
 
         if (notice !== null) {
@@ -121,6 +149,7 @@ interface NoticeRow {
   readonly itemID: string;
   readonly threadID: string | null;
   readonly current: ItemRead<StoredBody> | undefined;
+  readonly held: HeldItem | undefined;
 }
 
 async function readItemNotice(
@@ -135,13 +164,16 @@ async function readItemNotice(
 
   const change = changes.find((candidate) => candidate.change_id === row.changeID);
 
-  if (row.current?.kind !== 'found' || change === undefined) {
+  if (row.current?.kind !== 'found' || change === undefined || row.held === undefined) {
     return null;
   }
 
   const atVersion = await parts.items.read(tx, subject, change.version);
 
   const body = atVersion.kind === 'found' ? atVersion.item.body : null;
+
+  // Whom the shown words are about, which a later edit can change.
+  const aboutName = body === null ? null : await readAboutName(tx, parts, body.subject, row.held);
 
   return {
     noticeID: row.changeID,
@@ -157,12 +189,15 @@ async function readItemNotice(
     untilMs: body?.untilMs ?? null,
     sources: body === null ? [] : [...(await readShownSources(tx, parts, body.sources, action))],
     state: row.current.item.state,
+    agentID: row.held.agentID,
+    isSystem: row.held.isSystem,
+    ...(aboutName === null ? {} : { about: aboutName }),
     undo: pickUndoState(row.changeID, changes),
   };
 }
 
 function pickNoticeChange(kind: 'write' | 'edit' | 'retire' | 'restore' | 'flag'): MemoryChange {
-  invariant(kind !== 'flag', 'a memory item declares no flag');
+  invariant(kind !== 'flag', 'a mark as system leaves no notice');
 
   return match(kind)
     .returnType<MemoryChange>()

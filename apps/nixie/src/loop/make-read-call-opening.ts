@@ -17,8 +17,8 @@ export function makeReadCallOpening(reads: CallOpeningReads): CallsOptions['read
     const canRecall = query.tools.some((tool) => tool.name === 'memory_recall');
 
     const memoryIndex =
-      profile.kind === 'active' && profile.profile.sharedMemory
-        ? await reads.readMemoryIndex(wired, canRecall)
+      profile.kind === 'active' && profile.profile.hasMemory
+        ? await reads.readMemoryIndex(wired, { id: query.actorID }, canRecall)
         : null;
 
     const agentID = profile.kind === 'missing' ? null : profile.identity.agentID;

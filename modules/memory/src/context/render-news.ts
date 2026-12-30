@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
 import type { NewsItem } from '../news/news-output.ts';
+import { formatAboutWords } from '../utils/format-about-words.ts';
 import type { MemoryView } from './render-memory-item.ts';
 import { renderWords } from './render-words.ts';
 
@@ -18,10 +19,12 @@ function renderNewsLine(item: NewsItem, view: NewsView): string {
   const by = item.by === 'owner' ? ` by ${ownerName}` : '';
   const end = item.untilMs === null ? '' : `, set to last until ${view.formatTime(item.untilMs)}`;
 
-  const words =
+  const read =
     item.text === null
       ? 'its words could not be read'
       : renderWords('memory-text', item.text, view.newFence());
+
+  const words = formatAboutWords(read, item.about ?? null);
 
   return match(item.change)
     .with('remembered', () => `Remembered${by} ${name}: ${words}`)

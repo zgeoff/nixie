@@ -21,3 +21,10 @@ test('it lists current notes by default', () => {
     input: { include: 'current' },
   });
 });
+
+test('it lists the notes of one agent when you pick it', () => {
+  expect(buildNotesRead({ whose: 'agent-2' })).toStrictEqual({
+    operation: 'notebook.list',
+    input: { include: 'current', whose: { agentID: 'agent-2' } },
+  });
+});

@@ -6,12 +6,15 @@ import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
+import { useItemOwners } from '../../system/owners/use-item-owners.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { OWN_NOTES_LABEL } from './constants.ts';
 import { NoteForgetControl } from './note-forget-control.tsx';
 import { NoteHistory } from './note-history.tsx';
 import { NoteLinks } from './note-links.tsx';
+import { NoteSystemSwitch } from './note-system-switch.tsx';
 import { NoteText } from './note-text.tsx';
 import type { LinkedRecord, NoteSearch, ReadNote } from './types.ts';
 
@@ -94,6 +97,7 @@ interface NoteViewProps {
 
 function NoteView(props: NoteViewProps): ReactNode {
   const note = props.note;
+  const owners = useItemOwners();
 
   return (
     <article aria-label={note.title} className={pageStyles.stack}>
@@ -101,6 +105,7 @@ function NoteView(props: NoteViewProps): ReactNode {
       <p className={pageStyles.muted}>
         {[
           `Version ${String(note.version)} of ${String(note.newestVersion)}`,
+          ...formatOwnerParts(note, owners),
           note.isPrivate ? OWN_NOTES_LABEL : null,
           note.isRetired ? 'Retired' : null,
           note.shortID,
@@ -122,6 +127,7 @@ function NoteView(props: NoteViewProps): ReactNode {
           </>
         )}
       </p>
+      <NoteSystemSwitch note={note} />
       <NoteText key={note.version} note={note} />
       <NoteLinks linkedRecords={props.linkedRecords} note={note} />
       {props.forget}

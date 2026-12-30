@@ -1,6 +1,9 @@
 import type { ReadTx } from '@heynixie/kernel';
-import type { MemoryLabels } from '../state/create-memory-labels.ts';
+import type { MemoryParts } from '../operations/types.ts';
 import type { MemoryScope, MemorySubject } from '../types.ts';
+import { readAboutName } from './read-about-name.ts';
+import { readHeldMemory } from './read-held-memory.ts';
+import type { MemoryReach } from './read-held-memory.ts';
 
 export interface LabelRow {
   readonly itemID: string;
@@ -18,13 +21,25 @@ export interface LabelRow {
 
   // The place of its first change in the log, which orders items made in the same millisecond.
   readonly createdSeq: number;
+  readonly agentID: string;
+  readonly isSystem: boolean;
+
+  // whether the caller made it
+  readonly isOwn: boolean;
+
+  // the agent that a note about itself is about, when that isn't the reader
+  readonly aboutName: string | null;
 }
 
-// Each item that nixie can read, with its labels, the newest first. It opens no payload.
+// Each item within the caller's reach that nixie can read, with its labels, the newest first. It opens
+// no payload.
 export async function readLabelRows(
   tx: ReadTx<MemoryScope>,
-  labels: MemoryLabels,
+  parts: Pick<MemoryParts, 'items' | 'agents' | 'readAgentName' | 'labels'>,
+  query: Omit<MemoryReach, 'itemIDs'>,
 ): Promise<readonly LabelRow[]> {
+  const owners = await readHeldMemory(tx, parts, query);
+
   const rows = await tx.db
     .selectFrom('memory_item_items as item')
     .innerJoin('memory_facts as facts', (join) =>
@@ -48,30 +63,36 @@ export async function readLabelRows(
     .orderBy('created.seq', 'desc')
     .execute();
 
-  const findLabels = labels.find;
+  const findLabels = parts.labels.find;
+  const listed: LabelRow[] = [];
 
-  return rows.flatMap((row) => {
+  for (const row of rows) {
     const held = findLabels(row.item_id);
+    const owner = owners.get(row.item_id);
 
-    if (held === null) {
-      return [];
+    if (held === null || owner === undefined) {
+      continue;
     }
 
     const hasEnded = row.until_ms !== null && row.until_ms <= tx.nowMs;
 
-    return [
-      {
-        itemID: row.item_id,
-        shortID: row.short_id,
-        version: row.version,
-        wordsVersion: row.words_version,
-        subject: row.subject,
-        state: row.is_retired === 1 || hasEnded ? 'retired' : 'active',
-        gist: held.gist,
-        topic: held.topic,
-        createdAtMs: row.created_at_ms,
-        createdSeq: row.seq,
-      },
-    ];
-  });
+    listed.push({
+      itemID: row.item_id,
+      shortID: row.short_id,
+      version: row.version,
+      wordsVersion: row.words_version,
+      subject: row.subject,
+      state: row.is_retired === 1 || hasEnded ? 'retired' : 'active',
+      gist: held.gist,
+      topic: held.topic,
+      createdAtMs: row.created_at_ms,
+      createdSeq: row.seq,
+      agentID: owner.agentID,
+      isSystem: owner.isSystem,
+      isOwn: owner.isOwn,
+      aboutName: await readAboutName(tx, parts, row.subject, owner),
+    });
+  }
+
+  return listed;
 }

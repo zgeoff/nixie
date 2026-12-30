@@ -13,6 +13,9 @@ export type MomentSummary = OutputOf<'moments.find'>['moments'][number];
 export interface MomentsSearch {
   readonly query?: string;
   readonly retired?: boolean;
+
+  // one agent's moments, by its ID, or system
+  readonly whose?: string;
 }
 
 // The feature whose items a moment can link to.

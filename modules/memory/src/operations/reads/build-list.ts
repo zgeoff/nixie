@@ -1,5 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
+import { heldItemFields, requireReach } from '@heynixie/versions';
+import type { HeldItem, Reach } from '@heynixie/versions';
 import { z } from 'zod';
 import {
   DAY_MS,
@@ -10,6 +12,7 @@ import {
 } from '../../constants.ts';
 import { listInput } from '../../inputs/list-input.ts';
 import type { ListInput } from '../../inputs/list-input.ts';
+import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryScope } from '../../types.ts';
@@ -22,6 +25,7 @@ const nameless = {
   shortID: z.string(),
   createdAtMs: field.time(),
   changedAtMs: field.time(),
+  ...heldItemFields,
 };
 
 const listedItemOutput = z.discriminatedUnion('kind', [
@@ -56,7 +60,8 @@ export function buildList(
     impact: () => READS_MEMORY,
     describe: () => ({ sentence: 'List memory items', fields: [] }),
     apply: async (tx, input) => {
-      const rows = await readListRows(tx, input);
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const rows = await readListRows(tx, parts, input, reach);
 
       const rest =
         input.after === undefined
@@ -67,7 +72,7 @@ export function buildList(
       const last = page.at(-1);
 
       return done({
-        items: await readListedItems(tx, parts, input, page),
+        items: await readListedItems(tx, parts, { input, reach, page }),
         total: rows.length,
         after: rest.length > LIST_PAGE && last !== undefined ? formatCursor(last) : null,
       });
@@ -84,6 +89,7 @@ interface ListPosition {
 }
 
 interface ListRow extends ListPosition {
+  readonly held: HeldItem;
   readonly shortID: string;
   readonly version: number;
   readonly state: 'active' | 'retired';
@@ -93,8 +99,12 @@ interface ListRow extends ListPosition {
 
 async function readListRows(
   tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
   input: ListInput,
+  reach: Reach,
 ): Promise<readonly ListRow[]> {
+  const held = await readHeldMemory(tx, parts, { reach, whose: input.whose });
+
   const isEnding = input.state === 'ending';
   const isActive = ['active', 'new', 'ending'].includes(input.state);
   const isForgotten = input.state === 'forgotten' ? 1 : 0;
@@ -127,15 +137,24 @@ async function readListRows(
   const rows = await select.execute();
 
   return rows
-    .map((row): ListRow => ({
-      itemID: row.item_id,
-      shortID: row.short_id,
-      version: row.version,
-      state: row.is_retired === 1 ? 'retired' : 'active',
-      createdAtMs: row.created_at_ms,
-      changedAtMs: row.changed_at_ms,
-      place: isEnding ? (row.until_ms ?? 0) : row.seq,
-    }))
+    .flatMap((row): ListRow[] => {
+      const owner = held.get(row.item_id);
+
+      return owner === undefined
+        ? []
+        : [
+            {
+              itemID: row.item_id,
+              shortID: row.short_id,
+              version: row.version,
+              state: row.is_retired === 1 ? 'retired' : 'active',
+              createdAtMs: row.created_at_ms,
+              changedAtMs: row.changed_at_ms,
+              place: isEnding ? (row.until_ms ?? 0) : row.seq,
+              held: owner,
+            },
+          ];
+    })
     .toSorted((left, right) => compareListPositions(left, right, isEnding));
 }
 
@@ -161,27 +180,29 @@ function cutRowsAfter(
 
 type ListedItem = z.infer<typeof listOutput>['items'][number];
 
+interface Listing {
+  readonly input: ListInput;
+  readonly reach: Reach;
+  readonly page: readonly ListRow[];
+}
+
 async function readListedItems(
   tx: ApplyTx<MemoryScope, NoIntent>,
   parts: MemoryParts,
-  input: ListInput,
-  page: readonly ListRow[],
+  listing: Listing,
 ): Promise<ListedItem[]> {
-  const toNameless = (row: ListRow) => ({
-    itemID: toItemID(row.itemID),
-    shortID: row.shortID,
-    createdAtMs: row.createdAtMs,
-    changedAtMs: row.changedAtMs,
-  });
+  const input = listing.input;
+  const page = listing.page;
 
   if (input.state === 'forgotten') {
-    return page.map((row) => ({ kind: 'forgotten', ...toNameless(row) }));
+    return page.map((row) => toForgottenItem(row));
   }
 
   const lookups = await readMemoryItems(
     tx,
-    parts.items,
+    parts,
     page.map((row) => row.itemID),
+    listing.reach,
   );
 
   const items = await readRecalledItems(tx, parts, lookups, {
@@ -195,10 +216,27 @@ async function readListedItems(
   return page.map((row) => {
     const item = itemOf.get(row.itemID);
 
-    return item === undefined
-      ? { kind: 'damaged', ...toNameless(row), version: row.version, state: row.state }
-      : { kind: 'item', item };
+    return item === undefined ? toDamagedItem(row) : { kind: 'item', item };
   });
+}
+
+function toForgottenItem(row: ListRow): ListedItem {
+  return { kind: 'forgotten', ...toNameless(row) };
+}
+
+function toNameless(row: ListRow) {
+  return {
+    agentID: row.held.agentID,
+    isSystem: row.held.isSystem,
+    itemID: toItemID(row.itemID),
+    shortID: row.shortID,
+    createdAtMs: row.createdAtMs,
+    changedAtMs: row.changedAtMs,
+  };
+}
+
+function toDamagedItem(row: ListRow): ListedItem {
+  return { kind: 'damaged', ...toNameless(row), version: row.version, state: row.state };
 }
 
 function formatCursor(row: ListRow): string {

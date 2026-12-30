@@ -1,9 +1,11 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
+import type { HeldQuery } from '@heynixie/versions';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { momentTarget, momentText } from '../inputs/constants.ts';
+import { readAsked } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { Refused } from '../reads/read-changeable-moment.ts';
 import type { KeptMoment } from '../state/build-moment-items.ts';
@@ -36,7 +38,8 @@ export function buildReflect(parts: MomentParts) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readReflectable(tx, parts, input, tx.action.cause);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const found = await readReflectable(tx, parts, asked, tx.action.cause);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -55,7 +58,8 @@ export function buildReflect(parts: MomentParts) {
     },
     sources: pickTouchedMoments,
     apply: async (tx, input) => {
-      const found = await readReflectable(tx, parts, input, tx.action.cause);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const found = await readReflectable(tx, parts, asked, tx.action.cause);
 
       if (found.kind === 'refused') {
         return found;
@@ -99,7 +103,7 @@ type ReflectInput = z.infer<typeof reflectInput>;
 async function readReflectable(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
-  input: ReflectInput,
+  input: ReflectInput & { readonly asker: HeldQuery },
   cause: ActionOrigin['cause'],
 ): Promise<Reflectable> {
   const found = await readChangeableMoment(tx, parts, input);

@@ -12,10 +12,13 @@ export interface ShownTitle {
 
 export async function readShownTitle(
   tx: ReadTx<MomentScope>,
-  parts: Pick<MomentParts, 'items'>,
+  parts: Pick<MomentParts, 'items' | 'options'>,
   momentID: string,
 ): Promise<ShownTitle> {
-  const read = await readChangeableMoment(tx, parts, { momentID });
+  // only the user reads a card, so it reaches every moment
+  const asker = { agents: parts.options.agents, reach: { kind: 'every' } } as const;
+
+  const read = await readChangeableMoment(tx, parts, { momentID, asker });
 
   return read.kind === 'found'
     ? {

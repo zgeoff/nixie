@@ -9,6 +9,8 @@ import { KIND_SUFFIXES } from './constants.ts';
 import { buildVersionsProjection } from './projection/build-versions-projection.ts';
 import { buildTableNames } from './schema/build-table-names.ts';
 import { buildVersionsSchema } from './schema/build-versions-schema.ts';
+import { readItemOwners } from './tables/read-item-owners.ts';
+import { readItemRowsByID } from './tables/read-item-rows-by-id.ts';
 import { readVersionRows } from './tables/read-version-rows.ts';
 import { toVersionsReader } from './tx/to-versions-reader.ts';
 import { toVersionsWriter } from './tx/to-versions-writer.ts';
@@ -120,6 +122,16 @@ function buildVersionedType<
         items.map((item) => ({ itemID: item.id, version: null })),
       ),
     list: (tx, filter = {}) => readItemHeads(toVersionsReader(tx), context, filter),
+    readCurrentVersions: async (tx, itemIDs) => {
+      const rows = await readItemRowsByID(tx.db, names, itemIDs);
+
+      return new Map(
+        [...rows.values()].flatMap((row) =>
+          row.is_forgotten === 1 ? [] : [[row.item_id, row.version]],
+        ),
+      );
+    },
+    readOwners: (tx, itemIDs) => readItemOwners(tx.db, names, itemIDs ?? null),
     history: async (tx, item) => {
       const rows = await readVersionRows(tx.db, names, item.id);
 

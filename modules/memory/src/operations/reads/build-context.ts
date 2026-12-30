@@ -1,11 +1,14 @@
 import { done } from '@heynixie/kernel';
 import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
+import { requireReach } from '@heynixie/versions';
+import type { Reach } from '@heynixie/versions';
 import { z } from 'zod';
 import { MAX_RELATED_ITEMS, READS_MEMORY, SURFACED_KIND } from '../../constants.ts';
 import { toShownMemory } from '../../context/to-shown-memory.ts';
 import { contextInput } from '../../inputs/context-input.ts';
 import type { ContextInput } from '../../inputs/context-input.ts';
+import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { newsOutput } from '../../news/news-output.ts';
 import { readNewsSeq } from '../../news/read-news-seq.ts';
 import { readNews } from '../../news/read-news.ts';
@@ -69,21 +72,23 @@ export function buildContext(
         input.relatedTo === undefined ? null : await parts.search.encodeQuery(input.relatedTo),
     }),
     apply: async (tx, input, vectors) => {
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+
       const index = input.opens
-        ? await readIndex(tx, parts)
+        ? await readIndex(tx, parts, reach)
         : { topics: [], leftOut: { topics: 0, items: 0 } };
 
       const news =
         input.toldSeq === undefined
           ? []
-          : await readNews(tx, parts, { threadID: input.threadID, toldSeq: input.toldSeq });
+          : await readNews(tx, parts, { threadID: input.threadID, toldSeq: input.toldSeq, reach });
 
       // The thread reads these elsewhere in the same context.
       const shownIDs = new Set<string>(
         news.flatMap((item) => (item.text === null ? [] : [item.itemID])),
       );
 
-      const matched = await readMatchedItems(tx, parts, { input, vectors, shownIDs });
+      const matched = await readMatchedItems(tx, parts, { input, vectors, shownIDs, reach });
 
       return done({
         index: [...index.topics],
@@ -102,6 +107,7 @@ interface Turn {
   readonly input: ContextInput;
   readonly vectors: ContextVectors;
   readonly shownIDs: ReadonlySet<string>;
+  readonly reach: Reach;
 }
 
 // The items whose phrases the text mentions, and those that bear on what a step changed.
@@ -118,11 +124,13 @@ async function readMatchedItems(
 
   const held = await readHeldVersions(tx, parts, input, tx.action);
   const visible = await readVisibleItems(tx, { nowMs: tx.nowMs });
+  const reachable = await readHeldMemory(tx, parts, { reach: turn.reach });
 
   const isNew = (itemID: string): boolean => {
     const wordsVersion = visible.get(itemID);
 
     return (
+      reachable.has(itemID) &&
       wordsVersion !== undefined &&
       !shownIDs.has(itemID) &&
       held.get(itemID) !== wordsVersion &&
@@ -135,7 +143,12 @@ async function readMatchedItems(
     minSimilarity: parts.triggers.minSimilarity,
   };
 
-  const shape = { action: tx.action, includeHistory: false, describesSources: false };
+  const shape = {
+    action: tx.action,
+    includeHistory: false,
+    describesSources: false,
+    reach: turn.reach,
+  };
 
   const found = parts.phrases.readHits({
     text: input.text,
@@ -171,8 +184,8 @@ async function readMatchedItems(
   await writeSurfaced(tx, parts, { items: related, reason: 'related', threadID: input.threadID });
 
   return {
-    triggered: await addLinkCounts(tx, parts, triggered),
-    related: await addLinkCounts(tx, parts, related),
+    triggered: await addLinkCounts(tx, parts, tx.action, triggered),
+    related: await addLinkCounts(tx, parts, tx.action, related),
     searchMode: found.mode,
     ...(found.fallback === undefined ? {} : { fallback: found.fallback }),
   };

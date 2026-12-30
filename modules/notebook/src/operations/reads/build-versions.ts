@@ -1,12 +1,14 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
+import { heldItemFields } from '@heynixie/versions';
 import { z } from 'zod';
 import { READS_NOTES, VERSIONS_PER_PAGE } from '../../constants.ts';
 import { versionsInput } from '../../inputs/versions-input.ts';
 import type { VersionsInput } from '../../inputs/versions-input.ts';
 import { pickVersionFacts } from '../../notes/pick-version-facts.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
@@ -25,6 +27,7 @@ const listedVersion = z.strictObject({
 });
 
 const versionsOutput = z.strictObject({
+  ...heldItemFields,
   kind: z.literal('versions'),
   noteID: noteIDSchema,
   isPrivate: z.boolean(),
@@ -54,7 +57,8 @@ export function buildVersions(
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'List the versions of a note', fields: [] }),
     apply: async (tx, input) => {
-      const note = await readNoteRow(tx, input.noteID);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const note = await readNoteRow(tx, input.noteID, asker);
 
       if (note === null || (await readNoteContent(tx, note.noteID)) === null) {
         return refuse({ kind: 'not-found' });
@@ -87,6 +91,8 @@ export function buildVersions(
       );
 
       return done({
+        agentID: note.agentID,
+        isSystem: note.isSystem,
         kind: 'versions',
         noteID,
         isPrivate: note.isPrivate,

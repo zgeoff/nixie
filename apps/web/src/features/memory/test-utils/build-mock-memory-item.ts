@@ -23,6 +23,8 @@ export function buildMockMemoryItem(overrides: Partial<MemoryItem> = {}): Memory
     isApproved: false,
     usage: 'never came up',
     sources: [],
+    agentID: 'agent-1',
+    isSystem: false,
     ...overrides,
   };
 }

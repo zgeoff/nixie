@@ -11,6 +11,8 @@ export function buildMockMomentSummary(overrides: Partial<MomentSummary> = {}): 
     threadID: 'conversation',
     editedAtMs: null,
     reflectionCount: 0,
+    agentID: 'agent-1',
+    isSystem: false,
     ...overrides,
   };
 }

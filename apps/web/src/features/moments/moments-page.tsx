@@ -5,6 +5,10 @@ import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
+import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
+import { useItemOwners } from '../../system/owners/use-item-owners.ts';
+import { WhoseFilter } from '../../system/owners/whose-filter.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useThreadOrigin } from '../../system/subjects/use-thread-origin.ts';
@@ -30,6 +34,7 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
   const input = {
     ...(query === undefined ? {} : { query }),
     ...(search.retired === true ? { includeRetired: true } : {}),
+    ...toWhoseInput(search.whose),
     limit: LISTED_MOMENTS,
   };
 
@@ -55,6 +60,14 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Moments</h1>
       <MomentsSearchForm onSearch={props.onSearch} search={search} />
+      <WhoseFilter
+        onChange={(whose) => {
+          const { whose: _whose, ...remaining } = search;
+
+          props.onSearch({ ...remaining, ...(whose === undefined ? {} : { whose }) });
+        }}
+        whose={search.whose}
+      />
       <MomentsExport />
       {isWordsOnly ? (
         <p className={pageStyles.muted}>
@@ -114,6 +127,7 @@ function MomentsSearchForm(props: MomentsPageProps): ReactNode {
     props.onSearch({
       ...(query === '' ? {} : { query }),
       ...(includesRetired ? { retired: true } : {}),
+      ...(props.search.whose === undefined ? {} : { whose: props.search.whose }),
     });
   };
 
@@ -163,6 +177,7 @@ function MomentRow(props: MomentRowProps): ReactNode {
   const title = moment.title ?? 'A moment that nixie cannot read';
   const reflections = moment.reflectionCount;
   const origin = useThreadOrigin({ threadID: moment.threadID, atMs: null }).origin;
+  const owners = useItemOwners();
 
   return (
     <li aria-label={title} className={pageStyles.row}>
@@ -194,6 +209,7 @@ function MomentRow(props: MomentRowProps): ReactNode {
           ? null
           : ` · ${String(reflections)} ${reflections === 1 ? 'reflection' : 'reflections'}`}
         {moment.state === 'retired' ? ' · retired' : null}
+        {formatOwnerParts(moment, owners).map((part) => ` · ${part}`)}
       </span>
     </li>
   );

@@ -1,8 +1,10 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
+import type { HeldQuery } from '@heynixie/versions';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { momentTarget, momentText } from '../inputs/constants.ts';
+import { readAsked } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { MomentLookup } from '../reads/read-changeable-moment.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
@@ -26,7 +28,8 @@ export function buildNote(parts: MomentParts) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readNotable(tx, parts, input);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const found = await readNotable(tx, parts, asked);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -42,7 +45,8 @@ export function buildNote(parts: MomentParts) {
     },
     sources: pickTouchedMoments,
     apply: async (tx, input) => {
-      const found = await readNotable(tx, parts, input);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const found = await readNotable(tx, parts, asked);
 
       if (found.kind === 'refused') {
         return found;
@@ -63,7 +67,7 @@ type NoteInput = z.infer<typeof noteInput>;
 async function readNotable(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
-  input: NoteInput,
+  input: NoteInput & { readonly asker: HeldQuery },
 ): Promise<MomentLookup> {
   const found = await readChangeableMoment(tx, parts, input);
 

@@ -4,6 +4,7 @@ import invariant from 'tiny-invariant';
 import type { HostActionCommand } from '../host/act-through-host.ts';
 import { openHostCommands } from '../host/open-host-commands.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 import { parseMemoryArgs } from './parse-memory-args.ts';
 import type { MemoryCommandName } from './parse-memory-args.ts';
 import { runMemoryCommand } from './run-memory-command.ts';
@@ -63,7 +64,7 @@ function setupTest() {
             return { kind: 'answered', answer };
           }),
         remember: async (text: string) => {
-          const written = await nixie.you.act('memory.remember', {
+          const written = await buildAssistantMemory(nixie).act('memory.remember', {
             text,
             gist: 'a taste',
             topic: 'Music',

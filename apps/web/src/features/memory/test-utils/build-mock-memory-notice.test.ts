@@ -3,6 +3,8 @@ import { buildMockMemoryNotice } from './build-mock-memory-notice.ts';
 
 test('it builds an open notice of a remembered item, with the overrides applied', () => {
   expect(buildMockMemoryNotice({ change: 'edited', version: 2 })).toStrictEqual({
+    agentID: 'agent-1',
+    isSystem: false,
     noticeID: 'notice-1',
     seq: 1,
     atMs: 1_800_000_000_000,

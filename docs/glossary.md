@@ -62,6 +62,7 @@ as a saved model request, can remain.
 | Self-note    | A fact in memory that the assistant keeps about its own work.                                                                                                                    |
 | Skill        | A folder of instructions for one kind of work, which the assistant reads when the work matches. See [Bring in a skill](guides/bring-in-a-skill.md).                              |
 | Summary      | A short text that replaces the older part of a long transcript, so that the rest fits in the model.                                                                              |
+| System       | Said of a memory, note or moment that every agent sees. Without the mark, only the agent that made it and you see it.                                                            |
 | Topic        | The heading that a fact is filed under in memory, such as `Health` or `Garden/Tools`.                                                                                            |
 
 ## Devices and services

@@ -1,5 +1,6 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
+import { requireReach } from '@heynixie/versions';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
@@ -66,7 +67,8 @@ export function buildChangeState(
       return found.kind === 'refused' ? found : undefined;
     },
     impact: async (input, tx) => {
-      const subjects = await readItemSubjects(tx, [input.itemID]);
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const subjects = await readItemSubjects(tx, parts, [input.itemID], reach);
 
       return buildChangeImpact(words.name, subjects, [
         { type: MEMORY_ITEM_TYPE, id: input.itemID },
@@ -120,7 +122,8 @@ async function readChangeable(
   const change = request.change;
   const input = request.input;
 
-  const lookup = await readMemoryItem(tx, parts.items, input.itemID);
+  const reach = await requireReach(tx.wired, parts.agents, request.action.actor);
+  const lookup = await readMemoryItem(tx, parts, input.itemID, reach);
 
   const stale = pickItemRefusal(lookup, input.version, parts.ownerName);
 

@@ -12,6 +12,8 @@ function setupTest() {
     {
       noteID: 'note-1',
       shortID: 'nte1',
+      agentID: 'agent-1',
+      isSystem: false,
       version: 2,
       editedAtMs: 1_800_000_000_000,
       isPrivate: true,
@@ -24,6 +26,8 @@ function setupTest() {
     {
       noteID: 'note-2',
       shortID: 'nte2',
+      agentID: 'agent-1',
+      isSystem: false,
       version: 1,
       editedAtMs: 1_800_000_000_000,
       isPrivate: false,
@@ -78,6 +82,8 @@ test.each([
         {
           noteID: 'note-1',
           shortID: 'nte1',
+          agentID: 'agent-1',
+          isSystem: false,
           version: 1,
           editedAtMs: 1_800_000_000_000,
           isPrivate: true,
@@ -137,6 +143,8 @@ test('it shows the next notes below the first ones on "Load more"', async () => 
 
   const note = {
     shortID: 'nte1',
+    agentID: 'agent-1',
+    isSystem: false,
     version: 1,
     editedAtMs: 1_800_000_000_000,
     isPrivate: false,

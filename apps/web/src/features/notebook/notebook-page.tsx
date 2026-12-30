@@ -7,6 +7,9 @@ import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { formatOwnerParts } from '../../system/owners/format-owner-parts.ts';
+import { useItemOwners } from '../../system/owners/use-item-owners.ts';
+import { WhoseFilter } from '../../system/owners/whose-filter.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import type { NixieClient } from '../../system/types.ts';
@@ -35,7 +38,23 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
       <Link className={pageStyles.link} to="/notebook/check">
         Check
       </Link>
-      <NotebookSearchForm onSearch={props.onSearch} search={search} />
+      <NotebookSearchForm
+        onSearch={(next) => {
+          props.onSearch({
+            ...next,
+            ...(search.whose === undefined ? {} : { whose: search.whose }),
+          });
+        }}
+        search={search}
+      />
+      <WhoseFilter
+        onChange={(whose) => {
+          const { whose: _whose, ...remaining } = search;
+
+          props.onSearch({ ...remaining, ...(whose === undefined ? {} : { whose }) });
+        }}
+        whose={search.whose}
+      />
       {read.operation === 'notebook.list' && !isSearching ? (
         <>
           <NotesResults
@@ -48,7 +67,11 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
               {OWN_NOTES_LABEL}
             </h2>
             <NotesResults
-              empty="The assistant has no notes of its own."
+              empty={
+                search.whose === undefined
+                  ? 'The assistant has no notes of its own.'
+                  : 'No notes to show.'
+              }
               label={OWN_NOTES_LABEL}
               read={{ ...read, input: { ...read.input, isPrivate: true } }}
             />
@@ -270,6 +293,7 @@ interface NoteRowProps {
 
 function NoteRow(props: NoteRowProps): ReactNode {
   const note = props.note;
+  const owners = useItemOwners();
   const passage = 'match' in note ? note.match : null;
 
   return (
@@ -280,6 +304,7 @@ function NoteRow(props: NoteRowProps): ReactNode {
       {passage === null ? null : <span>{passage}</span>}
       <span className={pageStyles.muted}>
         {[
+          ...formatOwnerParts(note, owners),
           props.marksOwnNotes && note.isPrivate ? OWN_NOTES_LABEL : null,
           note.isRetired ? 'Retired' : null,
           note.tags.length === 0 ? null : `Tags: ${note.tags.join(', ')}`,

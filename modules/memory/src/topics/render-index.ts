@@ -1,7 +1,7 @@
-import { MEMORY_SUBJECTS } from '../constants.ts';
 import { flattenText } from '../utils/flatten-text.ts';
 import type { MemoryIndex } from './build-index.ts';
 import { formatSubjectHeading } from './format-subject-heading.ts';
+import { groupBySubject } from './group-by-subject.ts';
 import type { IndexTopic } from './index-topic-output.ts';
 import { wrapWords } from './wrap-words.ts';
 
@@ -19,15 +19,12 @@ export function renderIndex(index: MemoryIndex, ownerName: string, canRecall: bo
   const labels = index.topics.map((topic) => formatLabel(topic));
   const width = Math.min(WIDEST_LABEL, Math.max(0, ...labels.map((label) => label.length)));
   const lines = [canRecall ? `${OPENING_LINE} ${RECALL_LINE}` : OPENING_LINE];
+  const rows = index.topics.map((topic) => ({ ...topic, aboutName: topic.about ?? null }));
 
-  for (const subject of MEMORY_SUBJECTS) {
-    const topics = index.topics.filter((topic) => topic.subject === subject);
+  for (const group of groupBySubject(rows)) {
+    lines.push(formatSubjectHeading(group.subject, ownerName, group.about));
 
-    if (topics.length > 0) {
-      lines.push(formatSubjectHeading(subject, ownerName));
-    }
-
-    for (const topic of topics) {
+    for (const topic of group.held) {
       const first = `${ROW_INDENT}${formatLabel(topic).padEnd(width + 2)}`;
 
       lines.push(...wrapWords(formatContent(topic), first));

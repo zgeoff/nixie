@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { SearchHit } from '@heynixie/search';
+import type { Reach } from '@heynixie/versions';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import type { MemoryScope, RecalledItem } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
@@ -11,12 +12,13 @@ export async function readHitItems(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   hits: readonly SearchHit[],
-  shape: Omit<RecallShape, 'searches'>,
+  shape: Omit<RecallShape, 'searches'> & { readonly reach: Reach },
 ): Promise<RecalledItem[]> {
   const lookups = await readMemoryItems(
     tx,
-    parts.items,
+    parts,
     hits.map((hit) => hit.subject.id),
+    shape.reach,
   );
 
   return readRecalledItems(tx, parts, lookups, {

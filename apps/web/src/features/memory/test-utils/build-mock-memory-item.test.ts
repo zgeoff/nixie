@@ -5,6 +5,8 @@ test('it builds an active item, with the overrides applied', () => {
   expect(buildMockMemoryItem({ version: 3 })).toStrictEqual({
     itemID: 'item-1',
     shortID: 'm-7',
+    agentID: 'agent-1',
+    isSystem: false,
     version: 3,
     wordsVersion: 2,
     state: 'active',

@@ -13,6 +13,10 @@ export function buildMockLabelRow(overrides: Partial<LabelRow> = {}): LabelRow {
     topic: 'Places',
     createdAtMs: 1,
     createdSeq: 1,
+    agentID: 'agent-1',
+    isSystem: false,
+    isOwn: true,
+    aboutName: null,
     ...overrides,
   };
 }

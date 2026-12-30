@@ -7,20 +7,12 @@ import { makeDayFormatter } from './make-day-formatter.ts';
 import { pickToldSeq } from './pick-told-seq.ts';
 
 export interface MemoryContextOptions {
-  // Whether the thread gets memory at all, which the distribution decides for each thread.
-  readonly includesThread: (threadID: string) => boolean;
-
-  // Whether the thread hears what changed in memory outside it.
-  readonly includesNews: (threadID: string) => boolean;
-
   // Whether the thread can call memory_recall.
   readonly canRecall: boolean;
 
   // The operations whose changes are worth a look for related items.
   readonly relatedAfter: readonly string[];
 
-  // The thread that the user talks in.
-  readonly conversationThreadID: string;
   readonly nowMs: () => number;
 
   // The user's configured name.
@@ -44,16 +36,16 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     const isForChangeAlone =
       query.text === '' && query.changed.length > 0 && query.opening === null;
 
-    if ((isForChangeAlone && relatedTo === null) || !options.includesThread(query.threadID)) {
+    if (isForChangeAlone && relatedTo === null) {
       return [];
     }
 
     const opens = query.opening !== null;
-    const includesNews = options.includesNews(query.threadID);
 
-    const toldSeq =
-      includesNews && !opens && !isForChangeAlone ? pickToldSeq(query.givenItems) : null;
-
+    // The recent messages that a new transcript repeats can hold words that changed since, which the
+    // index alone never corrects.
+    const toldItems = [...(query.heardItems ?? []), ...query.givenItems];
+    const toldSeq = isForChangeAlone ? null : pickToldSeq(toldItems);
     const needsNewsStart = opens || (!isForChangeAlone && toldSeq === null);
 
     const result = await query.act('memory.context', {
@@ -72,11 +64,8 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
     const output = contextOutput.parse(result.value);
 
     const view = {
-      includesNews,
       needsNewsStart,
       canRecall: options.canRecall,
-      threadID: query.threadID,
-      conversationThreadID: options.conversationThreadID,
       formatDay: makeDayFormatter(query.zone, nowMs),
       formatTime: (atMs: number) => formatMessageTime(atMs, query.zone, nowMs),
       newFence,

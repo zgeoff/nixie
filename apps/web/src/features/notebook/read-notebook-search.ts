@@ -4,11 +4,13 @@ import type { NoteSearch, NotebookSearch } from './types.ts';
 export function readNotebookSearch(search: Record<string, unknown>): NotebookSearch {
   const query = readText(search['query']);
   const tags = readText(search['tags']);
+  const whose = readText(search['whose']);
 
   return {
     ...(query === undefined ? {} : { query }),
     ...(tags === undefined ? {} : { tags }),
     ...(search['retired'] === true ? { retired: true } : {}),
+    ...(whose === undefined ? {} : { whose }),
   };
 }
 

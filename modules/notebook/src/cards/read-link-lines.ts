@@ -14,7 +14,7 @@ interface CardLink extends Omit<LinkInput, 'to'> {
 // The lines of a card about a link.
 export async function readLinkLines(
   tx: ReadTx<NotebookScope>,
-  options: Pick<NotebookOptions, 'describeRecord'>,
+  options: Pick<NotebookOptions, 'describeRecord' | 'agents'>,
   input: CardLink,
 ): Promise<Description['fields']> {
   const from = await readEndTitle(tx, options, { type: NOTE_SUBJECT_TYPE, id: input.fromNoteID });
@@ -34,11 +34,11 @@ export async function readLinkLines(
 
 async function readEndTitle(
   tx: ReadTx<NotebookScope>,
-  options: Pick<NotebookOptions, 'describeRecord'>,
+  options: Pick<NotebookOptions, 'describeRecord' | 'agents'>,
   subject: SubjectRef,
 ): Promise<string> {
   if (subject.type === NOTE_SUBJECT_TYPE) {
-    const note = await readCardNote(tx, subject.id);
+    const note = await readCardNote(tx, options, subject.id);
 
     return note?.title ?? 'gone';
   }

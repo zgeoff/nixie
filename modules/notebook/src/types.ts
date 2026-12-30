@@ -7,7 +7,7 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import type { SearchQueries } from '@heynixie/search';
-import type { VersionsTables } from '@heynixie/versions';
+import type { AgentLookup, HeldItem, VersionsTables } from '@heynixie/versions';
 import type { z } from 'zod';
 import type { checklistItemSchema, noteContentSchema } from './notes/notebook-notes.ts';
 
@@ -84,7 +84,17 @@ export interface NotebookOptions {
 
   // The thread that hears when the user forgot a note.
   readonly threadID: string;
+
+  // The actor that reads that thread, which hears of a forgotten note only when it could read it.
+  readonly threadActor: Pick<Actor, 'id'>;
   readonly ownerName: string;
+
+  // Who each caller is, and whose each note is.
+  readonly agents: AgentLookup;
+
+  // Whether another feature's record is out of this actor's reach, so a link shows none of it. Left
+  // out: none is.
+  readonly readIsHidden?: WiredReadPort<[actor: Pick<Actor, 'id'>, subject: SubjectRef], boolean>;
   readonly describeRecord: DescribeRecord;
 
   // Whether another feature's record is retired, or false when the action may not read it.
@@ -123,7 +133,7 @@ interface ForgottenNote {
 }
 
 // A note that isn't forgotten, from the notebook's tables. Nothing here opens a sealed event.
-export interface NoteRow {
+export interface NoteRow extends HeldItem {
   readonly noteID: string;
   readonly shortID: string;
   readonly version: number;
@@ -142,7 +152,7 @@ export interface LinkCounts {
 }
 
 export type CountLinksTo = WiredReadPort<
-  [items: readonly SubjectRef[]],
+  [action: ActionOrigin, items: readonly SubjectRef[]],
   ReadonlyMap<string, LinkCounts>
 >;
 

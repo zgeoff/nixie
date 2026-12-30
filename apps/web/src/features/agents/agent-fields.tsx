@@ -91,11 +91,11 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
           }}
           type="checkbox"
         />
-        Shared memory
+        Memory
       </label>
       <p className={pageStyles.muted} id={memoryHintID}>
-        Turn this off to keep this agent from reading or writing shared memory, and from the tools
-        that need it.
+        Turn this off to stop putting memories in front of this agent. Its memory tools stay, and
+        follow the Tools setting.
       </p>
       <AgentAccessField
         instruction="Enter one tool name per line, such as notebook_read. Leave the list empty for no tools, or uncheck Choose tools for every tool."

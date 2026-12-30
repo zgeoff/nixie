@@ -308,6 +308,7 @@ async function resolveCallInput(
   const translated = await parts.words.resolveInput(listing.input, want.input, {
     zone: parts.zone,
     wired: tx.wired,
+    actor: parts.step.capability.actor,
   });
 
   return translated.kind === 'translated'

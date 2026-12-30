@@ -18,6 +18,7 @@ import { toSettledResult } from '@zgeoff/std';
 import { registerTestCleanup, waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { writeStoredMemory } from '../memory/test-utils/write-stored-memory.ts';
 import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { RESULTS_KEPT_MS } from '../start/constants.ts';
@@ -126,6 +127,8 @@ async function setupTest() {
       return path;
     },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
+    writeMemory: (memory: Parameters<typeof writeStoredMemory>[2]) =>
+      writeStoredMemory(store, clock, memory),
 
     // The ID of the action that posted the one message of the conversation.
     readPostID: async (client: ReturnType<ServedJourney['client']>): Promise<string> => {
@@ -1304,18 +1307,18 @@ test.each([
   },
 ])('it says what $change does to a memory item, before you confirm', async (row) => {
   const ctx = await setupTest();
-  const model = await ctx.writeModel([]);
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
-  const laptop = await served.enrol('Laptop');
 
-  await served.client(laptop.token).act('memory.remember', {
+  await ctx.writeMemory({
     text: 'The spare key is under the blue pot.',
     subject: 'owner',
     gist: 'where the spare key is',
     topic: 'Home',
     sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
   });
+
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signIn();
 

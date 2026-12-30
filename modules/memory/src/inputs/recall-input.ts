@@ -1,4 +1,5 @@
 import { field } from '@heynixie/kernel';
+import { whoseInput } from '@heynixie/versions';
 import { z } from 'zod';
 import {
   DEFAULT_RECALL_LIMIT,
@@ -69,6 +70,7 @@ export const recallInput = z
       .describe(
         `The most items to return, up to ${MAX_RECALL_LIMIT}. Leave it out for ${DEFAULT_RECALL_LIMIT}, or for every item that itemIDs names. leftOut names any items the answer had no room for, which you can recall by their IDs.`,
       ),
+    whose: whoseInput.optional(),
     after: afterField,
   })
   .refine(

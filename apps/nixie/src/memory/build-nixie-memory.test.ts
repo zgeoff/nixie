@@ -9,6 +9,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
+import { buildAssistantMemory } from '../test-utils/build-assistant-memory.ts';
 
 interface Source {
   readonly type: 'conversation.message' | 'threads.message' | 'threads.thread' | 'kernel.action';
@@ -208,7 +209,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         sourceIDs: [source],
       }),
     rememberAsYou: async (text: string, source: Source, triggers: readonly string[] = []) => {
-      const written = await nixie.you.act('memory.remember', {
+      const written = await buildAssistantMemory(nixie).act('memory.remember', {
         text,
         triggers: [...triggers],
         gist: text.toLowerCase(),
@@ -777,5 +778,65 @@ test('it refuses a task a note about the assistant itself, and lets the conversa
     { kind: 'done' },
     { kind: 'done' },
     { kind: 'refused', refusal: { kind: 'own-notes-not-allowed' } },
+  ]);
+});
+
+test('it answers a recall of an item another agent keeps as for an ID that nixie never had', async () => {
+  const testHost = await startAssistantTestHost([]);
+
+  const nixie = testHost.nixie;
+
+  await nixie.you.act('agents.create', { name: 'Juniper', tools: ['memory_remember'] });
+
+  const actors = await nixie.you.act('kernel.actors', {});
+
+  invariant(actors.kind === 'done', () => JSON.stringify(actors));
+
+  const juniper = actors.value.find((actor) => actor.label === 'Juniper');
+
+  invariant(juniper !== undefined, 'the new agent has an actor');
+
+  const remembered = await nixie.host
+    .capability(juniper, ['memory.remember'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('memory.remember', {
+      text: 'The roses need shade',
+      gist: 'where the roses go',
+      topic: 'Garden',
+      subject: 'owner',
+      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  const hidden = await nixie.host.shortIDs.readShortID({
+    type: 'memory.item',
+    id: remembered.value.itemID,
+  });
+
+  invariant(hidden !== null, 'the item has a short ID');
+
+  testHost.scripted.push(
+    { toolUses: [{ name: 'memory_recall', input: { itemIDs: [hidden] } }] },
+    { toolUses: [{ name: 'memory_recall', input: { itemIDs: ['mem_2222'] } }] },
+    { text: 'Done.' },
+  );
+
+  await nixie.you.act('conversation.post', { text: 'Look them up.' });
+
+  await waitFor(() => {
+    expect(testHost.scripted.requests).toHaveLength(3);
+  });
+
+  const [, first = '', second = ''] = testHost.scripted.requests.map((request) => {
+    const last = request.messages.at(-1);
+
+    return last?.role === 'result' ? last.text : '';
+  });
+
+  expect([first.replace(hidden, 'mem_2222'), second.includes('mem_2222')]).toStrictEqual([
+    second,
+    true,
   ]);
 });

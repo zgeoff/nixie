@@ -37,7 +37,13 @@ function LinkedMemories(props: LinkedMemoriesProps): ReactNode {
   const moment = props.moment;
   const [isPicking, setPicking] = useState(false);
   const change = useMomentChange('moments.unlink', moment);
-  const items = moment.items.filter((item) => item.subject.type === memory.type);
+
+  // one that this session may not open has no ID, and the user's session opens them all
+  const items = moment.items.flatMap((item) =>
+    item.subject.type === memory.type && 'id' in item.subject
+      ? [{ ...item, subject: item.subject }]
+      : [],
+  );
 
   return (
     <section aria-label="Linked memories" className={pageStyles.stack}>

@@ -12,6 +12,9 @@ export const newsOutput = z.object({
   // the item as it reads now, or null for one that is forgotten or can't be read
   text: z.string().nullable(),
   untilMs: field.time().nullable(),
+
+  // the agent that a note about itself is about, when that isn't the reader
+  about: z.string().exactOptional(),
   by: z.enum(['owner', 'assistant', 'end-time']),
   threadID: field.id('threads.thread').nullable(),
 });

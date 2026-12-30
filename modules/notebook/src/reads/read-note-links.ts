@@ -4,6 +4,8 @@ import type { BacklinkView, LinkView } from '../links/link-view.ts';
 import { toSubject } from '../links/to-subject.ts';
 import { toNoteID } from '../notes/to-note-id.ts';
 import type { LinksTable, NoteContent, NoteRow, NotebookOptions, NotebookScope } from '../types.ts';
+import { readAsker } from './read-asker.ts';
+import { readIsTargetHidden } from './read-is-target-hidden.ts';
 import type { LinkReason } from './read-link-reasons.ts';
 import { readLinkReasons } from './read-link-reasons.ts';
 import { readNoteContents } from './read-note-contents.ts';
@@ -25,13 +27,16 @@ export interface NoteLinks {
   readonly linkedFromCount: number;
 }
 
+type LinkOptions = Pick<NotebookOptions, 'describeRecord' | 'readIsHidden' | 'agents'>;
+
 // The links from a note and to it, with what stands at the other end of each.
 export async function readNoteLinks(
   tx: ReadTx<NotebookScope>,
-  options: Pick<NotebookOptions, 'describeRecord'>,
+  options: LinkOptions,
   query: NoteLinksQuery,
 ): Promise<NoteLinks> {
-  const shown = await readShownLinks(tx, query.noteID);
+  const asker = await readAsker(tx, options, query.action.actor);
+  const shown = await readShownLinks(tx, query.noteID, asker);
 
   const rows = shown.rows;
   const limit = query.limit ?? Number.POSITIVE_INFINITY;
@@ -73,7 +78,7 @@ interface LinkWords {
 
 async function readLinkView(
   tx: ReadTx<NotebookScope>,
-  options: Pick<NotebookOptions, 'describeRecord'>,
+  options: LinkOptions,
   words: LinkWords,
   link: LinksTable,
 ): Promise<LinkView> {
@@ -89,6 +94,23 @@ async function readLinkView(
   if (link.to_type === NOTE_SUBJECT_TYPE) {
     const target = words.rows.get(link.to_id);
 
+    // a note that isn't among the rows is forgotten, or out of reach either way
+    const isOutOfReach =
+      target === undefined ? await readIsTargetHidden(tx, options, words.action.actor, to) : false;
+
+    if (isOutOfReach) {
+      // the reason can quote the target, so it goes with the rest
+      return {
+        ...base,
+        reason: null,
+        to: { type: to.type },
+        title: null,
+        isGone: false,
+        isPrivate: false,
+        isHidden: true,
+      };
+    }
+
     return {
       ...base,
       title: words.contents.get(link.to_id)?.title ?? null,
@@ -99,7 +121,11 @@ async function readLinkView(
 
   const target = await readTarget(tx, options, words.action, to);
 
-  return { ...base, ...target, isPrivate: false };
+  if (target.isHidden === true) {
+    return { ...base, ...target, reason: null, to: { type: to.type }, isPrivate: false };
+  }
+
+  return { ...base, ...target, to, isPrivate: false };
 }
 
 function toBacklinkView(words: LinkWords, link: LinksTable): BacklinkView {

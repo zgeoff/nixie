@@ -1,13 +1,13 @@
 import type { DescriptionField } from '@heynixie/kernel';
 import type { AgentsOptions } from '../types.ts';
-import { describeEveryTool } from './describe-every-tool.ts';
+import { EVERY_TOOL } from './constants.ts';
 import { describeLimit } from './describe-limit.ts';
 import type { AgentDraft } from './types.ts';
 
-type CardOptions = Pick<AgentsOptions, 'keptAccess' | 'keptOperations' | 'memoryOperations'>;
+type CardOptions = Pick<AgentsOptions, 'keptAccess'>;
 
-// The settings a card shows, then all that the agent may do: with shared memory, every tool, or
-// each tool asked for on a line of its own, and what it does with no tool.
+// The settings a card shows, then all that the agent may do: every tool, or each tool asked for on
+// a line of its own, and what it does with no tool.
 export function describeAgentFields(draft: AgentDraft, options: CardOptions): DescriptionField[] {
   const words = [
     ['Persona', draft.persona],
@@ -16,15 +16,14 @@ export function describeAgentFields(draft: AgentDraft, options: CardOptions): De
   ] as const;
 
   const settings = words.flatMap(([label, value]) => (value === null ? [] : [{ label, value }]));
-  const hasMemory = draft.memory ?? true;
 
   const unasked =
     options.keptAccess === undefined ? [] : [{ label: 'With no tool', value: options.keptAccess }];
 
   return [
     ...settings,
-    { label: 'Shared memory', value: describeMemory(hasMemory, options) },
-    ...describeTools(draft.tools, hasMemory),
+    { label: 'Memory', value: describeMemory(draft.memory ?? true) },
+    ...describeTools(draft.tools),
     describeLimit('accounts', draft.accounts ?? null),
     describeLimit('skills', draft.skills ?? null),
     describeLimit('places', draft.places ?? null),
@@ -32,23 +31,13 @@ export function describeAgentFields(draft: AgentDraft, options: CardOptions): De
   ];
 }
 
-function describeMemory(isOn: boolean, options: CardOptions): string {
-  if (!isOn) {
-    return 'Off';
-  }
-
-  // A kept operation that reaches the memory runs with no tool asked for.
-  const isRead = options.keptOperations.some((name) => options.memoryOperations.includes(name));
-
-  return isRead ? 'On, and read as each of its turns begins' : 'On';
+function describeMemory(isOn: boolean): string {
+  return isOn ? 'On, and read as each of its turns begins' : 'Off';
 }
 
-function describeTools(
-  tools: readonly string[] | undefined,
-  hasMemory: boolean,
-): DescriptionField[] {
+function describeTools(tools: readonly string[] | undefined): DescriptionField[] {
   if (tools === undefined) {
-    return [{ label: 'Tools', value: describeEveryTool(hasMemory) }];
+    return [{ label: 'Tools', value: EVERY_TOOL }];
   }
 
   return tools.length === 0

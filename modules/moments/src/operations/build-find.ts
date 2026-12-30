@@ -2,6 +2,9 @@ import { done, field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
 import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
+import { heldItemFields, whoseInput } from '@heynixie/versions';
+import type { HeldItem } from '@heynixie/versions';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import {
   DEFAULT_FIND_LIMIT,
@@ -11,6 +14,8 @@ import {
   MOMENT_TYPE,
   READS_MOMENTS,
 } from '../constants.ts';
+import { readAsker } from '../reads/read-asker.ts';
+import { readHeldMoments } from '../reads/read-held-moments.ts';
 import { toMomentID } from '../to-moment-id.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
 import { momentIDOutput } from './moment-id-output.ts';
@@ -29,6 +34,7 @@ const findInput = z.strictObject({
     .id(THREAD_SUBJECT_TYPE)
     .exactOptional()
     .describe('Only moments of this thread. Leave it out for every thread.'),
+  whose: whoseInput.exactOptional(),
   includeRetired: z
     .boolean()
     .exactOptional()
@@ -51,6 +57,7 @@ const findInput = z.strictObject({
 });
 
 const foundMoment = z.strictObject({
+  ...heldItemFields,
   momentID: momentIDOutput,
 
   // null when the moment can't be read.
@@ -93,26 +100,35 @@ export function buildFind(
     apply: async (tx, input, vector) => {
       const limit = input.limit ?? DEFAULT_FIND_LIMIT;
 
+      const reader = await readAsker(tx, parts.options, tx.action.actor);
+
+      const asker = { ...reader, whose: input.whose };
+
+      const held = await readHeldMoments(tx, parts, asker);
+
       if (vector === null) {
-        const rows = await selectStretches(tx, input)
+        const all = await selectStretches(tx, input)
           .$if(input.after !== undefined, (select) =>
             select.where('stretch.kept_seq', '<', Number(input.after)),
           )
           .orderBy('stretch.kept_seq', 'desc')
-          .limit(limit + 1)
           .execute();
 
+        // the limit counts only the moments within reach
+        const rows = all.filter((row) => held.has(row.moment_id)).slice(0, limit + 1);
         const page = rows.slice(0, limit);
         const last = page.at(-1);
 
         return done({
-          moments: await readFound(tx, parts, page),
+          moments: await readFound(tx, parts, { rows: page, held }),
           next: rows.length > limit && last !== undefined ? String(last.kept_seq) : null,
           isMeaningReady: true,
         });
       }
 
-      const rows = await selectStretches(tx, input).orderBy('stretch.kept_seq', 'desc').execute();
+      const all = await selectStretches(tx, input).orderBy('stretch.kept_seq', 'desc').execute();
+
+      const rows = all.filter((row) => held.has(row.moment_id));
 
       const byID = new Map(rows.map((row) => [row.moment_id, row]));
 
@@ -150,7 +166,7 @@ export function buildFind(
       while (offset < hits.length && moments.length < limit) {
         const batch = hits.slice(offset, offset + limit - moments.length);
 
-        const opened = await readFound(tx, parts, batch);
+        const opened = await readFound(tx, parts, { rows: batch, held });
 
         moments.push(...opened.filter((moment) => moment.title !== null));
 
@@ -207,12 +223,21 @@ type StretchRow = Awaited<ReturnType<ReturnType<typeof selectStretches>['execute
 
 const threadIDOutput = field.id(THREAD_SUBJECT_TYPE);
 
+interface Found {
+  readonly rows: readonly StretchRow[];
+
+  // whose each of the rows is
+  readonly held: ReadonlyMap<string, HeldItem>;
+}
+
 // Each moment with its title, in the order given.
 async function readFound(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
-  rows: readonly StretchRow[],
+  found: Found,
 ): Promise<z.infer<typeof foundMoment>[]> {
+  const rows = found.rows;
+
   const reads = await parts.items.readMany(
     tx,
     rows.map((row) => ({ type: MOMENT_TYPE, id: row.moment_id })),
@@ -220,8 +245,13 @@ async function readFound(
 
   return rows.map((row, index) => {
     const read = reads[index];
+    const item = found.held.get(row.moment_id);
+
+    invariant(item !== undefined, 'each row found is within reach');
 
     return {
+      agentID: item.agentID,
+      isSystem: item.isSystem,
       momentID: toMomentID(row.moment_id),
       title: read?.kind === 'found' ? read.item.body.title : null,
       version: row.version,

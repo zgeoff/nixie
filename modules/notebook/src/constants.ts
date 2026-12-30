@@ -38,6 +38,7 @@ export const NOTES_PER_PAGE = 20;
 export const VERSIONS_PER_PAGE = 50;
 export const BROKEN_LINKS_SHOWN = 50;
 export const LINKS_SHOWN = 25;
+export const MAX_MARKED_NOTES = 100;
 export const PART_BYTES = 20_000;
 
 // How close in meaning a note has to be to match.

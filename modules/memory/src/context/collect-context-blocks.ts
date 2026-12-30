@@ -19,10 +19,8 @@ export interface MemoryContextBlock {
 }
 
 export interface ContextView extends MemoryView {
-  // Whether the thread hears of changes made elsewhere, so its blocks say how far it was told.
-  readonly includesNews: boolean;
-
-  // Whether nothing that the next request carries says how far that was, as when a transcript opens.
+  // Whether nothing that the next request carries says how far the thread was told of changes made
+  // elsewhere, as when a transcript opens.
   readonly needsNewsStart: boolean;
 
   // Whether the thread can call memory_recall.
@@ -63,12 +61,12 @@ export function collectRelatedBlocks(
   ]);
 }
 
-// A thread that takes news must carry how far it was told, or it never hears news, so without an index
+// A thread must carry how far it was told, or it never hears news, so without an index
 // the block that says so has no text, which the model never reads.
 function buildIndexBlock(output: ContextItems, view: ContextView): readonly MemoryContextBlock[] {
   const index = { topics: output.index, leftOut: output.indexLeftOut };
   const isIndexed = !isIndexEmpty(index);
-  const saysHowFar = view.includesNews && view.needsNewsStart;
+  const saysHowFar = view.needsNewsStart;
 
   return isIndexed || saysHowFar
     ? [
@@ -85,7 +83,7 @@ function buildIndexBlock(output: ContextItems, view: ContextView): readonly Memo
 function buildNewsBlock(output: ContextItems, view: ContextView): readonly MemoryContextBlock[] {
   const news = output.news;
 
-  return news.length === 0 || !view.includesNews
+  return news.length === 0
     ? []
     : [
         {

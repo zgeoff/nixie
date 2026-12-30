@@ -2,10 +2,12 @@ import type { ThreadToolUse } from '@heynixie/agent';
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
+import type { HeldQuery } from '@heynixie/versions';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { buildEdgeRef } from '../inputs/build-edge-ref.ts';
 import { momentTarget, titleField } from '../inputs/constants.ts';
+import { readAsked } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { Refused } from '../reads/read-changeable-moment.ts';
 import type { KeptMoment, MomentBody } from '../state/build-moment-items.ts';
@@ -37,7 +39,8 @@ export function buildEdit(parts: MomentParts) {
         return invalid([], 'pass title alone, or first and last together');
       }
 
-      const planned = await readPlannedEdit(tx, parts, input, tx.action.cause);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const planned = await readPlannedEdit(tx, parts, asked, tx.action.cause);
 
       return planned.kind === 'refused' ? planned : undefined;
     },
@@ -57,7 +60,8 @@ export function buildEdit(parts: MomentParts) {
     },
     sources: pickTouchedMoments,
     apply: async (tx, input) => {
-      const planned = await readPlannedEdit(tx, parts, input, tx.action.cause);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const planned = await readPlannedEdit(tx, parts, asked, tx.action.cause);
 
       if (planned.kind === 'refused') {
         return planned;
@@ -107,7 +111,7 @@ type EditInput = z.infer<ReturnType<typeof buildEditInput>>;
 async function readPlannedEdit(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
-  input: EditInput,
+  input: EditInput & { readonly asker: HeldQuery },
   cause: ActionOrigin['cause'],
 ): Promise<PlannedEdit> {
   const found = await readChangeableMoment(tx, parts, input);

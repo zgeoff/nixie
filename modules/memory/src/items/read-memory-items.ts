@@ -1,8 +1,11 @@
 import type { ReadTx } from '@heynixie/kernel';
-import type { ItemRead, Versioned } from '@heynixie/versions';
+import type { HeldItem, ItemRead, Reach, Versioned } from '@heynixie/versions';
 import { MEMORY_ITEM_TYPE } from '../constants.ts';
+import type { MemoryParts } from '../operations/types.ts';
 import type { FactsTable, MemoryScope } from '../types.ts';
-import type { MemoryItems, StoredBody } from './build-memory-items.ts';
+import type { StoredBody } from './build-memory-items.ts';
+import { readHeldMemory } from './read-held-memory.ts';
+import { readOtherAgentName } from './read-other-agent-name.ts';
 
 export interface FoundItem {
   readonly kind: 'found';
@@ -13,6 +16,15 @@ export interface FoundItem {
 
   // When the text or the end time was last edited.
   readonly editedAtMs: number;
+
+  // whose it is, and whether every agent sees it
+  readonly held: HeldItem;
+
+  // the agent that a note about itself is about, when that isn't the reader
+  readonly aboutName: string | null;
+
+  // the agent that it belongs to, when that isn't the reader
+  readonly agentName: string | null;
 }
 
 export type ItemLookup =
@@ -22,15 +34,22 @@ export type ItemLookup =
 
 // Each item at its current version with that version's clear facts, in the order given, in a few
 // statements for them all. A forgotten item reads as missing, so a short ID never comes to name it
-// again.
+// again. So does an item out of the caller's reach, whose words are never opened.
 export async function readMemoryItems(
   tx: ReadTx<MemoryScope>,
-  items: MemoryItems,
+  parts: Pick<MemoryParts, 'items' | 'agents' | 'readAgentName'>,
   itemIDs: readonly string[],
+  reach: Reach,
 ): Promise<readonly ItemLookup[]> {
-  const reads = await items.readMany(
+  const held = await readHeldMemory(tx, parts, { reach, itemIDs });
+
+  const reads = await parts.items.readMany(
     tx,
-    itemIDs.map((id) => ({ type: MEMORY_ITEM_TYPE, id })),
+    itemIDs.filter((id) => held.has(id)).map((id) => ({ type: MEMORY_ITEM_TYPE, id })),
+  );
+
+  const readOf = new Map(
+    itemIDs.filter((id) => held.has(id)).map((id, index) => [id, reads[index]]),
   );
 
   const foundIDs = reads.flatMap((read) => (read.kind === 'found' ? [read.item.item.id] : []));
@@ -39,7 +58,32 @@ export async function readMemoryItems(
 
   const rowOf = new Map(rows.map((row) => [row.item_id, row]));
 
-  return reads.map((read) => toItemLookup(read, rowOf));
+  const lookups: ItemLookup[] = [];
+
+  for (const id of itemIDs) {
+    const read = readOf.get(id);
+    const owner = held.get(id);
+
+    if (read === undefined || owner === undefined) {
+      lookups.push({ kind: 'missing' });
+      continue;
+    }
+
+    const lookup = toItemLookup(read, rowOf, owner);
+
+    if (lookup.kind !== 'found') {
+      lookups.push(lookup);
+      continue;
+    }
+
+    const agentName = await readOtherAgentName(tx, parts, owner);
+
+    const aboutName = lookup.item.body.subject === 'self' ? agentName : null;
+
+    lookups.push({ ...lookup, aboutName, agentName });
+  }
+
+  return lookups;
 }
 
 function readCurrentFacts(tx: ReadTx<MemoryScope>, itemIDs: readonly string[]) {
@@ -70,6 +114,7 @@ type CurrentFacts = Awaited<ReturnType<typeof readCurrentFacts>>[number];
 function toItemLookup(
   read: ItemRead<StoredBody>,
   rowOf: ReadonlyMap<string, CurrentFacts>,
+  held: HeldItem,
 ): ItemLookup {
   if (read.kind === 'damaged') {
     return { kind: 'damaged', detail: read.detail };
@@ -90,5 +135,15 @@ function toItemLookup(
   // An imported item may not have brought the version of its last edit.
   const editedAtMs = atMs ?? createdAtMs;
 
-  return { kind: 'found', item: read.item, facts, createdAtMs, changedAtMs, editedAtMs };
+  return {
+    kind: 'found',
+    item: read.item,
+    facts,
+    createdAtMs,
+    changedAtMs,
+    editedAtMs,
+    held,
+    aboutName: null,
+    agentName: null,
+  };
 }

@@ -37,11 +37,11 @@ export function KeySection(props: KeySectionProps): ReactNode {
       <p className={pageStyles.muted}>
         During a call, we send your voice, the agent’s persona and instructions, and tool results to{' '}
         {read.service}, from {read.company}, at {read.origin}. Each time the call connects or
-        reconnects, we send recent chat. For an agent with shared memory, we also send{' '}
-        {read.company} the memory index: a short line for each memory (or the start of its text, if
-        it has none), grouped by topic, with some left out when a topic is long or space runs short.
-        For a short memory, that can be its whole text. When the assistant looks up a memory on the
-        call, we send what it finds too.
+        reconnects, we send recent chat. For an agent with memory, we also send {read.company} the
+        memory index: a short line for each of that agent’s memories and each system one (or the
+        start of its text, if it has none), grouped by topic, with some left out when a topic is
+        long or space runs short. For a short memory, that can be its whole text. When the assistant
+        looks up a memory on the call, we send what it finds too.
       </p>
       <form
         aria-label={`Connect ${read.service}`}

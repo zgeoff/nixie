@@ -1,5 +1,6 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ApplyTx, Operation } from '@heynixie/kernel';
+import { heldItemFields } from '@heynixie/versions';
 import { z } from 'zod';
 import { formatChecklist } from '../../checklist/format-checklist.ts';
 import {
@@ -15,6 +16,7 @@ import { backlinkView, linkView } from '../../links/link-view.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteLinks } from '../../reads/read-note-links.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
@@ -26,6 +28,7 @@ import type { NoteContent, NoteRow, NotebookParts, NotebookScope } from '../../t
 const textMatch = z.strictObject({ part: z.int(), text: z.string() });
 
 const readOutput = z.strictObject({
+  ...heldItemFields,
   kind: z.literal('note'),
   noteID: noteIDSchema,
   shortID: z.string(),
@@ -89,7 +92,8 @@ export function buildRead(
     recordsUse: [NOTE_READ_KIND],
     describe: () => ({ sentence: 'Read a note', fields: [] }),
     apply: async (tx, input) => {
-      const row = await readNoteRow(tx, input.noteID);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const row = await readNoteRow(tx, input.noteID, asker);
 
       if (row === null) {
         return refuse({ kind: 'not-found' });
@@ -134,6 +138,8 @@ export function buildRead(
       }
 
       return done({
+        agentID: row.agentID,
+        isSystem: row.isSystem,
         kind: 'note',
         noteID,
         shortID: row.shortID,

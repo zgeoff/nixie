@@ -22,6 +22,7 @@ import { skills } from '@heynixie/skills';
 import { createLegacyTasks } from '@heynixie/tasks';
 import { createTime } from '@heynixie/time';
 import invariant from 'tiny-invariant';
+import { buildNixieAgentLookup } from '../agents/build-nixie-agent-lookup.ts';
 import { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import { buildOrdinaryOptions } from '../agents/build-ordinary-options.ts';
 import { buildProfilePorts } from '../agents/build-profile-ports.ts';
@@ -35,6 +36,7 @@ import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
 import { makeReadShortID } from '../notebook/make-read-short-id.ts';
 import { makeDescribeRecord } from '../records/make-describe-record.ts';
+import { makeReadIsHidden } from '../records/make-read-is-hidden.ts';
 import { CONTEXT_CALLER, CONVERSATION_FEATURE, RULE_SETTINGS } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { writeThreadUpgrade } from '../upgrade/write-thread-upgrade.ts';
@@ -129,7 +131,23 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const threading = inboxes.threading;
   const readZone = threading.readZone;
-  const words = createModelWords({ readZone, files: needs.files.readThreadFile });
+
+  // The user types each command on the host, so what it does is the user's own.
+  const isUser = (actor: Pick<Actor, 'id'>) => isOwner(actor) || actor.id === actors.host.id;
+
+  const agentLookup = buildNixieAgentLookup({
+    isUser,
+    originalActorID: actors.assistant.id,
+    readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
+  });
+
+  const readIsHidden = makeReadIsHidden([
+    (wired, actor, subject): Promise<boolean> => remembering.readIsHidden(wired, actor, subject),
+    (wired, actor, subject): Promise<boolean> => keeping.readIsHidden(wired, actor, subject),
+    (wired, actor, subject): Promise<boolean> => momentKeeping.readIsHidden(wired, actor, subject),
+  ]);
+
+  const words = createModelWords({ readZone, files: needs.files.readThreadFile, readIsHidden });
   const readPolicy: Policy = (wired, input) => policy(wired, input);
 
   const prompts = buildNixiePromptPorts({
@@ -207,9 +225,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
   });
 
-  // The user types each command on the host, so what it does is the user's own.
-  const isUser = (actor: Pick<Actor, 'id'>) => isOwner(actor) || actor.id === actors.host.id;
-
   const describeRecord = makeDescribeRecord({
     isOwner: isUser,
     ownerName,
@@ -223,6 +238,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const keeping = buildNixieNotebook({
     isOwner,
+    agents: agentLookup,
+    threadActor: actors.assistant,
+    readIsHidden,
     ownerName,
     describeRecord,
     readIsRetired: (wired, action, subject): Promise<boolean> =>
@@ -236,6 +254,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const remembering = buildNixieMemory({
     isOwner: isUser,
+    agents: agentLookup,
+    readAgentName: agentLookup.readAgentName,
+    readIsHidden,
     ownerName,
     describeRecord,
     readLinksTo: keeping.readLinksTo,
@@ -257,6 +278,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const momentKeeping = buildNixieMoments({
     ownerName,
+    agents: agentLookup,
+    threadActor: actors.assistant,
     readRecord: threading.readRecord,
     ordinary: chatting.ordinary,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
@@ -265,10 +288,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     linked: buildLinkedMemory({ isUser, words, memory: remembering }),
   });
 
-  const telling = createTime({
-    readZone,
-    readZoneSource: threading.readZoneSource,
-  });
+  const telling = createTime({ readZone, readZoneSource: threading.readZoneSource });
 
   const reminding = createReminders({
     threadID: CONVERSATION_THREAD_ID,
@@ -322,7 +342,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     reach,
     surfaces,
     collectOperations: (features) => collectNixieOperations([...features, threading.owner]),
-    memory: remembering.feature,
     accounts: needs.agentAccounts,
     pickSkills: skilling.pickNamed,
     places: needs.ruling,

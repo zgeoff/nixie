@@ -10,8 +10,7 @@ import type { AgentRead, AgentsOptions } from '../types.ts';
 
 interface AccessParts {
   readonly versions: AgentReadParts['versions'];
-  readonly options: AgentReadParts['options'] &
-    Pick<AgentsOptions, 'keptOperations' | 'memoryOperations' | 'accounts'>;
+  readonly options: AgentReadParts['options'] & Pick<AgentsOptions, 'keptOperations' | 'accounts'>;
 }
 
 export async function readAccessRefusal(
@@ -45,10 +44,6 @@ function pickProfileRefusal(
   options: AccessParts['options'],
 ): string | null {
   const operation = asked.operation;
-
-  if (!read.profile.sharedMemory && options.memoryOperations.includes(operation)) {
-    return 'the agent has no shared memory';
-  }
 
   const isGiven =
     read.access.kind === 'distribution' ||

@@ -11,11 +11,8 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
   const acted: string[] = [];
 
   const readContext = makeMemoryContext({
-    includesThread: (threadID) => threadID !== 'task-thread',
-    includesNews: (threadID) => threadID === 'thread-1',
     canRecall: true,
     relatedAfter: ['reminders.set'],
-    conversationThreadID: 'thread-1',
     nowMs: () => ctx.clock.now(),
     newID: () => 'fresh',
     ownerName: 'Robin',
@@ -129,7 +126,10 @@ test('it sends a matched item once while the loop says the next request still ca
   const first = await ctx.readContext([], query);
   const second = await ctx.readContext(first, query);
 
-  expect([first.length, second]).toStrictEqual([1, []]);
+  expect([first.map((block) => block.title), second]).toStrictEqual([
+    ['Memory index', 'Memory that may bear on this turn'],
+    [],
+  ]);
 });
 
 test('it tells a lapsed item in the news once', async () => {
@@ -180,16 +180,6 @@ test('it fails when memory could not be read', async () => {
   );
 });
 
-test('it reads no memory for a thread that has not opted in', async () => {
-  const ctx = await setupTest();
-
-  await ctx.remember('Name is Robin');
-
-  const blocks = await ctx.readContext([], { threadID: 'task-thread' });
-
-  expect({ blocks, acted: ctx.acted }).toStrictEqual({ blocks: [], acted: [] });
-});
-
 test("it keeps reading memory for a thread that carries more shown items than the cap, of its own and of others', and resends nothing it still carries", async () => {
   const ctx = await setupTest();
 
@@ -208,7 +198,10 @@ test("it keeps reading memory for a thread that carries more shown items than th
     givenItems: [...carried.flat(), ...first.flatMap((block) => block.shownItems ?? [])],
   });
 
-  expect([first.length, blocks]).toStrictEqual([1, []]);
+  expect([first.map((block) => block.title), blocks]).toStrictEqual([
+    ['Memory index', 'Memory that may bear on this turn'],
+    [],
+  ]);
 });
 
 test('it reads nothing when it is asked only about what an action changed', async () => {
@@ -256,6 +249,58 @@ test('it tells the conversation once of a change that you made on the page', asy
     ],
     after: [],
   });
+});
+
+test('it tells a transcript that replaces an older one of a change that the older one never heard', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Waters the ferns on Mondays');
+  const older = await ctx.readContext([], { opening: 'first' });
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'Waters the ferns on Fridays',
+    }),
+  );
+
+  const opened = await ctx.readContext([], {
+    opening: 'model',
+    heardItems: older.flatMap((block) => block.shownItems ?? []),
+  });
+
+  const after = await ctx.readContext(opened);
+
+  expect({ opened: opened.map((block) => block.text), after }).toStrictEqual({
+    opened: [
+      expect.stringContaining(`[${written.shortID}]`),
+      expect.stringContaining('Waters the ferns on Fridays'),
+    ],
+    after: [],
+  });
+});
+
+test('it tells a summarised transcript of a change once, when it still carries the news', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Waters the ferns on Mondays');
+  const older = await ctx.readContext([], { opening: 'first' });
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'Waters the ferns on Fridays',
+    }),
+  );
+
+  const news = await ctx.readContext(older);
+
+  const opened = await ctx.readContext(news, {
+    opening: 'compaction',
+    heardItems: older.flatMap((block) => block.shownItems ?? []),
+  });
+
+  expect(opened.map((block) => block.title)).toStrictEqual(['Memory index']);
 });
 
 test('it brings an item that bears on what a step changed, and only once', async () => {

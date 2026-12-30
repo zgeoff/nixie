@@ -135,25 +135,15 @@ export function agents(options: AgentsOptions) {
         actorID: identity.actor.id,
         grant: identity.lifetime,
         model: profile.model,
-        memory: profile.sharedMemory,
+        memory: profile.hasMemory,
         onlyUses: pickAccountLimits(profile.accounts, options.accounts.types),
       } as const;
 
-      if (access.kind === 'distribution' && profile.sharedMemory) {
+      if (access.kind === 'distribution') {
         return active;
       }
 
-      const operations =
-        access.kind === 'listed'
-          ? [...access.operations, ...options.keptOperations]
-          : tx.wired.readInstalled().operations.map((listing) => listing.operation);
-
-      return {
-        ...active,
-        operations: operations.filter(
-          (operation) => profile.sharedMemory || !options.memoryOperations.includes(operation),
-        ),
-      };
+      return { ...active, operations: [...access.operations, ...options.keptOperations] };
     }),
 
     // The same, by the actor that an action carries.

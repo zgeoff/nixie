@@ -8,10 +8,11 @@ import { CHANGES_NOTES, NOTE_SUBJECT_TYPE } from '../../constants.ts';
 import { noteInput } from '../../inputs/note-input.ts';
 import type { NoteInput } from '../../inputs/note-input.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
+import { readAsker } from '../../reads/read-asker.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
-import type { NotebookScope } from '../../types.ts';
+import type { NotebookParts, NotebookScope } from '../../types.ts';
 
 const stateOutput = z.strictObject({ kind: z.enum(['retired', 'restored', 'unchanged']) });
 
@@ -32,6 +33,7 @@ const words = {
 
 export function buildChangeState(
   change: 'retire' | 'restore',
+  parts: NotebookParts,
 ): Operation<
   NotebookScope,
   NoteInput,
@@ -47,14 +49,18 @@ export function buildChangeState(
     output: stateOutput,
     refusal: noteRefusals.notFound,
     describeRefusal: describeNoteRefusal,
-    check: async (input, tx) =>
-      (await readNote(tx, input.noteID)) === null ? refuse({ kind: 'not-found' }) : undefined,
+    check: async (input, tx) => {
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const note = await readNote(tx, input.noteID, asker);
+
+      return note === null ? refuse({ kind: 'not-found' }) : undefined;
+    },
     impact: (input) => ({
       ...CHANGES_NOTES,
       uses: [{ type: NOTE_SUBJECT_TYPE, id: input.noteID }],
     }),
     describe: async (input, tx) => {
-      const note = await readCardNote(tx, input.noteID);
+      const note = await readCardNote(tx, parts, input.noteID);
 
       const isPrivate = note?.row.isPrivate === true;
 
@@ -65,7 +71,8 @@ export function buildChangeState(
       };
     },
     apply: async (tx, input) => {
-      const note = await readNote(tx, input.noteID);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const note = await readNote(tx, input.noteID, asker);
 
       if (note === null) {
         return refuse({ kind: 'not-found' });

@@ -39,6 +39,11 @@ export const MOMENTS_STORY: StoryPart = {
 
     await nixie.act('moments.forget', { momentID: peasMoment.momentID, version: 1 });
 
+    await nixie.act('moments.mark-system', {
+      items: [{ momentID, version: 7 }],
+      isSystem: true,
+    });
+
     nixie.addRead({ operation: 'moments.read', input: { momentID, include: 'all' } });
   },
   reads: [
@@ -140,7 +145,7 @@ async function writeReflection(nixie: StoryNixie, momentID: string): Promise<voi
 const memoryItem = z.object({ itemID: z.string() });
 
 async function writeLinks(nixie: StoryNixie, momentID: string): Promise<void> {
-  const remembered = await nixie.act('memory.remember', {
+  const remembered = await nixie.actAs('assistant', 'memory.remember', {
     text: 'The beans like shade.',
     subject: 'shared',
     gist: 'where the beans go',

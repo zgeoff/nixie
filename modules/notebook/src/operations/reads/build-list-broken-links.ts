@@ -1,5 +1,5 @@
 import { done, field } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { ApplyTx, NoIntent, Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { BROKEN_LINKS_SHOWN, READS_NOTES } from '../../constants.ts';
 import { brokenLinksInput } from '../../inputs/broken-links-input.ts';
@@ -8,12 +8,20 @@ import { linkFields } from '../../links/link-view.ts';
 import { subjectSchema, toSubject } from '../../links/to-subject.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
 import { pickNoteSources } from '../../reads/pick-note-sources.ts';
+import { readAsker } from '../../reads/read-asker.ts';
+import { readIsTargetHidden } from '../../reads/read-is-target-hidden.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
 import type { LinkReason } from '../../reads/read-link-reasons.ts';
 import { readLinks } from '../../reads/read-links.ts';
 import { readNoteContents } from '../../reads/read-note-contents.ts';
 import { readNoteRows } from '../../reads/read-note-row.ts';
-import type { LinksTable, NoteContent, NoteRow, NotebookScope } from '../../types.ts';
+import type {
+  LinksTable,
+  NoteContent,
+  NoteRow,
+  NotebookParts,
+  NotebookScope,
+} from '../../types.ts';
 
 const brokenLink = z.strictObject({
   ...linkFields,
@@ -30,11 +38,9 @@ const brokenLinksOutput = z.strictObject({ links: z.array(brokenLink), total: z.
 
 type BrokenLinksOutput = z.infer<typeof brokenLinksOutput>;
 
-export function buildListBrokenLinks(): Operation<
-  NotebookScope,
-  BrokenLinksInput,
-  BrokenLinksOutput
-> {
+export function buildListBrokenLinks(
+  parts: NotebookParts,
+): Operation<NotebookScope, BrokenLinksInput, BrokenLinksOutput> {
   return {
     description:
       'Lists the links in your notebook whose target was forgotten, up to 50, and how many there are. The links of the note edited longest ago come first. Use it to tidy the notebook. Take each one away with notebook_unlink, or link the note to something else.',
@@ -49,7 +55,8 @@ export function buildListBrokenLinks(): Operation<
         output.links.map((link) => link.fromNoteID),
       ),
     apply: async (tx) => {
-      const rows = await readNoteRows(tx);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const rows = await readNoteRows(tx, asker);
       const links = await readLinks(tx);
 
       const shown = links.flatMap((link) => {
@@ -60,6 +67,7 @@ export function buildListBrokenLinks(): Operation<
 
       const gone = await readGoneTargets(
         tx,
+        parts,
         shown.map((entry) => entry.link),
       );
 
@@ -96,15 +104,22 @@ export function buildListBrokenLinks(): Operation<
   };
 }
 
+// The targets that were forgotten, leaving out each one that was out of the reader's reach.
 async function readGoneTargets(
-  tx: ReadTx<NotebookScope>,
+  tx: ApplyTx<NotebookScope, NoIntent>,
+  parts: NotebookParts,
   links: readonly LinksTable[],
 ): Promise<ReadonlySet<string>> {
   const targets = new Map(links.map((link) => [toTargetKey(link), link]));
   const gone = new Set<string>();
 
   for (const [key, link] of targets) {
-    if ((await tx.readSubjectState({ type: link.to_type, id: link.to_id })) !== 'present') {
+    const subject = { type: link.to_type, id: link.to_id };
+
+    if (
+      (await tx.readSubjectState(subject)) !== 'present' &&
+      !(await readIsTargetHidden(tx, parts, tx.action.actor, subject))
+    ) {
       gone.add(key);
     }
   }

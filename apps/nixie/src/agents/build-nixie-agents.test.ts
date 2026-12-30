@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { field as inputField } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
 import type { RuleInput } from '@heynixie/rules';
@@ -188,7 +189,7 @@ test.each([
   },
 );
 
-test('it gives an agent every tool and shared memory when nobody chose, and its clone the same', async () => {
+test('it gives an agent every tool and memory when nobody chose, and its clone the same', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
@@ -219,7 +220,7 @@ test('it gives an agent every tool and shared memory when nobody chose, and its 
 
   expect({ added, read }).toMatchObject({
     added: [original, original],
-    read: { access: { kind: 'distribution' }, profile: { sharedMemory: true } },
+    read: { access: { kind: 'distribution' }, profile: { hasMemory: true } },
   });
 });
 
@@ -324,37 +325,6 @@ test.each([
   },
 );
 
-test('it says on the card that every tool leaves out those that need shared memory while it is off', async () => {
-  const ctx = await setupTest();
-
-  const nixie = ctx.readRunning().nixie;
-
-  const agent = await ctx.createAgent({ tools: [] });
-
-  const agentID = inputField.id('agents.agent').parse(agent.agentID);
-
-  await nixie.host
-    .capability(nixie.actors.assistant, ['agents.edit'])
-    .act('agents.edit', { agentID, tools: null });
-
-  const questions = await nixie.you.act('kernel.questions', { state: 'open' });
-
-  invariant(questions.kind === 'done');
-
-  expect(questions.value[0]?.description).toMatchObject({
-    kind: 'drawn',
-    value: {
-      fields: [
-        {
-          label: 'Tools',
-          value:
-            'Every tool, with each one nixie gains later. Those that need shared memory stay off',
-        },
-      ],
-    },
-  });
-});
-
 test('it keeps the waiting question of an agent that you give every tool', async () => {
   const ctx = await setupTest();
 
@@ -404,7 +374,7 @@ test('it shows what a new agent may do on its card, and no rule that names the a
   invariant(question?.description.kind === 'drawn', 'the card has its description');
 
   expect(question.description.value.fields).toStrictEqual([
-    { label: 'Shared memory', value: 'On, and read as each of its turns begins' },
+    { label: 'Memory', value: 'On, and read as each of its turns begins' },
     { label: 'Tools', value: 'Every tool, with each one nixie gains later' },
     { label: 'Accounts', value: 'None' },
     { label: 'Skills', value: 'None' },
@@ -546,7 +516,7 @@ test('it makes the agent once you approve what a rule of yours would have allowe
 
 test('it gives an agent no allow that a rule gives the assistant', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+  const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
 
   const nixie = ctx.readRunning().nixie;
 
@@ -558,7 +528,7 @@ test('it gives an agent no allow that a rule gives the assistant', async () => {
   });
 
   const first = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
-  const second = await writeTestNote(nixie, { title: 'Bulbs', body: 'Rows.' });
+  const second = await writeTestNote(nixie, { title: 'Bulbs', body: 'Rows.' }, agent.actor);
 
   invariant(first.kind === 'done' && second.kind === 'done', 'both notes are written');
 
@@ -578,7 +548,7 @@ test('it gives an agent no allow that a rule gives the assistant', async () => {
 
 test('it lets a rule that names an agent allow what asks the assistant', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+  const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
 
   const nixie = ctx.readRunning().nixie;
 
@@ -589,7 +559,7 @@ test('it lets a rule that names an agent allow what asks the assistant', async (
     effects: ['notebook.forget'],
   });
 
-  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' });
+  const note = await writeTestNote(nixie, { title: 'Seeds', body: 'Rows.' }, agent.actor);
 
   invariant(note.kind === 'done', 'the note is written');
 
@@ -670,7 +640,7 @@ test('it edits the installed profile while keeping its actor over a restart', as
     profile: {
       name: 'Larch',
       model: 'careful',
-      sharedMemory: false,
+      hasMemory: false,
       accounts: null,
       skills: null,
       places: null,
@@ -828,11 +798,15 @@ test('it prevents retirement while an agent is the current default', async () =>
 
 test('it withdraws an open approval after the agent loses the tool', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+  const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
 
   const nixie = ctx.readRunning().nixie;
 
-  const note = await writeTestNote(nixie, { title: 'Packing list', body: 'Two rolls of tape.' });
+  const note = await writeTestNote(
+    nixie,
+    { title: 'Packing list', body: 'Two rolls of tape.' },
+    agent.actor,
+  );
 
   invariant(note.kind === 'done');
 
@@ -855,7 +829,7 @@ test('it withdraws an open approval after the agent loses the tool', async () =>
 
 test('it previews approvals and scheduled threads on the retirement card and keeps the thread reminder', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['notebook_forget'] });
+  const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
   const destination = await ctx.openReminderThread(agent.agentID);
 
   const nixie = ctx.readRunning().nixie;
@@ -883,7 +857,11 @@ test('it previews approvals and scheduled threads on the retirement card and kee
     effects: ['agents.edit', 'agents.retire'],
   });
 
-  const note = await writeTestNote(nixie, { title: 'Plant labels', body: 'Use a waterproof pen.' });
+  const note = await writeTestNote(
+    nixie,
+    { title: 'Plant labels', body: 'Use a waterproof pen.' },
+    agent.actor,
+  );
 
   invariant(note.kind === 'done');
 
@@ -1000,7 +978,7 @@ test('it previews and withdraws a request to retire the same target', async () =
   });
 });
 
-test('it prevents a cached grant from reading shared memory after the setting is switched off', async () => {
+test('it keeps an agent the grant of its memory tools when you turn memory off', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: ['memory_recall'], memory: true });
 
@@ -1012,12 +990,12 @@ test('it prevents a cached grant from reading shared memory after the setting is
   invariant(edited.kind === 'done');
 
   const old = await capability.act('memory.recall', { query: 'Wallpaper samples' });
+  const listed = await ctx.listAgents();
 
-  const current = await nixie.host
-    .capability(agent.actor, ['memory.recall'])
-    .act('memory.recall', { query: 'Wallpaper samples' });
-
-  expect([old.kind, current.kind]).toStrictEqual(['revoked', 'denied']);
+  expect({
+    old: old.kind,
+    tools: listed.find((one) => one.agentID === agent.agentID)?.tools,
+  }).toStrictEqual({ old: 'done', tools: ['memory_recall'] });
 });
 
 test('it knows each agent and its actor again at the next start', async () => {
@@ -1033,3 +1011,408 @@ test('it knows each agent and its actor again at the next start', async () => {
 
   expect(set.kind).toBe('done');
 });
+
+test('it lets an agent with memory off use its memory tools on its own memories and the system ones', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+  const thread = { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] };
+  const fact = { topic: 'Home', subject: 'owner' } as const;
+
+  const sources = {
+    sourceIDs: [{ type: 'threads.thread' as const, id: CONVERSATION_THREAD_ID }],
+  };
+
+  const original = nixie.host.capability(nixie.actors.assistant, ['memory.remember'], thread);
+
+  const shared = await original.act('memory.remember', {
+    ...fact,
+    ...sources,
+    text: 'The greenhouse key hangs by the back door',
+    gist: 'greenhouse key',
+    isSystem: true,
+  });
+
+  const kept = await original.act('memory.remember', {
+    ...fact,
+    ...sources,
+    text: 'The greenhouse heater is new',
+    gist: 'greenhouse heater',
+  });
+
+  invariant(shared.kind === 'done' && kept.kind === 'done', 'the original agent saved both');
+
+  const second = await ctx.createAgent({
+    tools: ['memory_remember', 'memory_recall', 'memory_edit', 'memory_retire'],
+    memory: false,
+  });
+
+  const agent = nixie.host.capability(
+    second.actor,
+    ['memory.remember', 'memory.recall', 'memory.edit', 'memory.retire'],
+    thread,
+  );
+
+  const own = await agent.act('memory.remember', {
+    ...fact,
+    ...sources,
+    text: 'The greenhouse vent sticks',
+    gist: 'greenhouse vent',
+  });
+
+  invariant(own.kind === 'done', () => JSON.stringify(own));
+
+  const recalled = await agent.act('memory.recall', {
+    itemIDs: [shared.value.itemID, own.value.itemID, kept.value.itemID],
+  });
+
+  const edited = await agent.act('memory.edit', {
+    itemID: shared.value.itemID,
+    version: 1,
+    text: 'The greenhouse key hangs by the front door',
+  });
+
+  const retired = await agent.act('memory.retire', { itemID: own.value.itemID, version: 1 });
+
+  expect({ recalled, edited, retired }).toMatchObject({
+    recalled: {
+      value: {
+        items: [{ itemID: shared.value.itemID }, { itemID: own.value.itemID }],
+        missing: [kept.value.itemID],
+      },
+    },
+    edited: { kind: 'done' },
+    retired: { kind: 'done' },
+  });
+});
+
+test('it takes memory tools for an agent with memory off when you create, edit and clone it', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const created = await nixie.you.act('agents.create', {
+    name: 'Juniper',
+    memory: false,
+    tools: ['memory_recall'],
+  });
+
+  invariant(created.kind === 'done', () => JSON.stringify(created));
+
+  const edited = await nixie.you.act('agents.edit', {
+    agentID: created.value.agentID,
+    memory: false,
+    tools: ['memory_recall', 'memory_edit'],
+  });
+
+  const cloned = await nixie.you.act('agents.clone', {
+    agentID: created.value.agentID,
+    name: 'Rush',
+  });
+
+  const [, ...added] = await ctx.listAgents();
+
+  expect({
+    edited: edited.kind,
+    cloned: cloned.kind,
+    added: added.map((agent) => ({ memory: agent.memory, tools: agent.tools?.toSorted() })),
+  }).toStrictEqual({
+    edited: 'done',
+    cloned: 'done',
+    added: [
+      { memory: false, tools: ['memory_edit', 'memory_recall'] },
+      { memory: false, tools: ['memory_edit', 'memory_recall'] },
+    ],
+  });
+});
+
+test('it gives the original agent the notes and moments saved without a mark, retired too', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const posted = await nixie.you.act('conversation.post', { text: 'Water the beds at dusk' });
+
+  invariant(posted.kind === 'done');
+
+  const reach = ['notebook.write', 'notebook.read', 'moments.keep', 'moments.read'] as const;
+  const thread = { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] };
+  const original = nixie.host.capability(nixie.actors.assistant, [...reach], thread);
+  const said = { type: 'threads.message', id: posted.value.messageID } as const;
+
+  const written = await original.act('notebook.write', { title: 'Beds', body: 'Water.' });
+  const kept = await original.act('moments.keep', { first: said, last: said, title: 'Beds' });
+
+  invariant(written.kind === 'done', () => JSON.stringify(written));
+  invariant(kept.kind === 'done', () => JSON.stringify(kept));
+
+  const noteID = written.value.noteID;
+  const momentID = kept.value.momentID;
+
+  await original.act('notebook.read', { noteID });
+
+  const second = await ctx.createAgent({ tools: ['notebook_read', 'moments_read'] });
+
+  const retiring = nixie.host.capability(
+    nixie.actors.assistant,
+    ['notebook.retire', 'moments.retire'],
+    thread,
+  );
+
+  const noteRetired = await retiring.act('notebook.retire', { noteID });
+
+  invariant(noteRetired.kind === 'done', () => JSON.stringify(noteRetired));
+
+  await retiring.act('moments.retire', { momentID, version: 1 });
+
+  const other = nixie.host.capability(second.actor, [...reach]);
+
+  const listed = await ctx.listAgents();
+
+  const agentID = listed.find((agent) => agent.isOriginal)?.agentID;
+
+  expect({
+    seen: [
+      await other.act('notebook.read', { noteID }),
+      await other.act('moments.read', { momentID }),
+    ],
+    kept: [
+      await original.act('notebook.read', { noteID }),
+      await original.act('moments.read', { momentID }),
+    ],
+  }).toMatchObject({
+    seen: [
+      { kind: 'refused', refusal: { kind: 'not-found' } },
+      { kind: 'refused', refusal: { kind: 'not-found' } },
+    ],
+    kept: [
+      { kind: 'done', value: { agentID, isSystem: false, isRetired: true } },
+      { kind: 'done', value: { agentID, isSystem: false, state: 'retired' } },
+    ],
+  });
+});
+
+test('it gives the original agent what you saved before agents had their own, retired too', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+  const yours = nixie.host.capability(nixie.actors.owner, ['memory.remember']);
+
+  const remembered = await yours.act('memory.remember', {
+    text: 'The shed key hangs by the door.',
+    gist: 'where the shed key is',
+    topic: 'Home',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  const itemID = remembered.value.itemID;
+
+  await nixie.you.act('memory.retire', { itemID, version: 1 });
+
+  const second = await ctx.createAgent({ tools: ['memory_recall'], memory: true });
+
+  const input = { itemIDs: [itemID], includeRetired: true };
+
+  const seen = await nixie.host
+    .capability(second.actor, ['memory.recall'])
+    .act('memory.recall', input);
+
+  const original = await nixie.host
+    .capability(nixie.actors.assistant, ['memory.recall'])
+    .act('memory.recall', input);
+
+  const listed = await ctx.listAgents();
+
+  expect({ seen, original }).toMatchObject({
+    seen: { value: { items: [], missing: [itemID] } },
+    original: {
+      value: {
+        items: [
+          { itemID, isSystem: false, agentID: listed.find((agent) => agent.isOriginal)?.agentID },
+        ],
+      },
+    },
+  });
+});
+
+test("it refuses to forget another agent's system memory without asking you first", async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+  const thread = { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] };
+
+  const remembered = await nixie.host
+    .capability(nixie.actors.assistant, ['memory.remember'], thread)
+    .act('memory.remember', {
+      text: 'The greenhouse key hangs by the back door',
+      gist: 'greenhouse key',
+      topic: 'Home',
+      subject: 'owner',
+      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      isSystem: true,
+    });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  const second = await ctx.createAgent({ tools: ['memory_forget'] });
+
+  const forgotten = await nixie.host
+    .capability(second.actor, ['memory.forget'], thread)
+    .act('memory.forget', {
+      items: [{ itemID: remembered.value.itemID, version: 1, state: 'active' }],
+    });
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  expect({ forgotten, open }).toMatchObject({
+    forgotten: { kind: 'refused', refusal: { kind: 'not-own' } },
+    open: { kind: 'done', value: [] },
+  });
+});
+
+test('it names each memory on the card that asks you before an agent forgets it', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const assistant = nixie.host.capability(
+    nixie.actors.assistant,
+    ['memory.remember', 'memory.forget'],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
+
+  const remembered = await assistant.act('memory.remember', {
+    text: 'The greenhouse key hangs by the back door',
+    gist: 'greenhouse key',
+    topic: 'Home',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  await assistant.act('memory.forget', {
+    items: [{ itemID: remembered.value.itemID, version: 1, state: 'active' }],
+  });
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  expect(open).toMatchObject({
+    kind: 'done',
+    value: [
+      {
+        description: {
+          value: {
+            fields: [{ label: 'Memory', value: `${remembered.value.shortID}: greenhouse key` }],
+          },
+        },
+      },
+    ],
+  });
+});
+
+test('it lets you read, mark and forget what a retired agent saved', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const second = await ctx.createAgent({ tools: ['memory_remember'], memory: true });
+
+  const remembered = await nixie.host
+    .capability(second.actor, ['memory.remember'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('memory.remember', {
+      text: 'The roses need shade.',
+      gist: 'where the roses go',
+      topic: 'Garden',
+      subject: 'owner',
+      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  const listed = await ctx.listAgents();
+
+  const itemID = remembered.value.itemID;
+
+  await nixie.you.act('agents.retire', { agentID: second.agentID });
+
+  const read = await nixie.you.act('memory.recall', { itemIDs: [itemID] });
+
+  const marked = await nixie.you.act('memory.mark-system', {
+    items: [{ itemID, version: 1 }],
+    isSystem: true,
+  });
+
+  const forgotten = await nixie.you.act('memory.forget', {
+    items: [{ itemID, version: 1, state: 'active' }],
+  });
+
+  expect({ listed: listed.length, read, marked, forgotten }).toMatchObject({
+    listed: 2,
+    read: { value: { items: [{ itemID, agentID: second.agentID }] } },
+    marked: { kind: 'done' },
+    forgotten: { kind: 'done' },
+  });
+});
+
+test.each(['notebook', 'moments'] as const)(
+  'it asks you before an agent marks a %s item system, when your rules ask before an edit',
+  async (feature) => {
+    const ctx = await setupTest();
+
+    const nixie = ctx.readRunning().nixie;
+
+    const posted = await nixie.you.act('conversation.post', { text: 'Water the beds at dusk' });
+
+    invariant(posted.kind === 'done');
+
+    await nixie.you.act('rules.change', {
+      kind: 'write',
+      body: { name: 'ask before an edit', ruling: 'ask', effects: [`${feature}.edit`] },
+    });
+
+    const assistant = nixie.host.capability(
+      nixie.actors.assistant,
+      ['notebook.write', 'notebook.mark-system', 'moments.keep', 'moments.mark-system'],
+      { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+    );
+
+    const said = { type: 'threads.message', id: posted.value.messageID } as const;
+
+    const marks = {
+      notebook: async () => {
+        const written = await assistant.act('notebook.write', { title: 'Beds', body: 'Water.' });
+
+        invariant(written.kind === 'done', () => JSON.stringify(written));
+
+        return assistant.act('notebook.mark-system', {
+          items: [{ noteID: written.value.noteID, version: 1 }],
+          isSystem: true,
+        });
+      },
+      moments: async () => {
+        const kept = await assistant.act('moments.keep', {
+          first: said,
+          last: said,
+          title: 'Beds',
+        });
+
+        invariant(kept.kind === 'done', () => JSON.stringify(kept));
+
+        return assistant.act('moments.mark-system', {
+          items: [{ momentID: kept.value.momentID, version: 1 }],
+          isSystem: true,
+        });
+      },
+    };
+
+    const marked = await marks[feature]();
+
+    expect(marked.kind).toBe('asked');
+  },
+);

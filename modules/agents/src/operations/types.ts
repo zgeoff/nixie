@@ -8,7 +8,7 @@ export interface AgentsParts {
 }
 
 // A new agent as asked for. tools holds tool names. With tools or memory undefined, the agent gets every
-// tool, those that nixie gains later too, or the shared memory.
+// tool, those that nixie gains later too, or memory.
 export interface AgentDraft {
   readonly name: string;
   readonly persona: string | null;

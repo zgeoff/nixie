@@ -1,11 +1,14 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import type { HeldQuery } from '@heynixie/versions';
 import { z } from 'zod';
 import { buildNoteLines } from '../../cards/build-note-lines.ts';
 import { readCardNote } from '../../cards/read-card-note.ts';
 import { NOTE_SUBJECT_TYPE } from '../../constants.ts';
 import { forgetInput } from '../../inputs/forget-input.ts';
 import type { ForgetInput } from '../../inputs/forget-input.ts';
+import { readAsker } from '../../reads/read-asker.ts';
+import { readNoteRow } from '../../reads/read-note-row.ts';
 import { readNote } from '../../reads/read-note.ts';
 import type { CurrentNote } from '../../reads/read-note.ts';
 import { readShownLinks } from '../../reads/read-shown-links.ts';
@@ -17,7 +20,7 @@ const forgetOutput = z.strictObject({
   kind: z.literal('forgotten'),
 });
 
-const forgetRefusal = z.union([noteRefusals.notFound, noteRefusals.stale]);
+const forgetRefusal = z.union([noteRefusals.notFound, noteRefusals.stale, noteRefusals.notOwn]);
 
 type ForgetRefusal = z.infer<typeof forgetRefusal>;
 
@@ -40,9 +43,10 @@ export function buildForget(
     refusal: forgetRefusal,
     describeRefusal: describeNoteRefusal,
     check: async (input, tx) => {
-      const note = await readNote(tx, input.noteID);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const note = await readNote(tx, input.noteID, asker);
 
-      const refusal = pickForgetRefusal(note, input);
+      const refusal = pickForgetRefusal(note, input, asker);
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -51,7 +55,7 @@ export function buildForget(
       uses: [{ type: NOTE_SUBJECT_TYPE, id: input.noteID }],
     }),
     describe: async (input, tx) => {
-      const note = await readCardNote(tx, input.noteID);
+      const note = await readCardNote(tx, parts, input.noteID);
 
       if (note === null) {
         return {
@@ -63,7 +67,10 @@ export function buildForget(
 
       const row = note.row;
 
-      const links = await readShownLinks(tx, row.noteID);
+      const links = await readShownLinks(tx, row.noteID, {
+        agents: parts.agents,
+        reach: { kind: 'every' },
+      });
 
       return {
         sentence: row.isPrivate ? 'Forget a note of your own, for good' : 'Forget a note, for good',
@@ -80,17 +87,23 @@ export function buildForget(
     },
     sources: () => [],
     apply: async (tx, input) => {
-      const note = await readNote(tx, input.noteID);
+      const asker = await readAsker(tx, parts, tx.action.actor);
+      const note = await readNote(tx, input.noteID, asker);
 
-      const refusal = pickForgetRefusal(note, input);
+      const refusal = pickForgetRefusal(note, input, asker);
 
       if (note === null || refusal !== null) {
         return refuse(refusal ?? { kind: 'not-found' });
       }
 
+      // the thread hears of it only if its agent could read the note
+      const heard = await readAsker(tx, parts, parts.threadActor);
+
+      const isHeard = (await readNoteRow(tx, note.row.noteID, heard)) !== null;
+
       await tx.forget({ type: NOTE_SUBJECT_TYPE, id: note.row.noteID });
 
-      if (parts.isOwner(tx.action.actor)) {
+      if (parts.isOwner(tx.action.actor) && isHeard) {
         await parts.writeForgottenNews(tx, { noteID: note.row.noteID, shortID: note.row.shortID });
       }
 
@@ -101,9 +114,17 @@ export function buildForget(
   };
 }
 
-function pickForgetRefusal(note: CurrentNote | null, input: ForgetInput): ForgetRefusal | null {
+function pickForgetRefusal(
+  note: CurrentNote | null,
+  input: ForgetInput,
+  asker: HeldQuery,
+): ForgetRefusal | null {
   if (note === null) {
     return { kind: 'not-found' };
+  }
+
+  if (asker.reach.kind === 'agent' && !note.row.isOwn) {
+    return { kind: 'not-own' };
   }
 
   return input.version !== undefined && input.version !== note.row.version

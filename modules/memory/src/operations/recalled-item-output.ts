@@ -1,8 +1,11 @@
 import { field } from '@heynixie/kernel';
+import { heldItemFields } from '@heynixie/versions';
 import { z } from 'zod';
 
 export const shownSourceOutput = z.object({
-  source: field.subject(),
+  // null for a source that the reader can't open, which shows its type alone
+  source: field.subject().nullable(),
+  hiddenType: z.string().exactOptional(),
   isForgotten: z.boolean(),
 
   // what the source is, in words, or null when nixie has none to show
@@ -80,6 +83,13 @@ export const recalledItemOutput = z.object({
   wordsVersion: z.int(),
   state: z.enum(['active', 'retired']),
   subject: z.enum(['owner', 'shared', 'self']),
+  ...heldItemFields,
+
+  // the name of the agent that it belongs to, when that isn't you
+  agentName: z.string().exactOptional(),
+
+  // the name of the agent that a note about itself is about, when that isn't you
+  about: z.string().exactOptional(),
   provenance: z.enum(['owner', 'untrusted']),
   text: field.outsideText(),
   gist: field.outsideText(),
@@ -93,6 +103,7 @@ export const recalledItemOutput = z.object({
 
   // who wrote the words, on which thread and with which model
   writtenBy,
+
   threadID: field.id('threads.thread').nullable(),
   model: z.string().nullable(),
 

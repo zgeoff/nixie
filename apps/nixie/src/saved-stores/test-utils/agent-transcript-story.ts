@@ -18,7 +18,7 @@ const CONVERSATION = 'threads.conversation-1';
 // Nobody writes for days, so nixie wakes the assistant, which has nothing to say. It reads what it
 // remembers as its transcript opens.
 async function writeIdle(nixie: StoryNixie): Promise<void> {
-  await nixie.act('memory.remember', {
+  await nixie.actAs('assistant', 'memory.remember', {
     text: 'The beans like the south bed.',
     subject: 'shared',
     gist: 'where the beans go',

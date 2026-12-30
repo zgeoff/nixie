@@ -49,7 +49,7 @@ test('it omits write guidance when the agent has only read tools for a feature',
     memory: 'This agent lacks the tool for this guidance.',
     note: '\n- Write a note for research, a long thought, or a page you work from.',
     text: expect.stringContaining(
-      'You are Ant. You can read shared memory. Every agent with access to it sees the same memories.',
+      'You are Ant. You can read memory. Your memories, notes and moments are your own, unless they are marked system, which every agent sees.',
     ),
   });
 });

@@ -1,4 +1,4 @@
-import type { ShortIDs, WiredRead } from '@heynixie/kernel';
+import type { Actor, ShortIDs, SubjectRef, WiredRead } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { ThreadFiles } from '../types.ts';
 import { bindShortIDs } from './bind-short-ids.ts';
@@ -14,6 +14,13 @@ export interface ModelWordsOptions {
 
   // null for a nixie that keeps no files, so no short ID names one.
   readonly files: Pick<ThreadFiles, 'readInfo' | 'subjectType'> | null;
+
+  // Whether a record is out of an actor's reach. Left out: none is.
+  readonly readIsHidden?: (
+    wired: WiredRead,
+    actor: Pick<Actor, 'id'>,
+    subject: SubjectRef,
+  ) => Promise<boolean>;
 }
 
 // The one translation between what nixie stores and what a model reads and writes. Every surface
@@ -29,6 +36,36 @@ export function createModelWords(options: ModelWordsOptions): ModelWords {
     return {
       readShortID: (subject) => shortIDs.readShortID(subject, wired),
       resolve: (shortID) => shortIDs.resolve(shortID, wired),
+    };
+  };
+
+  // The short IDs that an input may name, which are those of the records its writer can open.
+  const bindToWriter = (at: WordsPlace): BoundShortIDs => {
+    const bound = bindTo(at.wired);
+    const actor = at.actor;
+    const readIsHidden = options.readIsHidden;
+
+    if (actor === undefined || readIsHidden === undefined) {
+      return bound;
+    }
+
+    invariant(at.wired !== undefined, 'the reach of an actor is read in a transaction');
+
+    const wired = at.wired;
+
+    return {
+      readShortID: bound.readShortID,
+      resolve: async (shortID) => {
+        const subject = await bound.resolve(shortID);
+
+        if (subject === null) {
+          return null;
+        }
+
+        const isHidden = await readIsHidden(wired, actor, subject);
+
+        return isHidden ? null : subject;
+      },
     };
   };
 
@@ -48,7 +85,7 @@ export function createModelWords(options: ModelWordsOptions): ModelWords {
     readZone: options.readZone,
     resolveInput: (schema, input, at = {}) =>
       resolveInput(schema, input, {
-        shortIDs: bindTo(at.wired),
+        shortIDs: bindToWriter(at),
         fileType,
         readZone: () => readZoneAt(at),
       }),

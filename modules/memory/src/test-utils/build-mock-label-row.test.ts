@@ -13,5 +13,9 @@ test('it builds an active item, with the overrides applied', () => {
     topic: 'Places/Library',
     createdAtMs: 1,
     createdSeq: 1,
+    agentID: 'agent-1',
+    isSystem: false,
+    isOwn: true,
+    aboutName: null,
   });
 });

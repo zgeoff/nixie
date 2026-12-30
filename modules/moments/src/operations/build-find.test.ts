@@ -162,6 +162,8 @@ test.each([
     moments: matches
       ? [
           {
+            agentID: 'assistant',
+            isSystem: false,
             momentID: kept.momentID,
             title: 'Garden',
             version: 2,
@@ -192,6 +194,8 @@ test('it ranks a match in both fields above a newer match in one after a rebuild
   expect(found).toStrictEqual({
     moments: [
       {
+        agentID: 'assistant',
+        isSystem: false,
         momentID: kept.momentID,
         title: 'Garden',
         version: 2,
@@ -223,6 +227,8 @@ test('it fills the page past a match damaged after indexing', async () => {
   expect(found).toStrictEqual({
     moments: [
       {
+        agentID: 'assistant',
+        isSystem: false,
         momentID: kept.momentID,
         title: 'Garden',
         version: 2,

@@ -3,8 +3,7 @@
 A moment is a titled stretch of conversation that you and nixie can read again later. You can ask an
 agent to reflect on moments each night.
 
-1. Open a thread with an agent that can read shared memory and use the moments tools. Send this
-   message.
+1. Open a thread with an agent that has the moments tools. Send this message.
 
    ```text
    Set a reminder in this thread for every day at 04:00. When it arrives, find the oldest three

@@ -1,8 +1,8 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { ActionOrigin, SubjectRef } from '@heynixie/kernel';
+import type { ActionOrigin, Actor, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
 import { threads } from '@heynixie/threads';
-import { TOOL_USE_SHORT_ID_PREFIX } from './constants.ts';
+import { MOMENT_TYPE, TOOL_USE_SHORT_ID_PREFIX } from './constants.ts';
 import { MOMENT_MESSAGE_TYPES } from './messages/moment-message-types.ts';
 import { buildChangeState } from './operations/build-change-state.ts';
 import { buildEdit } from './operations/build-edit.ts';
@@ -11,10 +11,13 @@ import { buildFind } from './operations/build-find.ts';
 import { buildForget } from './operations/build-forget.ts';
 import { buildKeep } from './operations/build-keep.ts';
 import { buildLink } from './operations/build-link.ts';
+import { buildMarkSystem } from './operations/build-mark-system.ts';
 import { buildNote } from './operations/build-note.ts';
 import { buildRead } from './operations/build-read.ts';
 import { buildReflect } from './operations/build-reflect.ts';
 import { buildRemoveReflection } from './operations/build-remove-reflection.ts';
+import { readAsker } from './reads/read-asker.ts';
+import { readHeldMoments } from './reads/read-held-moments.ts';
 import { readLinksTo } from './reads/read-links-to.ts';
 import { readWeekCount } from './reads/read-week-count.ts';
 import { renderWeekLine } from './reads/render-week-line.ts';
@@ -68,16 +71,34 @@ export function createMoments(options: MomentOptions) {
         'moments.remove-reflection': buildRemoveReflection(parts),
         'moments.find-items': buildFindItems(parts),
         'moments.forget': buildForget(parts),
+        'moments.mark-system': buildMarkSystem(parts),
       },
       inMemory: [texts.projection],
       projections: [kit.projection(items.projection), kit.projection(stretchesProjection)],
     }),
 
     // How many moments the week has, in a line for the conversation's model.
-    readWeekLine: kit.readPort(async (tx) => {
-      const count = await readWeekCount(tx, options.conversationThreadID);
+    readWeekLine: kit.readPort(async (tx, actor: Pick<Actor, 'id'>) => {
+      const asker = await readAsker(tx, options, actor);
+
+      const count = await readWeekCount(tx, parts, {
+        conversationThreadID: options.conversationThreadID,
+        asker,
+      });
 
       return renderWeekLine(count);
+    }),
+
+    // Whether a moment is out of this actor's reach, or one that nixie never had.
+    readIsHidden: kit.readPort(async (tx, actor: Pick<Actor, 'id'>, subject: SubjectRef) => {
+      if (subject.type !== MOMENT_TYPE) {
+        return false;
+      }
+
+      const asker = await readAsker(tx, options, actor);
+      const held = await readHeldMoments(tx, parts, asker, [subject.id]);
+
+      return !held.has(subject.id);
     }),
 
     // The active moments linked to each item, for a feature that shows them.

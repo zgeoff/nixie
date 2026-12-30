@@ -1,6 +1,8 @@
 import type { ReadTx } from '@heynixie/kernel';
+import type { HeldQuery } from '@heynixie/versions';
 import { WEEK_MS } from '../constants.ts';
-import type { MomentScope } from '../types.ts';
+import type { MomentParts, MomentScope } from '../types.ts';
+import { readHeldMoments } from './read-held-moments.ts';
 
 export interface WeekCount {
   readonly total: number;
@@ -11,18 +13,32 @@ export interface WeekCount {
   readonly waitingForReflection: number;
 }
 
-// The moments kept in the last 7 days on every thread, the retired ones too.
+export interface WeekQuery {
+  readonly conversationThreadID: string;
+  readonly asker: HeldQuery;
+}
+
+// The moments within reach kept in the last 7 days on every thread, the retired ones too.
 export async function readWeekCount(
   tx: ReadTx<MomentScope>,
-  conversationThreadID: string,
+  parts: Pick<MomentParts, 'items'>,
+  query: WeekQuery,
 ): Promise<WeekCount> {
-  const rows = await tx.db
+  const kept = await tx.db
     .selectFrom('moments_stretches')
-    .select(['thread_id', 'reflection_count'])
+    .select(['moment_id', 'thread_id', 'reflection_count'])
     .where('kept_at_ms', '>', tx.nowMs - WEEK_MS)
     .execute();
 
-  const byConversation = rows.filter((row) => row.thread_id === conversationThreadID).length;
+  const held = await readHeldMoments(
+    tx,
+    parts,
+    query.asker,
+    kept.map((row) => row.moment_id),
+  );
+
+  const rows = kept.filter((row) => held.has(row.moment_id));
+  const byConversation = rows.filter((row) => row.thread_id === query.conversationThreadID).length;
 
   return {
     total: rows.length,

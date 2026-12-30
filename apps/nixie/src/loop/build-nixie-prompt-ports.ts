@@ -26,7 +26,7 @@ interface PromptPortsOptions {
 interface PromptBinding {
   readonly profile: PromptProfile;
 
-  // Whether the agent has the shared memory, whose index it reads with no tool.
+  // Whether nixie puts memory in front of the agent, which it then reads with no tool.
   readonly hasMemory: boolean;
   readonly thread: Participant | null;
 }
@@ -73,18 +73,19 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
     const offered = await context.capability.listOffered(wired);
 
+    const operations = offered.map((listing) => listing.operation);
     const explainsIdle = options.hasIdleWake && thread?.threadID === CONVERSATION_THREAD_ID;
 
     return {
       owner: options.owner,
       profile,
       thread: thread === null ? null : { id: thread.threadID },
-      memory: pickMemory(binding.hasMemory, names),
+      memory: pickMemory(binding.hasMemory, new Set(operations)),
       canSend: names.has('threads_send'),
       canEndSilently: true,
       hasReminders: names.has('reminders_set'),
       ...(explainsIdle ? { idleWakeGuidance: IDLE_WAKE_SENTENCE } : {}),
-      features: collectFeatureNames(offered.map((listing) => listing.operation)),
+      features: collectFeatureNames(operations),
       tools: context.tools.map((tool) => ({ name: tool.name, description: tool.description })),
     };
   };
@@ -217,7 +218,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
       return readFacts(
         wired,
-        { profile: buildProfile(agent), hasMemory: agent.profile.sharedMemory, thread },
+        { profile: buildProfile(agent), hasMemory: agent.profile.hasMemory, thread },
         { tools: list.loaded, capability },
       );
     },
@@ -231,15 +232,17 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
       actorID: string,
       tools: readonly Pick<ToolSpec, 'name'>[],
     ) => {
-      const names = new Set(tools.map((tool) => tool.name));
-
       const agent = await registry().readByActor(wired, actorID);
 
       invariant(agent.kind === 'active', 'a running call has an active agent');
 
+      // A tool that the call has yet to search for is in the agent's own list alone.
+      const listed = agent.access.kind === 'listed' ? agent.access.operations : [];
+      const loaded = tools.map((tool) => tool.name.replace('_', '.'));
+
       return {
         profile: buildProfile(agent),
-        memory: pickMemory(agent.profile.sharedMemory, names),
+        memory: pickMemory(agent.profile.hasMemory, new Set([...loaded, ...listed])),
       };
     },
     readTurnFacts: async (wired: WiredRead, inboxID: string, context: PromptContext) => {
@@ -254,7 +257,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
             wired,
             {
               profile: buildProfile(registered),
-              hasMemory: registered.profile.sharedMemory,
+              hasMemory: registered.profile.hasMemory,
               thread,
             },
             context,
@@ -292,15 +295,33 @@ function buildProfile(agent: Extract<AgentRead, { kind: 'active' }>): PromptProf
   };
 }
 
+// The operations that give an agent the words of its memories.
+const READING_OPERATIONS: ReadonlySet<string> = new Set([
+  'memory.recall',
+  'memory.list',
+  'memory.list-unused',
+  'memory.read-versions',
+  'memory.notices',
+]);
+
+// What the agent can do with memory: what its tools allow, and reading where nixie puts memory in
+// front of it. The read that does so is no tool.
 function pickMemory(
   hasMemory: boolean,
-  tools: ReadonlySet<string>,
-): Exclude<ThreadPromptFacts['memory'], 'write'> {
-  if (!hasMemory) {
-    return 'off';
+  operations: ReadonlySet<string>,
+): ThreadPromptFacts['memory'] {
+  const tools = [...operations].filter(
+    (operation) => operation.startsWith('memory.') && operation !== 'memory.context',
+  );
+
+  const canRead = hasMemory || tools.some((operation) => READING_OPERATIONS.has(operation));
+  const canWrite = tools.some((operation) => !READING_OPERATIONS.has(operation));
+
+  if (canWrite) {
+    return canRead ? 'read-write' : 'write';
   }
 
-  return tools.has('memory_remember') || tools.has('memory_edit') ? 'read-write' : 'read';
+  return canRead ? 'read' : 'off';
 }
 
 function readTurnAgent(
