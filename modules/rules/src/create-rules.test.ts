@@ -2026,6 +2026,45 @@ test('it takes no tap to refuse an edit that only puts the agents of a rule in a
   expect(edited).toMatchObject({ kind: 'refused', refusal: { code: 'unchanged' } });
 });
 
+test('it takes a tap to loosen a rule in an edit that also puts its agents in another order', async () => {
+  const aster = {
+    subject: { type: 'desk.agent', id: 'agent-aster' },
+    actorID: 'assistant',
+    name: 'Aster',
+    state: 'active' as const,
+  };
+
+  const tern = {
+    subject: { type: 'desk.agent', id: 'agent-tern' },
+    actorID: 'tern',
+    name: 'Tern',
+    state: 'active' as const,
+  };
+
+  const desk = await startDeskHost({
+    consent: { tapLevels: {} },
+    callers: buildMockCallerSource({
+      listAgents: () => Promise.resolve([aster, tern]),
+    }),
+  });
+
+  const written = await desk.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no runs', ruling: 'deny', agents: ['agent-aster', 'agent-tern'] },
+  });
+
+  invariant(written.kind === 'done', 'a new deny needs no tap');
+
+  const edited = await desk.you.act('rules.change', {
+    kind: 'edit',
+    rule: written.value.rule,
+    base: written.value.version,
+    body: { name: 'no runs', ruling: 'allow', agents: ['agent-tern', 'agent-aster'] },
+  });
+
+  expect(edited.kind).toBe('denied');
+});
+
 test('it shows the rule as it stands in the description of a retire', async () => {
   const ctx = await setupTest();
 

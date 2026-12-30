@@ -92,9 +92,9 @@ test('it lets a mail go at once to your own address and to people you know, and 
 test.each([
   ['allow', 'done', 'asked'],
   ['ask', 'asked', 'asked'],
-  ['deny', 'denied', 'denied'],
+  ['deny', 'denied', 'asked'],
 ] as const)(
-  'it applies a calendar %s for the installed actor to the right agents',
+  'it applies a calendar %s to the agent it names alone',
   async (ruling, originalKind, addedKind) => {
     const ctx = await startGoogleTestNixie();
     const connected = await ctx.connect();

@@ -331,6 +331,37 @@ test.each([
   expect(tested.value.current.kind).toBe(kind);
 });
 
+test.each([
+  ['assistant', 'deny'],
+  ['tern', 'allow'],
+] as const)(
+  'it tests a draft that denies the first agent on an action of %s as %s',
+  async (who, kind) => {
+    const ctx = await setupTest();
+
+    const tested = await ctx.nixie.you.act('rules.test', {
+      draft: {
+        body: {
+          name: 'no notes',
+          ruling: 'deny',
+          effects: ['notebook.write'],
+          agents: [ctx.assistant.shortID],
+        },
+      },
+      action: {
+        operation: 'notebook.write',
+        askedBy: ctx[who].shortID,
+        input: {},
+        impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
+      },
+    });
+
+    invariant(tested.kind === 'done', () => `the test ended ${JSON.stringify(tested)}`);
+
+    expect(tested.value.draft.kind).toBe(kind);
+  },
+);
+
 test('it binds the first agent alone by a deny rule that names it', async () => {
   const ctx = await setupTest();
 
