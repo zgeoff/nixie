@@ -1640,7 +1640,11 @@ test('it keeps and sends the structured value you typed when a later read of the
 
   const box = await rendered.findByLabelText('Beds, as JSON');
 
-  fireEvent.change(box, { target: { value: '["south"]' } });
+  await ctx.user.clear(box);
+
+  // a bracket typed twice stands for one
+  await ctx.user.type(box, '[["south"]');
+
   ctx.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
   globalThis.dispatchEvent(new Event('visibilitychange'));
 

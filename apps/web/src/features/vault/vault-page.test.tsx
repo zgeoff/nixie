@@ -434,7 +434,7 @@ test('it asks for a passkey first when you lock an entry and have none', async (
   expect(alert).toHaveTextContent('This takes a passkey, so nothing changed. Add one first.');
 });
 
-test('it sets up your locks at the first lock, shows the recovery code, and then locks the entry', async () => {
+test('it sets up your locks at the first lock, locks the entry, and shows the recovery code even once the vault fails to load', async () => {
   const ctx = setupTest();
 
   ctx.addPasskey();
@@ -519,6 +519,17 @@ test('it sets up your locks at the first lock, shows the recovery code, and then
       { entryID: 'entry-1' },
     ]);
   });
+
+  ctx.stub.updateResult('vault.read-entries', {
+    kind: 'unreachable',
+    operation: 'vault.read-entries',
+  });
+
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await shown.rendered.findByText('The vault did not load.', { exact: false });
+
+  expect(code).toBeInTheDocument();
 });
 
 test('it forgets an entry only once you confirm', async () => {
