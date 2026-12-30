@@ -268,7 +268,8 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     describeRecord: (_wired, _action, subject) => Promise.resolve(`the ${subject.type}`),
 
     // Every message a test sends is the owner's.
-    probeOwnMessage: () => Promise.resolve(true),
+    probeOwnMessage: (_wired, _action, source) =>
+      Promise.resolve(source.type === 'threads.message'),
     probeOwnTurn: () => Promise.resolve(options.probeOwnTurn?.() ?? true),
     ...(options.omitsOwnNotesPort === true
       ? {}

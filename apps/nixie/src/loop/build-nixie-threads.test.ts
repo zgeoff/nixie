@@ -17,7 +17,10 @@ import type { AssistantTestHostOptions } from './test-utils/start-assistant-test
 
 async function setupTest(
   tools: readonly string[],
-  options: Pick<AssistantTestHostOptions, 'scripts'> = {},
+  options: Pick<
+    AssistantTestHostOptions,
+    'isClockStill' | 'scripts' | 'startAtMs' | 'wakeAfterMs'
+  > = {},
 ) {
   const silent = { toolUses: [{ name: 'turn_end_silently', input: {} }] };
   const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
@@ -177,6 +180,10 @@ async function setupTest(
     guestID,
     threadID,
     silent,
+    quietNight: {
+      on: 'conversation.quiet',
+      match: { from: '01:00', to: '05:00', quietMinutes: 30 },
+    },
     isOriginal,
     isGuest,
     addGuest,
@@ -1265,6 +1272,83 @@ test('it renders a model text block for a post from another thread and keeps the
   expect(rendered.history).toContain('"source":"pasted"');
 });
 
+test('it names each message by the same short ID when an agent reads a thread or the log', async () => {
+  const ctx = await setupTest([]);
+
+  ctx.scripted.push({ text: 'Two of them.' });
+
+  await ctx.send('How many oars are left?', 1);
+
+  const answered = await waitFor(async () => {
+    const read = await ctx.readThread();
+
+    expect(read.messages).toHaveLength(2);
+
+    return read;
+  });
+
+  const [question] = answered.messages;
+
+  invariant(question !== undefined);
+
+  ctx.scripted.push(
+    {
+      toolUses: [
+        { name: 'threads_read', input: { threadID: ctx.threadID } },
+        { name: 'log_read', input: { threadID: ctx.threadID, include: ['user'] } },
+      ],
+    },
+    { text: 'Quite sure.' },
+  );
+
+  await ctx.you.act('conversation.send', {
+    threadID: ctx.threadID,
+    membershipVersion: 1,
+    message: 'Are you sure?',
+    replyTo: field.id('conversation.message').parse(question.messageID),
+  });
+
+  const shown = await waitFor(() => {
+    const messages = ctx.scripted.requests.flatMap((request) => request.messages);
+
+    // Marked words follow the JSON on lines of their own.
+    const readResult = (tool: string): unknown => {
+      const result = messages.findLast((one) => one.role === 'result' && one.name === tool);
+
+      invariant(result?.role === 'result', `the model received a result for ${tool}`);
+
+      return JSON.parse(result.text.split('\n')[0] ?? '');
+    };
+
+    return { thread: readResult('threads_read'), log: readResult('log_read') };
+  });
+
+  const asked = await ctx.readNixie().host.shortIDs.readShortID({
+    type: 'conversation.message',
+    id: question.messageID,
+  });
+
+  expect(shown).toStrictEqual({
+    thread: {
+      items: [
+        expect.objectContaining({ messageID: asked, text: 'How many oars are left?' }),
+        expect.objectContaining({
+          messageID: expect.stringMatching(/^cvm_/u),
+          sourceMessageID: expect.stringMatching(/^msg_/u),
+        }),
+        expect.objectContaining({ replyTo: asked, text: 'Are you sure?' }),
+      ],
+      next: null,
+    },
+    log: {
+      entries: expect.arrayContaining([
+        expect.objectContaining({ messageID: asked, text: 'How many oars are left?' }),
+      ]),
+      next: null,
+    },
+  });
+});
+
 test('it keeps an agent’s transcript as other agents join, are renamed and leave, and tells it of each', async () => {
   const ctx = await setupTest([]);
 
@@ -1507,4 +1591,418 @@ test('it tells an agent with shared memory and no memory tool that it can read s
   expect(request.system).toContain(
     'You are Kestrel. You can read shared memory. Every agent with access to it sees the same memories.',
   );
+});
+
+test('it gives a heartbeat to every agent in the conversation', async () => {
+  const ctx = await setupTest([], { isClockStill: true, wakeAfterMs: 3_600_000 });
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+
+  await ctx.send('The loom needs a new belt.', joined.membershipVersion);
+
+  await waitFor(async () => {
+    const turns = await Promise.all([
+      ctx.readTurns(ctx.original.inboxID),
+      ctx.readTurns(joined.guest.inboxID),
+    ]);
+
+    expect(turns.map((all) => all.map((turn) => turn.outcome))).toStrictEqual([
+      ['finished'],
+      ['finished'],
+    ]);
+  });
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+  ctx.advanceClock(3_600_000);
+
+  const woken = await waitFor(() => {
+    const requests = ctx.scripted.requests.slice(2);
+
+    expect(requests).toHaveLength(2);
+
+    return requests;
+  });
+
+  expect({
+    guests: woken.filter((request) => ctx.isGuest(request)).length,
+    originals: woken.filter((request) => ctx.isOriginal(request)).length,
+    words: woken.map((request) => JSON.stringify(request.messages.at(-1))),
+    prompts: woken.map((request) => request.system),
+  }).toStrictEqual({
+    guests: 1,
+    originals: 1,
+    words: [expect.stringContaining('heartbeat'), expect.stringContaining('heartbeat')],
+    prompts: [
+      expect.stringContaining('A heartbeat gives you a turn of your own.'),
+      expect.stringContaining('A heartbeat gives you a turn of your own.'),
+    ],
+  });
+});
+
+test('it gives the heartbeat to the agent that stays once the first one leaves', async () => {
+  const ctx = await setupTest([], { isClockStill: true, wakeAfterMs: 3_600_000 });
+  const joined = await ctx.addGuest();
+  const removed = await ctx.removeGuest(ctx.original.membershipID);
+
+  invariant(removed.kind === 'done', () => JSON.stringify(removed));
+
+  ctx.scripted.push(ctx.silent);
+
+  await ctx.send('The loom needs a new belt.', removed.value.membershipVersion);
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(joined.guest.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+  });
+
+  ctx.scripted.push(ctx.silent);
+  ctx.advanceClock(3_600_000);
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(joined.guest.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished', 'finished']);
+  });
+
+  const left = await ctx.readTurns(ctx.original.inboxID);
+
+  expect(left).toStrictEqual([]);
+});
+
+test('it wakes every agent in the conversation once it goes quiet, whichever one set the trigger', async () => {
+  const ctx = await setupTest(['triggers_set'], {
+    isClockStill: true,
+    startAtMs: Date.parse('2027-03-02T23:00:00Z'),
+  });
+
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push(
+    { ...ctx.silent, when: ctx.isOriginal },
+    { when: ctx.isGuest, toolUses: [{ name: 'triggers_set', input: { when: ctx.quietNight } }] },
+    { ...ctx.silent, when: ctx.isGuest },
+  );
+
+  await ctx.send('Sort the yarn tonight.', joined.membershipVersion);
+
+  const readOutcomes = async () => {
+    const turns = await Promise.all([
+      ctx.readTurns(ctx.original.inboxID),
+      ctx.readTurns(joined.guest.inboxID),
+    ]);
+
+    return turns.map((all) => all.map((turn) => turn.outcome));
+  };
+
+  await waitFor(async () => {
+    const outcomes = await readOutcomes();
+
+    expect(outcomes).toStrictEqual([['finished'], ['finished']]);
+  });
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+  ctx.advanceClock(2 * 3_600_000);
+
+  await waitFor(async () => {
+    const outcomes = await readOutcomes();
+
+    expect(outcomes).toStrictEqual([
+      ['finished', 'finished'],
+      ['finished', 'finished'],
+    ]);
+  });
+
+  const page = await ctx.readThread();
+
+  expect(page.messages.map((message) => message.text)).toStrictEqual([
+    'Sort the yarn tonight.',
+    expect.stringContaining('The conversation has been quiet since'),
+  ]);
+});
+
+test.each([
+  {
+    how: 'leaves',
+    end: (ctx: Awaited<ReturnType<typeof setupTest>>, membershipID: string) =>
+      ctx.removeGuest(membershipID),
+  },
+  {
+    how: 'is retired',
+    end: (ctx: Awaited<ReturnType<typeof setupTest>>) =>
+      ctx.readNixie().you.act('agents.retire', { agentID: ctx.guestID }),
+  },
+])(
+  'it keeps the quiet trigger for the agents that stay once the one that set it $how',
+  async (row) => {
+    const ctx = await setupTest(['triggers_set'], {
+      isClockStill: true,
+      startAtMs: Date.parse('2027-03-02T23:00:00Z'),
+    });
+
+    const joined = await ctx.addGuest();
+
+    ctx.scripted.push(
+      { ...ctx.silent, when: ctx.isOriginal },
+      { when: ctx.isGuest, toolUses: [{ name: 'triggers_set', input: { when: ctx.quietNight } }] },
+      { ...ctx.silent, when: ctx.isGuest },
+    );
+
+    await ctx.send('Sort the yarn tonight.', joined.membershipVersion);
+
+    await waitFor(async () => {
+      const turns = await ctx.readTurns(joined.guest.inboxID);
+
+      expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+    });
+
+    const ended = await row.end(ctx, joined.guest.membershipID);
+
+    expect(ended.kind).toBe('done');
+
+    ctx.scripted.push(ctx.silent);
+    ctx.advanceClock(2 * 3_600_000);
+
+    await waitFor(async () => {
+      const turns = await ctx.readTurns(ctx.original.inboxID);
+
+      expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished', 'finished']);
+    });
+
+    const guestTurns = await ctx.readTurns(joined.guest.inboxID);
+
+    expect(guestTurns).toHaveLength(1);
+  },
+);
+
+test('it counts a message to the agent that took over as activity in the conversation', async () => {
+  const ctx = await setupTest([], {
+    isClockStill: true,
+    startAtMs: Date.parse('2027-03-02T23:00:00Z'),
+  });
+
+  const joined = await ctx.addGuest();
+  const removed = await ctx.removeGuest(ctx.original.membershipID);
+
+  invariant(removed.kind === 'done', () => JSON.stringify(removed));
+
+  const set = await ctx.readNixie().you.act('threads.wait', {
+    threadID: ctx.threadID,
+    when: ctx.quietNight,
+  });
+
+  invariant(set.kind === 'done', () => JSON.stringify(set));
+
+  ctx.advanceClock(110 * 60_000);
+  ctx.scripted.push(ctx.silent);
+
+  await ctx.send('Still winding yarn.', removed.value.membershipVersion);
+
+  const readOutcomes = async () => {
+    const turns = await ctx.readTurns(joined.guest.inboxID);
+
+    return turns.map((turn) => turn.outcome);
+  };
+
+  await waitFor(async () => {
+    const outcomes = await readOutcomes();
+
+    expect(outcomes).toStrictEqual(['finished']);
+  });
+
+  const askedAtMs = ctx.clock.now();
+
+  ctx.scripted.push(ctx.silent);
+  ctx.advanceClock(20 * 60_000);
+
+  await waitForQuiet();
+
+  const early = await readOutcomes();
+
+  ctx.advanceClock(10 * 60_000);
+
+  await waitFor(async () => {
+    const outcomes = await readOutcomes();
+
+    expect(outcomes).toStrictEqual(['finished', 'finished']);
+  });
+
+  expect({
+    early,
+    last: JSON.stringify(ctx.scripted.requests.at(-1)?.messages.at(-1)),
+  }).toStrictEqual({
+    early: ['finished'],
+    last: expect.stringContaining('2027-03-03'),
+  });
+
+  expect(askedAtMs).toBe(Date.parse('2027-03-03T00:50:00Z'));
+});
+
+test('it keeps your time zone once the agent you last wrote to leaves', async () => {
+  const ctx = await setupTest([]);
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+
+  const sent = await ctx.readNixie().you.act('conversation.send', {
+    threadID: ctx.threadID,
+    message: 'The loom needs a new belt.',
+    membershipVersion: joined.membershipVersion,
+    zone: 'Asia/Tokyo',
+  });
+
+  invariant(sent.kind === 'done', () => JSON.stringify(sent));
+
+  const joinedLater = await ctx.readNixie().you.act('agents.create', { name: 'Alder', tools: [] });
+
+  invariant(joinedLater.kind === 'done', () => JSON.stringify(joinedLater));
+
+  const added = await ctx.readNixie().you.act('conversation.add-agent', {
+    threadID: ctx.threadID,
+    agentID: joinedLater.value.agentID,
+  });
+
+  invariant(added.kind === 'done', () => JSON.stringify(added));
+
+  const left = [
+    await ctx.removeGuest(ctx.original.membershipID),
+    await ctx.removeGuest(joined.guest.membershipID),
+  ];
+
+  expect(left.map((one) => one.kind)).toStrictEqual(['done', 'done']);
+
+  const now = await ctx.readNixie().you.act('time.now', {});
+
+  invariant(now.kind === 'done', () => JSON.stringify(now));
+
+  expect(now.value.timeZone).toBe('Asia/Tokyo');
+});
+
+test('it brings each agent one notice when two agents set the same quiet trigger', async () => {
+  const ctx = await setupTest(['triggers_set'], {
+    isClockStill: true,
+    startAtMs: Date.parse('2027-03-02T23:00:00Z'),
+  });
+
+  const joined = await ctx.addGuest();
+
+  const setQuiet = { toolUses: [{ name: 'triggers_set', input: { when: ctx.quietNight } }] };
+
+  ctx.scripted.push(
+    { ...setQuiet, when: ctx.isOriginal },
+    { ...ctx.silent, when: ctx.isOriginal },
+    { ...setQuiet, when: ctx.isGuest },
+    { ...ctx.silent, when: ctx.isGuest },
+  );
+
+  await ctx.send('Sort the yarn tonight.', joined.membershipVersion);
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(4);
+  });
+
+  await waitForQuiet();
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+  ctx.advanceClock(2 * 3_600_000);
+
+  const woken = await waitFor(() => {
+    const requests = ctx.scripted.requests.slice(4);
+
+    expect(requests).toHaveLength(2);
+
+    return requests;
+  });
+
+  const notices = woken.map(
+    (request) =>
+      JSON.stringify(request.messages).match(/The conversation has been quiet since/gu)?.length,
+  );
+
+  expect(notices).toStrictEqual([1, 1]);
+});
+
+test('it counts quiet from when you wrote a message, never from when you shared it with a new agent', async () => {
+  const ctx = await setupTest([], {
+    isClockStill: true,
+    startAtMs: Date.parse('2027-03-02T23:00:00Z'),
+  });
+
+  ctx.scripted.push(ctx.silent);
+
+  const sent = await ctx.send('Sort the yarn tonight.', 1);
+
+  invariant(sent.kind === 'done', () => JSON.stringify(sent));
+
+  const set = await ctx.readNixie().you.act('threads.wait', {
+    threadID: ctx.threadID,
+    when: ctx.quietNight,
+  });
+
+  invariant(set.kind === 'done', () => JSON.stringify(set));
+
+  await waitFor(() => {
+    expect(ctx.scripted.requests).toHaveLength(1);
+  });
+
+  ctx.advanceClock(110 * 60_000);
+
+  await ctx.addGuest([sent.value.messageID]);
+
+  ctx.scripted.push({ ...ctx.silent, when: ctx.isOriginal }, { ...ctx.silent, when: ctx.isGuest });
+  ctx.advanceClock(10 * 60_000);
+
+  const notice = await waitFor(async () => {
+    const page = await ctx.readThread();
+
+    const quiet = page.messages.find((message) => message.author.kind === 'feature');
+
+    invariant(quiet !== undefined, 'the conversation went quiet');
+
+    return quiet;
+  });
+
+  expect(notice.text).toContain('2027-03-02T23:00');
+});
+
+test('it gives the quiet trigger to the agent that joins after the only one is retired', async () => {
+  const ctx = await setupTest(['triggers_set'], {
+    isClockStill: true,
+    startAtMs: Date.parse('2027-03-02T23:00:00Z'),
+  });
+
+  ctx.scripted.push(
+    { toolUses: [{ name: 'triggers_set', input: { when: ctx.quietNight } }] },
+    ctx.silent,
+  );
+
+  await ctx.send('Sort the yarn tonight.', 1);
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(ctx.original.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+  });
+
+  const chosen = await ctx.readNixie().you.act('agents.choose-default', { agentID: ctx.guestID });
+
+  invariant(chosen.kind === 'done', () => JSON.stringify(chosen));
+
+  const retired = await ctx.readNixie().you.act('agents.retire', {
+    agentID: field.id('agents.agent').parse(ctx.original.agentID),
+  });
+
+  invariant(retired.kind === 'done', () => JSON.stringify(retired));
+
+  const joined = await ctx.addGuest();
+
+  ctx.scripted.push(ctx.silent);
+  ctx.advanceClock(2 * 3_600_000);
+
+  await waitFor(async () => {
+    const turns = await ctx.readTurns(joined.guest.inboxID);
+
+    expect(turns.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+  });
 });

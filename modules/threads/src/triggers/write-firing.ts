@@ -55,12 +55,7 @@ export async function writeFiring(
     const row = hearing.wait;
     const isLast = firing.isLast?.(row.wait_id) ?? false;
 
-    const heard = await deps.hear(tx.wired, {
-      target: getHearTarget(deps.getKnown(), row, {
-        whileRunning: offer.trigger.whileRunning,
-        dueAtMs: firing.message.dueAtMs ?? null,
-        isLast,
-      }),
+    const said = {
       sender: offer.feature,
       type: offer.type,
       delivery: {
@@ -71,6 +66,26 @@ export async function writeFiring(
         ...(firing.message.dueAtMs === undefined ? {} : { dueAtMs: firing.message.dueAtMs }),
         wake: hearing.wakeAtMs <= tx.nowMs ? true : { atMs: hearing.wakeAtMs },
       },
+    } as const;
+
+    const hearers =
+      row.thread_id === null
+        ? []
+        : await deps.targets?.readHearers?.(tx.wired, { on, inboxID: row.thread_id });
+
+    // The wait's own record keeps what came of the first hearer.
+    const [first, ...others] = hearers ?? [];
+
+    const heard = await deps.hear(tx.wired, {
+      ...said,
+      target:
+        first === undefined
+          ? getHearTarget(deps.getKnown(), row, {
+              whileRunning: offer.trigger.whileRunning,
+              dueAtMs: firing.message.dueAtMs ?? null,
+              isLast,
+            })
+          : { kind: 'thread', threadID: first },
     });
 
     const outcome = pickHeardOutcome(heard, hearing.wakeAtMs, wakes);
@@ -84,16 +99,22 @@ export async function writeFiring(
       wakes.set(outcome.threadID, outcome.wakeAtMs);
     }
 
+    for (const threadID of others) {
+      await deps.hear(tx.wired, { ...said, target: { kind: 'thread', threadID } });
+    }
+
     if (
       outcome.threadID !== null &&
       outcome.refused === null &&
       typeof row.imported_brief_id === 'string'
     ) {
-      await deps.targets?.writeImportedBrief?.(tx.wired, {
-        waitID: row.wait_id,
-        inboxID: outcome.threadID,
-        briefID: row.imported_brief_id,
-      });
+      for (const inboxID of [outcome.threadID, ...others]) {
+        await deps.targets?.writeImportedBrief?.(tx.wired, {
+          waitID: row.wait_id,
+          inboxID,
+          briefID: row.imported_brief_id,
+        });
+      }
     }
 
     await tx.append({

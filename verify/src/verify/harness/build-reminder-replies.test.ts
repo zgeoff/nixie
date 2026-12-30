@@ -13,7 +13,12 @@ test('it sets a repeat on its schedule', () => {
   expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
     {
       name: 'reminders_set',
-      input: { name: 'Bees', note: 'Check the bees', when: { schedule } },
+      input: {
+        name: 'Bees',
+        note: 'Check the bees',
+        threadID: 'conversation',
+        when: { schedule },
+      },
     },
   ]);
 });

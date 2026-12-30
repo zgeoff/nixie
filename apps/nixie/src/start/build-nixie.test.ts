@@ -181,6 +181,26 @@ test('it leaves out a part whose feature is off', () => {
   }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run'] });
 });
 
+test.each([
+  { threadUpgrade: 'convert', replayed: ['task-recovery', 'legacy-history-positions'] },
+  { threadUpgrade: 'none', replayed: [] },
+] as const)(
+  'it replays $replayed of the old task records on a start with thread upgrade $threadUpgrade',
+  (row) => {
+    const nixie = buildNixie(buildMockActors(), {
+      homeZone: 'UTC',
+      clock: systemClock,
+      ids: systemIDs,
+      log: () => {},
+      threadUpgrade: row.threadUpgrade,
+    });
+
+    const tasks = nixie.plan.features.find((feature) => feature.name === 'tasks');
+
+    expect(tasks?.inMemory.map((projection) => projection.name)).toStrictEqual([...row.replayed]);
+  },
+);
+
 test("it reads a card's file line through the files service, so the card names the file", () => {
   const ctx = setupTest();
   const built = ctx.build();

@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import type { SubjectID } from '@heynixie/kernel';
+import { readRecalled } from '@heynixie/memory/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -147,6 +149,135 @@ async function setupTest() {
   };
 }
 
+test('it shows you, and an agent that got a message, its words by the ID that the thread gives it', async () => {
+  const testHost = await startAssistantTestHost([{ text: 'The gate is oiled.' }]);
+
+  const nixie = testHost.nixie;
+
+  const opened = await nixie.you.act('conversation.create-thread', {
+    message: 'Oil the orchard gate.',
+  });
+
+  invariant(opened.kind === 'done', `the thread's opening ended ${opened.kind}`);
+
+  const readThread = async () => {
+    const read = await nixie.you.act('conversation.read-thread', {
+      threadID: field.id('conversation.thread').parse(opened.value.threadID),
+    });
+
+    invariant(read.kind === 'done', `the thread's read ended ${read.kind}`);
+
+    return read.value;
+  };
+
+  await waitFor(async () => {
+    const read = await readThread();
+
+    expect(read.messages).toHaveLength(2);
+  });
+
+  const read = await readThread();
+
+  const inboxID = read.thread.participants[0]?.inboxID;
+
+  invariant(inboxID !== undefined, 'an agent takes part in the thread');
+
+  const saved = await nixie.you.act('memory.remember', {
+    text: 'The orchard gate was oiled.',
+    gist: 'orchard gate oiled',
+    topic: 'Garden',
+    subject: 'owner',
+    sourceIDs: read.messages.map((message) => ({
+      type: 'conversation.message',
+      id: message.messageID,
+    })),
+  });
+
+  invariant(saved.kind === 'done', `the save ended ${saved.kind}`);
+
+  const writer = nixie.host.capability(
+    nixie.actors.assistant,
+    ['notebook.write', 'notebook.link'],
+    { cause: [{ type: 'threads.thread', id: inboxID }] },
+  );
+
+  const written = await writer.act('notebook.write', { title: 'Gate', body: 'Oiled.' });
+
+  invariant(written.kind === 'done', `the write ended ${written.kind}`);
+
+  const linked = await writer.act('notebook.link', {
+    fromNoteID: written.value.noteID,
+    to: { type: 'conversation.message', id: opened.value.messageID },
+    type: 'cites',
+  });
+
+  const guest = await nixie.you.act('agents.create', { name: 'Wren', tools: [] });
+
+  invariant(guest.kind === 'done', `the agent's creation ended ${guest.kind}`);
+
+  const joined = await nixie.you.act('conversation.add-agent', {
+    threadID: field.id('conversation.thread').parse(opened.value.threadID),
+    agentID: guest.value.agentID,
+  });
+
+  invariant(joined.kind === 'done', `the agent's joining ended ${joined.kind}`);
+
+  const grown = await readThread();
+
+  const guestInboxID = grown.thread.participants.find(
+    (participant) => participant.agentID === guest.value.agentID,
+  )?.inboxID;
+
+  invariant(guestInboxID !== undefined, 'the second agent takes part in the thread');
+
+  const readWords = async (causeID: string | null) => {
+    const reader =
+      causeID === null
+        ? nixie.you
+        : nixie.host.capability(nixie.actors.assistant, ['memory.recall', 'notebook.read'], {
+            cause: [{ type: 'threads.thread', id: causeID }],
+          });
+
+    const note = await reader.act('notebook.read', { noteID: written.value.noteID });
+    const recalled = await reader.act('memory.recall', {});
+
+    invariant(note.kind === 'done' && note.value.kind === 'note', 'the note opens');
+
+    return {
+      note: note.value.links?.map((link) => link.title),
+      memory: readRecalled(recalled).items.flatMap((item) =>
+        item.sources.map((source) => source.words),
+      ),
+    };
+  };
+
+  expect({
+    linked: linked.kind,
+    you: await readWords(null),
+    inside: await readWords(inboxID),
+    joinedLater: await readWords(guestInboxID),
+    outside: await readWords(CONVERSATION_THREAD_ID),
+  }).toStrictEqual({
+    linked: 'done',
+    you: {
+      note: [expect.stringMatching(/^you, .+: "Oil the orchard gate\."$/u)],
+      memory: [
+        expect.stringMatching(/^you, .+: "Oil the orchard gate\."$/u),
+        expect.stringMatching(/^nixie, .+: "The gate is oiled\."$/u),
+      ],
+    },
+    inside: {
+      note: [expect.stringMatching(/^your human, .+: "Oil the orchard gate\."$/u)],
+      memory: [
+        expect.stringMatching(/^your human, .+: "Oil the orchard gate\."$/u),
+        expect.stringMatching(/^you, .+: "The gate is oiled\."$/u),
+      ],
+    },
+    joinedLater: { note: [null], memory: [null, null] },
+    outside: { note: [null], memory: [null, null] },
+  });
+});
+
 test.each([
   ['you', null, 'you'],
   ['the conversation', CONVERSATION_THREAD_ID, 'your human'],
@@ -162,13 +293,13 @@ test.each([
 test.each([
   ['notebook_read', 'links.0.title'],
   ['notebook_walk', 'records.1.title'],
-])('it marks the words of a linked record as text from outside in %s', async (name, field) => {
+])('it marks the words of a linked record as text from outside in %s', async (name, path) => {
   const ctx = await setupTest();
   const result = await ctx.readToolResult(name);
 
   expect(result).toMatch(
     new RegExp(
-      String.raw`<tool-result source=\\"untrusted\\" field=\\"${field}\\"[^>]*>\\nyour human, [^<]*The hives moved today`,
+      String.raw`<tool-result source=\\"untrusted\\" field=\\"${path}\\"[^>]*>\\nyour human, [^<]*The hives moved today`,
       'u',
     ),
   );

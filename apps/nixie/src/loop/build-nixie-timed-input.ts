@@ -3,6 +3,7 @@ import { formatReminderArrival } from '@heynixie/reminders';
 import type { ReminderAddressing } from '@heynixie/reminders';
 import type { TriggerTargets } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
+import { CONVERSATION_TRIGGERS } from './constants.ts';
 
 interface TimedInputPorts {
   readonly reminderAddressing: ReminderAddressing;
@@ -61,6 +62,15 @@ export function buildNixieTimedInput(
               reason: 'Name an open thread with an available agent to hear the trigger.',
             }
           : { kind: 'found', inboxID };
+      },
+      readHearers: async (wired, wait) => {
+        const participant = CONVERSATION_TRIGGERS.includes(wait.on)
+          ? await readOrdinary().readParticipation(wired, wait.inboxID, 'historical')
+          : null;
+
+        return participant === null
+          ? [wait.inboxID]
+          : readOrdinary().readActiveInboxIDs(wired, participant.threadID);
       },
       readPublicThreadID: async (wired, inboxID) => {
         const participant = await readOrdinary().readParticipation(wired, inboxID, 'historical');

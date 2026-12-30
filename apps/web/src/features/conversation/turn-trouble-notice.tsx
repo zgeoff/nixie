@@ -14,7 +14,6 @@ export interface TurnTroubleNoticeProps {
   readonly trouble: TurnTrouble;
   readonly retryWait: RetryWait | null;
   readonly canRetry?: boolean | undefined;
-  readonly isOrdinary?: boolean | undefined;
   readonly agentLabel?: string | undefined;
 }
 
@@ -51,7 +50,6 @@ export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
           </p>
           {props.canRetry !== false && isRetryOffered(props.retryWait) ? (
             <RetryControl
-              isOrdinary={props.isOrdinary}
               shown={pickWaitIdentity(props.retryWait) ?? props.trouble.failedTurnEventID}
             />
           ) : null}
@@ -89,15 +87,13 @@ const button = css({
 });
 
 interface RetryControlProps {
-  readonly isOrdinary?: boolean | undefined;
-
   // the wait or the failed turn that the page shows
   readonly shown: unknown;
 }
 
 function RetryControl(props: RetryControlProps): ReactNode {
   const press = usePress('conversation.retry', props.shown);
-  const isCatchingUp = useConversationCatchingUp(props.isOrdinary);
+  const isCatchingUp = useConversationCatchingUp();
   const retry = useMutation({ mutationFn: () => runOperation(press, {}) });
 
   return (

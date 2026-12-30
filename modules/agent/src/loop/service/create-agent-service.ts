@@ -10,7 +10,7 @@ import { makeFenceSource } from '../../words/make-fence-source.ts';
 import { ASK_WORK } from '../asks/constants.ts';
 import { createAsker } from '../asks/create-asker.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
-import { DEFAULT_LOOP_SETTINGS, LOOP_KINDS } from '../constants.ts';
+import { DEFAULT_LOOP_SETTINGS, LOOP_KINDS, NO_MODEL_WAIT } from '../constants.ts';
 import { readNewestOpening } from '../state/read-newest-opening.ts';
 import { readRecordsSince } from '../state/read-records-since.ts';
 import { removeGuests } from '../state/remove-guests.ts';
@@ -35,16 +35,11 @@ import { createGuestHolder } from './create-guest-holder.ts';
 import { createHooks } from './create-hooks.ts';
 import { createWaitingThreads } from './create-waiting-threads.ts';
 import { openChosenProvider } from './open-chosen-provider.ts';
+import { readIdleWake } from './read-idle-wake.ts';
 import { runUntilHeard } from './run-until-heard.ts';
 import { stopAgentUses } from './stop-agent-uses.ts';
 import { toMessage } from './to-message.ts';
 import type { AgentService, ChosenModel, LoopServiceOptions } from './types.ts';
-
-const NO_MODEL_WAIT: ModelWait = {
-  kind: 'model',
-  provider: null,
-  text: 'This nixie runs no model.',
-};
 
 // What the rules know a model's request by.
 const MODEL_WORK = 'models.step';
@@ -264,6 +259,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const started = await read(async (wired) => ({
           sources: await options.readContext(wired, feature, threadID),
           zone: await words.readZone(wired),
+          idleWake: await readIdleWake(wired, running.options.idleWake, threadID),
         }));
 
         const guests = createGuestHolder(guest);
@@ -272,6 +268,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         const live = options.pickLiveToolResults?.();
 
         const built = buildStepThread(step, running.options, {
+          ...(started.idleWake === undefined ? {} : { idleWake: started.idleWake }),
           ...(live?.inputs === undefined ? {} : { liveInputs: live.inputs }),
           forStep: surface.forStep,
           hiddenOperations: listContextOperations(),

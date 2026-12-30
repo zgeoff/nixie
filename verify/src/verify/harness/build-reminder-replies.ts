@@ -39,7 +39,12 @@ export function buildReminderReplies(
           {
             toolUse: {
               name: 'reminders_set',
-              input: () => ({ name: reminder.name, note: reminder.note, ...buildWhen(reminder) }),
+              input: () => ({
+                name: reminder.name,
+                note: reminder.note,
+                threadID: 'conversation',
+                ...buildWhen(reminder),
+              }),
             },
           },
         ]),

@@ -71,5 +71,12 @@ stay in its thread.
 
 An agent can wait for a period of silence during particular local hours. The user might write again
 or travel before the silence lasts long enough. nixie checks both the last message and the current
-zone again when the timer comes due. One long silence can wake the waiting inbox at most once in
+zone again when the timer comes due. One long silence can wake the waiting thread at most once in
 each day's window.
+
+The wait belongs to its thread, so it wakes every agent there when it fires. If the agent that set
+it leaves or is retired, the wait passes to an agent that stays. A message to any agent in the main
+conversation breaks the silence.
+
+The heartbeat, which wakes an idle conversation, belongs to the main conversation in the same way.
+Every agent there gets one after its own last turn there has been over for the set time.

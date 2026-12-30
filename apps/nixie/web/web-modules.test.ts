@@ -43,12 +43,24 @@ test('it reads the wallet again when a card of the vault changes', () => {
   });
 });
 
+test('it reads a note again when a message it links to is erased, by the ID of a thread or of an inbox', () => {
+  const watched = webModules
+    .flatMap((module) => module.watches ?? [])
+    .filter(
+      (watch) =>
+        watch.eventKindPrefix === 'events.erased' && watch.operations.includes('notebook.read'),
+    )
+    .flatMap((watch) => watch.subjectPrefixes ?? []);
+
+  expect(watched).toIncludeAllMembers(['conversation.message', 'threads.message']);
+});
+
 test('it reads again each list and record that a forget can take words from, once nixie erases them', () => {
   // The page of the conversation hears of each erase itself, and the computer's shows a live picture.
   // No forget can take the words of the rest: browsers, amounts, settings, marks, how nixie's parts
   // are, requests to take over the computer, and tool servers, which you disconnect instead.
   const exempt = new Set<string>([
-    'conversation.read',
+    'conversation.read-thread',
     'computer.read',
     'computer.watch',
     'calls.read',

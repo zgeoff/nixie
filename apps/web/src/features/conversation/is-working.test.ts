@@ -8,7 +8,6 @@ test('it shows nixie working while a turn runs', () => {
     isWorking({
       messages: [],
       turn: { turnID: 'turn-1', text: '', calls: [] },
-      endedTurns: [],
       hasPendingSend: false,
       sentMessageID: null,
       youID: 'actor-owner',
@@ -21,7 +20,6 @@ test('it shows nixie working while a send is on its way', () => {
     isWorking({
       messages: [],
       turn: null,
-      endedTurns: [],
       hasPendingSend: true,
       sentMessageID: null,
       youID: 'actor-owner',
@@ -29,12 +27,11 @@ test('it shows nixie working while a send is on its way', () => {
   ).toBeTrue();
 });
 
-test('it shows nixie working on a sent message that no reply or ended turn follows', () => {
+test('it shows nixie working on a sent message that no reply follows', () => {
   expect(
     isWorking({
       messages: [buildMockMessage({ text: 'Hi' })],
       turn: null,
-      endedTurns: [],
       hasPendingSend: false,
       sentMessageID: 'msg-1',
       youID: 'actor-owner',
@@ -65,20 +62,6 @@ test.each<{ readonly from: string; readonly reply: Message }>([
     isWorking({
       messages: [buildMockMessage({ text: 'Hi' }), row.reply],
       turn: null,
-      endedTurns: [],
-      hasPendingSend: false,
-      sentMessageID: 'msg-1',
-      youID: 'actor-owner',
-    }),
-  ).toBeFalse();
-});
-
-test('it stops showing nixie working once a turn ends after the sent message with no reply', () => {
-  expect(
-    isWorking({
-      messages: [buildMockMessage({ text: 'Hi' })],
-      turn: null,
-      endedTurns: [{ turnID: 'turn-1', outcome: 'failed', text: '', afterMessageID: 'msg-1' }],
       hasPendingSend: false,
       sentMessageID: 'msg-1',
       youID: 'actor-owner',
@@ -91,7 +74,6 @@ test('it shows nothing working for an unanswered message sent before the page lo
     isWorking({
       messages: [buildMockMessage({ text: 'Hi' })],
       turn: null,
-      endedTurns: [],
       hasPendingSend: false,
       sentMessageID: null,
       youID: 'actor-owner',

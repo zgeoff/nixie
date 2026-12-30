@@ -3,36 +3,50 @@ import { useState } from 'react';
 import { LiveProvider } from '../../../system/live/live-provider.tsx';
 import type { WebModule } from '../../../system/modules/types.ts';
 import { buildLiveStreams } from '../../../system/test-utils/build-live-streams.ts';
+import type { LiveStreams } from '../../../system/test-utils/build-live-streams.ts';
 import type { StubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
-import { render } from '../../../system/test-utils/render.tsx';
-import type { LiveEvent, WireEvent } from '../../../system/types.ts';
+import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
+import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import type { LiveEvent, NixieClient, WireEvent } from '../../../system/types.ts';
 import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
 import { conversationModule } from '../conversation-module.tsx';
-import { Conversation } from '../conversation.tsx';
-import { OutboxProvider } from '../outbox-provider.tsx';
+import { ConversationProvider } from '../conversation-provider.tsx';
+import { ThreadPage } from '../threads/thread-page.tsx';
+import { threadsModule } from '../threads/threads-module.tsx';
 
 export interface RenderConversationOptions {
   readonly linkedMessageID?: string | undefined;
   readonly modules?: readonly WebModule<string>[];
+
+  // for a test that fails a stream or opens a second one
+  readonly streams?: LiveStreams;
+  readonly nixie?: Partial<NixieClient>;
 }
 
 // Renders the conversation's page on the stub, with a live stream that has opened.
 export function renderConversation(stub: StubNixie, options: RenderConversationOptions = {}) {
-  const streams = buildLiveStreams();
+  const streams = options.streams ?? buildLiveStreams();
 
-  const rendered = render(
+  const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
       <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
+        <ConversationProvider>
           <PageSwitch>
-            <Conversation linkedMessageID={options.linkedMessageID} />
+            <ThreadPage
+              linkedMessageID={options.linkedMessageID}
+              threadID={CONVERSATION_THREAD_ID}
+            />
           </PageSwitch>
-        </OutboxProvider>
+        </ConversationProvider>
       </UnsentProvider>
     </LiveProvider>,
     {
-      modules: [conversationModule, ...(options.modules ?? [])],
-      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [conversationModule, threadsModule, ...(options.modules ?? [])],
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        ...options.nixie,
+      },
     },
   );
 

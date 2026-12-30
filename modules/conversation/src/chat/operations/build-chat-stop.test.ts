@@ -60,6 +60,7 @@ test('it stops an ordinary turn independently of a queued send and a waiting app
       scrubText: (text) => text,
       giveWithoutRecipients: () => Promise.resolve(null),
       stopMembershipTriggers: () => Promise.resolve(),
+      handOnTriggers: () => Promise.resolve(),
     },
   });
 
@@ -153,6 +154,7 @@ test('it calls off a queued letter that another agent of the conversation asked 
       scrubText: (text) => text,
       giveWithoutRecipients: () => Promise.resolve(null),
       stopMembershipTriggers: () => Promise.resolve(),
+      handOnTriggers: () => Promise.resolve(),
     },
   });
 

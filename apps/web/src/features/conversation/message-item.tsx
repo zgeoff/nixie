@@ -16,7 +16,6 @@ import { isModelMessage } from './is-model-message.ts';
 import { MessageForgetControl } from './message-forget-control.tsx';
 import { MessageSource } from './message-source.tsx';
 import { SCHEDULED_THREADS_MODULE, SCHEDULED_THREADS_PATH } from './schedule/constants.ts';
-import { ThreadMessageItem } from './thread-message-item.tsx';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import type { Message } from './types.ts';
 
@@ -24,31 +23,13 @@ export interface MessageItemProps {
   readonly message: Message;
   readonly actors: Actors;
   readonly onForgotten: (messageID: string) => void;
-  readonly isOrdinary?: boolean | undefined;
-}
-
-export function MessageItem(props: MessageItemProps): ReactNode {
-  const message = props.message;
-  const threadID = message.author.kind === 'sender' ? message.author.threadID : undefined;
-  const isAbout = message.author.kind === 'sender' && message.author.isAbout === true;
-
-  return threadID === undefined ||
-    isAbout ||
-    props.isOrdinary === true ||
-    message.scheduleID !== undefined ? (
-    <WholeMessageItem {...props} />
-  ) : (
-    <ThreadMessageItem atMs={message.atMs} messageID={message.messageID} threadID={threadID}>
-      <WholeMessageItem {...props} />
-    </ThreadMessageItem>
-  );
 }
 
 const speaker = css({ display: 'block', fontWeight: 'semibold' });
 const muted = css({ color: 'textMuted' });
 const plainText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
-function WholeMessageItem(props: MessageItemProps): ReactNode {
+export function MessageItem(props: MessageItemProps): ReactNode {
   const message = props.message;
   const modules = useWebModules();
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
@@ -123,7 +104,6 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
               {isCaption ? null : words}
               {isModels ? <InspectReplyButton messageID={present.messageID} /> : null}
               <MessageForgetControl
-                isOrdinary={props.isOrdinary}
                 messageID={present.messageID}
                 noun={isModels ? 'reply' : 'message'}
                 onForgotten={() => {

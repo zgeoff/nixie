@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { field } from '@heynixie/kernel';
 import type { InputOf } from '@heynixie/kernel/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
 import type { RuleInput } from '@heynixie/rules';
@@ -10,7 +11,7 @@ import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 interface Source {
-  readonly type: 'threads.message' | 'threads.thread' | 'kernel.action';
+  readonly type: 'conversation.message' | 'threads.message' | 'threads.thread' | 'kernel.action';
   readonly id: string;
 }
 
@@ -55,6 +56,16 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
   const thread: Source = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
 
+  const readThread = async (threadID: string) => {
+    const read = await nixie.you.act('conversation.read-thread', {
+      threadID: field.id('conversation.thread').parse(threadID),
+    });
+
+    invariant(read.kind === 'done', `the thread's read ended ${read.kind}`);
+
+    return read.value;
+  };
+
   return {
     thread,
     you: nixie.you,
@@ -76,6 +87,117 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       });
 
       return message;
+    },
+
+    // Sends as the page of a thread does, and waits until the turn that answers it has asked the model.
+    // The answer never comes, so the turn stays open.
+    sendAndOpen: async (message: string): Promise<Source> => {
+      testHost.scripted.push({ text: 'Noted.', gate: Promise.withResolvers<void>().promise });
+
+      const asked = testHost.scripted.requests.length;
+
+      const read = await readThread(CONVERSATION_THREAD_ID);
+
+      const sent = await nixie.you.act('conversation.send', {
+        message,
+        threadID: field.id('conversation.thread').parse(CONVERSATION_THREAD_ID),
+        membershipVersion: read.thread.membershipVersion,
+      });
+
+      invariant(sent.kind === 'done', `the send ended ${sent.kind}`);
+
+      await waitFor(() => {
+        expect(testHost.scripted.requests.length).toBeGreaterThan(asked);
+      });
+
+      return { type: 'conversation.message', id: sent.value.messageID };
+    },
+
+    // Opens another thread with your message, and returns its inbox once its turn has asked the model.
+    openThread: async (message: string) => {
+      const asked = testHost.scripted.requests.length;
+
+      const opened = await nixie.you.act('conversation.create-thread', { message });
+
+      invariant(opened.kind === 'done', `the opening ended ${opened.kind}`);
+
+      await waitFor(() => {
+        expect(testHost.scripted.requests.length).toBeGreaterThan(asked);
+      });
+
+      const read = await readThread(opened.value.threadID);
+
+      const inboxID = read.thread.participants[0]?.inboxID;
+
+      invariant(inboxID !== undefined, 'an agent takes part in the thread');
+
+      return {
+        inboxID,
+        message: { type: 'conversation.message', id: opened.value.messageID },
+      } as const;
+    },
+
+    // Has another agent, in a thread of its own, write into the conversation.
+    writeAsOtherAgent: async (message: string) => {
+      const created = await nixie.you.act('agents.create', {
+        name: 'Wren',
+        tools: ['threads_send'],
+      });
+
+      invariant(created.kind === 'done', `the agent's creation ended ${created.kind}`);
+
+      await nixie.you.act('rules.change', {
+        kind: 'write',
+        body: { name: 'thread-sends', ruling: 'allow', effects: ['conversation.post-thread'] },
+      });
+
+      // Both threads ask the model next, in any order, so both get the same words.
+      testHost.scripted.push(
+        {
+          toolUses: [
+            { name: 'threads_send', input: { threadID: CONVERSATION_THREAD_ID, message } },
+          ],
+          stop: 'tool_uses',
+        },
+        { text: 'Noted.' },
+        { text: 'Noted.' },
+      );
+
+      await nixie.you.act('conversation.create-thread', {
+        agentID: created.value.agentID,
+        message: 'Pass it on.',
+      });
+    },
+    fireReminder: async (note: string) => {
+      testHost.scripted.push({ text: 'Noted.' });
+
+      const set = await nixie.you.act('reminders.set', {
+        note,
+        name: 'Key',
+        threadID: CONVERSATION_THREAD_ID,
+        when: { at: testHost.clock.now() + 60_000 },
+      });
+
+      invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
+
+      testHost.advanceClock(61_000);
+    },
+
+    // The newest message of the conversation from this kind of author, once the assistant answered it.
+    waitForAnswered: async (kind: 'agent' | 'reminder'): Promise<Source> => {
+      await waitFor(async () => {
+        const read = await readThread(CONVERSATION_THREAD_ID);
+
+        expect(read.messages.at(-1)).toMatchObject({ author: { kind: 'agent' }, text: 'Noted.' });
+      });
+
+      const read = await readThread(CONVERSATION_THREAD_ID);
+
+      const found = read.messages.find((message) => message.author.kind === kind);
+
+      invariant(found !== undefined, `the conversation holds a message from the ${kind}`);
+
+      return { type: 'conversation.message', id: found.messageID };
     },
     remember: (threadID: string, text: string, subject: 'owner' | 'self', source: Source) =>
       inThread(threadID).act('memory.remember', {
@@ -235,6 +357,70 @@ test('it says that a fact from your messages, kept in a turn they began, is from
       },
     ],
   });
+});
+
+test('it says that a fact is from your own words when it cites your message by the ID the conversation gives it', async () => {
+  const ctx = await setupTest([]);
+  const message = await ctx.sendAndOpen('The spare key is with Ola.');
+
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+
+  const [item] = await ctx.readItems();
+
+  expect(item).toMatchObject({ provenance: 'owner', sources: [{ source: message }] });
+});
+
+test('it says that a fact is from your own words when it cites your message by the ID another thread gives it', async () => {
+  const ctx = await setupTest([{ text: 'Noted.', gate: Promise.withResolvers<void>().promise }]);
+  const opened = await ctx.openThread('The spare key is with Ola.');
+
+  await ctx.remember(opened.inboxID, 'Ola has the spare key', 'owner', opened.message);
+
+  const [item] = await ctx.readItems();
+
+  expect(item).toMatchObject({ provenance: 'owner', sources: [{ source: opened.message }] });
+});
+
+test('it says that a fact is not from your own words when it cites your message to a thread the assistant is not acting in', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+  const opened = await ctx.openThread('The spare key is with Ola.');
+
+  await ctx.postAndOpen('Remember who has the key.');
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', opened.message);
+
+  const [item] = await ctx.readItems();
+
+  expect(item).toMatchObject({ provenance: 'untrusted', sources: [{ source: opened.message }] });
+});
+
+test("it says that a fact from another agent's message is not from your own words, in a turn that you began", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeAsOtherAgent('The spare key is with Ola.');
+
+  const message = await ctx.waitForAnswered('agent');
+
+  await ctx.postAndOpen('Remember that.');
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+
+  const [item] = await ctx.readItems();
+
+  expect(item).toMatchObject({ provenance: 'untrusted', sources: [{ source: message }] });
+});
+
+test("it says that a fact from a reminder's message is not from your own words, in a turn that you began", async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.fireReminder('The spare key is with Ola.');
+
+  const message = await ctx.waitForAnswered('reminder');
+
+  await ctx.postAndOpen('Remember that.');
+  await ctx.remember(CONVERSATION_THREAD_ID, 'Ola has the spare key', 'owner', message);
+
+  const [item] = await ctx.readItems();
+
+  expect(item).toMatchObject({ provenance: 'untrusted', sources: [{ source: message }] });
 });
 
 test('it says that a fact from your message is not from your own words when no turn of yours is open', async () => {

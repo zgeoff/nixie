@@ -13,9 +13,8 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { AgentsPage } from '../features/agents/agents-page.tsx';
 import { ForgottenRuns } from '../features/code/forgotten-runs.tsx';
-import { Conversation } from '../features/conversation/conversation.tsx';
-import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
-import { buildMockMessage } from '../features/conversation/test-utils/build-mock-message.ts';
+import { buildMockThreadMessage } from '../features/conversation/test-utils/build-mock-thread-message.ts';
+import { buildMockThreadRead } from '../features/conversation/test-utils/build-mock-thread-read.ts';
 import { renderConversation } from '../features/conversation/test-utils/render-conversation.tsx';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { InstructionsPage } from '../features/instructions/instructions-page.tsx';
@@ -42,7 +41,6 @@ import type { StubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
-import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
 import { pickField } from '../system/utils/pick-field.ts';
 import {
   agentsModule,
@@ -238,7 +236,9 @@ test('it says in the conversation which places the assistant blocked and took of
   const cause = [{ type: 'threads.thread', id: 'conversation' }];
 
   const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ text: 'No more from the shop.', atMs: 1000 })],
+    'conversation.read-thread': buildMockThreadRead({
+      messages: [buildMockThreadMessage({ text: 'No more from the shop.', atMs: 1000 })],
+    }),
     'agent.transcript': [],
     'kernel.actors': [],
     'kernel.questions': [],
@@ -272,16 +272,7 @@ test('it says in the conversation which places the assistant blocked and took of
     },
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    { nixie: stub.nixie, modules: [conversationModule, placesModule] },
-  );
+  const rendered = renderConversation(stub, { modules: [placesModule] }).rendered;
 
   await rendered.findAllByRole('listitem', { name: 'place narrowed' });
 
@@ -387,26 +378,14 @@ test('it offers to attach a recording in the open conversation before you save a
   };
 
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'agent.transcript': [],
     'kernel.actors': [],
     'kernel.questions': [],
     'recordings.read': read,
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      nixie: stub.nixie,
-      modules: [conversationModule, recordingsModule],
-    },
-  );
+  const rendered = renderConversation(stub, { modules: [recordingsModule] }).rendered;
 
   const offer = await rendered.findByLabelText('Recording');
 
@@ -938,13 +917,27 @@ test('it reads only the newest turns once after a burst during a read', async ()
     },
   });
 
-  stub.updateValueByInput('conversation.read', (input) =>
-    isRecord(input) && input['newest'] === true
-      ? Array.from({ length: 100 }, (_, index) =>
-          buildMockMessage({ messageID: `new-${index}`, atMs: startMs + index }),
-        )
-      : [buildMockMessage({ messageID: 'old-0', atMs: startMs - 5000, text: 'The first word' })],
-  );
+  stub.updateValueByInput('conversation.read-thread', (input) => {
+    const page =
+      isRecord(input) && 'beforeMessageID' in input
+        ? {
+            messages: [
+              buildMockThreadMessage({
+                messageID: 'old-0',
+                atMs: startMs - 5000,
+                text: 'The first word',
+              }),
+            ],
+          }
+        : {
+            messages: Array.from({ length: 100 }, (_, index) =>
+              buildMockThreadMessage({ messageID: `new-${index}`, atMs: startMs + index }),
+            ),
+            next: 'new-0',
+          };
+
+    return buildMockThreadRead(page);
+  });
 
   const page = renderConversation(
     { ...stub, nixie: { ...stub.nixie, startTimer: timer.startTimer } },

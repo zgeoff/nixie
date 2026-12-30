@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
-import { buildMockMessage } from './build-mock-message.ts';
+import { buildMockThreadMessage } from './build-mock-thread-message.ts';
+import { buildMockThreadRead } from './build-mock-thread-read.ts';
 import { renderConversation } from './render-conversation.tsx';
 
 test('it shows the messages, and what the live stream tells', async () => {
   const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ text: 'How are the ferns?' })],
+    'conversation.read-thread': buildMockThreadRead({
+      messages: [buildMockThreadMessage({ text: 'How are the ferns?' })],
+    }),
     'kernel.actors': [],
     'kernel.questions': [],
   });

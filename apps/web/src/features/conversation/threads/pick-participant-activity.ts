@@ -23,8 +23,8 @@ export function pickParticipantActivity(input: ParticipantActivityInput) {
   }
 
   for (const preview of input.previews.values()) {
-    for (const turn of preview.live.endedTurns) {
-      ended.add(turn.turnID);
+    for (const turnID of preview.live.endedTurnIDs) {
+      ended.add(turnID);
     }
   }
 
@@ -41,13 +41,18 @@ export function pickParticipantActivity(input: ParticipantActivityInput) {
     const active = preview?.live.turn ?? null;
     const turn = active !== null && !ended.has(active.turnID) ? active : null;
     const wait = active !== null && turn === null ? null : (preview?.retryWait ?? null);
+    const shown = turn?.turnID ?? running.get(member.inboxID) ?? pickWaitIdentity(wait);
+    const cutReplies = preview?.live.cutReplies ?? [];
 
     return {
       member,
       label: input.labels.get(member.inboxID) ?? 'Agent',
       turn,
-      shown: turn?.turnID ?? running.get(member.inboxID) ?? pickWaitIdentity(wait),
-      replies: preview?.live.replies ?? [],
+      shown,
+      replies: [
+        ...(preview?.live.replies ?? []),
+        ...cutReplies.filter((reply) => reply.turnID === shown),
+      ],
       wait,
       line: preview?.line ?? null,
     };

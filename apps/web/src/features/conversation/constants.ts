@@ -1,3 +1,2 @@
-// The envelopes that add a message to a thread, after which the view of that thread reads the messages
-// it has not shown.
-export const messageEventKinds: readonly string[] = ['threads.delivered', 'threads.said'];
+// The type of a message that a thread published, which an agent can cite in place of its inbox's.
+export const PUBLISHED_MESSAGE_TYPE = 'conversation.message';

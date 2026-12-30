@@ -1,16 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { UnsentDraft, UnsentEntry, UnsentSender } from '../../system/unsent/types.ts';
 import { useUnsentMessages } from '../../system/unsent/use-unsent-messages.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
-import { EMPTY_DRAFT } from './composer/constants.ts';
-import type { ComposedMessage, Draft } from './composer/types.ts';
+import type { ComposedMessage } from './composer/types.ts';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
 
 export interface Outbox {
-  readonly isShown: { current: boolean };
-
   // the messages of the conversation that nixie may not have
   readonly entries: readonly UnsentEntry[];
 
@@ -20,14 +17,9 @@ export interface Outbox {
   readonly send: UnsentSender['send'];
   readonly discard: (clientActionID: string) => void;
   readonly lookAgain: (messageID: string) => void;
-
-  // the words and the files in the composer that you have not sent yet
-  readonly draft: Draft;
-  readonly updateDraft: (change: (draft: Draft) => Draft) => void;
 }
 
-// The conversation's own messages among the unsent ones, and the composer's draft, which lives in
-// this page alone.
+// The messages this device wrote for the conversation before it was a thread, which it may still hold.
 const original = { about: null, operation: 'conversation.post' };
 
 interface TurnInput {
@@ -41,21 +33,16 @@ export function useOutbox(
 ): Outbox {
   const unsent = useUnsentMessages();
   const feed = useLiveFeed();
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [passed, setPassed] = useState<ReadonlySet<string>>(new Set());
-  const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
   const operation = destination.operation;
   const aboutID = destination.about?.id;
   const aboutType = destination.about?.type;
   const list = unsent.list;
   const entries = collectEntries(unsent.entries, operation, aboutType, aboutID);
-  const isShown = useRef(false);
-  const isOrdinarySend = operation === 'conversation.send';
 
   // A turn that ended while the stream was away leaves no word of its end. The stream tells of a turn
   // that still runs right after it opens, so no earlier send waits on its own.
   useEffect(() => {
-    const turns = new Map<string, readonly string[]>();
     const inputs = new Map<string, readonly TurnInput[]>();
     const deliveredPosts = new Map<string, TurnInput>();
     const startedSends = new Map<string, string>();
@@ -71,37 +58,25 @@ export function useOutbox(
 
         const currentEntries = readEntries();
 
-        if (isOrdinarySend) {
-          const completed = currentEntries.filter((entry) =>
-            messages.some(
-              (message) =>
-                message.clientActionID === entry.message.clientActionID ||
-                message.messageID === pickPostedMessageID(entry),
-            ),
+        const completed = currentEntries.filter((entry) =>
+          messages.some(
+            (message) =>
+              message.clientActionID === entry.message.clientActionID ||
+              message.messageID === pickPostedMessageID(entry),
+          ),
+        );
+
+        if (completed.length > 0) {
+          const actionIDs = new Set(currentEntries.map((entry) => entry.message.clientActionID));
+
+          setPassed(
+            (current) =>
+              new Set([
+                ...[...current].filter((id) => actionIDs.has(id)),
+                ...completed.map((entry) => entry.message.clientActionID),
+              ]),
           );
-
-          if (completed.length > 0) {
-            const actionIDs = new Set(currentEntries.map((entry) => entry.message.clientActionID));
-
-            setPassed(
-              (current) =>
-                new Set([
-                  ...[...current].filter((id) => actionIDs.has(id)),
-                  ...completed.map((entry) => entry.message.clientActionID),
-                ]),
-            );
-          }
-
-          return;
         }
-
-        const posted = new Set(currentEntries.map((entry) => pickPostedMessageID(entry)));
-
-        setTaken((current) => {
-          const previous = [...current].filter((id) => posted.has(id));
-
-          return new Set([...previous, ...messages.map((message) => message.messageID)]);
-        });
       }
     };
 
@@ -112,20 +87,14 @@ export function useOutbox(
 
     return feed.subscribe((event) => {
       if (event.kind === 'opened') {
-        turns.clear();
         inputs.clear();
         deliveredPosts.clear();
         startedSends.clear();
 
         const posts = collectPosts(readEntries());
 
-        setTaken(new Set());
         setPassed(new Set(posts));
-      } else if (
-        isOrdinarySend &&
-        event.kind === 'event' &&
-        event.event.subject.type === 'kernel.action'
-      ) {
+      } else if (event.kind === 'event' && event.event.subject.type === 'kernel.action') {
         const action = event.event;
 
         if (
@@ -146,7 +115,6 @@ export function useOutbox(
           startedSends.delete(action.subject.id);
         }
       } else if (
-        isOrdinarySend &&
         event.kind === 'event' &&
         event.event.eventKind === 'threads.delivered' &&
         pickField(event.event.clear, 'threadID') === inboxID &&
@@ -182,7 +150,7 @@ export function useOutbox(
         }
 
         if (event.event.eventKind === 'agent.input' && typeof messageID === 'string') {
-          const input = isOrdinarySend ? deliveredPosts.get(messageID) : { messageID };
+          const input = deliveredPosts.get(messageID);
 
           if (input !== undefined) {
             deliveredPosts.delete(messageID);
@@ -191,30 +159,9 @@ export function useOutbox(
         } else if (event.event.eventKind === 'agent.turn-ended') {
           endInputs(turnID);
         }
-      } else if (
-        !isOrdinarySend &&
-        event.kind === 'preview' &&
-        event.preview.threadID === inboxID
-      ) {
-        const preview = event.preview;
-
-        if (preview.kind === 'turn-started') {
-          turns.set(preview.turnID, collectPosts(readEntries()));
-        } else if (preview.kind === 'turn-ended') {
-          const posts = collectPosts(readEntries());
-          const answered = turns.get(preview.turnID) ?? (isShown.current ? [] : posts);
-
-          turns.delete(preview.turnID);
-
-          endInputs(preview.turnID);
-
-          setPassed(
-            (current) => new Set(posts.filter((id) => current.has(id) || answered.includes(id))),
-          );
-        }
       }
     });
-  }, [aboutID, aboutType, feed, inboxID, isOrdinarySend, list, operation]);
+  }, [aboutID, aboutType, feed, inboxID, list, operation]);
 
   const newest = entries.findLast((entry) => {
     const messageID = pickPostedMessageID(entry);
@@ -224,17 +171,13 @@ export function useOutbox(
       pickField(entry.value, 'wakes') !== false &&
       entry.isEarlier !== true &&
       !passed.has(entry.message.clientActionID) &&
-      messageID !== null &&
-      !taken.has(messageID)
+      messageID !== null
     );
   });
 
   return {
-    isShown,
     entries,
     sentMessageID: newest === undefined ? null : pickPostedMessageID(newest),
-    draft,
-    updateDraft: setDraft,
     add: (message) => {
       unsent.add({ ...destination, ...message });
     },

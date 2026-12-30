@@ -706,6 +706,63 @@ test('it still loads the older messages you scrolled up for when the thread chan
   expect(older).toBeInTheDocument();
 });
 
+test('it says that a thread already on the page did not load again, and loads it on a press', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  ctx.stub.updateResult('conversation.read-thread', { kind: 'invalid', issues: [] });
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  const alert = await ctx.rendered.findByText(/^The conversation did not load\./u);
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard map',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  await ctx.user.click(within(alert).getByRole('button', { name: 'Load it again' }));
+  await ctx.rendered.findByRole('heading', { name: 'Orchard map' });
+
+  expect(alert).not.toBeInTheDocument();
+});
+
+test('it reads the transcript of an inbox only, and no models until you open a model control', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('agent.transcript');
+  });
+
+  const readBefore = ctx.stub.calls.map((call) => call.operation);
+
+  await ctx.user.click(ctx.rendered.getByText('Change model'));
+  await ctx.rendered.findByRole('option', { name: 'deep' });
+
+  expect({
+    transcripts: ctx.stub.calls
+      .filter((call) => call.operation === 'agent.transcript')
+      .map((call) => pickField(call.input, 'threadID')),
+    hasModelsBefore: readBefore.includes('models.list'),
+  }).toStrictEqual({ transcripts: ['orchard-inbox'], hasModelsBefore: false });
+});
+
 test('it gives up a read of the thread that is still going when you leave the page', async () => {
   const ctx = setupTest();
 
@@ -817,6 +874,77 @@ test('it shows changed pending work before removing the displayed membership', a
   expect(ctx.rendered.queryByRole('button', { name: 'Remove Larch' })).not.toBeInTheDocument();
 });
 
+test('it keeps the words of one of two agents while the stream opens again, and adds what comes after', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          membershipID: 'orchard-member',
+          agentID: 'agent-larch',
+          model: 'clear',
+        },
+        {
+          threadID: 'orchard',
+          inboxID: 'aspen-inbox',
+          membershipID: 'aspen-member',
+          agentID: 'agent-aspen',
+          model: null,
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  ctx.stub.updateValueByInput('agent.turns', (input) =>
+    pickField(input, 'threadID') === 'aspen-inbox'
+      ? [buildMockTurn({ endedAtMs: null, outcome: null, replyID: null })]
+      : [],
+  );
+
+  await ctx.rendered.findByRole('button', { name: 'Interrupt Aspen' });
+
+  const [stream] = ctx.streams.opened;
+
+  const reply = {
+    kind: 'text-delta',
+    threadID: 'aspen-inbox',
+    turnID: 'turn-1',
+    messageID: 'inbox-reply',
+  } as const;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+  stream?.push({ kind: 'preview', preview: { ...reply, text: 'The pears need ' } });
+
+  await ctx.rendered.findByText('The pears need');
+
+  const readsBefore = ctx.stub.calls.filter((call) => call.operation === 'agent.turns').length;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls.filter((call) => call.operation === 'agent.turns').length,
+    ).toBeGreaterThan(readsBefore);
+  });
+
+  const kept = ctx.rendered.queryByText('The pears need')?.textContent;
+
+  stream?.push({ kind: 'preview', preview: { ...reply, text: 'thinning.' } });
+
+  const whole = await ctx.rendered.findByText('The pears need thinning.');
+
+  expect(kept).toBe('The pears need');
+  expect(whole).toBeVisible();
+});
+
 test('it keeps concurrent drafts separate when you interrupt one inbox', async () => {
   const ctx = setupTest();
 
@@ -913,6 +1041,97 @@ test('it keeps concurrent drafts separate when you interrupt one inbox', async (
   expect(larchDraft).toBeInTheDocument();
   expect(ctx.rendered.getByRole('complementary', { name: 'Approval' })).toBeInTheDocument();
 });
+
+test.each([
+  {
+    title: 'one agent',
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        membershipID: 'orchard-member',
+        agentID: 'agent-larch',
+        model: 'clear',
+      },
+    ],
+    inboxID: 'orchard-inbox',
+    shown: 'Larch · unfinishedThe pears need thinning',
+  },
+  {
+    title: 'one of two agents',
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        membershipID: 'orchard-member',
+        agentID: 'agent-larch',
+        model: 'clear',
+      },
+      {
+        threadID: 'orchard',
+        inboxID: 'aspen-inbox',
+        membershipID: 'aspen-member',
+        agentID: 'agent-aspen',
+        model: null,
+      },
+    ],
+    inboxID: 'aspen-inbox',
+    shown: 'Aspen · unfinishedThe pears need thinning',
+  },
+])(
+  'it keeps the words of the reply of $title that you interrupted, marked unfinished',
+  async (row) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('conversation.read-thread', {
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        membershipVersion: 3,
+        participants: row.participants,
+      },
+      messages: [],
+      next: null,
+    });
+
+    ctx.stub.updateValueByInput('agent.turns', (input) =>
+      pickField(input, 'threadID') === row.inboxID
+        ? [buildMockTurn({ outcome: 'interrupted', replyID: null })]
+        : [],
+    );
+
+    await ctx.rendered.findByText('This turn was interrupted.');
+
+    const [stream] = ctx.streams.opened;
+
+    stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+    stream?.push({
+      kind: 'preview',
+      preview: {
+        kind: 'text-delta',
+        threadID: row.inboxID,
+        turnID: 'turn-1',
+        messageID: 'inbox-reply',
+        text: 'The pears need thinning',
+      },
+    });
+
+    stream?.push({
+      kind: 'preview',
+      preview: {
+        kind: 'turn-ended',
+        threadID: row.inboxID,
+        turnID: 'turn-1',
+        outcome: 'interrupted',
+      },
+    });
+
+    const cut = await ctx.rendered.findByRole('listitem', { name: 'unfinished reply' });
+
+    expect(cut).toHaveTextContent(row.shown);
+  },
+);
 
 test('it interrupts the shown inbox and lets you keep talking while its approval waits', async () => {
   const ctx = setupTest();
@@ -1019,7 +1238,15 @@ test('it keeps an older failed turn in chat history after a silent turn', async 
       threadID: 'orchard',
       subject: 'Orchard layout',
       membershipVersion: 3,
-      participants: [],
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: null,
+        },
+      ],
     },
     messages: [
       {
@@ -1632,7 +1859,9 @@ test('it clears the thread model when you choose the agent’s default', async (
 
   expect(save).toBeDisabled();
 
-  await ctx.user.selectOptions(ctx.rendered.getByLabelText('Model'), '');
+  const model = await ctx.rendered.findByLabelText('Model');
+
+  await ctx.user.selectOptions(model, '');
 
   expect(save).toBeEnabled();
 

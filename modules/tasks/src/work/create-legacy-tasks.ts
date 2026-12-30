@@ -16,6 +16,7 @@ import { writeConvertedHistory } from './upgrade/write-converted-history.ts';
 // Keep the old feature name so the event owners and released migration identities still match.
 export function createLegacyTasks(
   eraseTranscript: (wired: WiredTx, inboxID: string) => Promise<unknown>,
+  isConverting: boolean,
 ) {
   const kit = defineFeature<TasksTables>()({
     name: 'tasks',
@@ -34,7 +35,7 @@ export function createLegacyTasks(
     about: 'Retained records from before agents worked in ordinary threads.',
     operations: {},
     projections: [kit.projection(WORK_PROJECTION), kit.projection(tasksSettings.projection)],
-    inMemory: [recovery.projection, positions.projection],
+    inMemory: isConverting ? [recovery.projection, positions.projection] : [],
   });
 
   return {

@@ -316,7 +316,7 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   ) => Promise<string>;
 
   // Wakes a thread that sat idle, whose turn may then end with nothing said.
-  readonly idleWake?: IdleWake & { readonly threadID?: string };
+  readonly idleWake?: IdleWake;
 
   // Reads the membership IDs shown to a turn as it opens.
   readonly readAudience?: (wired: WiredRead, inboxID: string) => Promise<TurnAudience | null>;

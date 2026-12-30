@@ -56,29 +56,18 @@ import { buildChatStartFresh } from './operations/build-chat-start-fresh.ts';
 import { buildChatStop } from './operations/build-chat-stop.ts';
 import type { ChatThread } from './operations/types.ts';
 import { CHAT_MIGRATIONS } from './quiet/chat-migrations.ts';
+import { LOOK_EVERY_MS, OFFERS } from './quiet/constants.ts';
 import { parseDuePayload } from './quiet/parse-due-payload.ts';
 import { pickNextQuiet } from './quiet/pick-next-quiet.ts';
 import { quietMatch } from './quiet/quiet-match.ts';
 import type { QuietMatch } from './quiet/quiet-match.ts';
 import { QUIET_PROJECTION } from './quiet/quiet-projection.ts';
+import { readLastUserMessageAtMs } from './quiet/read-last-user-message-at-ms.ts';
 import { readQuietRow } from './quiet/read-quiet-row.ts';
 import { readTurnAudience } from './read-turn-audience.ts';
 import { makePolicyGuard } from './stop/make-policy-guard.ts';
 import { STOPPED_PROJECTION } from './stop/stopped-projection.ts';
 import type { ChatScope, ChatTables, CreateConversationOptions } from './types.ts';
-
-const OFFERS = {
-  quiet: {
-    description:
-      'The conversation has been quiet for a while inside part of the day, such as at night. It comes at most once each time the window opens, and passes over a window that never goes quiet.',
-    match: quietMatch,
-    whileRunning: 'skip',
-    message: CHAT_MESSAGE_TYPES.wentQuiet,
-  },
-} as const;
-
-// How often a wait for a quiet conversation looks at the zone again.
-const LOOK_EVERY_MS = 60 * 60_000;
 
 interface QuietWait {
   readonly waitID: string;
@@ -123,7 +112,16 @@ export function createConversation(options: CreateConversationOptions) {
         }),
     ...(options.idleWake === undefined
       ? {}
-      : { idleWake: { ...options.idleWake, threadID: CONVERSATION_THREAD_ID } }),
+      : {
+          idleWake: {
+            ...options.idleWake,
+            readIsFor: async (wired, inboxID) => {
+              const inboxIDs = await readTurnInboxIDs(wired);
+
+              return inboxIDs.includes(inboxID);
+            },
+          },
+        }),
     ...(ordinaryOptions === undefined
       ? {}
       : {
@@ -156,6 +154,9 @@ export function createConversation(options: CreateConversationOptions) {
     },
     onTurnEnded: (tx, end) => writeFailure(tx, end),
   });
+
+  const readTurnInboxIDs = (wired: WiredRead): Promise<readonly string[]> =>
+    ordinary?.readTurnInboxIDs(wired) ?? Promise.resolve([CONVERSATION_THREAD_ID]);
 
   const kit = defineFeature<ChatTables>()({
     name: 'conversation',
@@ -329,10 +330,11 @@ export function createConversation(options: CreateConversationOptions) {
     );
   };
 
+  // When the user last wrote to any agent of the conversation, one that left since included.
   const readLastMessageAtMs = async (tx: ReadTx<ChatScope>): Promise<number | null> => {
-    const [last] = await readMessages(tx.wired, { isNewest: true, isFromUser: true, limit: 1 });
+    const isOpen = await readIsOpen(tx.wired);
 
-    return last?.atMs ?? null;
+    return isOpen ? readLastUserMessageAtMs(tx, chat.readRecord) : null;
   };
 
   // Sets one timer for the wait, for the next moment that the conversation may be quiet, or an hour from
@@ -434,7 +436,8 @@ export function createConversation(options: CreateConversationOptions) {
       atMs: tx.nowMs,
       isMatch: (_match, candidateID) => candidateID === waitID,
       message: {
-        key: `${waitID}/${String(next.closesAtMs)}`,
+        // By what was asked for, so agents that wait for the same quiet bring one message.
+        key: JSON.stringify([match, next.closesAtMs]),
         value: lastMessageAtMs === null ? {} : { lastMessageAtMs },
       },
     });
@@ -443,8 +446,7 @@ export function createConversation(options: CreateConversationOptions) {
   const parts: ChatThread = {
     open,
     readIsAgentGone: (wired) => ordinary?.readIsOriginalGone(wired) ?? Promise.resolve(false),
-    readTurnInboxIDs: (wired) =>
-      ordinary?.readTurnInboxIDs(wired) ?? Promise.resolve([CONVERSATION_THREAD_ID]),
+    readTurnInboxIDs,
     readMessages,
     deliver: kit.uses.messages.deliver,
     startFresh: chat.startFresh,

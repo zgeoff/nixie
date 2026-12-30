@@ -104,20 +104,29 @@ const historyMessage = messageMetadata.omit({ sourceInboxID: true, sourceActionI
   replyAuthor: replyAuthorField,
 });
 
+const messageID = z.union([field.id('conversation.message'), field.id('threads.message')]);
+
+// An agent reads each message by the short ID that its other tools take.
+const modelMessage = historyMessage.extend({
+  messageID: field.id('conversation.message'),
+  replyTo: messageID.nullable(),
+  sourceMessageID: field.id('threads.message').nullable(),
+});
+
 const modelHistoryMessage = z.union([
-  historyMessage.extend({ author: userAuthor }),
-  historyMessage.extend({
+  modelMessage.extend({ author: userAuthor }),
+  modelMessage.extend({
     author: agentAuthor,
     turnID: z.null(),
     text: field.modelText().nullable(),
   }),
-  historyMessage.extend({
+  modelMessage.extend({
     author: agentAuthor,
     turnID: z.string(),
     text: field.outsideText().nullable(),
   }),
-  historyMessage.extend({ author: reminderAuthor, text: field.modelText().nullable() }),
-  historyMessage.extend({ author: featureAuthor, text: field.outsideText().nullable() }),
+  modelMessage.extend({ author: reminderAuthor, text: field.modelText().nullable() }),
+  modelMessage.extend({ author: featureAuthor, text: field.outsideText().nullable() }),
 ]);
 
 const modelHistoryPage = z

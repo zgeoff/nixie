@@ -5,7 +5,6 @@ export interface PlaceSentFilesInput {
   // oldest first
   readonly messages: readonly Message[];
   readonly turns: readonly Turn[];
-  readonly youID: string;
 }
 
 export interface PlacedFiles {
@@ -23,7 +22,7 @@ export function placeSentFiles(input: PlaceSentFilesInput): PlacedFiles {
   const filesAfter = new Map<string, readonly Message[]>();
 
   const messages = input.messages.filter((message) => {
-    const replyID = isSentFile(message, input.youID) ? findLastReplyID(message, input) : null;
+    const replyID = isSentFile(message) ? findLastReplyID(message, input) : null;
 
     if (replyID === null) {
       return true;
@@ -37,12 +36,13 @@ export function placeSentFiles(input: PlaceSentFilesInput): PlacedFiles {
   return { messages, filesAfter };
 }
 
-// nixie posts a file under the assistant's own actor, and what the assistant says under its thread.
-function isSentFile(message: Message, youID: string): boolean {
+// A file that the assistant sends comes from the feature that sent it. The assistant's own post, and
+// yours, can hold files beside its words.
+function isSentFile(message: Message): boolean {
   return (
     message.state === 'present' &&
-    message.author.kind === 'actor' &&
-    message.author.actorID !== youID &&
+    message.author.kind === 'sender' &&
+    message.author.sender !== 'assistant' &&
     (message.files ?? []).length > 0
   );
 }

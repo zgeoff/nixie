@@ -3,15 +3,14 @@ import { createRoute, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { readDone } from '../../system/act/read-done.ts';
 import type { WebModule } from '../../system/modules/types.ts';
-import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { pickSendOutcome } from '../../system/unsent/pick-send-outcome.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
 import { buildPostInput } from './build-post-input.ts';
+import { PUBLISHED_MESSAGE_TYPE } from './constants.ts';
 import { ConversationProvider } from './conversation-provider.tsx';
-import { Conversation } from './conversation.tsx';
 import { describeConversationFile } from './describe-conversation-file.ts';
 import { nameConversationSubject } from './name-conversation-subject.ts';
 import { readConversationSearch } from './read-conversation-search.ts';
@@ -23,7 +22,7 @@ const post = buildMessageSend('conversation.post', buildPostInput);
 export const conversationModule: WebModule<'conversation'> = {
   name: 'conversation',
   nav: [{ label: 'Conversation', to: '/', exact: true }],
-  needs: ['conversation.read'],
+  needs: ['conversation.read-thread'],
   watches: [
     {
       eventKindPrefix: 'events.erased',
@@ -39,7 +38,10 @@ export const conversationModule: WebModule<'conversation'> = {
       component: ConversationRoute,
     }),
   ],
-  subjects: { types: ['threads.thread', MESSAGE_SUBJECT_TYPE], name: nameConversationSubject },
+  subjects: {
+    types: ['threads.thread', MESSAGE_SUBJECT_TYPE, PUBLISHED_MESSAGE_TYPE],
+    name: nameConversationSubject,
+  },
   forgets: (subject) => ({ operation: 'conversation.forget', input: { messageID: subject.id } }),
   describeFile: describeConversationFile,
   erasingOperations: ['conversation.forget'],
@@ -87,11 +89,6 @@ export const conversationModule: WebModule<'conversation'> = {
 
 function ConversationRoute(): ReactNode {
   const search = readConversationSearch(useSearch({ strict: false }));
-  const hasThreads = useWebModules().some((module) => module.name === 'threads');
 
-  return hasThreads ? (
-    <ThreadPage linkedMessageID={search.message} threadID={CONVERSATION_THREAD_ID} />
-  ) : (
-    <Conversation linkedMessageID={search.message} />
-  );
+  return <ThreadPage linkedMessageID={search.message} threadID={CONVERSATION_THREAD_ID} />;
 }

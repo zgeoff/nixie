@@ -47,6 +47,7 @@ async function setupTest() {
       },
       scrubText: (text) => text.replaceAll('sample-credential', '[redacted]'),
       giveWithoutRecipients: () => Promise.resolve(null),
+      handOnTriggers: () => Promise.resolve(),
       stopMembershipTriggers: (_wired, participant) => {
         stopped.push(participant);
 

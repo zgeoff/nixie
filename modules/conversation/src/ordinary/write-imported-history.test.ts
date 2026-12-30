@@ -75,6 +75,7 @@ async function setupTest() {
       resolveAgent: () => Promise.resolve({ agentID: 'usual-default' }),
       readImportedWords,
       stopMembershipTriggers: () => Promise.resolve(),
+      handOnTriggers: () => Promise.resolve(),
       scrubText: (text) => text,
       giveWithoutRecipients: () => Promise.resolve(null),
     },

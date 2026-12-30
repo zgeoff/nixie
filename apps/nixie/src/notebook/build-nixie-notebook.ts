@@ -27,7 +27,7 @@ export function buildNixieNotebook(needs: NixieNotebookNeeds) {
     linksTo: {
       memory: ['memory.item'],
       moment: ['moments.moment'],
-      event: ['threads.message', 'kernel.action'],
+      event: ['conversation.message', 'threads.message', 'kernel.action'],
     },
   });
 }

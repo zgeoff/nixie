@@ -26,11 +26,9 @@ export interface PlaceTurnsInput {
   // words, and all of them show with the switch on.
   readonly records: readonly TranscriptRecord[];
   readonly showsRecords: boolean;
-  readonly isOrdinary?: boolean | undefined;
 
-  // the words of each answer that was cut off while this page watched, by its turn
+  // the words of each reply that broke off while the page watched, by its turn's ID
   readonly cutTexts: ReadonlyMap<string, string>;
-  readonly youID: string;
 }
 
 // spot: the index of the message it stands after, or -1 for before them all
@@ -80,19 +78,14 @@ function placeTurn(turn: Turn, input: PlaceTurnsInput): readonly Placed[] {
   const next = reply === -1 ? cutIn : reply;
   const end = next === -1 ? pickSpot(input, endedAtMs) : next - 1;
   const groups = collectGroups(turn, input, end);
+  const isSilent = turn.outcome === 'finished' && turn.replyID === null;
+  const cutText = turn.outcome === 'interrupted' ? input.cutTexts.get(turn.turnID) : undefined;
+  const cutInName = input.messages[cutIn]?.agentName;
 
-  const isSilent =
-    input.isOrdinary === true && turn.outcome === 'finished' && turn.replyID === null;
-
-  const cutMessage = input.messages[cutIn];
-
-  const outcomeText =
-    input.isOrdinary === true && cutMessage?.agentName !== undefined
-      ? `${cutMessage.agentName}’s message interrupted this turn.`
-      : formatTurnEnd(turn, cutIn !== -1, input.isOrdinary);
-
-  const endText = isSilent ? null : outcomeText;
-  const cutText = input.isOrdinary === true ? undefined : input.cutTexts.get(turn.turnID);
+  const endText =
+    cutInName === undefined
+      ? formatTurnEnd(turn.outcome)
+      : `${cutInName}’s message interrupted this turn.`;
 
   // the totals follow the last tool, or stand alone for a turn that used none
   const lines =
@@ -167,39 +160,22 @@ function pickSpot(input: PlaceTurnsInput, atMs: number): number {
   return input.messages.findLastIndex((message) => message.atMs <= atMs);
 }
 
-// A message that cuts in ends the turn at once, so one that waited for a tool, and that you then
-// stopped, isn't it.
-const cutInMs = 5000;
-
-// The place of your message that ended the turn, or -1 for a turn that ended some other way.
+// The place of the message that ended the turn, or -1 for a turn that ended some other way.
 function pickCutIn(turn: Turn, input: PlaceTurnsInput): number {
-  const endedAtMs = turn.endedAtMs;
-
-  if (turn.outcome !== 'interrupted' || endedAtMs === null) {
+  if (turn.outcome !== 'interrupted' || turn.endedAtMs === null) {
     return -1;
   }
 
-  if (input.isOrdinary === true) {
-    const interrupted = input.records.findLast(
-      (record) => record.kind === 'interrupt' && record.turnID === turn.turnID,
-    );
-
-    const post = interrupted?.detail['post'];
-    const id = pickField(post, 'id');
-
-    return pickField(post, 'type') === 'conversation.message' && typeof id === 'string'
-      ? input.messages.findIndex((message) => message.messageID === id)
-      : -1;
-  }
-
-  return input.messages.findLastIndex(
-    (message) =>
-      message.author.kind === 'actor' &&
-      message.author.actorID === input.youID &&
-      message.atMs > turn.startedAtMs &&
-      message.atMs <= endedAtMs &&
-      message.atMs >= endedAtMs - cutInMs,
+  const interrupted = input.records.findLast(
+    (record) => record.kind === 'interrupt' && record.turnID === turn.turnID,
   );
+
+  const post = interrupted?.detail['post'];
+  const id = pickField(post, 'id');
+
+  return pickField(post, 'type') === 'conversation.message' && typeof id === 'string'
+    ? input.messages.findIndex((message) => message.messageID === id)
+    : -1;
 }
 
 interface ToolGroup {

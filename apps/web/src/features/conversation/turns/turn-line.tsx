@@ -16,6 +16,9 @@ export interface TurnLineProps {
   readonly messages: readonly Message[];
   readonly youID: string;
   readonly threadID?: string | undefined;
+
+  // who wrote a line that names no agent
+  readonly agentLabel?: string | undefined;
 }
 
 const item = css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' });
@@ -37,7 +40,7 @@ export function TurnLine(props: TurnLineProps): ReactNode {
     .with({ kind: 'cut' }, (entry) => (
       <li aria-label="unfinished reply" className={cut}>
         <strong className={css({ display: 'block', fontWeight: 'semibold' })}>
-          {entry.agentLabel ?? 'nixie'} · unfinished
+          {entry.agentLabel ?? props.agentLabel ?? 'nixie'} · unfinished
         </strong>
         <ReplyText text={entry.text} />
       </li>

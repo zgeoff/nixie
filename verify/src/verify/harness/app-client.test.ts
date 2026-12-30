@@ -4,6 +4,8 @@ import { createAppClient } from './app-client.ts';
 async function setupTest() {
   const state = { enrolments: 0, status: 401, follows: new Array<string>(), accepted: 'Bearer 2' };
 
+  const sent = new Array<unknown>();
+
   const answerRequest = async (url: string, init: RequestInit) => {
     const request = new Request(url, init);
     const path = new URL(request.url).pathname;
@@ -30,6 +32,25 @@ async function setupTest() {
       });
     }
 
+    const asked = await request.text();
+
+    if (asked.includes('conversation.read-thread')) {
+      const thread = { membershipVersion: 3, participants: [] };
+      const messages = [{ messageID: 'post-1', text: 'The gate is oiled.' }];
+
+      return Response.json({ json: { kind: 'done', value: { thread, messages, next: null } } });
+    }
+
+    if (asked.includes('conversation.send')) {
+      sent.push(JSON.parse(asked));
+
+      return Response.json({ json: { kind: 'done', value: { messageID: 'post-2' } } });
+    }
+
+    if (asked.includes('conversation.')) {
+      return Response.json({ json: { kind: 'refused', refusal: { kind: 'read-only' } } });
+    }
+
     return Response.json({ json: { kind: 'done', value: [{ deviceName: 'Tablet' }] } });
   };
 
@@ -39,7 +60,7 @@ async function setupTest() {
     answerRequest,
   );
 
-  return { app, state };
+  return { app, sent, state };
 }
 
 test('it shares one new enrolment across a refused follow and sign-in check', async () => {
@@ -55,6 +76,28 @@ test('it shares one new enrolment across a refused follow and sign-in check', as
     follows: ['{"json":{"afterSeq":17}}', '{"json":{"afterSeq":17}}'],
     results: [{ done: true, value: undefined }, ['Tablet']],
     enrolments: 2,
+  });
+});
+
+test('it sends to the conversation after its first agent was replaced, and reads what was said', async () => {
+  const ctx = await setupTest();
+  const messageID = await ctx.app.writeMessage('Oil the orchard gate.');
+  const text = await ctx.app.readMessageText('post-1');
+
+  expect({ messageID, text, sent: ctx.sent }).toStrictEqual({
+    messageID: 'post-2',
+    text: 'The gate is oiled.',
+    sent: [
+      expect.objectContaining({
+        json: expect.objectContaining({
+          input: {
+            threadID: 'conversation',
+            message: 'Oil the orchard gate.',
+            membershipVersion: 3,
+          },
+        }),
+      }),
+    ],
   });
 });
 

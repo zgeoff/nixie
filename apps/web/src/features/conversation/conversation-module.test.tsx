@@ -12,96 +12,27 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
-import { render } from '../../system/test-utils/render.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
-import { pickField } from '../../system/utils/pick-field.ts';
 import { conversationModule } from './conversation-module.tsx';
 import { ConversationProvider } from './conversation-provider.tsx';
-import { Conversation } from './conversation.tsx';
 import { OpenTurnContext } from './open-turn-context.ts';
-import { OutboxProvider } from './outbox-provider.tsx';
-import { buildMockMessage } from './test-utils/build-mock-message.ts';
+import { buildMockThreadMessage } from './test-utils/build-mock-thread-message.ts';
+import { buildMockThreadRead } from './test-utils/build-mock-thread-read.ts';
 import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-record.ts';
 import { renderConversation } from './test-utils/render-conversation.tsx';
-
-test('it opens the latest model reply beside the conversation', async () => {
-  const user = userEvent.setup();
-
-  const stub = buildStubNixie({
-    'conversation.read': [
-      {
-        messageID: 'reply-one',
-        atMs: 1_800_000_000_000,
-        author: { kind: 'sender', sender: 'assistant' },
-        state: 'present',
-        text: 'Start with the orange pots.',
-      },
-    ],
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [
-        {
-          ...conversationModule,
-          readModelInspection: (_nixie, selection) => {
-            const input =
-              selection.kind === 'reply' && selection.messageID === 'reply-one'
-                ? {
-                    source: 'reconstructed' as const,
-                    requestID: 'request-one',
-                    turnID: 'turn-one',
-                    agent: 'Gardener',
-                    requests: [
-                      {
-                        requestID: 'request-one',
-                        turnID: 'turn-one',
-                        replyID: 'reply-one',
-                        provider: 'Local',
-                        model: 'Garden model',
-                        purpose: 'turn' as const,
-                        outcome: 'answered' as const,
-                      },
-                    ],
-                    body: 'An invented request body.',
-                    gaps: [],
-                  }
-                : null;
-
-            return Promise.resolve(input);
-          },
-        },
-      ],
-      nixie: stub.nixie,
-    },
-  );
-
-  await rendered.findByText('Start with the orange pots.');
-  await user.click(rendered.getByRole('button', { name: 'Show what the model was sent' }));
-
-  const pane = rendered.getByRole('complementary', { name: 'What the model was sent' });
-
-  const body = await within(pane).findByText('An invented request body.');
-
-  expect(body).toBeVisible();
-});
+import { ThreadPage } from './threads/thread-page.tsx';
 
 test('it shows a message that nixie gave up on, but may have sent, as maybe sent with no retry', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie(
-    { 'conversation.read': [], 'kernel.actors': [], 'kernel.questions': [] },
     {
-      'conversation.post': {
+      'conversation.read-thread': buildMockThreadRead(),
+      'kernel.actors': [],
+      'kernel.questions': [],
+    },
+    {
+      'conversation.send': {
         kind: 'sent',
         actionID: 'action-1',
         outcome: { kind: 'abandoned', by: 'ruling', mayHaveGone: true },
@@ -109,16 +40,7 @@ test('it shows a message that nixie gave up on, but may have sent, as maybe sent
     },
   );
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
-  );
+  const rendered = renderConversation(stub).rendered;
 
   const box = await rendered.findByLabelText('Message');
 
@@ -138,9 +60,13 @@ test('it shows a message that nixie gave up on before it could go as not sent, f
   const user = userEvent.setup();
 
   const stub = buildStubNixie(
-    { 'conversation.read': [], 'kernel.actors': [], 'kernel.questions': [] },
     {
-      'conversation.post': {
+      'conversation.read-thread': buildMockThreadRead(),
+      'kernel.actors': [],
+      'kernel.questions': [],
+    },
+    {
+      'conversation.send': {
         kind: 'sent',
         actionID: 'action-1',
         outcome: { kind: 'abandoned', by: 'ruling' },
@@ -148,16 +74,7 @@ test('it shows a message that nixie gave up on before it could go as not sent, f
     },
   );
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
-  );
+  const rendered = renderConversation(stub).rendered;
 
   const box = await rendered.findByLabelText('Message');
 
@@ -177,7 +94,7 @@ test('it shows a message that nixie gave up on before it could go as not sent, f
 
 test('it shows the line of a fresh start below the old message once you press the button, and drops the failure notice', async () => {
   const user = userEvent.setup();
-  const message = buildMockMessage({ text: 'The beans are in the shed.' });
+  const message = buildMockThreadMessage({ text: 'The beans are in the shed.' });
 
   const failedTurn = buildMockTranscriptRecord({
     kind: 'turn-ended',
@@ -185,23 +102,14 @@ test('it shows the line of a fresh start below the old message once you press th
   });
 
   const stub = buildStubNixie({
-    'conversation.read': [message],
+    'conversation.read-thread': buildMockThreadRead({ messages: [message] }),
     'conversation.start-fresh': { kind: 'started' },
     'agent.transcript': [failedTurn],
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
-  );
+  const rendered = renderConversation(stub).rendered;
 
   await rendered.findByText('The beans are in the shed.');
   await rendered.findByRole('button', { name: 'Retry' });
@@ -211,15 +119,20 @@ test('it shows the line of a fresh start below the old message once you press th
     buildMockTranscriptRecord({ kind: 'cleared', detail: { reason: 'fresh' } }),
   ]);
 
-  stub.updateValue('conversation.read', [
-    message,
-    {
-      messageID: 'msg-2',
-      atMs: 1_800_000_000_000,
-      author: { kind: 'sender', sender: 'conversation' },
-      state: 'fresh-start',
-    },
-  ]);
+  stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [
+        message,
+        buildMockThreadMessage({
+          messageID: 'msg-2',
+          author: { kind: 'feature', feature: 'conversation' },
+          state: 'fresh-start',
+          text: null,
+        }),
+      ],
+    }),
+  );
 
   await user.click(rendered.getByRole('button', { name: 'Start fresh' }));
   await rendered.findByRole('note', { name: 'fresh start' });
@@ -242,7 +155,9 @@ test('it reads the transcript again after your fresh start while its first read 
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ text: 'The beans are in the shed.' })],
+    'conversation.read-thread': buildMockThreadRead({
+      messages: [buildMockThreadMessage({ text: 'The beans are in the shed.' })],
+    }),
     'conversation.start-fresh': { kind: 'started' },
     'agent.transcript': [],
     'kernel.actors': [],
@@ -251,16 +166,7 @@ test('it reads the transcript again after your fresh start while its first read 
 
   stub.hold('agent.transcript');
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    { modules: [conversationModule], nixie: stub.nixie },
-  );
+  const rendered = renderConversation(stub).rendered;
 
   await rendered.findByText('The beans are in the shed.');
   await user.click(rendered.getByRole('button', { name: 'Start fresh' }));
@@ -274,7 +180,9 @@ test('it reads the transcript again after a fresh start on another device while 
   const streams = buildLiveStreams();
 
   const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ text: 'The beans are in the shed.' })],
+    'conversation.read-thread': buildMockThreadRead({
+      messages: [buildMockThreadMessage({ text: 'The beans are in the shed.' })],
+    }),
     'agent.transcript': [],
     'kernel.actors': [],
     'kernel.questions': [],
@@ -282,22 +190,7 @@ test('it reads the transcript again after a fresh start on another device while 
 
   stub.hold('agent.transcript');
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-      },
-    },
-  );
+  const rendered = renderConversation(stub, { streams }).rendered;
 
   await rendered.findByText('The beans are in the shed.');
 
@@ -330,31 +223,23 @@ test('it stops showing nixie working on a message once nixie took it, when the s
   const timer = buildStubTimer();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'msg-1' },
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'msg-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const answer = stub.hold('conversation.post');
+  const answer = stub.hold('conversation.send');
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        startTimer: timer.startTimer,
-      },
-    },
-  );
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { startTimer: timer.startTimer },
+  }).rendered;
 
   const box = await rendered.findByLabelText('Message');
 
@@ -373,7 +258,7 @@ test('it stops showing nixie working on a message once nixie took it, when the s
   });
 
   const countReads = () =>
-    stub.calls.filter((call) => call.operation === 'conversation.read').length;
+    stub.calls.filter((call) => call.operation === 'conversation.read-thread').length;
 
   const before = countReads();
 
@@ -396,28 +281,15 @@ test('it shows Interrupt after a reconnect only while the stream tells of a turn
   const timer = buildStubTimer();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        startTimer: timer.startTimer,
-      },
-    },
-  );
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { startTimer: timer.startTimer },
+  }).rendered;
 
   const started = {
     kind: 'preview',
@@ -452,64 +324,84 @@ test('it shows Interrupt after a reconnect only while the stream tells of a turn
   await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
 
-test('it stops working when a turn fails before the posted message loads', async () => {
-  const user = userEvent.setup();
+test.each([
+  {
+    title: 'keeps the words of a reply that goes on after a reconnect',
+    messageID: 'msg-reply',
+    shown: 'The ferns need more shade.',
+  },
+  {
+    title: 'drops the words of a reply that starts again after a reconnect',
+    messageID: 'msg-again',
+    shown: 'more shade.',
+  },
+])('it $title', async (row) => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'msg-1' },
+    'conversation.read-thread': buildMockThreadRead(),
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const ctx = renderConversation(stub);
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { startTimer: timer.startTimer },
+  }).rendered;
 
-  ctx.open();
+  const turn = { threadID: 'conversation', turnID: 'turn-1' };
 
-  const box = await ctx.rendered.findByLabelText('Message');
+  await rendered.findByLabelText('Message');
 
-  await user.type(box, 'Plant mint');
-  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-  await ctx.rendered.findByText('Sent');
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
-  ctx.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' });
-
-  await ctx.rendered.findByRole('button', { name: 'Interrupt' });
-
-  ctx.preview({
-    kind: 'turn-ended',
-    threadID: 'conversation',
-    turnID: 'turn-1',
-    outcome: 'failed',
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'text-delta', ...turn, messageID: 'msg-reply', text: 'The ferns need ' },
   });
+
+  await rendered.findByText('The ferns need');
+
+  streams.opened[0]?.fail(new Error('the network went away'));
 
   await waitFor(() => {
-    expect(ctx.rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
+    timer.advance(1000);
+
+    expect(streams.opened).toHaveLength(2);
   });
 
-  stub.updateValue('conversation.read', [buildMockMessage({ text: 'Plant mint' })]);
+  streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
+  streams.opened[1]?.push({ kind: 'preview', preview: { kind: 'turn-started', ...turn } });
 
-  ctx.tell(
-    buildMockWireEvent({
-      eventKind: 'threads.said',
-      subject: { type: 'threads.message', id: 'msg-1' },
-      clear: { threadID: 'conversation' },
-    }),
-  );
+  await rendered.findByRole('button', { name: 'Interrupt' });
 
-  await waitFor(() => {
-    expect(ctx.rendered.queryByText('Sent')).toBeNull();
+  const whileWaiting = rendered.queryByText('The ferns need')?.textContent;
+
+  streams.opened[1]?.push({
+    kind: 'preview',
+    preview: { kind: 'text-delta', ...turn, messageID: row.messageID, text: 'more shade.' },
   });
 
-  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
+  await rendered.findByText(/more shade\.$/u);
+
+  const replies = rendered.getAllByRole('listitem', { name: /is writing$/u });
+
+  expect(whileWaiting).toBe('The ferns need');
+  expect(replies.map((reply) => reply.querySelector('p')?.textContent)).toStrictEqual([row.shown]);
 });
 
 test('it stays idle when you return after an unanswered turn', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'msg-1' },
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'msg-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
     'kernel.actors': [],
     'kernel.questions': [],
   });
@@ -535,7 +427,10 @@ test('it stays idle when you return after an unanswered turn', async () => {
     outcome: 'finished',
   });
 
-  stub.updateValue('conversation.read', [buildMockMessage({ text: 'Plant mint' })]);
+  stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({ messages: [buildMockThreadMessage({ text: 'Plant mint' })] }),
+  );
 
   await user.click(away);
   await ctx.rendered.findByText('Plant mint');
@@ -543,311 +438,17 @@ test('it stays idle when you return after an unanswered turn', async () => {
   expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
-test.each([
-  { eventKind: 'events.erased', erased: false },
-  { eventKind: 'threads.delivered', erased: true },
-])(
-  'it drops only the forgotten sent copy on $eventKind while the read is behind',
-  async (event) => {
-    const user = userEvent.setup();
-
-    const stub = buildStubNixie({
-      'conversation.read': [],
-      'conversation.post': { messageID: 'msg-1' },
-      'kernel.actors': [],
-      'kernel.questions': [],
-    });
-
-    const ctx = renderConversation(stub);
-
-    ctx.open();
-
-    const box = await ctx.rendered.findByLabelText('Message');
-
-    await user.type(box, 'Plant mint');
-    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-    await ctx.rendered.findByText('Sent');
-
-    stub.updateValue('conversation.post', { messageID: 'msg-2' });
-
-    await user.type(box, 'Plant basil');
-    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-
-    await waitFor(() => {
-      expect(ctx.rendered.getAllByText('Sent')).toHaveLength(2);
-    });
-
-    stub.updateValue('conversation.read', [buildMockMessage({ text: 'Plant mint' })]);
-
-    ctx.tell(
-      buildMockWireEvent({
-        ...event,
-        clear: { threadID: 'conversation' },
-        subject: { type: 'threads.message', id: 'msg-1' },
-      }),
-    );
-
-    await waitFor(() => {
-      expect(ctx.rendered.queryByText('Plant mint')).toBeNull();
-    });
-
-    expect(ctx.rendered.getByText('Plant basil')).toBeVisible();
-  },
-);
-
-test('it keeps working when a late end arrives for a turn that never started on this page', async () => {
-  const user = userEvent.setup();
-
-  const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'msg-1' },
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  const ctx = renderConversation(stub);
-
-  ctx.open();
-
-  const box = await ctx.rendered.findByLabelText('Message');
-
-  await user.type(box, 'Plant mint');
-  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-  await ctx.rendered.findByText('Sent');
-
-  await act(async () => {
-    ctx.preview({
-      kind: 'turn-ended',
-      threadID: 'conversation',
-      turnID: 'older',
-      outcome: 'finished',
-    });
-
-    await Promise.resolve();
-  });
-
-  expect(ctx.rendered.getByRole('progressbar', { name: 'nixie is working' })).toBeVisible();
-});
-
-test('it never shows the sent copy again after a read reports the message forgotten', async () => {
-  const user = userEvent.setup();
-
-  const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'msg-1' },
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  const ctx = renderConversation(stub);
-
-  ctx.open();
-
-  const box = await ctx.rendered.findByLabelText('Message');
-
-  await user.type(box, 'Plant mint');
-  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-  await ctx.rendered.findByText('Sent');
-
-  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
-
-  await user.click(away);
-
-  stub.updateValue('conversation.read', [
-    {
-      messageID: 'msg-1',
-      atMs: 1_800_000_000_000,
-      author: { kind: 'actor', actorID: 'actor-owner' },
-      state: 'forgotten',
-    },
-  ]);
-
-  await user.click(away);
-  await ctx.rendered.findByText('— forgotten');
-  await user.click(away);
-
-  stub.hold('conversation.read');
-
-  await user.click(away);
-
-  expect(ctx.rendered.queryByText('Plant mint')).toBeNull();
-});
-
-test('it keeps the sent message and working indicator while the page reloads', async () => {
-  const user = userEvent.setup();
-
-  const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'msg-1' },
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  const ctx = renderConversation(stub);
-
-  ctx.open();
-
-  const box = await ctx.rendered.findByLabelText('Message');
-
-  await user.type(box, 'Plant mint');
-  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-  await ctx.rendered.findByText('Sent');
-
-  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
-
-  await user.click(away);
-
-  stub.hold('conversation.read');
-
-  await user.click(away);
-
-  expect(ctx.rendered.getByText('Plant mint')).toBeVisible();
-  expect(ctx.rendered.getByRole('progressbar', { name: 'nixie is working' })).toBeVisible();
-});
-
-test.each([
-  ['goes idle', 'msg-2', 0],
-  ['keeps working', 'msg-1', 1],
-] as const)(
-  'it %s when Stop ends a turn whose last input was %s without a reply',
-  async (_result, messageID, indicators) => {
-    const user = userEvent.setup();
-
-    const stub = buildStubNixie({
-      'conversation.read': [buildMockMessage({ text: 'Plant mint' })],
-      'conversation.post': { messageID: 'msg-2' },
-      'kernel.actors': [],
-      'kernel.questions': [],
-    });
-
-    const ctx = renderConversation(stub);
-    const turn = { threadID: 'conversation', turnID: 'turn-1' };
-
-    ctx.open();
-
-    await ctx.rendered.findByLabelText('Message');
-
-    ctx.preview({ kind: 'turn-started', ...turn });
-    ctx.preview({ kind: 'tool-use', ...turn, name: 'garden_water' });
-
-    await ctx.rendered.findByRole('button', { name: 'Interrupt' });
-    await user.type(ctx.rendered.getByLabelText('Message'), 'Plant basil');
-    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-    await ctx.rendered.findByText('Sent');
-
-    stub.updateValue('conversation.read', [
-      buildMockMessage({ messageID: 'msg-2', text: 'Plant basil' }),
-    ]);
-
-    ctx.tell(
-      buildMockWireEvent({
-        eventKind: 'threads.delivered',
-        subject: { type: 'threads.message', id: 'msg-2' },
-        clear: { threadID: 'conversation' },
-      }),
-    );
-
-    await waitFor(() => {
-      expect(ctx.rendered.queryByText('Sent')).toBeNull();
-    });
-
-    ctx.preview({ kind: 'tool-use-ended', ...turn, name: 'garden_water', outcome: 'done' });
-
-    ctx.tell(
-      buildMockWireEvent({
-        eventKind: 'agent.input',
-        subject: { type: 'agent.thread', id: 'conversation' },
-        clear: { turnID: turn.turnID, messageID },
-      }),
-    );
-
-    ctx.preview({ kind: 'turn-ended', ...turn, outcome: 'interrupted' });
-
-    await waitFor(() => {
-      expect(ctx.rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
-    });
-
-    expect(ctx.rendered.queryAllByRole('progressbar', { name: 'nixie is working' })).toHaveLength(
-      indicators,
-    );
-  },
-);
-
-test.each([1, 2])(
-  'it keeps working on a later post when the first turn ends with %i messages loaded',
-  async (loaded) => {
-    const user = userEvent.setup();
-
-    const stub = buildStubNixie({
-      'conversation.read': [],
-      'conversation.post': { messageID: 'msg-1' },
-      'kernel.actors': [],
-      'kernel.questions': [],
-    });
-
-    const ctx = renderConversation(stub);
-
-    ctx.open();
-
-    const box = await ctx.rendered.findByLabelText('Message');
-
-    await user.type(box, 'Plant mint');
-    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-    await ctx.rendered.findByText('Sent');
-
-    ctx.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' });
-
-    await ctx.rendered.findByRole('button', { name: 'Interrupt' });
-
-    stub.updateValue('conversation.post', { messageID: 'msg-2' });
-
-    await user.type(box, 'Plant basil');
-    await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
-
-    await waitFor(() => {
-      expect(ctx.rendered.getAllByText('Sent')).toHaveLength(2);
-    });
-
-    const messages = [
-      buildMockMessage({ text: 'Plant mint' }),
-      buildMockMessage({ messageID: 'msg-2', text: 'Plant basil' }),
-    ];
-
-    stub.updateValue('conversation.read', messages.slice(0, loaded));
-
-    ctx.tell(
-      buildMockWireEvent({
-        eventKind: 'threads.said',
-        subject: { type: 'threads.message', id: 'msg-1' },
-        clear: { threadID: 'conversation' },
-      }),
-    );
-
-    await waitFor(() => {
-      expect(ctx.rendered.queryAllByText('Sent')).toHaveLength(2 - loaded);
-    });
-
-    ctx.preview({
-      kind: 'turn-ended',
-      threadID: 'conversation',
-      turnID: 'turn-1',
-      outcome: 'finished',
-    });
-
-    await waitFor(() => {
-      expect(ctx.rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
-    });
-
-    expect(ctx.rendered.getByRole('progressbar', { name: 'nixie is working' })).toBeVisible();
-  },
-);
-
 test('it leaves a sent message on its earlier page when you return to the conversation', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'msg-1' },
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'msg-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
     'kernel.actors': [],
     'kernel.questions': [],
   });
@@ -867,10 +468,13 @@ test('it leaves a sent message on its earlier page when you return to the conver
   await user.click(away);
 
   stub.updateValue(
-    'conversation.read',
-    Array.from({ length: 100 }, (_, index) =>
-      buildMockMessage({ messageID: `later-${index}`, text: `Row ${index}` }),
-    ),
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: Array.from({ length: 100 }, (_, index) =>
+        buildMockThreadMessage({ messageID: `later-${index}`, text: `Row ${index}` }),
+      ),
+      next: 'later-0',
+    }),
   );
 
   await user.click(away);
@@ -880,35 +484,132 @@ test('it leaves a sent message on its earlier page when you return to the conver
   expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
+test('it drops only the forgotten sent copy while the read is behind', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'msg-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  stub.updateValue('conversation.send', {
+    threadID: 'conversation',
+    messageID: 'msg-2',
+    wakes: true,
+    wakeLimitReached: false,
+  });
+
+  await user.type(box, 'Plant basil');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+
+  await waitFor(() => {
+    expect(ctx.rendered.getAllByText('Sent')).toHaveLength(2);
+  });
+
+  stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({ messages: [buildMockThreadMessage({ text: 'Plant mint' })] }),
+  );
+
+  ctx.tell(
+    buildMockWireEvent({
+      eventKind: 'events.erased',
+      subject: { type: 'conversation.message', id: 'msg-1' },
+    }),
+  );
+
+  await waitFor(() => {
+    expect(ctx.rendered.queryByText('Plant mint')).toBeNull();
+  });
+
+  expect(ctx.rendered.getByText('Plant basil')).toBeVisible();
+});
+
+test('it never shows the sent copy again after a read reports the message forgotten', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'msg-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const ctx = renderConversation(stub);
+
+  ctx.open();
+
+  const box = await ctx.rendered.findByLabelText('Message');
+
+  await user.type(box, 'Plant mint');
+  await user.click(ctx.rendered.getByRole('button', { name: 'Send' }));
+  await ctx.rendered.findByText('Sent');
+
+  const away = ctx.rendered.getByRole('button', { name: 'Another page' });
+
+  await user.click(away);
+
+  stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [buildMockThreadMessage({ text: null })],
+    }),
+  );
+
+  await user.click(away);
+  await ctx.rendered.findByText('— forgotten');
+  await user.click(away);
+
+  stub.hold('conversation.read-thread');
+
+  await user.click(away);
+
+  expect(ctx.rendered.queryByText('Plant mint')).toBeNull();
+});
+
 test('it stops showing nixie working on a message whose turn ended with no reply while the stream was away', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'msg-1' },
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'msg-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        startTimer: timer.startTimer,
-      },
-    },
-  );
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { startTimer: timer.startTimer },
+  }).rendered;
 
   const box = await rendered.findByLabelText('Message');
 
@@ -944,16 +645,16 @@ test('it stops showing nixie working on a message whose turn ended with no reply
 
 test('it shows Interrupt on a page that opens after the stream told of the turn', async () => {
   const streams = buildLiveStreams();
-  const page = Promise.withResolvers<{ default: typeof Conversation }>();
+  const page = Promise.withResolvers<{ default: typeof ThreadPage }>();
   const Page = lazy(() => page.promise);
 
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
+  const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
       <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
         <ConversationProvider>
@@ -962,7 +663,7 @@ test('it shows Interrupt on a page that opens after the stream told of the turn'
               <OpenTurnContext.Consumer>{(turnID) => turnID ?? 'none'}</OpenTurnContext.Consumer>
             }
           >
-            <Page />
+            <Page threadID="conversation" />
           </Suspense>
         </ConversationProvider>
       </UnsentProvider>
@@ -987,7 +688,7 @@ test('it shows Interrupt on a page that opens after the stream told of the turn'
 
   await rendered.findByText('turn-1');
 
-  page.resolve({ default: Conversation });
+  page.resolve({ default: ThreadPage });
 
   await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
@@ -996,10 +697,10 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   const page = buildStubPage();
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
-  const message = buildMockMessage({ text: 'The key is under the blue pot.' });
+  const message = buildMockThreadMessage({ text: 'The key is under the blue pot.' });
 
   const stub = buildStubNixie({
-    'conversation.read': [message],
+    'conversation.read-thread': buildMockThreadRead({ messages: [message] }),
     'agent.transcript': [
       buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
     ],
@@ -1007,24 +708,10 @@ test('it keeps its buttons off from a hide until it has read the new and the for
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        page: page.view,
-        startTimer: timer.startTimer,
-      },
-    },
-  );
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { page: page.view, startTimer: timer.startTimer },
+  }).rendered;
 
   const buttons = ['Start fresh', 'Forget', 'Retry', 'Interrupt'];
 
@@ -1046,7 +733,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   act(page.hide);
 
   const offAtOnce = readOff();
-  const failing = stub.hold('conversation.read');
+  const failing = stub.hold('conversation.read-thread');
 
   page.show();
 
@@ -1067,16 +754,14 @@ test('it keeps its buttons off from a hide until it has read the new and the for
 
   const offAfterFailure = readOff();
 
-  stub.release('conversation.read');
+  stub.release('conversation.read-thread');
 
-  stub.updateValue('conversation.read', [
-    {
-      messageID: message.messageID,
-      atMs: message.atMs,
-      author: message.author,
-      state: 'forgotten',
-    },
-  ]);
+  stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [{ ...message, text: null }],
+    }),
+  );
 
   await waitFor(() => {
     timer.advance(1000);
@@ -1092,76 +777,14 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   expect(rendered.queryByText('The key is under the blue pot.')).toBeNull();
 });
 
-test('it reads no more once the page hides during the read it began because a message arrived', async () => {
-  const page = buildStubPage();
-  const streams = buildLiveStreams();
-
+test('it removes only the reported message', async () => {
   const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ messageID: 'msg-0', text: 'Is the hose on?' })],
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        page: page.view,
-      },
-    },
-  );
-
-  const countReads = () =>
-    stub.calls.filter((call) => call.operation === 'conversation.read').length;
-
-  await rendered.findByText('Is the hose on?');
-
-  const before = countReads();
-  const first = stub.hold('conversation.read');
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'threads.said', clear: { threadID: 'conversation' } }),
-  });
-
-  await waitFor(() => {
-    expect(countReads()).toBe(before + 1);
-  });
-
-  act(page.hide);
-
-  stub.hold('conversation.read');
-
-  // a full page, after which a page on screen reads the next one
-  stub.updateValue(
-    'conversation.read',
-    Array.from({ length: 100 }, (_, index) =>
-      buildMockMessage({ messageID: `msg-${index + 1}`, text: `Row ${index + 1} is watered.` }),
-    ),
-  );
-
-  first.resolve();
-
-  await rendered.findByText('Row 100 is watered.');
-
-  expect(countReads()).toBe(before + 1);
-});
-
-test('it removes only the reported message without rereading the history', async () => {
-  const stub = buildStubNixie({
-    'conversation.read': [
-      buildMockMessage({ messageID: 'msg-1', text: 'Find a shovel.' }),
-      buildMockMessage({ messageID: 'msg-2', text: 'Bring gloves.' }),
-    ],
+    'conversation.read-thread': buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage({ messageID: 'msg-1', text: 'Find a shovel.' }),
+        buildMockThreadMessage({ messageID: 'msg-2', text: 'Bring gloves.' }),
+      ],
+    }),
     'kernel.actors': [],
     'kernel.questions': [],
   });
@@ -1169,9 +792,6 @@ test('it removes only the reported message without rereading the history', async
   const page = renderConversation(stub);
 
   await page.rendered.findByText('Find a shovel.');
-
-  const reads = () => stub.calls.filter((call) => call.operation === 'conversation.read').length;
-  const before = reads();
 
   for (const id of ['other-thread', 'msg-1']) {
     page.tell(
@@ -1184,81 +804,26 @@ test('it removes only the reported message without rereading the history', async
   });
 
   expect(page.rendered.getByText('Bring gloves.')).toBeVisible();
-  expect(reads()).toBe(before);
 });
 
-test('it reads the newest page no more when a read fails after the page hides', async () => {
-  const page = buildStubPage();
-  const streams = buildLiveStreams();
+test('it drops the words of a message forgotten while the first page was on its way', async () => {
+  const message = buildMockThreadMessage({ messageID: 'msg-1', text: 'The key is under the pot.' });
 
   const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ text: 'The beans are in the shed.' })],
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        page: page.view,
-      },
-    },
-  );
+  stub.updateValue('conversation.read-thread', buildMockThreadRead({ messages: [message] }));
 
-  const countReads = () =>
-    stub.calls.filter((call) => call.operation === 'conversation.read').length;
-
-  await rendered.findByText('The beans are in the shed.');
-
-  const before = countReads();
-  const failing = stub.hold('conversation.read');
-
-  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
-
-  await waitFor(() => {
-    expect(countReads()).toBe(before + 2);
-  });
-
-  act(page.hide);
-
-  failing.reject(new TypeError('Failed to fetch'));
-
-  await waitFor(() => {
-    expect(streams.countOpen()).toBe(0);
-  });
-
-  // the failed read leaves no mark on the page, so let its handler run
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-
-  expect(countReads()).toBe(before + 2);
-});
-
-test('it drops the words of a message forgotten while the first page was on its way', async () => {
-  const message = buildMockMessage({ messageID: 'msg-1', text: 'The key is under the pot.' });
-  const stub = buildStubNixie({ 'kernel.actors': [], 'kernel.questions': [] });
-
-  stub.updateValue('conversation.read', [message]);
-
-  const first = stub.hold('conversation.read');
+  const first = stub.hold('conversation.read-thread');
   const page = renderConversation(stub);
 
   await waitFor(() => {
-    expect(stub.calls.map((call) => call.operation)).toContain('conversation.read');
+    expect(stub.calls.map((call) => call.operation)).toContain('conversation.read-thread');
   });
 
-  stub.release('conversation.read');
+  stub.release('conversation.read-thread');
 
   page.tell(
     buildMockWireEvent({
@@ -1278,52 +843,13 @@ test('it drops the words of a message forgotten while the first page was on its 
   expect(page.rendered.queryByText('The key is under the pot.')).toBeNull();
 });
 
-test('it reads the first page anew when it can not read what was forgotten meanwhile', async () => {
-  const stub = buildStubNixie({
-    'conversation.read': [],
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  stub.hold('conversation.read');
-
-  const page = renderConversation(stub);
-
-  const countReads = (field: 'afterMessageID' | 'forgotten' | null) =>
-    stub.calls.filter(
-      (call) =>
-        call.operation === 'conversation.read' &&
-        (field === null
-          ? pickField(call.input, 'forgotten') === undefined
-          : pickField(call.input, field) !== undefined),
-    ).length;
-
-  await waitFor(() => {
-    expect(countReads(null)).toBe(1);
-  });
-
-  const failing = stub.hold('conversation.read');
-
-  page.open();
-
-  await waitFor(() => {
-    expect(countReads('forgotten')).toBe(1);
-  });
-
-  failing.reject(new TypeError('Failed to fetch'));
-
-  await waitFor(() => {
-    expect(countReads(null)).toBe(2);
-  });
-});
-
 test('it keeps Retry off while the read of how the last turn ended fails, and turns it on once a later try works', async () => {
   const page = buildStubPage();
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'agent.transcript': [
       buildMockTranscriptRecord({ kind: 'turn-ended', detail: { outcome: 'failed' } }),
     ],
@@ -1331,24 +857,10 @@ test('it keeps Retry off while the read of how the last turn ended fails, and tu
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        page: page.view,
-        startTimer: timer.startTimer,
-      },
-    },
-  );
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { page: page.view, startTimer: timer.startTimer },
+  }).rendered;
 
   await rendered.findByRole('button', { name: 'Retry' });
 
@@ -1396,40 +908,23 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
   const page = buildStubPage(false);
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
-  const message = buildMockMessage({ text: 'The spare key is in the shed.' });
+  const message = buildMockThreadMessage({ text: 'The spare key is in the shed.' });
 
   const stub = buildStubNixie({
-    'conversation.read': [message],
+    'conversation.read-thread': buildMockThreadRead({ messages: [message] }),
     'agent.transcript': [],
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        page: page.view,
-        startTimer: timer.startTimer,
-      },
-    },
-  );
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { page: page.view, startTimer: timer.startTimer },
+  }).rendered;
 
   await rendered.findByText('The spare key is in the shed.');
 
-  // nothing new and nothing forgotten yet
-  stub.updateValue('conversation.read', []);
-
-  const failing = stub.hold('conversation.read');
+  const failing = stub.hold('conversation.read-thread');
 
   page.show();
 
@@ -1437,13 +932,15 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
     expect(streams.opened).toHaveLength(1);
   });
 
-  const countForgottenReads = () =>
-    stub.calls.filter((call) => pickField(call.input, 'forgotten') === true).length;
+  const countReads = () =>
+    stub.calls.filter((call) => call.operation === 'conversation.read-thread').length;
+
+  const before = countReads();
 
   streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
   await waitFor(() => {
-    expect(countForgottenReads()).toBe(1);
+    expect(countReads()).toBeGreaterThan(before);
   });
 
   failing.reject(new TypeError('Failed to fetch'));
@@ -1454,16 +951,14 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
     .getByRole('button', { name: 'Forget' })
     .hasAttribute('disabled');
 
-  stub.release('conversation.read');
+  stub.release('conversation.read-thread');
 
-  stub.updateValue('conversation.read', [
-    {
-      messageID: message.messageID,
-      atMs: message.atMs,
-      author: message.author,
-      state: 'forgotten',
-    },
-  ]);
+  stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [{ ...message, text: null }],
+    }),
+  );
 
   await waitFor(() => {
     timer.advance(1000);
@@ -1483,30 +978,18 @@ test('it offers Start fresh and no Interrupt once it reads that a turn ended whi
   const timer = buildStubTimer();
 
   const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ text: 'Is the hose on?' })],
+    'conversation.read-thread': buildMockThreadRead({
+      messages: [buildMockThreadMessage({ text: 'Is the hose on?' })],
+    }),
     'agent.transcript': [buildMockTranscriptRecord({ kind: 'input', turnID: 'turn-1' })],
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        page: page.view,
-        startTimer: timer.startTimer,
-      },
-    },
-  );
+  const rendered = renderConversation(stub, {
+    streams,
+    nixie: { page: page.view, startTimer: timer.startTimer },
+  }).rendered;
 
   await rendered.findByText('Is the hose on?');
 
@@ -1540,43 +1023,37 @@ test('it sends a message again under the client action ID it went out with first
   const streams = buildLiveStreams();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
-    'conversation.post': { messageID: 'message-1' },
+    'conversation.read-thread': buildMockThreadRead(),
+    'conversation.send': {
+      threadID: 'conversation',
+      messageID: 'message-1',
+      wakes: true,
+      wakeLimitReached: false,
+    },
     'agent.transcript': [],
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const answer = stub.hold('conversation.post');
+  const answer = stub.hold('conversation.send');
+  const rendered = renderConversation(stub, { streams }).rendered;
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
-    },
-  );
+  const box = await rendered.findByRole('textbox', { name: 'Message' });
 
-  await user.type(rendered.getByRole('textbox', { name: 'Message' }), 'Water the ferns.');
+  await user.type(box, 'Water the ferns.');
   await user.click(rendered.getByRole('button', { name: 'Send' }));
 
   answer.reject(new TypeError('Failed to fetch'));
 
   const retry = await rendered.findByRole('button', { name: 'Retry' });
 
-  stub.release('conversation.post');
+  stub.release('conversation.send');
 
   await user.click(retry);
   await rendered.findByText('Sent');
 
   const names = stub.calls
-    .filter((call) => call.operation === 'conversation.post')
+    .filter((call) => call.operation === 'conversation.send')
     .map((call) => call.clientActionID);
 
   expect({ names, isOne: new Set(names).size === 1 }).toStrictEqual({
@@ -1587,7 +1064,7 @@ test('it sends a message again under the client action ID it went out with first
 
 test('it shows the picture of an unsent message after a reload', async () => {
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'kernel.actors': [],
     'kernel.questions': [],
   });
@@ -1647,7 +1124,11 @@ test.each([
   },
 ])('it drops a recovered copy when the read is $outcome', async (row) => {
   const stub = buildStubNixie(
-    { 'kernel.actors': [], 'kernel.questions': [] },
+    {
+      'conversation.read-thread': buildMockThreadRead(),
+      'kernel.actors': [],
+      'kernel.questions': [],
+    },
     { 'conversation.read': row.result },
   );
 
@@ -1686,58 +1167,13 @@ test.each([
   expect(stub.calls.filter((call) => call.operation === 'conversation.post')).toStrictEqual([]);
 });
 
-test('it shows a message that nixie posted before its answer was lost, and waits for no reply to it', async () => {
-  const stub = buildStubNixie({
-    'conversation.read': [],
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  stub.nixie.storage.write(
-    'nixie.unsent.message.press-1',
-    JSON.stringify({
-      clientActionID: 'press-1',
-      operation: 'conversation.post',
-      text: 'Water the ferns.',
-      sessionID: 'session-1',
-      writtenAtMs: 1_800_000_000_000,
-    }),
-  );
-
-  stub.settlePress('press-1', {
-    kind: 'done',
-    actionID: 'action-1',
-    value: { messageID: 'message-1' },
-  });
-
-  const gate = stub.hold('conversation.read');
-  const ctx = renderConversation(stub);
-
-  await waitFor(() => {
-    expect(stub.calls.some((call) => pickField(call.input, 'messageID') === 'message-1')).toBe(
-      true,
-    );
-  });
-
-  act(() => {
-    ctx.tell(buildMockWireEvent({ eventKind: 'kernel.action-settled' }));
-  });
-
-  gate.resolve();
-
-  await ctx.rendered.findByText('Sent');
-
-  expect(stub.finds).toStrictEqual(['press-1']);
-  expect(ctx.rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
-});
-
 test('it interrupts a later turn under a new ID after an interrupt that got no answer', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();
 
   const stub = buildStubNixie(
     {
-      'conversation.read': [],
+      'conversation.read-thread': buildMockThreadRead(),
       'agent.transcript': [],
       'kernel.actors': [],
       'kernel.questions': [],
@@ -1745,19 +1181,7 @@ test('it interrupts a later turn under a new ID after an interrupt that got no a
     { 'agent.interrupt': { kind: 'stopped', hasBegun: false } },
   );
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
-    },
-  );
+  const rendered = renderConversation(stub, { streams }).rendered;
 
   await rendered.findByLabelText('Message');
 
@@ -1810,7 +1234,7 @@ test('it interrupts a later turn under a new ID after an interrupt that got no a
 
 test('it pops up a card that came from the conversation over it, and leaves out one from a task', async () => {
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'agent.transcript': [],
     'kernel.actors': [],
     'kernel.questions': [
@@ -1833,12 +1257,12 @@ test('it pops up a card that came from the conversation over it, and leaves out 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
       <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
+        <ConversationProvider>
           <PopupThreadsProvider>
             <QuestionPopup />
-            <Conversation />
+            <ThreadPage threadID="conversation" />
           </PopupThreadsProvider>
-        </OutboxProvider>
+        </ConversationProvider>
       </UnsentProvider>
     </LiveProvider>,
     { modules: [conversationModule], nixie: stub.nixie },
@@ -1857,25 +1281,13 @@ test('it tells nixie that you look at the conversation', async () => {
   const streams = buildLiveStreams();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'agent.transcript': [],
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
-    },
-  );
+  renderConversation(stub, { streams });
 
   await waitFor(() => {
     expect(streams.opened).toHaveLength(1);
@@ -1894,27 +1306,12 @@ test('it shows the working line beside the spinner, and the spinner alone once n
   const streams = buildLiveStreams();
 
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'kernel.actors': [],
     'kernel.questions': [],
   });
 
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-      },
-    },
-  );
+  const rendered = renderConversation(stub, { streams }).rendered;
 
   await waitFor(() => {
     expect(streams.opened).toHaveLength(1);

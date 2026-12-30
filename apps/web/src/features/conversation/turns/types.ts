@@ -21,9 +21,9 @@ export interface PlacedTool {
   readonly record: ActionRecord | null;
 }
 
-// One line of a turn. tools: tools that follow each other, with the turn's totals after its last. cut:
-// the words of an answer that was cut off. summary: one took the place of older messages. renewal: the
-// assistant's context was built again. record: what the model was sent.
+// One line of a turn. tools: tools that follow each other, with the turn's totals after its last.
+// cut: the words of a reply that ended before nixie saved it. summary: one took the place of older
+// messages. renewal: the assistant's context was built again. record: what the model was sent.
 export type TurnEntry = {
   readonly key: string;
   readonly atMs: number;

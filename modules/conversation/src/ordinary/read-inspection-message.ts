@@ -1,11 +1,12 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ChatScope } from '../chat/types.ts';
 import { readCanonical } from './read-canonical.ts';
-import type { OrdinaryMessage } from './types.ts';
+import type { OrdinaryMessage, ReadImportedWords } from './types.ts';
 
 export async function readInspectionMessage(
   tx: ReadTx<ChatScope>,
   messageID: string,
+  readImportedWords?: ReadImportedWords,
 ): Promise<OrdinaryMessage | null> {
   const row = await tx.db
     .selectFrom('conversation_messages')
@@ -20,7 +21,7 @@ export async function readInspectionMessage(
     return null;
   }
 
-  const [message] = await readCanonical(tx, [row]);
+  const [message] = await readCanonical(tx, [row], readImportedWords);
 
   return message ?? null;
 }

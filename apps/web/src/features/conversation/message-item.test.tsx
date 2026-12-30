@@ -10,40 +10,6 @@ import { scheduledThreadsModule } from './schedule/scheduled-threads-module.ts';
 import { threadsModule } from './threads/threads-module.tsx';
 import { toThreadMessage } from './threads/to-thread-message.ts';
 
-test('it shows a message from a thread that has a page as one line, without its words', async () => {
-  const stub = buildStubNixie({});
-
-  const rendered = renderWithRouter(
-    <MessageItem
-      actors={{ youID: 'actor-you', labels: new Map() }}
-      message={{
-        messageID: 'msg-1',
-        atMs: 1_800_000_000_000,
-        author: { kind: 'sender', sender: 'garden', threadID: 'garden/bed-1' },
-        state: 'present',
-        text: 'The bed is dug.',
-      }}
-      onForgotten={() => {}}
-    />,
-    {
-      nixie: stub.nixie,
-      modules: [
-        {
-          name: 'garden',
-          describeThread: (asked) =>
-            Promise.resolve({ label: `the bed of ${asked.threadID}`, to: '/beds' }),
-        },
-      ],
-    },
-  );
-
-  await rendered.findByRole('link');
-
-  expect(rendered.getByRole('listitem')).toHaveTextContent(
-    /^Received a message from the bed of garden\/bed-1$/u,
-  );
-});
-
 test("it shows the last error in a failed task's message without the marks for the model", () => {
   const stub = buildStubNixie({});
 
@@ -164,7 +130,6 @@ test('it links a reply to the message it answers, which may not have loaded yet'
   const rendered = renderWithRouter(
     <MessageItem
       actors={{ youID: 'actor-you', labels: new Map() }}
-      isOrdinary
       message={{
         messageID: 'msg-9',
         atMs: 1_800_000_000_000,
@@ -356,7 +321,7 @@ test("it puts your message's forget above its files, which can grow as they load
 
 test.each([
   { late: 'agent.transcript', isOff: false },
-  { late: 'conversation.read', isOff: true },
+  { late: 'conversation.read-thread', isOff: true },
 ] as const)('it keeps Forget off only while the messages may be old: $late', (row) => {
   const stub = buildStubNixie({});
 
@@ -385,7 +350,6 @@ test('it forgets only the selected message', async () => {
 
   const stub = buildStubNixie({
     'conversation.forget': { kind: 'forgotten' },
-    'conversation.read': [],
     'files.list': { files: [], next: null },
   });
 
@@ -417,7 +381,6 @@ test('it warns of older backups once a message is forgotten, and not before', as
 
   const stub = buildStubNixie({
     'conversation.forget': { kind: 'forgotten' },
-    'conversation.read': [],
     'files.list': { files: [], next: null },
   });
 

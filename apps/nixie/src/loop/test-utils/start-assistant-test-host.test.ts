@@ -220,7 +220,13 @@ test('it starts ordinary chat with thread list, find and send and returns the si
   expect(readResult('threads_find')).toStrictEqual({ items: [summary], next: null });
 
   expect(readResult('threads_read')).toStrictEqual({
-    items: [expect.objectContaining({ text: opening, messageID, author: { kind: 'user' } })],
+    items: [
+      expect.objectContaining({
+        text: opening,
+        messageID: expect.stringMatching(/^cvm_/u),
+        author: { kind: 'user' },
+      }),
+    ],
     next: null,
   });
 });

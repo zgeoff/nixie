@@ -92,6 +92,13 @@ export interface OrdinaryOptions {
     delivery: OrdinaryDelivery,
   ) => Promise<FileRefusal | null>;
   readonly stopMembershipTriggers: (wired: WiredTx, participant: Participant) => Promise<void>;
+
+  // Gives the heir the participant's triggers that belong to the conversation.
+  readonly handOnTriggers: (
+    wired: WiredTx,
+    participant: Participant,
+    heir: Participant,
+  ) => Promise<void>;
   readonly scrubText: (text: string) => string;
   readonly readImportedWords?: ReadImportedWords;
   readonly slots?: number;

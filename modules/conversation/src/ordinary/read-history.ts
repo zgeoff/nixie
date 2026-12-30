@@ -7,6 +7,7 @@ import { parsePostedFiles } from '../chat/operations/parse-posted-files.ts';
 import { pickMessageAuthor } from '../chat/operations/pick-message-author.ts';
 import { pickMessageText } from '../chat/operations/pick-message-text.ts';
 import type { ChatScope, CreateConversationOptions } from '../chat/types.ts';
+import { dropRepeatedNotices } from './drop-repeated-notices.ts';
 import { readCanonical } from './read-canonical.ts';
 import { readParticipation } from './read-participation.ts';
 import { schemas } from './schemas.ts';
@@ -72,7 +73,10 @@ export async function readHistory(
     ),
   );
 
-  const ordered = [...canonical, ...records.flat()].toSorted((left, right) => left.seq - right.seq);
+  const ordered = dropRepeatedNotices(
+    [...canonical, ...records.flat()].toSorted((left, right) => left.seq - right.seq),
+    query.isNewest === true,
+  );
 
   return query.isNewest === true ? ordered.slice(-limit) : ordered.slice(0, limit);
 }

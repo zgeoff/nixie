@@ -193,7 +193,12 @@ test('it sets a reminder due that many minutes after the call', () => {
   expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
     {
       name: 'reminders_set',
-      input: { name: 'Bees', note: 'Check the bees', when: { at: '2026-03-04T13:30:00.000Z' } },
+      input: {
+        name: 'Bees',
+        note: 'Check the bees',
+        threadID: 'conversation',
+        when: { at: '2026-03-04T13:30:00.000Z' },
+      },
     },
     'The reminder is set.',
   ]);

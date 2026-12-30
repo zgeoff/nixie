@@ -1397,15 +1397,19 @@ test('it forgets the selected file and keeps the message that delivered it', asy
   await page.view.click('a[href="/threads"]');
   await page.waitForSelector('main a[href="/"]');
   await page.view.click('main a[href="/"]');
+  await page.waitForText('I sent you the plan.');
 
-  const conversation = await page.waitForText('I sent you the plan.');
+  // the line of the turn's tools comes with what places the file
+  const conversation = await page.waitForText('Send a file into the conversation');
 
   expect(asked).toInclude(
     'Forget this file for good? nixie erases its name and its bytes. Other records and past conversations stay.',
   );
 
   expect(listed).not.toInclude('plan.csv');
-  expect(conversation).toInclude('The sowing plan');
+
+  // the file stands under the reply, though it came first
+  expect(conversation.split('I sent you the plan.').at(-1)).toInclude('The sowing plan');
 });
 
 test('it forgets an action from the conversation and keeps the program’s files', async () => {
@@ -2065,11 +2069,11 @@ test('it shows the pages a second distribution lists, and none that the session 
   const orchard = await page.waitForText('This browser has no page at this address.');
 
   expect({
-    bar: ['Garden', 'Shed', 'Weather', 'Orchard', 'Notebook'].filter((label) =>
+    bar: ['Threads', 'Garden', 'Shed', 'Weather', 'Orchard', 'Notebook'].filter((label) =>
       garden.includes(label),
     ),
     isOrchardShown: orchard.includes('Every tree'),
-  }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
+  }).toStrictEqual({ bar: ['Threads', 'Garden', 'Shed', 'Weather'], isOrchardShown: false });
 });
 
 test('it follows Chrome’s microphone permission for voice typing with no recording key', async () => {

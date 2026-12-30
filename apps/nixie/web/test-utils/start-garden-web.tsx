@@ -1,6 +1,6 @@
 import { startWeb } from '@heynixie/web';
 import type { WebModule } from '@heynixie/web';
-import { conversationModule } from '@heynixie/web/modules';
+import { conversationModule, threadsModule } from '@heynixie/web/modules';
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 
@@ -8,7 +8,7 @@ import { createRoute } from '@tanstack/react-router';
 // shows.
 const gardenModules: readonly WebModule<string>[] = [
   conversationModule,
-
+  threadsModule,
   {
     name: 'garden',
     nav: [{ label: 'Garden', to: '/garden' }],

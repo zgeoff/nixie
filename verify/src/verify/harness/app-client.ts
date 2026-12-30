@@ -10,6 +10,8 @@ import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import type { FollowedEvent } from './types.ts';
 
+const THREAD_ID = 'conversation';
+
 interface HeldAction {
   readonly shortID: string;
   readonly operation: string;
@@ -91,6 +93,36 @@ export async function createAppClient(
     }
   };
 
+  const readThread = async (beforeMessageID?: string) => {
+    const input = {
+      threadID: THREAD_ID,
+      ...(beforeMessageID === undefined ? {} : { beforeMessageID }),
+    };
+
+    const read = await withSession((client) => client.act('conversation.read-thread', input));
+
+    return requireDone(read);
+  };
+
+  const sendMessage = async (message: string, files?: string[]) => {
+    const read = await readThread();
+
+    const input = {
+      threadID: THREAD_ID,
+      message,
+      membershipVersion: read.thread.membershipVersion,
+      ...(files === undefined ? {} : { files }),
+    };
+
+    const clientActionID = crypto.randomUUID();
+
+    const sent = await withSession((client) =>
+      client.act('conversation.send', input, { clientActionID }),
+    );
+
+    return requireDone(sent).messageID;
+  };
+
   return {
     readDeviceNames: async () => {
       const listed = await withSession((client) => client.act('devices.list', {}));
@@ -120,28 +152,24 @@ export async function createAppClient(
         throw new Error(`nixie answered ${JSON.stringify(uploaded)}`);
       }
 
-      const clientActionID = crypto.randomUUID();
-
-      const posted = await withSession((client) =>
-        client.act('conversation.post', { text, files: [uploaded.fileID] }, { clientActionID }),
-      );
-
-      requireDone(posted);
+      await sendMessage(text, [uploaded.fileID]);
 
       return uploaded.fileID;
     },
     readMessageText: async (messageID) => {
-      const read = await withSession((client) => client.act('conversation.read', { messageID }));
+      let page = await readThread();
 
-      const [message] = requireDone(read);
+      for (;;) {
+        const message = page.messages.find((candidate) => candidate.messageID === messageID);
 
-      return message?.state === 'present' ? message.text : null;
+        if (message !== undefined || page.next === null) {
+          return message?.text ?? null;
+        }
+
+        page = await readThread(page.next);
+      }
     },
-    writeMessage: async (text) => {
-      const posted = await withSession((client) => client.act('conversation.post', { text }));
-
-      return requireDone(posted).messageID;
-    },
+    writeMessage: (text) => sendMessage(text),
     writeFirstPersona: async (text) => {
       const read = await withSession((client) =>
         client.act('instructions.read', { prompt: 'persona' }),
@@ -197,6 +225,7 @@ function requireDone<Name extends OperationName>(result: ActAnswerOf<Name>): Out
 
 const clearSchema = z.looseObject({
   threadID: z.string().exactOptional(),
+  inboxID: z.string().exactOptional(),
   name: z.string().exactOptional(),
   outcome: z.string().exactOptional(),
 });
@@ -210,6 +239,7 @@ function toFollowedEvent(event: WireEvent): FollowedEvent {
     kind: event.eventKind,
     subject: event.subject,
     threadID: clear?.threadID ?? (isThread ? event.subject.id : null),
+    inboxID: clear?.inboxID ?? null,
     note: clear?.name ?? clear?.outcome ?? null,
   };
 }

@@ -38,7 +38,6 @@ export function useTurnRecords(
   showsRecords: boolean,
   pageStarts: readonly number[],
   thread: string | readonly string[] = CONVERSATION_THREAD_ID,
-  showsInterruptions = false,
 ): TurnRecords {
   const threadIDs = useMemo(() => (typeof thread === 'string' ? [thread] : thread), [thread]);
   const nixie = useNixieClient();
@@ -96,9 +95,7 @@ export function useTurnRecords(
             latestTrouble.current.get(threadID) ?? findTurnTrouble([]),
             threadID,
           ) ||
-          (showsInterruptions &&
-            event.eventKind === 'agent.interrupt' &&
-            event.subject.id === threadID) ||
+          (event.eventKind === 'agent.interrupt' && event.subject.id === threadID) ||
           hasReopened(event, threadID) ||
           (event.eventKind === ERASED_EVENT_KIND &&
             event.subject.type === 'agent.thread' &&
@@ -129,7 +126,7 @@ export function useTurnRecords(
         stop();
       }
     };
-  }, [feed, queryClient, showsInterruptions, showsRecords, threadIDs]);
+  }, [feed, queryClient, showsRecords, threadIDs]);
 
   return {
     records,

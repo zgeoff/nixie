@@ -14,6 +14,7 @@ import { reverseValues } from '../../../system/utils/reverse-values.ts';
 import { mergeMessages } from '../merge-messages.ts';
 import { OpenTurnContext } from '../open-turn-context.ts';
 import { OutboxContext } from '../outbox-context.ts';
+import { pickPostedMessageID } from '../pick-posted-message-id.ts';
 import { RetryWaitContext } from '../retry-wait-context.ts';
 import { ThreadConversation } from '../thread-conversation.tsx';
 import { useOutbox } from '../use-outbox.ts';
@@ -81,8 +82,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     inboxID,
   );
 
-  const isShown = outbox.isShown;
-
   const [previousPosts] = useState(
     () =>
       new Set(
@@ -91,14 +90,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         ),
       ),
   );
-
-  useEffect(() => {
-    isShown.current = true;
-
-    return () => {
-      isShown.current = false;
-    };
-  }, [isShown]);
 
   const names = new Map(
     (agents.agents ?? []).flatMap((agent) =>
@@ -111,7 +102,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
 
   const messages = mergeMessages(
     visibleMessages.map((message) => toThreadMessage(message, actors.youID, names)),
-    [],
     erased,
   );
 
@@ -200,8 +190,9 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     ]);
   };
 
-  const missingStatus = history.isError ? 'failed' : 'pending';
-  const status = thread === undefined ? missingStatus : 'ready';
+  const loadedStatus = thread === undefined ? 'pending' : 'ready';
+  const isFailed = history.isError && !isFetchNextPageError;
+  const status = isFailed ? 'failed' : loadedStatus;
 
   return (
     <ThreadConversation
@@ -215,7 +206,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
           (isOriginal && originalTurnID !== null
             ? { turnID: originalTurnID, text: '', calls: [] }
             : null),
-        endedTurns: live?.live.endedTurns ?? [],
+        endedTurnIDs: live?.live.endedTurnIDs ?? [],
         isLiveUnavailable,
         hasEarlier: hasNextPage,
         pageStarts: pages.flatMap((page) =>
@@ -256,7 +247,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         )
       }
       inboxID={inboxID}
-      isOrdinary
       isSendDisabled={membershipVersion === undefined}
       members={participants}
       departedMembers={history.data?.pages[0]?.departedParticipants}
@@ -265,11 +255,16 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       erasedMessageIDs={erased}
       linkedMessageID={linkedMessage?.messageID ?? linkedMessageID}
       onEarlierWanted={updateEarlierWanted}
+      draft={draft.draft}
+      onDraftChange={draft.updateDraft}
       outbox={{
         ...outbox,
-        draft: draft.draft,
-        updateDraft: draft.updateDraft,
         entries: [...oldEntries, ...entries],
+
+        // The turns that nixie stored tell whether it still works on a message sent before this page opened.
+        sentMessageID: entries.some((entry) => pickPostedMessageID(entry) === outbox.sentMessageID)
+          ? outbox.sentMessageID
+          : null,
         send: (clientActionID) => {
           if (oldActionIDs.has(clientActionID)) {
             originalOutbox?.send(clientActionID);

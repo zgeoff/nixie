@@ -8,7 +8,7 @@ import type { HistoryImport } from './types.ts';
 import { writeConvertedHistory } from './write-converted-history.ts';
 
 async function setupTest() {
-  const legacy = createLegacyTasks(() => Promise.resolve());
+  const legacy = createLegacyTasks(() => Promise.resolve(), true);
 
   expect(Object.keys(legacy.feature.operations)).toStrictEqual([]);
   expect(legacy.feature.workers ?? []).toStrictEqual([]);
