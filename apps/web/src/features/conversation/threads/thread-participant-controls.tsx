@@ -6,7 +6,7 @@ import { pageStyles } from '../../../system/shell/page-styles.ts';
 import { AddThreadAgent } from './add-thread-agent.tsx';
 import { RemoveThreadAgent } from './remove-thread-agent.tsx';
 import { ThreadModelControl } from './thread-model-control.tsx';
-import type { ThreadMessage, ThreadRead } from './types.ts';
+import type { Participant, ThreadMessage, ThreadRead } from './types.ts';
 
 interface ThreadParticipantControlsProps {
   readonly thread: ThreadRead['thread'];
@@ -27,6 +27,8 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
 
   const agents = new Map(props.agents?.map((agent) => [agent.agentID, agent]));
 
+  const isRetired = (member: Participant) => agents.get(member.agentID)?.state === 'retired';
+  const running = participants.filter((member) => !isRetired(member));
   const target = participants.find((member) => member.membershipID === removing);
   const isConfirming = target !== undefined && participants.length > 1;
 
@@ -41,11 +43,16 @@ export function ThreadParticipantControls(props: ThreadParticipantControlsProps)
           return (
             <li className={row} key={member.membershipID}>
               <strong>{name}</strong> <span className={pageStyles.muted}>{model}</span>
-              <ThreadModelControl
-                name={participants.length > 1 ? name : undefined}
-                participant={member}
-              />
-              {participants.length <= 1 || isConfirming || adding ? null : (
+              {isRetired(member) ? null : (
+                <ThreadModelControl
+                  name={participants.length > 1 ? name : undefined}
+                  participant={member}
+                />
+              )}
+              {participants.length <= 1 ||
+              (running.length === 1 && running[0] === member) ||
+              isConfirming ||
+              adding ? null : (
                 <button
                   className={pageStyles.link}
                   onClick={() => {

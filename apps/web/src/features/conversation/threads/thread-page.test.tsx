@@ -472,6 +472,139 @@ test('it reads the thread again for a reply of its own agent and never for one i
   expect(countReads()).toBe(3);
 });
 
+test('it shows the new model of an agent that another device changed', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByText('clear', { selector: 'span' });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'swift',
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.model-changed',
+      subject: { type: 'conversation.membership', id: 'orchard-member' },
+      clear: { model: 'swift' },
+    }),
+  });
+
+  await expect(ctx.rendered.findByText('swift', { selector: 'span' })).resolves.toBeInTheDocument();
+});
+
+test('it offers no model for a retired agent, and no removal of the only one that can answer', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+        {
+          threadID: 'orchard',
+          inboxID: 'birch-inbox',
+          agentID: 'agent-birch',
+          membershipID: 'birch-member',
+          model: null,
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  await ctx.rendered.findByRole('button', { name: 'Remove Birch' });
+
+  expect({
+    removesLarch: ctx.rendered.queryByRole('button', { name: 'Remove Larch' }),
+    changesBirch: ctx.rendered.queryByText('Change model for Birch'),
+    changesLarch: ctx.rendered.queryAllByText('Change model for Larch').length,
+  }).toStrictEqual({ removesLarch: null, changesBirch: null, changesLarch: 1 });
+});
+
+test('it leaves out of the messages you can share what nixie told only you', async () => {
+  const ctx = setupTest();
+
+  const message = {
+    atMs: 1,
+    originThreadID: null,
+    scheduleID: null,
+    replyTo: null,
+    recipientMembershipIDs: [],
+    turnID: null,
+    sourceMessageID: null,
+  };
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+      ],
+    },
+    messages: [
+      {
+        ...message,
+        messageID: 'path-note',
+        author: { kind: 'user' },
+        text: 'Keep the path clear.',
+      },
+      {
+        ...message,
+        messageID: 'limit-notice',
+        author: { kind: 'feature', feature: 'conversation' },
+        text: 'No agent woke for the post.',
+      },
+    ],
+    next: null,
+  });
+
+  const openAdd = await ctx.rendered.findByRole('button', { name: 'Add agent' });
+
+  await ctx.user.click(openAdd);
+  await ctx.user.click(ctx.rendered.getByText('Share earlier messages'));
+
+  const choices = ctx.rendered.getAllByRole('checkbox', { name: /path clear|No agent woke/u });
+
+  expect(choices.map((choice) => choice.closest('label')?.textContent)).toStrictEqual([
+    'You Keep the path clear.',
+  ]);
+});
+
 test('it still loads the older messages you scrolled up for when the thread changes meanwhile', async () => {
   const ctx = setupTest();
 
