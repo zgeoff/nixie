@@ -59,9 +59,12 @@ bun verify listener received
 
 Use `listener received` to check the question, time bounds, and audio byte count. Use `model input`
 to read the listener's reply in the model's last input. To ask about a recording by ID, find the
-file's short ID with
-`db query "select short_id from events_short_ids where subject_type = 'files.file'"` and pass it as
-`fileID` in `--ask-recording`.
+file's short ID, with the `data.file` that `send-upload` printed as `<file>`, and pass it as
+`fileID` in `--ask-recording`:
+
+```wringer
+bun verify db query "select short_id from events_short_ids where subject_type = 'files.file' and subject_id = '<file>'"
+```
 
 ## Gotchas
 
