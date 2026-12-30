@@ -642,8 +642,9 @@ test('it shows the key field and says what goes to the speech service before you
         'to Lark Voice, from Lark Labs, at https://speech.example. Each time the call connects or reconnects, we ' +
         'send recent chat. For an agent with shared memory, we also send Lark Labs the memory ' +
         'index: a short line for each memory (or the start of its text, if it has none), grouped ' +
-        'by topic, with some left out or folded when space runs short. A memory’s full text goes ' +
-        'only when the assistant looks it up on the call.',
+        'by topic, with some left out or folded when space runs short. For a short memory, that ' +
+        'can be its whole text. Text that the index leaves out goes only when the assistant looks ' +
+        'it up on the call.',
     ).length,
     buttons: rendered.getAllByRole('button').map((button) => button.textContent),
   };

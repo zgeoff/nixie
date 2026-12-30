@@ -20,7 +20,8 @@ transcript on the host. Send longer jobs to the
 - Callers can pick up a recent chat topic without explaining it again or waiting for the model to
   look it up.
 - The speech model knows what it can look up, and the agent can already recall those memories on a
-  call. The cost is that the index's short lines go to the speech service on every connection.
+  call. The cost is that the index's short lines go to the speech service on every connection, and a
+  line can hold the whole text of a short memory.
 - The host can enforce the same tool rules across providers.
 
 ## Rejected alternatives

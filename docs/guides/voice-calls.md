@@ -7,9 +7,9 @@ nixie sends recent chat. xAI charges for each minute.
 
 For an agent with shared memory, nixie also sends xAI the memory index each time the call connects
 or reconnects. The index holds a short line for each memory, grouped by topic. When space runs
-short, some lines are left out or folded away. The full text of a memory goes to xAI only when the
-assistant looks it up on the call. A memory with no short line of its own is the exception: the
-index holds the start of its text, which can be all of it.
+short, some lines are left out or folded away. A memory with no short line of its own shows the
+start of its text instead. For a short memory, its line can hold the whole text. Text that the index
+leaves out goes to xAI only when the assistant looks it up on the call.
 
 ## Connect the speech service
 
