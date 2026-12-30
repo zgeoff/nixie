@@ -47,14 +47,14 @@ function formatDays(
 }
 
 function pickWriterLabel(
-  item: Pick<RecalledItem, 'writtenBy' | 'writerName'>,
+  item: Pick<RecalledItem, 'writtenBy' | 'agentName'>,
   view: MemoryView,
 ): string {
   if (item.writtenBy === 'owner') {
     return `${view.ownerName} wrote it`;
   }
 
-  return `${item.writerName ?? 'you'} noted it`;
+  return `${item.agentName ?? 'you'} noted it`;
 }
 
 // The notes that argue with the item, such as " (disputed by 1 note · superseded by 2 notes)".

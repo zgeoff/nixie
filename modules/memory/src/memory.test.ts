@@ -398,7 +398,7 @@ test('it names the agent on a notice of its self-note, after an edit made the me
   expect(abouts).toStrictEqual([null, 'Juniper']);
 });
 
-test('it names the agent that wrote the words, to every agent but that one', async () => {
+test('it names the agent that an item belongs to, to every other agent, whoever edits it', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
@@ -417,50 +417,25 @@ test('it names the agent that wrote the words, to every agent but that one', asy
     await readDoneValue(ctx.assistant.act('memory.recall', recall)),
   ];
 
-  await ctx.assistant.act('memory.edit', {
-    itemID: written.itemID,
-    version: 1,
-    text: 'Likes drizzle',
-  });
+  await readDoneValue(
+    ctx.assistant.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'Likes drizzle',
+    }),
+  );
 
   const after = [
     await readDoneValue(ctx.juniper.act('memory.recall', recall)),
     await readDoneValue(ctx.assistant.act('memory.recall', recall)),
   ];
 
-  const unnamed: unknown = expect.not.objectContaining({ writerName: expect.anything() });
+  const unnamed: unknown = expect.not.objectContaining({ agentName: expect.anything() });
 
   expect({ before, after }).toMatchObject({
-    before: [{ items: [unnamed] }, { items: [{ writerName: 'Juniper' }] }],
-    after: [{ items: [{ writerName: expect.any(String) }] }, { items: [unnamed] }],
+    before: [{ items: [unnamed] }, { items: [{ agentName: 'Juniper' }] }],
+    after: [{ items: [unnamed] }, { items: [{ text: 'Likes drizzle', agentName: 'Juniper' }] }],
   });
-});
-
-test('it keeps the writer of the words when another agent changes the end time alone', async () => {
-  const ctx = await setupTest();
-
-  const written = await readDoneValue(
-    ctx.juniper.act('memory.remember', {
-      ...ctx.labels,
-      text: 'Likes rain',
-      subject: 'owner',
-      isSystem: true,
-    }),
-  );
-
-  await readDoneValue(
-    ctx.assistant.act('memory.edit', {
-      itemID: written.itemID,
-      version: 1,
-      until: ctx.clock.now() + 3 * DAY_MS,
-    }),
-  );
-
-  const read = await readDoneValue(
-    ctx.assistant.act('memory.recall', { itemIDs: [written.itemID] }),
-  );
-
-  expect(read).toMatchObject({ items: [{ version: 2, writerName: 'Juniper' }] });
 });
 
 test('it opens a session index with only what its agent can find', async () => {

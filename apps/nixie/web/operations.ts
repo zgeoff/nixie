@@ -4845,6 +4845,7 @@ declare module '@heynixie/contract' {
           readonly subject: 'owner' | 'shared' | 'self';
           readonly agentID: string;
           readonly isSystem: boolean;
+          readonly agentName?: string;
           readonly about?: string;
           readonly provenance: 'owner' | 'untrusted';
 
@@ -4865,7 +4866,6 @@ declare module '@heynixie/contract' {
           // field: time
           readonly editedAtMs: number;
           readonly writtenBy: 'owner' | 'assistant';
-          readonly writerName?: string;
           readonly threadID: string | null;
           readonly model: string | null;
           readonly isApproved: boolean;
@@ -4970,6 +4970,7 @@ declare module '@heynixie/contract' {
           readonly subject: 'owner' | 'shared' | 'self';
           readonly agentID: string;
           readonly isSystem: boolean;
+          readonly agentName?: string;
           readonly about?: string;
           readonly provenance: 'owner' | 'untrusted';
 
@@ -4990,7 +4991,6 @@ declare module '@heynixie/contract' {
           // field: time
           readonly editedAtMs: number;
           readonly writtenBy: 'owner' | 'assistant';
-          readonly writerName?: string;
           readonly threadID: string | null;
           readonly model: string | null;
           readonly isApproved: boolean;
@@ -5215,6 +5215,7 @@ declare module '@heynixie/contract' {
                 readonly subject: 'owner' | 'shared' | 'self';
                 readonly agentID: string;
                 readonly isSystem: boolean;
+                readonly agentName?: string;
                 readonly about?: string;
                 readonly provenance: 'owner' | 'untrusted';
 
@@ -5235,7 +5236,6 @@ declare module '@heynixie/contract' {
                 // field: time
                 readonly editedAtMs: number;
                 readonly writtenBy: 'owner' | 'assistant';
-                readonly writerName?: string;
                 readonly threadID: string | null;
                 readonly model: string | null;
                 readonly isApproved: boolean;
@@ -5606,6 +5606,7 @@ declare module '@heynixie/contract' {
               readonly subject: 'owner' | 'shared' | 'self';
               readonly agentID: string;
               readonly isSystem: boolean;
+              readonly agentName?: string;
               readonly about?: string;
               readonly provenance: 'owner' | 'untrusted';
 
@@ -5626,7 +5627,6 @@ declare module '@heynixie/contract' {
               // field: time
               readonly editedAtMs: number;
               readonly writtenBy: 'owner' | 'assistant';
-              readonly writerName?: string;
               readonly threadID: string | null;
               readonly model: string | null;
               readonly isApproved: boolean;

@@ -44,7 +44,7 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
 
     // The recent messages that a new transcript repeats can hold words that changed since, which the
     // index alone never corrects.
-    const toldItems = opens ? (query.endedItems ?? []) : query.givenItems;
+    const toldItems = [...(query.heardItems ?? []), ...query.givenItems];
     const toldSeq = isForChangeAlone ? null : pickToldSeq(toldItems);
     const needsNewsStart = opens || (!isForChangeAlone && toldSeq === null);
 

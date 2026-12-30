@@ -4,9 +4,8 @@ import { MEMORY_ITEM_TYPE } from '../constants.ts';
 import type { MemoryParts } from '../operations/types.ts';
 import type { FactsTable, MemoryScope } from '../types.ts';
 import type { StoredBody } from './build-memory-items.ts';
-import { readAboutName } from './read-about-name.ts';
 import { readHeldMemory } from './read-held-memory.ts';
-import { readWriterName } from './read-writer-name.ts';
+import { readOtherAgentName } from './read-other-agent-name.ts';
 
 export interface FoundItem {
   readonly kind: 'found';
@@ -24,8 +23,8 @@ export interface FoundItem {
   // the agent that a note about itself is about, when that isn't the reader
   readonly aboutName: string | null;
 
-  // the agent that wrote the words, when that is neither the user nor the reader
-  readonly writerName: string | null;
+  // the agent that it belongs to, when that isn't the reader
+  readonly agentName: string | null;
 }
 
 export type ItemLookup =
@@ -77,12 +76,11 @@ export async function readMemoryItems(
       continue;
     }
 
-    const aboutName = await readAboutName(tx, parts, lookup.item.body.subject, owner);
+    const agentName = await readOtherAgentName(tx, parts, owner);
 
-    const writerName =
-      lookup.facts.is_by_owner === 1 ? null : await readWriterName(tx, parts, lookup.item, reach);
+    const aboutName = lookup.item.body.subject === 'self' ? agentName : null;
 
-    lookups.push({ ...lookup, aboutName, writerName });
+    lookups.push({ ...lookup, aboutName, agentName });
   }
 
   return lookups;
@@ -146,6 +144,6 @@ function toItemLookup(
     editedAtMs,
     held,
     aboutName: null,
-    writerName: null,
+    agentName: null,
   };
 }

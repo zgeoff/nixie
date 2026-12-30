@@ -85,6 +85,9 @@ export const recalledItemOutput = z.object({
   subject: z.enum(['owner', 'shared', 'self']),
   ...heldItemFields,
 
+  // the name of the agent that it belongs to, when that isn't you
+  agentName: z.string().exactOptional(),
+
   // the name of the agent that a note about itself is about, when that isn't you
   about: z.string().exactOptional(),
   provenance: z.enum(['owner', 'untrusted']),
@@ -101,8 +104,6 @@ export const recalledItemOutput = z.object({
   // who wrote the words, on which thread and with which model
   writtenBy,
 
-  // the name of the agent that wrote the words, when that isn't you
-  writerName: z.string().exactOptional(),
   threadID: field.id('threads.thread').nullable(),
   model: z.string().nullable(),
 

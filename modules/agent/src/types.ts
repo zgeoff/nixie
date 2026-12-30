@@ -182,9 +182,10 @@ export interface ContextQuery {
   // may then send the same version again.
   readonly givenItems: readonly string[];
 
-  // As a transcript opens in place of an older one, the shown items of the turns that ended on the
-  // older one. The new one can repeat their messages, so a source can correct what they said.
-  readonly endedItems?: readonly string[];
+  // As a transcript opens, the shown items that the model answered after on the older ones since the
+  // last fresh start. The new transcript can repeat their messages, so a source can correct what
+  // they said.
+  readonly heardItems?: readonly string[];
 
   // How much the thread's model can hold, which a source may fit its blocks to.
   readonly contextWindow: number;

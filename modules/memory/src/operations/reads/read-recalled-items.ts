@@ -147,7 +147,7 @@ async function readRecalledItem(
     agentID: found.held.agentID,
     isSystem: found.held.isSystem,
     ...(found.aboutName === null ? {} : { about: found.aboutName }),
-    ...(found.writerName === null ? {} : { writerName: found.writerName }),
+    ...(found.agentName === null ? {} : { agentName: found.agentName }),
     provenance: found.facts.provenance,
     text: body.text,
     gist: body.gist,

@@ -160,35 +160,59 @@ test('it opens a new transcript for a changed model at the start of the next tur
   ]);
 });
 
-test('it gives a context source what the ended turns were shown as a new transcript opens, and nothing after a fresh start', async () => {
+test('it gives a context source what the model answered after as a new transcript opens, and nothing after a fresh start', async () => {
   const queries: (readonly string[] | undefined)[] = [];
 
   const ctx = await setupTest({
     readContext: () => [
       (query) => {
-        queries.push(query.endedItems);
+        queries.push(query.heardItems);
 
-        return Promise.resolve([
-          { title: 'Beds', text: 'North is dug.', shownItems: ['beds:north@1'] },
-        ]);
+        const shownItems = [`beds:north@${String(queries.length)}`];
+
+        return Promise.resolve([{ title: 'Beds', text: 'North is dug.', shownItems }]);
       },
     ],
   });
 
-  ctx.script({ text: 'Hello.' }, { text: 'Still here.' }, { text: 'Hello again.' });
+  ctx.script(
+    { text: 'Hello.' },
+    { fail: { error: 'invalid_request', detail: 'bad' } },
+    { text: 'Still here.' },
+    { fail: { error: 'invalid_request', detail: 'bad' } },
+    { text: 'Yes, it is dug.' },
+    { text: 'Plums.' },
+    { text: 'Hello again.' },
+  );
 
   await ctx.say('Hi.');
+  await ctx.settle();
+  await ctx.say('Is the north bed dug?');
   await ctx.settle();
 
   ctx.model.name = 'greenhouse-2';
 
   await ctx.say('Are you there?');
   await ctx.settle();
+  await ctx.say('Is it dug yet?');
+  await ctx.settle();
+  await ctx.say('Is it dug now?');
+  await ctx.settle();
+
+  ctx.model.name = 'greenhouse-3';
+
+  await ctx.say('What grows there?');
+  await ctx.settle();
   await ctx.startFresh();
   await ctx.say('Good morning.');
   await ctx.settle();
 
-  expect(queries).toStrictEqual([[], ['beds:north@1'], []]);
+  expect(queries.filter((items) => items !== undefined)).toStrictEqual([
+    [],
+    ['beds:north@1'],
+    ['beds:north@1', 'beds:north@2', 'beds:north@3', 'beds:north@4', 'beds:north@5'],
+    [],
+  ]);
 });
 
 test('it says that a fresh start opened the transcript', async () => {

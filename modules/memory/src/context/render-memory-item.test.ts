@@ -97,9 +97,9 @@ test('it says nothing of a count of none', () => {
   ]);
 });
 
-test('it names the other agent that noted an item, and the days it was kept and edited', () => {
+test('it names the other agent that an item belongs to, and the days it was kept and edited', () => {
   const ctx = setupTest();
-  const item = { ...ctx.item, writerName: 'Juniper', editedAtMs: 2 };
+  const item = { ...ctx.item, agentName: 'Juniper', editedAtMs: 2 };
 
   expect(renderMemoryItem(item, ctx.view).at(1)).toBe(
     '  mem_a v2 · day 1 · edited day 2 · Juniper noted it',

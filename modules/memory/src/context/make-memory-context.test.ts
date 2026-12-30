@@ -266,7 +266,7 @@ test('it tells a transcript that replaces an older one of a change that the olde
 
   const opened = await ctx.readContext([], {
     opening: 'model',
-    endedItems: older.flatMap((block) => block.shownItems ?? []),
+    heardItems: older.flatMap((block) => block.shownItems ?? []),
   });
 
   const after = await ctx.readContext(opened);
@@ -278,6 +278,29 @@ test('it tells a transcript that replaces an older one of a change that the olde
     ],
     after: [],
   });
+});
+
+test('it tells a summarised transcript of a change once, when it still carries the news', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Waters the ferns on Mondays');
+  const older = await ctx.readContext([], { opening: 'first' });
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: written.itemID,
+      version: 1,
+      text: 'Waters the ferns on Fridays',
+    }),
+  );
+
+  const news = await ctx.readContext(older);
+
+  const opened = await ctx.readContext(news, {
+    opening: 'compaction',
+    heardItems: older.flatMap((block) => block.shownItems ?? []),
+  });
+
+  expect(opened.map((block) => block.title)).toStrictEqual(['Memory index']);
 });
 
 test('it brings an item that bears on what a step changed, and only once', async () => {
