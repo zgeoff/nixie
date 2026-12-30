@@ -24,7 +24,6 @@ export function createTestModel() {
     profile: null,
     model: 'scripted',
     contextWindow: 200_000,
-    isPriced: true,
     reaches: [],
     send: () => Promise.resolve(new Response('{}')),
   };

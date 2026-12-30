@@ -3,14 +3,7 @@ import type { Message, OverLimit, Step } from '@heynixie/threads';
 import { findMessageType } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { actOnce } from '../../act-once.ts';
-import type {
-  IdleWake,
-  RequestVerdict,
-  ThreadMessage,
-  ToolStep,
-  ToolSurface,
-  ToolUse,
-} from '../../types.ts';
+import type { IdleWake, ThreadMessage, ToolStep, ToolSurface, ToolUse } from '../../types.ts';
 import { CUT_ACTION_TEXT } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { KeyedUse, KnownTurn, LoopThread, ProcessStart } from '../turn/types.ts';
@@ -45,9 +38,7 @@ const CUT_USE: KeyedUse = {
   questionShortID: null,
 };
 
-// One step of the threads service, as the thread the loop reads and answers. Work with a run ends by
-// itself and has a limit. A thread without one is there for good, so it keeps trying, and is told
-// when its transcript is nearly full.
+// One step of the threads service, as the thread the loop reads and answers.
 export function buildStepThread<S extends Scope>(
   step: Step<S>,
   options: ModelThreadsOptions<S>,
@@ -57,7 +48,6 @@ export function buildStepThread<S extends Scope>(
   const run = step.thread.run;
   const readAudience = options.readAudience;
   const onTurnEnded = options.onTurnEnded;
-  const onRequestEnded = options.onRequestEnded;
 
   const held = new Map<string, Message>();
 
@@ -249,7 +239,6 @@ export function buildStepThread<S extends Scope>(
             ? {}
             : { audienceMembershipIDs: reply.audienceMembershipIDs }),
           text: reply.text,
-          isFinal: reply.isFinal,
         });
 
         return tx.say({ text: reply.text }, reply.reservation);
@@ -273,20 +262,8 @@ export function buildStepThread<S extends Scope>(
             }
           },
         }),
-    ...(onRequestEnded === undefined
-      ? {}
-      : {
-          requestEnded: (wired, end) => {
-            const { scopeID, ...ended } = end;
-
-            return scopeID === run?.id
-              ? step.within(wired, (tx) => onRequestEnded(tx, { ...ended, threadID, run }))
-              : Promise.resolve<RequestVerdict>('limit');
-          },
-        }),
     step: {
       start: parts.start,
-      isLasting: run === null,
       openedAtMs: step.thread.openedAtMs,
       runsWhileHeld: options.runsWhileHeld ?? null,
       knownTurns: parts.knownTurns,

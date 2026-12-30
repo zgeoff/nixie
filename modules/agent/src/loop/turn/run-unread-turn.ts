@@ -73,7 +73,7 @@ export async function runUnreadTurn(run: StepRun): Promise<Moved> {
       definitions,
     );
 
-    const gaps = step.isLasting ? pickTurnGaps(run.allRecords, opening, tx.nowMs) : {};
+    const gaps = pickTurnGaps(run.allRecords, opening, tx.nowMs);
 
     await writeInputs(tx, run.thread, {
       ...(audience === undefined || audience === null ? {} : { audience }),

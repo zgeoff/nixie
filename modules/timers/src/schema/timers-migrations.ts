@@ -95,4 +95,10 @@ export const TIMERS_MIGRATIONS: readonly Migration[] = [
       await db.schema.alterTable('timers_repeats').renameColumn('copies', 'subjects').execute();
     },
   },
+  {
+    name: 'drop-timers-passed',
+    up: async (db) => {
+      await db.schema.dropTable('timers_passed').execute();
+    },
+  },
 ];

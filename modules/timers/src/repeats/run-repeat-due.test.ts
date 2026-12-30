@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
+import { EVENTS_OWNER } from '@heynixie/events';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createTimerParts } from '../create-timer-parts.ts';
+import type { PassReason } from '../schedule/pick-due-fire.ts';
 import type { RepeatSchedule } from '../schedule/types.ts';
 import { buildGardenFeature, recordDelivery } from '../test-utils/build-garden-feature.ts';
 import type { GardenAnswer, GardenTx } from '../test-utils/build-garden-feature.ts';
@@ -122,16 +125,38 @@ async function setupTest(startAt: string) {
         }),
       ),
     readPassed: async () => {
-      const passed = await running.host.read(current.parts.scheduled.feature, (tx) =>
-        timers().readPassed(tx.wired, { topic: 'garden', keyPrefix: 'garden/', sinceMs: 0 }),
+      const firedSchema = z.object({
+        passed: z
+          .object({
+            key: z.string(),
+            dueAtMs: z.int(),
+            cameAtMs: z.int().nullable(),
+            missed: z.int(),
+            reason: z.string().nullable(),
+          })
+          .nullable(),
+      });
+
+      const rows = await running.host.store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('clear')
+          .where('kind', '=', 'timers.fired')
+          .orderBy('seq')
+          .execute(),
       );
 
-      return passed.map((time) => ({
-        key: time.key,
-        dueAt: new Date(time.dueAtMs).toISOString().slice(0, 16),
-        cameAt: time.cameAtMs === null ? null : new Date(time.cameAtMs).toISOString().slice(0, 16),
-        reason: time.reason,
-      }));
+      return rows
+        .flatMap((row) => firedSchema.parse(JSON.parse(row.clear)).passed ?? [])
+        .map((time) => ({
+          key: time.key,
+          dueAt: new Date(time.dueAtMs).toISOString().slice(0, 16),
+          cameAt:
+            time.cameAtMs === null ? null : new Date(time.cameAtMs).toISOString().slice(0, 16),
+          missed: time.missed,
+          reason: time.reason,
+        }))
+        .toSorted((left, right) => left.key.localeCompare(right.key));
     },
     pause: () => running.host.capability().actByName('kernel.pause', {}),
     resume: () => running.host.capability().actByName('kernel.resume', {}),
@@ -293,8 +318,6 @@ test('it arms nothing after a time whose feature cancelled the repeat', async ()
 
   ctx.script.answer = async (tx) => {
     await ctx.cancelDuring(tx);
-
-    return { kind: 'done' };
   };
 
   await ctx.runAt('2027-06-01T07:00Z');
@@ -311,8 +334,6 @@ test('it keeps only the schedule its feature set while a time was with it', asyn
 
   ctx.script.answer = async (tx) => {
     await ctx.repeatDuring(tx, { repeat: { frequency: 'daily', at: ['18:00'] } });
-
-    return { kind: 'done' };
   };
 
   await ctx.runAt('2027-06-01T07:00Z');
@@ -333,8 +354,6 @@ test('it keeps a replacement schedule when both schedules have the same next tim
 
   ctx.script.answer = async (tx) => {
     await ctx.repeatDuring(tx, { zone: 'America/Lima' });
-
-    return { kind: 'done' };
   };
 
   await ctx.runAt('2027-03-12T14:00Z');
@@ -355,8 +374,6 @@ test('it keeps the time its feature moved while that time was with it', async ()
 
   ctx.script.answer = async (tx) => {
     await ctx.postponeDuring(tx, '2027-06-01T15:00Z');
-
-    return { kind: 'done' };
   };
 
   await ctx.runAt('2027-06-01T07:00Z');
@@ -466,7 +483,13 @@ test('it waits out a pause, then comes once', async () => {
     whilePaused: [],
     fired: ['2027-06-01T07:00'],
     passed: [
-      { key: 'garden/water', dueAt: '2027-06-01T07:00', cameAt: '2027-06-01T08:00', reason: null },
+      {
+        key: 'garden/water',
+        dueAt: '2027-06-01T07:00',
+        cameAt: '2027-06-01T08:00',
+        missed: 0,
+        reason: null,
+      },
     ],
   });
 });
@@ -483,7 +506,70 @@ test('it passes over a time that a pause held past half the interval, and says w
 
   expect({ fired: await ctx.readFired(), passed: await ctx.readPassed() }).toStrictEqual({
     fired: [],
-    passed: [{ key: 'garden/water', dueAt: '2027-06-01T07:00', cameAt: null, reason: 'too-late' }],
+    passed: [
+      {
+        key: 'garden/water',
+        dueAt: '2027-06-01T07:00',
+        cameAt: null,
+        missed: 0,
+        reason: 'too-late',
+      },
+    ],
+  });
+});
+
+test('it keeps the newest time that passed, and counts the ones before it', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat({ repeat: { frequency: 'daily', at: ['07:00'] }, zone: 'UTC' });
+  await ctx.runAt('2027-06-04T00:00Z');
+
+  const passed = await ctx.readPassed();
+
+  expect(passed).toStrictEqual([
+    { key: 'garden/water', dueAt: '2027-06-03T07:00', cameAt: null, missed: 2, reason: 'too-late' },
+  ]);
+});
+
+test.each<{ reason: PassReason; missed: number; schedule: Partial<RepeatSchedule> }>([
+  {
+    reason: 'catch-up-off',
+    missed: 0,
+    schedule: { repeat: { frequency: 'daily', at: ['07:00'] }, catchUp: 'skip' },
+  },
+  {
+    reason: 'outside-hours',
+    missed: 1,
+    schedule: { repeat: { frequency: 'hourly' }, hours: { from: '06:00', until: '07:00' } },
+  },
+])('it keeps $reason as why a time passed', async (row) => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat({ zone: 'UTC', ...row.schedule });
+  await ctx.runAt('2027-06-01T07:20Z');
+
+  const passed = await ctx.readPassed();
+
+  expect(passed).toStrictEqual([
+    {
+      key: 'garden/water',
+      dueAt: '2027-06-01T07:00',
+      cameAt: null,
+      missed: row.missed,
+      reason: row.reason,
+    },
+  ]);
+});
+
+test('it keeps no late time for one that came within a minute', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  await ctx.repeat({ repeat: { frequency: 'daily', at: ['07:00'] }, zone: 'UTC' });
+  await ctx.runAt('2027-06-01T07:01Z');
+
+  expect({ fired: await ctx.readFired(), passed: await ctx.readPassed() }).toStrictEqual({
+    fired: ['2027-06-01T07:00'],
+    passed: [],
   });
 });
 
@@ -499,8 +585,20 @@ test('it passes over a daily time after a day off, brings a single one late, and
   expect({ fired: await ctx.readFired(), passed: await ctx.readPassed() }).toStrictEqual({
     fired: ['2027-06-01T12:00', '2027-06-02T03:00'],
     passed: [
-      { key: 'garden/prune', dueAt: '2027-06-01T12:00', cameAt: '2027-06-01T20:00', reason: null },
-      { key: 'garden/water', dueAt: '2027-06-01T03:00', cameAt: null, reason: 'too-late' },
+      {
+        key: 'garden/prune',
+        dueAt: '2027-06-01T12:00',
+        cameAt: '2027-06-01T20:00',
+        missed: 0,
+        reason: null,
+      },
+      {
+        key: 'garden/water',
+        dueAt: '2027-06-01T03:00',
+        cameAt: null,
+        missed: 0,
+        reason: 'too-late',
+      },
     ],
   });
 });
@@ -798,12 +896,12 @@ test('it ends when its schedule has no time left', async () => {
   expect({ set, next: await ctx.readNext(3) }).toStrictEqual({ set: { nextAtMs: null }, next: [] });
 });
 
-test('it waits while its feature is busy, then brings one time for all that came meanwhile', async () => {
+test('it brings one time for all that came while its feature failed', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
   await ctx.repeat({ repeat: { frequency: 'hourly' } });
 
-  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
+  ctx.script.answer = () => Promise.reject(new Error('the hose burst'));
 
   await ctx.runAt('2027-06-01T01:00Z');
   await ctx.runAt('2027-06-01T02:00Z');
@@ -820,12 +918,12 @@ test('it waits while its feature is busy, then brings one time for all that came
   });
 });
 
-test('it passes over a time once its feature was busy for more than half the interval', async () => {
+test('it passes over a time once its feature failed for more than half the interval', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
   await ctx.repeat({ repeat: { frequency: 'hourly' } });
 
-  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
+  ctx.script.answer = () => Promise.reject(new Error('the hose burst'));
 
   await ctx.runAt('2027-06-01T01:00Z');
 
@@ -837,41 +935,4 @@ test('it passes over a time once its feature was busy for more than half the int
   const fired = await ctx.readFired();
 
   expect(fired).toStrictEqual(['2027-06-01T02:00']);
-});
-
-test('it looks at a time that waits once more, just before it would be too late', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
-
-  await ctx.repeat({ repeat: { frequency: 'hourly' } });
-
-  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
-
-  await ctx.runAt('2027-06-01T01:29:20Z');
-
-  ctx.script.answer = recordDelivery;
-
-  await ctx.runAt('2027-06-01T01:29:59Z');
-
-  const fired = await ctx.readFired();
-
-  expect(fired).toStrictEqual(['2027-06-01T01:00']);
-});
-
-test('it looks at a time that waits each minute, and at once after a restart', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
-
-  await ctx.repeat();
-
-  ctx.script.answer = () => Promise.resolve({ kind: 'wait' });
-
-  await ctx.runAt('2027-06-01T07:00Z');
-  await ctx.runAt('2027-06-01T07:00:30Z');
-  await ctx.runAt('2027-06-01T07:01Z');
-
-  const looks = ctx.keys.length;
-
-  await ctx.restart();
-  await ctx.runAt('2027-06-01T07:01:10Z');
-
-  expect({ looks, afterRestart: ctx.keys.length }).toStrictEqual({ looks: 2, afterRestart: 3 });
 });

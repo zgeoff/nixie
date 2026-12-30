@@ -67,7 +67,6 @@ test('it offers a model that you typed in, which then answers and is priced', as
       kind: 'ready',
       model: 'thistle-2',
       contextWindow: 256_000,
-      isPriced: true,
       profile: { provider: 'orchard', model: 'thistle-2', effort: 'high', addedWindow: 256_000 },
     }),
     price: 1.5,

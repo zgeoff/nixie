@@ -25,7 +25,6 @@ export function pickRetry(
   const step = pickStep(records, {
     settings,
     hasContext: false,
-    isLasting: scopeID === null,
     newMessageID: null,
     scopeID,
     nowMs,

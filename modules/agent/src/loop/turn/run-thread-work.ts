@@ -52,7 +52,6 @@ import type {
 } from './types.ts';
 import { writeAnswer } from './write-answer.ts';
 import { writeLoopEvent } from './write-loop-event.ts';
-import { writeRequestVerdict } from './write-request-verdict.ts';
 import { writeTurnEnd } from './write-turn-end.ts';
 
 // The steps that send a request, or that the context window decides, wait for the thread's model.
@@ -116,9 +115,7 @@ export async function runThreadWork(
       break;
     }
 
-    if (threadStep.isLasting) {
-      threadStep.knownRecords.set(thread.threadID, read.records);
-    }
+    threadStep.knownRecords.set(thread.threadID, read.records);
 
     const records = pickCurrentTranscript(read.records);
     const turn = collectOpenTurn(records);
@@ -163,7 +160,6 @@ export async function runThreadWork(
       settings: stepRuntime.settings,
       pictureLimit: model === null ? null : stepRuntime.pictureLimit,
       hasContext: runtime.context.length > 0,
-      isLasting: threadStep.isLasting,
       newMessageID: findJoinedMessageID(turn?.records ?? []),
       scopeID: thread.scopeID ?? null,
       nowMs: read.nowMs,
@@ -193,7 +189,7 @@ export async function runThreadWork(
 
     const isReadingApproval =
       step.kind === 'end-tool-use' &&
-      step.stop === undefined &&
+      step.isStopped !== true &&
       runtime.liveToolResults?.has(step.ref.name) === true;
 
     const isStuck =
@@ -495,7 +491,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
           payload: { detail: 'the request had no recorded end when nixie restarted' },
         });
 
-        await writeRequestVerdict(tx, run, {
+        await run.runtime.hearPriced(tx.wired, {
           turnID: close.turnID,
           requestID: close.requestID,
           startedAtMs: close.startedAtMs,
@@ -512,9 +508,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
       return 'continue';
     })
     .with({ kind: 'end-tool-use' }, (end) => runCutToolUse(run, end))
-    .with({ kind: 'skip-tool-use' }, (skip) =>
-      runSkippedToolUse(run, skip.turnID, skip.ref, skip.reason),
-    )
+    .with({ kind: 'skip-tool-use' }, (skip) => runSkippedToolUse(run, skip.turnID, skip.ref))
     .with({ kind: 'tool-use' }, (use) => runToolUse(run, use.turnID, use.ref))
     .with({ kind: 'open' }, (open) => runOpening(run, open.turnID, open.reason))
     .with({ kind: 'context' }, (context) => runContextRead(run, context.turnID))

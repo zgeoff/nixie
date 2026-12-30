@@ -20,12 +20,7 @@ test('it leaves the sessions running in the service when you disconnect it', asy
   await ctx.start('home');
   await ctx.readAs(null, 'coding.disconnect', {});
 
-  const work = await ctx.readWork();
-
-  expect({ work, sessions: ctx.outside.listSessions() }).toMatchObject({
-    work: null,
-    sessions: [{ state: 'running' }],
-  });
+  expect(ctx.outside.listSessions()).toMatchObject([{ state: 'running' }]);
 });
 
 test('it keeps in Activity how many sessions keep running after a disconnect', async () => {

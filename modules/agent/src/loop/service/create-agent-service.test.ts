@@ -109,21 +109,12 @@ test('it records why a turn failed without exposing the provider response', asyn
 
   await ctx.settle();
 
-  const bounds = { fromSeq: 0, toSeq: Number.MAX_SAFE_INTEGER };
+  const records = await ctx.readRecords('prices');
 
-  const failures = await ctx.readTurnFailures({ ...bounds, threadID: 'prices' });
-  const other = await ctx.readTurnFailures({ ...bounds, threadID: 'other' });
+  const ends = records.filter((record) => record.kind === 'turn-ended');
 
-  expect(failures).toStrictEqual([
-    {
-      turnID: expect.any(String),
-      seq: expect.any(Number),
-      atMs: expect.any(Number),
-      reason: 'unanswered',
-    },
-  ]);
-
-  expect(other).toStrictEqual([]);
+  expect(ends.map((end) => [end.outcome, end.reason])).toStrictEqual([['failed', 'unanswered']]);
+  expect(JSON.stringify(ends)).not.toContain('the queue was full');
 });
 
 test('it runs a tool use and offers the model no operation of a context source', async () => {
@@ -659,15 +650,7 @@ test('it reuses an answer that a hook refused once a message from before the sum
 });
 
 test('it tries a hook that throws again with the same answer, and asks the model for no other', async () => {
-  const ended: string[] = [];
-
-  const ctx = await setupTest({
-    onRequestEnded: () => {
-      ended.push('request');
-
-      return 'go-on';
-    },
-  });
+  const ctx = await setupTest();
 
   const tries: string[] = [];
 
@@ -706,12 +689,12 @@ test('it tries a hook that throws again with the same answer, and asks the model
 
   expect({
     count: ctx.requests.length,
-    ended,
+    ended: ctx.priced.length,
     tries: tries.length,
     log: await ctx.readLog(),
   }).toStrictEqual({
     count: 1,
-    ended: ['request'],
+    ended: 1,
     tries: 2,
     log: ['said: Hello.', 'turn finished'],
   });
@@ -1895,16 +1878,23 @@ test('it closes only the revoked inbox draft in the transaction that stops its c
 
   await ctx.stopPlot('ridge');
 
-  const stopped = await ctx.readTurnState('ridge');
-  const other = await ctx.readTurnState('bed');
+  const ridgeRecords = await ctx.readRecords('ridge');
+  const bedRecords = await ctx.readRecords('bed');
 
   bed.release();
 
   await ctx.settle();
 
-  expect({ stopped, other, log: await ctx.readLog(), priced: ctx.priced.length }).toStrictEqual({
-    stopped: 'interrupted',
-    other: 'asking',
+  expect({
+    stopped: ridgeRecords.flatMap((record) =>
+      record.kind === 'turn-ended' ? [record.outcome] : [],
+    ),
+    other: bedRecords.at(-1)?.kind,
+    log: await ctx.readLog(),
+    priced: ctx.priced.length,
+  }).toStrictEqual({
+    stopped: ['interrupted'],
+    other: 'request-started',
     log: ['said: The seedlings have sprouted.', 'turn finished'],
     priced: 2,
   });
@@ -2005,21 +1995,6 @@ test.each([
     });
   },
 );
-
-test('it ends the turn of a thread with a run once the feature says its limit is reached', async () => {
-  const ctx = await setupTest({ onRequestEnded: () => 'limit' });
-
-  ctx.script({ text: 'Digging.', toolUses: [{ name: 'garden_dig', input: { bed: 'north' } }] });
-
-  await ctx.plant('peas');
-  await ctx.sayTo('peas', 'Dig.');
-  await ctx.settle();
-
-  expect({ dug: ctx.dug, log: await ctx.readLog() }).toStrictEqual({
-    dug: [],
-    log: ['said: Digging.', 'turn limit'],
-  });
-});
 
 test('it wakes an idle thread, which may end the turn with nothing said', async () => {
   const ctx = await setupTest({

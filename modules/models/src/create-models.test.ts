@@ -169,7 +169,6 @@ test('it uses the distribution’s first conversation model once you connect its
       contextWindow: 100_000,
       connectedSeq: expect.any(Number),
       profile: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-      isPriced: true,
       owner: 'models',
       reaches: [{ origin: 'https://orchard.test', coveredBy: connected.actionID }],
       send: expect.any(Function),

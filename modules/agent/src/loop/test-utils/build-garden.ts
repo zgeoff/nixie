@@ -3,7 +3,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 import { agent } from '../service/agent.ts';
-import type { ModelRequestEnd, ModelTurnEnd, SummaryTarget } from '../service/types.ts';
+import type { ModelTurnEnd, SummaryTarget } from '../service/types.ts';
 import type { GardenHooks, GardenOptions, GardenStart } from './types.ts';
 
 export interface GardenParts {
@@ -14,7 +14,6 @@ export interface GardenParts {
   readonly looks: { count: number };
   readonly facts: GardenStart;
   readonly turnEnds: ModelTurnEnd[];
-  readonly requestEnds: ModelRequestEnd[];
 }
 
 const BED = z.object({ bed: z.string() });
@@ -42,7 +41,6 @@ export function buildGarden(parts: GardenParts) {
   const hooks = parts.hooks;
   const dug = parts.dug;
   const facts = parts.facts;
-  const onRequestEnded = options.onRequestEnded;
   const renderCompaction = options.renderCompaction;
   const readAudience = options.readAudience;
   const readOtherAgents = options.readOtherAgents;
@@ -105,11 +103,6 @@ export function buildGarden(parts: GardenParts) {
           line: end.failure === null ? `turn ${end.outcome}` : `turn failed: ${end.failure.text}`,
         },
       });
-    },
-    onRequestEnded: (_tx, end) => {
-      parts.requestEnds.push(end);
-
-      return Promise.resolve(onRequestEnded?.(end) ?? 'go-on');
     },
   });
 

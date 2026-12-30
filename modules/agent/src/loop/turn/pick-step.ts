@@ -43,11 +43,7 @@ export type FailureReason =
 export type TurnEnd =
   | { readonly outcome: 'finished'; readonly silent?: true }
   | { readonly outcome: 'interrupted' }
-  | { readonly outcome: 'limit' }
   | { readonly outcome: 'failed'; readonly reason: FailureReason };
-
-// What stops a turn before its next request: the owner's interrupt, or the thread's limit.
-export type TurnStop = 'interrupt' | 'limit';
 
 // What one round of work does next on a thread, read from its records alone.
 export type Step =
@@ -65,19 +61,17 @@ export type Step =
   // reason: the failure that asks for the wait. auth is a refused key.
   | { readonly kind: 'wait'; readonly untilMs: number; readonly reason: FailureKind }
 
-  // A start was recorded and no result. stop says why the turn ends before its next request, and is
-  // left out while it goes on.
+  // A start was recorded and no result. isStopped: the turn ends before its next request.
   | {
       readonly kind: 'end-tool-use';
       readonly turnID: string;
       readonly ref: ToolUseRef;
-      readonly stop?: TurnStop;
+      readonly isStopped?: true;
     }
   | {
       readonly kind: 'skip-tool-use';
       readonly turnID: string;
       readonly ref: ToolUseRef;
-      readonly reason: TurnStop;
     }
   | { readonly kind: 'tool-use'; readonly turnID: string; readonly ref: ToolUseRef }
   | { readonly kind: 'open'; readonly turnID: string; readonly reason: OpeningReason }
@@ -110,17 +104,13 @@ export interface StepFacts extends OpeningFacts {
   // Whether any context reader is wired, so the turn reads context for its messages before a request.
   readonly hasContext: boolean;
 
-  // The thread is there for good, as a conversation is. It is warned before compaction, and it
-  // retries a passing failure with no limit. A thread that works for a run is told of no
-  // compaction, and each of its failed requests counts toward the limit.
-  readonly isLasting: boolean;
-
-  // The newest message that waits behind the open turn, or null. On a lasting thread it cuts one
-  // retry's wait short, and never a second.
+  // The newest message that waits behind the open turn, or null. It cuts one retry's wait short, and
+  // never a second.
   readonly newMessageID: string | null;
 
-  // The run the thread works for now, or null; a turn opened under another one stops, so a run's work
-  // never joins a turn that isn't its own.
+  // The run the thread works for now, or null. A turn opened under another one stops, so a run's work
+  // never joins a turn that isn't its own. Under a run, each failed request counts toward the limit.
+  // Without one, a passing failure is retried with no limit.
   readonly scopeID: string | null;
 
   // The log's place of the last connect of the model's provider, or null when there is none.
@@ -151,21 +141,14 @@ export function pickStep(records: readonly LoopRecord[], facts: StepFacts): Step
 
   // A stop closes every tool use the round left unanswered first: a provider refuses a transcript
   // with a tool use that has no result, and that would fail every later turn.
-  const stop = findTurnStop(turnRecords, turnID, facts);
-  const refusal = pickRefusalEnd(records, turnRecords, turnID, facts);
-
-  // A refusal for size that also reaches the limit says why the turn failed, and the thread's own
-  // notice says that it reached its limit.
-  if (stop === 'interrupt' || (stop === 'limit' && refusal === null)) {
-    const outcome = stop === 'interrupt' ? 'interrupted' : 'limit';
-
+  if (isTurnStopped(turnRecords, turnID, facts)) {
     if (round?.kind === 'tool-use') {
-      return { kind: 'skip-tool-use', turnID, ref: round.ref, reason: stop };
+      return { kind: 'skip-tool-use', turnID, ref: round.ref };
     }
 
     return round?.kind === 'end-tool-use'
-      ? { ...round, stop }
-      : (round ?? { kind: 'end-turn', turnID, end: { outcome } });
+      ? { ...round, isStopped: true }
+      : (round ?? { kind: 'end-turn', turnID, end: { outcome: 'interrupted' } });
   }
 
   if (round !== null) {
@@ -234,27 +217,279 @@ function pickRoundStep(records: readonly LoopRecord[], turnID: string): Step | n
   return endsTurn ? { kind: 'end-turn', turnID, end: { outcome: 'finished', silent: true } } : null;
 }
 
-// An interrupt wins over a limit, so the owner sees the turn end as they asked. A turn whose
-// thread now lists another scope, such as a task's next run, stops as interrupted too.
-function findTurnStop(
-  records: readonly LoopRecord[],
-  turnID: string,
-  facts: StepFacts,
-): TurnStop | null {
+// A turn whose thread now lists another scope, such as an earlier run's, stops too. So does one that an
+// earlier release stopped at a limit of its run.
+function isTurnStopped(records: readonly LoopRecord[], turnID: string, facts: StepFacts): boolean {
   const opening = records.find((record) => record.kind === 'input');
   const openedScopeID = opening?.kind === 'input' ? (opening.scopeID ?? null) : null;
-  const isOtherScope = openedScopeID !== facts.scopeID;
 
-  if (
-    isOtherScope ||
-    records.some((record) => record.kind === 'interrupt' && record.turnID === turnID)
-  ) {
-    return 'interrupt';
+  return (
+    openedScopeID !== facts.scopeID ||
+    records.some(
+      (record) =>
+        (record.kind === 'interrupt' || record.kind === 'limited') && record.turnID === turnID,
+    )
+  );
+}
+
+// A retry sends the same input, so this ends the turn at once; the rest try again after a wait.
+const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set(['invalid_request', 'not_allowed']);
+
+// Only the owner can fix these, so a thread that keeps retrying ends its turn at once and waits for
+// the next message. Any other thread retries them.
+const OWNER_FAILURES: ReadonlySet<FailureKind> = new Set([
+  'billing',
+  'quota',
+  'account',
+  'model_not_found',
+]);
+
+function pickRequestStep(
+  records: readonly LoopRecord[],
+  turn: readonly LoopRecord[],
+  turnID: string,
+  facts: StepFacts,
+): Step {
+  const settings = facts.settings;
+  const limit = facts.pictureLimit;
+
+  // Only this turn's messages count, so the turn after it goes on with the message's words alone.
+  if (limit !== null && hasTooManyPictures(turn, limit)) {
+    return failTurn(turnID, { kind: 'too-many-pictures', limit });
   }
 
-  return records.some((record) => record.kind === 'limited' && record.turnID === turnID)
-    ? 'limit'
-    : null;
+  const lastMessage = turn.findLast((record) => record.kind === 'message');
+
+  const capped = turn.filter(
+    (record) =>
+      record.seq > (lastMessage?.seq ?? 0) &&
+      record.kind === 'request-ended' &&
+      record.purpose === 'turn' &&
+      record.stop === 'output_cap',
+  );
+
+  if (capped.length > 1) {
+    return failTurn(turnID, { kind: 'output-cap' });
+  }
+
+  const lastCompacted = turn.findLast((record) => record.kind === 'compacted');
+  const capSeq = capped[0]?.seq ?? 0;
+  const sinceSeq = Math.max(lastMessage?.seq ?? 0, lastCompacted?.seq ?? 0, capSeq);
+
+  // The failures since the transcript last changed: an answer or a summary resets the count.
+  const ends = turn.filter(
+    (record) =>
+      record.kind === 'request-ended' &&
+      record.seq > sinceSeq &&
+      !isFailedCompaction(record) &&
+      !isUncountedEnd(record),
+  );
+
+  const lastEnd = ends.at(-1);
+
+  if (
+    lastEnd !== undefined &&
+    lastEnd.kind === 'request-ended' &&
+    lastEnd.error !== null &&
+    (FINAL_FAILURES.has(lastEnd.error) ||
+      (facts.scopeID === null && OWNER_FAILURES.has(lastEnd.error)))
+  ) {
+    return failTurn(turnID, { kind: 'model', error: lastEnd.error });
+  }
+
+  const unanswered =
+    facts.scopeID === null
+      ? countTrailingCuts(ends)
+      : countTurnFailures(
+          turn.filter((record) => record.seq > Math.max(lastMessage?.seq ?? 0, capSeq)),
+        );
+
+  if (unanswered >= settings.unansweredLimit) {
+    return failTurn(turnID, { kind: 'unanswered', count: unanswered });
+  }
+
+  const refusedUntilMs = findRefusedUntilMs(turn, facts);
+  const retry = pickRetryWait(collectEndsInUse(turn, ends, facts), facts);
+  const isEarly = retry !== null && facts.nowMs < retry.untilMs;
+  const cutBy = isEarly ? pickWaitCut(turn, facts) : null;
+  const isHeld = isEarly && cutBy === null;
+
+  // When both waits stand, the later one says when the next request can go out.
+  if (
+    refusedUntilMs !== null &&
+    facts.nowMs < refusedUntilMs &&
+    !(isHeld && retry.untilMs > refusedUntilMs)
+  ) {
+    return { kind: 'wait', untilMs: refusedUntilMs, reason: 'auth' };
+  }
+
+  if (isHeld) {
+    return retry;
+  }
+
+  const refusal = pickRefusalEnd(records, turn, turnID, facts);
+
+  if (refusal !== null) {
+    return refusal;
+  }
+
+  const requests = turn.filter(
+    (record) => record.kind === 'request-started' && record.purpose === 'turn',
+  ).length;
+
+  const renewal = pickRenewalReason(records);
+
+  if (renewal !== null) {
+    return { kind: 'renew', turnID, reason: renewal };
+  }
+
+  if (capSeq > 0 && !turn.some((record) => record.kind === 'renewed' && record.seq > capSeq)) {
+    return { kind: 'renew', turnID, reason: 'output-cap' };
+  }
+
+  if (requests === 0 && collectSummaryFailures(records).length >= settings.compactionFailureLimit) {
+    return { kind: 'renew', turnID, reason: 'compaction-failed' };
+  }
+
+  if (pickOverflow(turn) === 'rebuild') {
+    return { kind: 'renew', turnID, reason: 'overflow' };
+  }
+
+  const opening = pickOpening(records, facts);
+
+  if (opening !== null) {
+    // The words for a changed prompt say that calls are gone, and those for another model don't.
+    return opening.reason === 'model' && opening.kind === 'renew' && hasLostCalls(turn)
+      ? { kind: 'renew', turnID, reason: 'definitions' }
+      : { ...opening, turnID };
+  }
+
+  if (facts.hasContext && collectUnmatchedInputs(turn).length > 0) {
+    return { kind: 'context', turnID };
+  }
+
+  const changedBy = facts.hasContext ? findUnaskedChange(turn) : null;
+
+  if (changedBy !== null) {
+    return { kind: 'change-context', turnID, requestID: changedBy };
+  }
+
+  const isSummarizing = requests === 0 && lastMessage !== undefined && lastCompacted === undefined;
+  const tokensLeft = requests === 0 && !isSummarizing ? findHeadsUp(records, settings) : null;
+
+  if (tokensLeft !== null && !turn.some((record) => record.kind === 'heads-up')) {
+    return { kind: 'heads-up', turnID, tokensLeft };
+  }
+
+  const transcript = isSummarizing ? records.slice(0, -turn.length) : records;
+  const contextTokens = findContextTokens(transcript);
+
+  if (
+    requests === 0 &&
+    lastCompacted === undefined &&
+    !turn.some((record) => isFailedCompaction(record) && !isUncountedEnd(record)) &&
+    (isSummarizing ||
+      (contextTokens !== null &&
+        contextTokens >= settings.compactionThreshold * settings.contextWindow))
+  ) {
+    return { kind: 'compact', turnID, contextTokens };
+  }
+
+  return { kind: 'request', turnID, cutBy };
+}
+
+function failTurn(turnID: string, reason: FailureReason): Step {
+  return { kind: 'end-turn', turnID, end: { outcome: 'failed', reason } };
+}
+
+// The requests at the end of the row that the model never answered because nothing reached it: a
+// restart cut them, or their sandbox failed. A transient failure breaks the row.
+function countTrailingCuts(ends: readonly LoopRecord[]): number {
+  const lastOther = ends.findLastIndex(
+    (record) =>
+      record.kind === 'request-ended' && record.error !== null && !isSandboxFailure(record.error),
+  );
+
+  return ends.length - lastOther - 1;
+}
+
+// A failed request counts from the model's last answer, and so does each cut after the first, which
+// is free. A summary that failed counts for nothing.
+function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
+  let errors = 0;
+  let cuts = 0;
+
+  for (const record of sinceAnswer.filter((candidate) => !isUncountedEnd(candidate))) {
+    if (
+      record.kind === 'request-ended' &&
+      record.error !== null &&
+      record.error !== 'overflow' &&
+      !isFailedCompaction(record)
+    ) {
+      errors += 1;
+    }
+
+    if (record.kind === 'request-ended' && record.error === null) {
+      cuts += 1;
+    }
+  }
+
+  return errors + Math.max(cuts - 1, 0);
+}
+
+// A provider can name any time, so nixie holds a turn for no longer than this on its word.
+const LONGEST_PROVIDER_WAIT_MS = 24 * 60 * 60_000;
+
+// The wait may be over by now, because a message may cut only one that still stands.
+function pickRetryWait(
+  ends: readonly LoopRecord[],
+  facts: StepFacts,
+): Extract<Step, { readonly kind: 'wait' }> | null {
+  const last = ends.at(-1);
+
+  if (last?.kind !== 'request-ended' || last.error === null || last.error === 'overflow') {
+    return null;
+  }
+
+  const untilMs = Math.max(
+    last.atMs + pickRetryDelayMs(ends, facts),
+    Math.min(last.retryAtMs ?? 0, last.atMs + LONGEST_PROVIDER_WAIT_MS),
+  );
+
+  return { kind: 'wait', untilMs, reason: last.error };
+}
+
+// A thread that keeps retrying backs off, doubling up to the longest wait; any other waits the same
+// each time.
+function pickRetryDelayMs(ends: readonly LoopRecord[], facts: StepFacts): number {
+  const settings = facts.settings;
+
+  if (facts.scopeID !== null) {
+    return settings.retryDelayMs;
+  }
+
+  const failures = ends.filter(
+    (record) =>
+      record.kind === 'request-ended' && record.error !== null && record.error !== 'overflow',
+  );
+
+  return Math.min(settings.retryDelayMs * 2 ** (failures.length - 1), settings.maxRetryDelayMs);
+}
+
+// The newest waiting message cuts the wait once: a request it already cut records it, in the log's
+// order, so a restart or a second message in the same millisecond changes nothing.
+function pickWaitCut(turn: readonly LoopRecord[], facts: StepFacts): string | null {
+  const messageID = facts.newMessageID;
+
+  if (messageID === null) {
+    return null;
+  }
+
+  const isUsed = turn.some(
+    (record) => record.kind === 'request-started' && record.cutBy === messageID,
+  );
+
+  return isUsed ? null : messageID;
 }
 
 // The end of a turn whose rebuilt transcript was refused for its size too, or null. When the transcript
@@ -331,266 +566,6 @@ function collectWindow(records: readonly LoopRecord[]): readonly LoopRecord[] {
       : [];
 
   return [...moved, ...records.slice(windowStart)];
-}
-
-function failTurn(turnID: string, reason: FailureReason): Step {
-  return { kind: 'end-turn', turnID, end: { outcome: 'failed', reason } };
-}
-
-// A retry sends the same input, so this ends the turn at once; the rest try again after a wait.
-const FINAL_FAILURES: ReadonlySet<FailureKind> = new Set(['invalid_request', 'not_allowed']);
-
-// Only the owner can fix these, so a thread that keeps retrying ends its turn at once and waits for
-// the next message. Any other thread retries them.
-const OWNER_FAILURES: ReadonlySet<FailureKind> = new Set([
-  'billing',
-  'quota',
-  'account',
-  'model_not_found',
-]);
-
-function pickRequestStep(
-  records: readonly LoopRecord[],
-  turn: readonly LoopRecord[],
-  turnID: string,
-  facts: StepFacts,
-): Step {
-  const settings = facts.settings;
-  const limit = facts.pictureLimit;
-
-  // Only this turn's messages count, so the turn after it goes on with the message's words alone.
-  if (limit !== null && hasTooManyPictures(turn, limit)) {
-    return failTurn(turnID, { kind: 'too-many-pictures', limit });
-  }
-
-  const lastMessage = turn.findLast((record) => record.kind === 'message');
-
-  const capped = turn.filter(
-    (record) =>
-      record.seq > (lastMessage?.seq ?? 0) &&
-      record.kind === 'request-ended' &&
-      record.purpose === 'turn' &&
-      record.stop === 'output_cap',
-  );
-
-  if (capped.length > 1) {
-    return failTurn(turnID, { kind: 'output-cap' });
-  }
-
-  const lastCompacted = turn.findLast((record) => record.kind === 'compacted');
-  const capSeq = capped[0]?.seq ?? 0;
-  const sinceSeq = Math.max(lastMessage?.seq ?? 0, lastCompacted?.seq ?? 0, capSeq);
-
-  // The failures since the transcript last changed: an answer or a summary resets the count.
-  const ends = turn.filter(
-    (record) =>
-      record.kind === 'request-ended' &&
-      record.seq > sinceSeq &&
-      !isFailedCompaction(record) &&
-      !isUncountedEnd(record),
-  );
-
-  const lastEnd = ends.at(-1);
-
-  if (
-    lastEnd !== undefined &&
-    lastEnd.kind === 'request-ended' &&
-    lastEnd.error !== null &&
-    (FINAL_FAILURES.has(lastEnd.error) || (facts.isLasting && OWNER_FAILURES.has(lastEnd.error)))
-  ) {
-    return failTurn(turnID, { kind: 'model', error: lastEnd.error });
-  }
-
-  const unanswered = facts.isLasting
-    ? countTrailingCuts(ends)
-    : countTurnFailures(
-        turn.filter((record) => record.seq > Math.max(lastMessage?.seq ?? 0, capSeq)),
-      );
-
-  if (unanswered >= settings.unansweredLimit) {
-    return failTurn(turnID, { kind: 'unanswered', count: unanswered });
-  }
-
-  const refusedUntilMs = findRefusedUntilMs(turn, facts);
-  const retry = pickRetryWait(collectEndsInUse(turn, ends, facts), facts);
-  const isEarly = retry !== null && facts.nowMs < retry.untilMs;
-  const cutBy = isEarly ? pickWaitCut(turn, facts) : null;
-  const isHeld = isEarly && cutBy === null;
-
-  // When both waits stand, the later one says when the next request can go out.
-  if (
-    refusedUntilMs !== null &&
-    facts.nowMs < refusedUntilMs &&
-    !(isHeld && retry.untilMs > refusedUntilMs)
-  ) {
-    return { kind: 'wait', untilMs: refusedUntilMs, reason: 'auth' };
-  }
-
-  if (isHeld) {
-    return retry;
-  }
-
-  const refusal = pickRefusalEnd(records, turn, turnID, facts);
-
-  if (refusal !== null) {
-    return refusal;
-  }
-
-  const requests = turn.filter(
-    (record) => record.kind === 'request-started' && record.purpose === 'turn',
-  ).length;
-
-  const renewal = pickRenewalReason(records);
-
-  if (renewal !== null) {
-    return { kind: 'renew', turnID, reason: renewal };
-  }
-
-  if (capSeq > 0 && !turn.some((record) => record.kind === 'renewed' && record.seq > capSeq)) {
-    return { kind: 'renew', turnID, reason: 'output-cap' };
-  }
-
-  if (requests === 0 && collectSummaryFailures(records).length >= settings.compactionFailureLimit) {
-    return { kind: 'renew', turnID, reason: 'compaction-failed' };
-  }
-
-  if (pickOverflow(turn) === 'rebuild') {
-    return { kind: 'renew', turnID, reason: 'overflow' };
-  }
-
-  const opening = pickOpening(records, facts);
-
-  if (opening !== null) {
-    // The words for a changed prompt say that calls are gone, and those for another model don't.
-    return opening.reason === 'model' && opening.kind === 'renew' && hasLostCalls(turn)
-      ? { kind: 'renew', turnID, reason: 'definitions' }
-      : { ...opening, turnID };
-  }
-
-  if (facts.hasContext && collectUnmatchedInputs(turn).length > 0) {
-    return { kind: 'context', turnID };
-  }
-
-  const changedBy = facts.hasContext ? findUnaskedChange(turn) : null;
-
-  if (changedBy !== null) {
-    return { kind: 'change-context', turnID, requestID: changedBy };
-  }
-
-  const isSummarizing = requests === 0 && lastMessage !== undefined && lastCompacted === undefined;
-
-  const tokensLeft =
-    requests === 0 && !isSummarizing && facts.isLasting ? findHeadsUp(records, settings) : null;
-
-  if (tokensLeft !== null && !turn.some((record) => record.kind === 'heads-up')) {
-    return { kind: 'heads-up', turnID, tokensLeft };
-  }
-
-  const transcript = isSummarizing ? records.slice(0, -turn.length) : records;
-  const contextTokens = findContextTokens(transcript);
-
-  if (
-    requests === 0 &&
-    lastCompacted === undefined &&
-    !turn.some((record) => isFailedCompaction(record) && !isUncountedEnd(record)) &&
-    (isSummarizing ||
-      (contextTokens !== null &&
-        contextTokens >= settings.compactionThreshold * settings.contextWindow))
-  ) {
-    return { kind: 'compact', turnID, contextTokens };
-  }
-
-  return { kind: 'request', turnID, cutBy };
-}
-
-// The requests at the end of the row that the model never answered because nothing reached it: a
-// restart cut them, or their sandbox failed. A transient failure breaks the row.
-function countTrailingCuts(ends: readonly LoopRecord[]): number {
-  const lastOther = ends.findLastIndex(
-    (record) =>
-      record.kind === 'request-ended' && record.error !== null && !isSandboxFailure(record.error),
-  );
-
-  return ends.length - lastOther - 1;
-}
-
-// A failed request counts from the model's last answer, and so does each cut after the first, which
-// is free. A summary that failed counts for nothing.
-function countTurnFailures(sinceAnswer: readonly LoopRecord[]): number {
-  let errors = 0;
-  let cuts = 0;
-
-  for (const record of sinceAnswer.filter((candidate) => !isUncountedEnd(candidate))) {
-    if (
-      record.kind === 'request-ended' &&
-      record.error !== null &&
-      record.error !== 'overflow' &&
-      !isFailedCompaction(record)
-    ) {
-      errors += 1;
-    }
-
-    if (record.kind === 'request-ended' && record.error === null) {
-      cuts += 1;
-    }
-  }
-
-  return errors + Math.max(cuts - 1, 0);
-}
-
-// A provider can name any time, so nixie holds a turn for no longer than this on its word.
-const LONGEST_PROVIDER_WAIT_MS = 24 * 60 * 60_000;
-
-// The wait may be over by now, because a message may cut only one that still stands.
-function pickRetryWait(
-  ends: readonly LoopRecord[],
-  facts: StepFacts,
-): Extract<Step, { readonly kind: 'wait' }> | null {
-  const last = ends.at(-1);
-
-  if (last?.kind !== 'request-ended' || last.error === null || last.error === 'overflow') {
-    return null;
-  }
-
-  const untilMs = Math.max(
-    last.atMs + pickRetryDelayMs(ends, facts),
-    Math.min(last.retryAtMs ?? 0, last.atMs + LONGEST_PROVIDER_WAIT_MS),
-  );
-
-  return { kind: 'wait', untilMs, reason: last.error };
-}
-
-// A thread that keeps retrying backs off, doubling up to the longest wait; any other waits the same
-// each time.
-function pickRetryDelayMs(ends: readonly LoopRecord[], facts: StepFacts): number {
-  const settings = facts.settings;
-
-  if (!facts.isLasting) {
-    return settings.retryDelayMs;
-  }
-
-  const failures = ends.filter(
-    (record) =>
-      record.kind === 'request-ended' && record.error !== null && record.error !== 'overflow',
-  );
-
-  return Math.min(settings.retryDelayMs * 2 ** (failures.length - 1), settings.maxRetryDelayMs);
-}
-
-// The newest waiting message cuts the wait once: a request it already cut records it, in the log's
-// order, so a restart or a second message in the same millisecond changes nothing.
-function pickWaitCut(turn: readonly LoopRecord[], facts: StepFacts): string | null {
-  const messageID = facts.newMessageID;
-
-  if (!facts.isLasting || messageID === null) {
-    return null;
-  }
-
-  const isUsed = turn.some(
-    (record) => record.kind === 'request-started' && record.cutBy === messageID,
-  );
-
-  return isUsed ? null : messageID;
 }
 
 // Whether an earlier rebuild of the turn took out calls, which no later transcript can give back.

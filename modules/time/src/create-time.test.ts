@@ -189,10 +189,6 @@ async function setupTest(startAt: string) {
     },
     runTimers: () => current.parts.bench.run(),
     runChores: () => running.host.runWorker('threads.chores-1'),
-    readPassed: (waitID: string) =>
-      running.host.read(current.parts.time.feature, (tx) =>
-        current.parts.time.readPassed(tx.wired, { waitID, sinceMs: 0 }),
-      ),
 
     // Moves the clock to a moment, then the timers look, then the chores step until they rest.
     passTo: async (at: string) => {
@@ -324,105 +320,6 @@ test("#time.repeats follows the user's zone when it changes", async () => {
   expect(came).toStrictEqual([
     `time.came {"dueAtMs":${String(Date.parse('2027-06-01T07:00Z'))},"isLate":false,"missed":0}`,
     `time.came {"dueAtMs":${String(Date.parse('2027-06-02T13:00Z'))},"isLate":false,"missed":0}`,
-  ]);
-});
-
-test('#time.repeats waits for a run that still works, then starts one within half the interval', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
-
-  await ctx.create('time.repeats', { schedule: { repeat: { frequency: 'hourly' } } });
-
-  ctx.waitTo('2027-06-01T01:00Z');
-
-  await ctx.runTimers();
-
-  ctx.waitTo('2027-06-01T02:00Z');
-
-  await ctx.runTimers();
-
-  const during = await ctx.readChores();
-
-  // The first run ends.
-  await ctx.runChores();
-  await ctx.passTo('2027-06-01T02:20Z');
-
-  const after = await ctx.readChores();
-
-  expect({
-    during: during.map((chore) => chore.runs),
-    after: after.map((chore) => chore.runs),
-    came: await ctx.readCame(),
-  }).toStrictEqual({
-    during: [1],
-    after: [2],
-    came: [
-      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T01:00Z'))},"isLate":false,"missed":0}`,
-      `time.came {"dueAtMs":${String(Date.parse('2027-06-01T02:00Z'))},"isLate":true,"missed":0}`,
-    ],
-  });
-});
-
-test('#time.repeats passes over a time once a run worked past half the interval, and keeps why', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
-
-  const choreID = await ctx.create('time.repeats', {
-    schedule: { repeat: { frequency: 'hourly' } },
-  });
-
-  ctx.waitTo('2027-06-01T01:00Z');
-
-  await ctx.runTimers();
-
-  ctx.waitTo('2027-06-01T02:00Z');
-
-  await ctx.runTimers();
-
-  ctx.waitTo('2027-06-01T02:31Z');
-
-  await ctx.runTimers();
-  await ctx.runChores();
-  await ctx.passTo('2027-06-01T02:32Z');
-
-  const chores = await ctx.readChores();
-  const waitID = await ctx.readWaitID(choreID);
-
-  expect({
-    runs: chores.map((chore) => chore.runs),
-    passed: await ctx.readPassed(waitID),
-  }).toStrictEqual({
-    runs: [1],
-    passed: [
-      {
-        dueAtMs: Date.parse('2027-06-01T02:00Z'),
-        cameAtMs: null,
-        missed: 0,
-        reason: 'too-late',
-      },
-    ],
-  });
-});
-
-test('#readPassed gives the late times of the one wait it is asked for', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
-  const choreID = await ctx.create('time.at', { at: Date.parse('2027-06-01T09:00Z') });
-
-  await ctx.create('time.repeats', {
-    schedule: { repeat: { frequency: 'daily', at: ['08:00'] } },
-  });
-
-  const waitID = await ctx.readWaitID(choreID);
-
-  await ctx.passTo('2027-06-01T10:00Z');
-
-  const passed = await ctx.readPassed(waitID);
-
-  expect(passed).toStrictEqual([
-    {
-      dueAtMs: Date.parse('2027-06-01T09:00Z'),
-      cameAtMs: Date.parse('2027-06-01T10:00Z'),
-      missed: 0,
-      reason: null,
-    },
   ]);
 });
 

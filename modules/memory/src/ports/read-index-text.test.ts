@@ -31,7 +31,6 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
           text: 'hello',
           zone: 'UTC',
           changed: [],
-          epoch: 'epoch-1',
           givenItems: [],
           contextWindow: 0,
           model: 'orchard-large',

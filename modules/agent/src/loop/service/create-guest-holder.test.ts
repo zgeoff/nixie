@@ -50,11 +50,9 @@ test('it closes the sandbox when the model fails and the turn waits', async () =
 });
 
 test('it closes the sandbox when the step throws', async () => {
-  const ctx = await setupTest({
-    onRequestEnded: () => {
-      throw new Error('the count failed');
-    },
-  });
+  const ctx = await setupTest();
+
+  ctx.hooks.replied = () => Promise.reject(new Error('the count failed'));
 
   ctx.script({ text: 'Hello.' });
 

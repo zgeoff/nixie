@@ -127,9 +127,6 @@ export interface RequestEnded {
   // true when the provider refused it before it began to answer, or never got it, so it cost nothing.
   readonly isFree: boolean;
 
-  // The scope the request's turn opened under, as on its turn end.
-  readonly scopeID?: string;
-
   // The provider and the model that the user's choice named.
   readonly sentTo: SentTo;
 
@@ -147,7 +144,7 @@ export type SentTo = Pick<ModelChoice, 'provider' | 'model'>;
 
 // One request's end for whoever prices it or hears that a key was refused, whatever thread it was on.
 export interface PricedRequest
-  extends Omit<RequestEnded, 'turnID' | 'purpose' | 'scopeID' | 'sentTo' | 'cutBy'>, SentTo {
+  extends Omit<RequestEnded, 'turnID' | 'purpose' | 'sentTo' | 'cutBy'>, SentTo {
   readonly feature: string;
 
   // asker when the work that asked a question ended before the answer.
@@ -159,10 +156,6 @@ export interface PricedRequest
   readonly turnID: string | null;
   readonly run: SubjectRef | null;
 }
-
-// limit ends the turn with outcome limit before any further request. The answer already returned
-// is kept and delivered; the tool uses it asked for do not run.
-export type RequestVerdict = 'go-on' | 'limit';
 
 export interface IdleWake {
   readonly afterMs: number;
@@ -186,13 +179,9 @@ export interface ContextQuery {
   // The user's IANA zone as the thread's step read it, for each time a source writes.
   readonly zone: string;
 
-  // Changes with each compaction, rebuild or fresh start of the transcript. Erased context alone leaves
-  // it the same, so it can't tell a source what the model still holds.
-  readonly epoch: string;
-
   // The shown items of every block the model's next request still carries, so a source can leave out
-  // what the model holds. An item goes missing once its block is dropped or erased, which can happen
-  // within one epoch, and a source may then send the same version again.
+  // what the model holds. An item goes missing once its block is dropped or erased, and a source
+  // may then send the same version again.
   readonly givenItems: readonly string[];
 
   // How much the thread's model can hold, which a source may fit its blocks to.

@@ -373,20 +373,11 @@ test.each<{
   failure: TurnFailure;
 }>([
   {
-    title: 'the refused request with its error, on a thread that is there for good',
+    title: 'the refused request with its error',
     threadID: 'bed',
     replies: [{ fail: { error: 'invalid_request', detail: 'max_tokens is too large' } }],
     failure: {
       text: 'nixie could not answer: the model provider refused the request (invalid_request). Write again to retry.',
-      lastError: 'max_tokens is too large',
-    },
-  },
-  {
-    title: 'the refused request, on a thread with a run',
-    threadID: 'prices',
-    replies: [{ fail: { error: 'invalid_request', detail: 'max_tokens is too large' } }],
-    failure: {
-      text: 'nixie could not answer: the model provider refused the request (invalid_request).',
       lastError: 'max_tokens is too large',
     },
   },
@@ -418,7 +409,7 @@ test.each<{
     },
   },
   {
-    title: 'the newest of several errors, on a thread with a run',
+    title: 'the newest of several errors',
     threadID: 'prices',
     replies: [
       { fail: { error: 'rate_limit', detail: 'the stall is full' } },
@@ -426,7 +417,7 @@ test.each<{
       { fail: { error: 'server_error', detail: 'the oven is cold' } },
     ],
     failure: {
-      text: 'nixie could not answer: the model did not answer 3 requests in a row.',
+      text: 'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
       lastError: 'the oven is cold',
     },
   },
@@ -513,7 +504,7 @@ test('it tells the feature of no error before the last answer when restarts cut 
       {
         outcome: 'failed',
         failure: {
-          text: 'nixie could not answer: the model did not answer 3 requests in a row.',
+          text: 'nixie could not answer: the model did not answer 3 requests in a row. Write again to retry.',
           lastError: null,
         },
       },
@@ -616,7 +607,7 @@ test('it stores the inbox once when a step that the guest failed runs again', as
   }).toStrictEqual({ inputs: 1, asked: [1, 1], ends: ['finished'] });
 });
 
-test('it hands the feature what a failed request used and which model it went to', async () => {
+test('it tells whoever prices requests what a failed one used and which model it went to', async () => {
   const ctx = await setupTest();
 
   const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
@@ -633,13 +624,13 @@ test('it hands the feature what a failed request used and which model it went to
 
   await ctx.settle();
 
-  expect(ctx.requestEnds.map((end) => [end.error, end.usage, end.sentTo])).toStrictEqual([
-    ['server_error', usage, { provider: 'greenhouse', model: 'greenhouse-1' }],
-    ['invalid_request', null, { provider: 'greenhouse', model: 'greenhouse-1' }],
+  expect(ctx.priced.map((end) => [end.error, end.usage, end.provider, end.model])).toStrictEqual([
+    ['server_error', usage, 'greenhouse', 'greenhouse-1'],
+    ['invalid_request', null, 'greenhouse', 'greenhouse-1'],
   ]);
 });
 
-test('it hands the feature what an interrupted request used, which model it went to and when it began', async () => {
+test('it tells whoever prices requests what an interrupted one used, which model it went to and when it began', async () => {
   const entered = Promise.withResolvers<void>();
   const usage = { inputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 7 };
 
@@ -678,16 +669,18 @@ test('it hands the feature what an interrupted request used, which model it went
 
   const outcomes = await ctx.readRequestOutcomes();
 
-  expect({ ends: ctx.requestEnds, outcomes }).toStrictEqual({
+  expect({ ends: ctx.priced, outcomes }).toStrictEqual({
     ends: [
       {
+        feature: 'garden',
         threadID: 'bed',
         run: null,
         turnID: expect.any(String),
         requestID: expect.any(String),
         startedAtMs,
         purpose: 'turn',
-        sentTo: { provider: 'greenhouse', model: 'greenhouse-1' },
+        provider: 'greenhouse',
+        model: 'greenhouse-1',
         startedSeq: expect.any(Number),
         error: null,
         cutBy: 'user',
@@ -699,7 +692,7 @@ test('it hands the feature what an interrupted request used, which model it went
   });
 });
 
-test('it ends a request that a restart cut, tells the feature when it began, and answers once', async () => {
+test('it ends a request that a restart cut, tells whoever prices it when it began, and answers once', async () => {
   const ctx = await setupTest({
     readContext: () => [() => Promise.resolve([{ title: 'Memory', text: 'Robin likes plums.' }])],
   });
@@ -727,7 +720,7 @@ test('it ends a request that a restart cut, tells the feature when it began, and
   ];
 
   expect({
-    ends: ctx.requestEnds.map((end) => [end.cutBy, end.startedAtMs]),
+    ends: ctx.priced.map((end) => [end.cutBy, end.startedAtMs]),
     outcomes,
     sent: ctx.requests.map((request) => request.messages),
     log,
@@ -2522,7 +2515,7 @@ test('it says that calls are gone to the model that a turn moves to after a rebu
 });
 
 test('it ends a request whose model says nothing for too long, and tries again', async () => {
-  const ctx = await setupTest({ silentAfterMs: 60_000 });
+  const ctx = await setupTest();
 
   const silent = ctx.scriptHeld({});
 
@@ -2532,7 +2525,7 @@ test('it ends a request whose model says nothing for too long, and tries again',
 
   await silent.entered;
 
-  ctx.clock.advance(60_000);
+  ctx.clock.advance(15 * 60_000);
 
   await ctx.settle();
 
@@ -2566,13 +2559,13 @@ test('it prices a request that fell silent by what it had used', async () => {
       }),
   };
 
-  const ctx = await setupTest({ provider, silentAfterMs: 60_000 });
+  const ctx = await setupTest({ provider });
 
   await ctx.say('Hi.');
 
   await entered.promise;
 
-  ctx.clock.advance(60_000);
+  ctx.clock.advance(15 * 60_000);
 
   await ctx.settle();
 
@@ -2696,6 +2689,7 @@ test("it erases every record of a thread's transcript", async () => {
   const records = await ctx.readRecords('photos');
 
   expect(records.map((record) => [record.kind, record.erased])).toStrictEqual([
+    ['news', true],
     ['input', true],
     ['opened', true],
     ['context', true],
@@ -2705,13 +2699,8 @@ test("it erases every record of a thread's transcript", async () => {
   ]);
 });
 
-test.each([
-  { title: 'warns a thread that is there for good', threadID: 'bed', isWarned: true },
-  { title: 'leaves out a thread with a run', threadID: 'prices', isWarned: false },
-])('it $title before compaction', async (row) => {
+test('it warns a thread before compaction', async () => {
   const ctx = await setupTest({ contextWindow: 1000 });
-
-  await ctx.plant('prices');
 
   ctx.script(
     {
@@ -2721,14 +2710,14 @@ test.each([
     { text: 'Maple syrup.' },
   );
 
-  await ctx.sayTo(row.threadID, 'Pancakes for Sunday?');
+  await ctx.say('Pancakes for Sunday?');
   await ctx.settle();
-  await ctx.sayTo(row.threadID, 'Which syrup?');
+  await ctx.say('Which syrup?');
   await ctx.settle();
 
-  expect(
-    JSON.stringify(ctx.requests[1]?.messages).includes('nixie will replace this conversation'),
-  ).toBe(row.isWarned);
+  expect(JSON.stringify(ctx.requests[1]?.messages)).toContain(
+    'nixie will replace this conversation',
+  );
 });
 
 test("it ends a run's open turn once the thread works for its next run, and tells the feature nothing of the old one", async () => {

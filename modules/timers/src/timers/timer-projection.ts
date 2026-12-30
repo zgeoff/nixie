@@ -11,7 +11,6 @@ import type {
   TimersTables,
 } from '../types.ts';
 import { formatSubjects } from './format-subjects.ts';
-import { parseFiredClear } from './parse-fired-clear.ts';
 import { parseTimerEvent } from './parse-timer-event.ts';
 import { readTimer } from './read-timer.ts';
 
@@ -25,7 +24,6 @@ export const timerProjection: Projection<TimersTables> = {
 
   reset: async (db) => {
     await db.deleteFrom('timers_timers').execute();
-    await db.deleteFrom('timers_passed').execute();
   },
 
   apply: async (db, event) => {
@@ -35,7 +33,7 @@ export const timerProjection: Projection<TimersTables> = {
       .with({ kind: timerEventKinds.deferred }, { kind: timerEventKinds.failed }, (tried) =>
         applyRetry(db, tried.payload),
       )
-      .with({ kind: timerEventKinds.fired }, (ended) => applyFired(db, event, ended.payload))
+      .with({ kind: timerEventKinds.fired }, (ended) => applyFired(db, ended.payload))
       .exhaustive();
   },
 
@@ -45,8 +43,6 @@ export const timerProjection: Projection<TimersTables> = {
       .where('key', '=', event.subject.id)
       .where('set_seq', '<=', event.seq)
       .execute();
-
-    await db.deleteFrom('timers_passed').where('event_id', '=', event.eventID).execute();
   },
 };
 
@@ -104,28 +100,7 @@ async function applyRetry(
     .execute();
 }
 
-async function applyFired(
-  db: TimerDb,
-  event: ProjectedEvent,
-  fired: TimerFiredPayload,
-): Promise<void> {
-  const passed = parseFiredClear(event.clear).passed;
-
-  if (passed !== null) {
-    await db
-      .insertInto('timers_passed')
-      .values({
-        event_id: event.eventID,
-        topic: passed.topic,
-        key: passed.key,
-        due_at_ms: passed.dueAtMs,
-        came_at_ms: passed.cameAtMs,
-        missed: passed.missed,
-        reason: passed.reason,
-      })
-      .execute();
-  }
-
+async function applyFired(db: TimerDb, fired: TimerFiredPayload): Promise<void> {
   await db
     .updateTable('timers_timers')
     .set({ attempts: fired.attempt, state: 'fired' })

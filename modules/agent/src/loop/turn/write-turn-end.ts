@@ -63,13 +63,9 @@ async function readFailure(
   const limitKill = reason.kind === 'unanswered' ? findLimitKill(run, turnID) : null;
   const outOfMemory = limitKill === null ? null : await readDetail(run, limitKill);
 
-  // Nobody can write again to a thread that works for a run.
-  const canWriteAgain = run.thread.step.isLasting;
-
   return {
     text: renderTurnFailure(reason, {
       outOfMemory,
-      canWriteAgain,
       pictures: pickHeldPictures(run),
     }),
     lastError: outOfMemory === null ? await readLastError(run, turnID) : null,

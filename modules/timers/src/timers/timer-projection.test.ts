@@ -43,6 +43,26 @@ async function setupTest() {
     return ended.eventID;
   };
 
+  const defer = async (setEventID: string) => {
+    const deferred = await projection.append(
+      {
+        kind: 'timers.deferred',
+        subject: { type: 'timers.timer', id: 'garden/a1' },
+        payload: {
+          key: 'garden/a1',
+          setEventID,
+          attempt: 1,
+          reason: 'the shed is locked',
+          retryAtMs: 1_800_000_061_000,
+        },
+        references: [],
+      },
+      1_800_000_001_000,
+    );
+
+    return deferred.eventID;
+  };
+
   const cancel = async (setEventID: string) => {
     const cancelled = await projection.append(
       {
@@ -57,7 +77,7 @@ async function setupTest() {
     return cancelled.eventID;
   };
 
-  return { ...projection, arm, end, cancel };
+  return { ...projection, arm, end, defer, cancel };
 }
 
 test('it builds the same pending timer live and after a rebuild', async () => {
@@ -138,7 +158,7 @@ test('it keeps a cancelled timer gone after a rebuild when the cancellation is e
 test('it never leaves a timer pending after a rebuild when its fired event is erased', async () => {
   const ctx = await setupTest();
   const setEventID = await ctx.arm(1_800_000_001_000);
-  const firedID = await ctx.end(setEventID, { kind: 'returned', value: { kind: 'done' } });
+  const firedID = await ctx.end(setEventID, { kind: 'done' });
 
   await ctx.erase({ eventID: firedID });
 
@@ -151,7 +171,7 @@ test('it never re-arms a key that already fired', async () => {
   const ctx = await setupTest();
   const setEventID = await ctx.arm(1_800_000_001_000);
 
-  await ctx.end(setEventID, { kind: 'returned', value: { kind: 'done' } });
+  await ctx.end(setEventID, { kind: 'done' });
   await ctx.arm(1_800_000_009_000);
 
   const fired = {
@@ -212,11 +232,7 @@ test('it keeps the replacement after a rebuild when the replaced set is erased',
 test('it drops a deferred timer both live and after a rebuild when the deferral is erased', async () => {
   const ctx = await setupTest();
   const setEventID = await ctx.arm(1_800_000_001_000);
-
-  const deferredID = await ctx.end(setEventID, {
-    kind: 'returned',
-    value: { kind: 'retry', reason: 'the shed is locked' },
-  });
+  const deferredID = await ctx.defer(setEventID);
 
   await ctx.erase({ eventID: deferredID });
 
@@ -265,21 +281,7 @@ test('it drops a deferred timer live and on replay of a historical timer erasure
     1_800_000_000_000,
   );
 
-  const draft = pickTimerCompletion({
-    delivered: {
-      key: 'garden/a1',
-      setEventID: set.eventID,
-      attempts: 0,
-    },
-    after: { setEventID: set.eventID, state: 'pending' },
-    outcome: { kind: 'returned', value: { kind: 'retry', reason: 'the shed is locked' } },
-    passed: null,
-    nowMs: 1_800_000_001_000,
-  });
-
-  invariant(draft !== null, 'a pending timer always gets an end event');
-
-  await ctx.append(draft, 1_800_000_001_000);
+  await ctx.defer(set.eventID);
   await ctx.erase({ subject: { type: 'timers.timer', id: 'garden/a1' } });
 
   const rows = await ctx.readLiveAndRebuilt();

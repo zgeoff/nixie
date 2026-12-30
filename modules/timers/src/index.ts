@@ -1,4 +1,4 @@
-export type { DueResult, PassedTime, PostponeRefusal } from './types.ts';
+export type { PostponeRefusal } from './types.ts';
 export { checkSchedule } from './schedule/check-schedule.ts';
 export type { ReadZone } from './repeats/write-repeat-armed.ts';
 export { pickNextFire } from './schedule/pick-next-fire.ts';

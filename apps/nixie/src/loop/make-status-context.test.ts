@@ -21,7 +21,6 @@ function setupTest() {
           text: 'Hi.',
           zone: 'Australia/Sydney',
           changed: [],
-          epoch: 'start',
           givenItems: [],
           contextWindow: 100_000,
           model,

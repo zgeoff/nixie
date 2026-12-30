@@ -7,8 +7,7 @@ const THREAD_UPGRADE = 'nixie writes this during conversion of an old installati
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor': OLDER_STORES,
-  'agent.limited':
-    'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
+  'agent.limited': OLDER_STORES,
   'agents.agent-flagged': 'no operation or worker flags an agent profile',
   'agents.agent-restored': 'no operation or worker restores an agent profile',
   'code.run-imported': OLDER_STORES,
@@ -94,8 +93,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
   'threads.wait-imported': THREAD_UPGRADE,
-  'timers.deferred':
-    'only a feature that asks for another try as its time comes defers it, and no feature of the standard distribution asks',
+  'timers.deferred': THREAD_UPGRADE,
   'timers.failed':
     'only a time whose feature throws, or whose commit fails, writes it, and nothing a user or the model does makes one of the standard distribution do so',
 };

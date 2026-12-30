@@ -1,14 +1,6 @@
-import type {
-  ForgetResult,
-  Scope,
-  SubjectRef,
-  UseBinding,
-  WiredRead,
-  WiredTx,
-} from '@heynixie/kernel';
+import type { Scope, SubjectRef, UseBinding, WiredTx } from '@heynixie/kernel';
 import type { Step, StepEnd } from '@heynixie/threads';
 import type { Answered, Ask } from '../asks/types.ts';
-import type { TurnState } from '../types.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
 // Joins a use to the running service. Only this package holds the symbol.
@@ -35,11 +27,6 @@ export interface AgentPorts {
     step: Step<S>,
     running: RunningThreads<S>,
   ) => Promise<StepEnd | void>;
-  readonly eraseTranscript: (
-    wired: WiredTx,
-    feature: string,
-    threadID: string,
-  ) => Promise<ForgetResult>;
   readonly runAsk: (feature: string, ask: Ask) => Promise<Answered>;
 
   // For a thread that ended: closes the request that was out, whose end no step will write, and gives
@@ -51,7 +38,6 @@ export interface AgentPorts {
     post: SubjectRef,
   ) => Promise<boolean>;
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
-  readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
 }
 
 export interface Attachable {

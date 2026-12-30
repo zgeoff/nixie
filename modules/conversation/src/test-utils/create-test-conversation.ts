@@ -67,7 +67,6 @@ export function createTestConversation(options: TestConversationOptions) {
           provider: 'orchard',
           choice: { provider: 'orchard', model: 'orchard-large', effort: 'high' },
           profile: null,
-          isPriced: true,
           model: 'orchard-large',
           contextWindow: 200_000,
           reaches: [{ origin: 'https://models.orchard.test' }],

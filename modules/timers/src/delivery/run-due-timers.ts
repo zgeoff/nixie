@@ -6,15 +6,14 @@ import type { RepeatRow } from '../repeats/read-repeat.ts';
 import { runRepeatDue } from '../repeats/run-repeat-due.ts';
 import type { RepeatOutcome } from '../repeats/run-repeat-due.ts';
 import type { ReadZone } from '../repeats/write-repeat-armed.ts';
-import type { FiredClear } from '../timers/parse-fired-clear.ts';
 import { parseSubjects } from '../timers/parse-subjects.ts';
 import { parseTimerSetPayload } from '../timers/parse-timer-set-payload.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import type {
-  DeliverDue,
   Due,
   DueHandler,
   HandlerOutcome,
+  PassedTime,
   TimerRow,
   TimersScope,
 } from '../types.ts';
@@ -25,12 +24,7 @@ const batchSize = 100;
 
 export interface DeliveryPorts {
   readonly handlers: Readonly<Record<string, DueHandler>>;
-  readonly deliver: DeliverDue;
   readonly readZone: ReadZone;
-
-  // When to look again at each time that waits, by the event that set its timer. Memory is enough,
-  // since a restart may look at once.
-  readonly waiting: Map<string, number>;
 }
 
 // One round of work, with a transaction per timer, so one recipient's failure never touches
@@ -46,15 +40,7 @@ export async function runDueTimers(
     return { nextAtMs: null };
   }
 
-  const dueTimers = await context.read((tx) => {
-    for (const [setEventID, lookAtMs] of ports.waiting) {
-      if (lookAtMs <= tx.nowMs) {
-        ports.waiting.delete(setEventID);
-      }
-    }
-
-    return readDueTimers(tx, topics, [...ports.waiting.keys()]);
-  });
+  const dueTimers = await context.read((tx) => readDueTimers(tx, topics));
 
   const errors: unknown[] = [];
 
@@ -64,11 +50,7 @@ export async function runDueTimers(
     }
 
     try {
-      const waits = await context.write((tx) => writeDelivery(tx, timer, ports));
-
-      if (waits !== null) {
-        ports.waiting.set(waits.setEventID, waits.lookAtMs);
-      }
+      await context.write((tx) => writeDelivery(tx, timer, ports));
     } catch (error) {
       errors.push(error);
 
@@ -80,15 +62,11 @@ export async function runDueTimers(
     throw new AggregateError(errors, `${errors.length} timer deliveries failed to commit`);
   }
 
-  const nextTryAtMs = await context.read((tx) =>
-    dueTimers.length === batchSize
-      ? Promise.resolve(tx.nowMs)
-      : readNextTryAtMs(tx, topics, [...ports.waiting.keys()]),
+  const nextAtMs = await context.read((tx) =>
+    dueTimers.length === batchSize ? Promise.resolve(tx.nowMs) : readNextTryAtMs(tx, topics),
   );
 
-  const times = [nextTryAtMs, ...ports.waiting.values()].filter((atMs) => atMs !== null);
-
-  return { nextAtMs: times.length === 0 ? null : Math.min(...times) };
+  return { nextAtMs };
 }
 
 type ScheduledTimer = Pick<TimerRow, 'key' | 'setEventID'>;
@@ -98,7 +76,6 @@ type ScheduledTimer = Pick<TimerRow, 'key' | 'setEventID'>;
 async function readDueTimers(
   tx: ReadTx<TimersScope>,
   topics: readonly string[],
-  waiting: readonly string[],
 ): Promise<readonly ScheduledTimer[]> {
   const due = tx.db
     .selectFrom('timers_timers')
@@ -106,7 +83,6 @@ async function readDueTimers(
     .where('state', '=', 'pending')
     .where('next_try_at_ms', '<=', tx.nowMs)
     .where('topic', 'in', topics)
-    .where('set_event_id', 'not in', waiting)
     .orderBy('due_at_ms')
     .orderBy('key');
 
@@ -139,17 +115,11 @@ async function readDueTimers(
   return timers;
 }
 
-interface Waits {
-  readonly setEventID: string;
-  readonly lookAtMs: number;
-}
-
-// Delivers one timer, and returns when to look again at one that waits, or null.
 async function writeDelivery(
   tx: WriteTx<TimersScope>,
   scheduled: ScheduledTimer,
   ports: DeliveryPorts,
-): Promise<Waits | null> {
+): Promise<void> {
   const key = scheduled.key;
 
   const delivered = await readTimer(tx.db, key);
@@ -159,7 +129,7 @@ async function writeDelivery(
     delivered.setEventID !== scheduled.setEventID ||
     delivered.nextTryAtMs > tx.nowMs
   ) {
-    return null;
+    return;
   }
 
   const handler = ports.handlers[delivered.topic];
@@ -168,24 +138,15 @@ async function writeDelivery(
   const isHeld = await probeWaitsForResume(tx, delivered.subjects);
 
   if (handler === undefined || isHeld) {
-    return null;
+    return;
   }
 
   const repeat = await readRepeatOfTimer(tx.db, key);
 
   const delivery =
     repeat === undefined
-      ? await runSingle(tx, ports.deliver, handler, delivered)
+      ? await runSingle(tx, handler, delivered)
       : await runRepeat(tx, ports, { repeat, handler, timer: delivered });
-
-  const outcome = delivery.outcome;
-
-  if (outcome.kind === 'returned' && outcome.value.kind === 'wait') {
-    return {
-      setEventID: delivered.setEventID,
-      lookAtMs: pickNextLookMs(delivery.lastAtMs, tx.nowMs),
-    };
-  }
 
   const after = await readTimer(tx.db, key);
 
@@ -197,7 +158,7 @@ async function writeDelivery(
       ? { ...delivered, setEventID: after.setEventID, subjects: after.subjects }
       : delivered,
     after,
-    outcome,
+    outcome: delivery.outcome,
     passed: pickPassed(repeat?.key ?? key, delivered.topic, delivery.time, tx.nowMs),
     nowMs: tx.nowMs,
   });
@@ -205,17 +166,14 @@ async function writeDelivery(
   if (completion !== null) {
     await tx.append(completion);
   }
-
-  return null;
 }
 
 async function runSingle(
   tx: WriteTx<TimersScope>,
-  deliver: DeliverDue,
   handler: DueHandler,
   timer: TimerRow,
 ): Promise<RepeatOutcome> {
-  const outcome = await runHandler(tx, deliver, handler, {
+  const outcome = await runHandler(tx, handler, {
     key: timer.key,
     topic: timer.topic,
     dueAtMs: timer.dueAtMs,
@@ -227,21 +185,21 @@ async function runSingle(
 
   return {
     outcome,
-    lastAtMs: null,
     isStillArmed: false,
     time: { dueAtMs: timer.dueAtMs, missed: 0, reason: null },
   };
 }
 
-// Both the check and the handler are ports: a throw has already rolled back their writes.
+// The handler is a port: a throw has already rolled back its writes.
 async function runHandler(
   tx: WriteTx<TimersScope>,
-  deliver: DeliverDue,
   handler: DueHandler,
   due: Due,
 ): Promise<HandlerOutcome> {
   try {
-    return { kind: 'returned', value: await deliver(tx.wired, handler, due) };
+    await handler(tx.wired, due);
+
+    return { kind: 'done' };
   } catch (error) {
     return { kind: 'threw', error: String(error) };
   }
@@ -268,7 +226,7 @@ interface DueRepeat {
   readonly timer: TimerRow;
 }
 
-// The repeat arms its next time only when this one is over, so a try that waits is tried again.
+// The repeat arms its next time only when this one is over, so a try that failed is tried again.
 function runRepeat(
   tx: WriteTx<TimersScope>,
   ports: DeliveryPorts,
@@ -280,7 +238,7 @@ function runRepeat(
     repeat: dueRepeat.repeat,
     dueAtMs: timer.dueAtMs,
     run: (fired) =>
-      runHandler(tx, ports.deliver, dueRepeat.handler, {
+      runHandler(tx, dueRepeat.handler, {
         topic: timer.topic,
         attempt: timer.attempts + 1,
         subjects: timer.subjects,
@@ -289,27 +247,13 @@ function runRepeat(
   });
 }
 
-const WAIT_MS = 60_000;
-
-// How long before a waiting time would be too late to look at it once more.
-const LAST_LOOK_MS = 1000;
-
-// A minute from now, or sooner when the time would be too late by then.
-function pickNextLookMs(lastAtMs: number | null, nowMs: number): number {
-  const lastLookMs = lastAtMs === null ? null : lastAtMs - LAST_LOOK_MS;
-
-  return lastLookMs !== null && lastLookMs > nowMs
-    ? Math.min(nowMs + WAIT_MS, lastLookMs)
-    : nowMs + WAIT_MS;
-}
-
 // What to keep of a time that passed, or that came late, or null for one on time.
 function pickPassed(
   key: string,
   topic: string,
   time: RepeatOutcome['time'],
   nowMs: number,
-): FiredClear['passed'] {
+): PassedTime | null {
   if (time === null || (time.reason === null && nowMs - time.dueAtMs <= LATE_MS)) {
     return null;
   }
@@ -355,12 +299,11 @@ async function writeUncommitted(
   }
 }
 
-// When the next timer comes due, or null. Those that wait have times of their own. While all of nixie is
-// held a due timer waits for the user, whose resume wakes the worker.
+// When the next timer comes due, or null. While all of nixie is held a due timer waits for the user,
+// whose resume wakes the worker.
 async function readNextTryAtMs(
   tx: ReadTx<TimersScope>,
   topics: readonly string[],
-  waiting: readonly string[],
 ): Promise<number | null> {
   const isAllHeld = await probeWaitsForResume(tx, []);
 
@@ -369,7 +312,6 @@ async function readNextTryAtMs(
     .select((eb) => eb.fn.min('next_try_at_ms').as('atMs'))
     .where('state', '=', 'pending')
     .where('topic', 'in', topics)
-    .where('set_event_id', 'not in', waiting)
     .$if(isAllHeld, (query) => query.where('next_try_at_ms', '>', tx.nowMs))
     .executeTakeFirst();
 

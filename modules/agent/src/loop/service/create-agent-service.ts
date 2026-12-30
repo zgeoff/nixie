@@ -75,12 +75,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
   const knownRecords = new Map<string, readonly LoopRecord[]>();
 
   const waiting = createWaitingThreads();
-
-  const settings = {
-    ...DEFAULT_LOOP_SETTINGS,
-    ...options.loop,
-    silentAfterMs: options.silentAfterMs ?? DEFAULT_LOOP_SETTINGS.silentAfterMs,
-  };
+  const settings = { ...DEFAULT_LOOP_SETTINGS, ...options.loop };
 
   type Reads = Pick<
     AgentService,
@@ -389,7 +384,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           guests,
           sleep: (durationMs, signal) => context.clock.sleep(durationMs, signal),
           hearPriced: async (wired, end) => {
-            const { scopeID: _scopeID, sentTo, ...ended } = end;
+            const { sentTo, ...ended } = end;
 
             await hooks.tellPriced(wired, {
               ...ended,
@@ -521,7 +516,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
       const ports: AgentPorts = {
         runTurns,
-        eraseTranscript,
         runAsk: asker.ask,
         closeEnded: async (wired, ended) => {
           const request = await loop.runPort(wired, async (tx) => {
@@ -559,7 +553,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         writeDraftInterrupt: (wired, inboxID, post) =>
           loop.runPort(wired, (tx) => writeInterrupt(tx, active, inboxID, post)),
         startFresh: loop.startFresh,
-        readTurnState: loop.readTurnState,
       };
 
       interrupts.length = 0;

@@ -124,7 +124,6 @@ export async function startCallsHost() {
       profile: null,
       model: 'sprout-1',
       contextWindow: 100_000,
-      isPriced: true,
       reaches: [{ origin: 'https://models.garden.test' }],
       send: () => Promise.reject(new Error('the scripted model sends nothing')),
     } as const;

@@ -28,11 +28,6 @@ export interface LoopScope {
   readonly subjects: 'agent.thread' | 'agent.ask';
 }
 
-// asking: a request to the model is out. summing-up: one is out for a summary of the transcript. open:
-// the turn works otherwise, or a restart cut it and its step runs again. over: it ended by itself.
-// interrupted: somebody ended it, and none has opened since.
-export type TurnState = 'asking' | 'summing-up' | 'open' | 'over' | 'interrupted';
-
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
 // before its result was recorded.
 export type ToolUseOutcome = ToolOutcome['kind'] | 'unknown';
@@ -159,13 +154,13 @@ export interface LoopSettings {
   // old result expires.
   readonly rebuildTokens: number;
 
-  // How many failed or interrupted requests in a row end the turn as failed. A thread that is there
-  // for good counts only the interrupted ones and those its sandbox failed. The health check tells of
+  // How many failed or interrupted requests in a row end the turn as failed. A turn with no run
+  // counts only the interrupted ones and those its sandbox failed. The health check tells of
   // the conversation's failed requests from the same number on.
   readonly unansweredLimit: number;
 
-  // The wait before a retry. A thread that is there for good doubles it for each failure in a row, up
-  // to the longest wait.
+  // The wait before a retry. A turn with no run doubles it for each failure in a row, up to the
+  // longest wait.
   readonly retryDelayMs: number;
   readonly maxRetryDelayMs: number;
 

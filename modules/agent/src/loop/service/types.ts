@@ -29,8 +29,6 @@ import type {
   ModelChoice,
   PictureLimit,
   PricedRequest,
-  RequestEnded,
-  RequestVerdict,
   SendOut,
   ThreadFiles,
   ToolStep,
@@ -50,7 +48,6 @@ import type {
   ModelWait,
   OpenedTranscript,
   SentCopy,
-  TurnState,
   WriteUpdate,
 } from '../types.ts';
 import type { AgentReads } from './create-agent-reads.ts';
@@ -61,9 +58,6 @@ export interface ChosenModel<Profile> extends Pick<
   'kind' | 'provider' | 'choice' | 'model' | 'contextWindow' | 'connectedSeq'
 > {
   readonly profile: Profile;
-
-  // Whether nixie knows what the model costs.
-  readonly isPriced: boolean;
 
   // The most pictures one request takes, and their bytes in all. Left out, the agent's own limits.
   // null: the model sees none.
@@ -125,9 +119,6 @@ export interface AgentModel<Profile> {
       feature: string,
       role: string,
     ) => Promise<ChosenModel<Profile> | null>;
-
-    // How many run at once. 4 when left out.
-    readonly atOnce?: number;
   };
 }
 
@@ -160,9 +151,6 @@ export interface LoopServiceOptions<Profile> {
 
   // What the deployment sets of how a turn works. Each one left out has its usual value.
   readonly loop?: LoopOptions;
-
-  // A request fails once its model has sent nothing for this long. 15 minutes when left out.
-  readonly silentAfterMs?: number;
 
   // Where the files that a message or a result names are read. Left out, the model sees markers alone.
   readonly files?: ThreadFiles;
@@ -261,9 +249,6 @@ export interface ModelReply {
   // Stable for one reply.
   readonly key: string;
   readonly text: string;
-
-  // true for the words that end the turn, false for words beside a tool use.
-  readonly isFinal: boolean;
 }
 
 export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome' | 'interruptedBy'> {
@@ -273,11 +258,6 @@ export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome' | 'in
   // Why the turn failed, or null for any other end. The thread itself says nothing of it, so the
   // feature tells whoever reads the thread.
   readonly failure: TurnFailure | null;
-}
-
-export interface ModelRequestEnd extends Omit<RequestEnded, 'scopeID'> {
-  readonly threadID: string;
-  readonly run: SubjectRef | null;
 }
 
 export interface SummaryTarget {
@@ -323,9 +303,6 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
 
   readonly onReplied?: (tx: WriteTx<S>, reply: ModelReply) => Promise<void>;
   readonly onTurnEnded?: (tx: WriteTx<S>, end: ModelTurnEnd) => Promise<void>;
-
-  // limit ends the turn before another request.
-  readonly onRequestEnded?: (tx: WriteTx<S>, end: ModelRequestEnd) => Promise<RequestVerdict>;
 }
 
 // What a feature does with the threads a model runs for it.
@@ -336,13 +313,6 @@ export interface ModelThreads extends OwnThreads {
   // Records the last turn's end when its cause has been stopped in the same transaction.
   readonly stopTurn: (wired: WiredTx, inboxID: string) => Promise<void>;
 
-  // Erases what the model read and said on the thread.
-  readonly eraseTranscript: (wired: WiredTx, threadID: string) => Promise<ForgetResult>;
-
   // Starts a new context without erasing the earlier transcript.
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
-
-  // Where the thread's newest turn stands, or null before its first. A message that waits opens the
-  // next one.
-  readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
 }

@@ -8,9 +8,9 @@ import { AGENT_THREAD_TYPE } from '../../constants.ts';
 import type { PricedRequest } from '../../types.ts';
 import { createModelWords } from '../../words/create-model-words.ts';
 import type { Answered, Ask } from '../asks/types.ts';
-import type { ToolUseQuery, TurnFailureQuery } from '../reads/types.ts';
+import type { ToolUseQuery } from '../reads/types.ts';
 import { createAgentService } from '../service/create-agent-service.ts';
-import type { AgentService, ChosenModel, ModelRequestEnd, ModelTurnEnd } from '../service/types.ts';
+import type { AgentService, ChosenModel, ModelTurnEnd } from '../service/types.ts';
 import { readThreadRecords } from '../state/read-thread-records.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { LoopScope, LoopUpdate } from '../types.ts';
@@ -44,7 +44,6 @@ export async function startGarden(options: GardenOptions = {}) {
   const hooks: GardenHooks = { files: new Map(), attached: new Map() };
   const surface = buildScriptedSurface(options.tools ?? []);
   const turnEnds: ModelTurnEnd[] = [];
-  const requestEnds: ModelRequestEnd[] = [];
   const priced: PricedRequest[] = [];
   const sentBodies: string[] = [];
   const secret = options.secret;
@@ -91,7 +90,6 @@ export async function startGarden(options: GardenOptions = {}) {
       looks,
       facts,
       turnEnds,
-      requestEnds,
     });
 
     const operations = Object.keys(garden.feature.operations);
@@ -142,7 +140,6 @@ export async function startGarden(options: GardenOptions = {}) {
             contextWindow: model.contextWindow,
             canLoadTools: model.canLoadTools,
             ...pickConnectedSeq(model.connectedSeqs, choice.provider),
-            isPriced: true,
             ...(options.pictures === undefined ? {} : { pictures: options.pictures }),
             reaches: [{ origin: toGardenOrigin(choice.provider) }],
             send: sendBytes,
@@ -166,7 +163,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
           return Promise.resolve();
         },
-        asks: buildGardenAsks({ model, send: sendBytes, atOnce: options.asksAtOnce }),
+        asks: buildGardenAsks({ model, send: sendBytes }),
       },
       watchedThreadID: 'bed',
       scrubber: {
@@ -176,7 +173,6 @@ export async function startGarden(options: GardenOptions = {}) {
       },
       onTranscriptOpened: (_wired, opened) => Promise.resolve(options.onTranscriptOpened?.(opened)),
       ...(options.loop === undefined ? {} : { loop: options.loop }),
-      ...(options.silentAfterMs === undefined ? {} : { silentAfterMs: options.silentAfterMs }),
       openSurfaces: () =>
         buildGardenSurface({
           hooks,
@@ -326,7 +322,6 @@ export async function startGarden(options: GardenOptions = {}) {
     // Each use of a tool from the script, in order.
     uses: surface.uses,
     turnEnds,
-    requestEnds,
 
     sentBodies,
     act: (operation: string, input: JsonObject, reach?: readonly string[]) =>
@@ -343,8 +338,6 @@ export async function startGarden(options: GardenOptions = {}) {
         ...question,
       }),
 
-    readTurnFailures: (query: TurnFailureQuery) =>
-      testHost.read(parts.feature, (tx) => parts.running.readTurnFailures(tx.wired, query)),
     readToolUses: (query: ToolUseQuery) =>
       testHost.read(parts.feature, (tx) => parts.running.readToolUses(tx.wired, query)),
 
@@ -352,8 +345,6 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost.read(parts.feature, (tx) => parts.running.wordForUser(tx.wired, message, 'bed')),
     readThreadModel: (threadID: string) =>
       testHost.read(parts.feature, (tx) => parts.running.readThreadModel(tx.wired, threadID)),
-    readTurnState: (threadID: string) =>
-      testHost.read(parts.feature, (tx) => parts.work.readTurnState(tx.wired, threadID)),
     readTranscriptRef: (threadID: string | null) =>
       testHost.read(parts.feature, (tx) =>
         parts.running.readTranscript(tx.wired, {
@@ -541,7 +532,7 @@ export async function startGarden(options: GardenOptions = {}) {
     readRecords: (threadID = 'bed', known: readonly LoopRecord[] = []) =>
       testHost.read(parts.running.owner, (tx) => readThreadRecords(tx, threadID, known)),
     eraseTranscript: (threadID: string) =>
-      write((wired) => parts.work.eraseTranscript(wired, threadID)),
+      write((wired) => parts.running.eraseTranscript(wired, 'garden', threadID)),
 
     // Adds a record directly to the bed.
     appendRecord: (record: GardenRecord) =>
