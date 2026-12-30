@@ -96,8 +96,7 @@ export function createNixie(
   return { component, service, statefulSet };
 }
 
-// The Secret and the ConfigMap take no fixed name: Pulumi replaces each on a change, so the pod's own
-// spec changes, and nixie restarts with the new values.
+// Replacements have generated names, so changes to files read at startup roll the StatefulSet.
 function createSecrets(args: NixieArgs, opts: CustomResourceOptions): core.v1.Secret {
   const files = Object.entries(args.secretFiles ?? {}).map(
     ([key, text]) => [buildSecretFileName(key), secret(text)] as const,
@@ -112,7 +111,7 @@ function createSecrets(args: NixieArgs, opts: CustomResourceOptions): core.v1.Se
       // The cluster never gives an empty stringData back, so Pulumi would replace the Secret each time.
       ...(files.length === 0 ? {} : { stringData: Object.fromEntries(files) }),
     },
-    opts,
+    { ...opts, replaceOnChanges: ['data', 'stringData'] },
   );
 }
 
@@ -185,7 +184,7 @@ function createConfig(args: NixieArgs, opts: CustomResourceOptions): Input<strin
         ),
       },
     },
-    opts,
+    { ...opts, replaceOnChanges: ['data'] },
   );
 
   return config.metadata.name;

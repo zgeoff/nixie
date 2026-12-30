@@ -69,8 +69,17 @@ pod, because one process writes the store. To run nixie on one host without a cl
 8. [Set up your backups](#back-up), because the component makes none.
 
 When `nixie-install` fails, read `kubectl --namespace nixie logs job/nixie-install` and fix the
-cause. The component never changes that job once it exists, so delete it with `kubectl`, then run
-`pulumi up --refresh`.
+cause. Before deleting the Job, read its pod template with
+`kubectl --namespace nixie get job nixie-install -o yaml`. Save the claim from the `data` volume and
+the Secret name from the `root-key` volume. Delete the Job with `--cascade=foreground` and wait for
+its pods to stop.
+
+Keep an activated store in place. If the first install stopped before activation and left a database
+file, move it and its SQLite sidecars aside with nixie stopped. Use the pod and the move commands in
+step 3 of [Restore the store](#restore-the-store), with the claim and Secret from the Job. Skip the
+backup copy and delete the temporary pod when you finish.
+
+Once `/data/nixie.db` is free, run `pulumi up --refresh` to recreate the Job.
 
 ## Back up
 

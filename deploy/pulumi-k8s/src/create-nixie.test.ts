@@ -368,6 +368,26 @@ test('it registers the component, its data, its settings and nixie, and nothing 
   ]);
 });
 
+test("it asks Pulumi to replace the pod's mounts when settings or secret files change", async () => {
+  const ctx = await setupTest();
+
+  const transformation = mock<ResourceTransformation>();
+
+  createNixie('nixie', buildTestNixieArgs(), { transformations: [transformation] });
+
+  await ctx.stub.whenRegistered('kubernetes:apps/v1:StatefulSet::nixie');
+
+  expect(
+    transformation.mock.calls
+      .map(([args]) => args)
+      .filter((args) => ['nixie-config', 'nixie-secrets'].includes(args.name))
+      .map((args) => ({ name: args.name, replaceOnChanges: args.opts.replaceOnChanges })),
+  ).toStrictEqual([
+    { name: 'nixie-secrets', replaceOnChanges: ['data', 'stringData'] },
+    { name: 'nixie-config', replaceOnChanges: ['data'] },
+  ]);
+});
+
 test("it waits 30 minutes for nixie's rollout, and parents each resource to the component", async () => {
   const ctx = await setupTest();
 
