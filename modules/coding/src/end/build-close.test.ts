@@ -25,18 +25,14 @@ test('it takes a closed session off the list of the ones that ended', async () =
 
   await ctx.connect();
 
-  const gate = await ctx.start('home');
+  const closed = await ctx.start('home');
+  const kept = await ctx.start('home');
 
-  await ctx.readAs(null, 'coding.stop', { codingID: gate });
+  await ctx.readAs(null, 'coding.stop', { codingID: closed });
+  await ctx.readAs(null, 'coding.stop', { codingID: kept });
+  await ctx.readAs(null, 'coding.close', { codingID: closed });
 
-  const before = await ctx.readAs(null, 'coding.list', { ended: true });
+  const listed = await ctx.readAs(null, 'coding.list', { ended: true });
 
-  await ctx.readAs(null, 'coding.close', { codingID: gate });
-
-  const after = await ctx.readAs(null, 'coding.list', { ended: true });
-
-  expect({ before, after }).toMatchObject({
-    before: { sessions: [{ codingID: gate }] },
-    after: { sessions: [] },
-  });
+  expect(listed).toStrictEqual({ sessions: [expect.objectContaining({ codingID: kept })] });
 });
