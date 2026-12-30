@@ -40,14 +40,13 @@ for (const variant of ["empty", "journey"]) {
 ```
 
 4. Copy only the two gzip files to the imported fixtures folder.
-5. Each store has its own actor IDs. In `copy-imported-journey-store.test.ts`, use the `empty` rows
-   for `ownerID`, `hostID`, `signInID` and `screenID` (roles `owner`, `host`, `sign-in` and
-   `screen`). Keep the imported rule bodies even if new installations ship different rules. In
-   `read-journey-store-origin.test.ts`, use the same `empty` owner ID for `ownerID`.
+5. Each store has its own actor IDs. In `copy-imported-journey-store.test.ts`, set `ownerID` to the
+   `empty` store's `owner` ID. Keep the names and rulings of the imported rules even if new
+   installations start with different rules.
 6. In `copy-imported-journey-store.test.ts`, set `actorID` in the expected `retired` change to the
    `journey` store’s `owner` ID.
 7. From the current repo root, run
-   `bun run test apps/nixie/src/test-utils/copy-imported-journey-store.test.ts apps/nixie/src/test-utils/read-journey-store-origin.test.ts`.
+   `bun run test apps/nixie/src/test-utils/copy-imported-journey-store.test.ts`.
 
 ## Recreate the combined store
 

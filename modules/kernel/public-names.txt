@@ -1387,12 +1387,6 @@
 @heynixie/kernel/test-utils manualClock
 @heynixie/kernel/test-utils manualClock.advance
 @heynixie/kernel/test-utils manualClock.setBack
-@heynixie/kernel/test-utils readInstallation
-@heynixie/kernel/test-utils readInstallation.activatedAtMs
-@heynixie/kernel/test-utils readInstallation.createdAtMs
-@heynixie/kernel/test-utils readInstallation.installationID
-@heynixie/kernel/test-utils readInstallation.state
-@heynixie/kernel/test-utils readInstallation.summary
 @heynixie/kernel/test-utils readOutside
 @heynixie/kernel/test-utils readOutside.children
 @heynixie/kernel/test-utils readOutside.open

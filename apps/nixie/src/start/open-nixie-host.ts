@@ -53,8 +53,6 @@ import type { NetworkSettings } from './pick-network-settings.ts';
 import { resolveHostStart } from './resolve-host-start.ts';
 import type { Actors, NixieHostDeps, NixieParts, NixiePlanOptions, NixieRole } from './types.ts';
 
-export type { NixieOperations } from './build-nixie-features.ts';
-
 // The host commands' alone: the codes that sign a device in while nobody can, the end of every session,
 // and the export of the log.
 type HostCommandOperation = 'devices.issue-operator-code' | 'devices.sign-out-all' | 'log.export';
