@@ -93,7 +93,7 @@ export function createTestConversation(options: TestConversationOptions) {
     userID: options.ownerID,
     operationsFor: options.operationsFor ?? (() => []),
     isKindNamed: () => true,
-    wakeLimit: { times: 20, tells: CONVERSATION_THREAD_ID },
+    wakeLimit: { times: 20 },
     giveFiles: options.giveFiles ?? (() => Promise.resolve(null)),
   });
 

@@ -30,7 +30,7 @@ export interface LoopScope {
 
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
 // before its result was recorded.
-export type ToolUseOutcome = ToolOutcome['kind'] | 'unknown';
+export type ToolUseOutcome = ToolOutcome['kind'] | 'over-limit' | 'unknown';
 
 export interface LiveToolResult {
   readonly text: string;
@@ -86,7 +86,7 @@ export type LoopUpdate =
       readonly name: string;
 
       // unknown when a cut left the use with no result, so it may or may not have run.
-      readonly outcome: ToolOutcome['kind'] | 'unknown';
+      readonly outcome: ToolUseOutcome;
     }
   | {
       readonly kind: 'turn-ended';

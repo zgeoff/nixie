@@ -39,14 +39,13 @@ export interface Step<S extends Scope = AnyScope> {
   readonly readPast: (afterMessageID: string | null, limit: number) => Promise<readonly Message[]>;
 
   // Acts as the thread. One key acts once with one operation, however often the step runs: after a
-  // crash it returns what the first action became. Once the run has acted as often as its maxActions
-  // allows, it answers over-limit, and nothing is written or asked.
+  // crash it returns what the first action became.
   readonly act: (
     key: string,
     operation: string,
     input: unknown,
     options?: StepActOptions,
-  ) => Promise<ActionResult | OverLimit>;
+  ) => Promise<ActionResult>;
 
   // What an earlier action under the key became, or null when none began. It never acts.
   readonly findAction: (key: string, operation: string) => Promise<ActionResult | null>;
@@ -86,13 +85,6 @@ interface StepActOptions extends Pick<
   // Calls the action off, such as for an interrupt. One that has done nothing yet does nothing, and
   // one whose work may have reached outside ends as failed. What it committed or sent stands.
   readonly signal?: AbortSignal;
-}
-
-// The run may do no more of the operation. max is its limit.
-export interface OverLimit {
-  readonly kind: 'over-limit';
-  readonly operation: string;
-  readonly max: number;
 }
 
 // When a step asks to look again. isTurnOpen: the time belongs to a turn that isn't finished, such as

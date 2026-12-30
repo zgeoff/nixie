@@ -1,5 +1,4 @@
 import type { ActionResult } from '@heynixie/kernel';
-import type { OverLimit } from '@heynixie/threads';
 import type { ToolStep } from './types.ts';
 
 // Acts under a key, which acts once. An action whose input reads differently after a restart, such as
@@ -9,7 +8,7 @@ export async function actOnce(
   key: string,
   operation: string,
   input: unknown,
-): Promise<ActionResult | OverLimit> {
+): Promise<ActionResult> {
   const result = await step.act(key, operation, input);
 
   if (result.kind !== 'diverged') {

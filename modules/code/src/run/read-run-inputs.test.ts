@@ -53,7 +53,7 @@ async function setupTest(options: SetupOptions = {}) {
         userID: user.id,
         operationsFor: () => ['code.run', 'desk.read'],
         isKindNamed: () => true,
-        wakeLimit: { times: 1, tells: 'conversation' },
+        wakeLimit: { times: 1 },
         giveFiles: filing.give,
       }),
     ],

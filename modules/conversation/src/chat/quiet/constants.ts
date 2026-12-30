@@ -6,7 +6,6 @@ export const OFFERS = {
     description:
       'The conversation has been quiet for a while inside part of the day, such as at night. It comes at most once each time the window opens, and passes over a window that never goes quiet.',
     match: quietMatch,
-    whileRunning: 'skip',
     message: CHAT_MESSAGE_TYPES.wentQuiet,
   },
 } as const;

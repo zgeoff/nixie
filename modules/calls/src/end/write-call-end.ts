@@ -60,7 +60,7 @@ export async function writeCallEnd(
 
   // A call that was never live has nothing to report.
   if (call.live_at_ms === null || ending.agentRetired === true) {
-    await parts.threads.finish(tx.wired, call.thread_id, { leave: 'ended' });
+    await parts.threads.finish(tx.wired, call.thread_id);
   } else {
     await parts.threads.interrupt(tx.wired, call.thread_id);
 

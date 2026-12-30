@@ -127,7 +127,7 @@ async function setupTest() {
         userID: 'user',
         operationsFor: () => [],
         isKindNamed: () => true,
-        wakeLimit: { times: 4, tells: 'conversation' },
+        wakeLimit: { times: 4 },
         giveFiles: () => Promise.resolve(null),
       }),
     ],

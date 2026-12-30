@@ -88,8 +88,8 @@ export async function writeScriptEnd(
   }
 
   await (end.state === 'stopped'
-    ? parts.work.stop(tx.wired, scriptID, { leave: 'ended' })
-    : parts.work.finish(tx.wired, scriptID, { leave: 'ended' }));
+    ? parts.work.stop(tx.wired, scriptID)
+    : parts.work.finish(tx.wired, scriptID));
 
   tx.afterCommit(() => {
     parts.watch.setPhase(scriptID, null);

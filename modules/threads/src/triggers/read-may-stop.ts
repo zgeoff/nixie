@@ -11,9 +11,8 @@ export interface StopQuery {
   readonly by: Pick<ActionOrigin, 'actor' | 'cause' | 'mayUse'>;
 }
 
-// Whether whoever acts may stop a wait for one of the feature's triggers. A feature's own waiter
-// says, and only the user may stop one whose waiter says nothing. Any other wait is for whoever may
-// stop waits at all.
+// Whether whoever acts may stop a wait for one of the feature's triggers. A feature's own wait, which
+// an older store may hold, is for the user alone. Any other is for whoever may stop waits at all.
 export async function readMayStop(
   tx: ReadTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'getKnown'>,
@@ -28,20 +27,7 @@ export async function readMayStop(
     return false;
   }
 
-  if (row.owner !== 'waiter') {
-    return query.by.mayUse(STOP_WAIT_OPERATION);
-  }
-
-  const waiting = known.waiters.get(row.feature)?.waiting;
-  const mayStop = waiting?.options.mayStop;
-
-  if (waiting === undefined || mayStop === undefined) {
-    return query.by.actor.id === userID;
-  }
-
-  return mayStop(
-    waiting.getBinding().enterRead(tx.wired),
-    { key: row.key, waitID: row.wait_id },
-    query.by,
-  );
+  return row.owner === 'waiter'
+    ? query.by.actor.id === userID
+    : query.by.mayUse(STOP_WAIT_OPERATION);
 }

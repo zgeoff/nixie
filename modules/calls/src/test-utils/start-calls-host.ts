@@ -144,7 +144,7 @@ export async function startCallsHost() {
             ]
           : [],
       isKindNamed: () => true,
-      wakeLimit: { times: 20, tells: CONVERSATION },
+      wakeLimit: { times: 20 },
     });
 
     const services = [

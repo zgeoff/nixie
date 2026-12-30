@@ -1,11 +1,10 @@
-import { expect, expectTypeOf, test } from 'bun:test';
-import { defineCapabilities } from '@heynixie/kernel';
-import type { Feature, OperationsOf } from '@heynixie/kernel';
+import { expect, test } from 'bun:test';
+import { defineCapabilities, defineFeature } from '@heynixie/kernel';
+import type { Feature, OperationsOf, Scope } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
+import { z } from 'zod';
 import { buildLetters } from '../test-utils/build-letters.ts';
-import type { LettersOffers } from '../test-utils/build-letters.ts';
 import { threads } from '../threads.ts';
-import type { TriggersOf } from '../types.ts';
 import type { ThreadsOptions, ThreadsService } from './types.ts';
 
 function setupTest() {
@@ -16,14 +15,14 @@ function setupTest() {
     userID: 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
   });
 
   type Operations = OperationsOf<[typeof letters], [ThreadsService]>;
 
   // A distribution's table: a row for each operation, and one for each trigger its features offer.
   const buildTable = (features: readonly Feature[]) =>
-    defineCapabilities<Operations & TriggersOf<'letters', LettersOffers>>(features)({
+    defineCapabilities<Operations & { 'letters.arrived': object }>(features)({
       'letters.forget': ['you'],
       'letters.arrived': ['chores'],
       'kernel.answer': ['you'],
@@ -48,7 +47,7 @@ function setupTest() {
     userID: 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
     isRecordSearchable: true,
     scrubText: (text) => text,
   });
@@ -75,7 +74,7 @@ test('it refuses a searchable record with no way to scrub what a read shows', ()
     userID: 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
     isRecordSearchable: true,
   };
 
@@ -113,10 +112,6 @@ test('it offers no threads.read and uses no search unless the record is searchab
   ]);
 });
 
-test('#TriggersOf names each trigger a feature offers by its full name', () => {
-  expectTypeOf<keyof TriggersOf<'letters', LettersOffers>>().toEqualTypeOf<'letters.arrived'>();
-});
-
 test('it refuses to start with a row for the trigger of a feature that is not installed, by name', async () => {
   const ctx = setupTest();
   const started = ctx.start([]);
@@ -124,4 +119,138 @@ test('it refuses to start with a row for the trigger of a feature that is not in
   await expect(started).rejects.toThrow(
     /it has a row for letters\.arrived, letters\.forget, which nothing installs/u,
   );
+});
+
+test('it refuses to start when a trigger has the name of an operation', async () => {
+  const rang = threads.messages.type({ value: z.object({}) });
+
+  const offers = {
+    ring: { description: 'It rings.', match: z.object({}), message: rang },
+  } as const;
+
+  interface BellsScope extends Scope {
+    readonly name: 'bells';
+    readonly tables: object;
+    readonly subjects: never;
+  }
+
+  const kit = defineFeature<object>()({
+    name: 'bells',
+    subjects: {},
+    migrations: [],
+    uses: {
+      threads: threads.messages.use({ rang }),
+      triggers: threads.triggers.offer<BellsScope, typeof offers>({ offers }),
+    },
+  });
+
+  const bells = kit.feature({
+    operations: {
+      'bells.ring': kit.operation({
+        description: 'Rings the bells.',
+        input: z.object({}),
+        output: z.null(),
+        impact: () => ({
+          changesData: false,
+          undoable: true,
+          destinations: [],
+          widensAccess: false,
+        }),
+        describe: () => ({ sentence: 'Ring', fields: [] }),
+        apply: () => ({ kind: 'done', value: null }),
+      }),
+    },
+  });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+    wakeLimit: { times: 4 },
+  });
+
+  const starting = startTestHost({ features: [bells], services: [service] });
+
+  await expect(starting).rejects.toThrow(
+    'bells.ring names a trigger and an operation; rename one of them',
+  );
+});
+
+test('it refuses to start when a trigger delivers a message type its feature never declares', async () => {
+  const rang = threads.messages.type({ value: z.object({}) });
+
+  const offers = {
+    ring: { description: 'It rings.', match: z.object({}), message: rang },
+  } as const;
+
+  interface BellsScope extends Scope {
+    readonly name: 'bells';
+    readonly tables: object;
+    readonly subjects: never;
+  }
+
+  const kit = defineFeature<object>()({
+    name: 'bells',
+    subjects: {},
+    migrations: [],
+    uses: { triggers: threads.triggers.offer<BellsScope, typeof offers>({ offers }) },
+  });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+    wakeLimit: { times: 4 },
+  });
+
+  const starting = startTestHost({
+    features: [kit.feature({ operations: {} })],
+    services: [service],
+  });
+
+  await expect(starting).rejects.toThrow(
+    'bells offers bells.ring, whose message type no threads.messages.use() of bells declares',
+  );
+});
+
+test('it refuses to start when a feature lists two offers of triggers', async () => {
+  const rang = threads.messages.type({ value: z.object({}) });
+
+  const offers = {
+    ring: { description: 'It rings.', match: z.object({}), message: rang },
+  } as const;
+
+  interface BellsScope extends Scope {
+    readonly name: 'bells';
+    readonly tables: object;
+    readonly subjects: never;
+  }
+
+  const kit = defineFeature<object>()({
+    name: 'bells',
+    subjects: {},
+    migrations: [],
+    uses: {
+      threads: threads.messages.use({ rang }),
+      first: threads.triggers.offer<BellsScope, typeof offers>({ offers }),
+      second: threads.triggers.offer<BellsScope, typeof offers>({ offers }),
+    },
+  });
+
+  const service = threads.create({
+    actorID: 'assistant',
+    userID: 'user',
+    operationsFor: () => [],
+    isKindNamed: () => true,
+    wakeLimit: { times: 4 },
+  });
+
+  const starting = startTestHost({
+    features: [kit.feature({ operations: {} })],
+    services: [service],
+  });
+
+  await expect(starting).rejects.toThrow('bells lists two offers of triggers; list one');
 });

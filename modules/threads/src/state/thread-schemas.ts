@@ -8,7 +8,7 @@ const maxActions = z.record(z.string(), z.int().positive());
 
 // Whose permissions a thread has in place of its own column's, copied as it opened: the kind whose
 // column holds, the operations that the runs before it were narrowed to, or null for the whole
-// column, and the limits of those runs, which its actions count toward.
+// column. limits is empty but in an older store, where a run could limit how often it acts.
 const followed = z.object({
   kind: z.string(),
   operations: z.array(z.string()).nullable(),
@@ -44,7 +44,7 @@ export const THREAD_SCHEMAS = {
     operations: z.array(z.string()).nullable(),
     onlyUses: useLimits,
 
-    // Left out by a run with no limits.
+    // An older store holds how often some runs could act.
     maxActions: maxActions.optional(),
   }),
   finished: z.object({ state: threadState }),
@@ -112,7 +112,6 @@ export type DeliveredClear = z.infer<typeof THREAD_SCHEMAS.delivered>;
 export const SUBJECT_LIST = z.array(subjectRef);
 export const OPERATION_LIST = z.array(z.string());
 export const USE_LIMIT_LIST = useLimits;
-export const MAX_ACTIONS = maxActions;
 export const FOLLOWED = followed;
 export const RESTORED_THREADS = restoredThreads;
 

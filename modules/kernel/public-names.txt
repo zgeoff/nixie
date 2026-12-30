@@ -143,8 +143,6 @@
 @heynixie/kernel CreatedInstallation.id
 @heynixie/kernel CreatedInstallation.kind
 @heynixie/kernel CreatedInstallation.reason
-@heynixie/kernel Declined
-@heynixie/kernel Declined.value
 @heynixie/kernel Description
 @heynixie/kernel Description.approveLabel
 @heynixie/kernel Description.basis
@@ -224,6 +222,7 @@
 @heynixie/kernel FeatureKit.policyPort.readShortID
 @heynixie/kernel FeatureKit.port
 @heynixie/kernel FeatureKit.port.recordsUse
+@heynixie/kernel FeatureKit.port.value
 @heynixie/kernel FeatureKit.projection
 @heynixie/kernel FeatureKit.readPort
 @heynixie/kernel FeatureKit.uses
@@ -1144,6 +1143,7 @@
 @heynixie/kernel createInstallation.roles
 @heynixie/kernel createKernelPorts
 @heynixie/kernel declined
+@heynixie/kernel declined.value
 @heynixie/kernel defineCapabilities
 @heynixie/kernel defineCapabilities.bringers
 @heynixie/kernel defineCapabilities.callers

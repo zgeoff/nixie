@@ -35,7 +35,7 @@ export interface TaskItemRow {
 }
 
 // Why a task's wait can't start it any more. held: its only start time came while it was held.
-type TaskWaitBreak = WaitBreak | 'held';
+type TaskWaitBreak = WaitBreak | 'forgotten' | 'held';
 
 interface TaskRunRow {
   run_id: string;

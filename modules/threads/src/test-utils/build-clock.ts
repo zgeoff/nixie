@@ -30,7 +30,6 @@ const OFFERS = {
   daily: {
     description: 'A time of day comes round.',
     match: MATCH,
-    whileRunning: 'skip',
     message: rang,
   },
 } as const;

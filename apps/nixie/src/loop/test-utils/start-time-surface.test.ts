@@ -15,25 +15,23 @@ test.each([
 ])('it refuses to wait for a time %s, and keeps nothing', async (_name, at, words) => {
   const ctx = await startTimeSurface();
 
-  const outcome = await ctx.useTool('chores_create', {
-    brief: 'Water.',
+  const outcome = await ctx.useTool('triggers_set', {
     when: { on: 'time.at', match: { at } },
   });
 
-  const chores = await ctx.readChores();
+  const matches = await ctx.readMatches();
 
-  expect({ kind: outcome.kind, text: outcome.text, chores }).toStrictEqual({
+  expect({ kind: outcome.kind, text: outcome.text, matches }).toStrictEqual({
     kind: 'invalid',
     text: words,
-    chores: [],
+    matches: [],
   });
 });
 
 test('it takes a schedule, and skips a time by the short ID of its wait', async () => {
   const ctx = await startTimeSurface();
 
-  const created = await ctx.useTool('chores_create', {
-    brief: 'Water.',
+  const created = await ctx.useTool('triggers_set', {
     when: {
       on: 'time.repeats',
       match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
@@ -53,15 +51,14 @@ test('it takes a schedule, and skips a time by the short ID of its wait', async 
 test('it takes a time written in the zone', async () => {
   const ctx = await startTimeSurface();
 
-  const created = await ctx.useTool('chores_create', {
-    brief: 'Water.',
+  const created = await ctx.useTool('triggers_set', {
     when: { on: 'time.at', match: { at: '2027-10-03T09:00' } },
   });
 
-  const match = await ctx.readMatch();
+  const matches = await ctx.readMatches();
 
-  expect({ kind: created.kind, match }).toStrictEqual({
+  expect({ kind: created.kind, matches }).toStrictEqual({
     kind: 'done',
-    match: { at: Date.parse('2027-10-02T22:00Z') },
+    matches: [{ at: Date.parse('2027-10-02T22:00Z') }],
   });
 });

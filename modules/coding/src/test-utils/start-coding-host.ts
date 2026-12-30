@@ -129,7 +129,7 @@ export async function startCodingHostWithRows(
       userID: 'owner',
       operationsFor: () => [],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: 4 },
     });
 
     const coding = createCoding({
@@ -299,9 +299,7 @@ export async function startCodingHostWithRows(
     runWorker: (name) => running.host.runWorker(name),
     openThread,
     endThread: async (id) => {
-      await running.host.host.writePorts((wired) =>
-        running.bench.work.finish(wired, id, { leave: 'ended' }),
-      );
+      await running.host.host.writePorts((wired) => running.bench.work.finish(wired, id));
     },
     tellThread: async (id, key) => {
       await running.host.host.writePorts((wired) =>

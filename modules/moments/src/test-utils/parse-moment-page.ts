@@ -1,5 +1,4 @@
 import type { ActionResult } from '@heynixie/kernel';
-import type { OverLimit } from '@heynixie/threads';
 import { z } from 'zod';
 
 const note = z.looseObject({ text: z.string() });
@@ -27,19 +26,19 @@ const found = z.strictObject({
 });
 
 // What a read, a keep or a find returned. A result that isn't done fails the test with what it was.
-export function parseMomentPage(result: ActionResult | OverLimit): z.infer<typeof page> {
+export function parseMomentPage(result: ActionResult): z.infer<typeof page> {
   return page.parse(pickDone(result));
 }
 
-export function parseKept(result: ActionResult | OverLimit): z.infer<typeof kept> {
+export function parseKept(result: ActionResult): z.infer<typeof kept> {
   return kept.parse(pickDone(result));
 }
 
-export function parseFound(result: ActionResult | OverLimit): z.infer<typeof found> {
+export function parseFound(result: ActionResult): z.infer<typeof found> {
   return found.parse(pickDone(result));
 }
 
-function pickDone(result: ActionResult | OverLimit): unknown {
+function pickDone(result: ActionResult): unknown {
   if (result.kind !== 'done') {
     throw new Error(`the action ended ${JSON.stringify(result)}`);
   }

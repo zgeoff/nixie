@@ -44,13 +44,9 @@ export interface ThreadsOptions {
   // Whether a row of the capabilities table names the kind.
   readonly isKindNamed: (kind: string) => boolean;
 
-  // How many wakes in a row threads may give each other, or 0 for no limit, and the thread told once a
-  // message passes it. A message past it arrives without a wake.
+  // How many wakes in a row threads may give each other, or 0 for no limit. A message past it arrives
+  // without a wake.
   readonly wakeLimit: WakeLimit;
-
-  // How long nothing may offer a wait's trigger before the wait is marked broken and whoever hears it
-  // is told. An hour by default, so a restart that leaves a feature out for a while tells nobody.
-  readonly sourceGoneMs?: number;
 
   // The usual window of a wait that a thread sets, how far back a new wait looks for what it just
   // missed, and how much of that it gives. 15 minutes, 10 minutes and 20 when left out.

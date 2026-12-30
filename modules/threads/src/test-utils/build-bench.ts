@@ -26,9 +26,6 @@ export interface BenchOptions {
   // Replaces the planting step, for a test that drives the step itself.
   readonly runStep?: (step: Step<BenchScope>) => Promise<StepEnd | void>;
 
-  // What the bench does for a thread about to step between runs.
-  readonly onWoken?: (tx: WriteTx<BenchScope>, threadID: string) => Promise<void>;
-
   // The places a step's network goes to.
   readonly reaches?: () => readonly Reach[];
 
@@ -90,7 +87,6 @@ export function buildBench(options: BenchOptions) {
         slots: options.slots ?? 1,
         ...(options.userSlots === undefined ? {} : { userSlots: options.userSlots }),
         runStep: (step) => (options.runStep ?? runPlantStep)(step),
-        onWoken: (tx, threadID) => options.onWoken?.(tx, threadID) ?? Promise.resolve(),
         ...(options.reaches === undefined ? {} : { reaches: options.reaches }),
         ...(options.runsWhileHeld === undefined ? {} : { runsWhileHeld: options.runsWhileHeld }),
       }),

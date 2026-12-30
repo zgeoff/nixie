@@ -1,6 +1,5 @@
 import type { ActionResult } from '@heynixie/kernel';
 import type { Answer, JsonValue } from '@heynixie/script-replay';
-import type { OverLimit } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 
 export interface CallAnswer {
@@ -12,7 +11,7 @@ export interface CallAnswer {
 // What the program gets for what an action became, or null while the action waits. shown is the value
 // or the refusal as a program reads it.
 export function toAnswer(
-  result: ActionResult | OverLimit,
+  result: ActionResult,
   shown: JsonValue,
   ownerName: string,
 ): CallAnswer | null {
@@ -66,9 +65,6 @@ export function toAnswer(
     .with({ kind: 'failed' }, (failed) => fail('failed', failed.reason))
     .with({ kind: 'invalid' }, (invalid) => fail('invalid', formatIssues(invalid.issues)))
     .with({ kind: 'unreachable' }, () => fail('unreachable', 'this script may not use it now'))
-    .with({ kind: 'over-limit' }, (over) =>
-      fail('over-limit', `this work may use it ${String(over.max)} times, and has`),
-    )
     .with({ kind: 'diverged' }, () => fail('failed', 'other input came under the same call'))
     .with({ kind: 'revoked' }, { kind: 'stopped' }, () => null)
     .exhaustive();

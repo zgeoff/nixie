@@ -50,7 +50,7 @@ async function setupTest(config: Partial<Pick<RunnerOptions<BenchScope>, 'slots'
     userID: user.id,
     operationsFor: () => [],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
   });
 
   const host = await startTestHost({

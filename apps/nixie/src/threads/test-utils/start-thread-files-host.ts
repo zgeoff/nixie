@@ -9,7 +9,6 @@ import { defineFeature, done, field } from '@heynixie/kernel';
 import type { Actor, Scope, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { threads } from '@heynixie/threads';
-import type { BrokenWait } from '@heynixie/threads';
 import { buildDesk, buildScript } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -20,12 +19,11 @@ export interface ParcelItem {
 }
 
 // The threads service with the real files service as its giveFiles. The desk runs the threads home
-// and job, the shed paints pictures, and the post delivers parcels, fires a trigger as one comes,
-// and waits for it. A rule asks the user before the post hands over what it keeps.
+// and job, the shed paints pictures, and the post delivers parcels and fires a trigger as one
+// comes. A rule asks the user before the post hands over what it keeps.
 export async function startThreadFilesHost() {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
-  const broken: BrokenWait[] = [];
 
   const filing = files.create({
     storage: createOutsideStorage().storage,
@@ -39,13 +37,13 @@ export async function startThreadFilesHost() {
     userID: user.id,
     operationsFor: () => ['shed.paint', 'post.came'],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
     giveFiles: filing.give,
   });
 
   const desk = buildDesk({ model: buildScript({}) });
   const shed = createShed();
-  const post = buildPost(broken);
+  const post = buildPost();
 
   const testHost = await startTestHost({
     features: [desk.feature, shed.feature, post.feature],
@@ -68,7 +66,11 @@ export async function startThreadFilesHost() {
 
   const act = (actor: Actor, cause: readonly SubjectRef[], operation: string, input: unknown) =>
     host
-      .capability(actor, ['shed.paint', 'post.collect', 'files.upload', 'kernel.forget'], { cause })
+      .capability(
+        actor,
+        ['shed.paint', 'post.collect', 'files.upload', 'kernel.forget', 'threads.wait'],
+        { cause },
+      )
       .actByName(operation, input);
 
   // Fires the post's trigger, in the post's own transaction.
@@ -80,8 +82,6 @@ export async function startThreadFilesHost() {
     });
 
   return {
-    broken,
-
     // Asks in job to collect the pictures, ends job, and approves the question once it has ended.
     approveLate: async (pictures: readonly string[]) => {
       const cause = [{ type: 'threads.thread', id: 'job' }] as const;
@@ -90,9 +90,7 @@ export async function startThreadFilesHost() {
 
       invariant(asked.kind === 'asked', `the collection ended ${asked.kind}`);
 
-      await testHost.write(desk.feature, (tx) =>
-        desk.work.finish(tx.wired, 'job', { leave: 'ended' }),
-      );
+      await testHost.write(desk.feature, (tx) => desk.work.finish(tx.wired, 'job'));
 
       const listed = await testHost.capability().act('kernel.questions', { state: 'open' });
 
@@ -221,15 +219,19 @@ export async function startThreadFilesHost() {
       act(user, [], 'kernel.forget', { subject: { type: 'files.file', id } }),
     forgetMessage: (threadID: string, messageID: string) =>
       testHost.write(desk.feature, (tx) => desk.work.forgetMessage(tx.wired, threadID, messageID)),
+
+    // Has home wait for the post's trigger.
     setWait: () =>
-      host.writePorts((wired) =>
-        post.uses.waits.set(wired, {
-          key: 'shelf',
-          when: { on: 'post.came', match: {} },
-          cause: [],
-        }),
-      ),
-    readWait: () => host.readPorts((wired) => post.uses.waits.read(wired, 'shelf')),
+      act(assistant, [{ type: 'threads.thread', id: 'home' }], 'threads.wait', {
+        when: { on: 'post.came', match: {} },
+      }),
+    readWaits: async () => {
+      const listed = await testHost.capability().actByName('threads.list-waits', {});
+
+      const wait = z.object({ triggerID: z.string(), broken: z.string().nullable() });
+
+      return z.object({ value: z.array(wait) }).parse(listed).value;
+    },
     fire: (key: string, picture: string) =>
       host.writePorts(async (wired) => {
         await fire(wired, key, picture);
@@ -253,8 +255,6 @@ export async function startThreadFilesHost() {
         return saved.id;
       });
     },
-    readThread: (threadID: string) =>
-      host.readPorts((wired) => desk.messages.readThread(wired, threadID)),
   };
 }
 
@@ -264,8 +264,8 @@ interface PostScope extends Scope {
   readonly subjects: 'post.parcel';
 }
 
-// Offers a trigger, waits for it, and opens a thread of its own for each firing.
-function buildPost(broken: BrokenWait[]) {
+// Offers a trigger, and delivers parcels.
+function buildPost() {
   const came = threads.messages.type({ value: z.object({ picture: field.file() }) });
   const item = z.object({ label: z.string(), picture: field.file().exactOptional() });
   const box = z.object({ items: z.array(item) });
@@ -275,7 +275,6 @@ function buildPost(broken: BrokenWait[]) {
     came: {
       description: 'A parcel comes.',
       match: z.object({}),
-      whileRunning: 'count',
       message: came,
     },
   } as const;
@@ -288,21 +287,6 @@ function buildPost(broken: BrokenWait[]) {
       files: files.use(),
       threads: threads.messages.use({ came, parcel }),
       triggers: threads.triggers.offer<PostScope, typeof offers>({ offers }),
-      work: threads.runners.use<PostScope>({ slots: 1, runStep: () => Promise.resolve() }),
-      waits: threads.triggers.use<PostScope>({
-        onFired: async (tx, fired) => {
-          const threadID = `post/${fired.key}`;
-
-          await post.uses.work.open(tx.wired, { id: threadID, cause: [] });
-
-          return threadID;
-        },
-        onWaitBroken: (_tx, one) => {
-          broken.push(one);
-
-          return Promise.resolve();
-        },
-      }),
     },
   });
 

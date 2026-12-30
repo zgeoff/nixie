@@ -23,7 +23,7 @@ function setupTest() {
             userID: 'user',
             operationsFor: () => [],
             isKindNamed: () => true,
-            wakeLimit: { times: 4, tells: 'home' },
+            wakeLimit: { times: 4 },
             ...options,
           }),
         ],

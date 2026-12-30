@@ -2,7 +2,7 @@ import { UnwordableError, actOnce, fillListing, resolveUserEdits } from '@heynix
 import type { ModelWords } from '@heynixie/agent';
 import type { ActionResult, Clock, WriteTx } from '@heynixie/kernel';
 import type { JsonValue, Want } from '@heynixie/script-replay';
-import type { Message, OverLimit, Step, TriggerListing } from '@heynixie/threads';
+import type { Message, Step, TriggerListing } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -59,13 +59,11 @@ export interface ScriptCalls {
   readonly run: (wants: readonly Want[], heard: readonly HeardCall[]) => Promise<CallsRound>;
 }
 
-type Became = ActionResult | OverLimit;
-
 interface Landed {
   readonly want: Want;
 
   // Null for help and show, which are no actions.
-  readonly result: Became | null;
+  readonly result: ActionResult | null;
 }
 
 type CallInput =
@@ -333,7 +331,7 @@ function formatKey(want: Want): string {
   return `${want.operation}#${String(want.count)}`;
 }
 
-function actCall(parts: CallsParts, want: Want, input: CallInput): Promise<Became | null> {
+function actCall(parts: CallsParts, want: Want, input: CallInput): Promise<ActionResult | null> {
   const acting: Parameters<typeof actOnce>[0] = {
     findAction: parts.step.findAction,
     act: (key, operation, given) =>
@@ -341,14 +339,14 @@ function actCall(parts: CallsParts, want: Want, input: CallInput): Promise<Becam
   };
 
   return match(input)
-    .returnType<Promise<Became | null>>()
+    .returnType<Promise<ActionResult | null>>()
     .with({ kind: 'own' }, () => Promise.resolve(null))
     .with({ kind: 'act' }, (read) => actOnce(acting, formatKey(want), want.operation, read.input))
     .with({ kind: 'invalid' }, (invalid) => Promise.resolve(invalid))
     .exhaustive();
 }
 
-function isOpen(result: Became | null): boolean {
+function isOpen(result: ActionResult | null): boolean {
   return result?.kind === 'asked' || result?.kind === 'sending';
 }
 
@@ -428,19 +426,16 @@ async function resolveCall(
   tx: WriteTx<ScriptsScope>,
   parts: CallsParts,
   want: Want,
-  result: Became,
+  result: ActionResult,
 ): Promise<HeardCall> {
   const answer = await resolveAnswer(tx, parts, want.operation, result);
 
-  const edits =
-    result.kind === 'over-limit'
-      ? []
-      : await resolveUserEdits(
-          parts.words,
-          findListing(parts, want.operation)?.input ?? {},
-          result,
-          { threadID: null, zone: parts.zone, wired: tx.wired, times: 'exact' },
-        );
+  const edits = await resolveUserEdits(
+    parts.words,
+    findListing(parts, want.operation)?.input ?? {},
+    result,
+    { threadID: null, zone: parts.zone, wired: tx.wired, times: 'exact' },
+  );
 
   const changed = formatUserEdits(edits, parts.ownerName);
 
@@ -466,7 +461,7 @@ async function resolveAnswer(
   tx: WriteTx<ScriptsScope>,
   parts: CallsParts,
   operation: string,
-  result: Became,
+  result: ActionResult,
 ): Promise<CallAnswer> {
   try {
     const shown = await resolveShown(tx, parts, operation, result);
@@ -495,7 +490,7 @@ function resolveShown(
   tx: WriteTx<ScriptsScope>,
   parts: CallsParts,
   operation: string,
-  result: Became,
+  result: ActionResult,
 ): Promise<JsonValue> {
   const listing = findListing(parts, operation);
 

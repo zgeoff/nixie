@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { buildMarket, startTestHost } from '@heynixie/kernel/test-utils';
 import { buildBench, buildDesk, buildScripts, buildYard } from '../test-utils/index.ts';
 import { threads } from '../threads.ts';
-import type { NewRun } from '../types.ts';
 
 async function setupTest() {
   const desk = buildDesk({ model: () => Promise.resolve({ text: '' }) });
@@ -21,7 +20,7 @@ async function setupTest() {
     operationsFor: (kind) =>
       kind === 'desk' ? ['yard.dig'] : ['yard.dig', 'yard.plant', 'what market brings'],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
   });
 
   const host = await startTestHost({
@@ -36,17 +35,23 @@ async function setupTest() {
     readThreadsThatMay,
     openDesk: (id: string) =>
       host.write(desk.feature, (tx) => desk.work.open(tx.wired, { id, cause: [] })),
-    openJob: (id: string, run: Pick<NewRun, 'operations' | 'onlyUses'>) =>
-      host.write(bench.feature, async (tx) => {
-        await bench.work.open(tx.wired, { id, cause: [] });
-        await bench.work.begin(tx.wired, id, { run: { type: 'bench.job', id }, ...run });
-      }),
+    openJob: (id: string) =>
+      host.write(bench.feature, (tx) => bench.work.open(tx.wired, { id, cause: [] })),
+
+    // Narrows a job as the run of an older store did.
+    writeNarrowedRun: (id: string, operations: readonly string[]) =>
+      host.write(service.owner, (tx) =>
+        tx.append({
+          kind: 'threads.run-began',
+          subject: { type: 'threads.thread', id },
+          clear: { run: { type: 'bench.job', id }, operations: [...operations], onlyUses: [] },
+        }),
+      ),
     openScript: (id: string, startedBy: string) =>
       host.write(scripts.feature, (tx) =>
         scripts.work.open(tx.wired, { id, cause: [], startedBy }),
       ),
-    finishJob: (id: string) =>
-      host.write(bench.feature, (tx) => bench.work.finish(tx.wired, id, { leave: 'ended' })),
+    finishJob: (id: string) => host.write(bench.feature, (tx) => bench.work.finish(tx.wired, id)),
     openStall: () =>
       host.capability().actByName('market.open', { name: 'stall', words: ['greet'] }),
     closeStall: () =>
@@ -58,10 +63,12 @@ test('it lists each open thread that may use an operation, by its column and its
   const ctx = await setupTest();
 
   await ctx.openDesk('home');
-  await ctx.openJob('both', {});
-  await ctx.openJob('dig-only', { operations: ['yard.dig'] });
-  await ctx.openJob('plant-only', { operations: ['yard.plant'] });
-  await ctx.openJob('done', {});
+  await ctx.openJob('both');
+  await ctx.openJob('dig-only');
+  await ctx.writeNarrowedRun('dig-only', ['yard.dig']);
+  await ctx.openJob('plant-only');
+  await ctx.writeNarrowedRun('plant-only', ['yard.plant']);
+  await ctx.openJob('done');
   await ctx.finishJob('done');
   await ctx.openScript('script', 'plant-only');
 
@@ -80,7 +87,7 @@ test('it lists the threads that may use a brought operation until nothing brings
   const ctx = await setupTest();
 
   await ctx.openDesk('home');
-  await ctx.openJob('job', {});
+  await ctx.openJob('job');
   await ctx.openStall();
 
   const brought = await ctx.readThreadsThatMay(['stall.greet']);

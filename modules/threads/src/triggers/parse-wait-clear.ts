@@ -26,8 +26,8 @@ const WAIT_SCHEMAS = {
     windowMs: z.int().nonnegative(),
   }),
 
-  // threadID is null when the waiter named none. wakeAtMs is set when the thread took the message,
-  // and refused when it would not.
+  // threadID is null in an older store, where a feature that waited named none. wakeAtMs is set when
+  // the thread took the message, and refused when it would not.
   heard: z.object({
     keyDigest: z.string(),
     threadID: z.string().nullable(),

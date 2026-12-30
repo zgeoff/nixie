@@ -30,7 +30,7 @@ export interface ThreadsTables {
     // JSON: the run's own onlyUses.
     only_uses: string;
 
-    // JSON: how often the run may act, by operation.
+    // JSON: how often the run could act, by operation, which nothing reads now.
     max_actions: string;
 
     // JSON: whose permissions the thread has in place of its own column's, or null for its own.
@@ -61,8 +61,8 @@ export interface ThreadsTables {
     // last step. A step fixes it as it begins, and nothing it takes later changes it.
     wakes_in_row: number;
 
-    // The message the count came from, kept after the step ends, so a stretch of wakes past the
-    // limit is told of once. Null until a message wakes the thread.
+    // The message the count came from, kept after the step ends, so a step that a crash
+    // cut finds it again. Null until a message wakes the thread.
     wakes_in_row_from: string | null;
 
     // The type of the message that woke the step now running, or null when nothing did.
@@ -119,8 +119,7 @@ export interface ThreadsTables {
   // The actions whose step kept that the answer is still to come.
   threads_awaited: { action_id: string };
 
-  // Each action that has a place in a run's limits, under a digest of its key, which may hold words.
-  // taken: its step doesn't know yet what it became. kept: the place stays taken for good.
+  // Each action that an older store counted toward a run's limit, under a digest of its key.
   threads_counted: {
     run_type: string;
     run_id: string;
@@ -145,17 +144,17 @@ export interface ThreadsTables {
     wait_id: string;
     event_id: string;
 
-    // Whose key it is: waiter for a feature's own wait, asker for one that the feature offering the
-    // trigger set for the thread that asked it, thread for one a thread set.
+    // Whose key it is: asker for one that the feature offering the trigger set for the thread that
+    // asked it, thread for one a thread set, and waiter for a feature's own, from an older store.
     owner: WaitOwner;
     feature: string;
     key: string;
 
-    // The thread that hears it, or null when the waiter picks one at each firing.
+    // The thread that hears it, or null for a feature's own wait.
     thread_id: string | null;
     trigger_name: string;
 
-    // The grant it hears by: the waiter's kind of thread, the narrowing, and the ceiling of the
+    // The grant it hears by: the hearing thread's kind, the narrowing, and the ceiling of the
     // thread that set it, as names, so each firing checks them against the table as it is then.
     kind: string;
 
@@ -179,7 +178,7 @@ export interface ThreadsTables {
 
     // Since when nothing offers its trigger, or null while something does.
     gone_since_ms: number | null;
-    broken: Exclude<WaitBreak, 'forgotten'> | null;
+    broken: WaitBreak | null;
     is_forgotten: 0 | 1;
     imported_brief_id?: string | null;
   };

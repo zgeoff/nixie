@@ -111,7 +111,6 @@ function setupTest() {
         rang: {
           description: 'The bell rings.',
           match: z.object({}),
-          whileRunning: 'count',
           message: rang,
         },
       } as const;

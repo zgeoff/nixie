@@ -47,16 +47,16 @@ export async function startTextsHost() {
 
   const createParts = () => {
     const texts = createTexts({ provider, pollIntervalMs: 20_000 });
-    const chores = buildChores({ workOn: () => 'over' });
+    const chores = buildChores();
 
     const services = [
       secrets.create({ alsoKnown: new Set() }),
       threads.create({
         actorID: ASSISTANT.id,
         userID: YOU.id,
-        operationsFor: (kind) => (kind === 'chores' ? ['chores.create', 'texts.arrived'] : []),
+        operationsFor: (kind) => (kind === 'chores' ? ['texts.arrived'] : []),
         isKindNamed: () => true,
-        wakeLimit: { times: 9, tells: 'home' },
+        wakeLimit: { times: 9 },
       }),
     ];
 
@@ -77,6 +77,9 @@ export async function startTextsHost() {
   clock.now = () => started.clock.now();
 
   const current = { host: started, parts };
+
+  // How many threads of their own wait for a text.
+  let waiting = 0;
 
   const act = (operation: string, input: unknown) =>
     current.host.capability().actByName(operation, input);
@@ -163,15 +166,25 @@ export async function startTextsHost() {
 
       return listed.value;
     },
-    waitForText: async (match: object = {}) => {
-      const made = await act('chores.create', {
-        brief: 'Type the code.',
-        when: { on: 'texts.arrived', match },
-      });
+
+    // Has a thread of its own wait for a text.
+    waitForText: async (match: object = {}, windowMinutes = 1) => {
+      const chores = current.parts.chores;
+      const threadID = `chores/${String((waiting += 1))}`;
+
+      await current.host.write(chores.feature, (tx) =>
+        chores.work.open(tx.wired, { id: threadID, cause: [] }),
+      );
+
+      const set = await current.host.host
+        .capability(ASSISTANT, ['threads.wait'], {
+          cause: [{ type: 'threads.thread', id: threadID }],
+        })
+        .actByName('threads.wait', { when: { on: 'texts.arrived', match }, windowMinutes });
 
       await waitForQuiet();
 
-      return made;
+      return set;
     },
 
     // What a wait that a thread sets now is told that it just missed.
@@ -184,13 +197,13 @@ export async function startTextsHost() {
       return z.object({ value }).parse(set).value.recent;
     },
 
-    // What each chore heard after its brief.
+    // What the threads of the chores heard.
     readHeard: async () => {
       const heard = await current.host.read(current.parts.chores.feature, (tx) =>
         current.parts.chores.readHeard(tx),
       );
 
-      return heard.flatMap((words) => words.slice(1));
+      return heard.flat();
     },
     readCards,
 

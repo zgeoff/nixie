@@ -70,7 +70,7 @@ export async function startOrchardHost(options: OrchardOptions) {
       userID: 'owner',
       operationsFor: () => ['what mcp brings'],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: 4 },
     });
 
     return {

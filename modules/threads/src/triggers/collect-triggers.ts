@@ -3,8 +3,6 @@ import { attachKey, pickAttachable } from '../service/attach-key.ts';
 import type { AnyMessageType, AnyTrigger } from '../types.ts';
 import { isOffering, offerKey } from './offer-key.ts';
 import type { Offering } from './offer-key.ts';
-import { isWaiting, waitKey } from './wait-key.ts';
-import type { Waiting } from './wait-key.ts';
 
 export interface Offer {
   // <feature>.<name>, as the capabilities table and a wait name it.
@@ -18,30 +16,17 @@ export interface Offer {
   readonly offering: Offering[typeof offerKey];
 }
 
-export interface Waiter {
-  readonly feature: string;
-  readonly waiting: Waiting[typeof waitKey];
-}
-
 export interface KnownTriggers {
   readonly offers: ReadonlyMap<string, Offer>;
-
-  // By the waiting feature.
-  readonly waiters: ReadonlyMap<string, Waiter>;
 }
 
-// Every trigger the installed features offer, and every feature that waits.
+// Every trigger the installed features offer.
 export function collectTriggers(uses: readonly InstalledUse[]): KnownTriggers {
   const offers = new Map<string, Offer>();
-  const waiters = new Map<string, Waiter>();
 
   for (const installed of uses) {
     const use: object = installed.use;
     const feature = installed.feature;
-
-    if (isWaiting(use)) {
-      waiters.set(feature, { feature, waiting: use[waitKey] });
-    }
 
     if (!isOffering(use)) {
       continue;
@@ -60,7 +45,7 @@ export function collectTriggers(uses: readonly InstalledUse[]): KnownTriggers {
     }
   }
 
-  return { offers, waiters };
+  return { offers };
 }
 
 // The name a feature's own messages use declares the type under, as threads stores it.

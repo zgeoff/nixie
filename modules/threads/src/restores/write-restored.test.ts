@@ -67,7 +67,7 @@ async function setupTest() {
       userID: user.id,
       operationsFor: () => ['yard.plant'],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'job' },
+      wakeLimit: { times: 4 },
     });
 
     return { desk, bench, service, features: [desk.feature, bench.feature, yard] };
@@ -119,9 +119,7 @@ async function setupTest() {
     finish: (id: string) => {
       const bench = running.parts.bench;
 
-      return running.host.write(bench.feature, (tx) =>
-        bench.work.finish(tx.wired, id, { leave: 'ended' }),
-      );
+      return running.host.write(bench.feature, (tx) => bench.work.finish(tx.wired, id));
     },
     crash: async () => {
       const parts = createParts();

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { PlaceRefusedError, defineFeature } from '@heynixie/kernel';
 import type { Ruling } from '@heynixie/kernel';
 import { createTestPassNetwork, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
-import { toSettledResult } from '@zgeoff/std';
 import type { ThreadWorker } from '../service/types.ts';
 import { buildBench, buildYard, waitForAbort } from '../test-utils/index.ts';
 import type { BenchOptions } from '../test-utils/index.ts';
@@ -10,7 +9,7 @@ import { threads } from '../threads.ts';
 
 async function setupTest() {
   const net = createTestPassNetwork();
-  const rules: { kind: Ruling['kind']; judging?: () => Promise<void> } = { kind: 'allow' };
+  const rules: { kind: Ruling['kind'] } = { kind: 'allow' };
   const seen: string[] = [];
   const binding: { worker: ThreadWorker } = { worker: { kind: 'unmanaged' } };
 
@@ -54,7 +53,7 @@ async function setupTest() {
     userID: 'user',
     operationsFor: () => ['yard.dig', 'yard.fetch', 'yard.plant'],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
   });
 
   const testHost = await startTestHost({
@@ -66,17 +65,15 @@ async function setupTest() {
       { id: 'user', label: 'User' },
       { id: 'assistant', label: 'Assistant' },
     ],
-    policy: async (_wired, input) => {
+    policy: (_wired, input) => {
       if (input.check.kind === 'reach') {
         seen.push(input.check.work);
-      } else {
-        await rules.judging?.();
       }
 
-      return {
+      return Promise.resolve({
         kind: input.check.kind === 'reach' ? rules.kind : 'allow',
         reason: { text: 'as the test says', credits: [] },
-      };
+      });
     },
   });
 
@@ -157,15 +154,6 @@ async function setupTest() {
     },
 
     // Begins a run of the thread that may dig once.
-    beginLimited: () =>
-      testHost.write(bench.feature, async (tx) => {
-        await bench.work.open(tx.wired, { id: 'call', cause: [] });
-
-        await bench.work.begin(tx.wired, 'call', {
-          run: { type: 'bench.job', id: 'job-1' },
-          maxActions: { 'yard.dig': 1 },
-        });
-      }),
     lookAgain: () => testHost.write(bench.feature, (tx) => bench.work.lookAgain(tx.wired, 'call')),
     stopJob: () =>
       testHost.write(bench.feature, (tx) => tx.stopCause({ type: 'bench.job', id: 'job-1' })),
@@ -456,70 +444,6 @@ test("it tries a full turn again at once for the user's message, and waits again
   await waitForQuiet();
 
   expect({ before, steps }).toStrictEqual({ before: 1, steps: [1, 2] });
-});
-
-test('it gives back the place of an action that never began, though the step ended before the answer came', async () => {
-  const ctx = await setupTest();
-
-  const off = new AbortController();
-  const again = new AbortController();
-
-  const judging = Promise.withResolvers<void>();
-  const isJudged = Promise.withResolvers<void>();
-  const results: string[] = [];
-
-  ctx.rules.judging = () => {
-    isJudged.resolve();
-
-    return judging.promise;
-  };
-
-  ctx.script.runStep = async (step) => {
-    const unread = await step.unread();
-
-    await step.commit((tx) => tx.take(unread));
-
-    if (results.length === 0) {
-      results.push('called off');
-
-      void toSettledResult(
-        step.act('call-1', 'yard.dig', { bed: 'north' }, { signal: off.signal }),
-      );
-
-      await isJudged.promise;
-
-      off.abort();
-
-      return;
-    }
-
-    const result = await step.act('call-2', 'yard.dig', { bed: 'south' }, { signal: again.signal });
-
-    results.push(result.kind);
-  };
-
-  await ctx.beginLimited();
-  await ctx.ring('first');
-
-  await waitForQuiet();
-
-  delete ctx.rules.judging;
-  judging.resolve();
-
-  await waitForQuiet();
-
-  await ctx.ring('second');
-
-  await waitForQuiet();
-
-  again.abort();
-
-  await waitForQuiet();
-
-  expect({ results, digs: ctx.digs.length }).toStrictEqual({
-    results: ['called off', 'stopped'],
-    digs: 1,
-  });
 });
 
 test("it steps at once for the user's message that came as the step of a full turn ended", async () => {

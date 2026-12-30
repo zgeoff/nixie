@@ -105,7 +105,7 @@ async function setupTest() {
     userID: user.id,
     operationsFor: () => [],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
   });
 
   const host = await startTestHost({

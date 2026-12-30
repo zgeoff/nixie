@@ -1,4 +1,4 @@
-import { defineFeature } from '@heynixie/kernel';
+import { declined, defineFeature } from '@heynixie/kernel';
 import type {
   Effect,
   InstalledUse,
@@ -17,7 +17,6 @@ import {
   WAIT_SUBJECT_TYPE,
 } from '../constants.ts';
 import { text } from '../messages/own-types.ts';
-import { readDelivered } from '../messages/read-delivered.ts';
 import { readDeliveriesForUpgrade } from '../messages/read-deliveries-for-upgrade.ts';
 import { readWasTyped } from '../messages/read-was-typed.ts';
 import { writeDelivery } from '../messages/write-delivery.ts';
@@ -31,12 +30,10 @@ import { writeMessageForgotten } from '../record/write-message-forgotten.ts';
 import { buildReadRestored } from '../restores/build-read-restored.ts';
 import { writeRestored } from '../restores/write-restored.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
-import { pickAllowed } from '../runs/pick-allowed.ts';
 import { readThreadsThatMay } from '../runs/read-threads-that-may.ts';
 import { writeInterrupted } from '../runs/write-interrupted.ts';
 import { writeLookDue } from '../runs/write-look-due.ts';
 import { writeRunBegan } from '../runs/write-run-began.ts';
-import { writeRunStopped } from '../runs/write-run-stopped.ts';
 import { THREADS_MIGRATIONS } from '../schema/threads-migrations.ts';
 import { readCause } from '../state/read-cause.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
@@ -52,38 +49,29 @@ import { writeTaken } from '../steps/write-taken.ts';
 import { readOwnThread } from '../thread/read-own-thread.ts';
 import { writeImportedInbox } from '../thread/write-imported-inbox.ts';
 import { writeThreadFinished } from '../thread/write-thread-finished.ts';
-import type { Finishing } from '../thread/write-thread-finished.ts';
 import { writeThreadOpened } from '../thread/write-thread-opened.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import type { KnownTriggers } from '../triggers/collect-triggers.ts';
 import { buildListWaits } from '../triggers/operations/build-list-waits.ts';
 import { buildStopWait } from '../triggers/operations/build-stop-wait.ts';
 import { buildWait } from '../triggers/operations/build-wait.ts';
-import { pickExpiresAtMs } from '../triggers/pick-expires-at-ms.ts';
 import { readMayStop } from '../triggers/read-may-stop.ts';
 import { readTriggerListings } from '../triggers/read-trigger-listings.ts';
-import { readWaitCount } from '../triggers/read-wait-count.ts';
-import { readWaitRefusal } from '../triggers/read-wait-refusal.ts';
-import { readWaitView } from '../triggers/read-wait-view.ts';
-import { readWaiterDraft } from '../triggers/read-waiter-draft.ts';
 import { readWaitsForUpgrade } from '../triggers/read-waits-for-upgrade.ts';
-import { readWhenWords } from '../triggers/read-when-words.ts';
 import { runWaitsCheck } from '../triggers/run-waits-check.ts';
 import type { TriggerDeps, WaitDefaults } from '../triggers/types.ts';
 import { WAITS_PROJECTION } from '../triggers/waits-projection.ts';
 import { writeAskerWaitEnd } from '../triggers/write-asker-wait-end.ts';
 import { writeAskerWaitSet } from '../triggers/write-asker-wait-set.ts';
+import { writeAskerWaitStopped } from '../triggers/write-asker-wait-stopped.ts';
 import { writeBrokenNotice } from '../triggers/write-broken-notice.ts';
-import { writeEndlessWaitsStopped } from '../triggers/write-endless-waits-stopped.ts';
 import { writeFiring } from '../triggers/write-firing.ts';
-import { writeHearing } from '../triggers/write-hearing.ts';
 import { writeImportedWait } from '../triggers/write-imported-wait.ts';
-import { writeOwnedWaitsStopped } from '../triggers/write-owned-waits-stopped.ts';
 import { writeThreadWaitsStopped } from '../triggers/write-thread-waits-stopped.ts';
-import { writeWaiterWaitSet } from '../triggers/write-waiter-wait-set.ts';
 import { writeWaitsHandedOn } from '../triggers/write-waits-handed-on.ts';
 import type {
   AnyMessageType,
+  Delivered,
   FileRefusal,
   GivenFiles,
   ThreadsScope,
@@ -105,6 +93,9 @@ const STEP_EVERY_MS = 60_000;
 const STEP_BACK_OFF_MS = 1000;
 const WAITS_EVERY_MS = 15 * 60_000;
 const WAITS_BACK_OFF_MS = 60_000;
+
+// How long nothing may offer a wait's trigger before the wait is marked broken and its thread is told,
+// so a restart that leaves a feature out for a while tells nobody.
 const SOURCE_GONE_MS = 60 * 60_000;
 
 const WAIT_DEFAULTS: WaitDefaults = {
@@ -169,7 +160,7 @@ export function createThreadsService(
     types: new Map(),
     fileTypes: new Map(),
     findListing: () => null,
-    triggers: { offers: new Map(), waiters: new Map() },
+    triggers: { offers: new Map() },
   };
 
   const isTrigger = (name: string) => known.triggers.offers.has(name);
@@ -209,52 +200,26 @@ export function createThreadsService(
     ...(options.triggerTargets === undefined ? {} : { targets: options.triggerTargets }),
     ...(options.wordRecent === undefined ? {} : { wordRecent: options.wordRecent }),
     tellBroken: kit.port((tx, threadID, broken) => writeBrokenNotice(tx, facts, threadID, broken)),
-    hear: kit.port((tx, request) => writeHearing(tx, facts, request)),
-  };
 
-  const stopWaitsOfEnded = async (tx: WriteTx<ThreadsScope>, finishing: Finishing) => {
-    if (finishing.leave === 'ended') {
-      await writeThreadWaitsStopped(tx, triggerDeps, finishing.threadID);
-    }
+    // A refused delivery may have given some of its files, so it takes back what it wrote.
+    deliver: kit.port(async (tx, request) => {
+      const delivered = await writeDelivery(tx, facts, request);
+
+      return delivered.kind === 'accepted' ? delivered : declined<Delivered>(delivered);
+    }),
   };
 
   const ports: ThreadsPorts = {
     deliver: kit.port((tx, request) => writeDelivery(tx, facts, request)),
     fire: kit.port((tx, request) => writeFiring(tx, triggerDeps, request)),
     readMayStop: kit.readPort((tx, query) => readMayStop(tx, triggerDeps, options.userID, query)),
-    setWait: kit.port((tx, feature, wait) => writeWaiterWaitSet(tx, triggerDeps, feature, wait)),
-    checkWait: kit.readPort(async (tx, feature, wait) => {
-      const draft = await readWaiterDraft(tx, options.operationsFor, feature, wait);
-
-      return readWaitRefusal(tx, triggerDeps, draft);
-    }),
-    pickExpiresAtMs: (when) => pickExpiresAtMs(triggerDeps.getKnown(), when),
-    describeWhen: kit.readPort(async (tx, when) => {
-      const zone = await readUserZone(tx);
-
-      return readWhenWords(tx, triggerDeps, when, zone);
-    }),
-    stopWait: kit.port((tx, feature, key) =>
-      writeOwnedWaitsStopped(tx, triggerDeps, { owner: 'waiter', feature, key }),
-    ),
     setAskerWait: kit.port((tx, feature, action, wait) =>
       writeAskerWaitSet(tx, triggerDeps, { feature, action, wait }),
     ),
     endAskerWait: kit.port(writeAskerWaitEnd),
     stopAskerWait: kit.port((tx, feature, key) =>
-      writeOwnedWaitsStopped(tx, triggerDeps, { owner: 'asker', feature, key }),
+      writeAskerWaitStopped(tx, triggerDeps, feature, key),
     ),
-    readWaitCount: kit.readPort(async (tx, feature, threadID) => {
-      await readOwnThread(tx, feature, threadID);
-
-      return readWaitCount(tx, triggerDeps, threadID);
-    }),
-    stopEndlessWaits: kit.port(async (tx, feature, threadID) => {
-      await readOwnThread(tx, feature, threadID);
-
-      return writeEndlessWaitsStopped(tx, triggerDeps, threadID);
-    }),
-    readWait: kit.readPort((tx, feature, key) => readWaitView(tx, triggerDeps, feature, key)),
     readThread: kit.readPort(async (tx, threadID) => {
       const thread = await readThreadRow(tx, threadID);
 
@@ -262,25 +227,15 @@ export function createThreadsService(
         ? null
         : { kind: thread.kind, state: thread.state, startedBy: thread.started_by };
     }),
-    readDelivered: kit.readPort(readDelivered),
     readThreadsThatMay: kit.readPort((tx, operations) =>
       readThreadsThatMay(tx, options.operationsFor, isTrigger, operations),
     ),
     open: kit.port((tx, opening) => writeThreadOpened(tx, options.operationsFor, opening)),
-    begin: kit.port((tx, beginning) => writeRunBegan(tx, options.operationsFor, beginning)),
+    begin: kit.port(writeRunBegan),
     finish: kit.port(async (tx, finishing) => {
       const run = await writeThreadFinished(tx, finishing);
 
-      await stopWaitsOfEnded(tx, finishing);
-
-      abortAfterCommit(tx, finishing.threadID);
-
-      return run;
-    }),
-    stop: kit.port(async (tx, finishing) => {
-      const run = await writeRunStopped(tx, facts, finishing);
-
-      await stopWaitsOfEnded(tx, finishing);
+      await writeThreadWaitsStopped(tx, triggerDeps, finishing.threadID);
 
       abortAfterCommit(tx, finishing.threadID);
 
@@ -318,11 +273,6 @@ export function createThreadsService(
 
       return true;
     }),
-    readAllowed: kit.readPort(async (tx, threadID) => {
-      const thread = await readThreadRow(tx, threadID);
-
-      return thread === null ? null : pickAllowed(thread, options.operationsFor, isTrigger);
-    }),
     readRecord: kit.readPort(async (tx, feature, read) => {
       await readOwnThread(tx, feature, read.threadID);
 
@@ -355,8 +305,6 @@ export function createThreadsService(
     kit.projection(ZONES_PROJECTION),
   ];
 
-  const sourceGoneMs = options.sourceGoneMs ?? SOURCE_GONE_MS;
-
   const waitsWorker = kit.worker({
     name: 'waits',
     everyMs: WAITS_EVERY_MS,
@@ -365,7 +313,7 @@ export function createThreadsService(
     // A forgotten wait ends in a pause too, and tells its source, so the source's timers stop.
     runsWhileHeld: true,
     wakesOn: { forgets: [WAIT_SUBJECT_TYPE] },
-    work: (ctx) => runWaitsCheck(ctx, triggerDeps, sourceGoneMs),
+    work: (ctx) => runWaitsCheck(ctx, triggerDeps, SOURCE_GONE_MS),
   });
 
   const noteRestored = kit.port(writeRestored);

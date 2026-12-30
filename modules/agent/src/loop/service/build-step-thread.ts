@@ -1,5 +1,5 @@
 import type { ActionResult, Scope, ShortIDs } from '@heynixie/kernel';
-import type { Message, OverLimit, Step } from '@heynixie/threads';
+import type { Message, Step } from '@heynixie/threads';
 import { findMessageType } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { actOnce } from '../../act-once.ts';
@@ -13,7 +13,7 @@ import { readCutActionID } from './read-cut-action-id.ts';
 import type { ModelThreadsOptions } from './types.ts';
 
 // Asks for the action of one tool use.
-type AskAction = (operation: string, input: unknown) => Promise<ActionResult | OverLimit>;
+type AskAction = (operation: string, input: unknown) => Promise<ActionResult>;
 
 export interface StepThreadParts {
   // Left out for a thread that gets none now.
@@ -104,7 +104,7 @@ export function buildStepThread<S extends Scope>(
   // found no action.
   const useThrough = async (
     use: ToolUse,
-    ask: (operation: string, input: unknown) => Promise<ActionResult | OverLimit | null>,
+    ask: (operation: string, input: unknown) => Promise<ActionResult | null>,
   ): Promise<KeyedUse | null> => {
     const heard: { isCut: boolean; isMissing: boolean; questionShortID: string | null } = {
       isCut: false,
@@ -112,7 +112,7 @@ export function buildStepThread<S extends Scope>(
       questionShortID: null,
     };
 
-    const hearResult = (result: ActionResult | OverLimit) => {
+    const hearResult = (result: ActionResult) => {
       heard.isCut = result.kind === 'failed' && result.reason === CUT_ACTION_TEXT;
       heard.questionShortID = result.kind === 'asked' ? result.shortID : null;
     };
