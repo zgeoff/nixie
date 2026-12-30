@@ -2,43 +2,29 @@ import { CONTEXT_CHARS, CONTEXT_LINES } from '../constants.ts';
 import type { ChatLine } from '../types.ts';
 import type { CallLine } from './types.ts';
 
-interface PickedContext {
-  // What a new session is told, or null when nothing was said yet.
-  readonly text: string | null;
-  readonly lines: readonly CallLine[];
-}
-
+// What a new session is told, or null when nothing was said yet.
 export function pickContext(
   lines: readonly CallLine[],
   chat: readonly ChatLine[],
   ownerName: string,
-): PickedContext {
+): string | null {
   const picked = collectLines(lines.filter((line) => !line.isCutShort));
   const recent = collectLines(chat);
 
   const sections = [
     ...(recent.length === 0
       ? []
-      : [
-          `The latest of your chat with ${ownerName}, oldest first:\n${recent.map((one) => one.text).join('\n')}`,
-        ]),
+      : [`The latest of your chat with ${ownerName}, oldest first:\n${recent.join('\n')}`]),
     ...(picked.length === 0
       ? []
-      : [
-          `What was said and done on this call so far, oldest first:\n${picked.map((one) => one.text).join('\n')}`,
-        ]),
+      : [`What was said and done on this call so far, oldest first:\n${picked.join('\n')}`]),
   ];
 
-  return {
-    text: sections.length === 0 ? null : sections.join('\n\n'),
-    lines: picked.map((one) => one.line),
-  };
+  return sections.length === 0 ? null : sections.join('\n\n');
 }
 
-function collectLines<Line extends CallLine | ChatLine>(
-  lines: readonly Line[],
-): readonly { readonly line: Line; readonly text: string }[] {
-  const picked: { readonly line: Line; readonly text: string }[] = [];
+function collectLines(lines: readonly (CallLine | ChatLine)[]): readonly string[] {
+  const picked: string[] = [];
   let left = CONTEXT_CHARS;
 
   for (const line of lines.slice(-CONTEXT_LINES).toReversed()) {
@@ -49,7 +35,7 @@ function collectLines<Line extends CallLine | ChatLine>(
     });
 
     if (written.length <= left) {
-      picked.unshift({ line, text: written });
+      picked.unshift(written);
 
       left -= written.length;
     }

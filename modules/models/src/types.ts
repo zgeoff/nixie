@@ -122,8 +122,8 @@ export interface Provider<Profile> {
   // Whether it bills a plan of the user's, which they sign in to.
   readonly isPlan?: true;
 
-  // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
-  readonly pricesFrom?: string;
+  // The day its prices were listed, as YYYY-MM-DD.
+  readonly pricesFrom: string;
 
   // added is the user's own entry for the model.
   readonly buildProfile: (choice: ModelChoice, added?: AddedModel) => Profile;

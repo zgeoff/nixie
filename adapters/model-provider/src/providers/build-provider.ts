@@ -11,15 +11,14 @@ interface ProviderSpec<Connect> {
   readonly connect: Connect;
   readonly models: readonly ListedModel[];
 
-  // The day its prices were listed. Left out for prices that the user typed.
-  readonly pricesFrom?: string;
+  // The day its prices were listed.
+  readonly pricesFrom: string;
 
   // The API, the address and the form of the credential, which no choice of the user's changes.
   readonly route: Pick<ProviderProfile, 'api' | 'baseURL' | 'credential'>;
   readonly pickCredential?: (choice: ModelChoice) => ProviderProfile['credential'];
   readonly canPinUpstream?: true;
   readonly isPlan?: true;
-  readonly unlisted?: ProviderProfile['unlisted'];
 }
 
 export function buildProvider<Connect>(spec: ProviderSpec<Connect>): ModelSource<Connect> {
@@ -39,9 +38,9 @@ export function buildProvider<Connect>(spec: ProviderSpec<Connect>): ModelSource
       model: choice.model,
       effort: parseEffort(choice.effort),
       cacheLifetime: choice.cacheFor === 'hour' ? 'long' : 'short',
-      ...pickUnlisted(spec, choice.model, added),
+      ...pickUnlisted(spec.models, choice.model, added),
     }),
-    ...(spec.pricesFrom === undefined ? {} : { pricesFrom: spec.pricesFrom }),
+    pricesFrom: spec.pricesFrom,
     findPrice: (model, usage, added) => {
       const found = added === undefined ? (rates.get(model) ?? null) : toModelPrices(added.prices);
 
@@ -58,7 +57,6 @@ function toOffered(model: ListedModel): OfferedModel {
     efforts: model.efforts,
     prices: model.rates,
     ...(model.pictures === undefined ? {} : { pictures: model.pictures }),
-    ...(model.canLoadTools === undefined ? {} : { canLoadTools: model.canLoadTools }),
   };
 }
 
@@ -67,18 +65,14 @@ function parseEffort(effort: string): Effort {
   return isOneOf(effort, EFFORTS) ? effort : 'medium';
 }
 
-// Only the user or the deployment can say how much a model holds that the provider package lacks. The
-// package knows the rest of them better.
+// Only the user can say how much a model holds that the provider package lacks. The package knows the
+// rest of them better.
 function pickUnlisted(
-  spec: Pick<ProviderSpec<unknown>, 'models' | 'unlisted'>,
+  models: readonly ListedModel[],
   model: string,
   added: AddedModel | undefined,
 ): Pick<ProviderProfile, 'unlisted'> {
-  const isKnown = spec.unlisted === undefined && spec.models.some((listed) => listed.id === model);
-
-  if (added !== undefined && !isKnown) {
-    return { unlisted: { contextWindow: added.contextWindow } };
-  }
-
-  return spec.unlisted === undefined ? {} : { unlisted: spec.unlisted };
+  return added === undefined || models.some((listed) => listed.id === model)
+    ? {}
+    : { unlisted: { contextWindow: added.contextWindow } };
 }

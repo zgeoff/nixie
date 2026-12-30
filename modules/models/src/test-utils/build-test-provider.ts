@@ -47,6 +47,7 @@ export function buildTestProvider(options: TestProviderOptions): Provider<TestPr
     },
     reaches: { origin },
     models,
+    pricesFrom: '2027-03-01',
     ...(options.canPinUpstream === undefined ? {} : { canPinUpstream: true }),
     ...(options.isPlan === undefined ? {} : { isPlan: true }),
     buildProfile: (choice, added) => ({

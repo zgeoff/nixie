@@ -1,5 +1,4 @@
 import type { Clock } from '@zgeoff/std';
-import { parseGuestFrame } from '../protocol/parse-guest-frame.ts';
 import type { HostFrame } from '../protocol/types.ts';
 import type {
   MemoryKillRead,
@@ -8,6 +7,7 @@ import type {
   ModelRequest,
   ProviderProfile,
 } from '../types.ts';
+import { parseProviderEvent } from './parse-provider-event.ts';
 import { pickMemoryKillEnd } from './pick-memory-kill-end.ts';
 import { resolveBeforeAbort } from './resolve-before-abort.ts';
 import { startSandboxWatch } from './start-sandbox-watch.ts';
@@ -28,8 +28,8 @@ export interface GuestChannel {
   readonly messages: AsyncIterable<Uint8Array>;
   readonly stop: () => Promise<unknown>;
 
-  // the guest's sandbox, when it counts the processes its memory limit killed
-  readonly memory?: GuestMemory;
+  // what the guest's sandbox says of the processes its memory limit killed
+  readonly memory: GuestMemory;
 }
 
 export interface SandboxProviderPlan {
@@ -83,15 +83,16 @@ async function* streamFromGuest(
 
   const channel = started.value.channel;
 
-  const watch =
-    channel.memory === undefined
-      ? null
-      : startSandboxWatch({ readKills: channel.memory.readKills, clock: plan.clock, signal });
+  const watch = startSandboxWatch({
+    readKills: channel.memory.readKills,
+    clock: plan.clock,
+    signal,
+  });
 
   try {
     yield* readGuestAnswer(channel, { plan, request, signal, watch });
   } finally {
-    watch?.stop();
+    watch.stop();
 
     await stopWithinWait(channel, plan.clock);
   }
@@ -148,12 +149,9 @@ interface GuestRequest {
   readonly plan: SandboxProviderPlan;
   readonly request: ModelRequest;
   readonly signal: AbortSignal;
-
-  // null for a guest whose sandbox can't be asked whether it still works
-  readonly watch: SandboxWatch | null;
+  readonly watch: SandboxWatch;
 }
 
-const REQUEST_NUMBER = 0;
 const CLOSED_DETAIL = 'the provider guest closed its channel before it answered';
 const LOST_DETAIL = 'the sandbox of the provider guest stopped answering';
 
@@ -185,13 +183,11 @@ async function* readGuestAnswer(
 
   const requestFrame: HostFrame = {
     type: 'request',
-    request: REQUEST_NUMBER,
     profile: guest.plan.profile,
     body: guest.request,
   };
 
-  const cut =
-    guest.watch === null ? guest.signal : AbortSignal.any([guest.signal, guest.watch.lost]);
+  const cut = AbortSignal.any([guest.signal, guest.watch.lost]);
 
   const sent = await resolveBeforeAbort(sendFrame(channel, requestFrame), cut);
 
@@ -209,7 +205,8 @@ async function* readGuestAnswer(
     }
 
     reader.take();
-    guest.watch?.noteFrame();
+    guest.watch.noteFrame();
+
     const step = pickStep(read.value);
 
     if (step.isGuestFailure) {
@@ -268,10 +265,6 @@ async function readNextFrame(iterator: AsyncIterator<Uint8Array>): Promise<Frame
 }
 
 async function readKillsBefore(channel: GuestChannel, clock: Clock): Promise<MemoryKillRead> {
-  if (channel.memory === undefined) {
-    return { kind: 'unsupported' };
-  }
-
   const limit = new AbortController();
 
   try {
@@ -319,7 +312,7 @@ async function resolveMemoryKillEnd(
   end: ModelEvent,
   before: MemoryKillRead,
 ): Promise<ModelEvent> {
-  if (channel.memory === undefined || before.kind !== 'count') {
+  if (before.kind !== 'count') {
     return end;
   }
 
@@ -329,10 +322,6 @@ async function resolveMemoryKillEnd(
 }
 
 async function readMemoryKills(channel: GuestChannel): Promise<MemoryKillRead> {
-  if (channel.memory === undefined) {
-    return { kind: 'unsupported' };
-  }
-
   try {
     return await channel.memory.readKills(AbortSignal.timeout(MEMORY_READ_MS));
   } catch {
@@ -364,17 +353,15 @@ function pickStep(read: FrameRead): Step {
     return { event: buildGuestFailure(CLOSED_DETAIL), isEnd: true, isGuestFailure: true };
   }
 
-  const frame = parseGuestFrame(parseJSON(DECODER.decode(read.value)));
+  const event = parseProviderEvent(parseJSON(DECODER.decode(read.value)));
 
-  if (frame === null || frame.request !== REQUEST_NUMBER) {
+  if (event === null) {
     return {
       event: buildGuestFailure('the provider guest sent a frame the host refused'),
       isEnd: true,
       isGuestFailure: true,
     };
   }
-
-  const { request: _request, ...event } = frame;
 
   return {
     event,
@@ -398,7 +385,7 @@ async function readAbortEnd(
   reader: FrameReader,
   clock: Clock,
 ): Promise<ModelEvent> {
-  void sendFrame(channel, { type: 'abort', request: REQUEST_NUMBER });
+  void sendFrame(channel, { type: 'abort' });
 
   const deadline = new AbortController();
 

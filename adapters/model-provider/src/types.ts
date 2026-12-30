@@ -45,7 +45,7 @@ export interface ProviderProfile {
   // short keeps the provider's prompt cache for minutes, long for an hour
   readonly cacheLifetime: 'short' | 'long';
 
-  // set for a model that the provider package doesn't list, such as one that runs at home
+  // set for a model that the user added and the provider package doesn't list
   readonly unlisted?: { readonly contextWindow: number };
 }
 
@@ -83,7 +83,6 @@ export interface ListedModel {
 
   // null for a model that sees no picture
   readonly pictures?: PictureLimits | null;
-  readonly canLoadTools?: boolean;
 }
 
 export type { MemoryKillRead } from '@heynixie/sandbox';

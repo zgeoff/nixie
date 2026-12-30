@@ -69,7 +69,6 @@ const REQUEST_ID_SAMPLE = '0'.repeat(36);
 function pickRequestLimit(profile: ProviderProfile): number {
   const besideRequest = {
     type: 'request',
-    request: 0,
     profile: toGuestProfile(profile, REQUEST_ID_SAMPLE),
     body: null,
   };

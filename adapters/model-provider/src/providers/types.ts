@@ -122,8 +122,8 @@ export interface ModelSource<Connect> {
   // Whether it bills a plan of the user's, which they sign in to.
   readonly isPlan?: true;
 
-  // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
-  readonly pricesFrom?: string;
+  // The day its prices were listed, as YYYY-MM-DD.
+  readonly pricesFrom: string;
   readonly buildProfile: (choice: ModelChoice, added?: AddedModel) => ProviderProfile;
 
   // Dollars, or null when no price is known.
