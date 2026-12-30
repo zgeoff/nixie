@@ -1,24 +1,15 @@
 import invariant from 'tiny-invariant';
-import type {
-  FeaturePart,
-  InstructionsOptions,
-  PromptContexts,
-  PromptEntry,
-  PromptValues,
-} from '../types.ts';
+import type { InstructionsOptions, PromptShape } from '../types.ts';
 import { SAFETY_TEXT } from './safety-text.ts';
-
-type SessionContext = PromptContexts['session'];
-
-const sessionPaths = ['persona', 'owner.name'] as const;
 
 // The prompt's own parts. A placement under one of these names would take that part's words or its turn
 // in the order, so a distribution can't use them.
 const OWN_PARTS = ['persona', 'conversation', 'placement', 'output', 'safetyDelivered', 'safety'];
 
+// No model reads this prompt any more. The user can still read and reset the edits they made to it.
 export function buildSessionPrompt(
   options: Pick<InstructionsOptions, 'placements' | 'safetyDelivered'>,
-): PromptEntry<SessionContext> {
+): PromptShape {
   const placements = options.placements ?? {};
   const taken = Object.keys(placements).find((name) => OWN_PARTS.includes(name));
 
@@ -30,29 +21,18 @@ export function buildSessionPrompt(
   const slots = Object.keys(placements).map((name) => `{{ parts.${name} }}`);
 
   return {
-    paths: sessionPaths,
-    buildValues: buildSessionValues,
+    paths: ['persona', 'owner.name'],
     parts: {
-      persona: {
-        text: '{{ persona }}',
-        suffix: '\n\n',
-        isShown: (context) => context.persona.trim() !== '',
-      },
-      conversation: { text: '', suffix: '\n\n' },
+      persona: { text: '{{ persona }}' },
+      conversation: { text: '' },
       ...Object.fromEntries(
-        Object.entries(placements).map(([name, placement]) => [name, buildFeaturePart(placement)]),
+        Object.entries(placements).map(([name, placement]) => [name, { text: placement.text }]),
       ),
-      placement: {
-        text: `Where you put things:${slots.join('')}`,
-        suffix: '\n\n',
-        isShown: (context) =>
-          Object.values(placements).some((placement) => isReached(placement, context.features)),
-      },
+      placement: { text: `Where you put things:${slots.join('')}` },
       output: {
         text: "Only text written outside a tool call is sent to {{ owner.name }}. Your thinking is never sent. Before you report a message as lost, check the log. Text written before or between tool calls in a turn is sent, as well as the final text. At any moment, {{ owner.name }} can interrupt a turn with a new message. A reply that {{ owner.name }}'s message cut off never reached {{ owner.name }}: answer the message, and finish the cut answer only if it still matters.",
-        suffix: '\n\n',
       },
-      safetyDelivered: buildFeaturePart(options.safetyDelivered ?? { text: '', features: [] }),
+      safetyDelivered: { text: options.safetyDelivered?.text ?? '' },
       safety: {
         text: `${SAFETY_TEXT}{{ parts.safetyDelivered }}`,
       },
@@ -60,19 +40,4 @@ export function buildSessionPrompt(
     template:
       '{{ parts.persona }}{{ parts.conversation }}{{ parts.placement }}{{ parts.output }}{{ parts.safety }}',
   };
-}
-
-function buildSessionValues(context: SessionContext): PromptValues<typeof sessionPaths> {
-  return { persona: context.persona.trim(), 'owner.name': context.owner.name };
-}
-
-function buildFeaturePart(part: FeaturePart) {
-  return {
-    text: part.text,
-    isShown: (context: SessionContext) => isReached(part, context.features),
-  };
-}
-
-function isReached(part: FeaturePart, features: readonly string[]): boolean {
-  return part.features.some((feature) => features.includes(feature));
 }

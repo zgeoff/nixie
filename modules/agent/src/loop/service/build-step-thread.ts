@@ -251,7 +251,6 @@ export function buildStepThread<S extends Scope>(
                   threadID,
                   turnID: end.turnID,
                   outcome: end.outcome,
-                  ...(end.interruptedBy === undefined ? {} : { interruptedBy: end.interruptedBy }),
                   failure: end.failure ?? null,
                 }),
               );

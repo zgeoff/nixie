@@ -60,7 +60,6 @@ export async function writeInputs(
       payload: {
         text: message.text,
         from: message.from,
-        ...(message.sender === undefined ? {} : { sender: message.sender }),
         ...toPastedPayload(message),
         ...pickDeviceFacts(message),
         ...(message.changed === undefined ? {} : { changed: { ...message.changed } }),

@@ -1482,9 +1482,6 @@ test.each([{ kind: 'owner' }, { kind: 'peer', inboxID: 'inlet' }] as const)(
       interrupted: [...bedRecords, ...ridgeRecords].flatMap((record) =>
         record.kind === 'interrupt' ? [record.post] : [],
       ),
-      interruptionSources: ctx.turnEnds.flatMap((end) =>
-        end.interruptedBy === undefined ? [] : [end.interruptedBy],
-      ),
       bedTurns: bedRecords.flatMap((record) =>
         record.kind === 'turn-ended' ? [record.outcome] : [],
       ),
@@ -1497,7 +1494,6 @@ test.each([{ kind: 'owner' }, { kind: 'peer', inboxID: 'inlet' }] as const)(
       newInputs: ctx.requests.filter(ctx.isFor('Allow for wind.')).length,
     }).toStrictEqual({
       interrupted: [written.post, written.post],
-      interruptionSources: [written.post, written.post],
       bedTurns: ['interrupted', 'finished'],
       ridgeTurns: [
         { outcome: 'interrupted', silent: false },

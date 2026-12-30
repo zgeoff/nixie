@@ -118,7 +118,7 @@ export function buildSmall(
   const words = createModelWords({ readZone, files: null });
 
   const chatting = createConversation({
-    renderSystem: () => Promise.resolve(SYSTEM_PROMPT),
+    readPrompt: () => Promise.resolve({ system: SYSTEM_PROMPT }),
     ownerName: OWNER_NAME,
     readZone,
     wordForUser: (wired, message): Promise<string | null> =>

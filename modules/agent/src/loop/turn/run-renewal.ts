@@ -150,7 +150,6 @@ function toHistoryItem(message: ThreadMessage, kept: KeptFiles, newID: () => str
     from: message.from,
     atMs: message.atMs,
     text: message.text ?? '',
-    ...(message.sender === undefined ? {} : { sender: message.sender }),
     ...pickMessageTags(message),
     ...pickDeviceFacts(message),
     ...(message.isSpoken === true ? { isSpoken: true } : {}),

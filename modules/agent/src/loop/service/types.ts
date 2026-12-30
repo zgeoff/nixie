@@ -34,7 +34,6 @@ import type {
   ToolStep,
   ToolSurface,
   TurnEnded,
-  TurnFailure,
 } from '../../types.ts';
 import type { ModelWords } from '../../words/types.ts';
 import type { Definitions, Outage, TurnAudience } from '../turn/types.ts';
@@ -251,12 +250,12 @@ export interface ModelReply {
   readonly text: string;
 }
 
-export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome' | 'interruptedBy'> {
+export interface ModelTurnEnd extends Pick<TurnEnded, 'turnID' | 'outcome'> {
   readonly threadID: string;
 
   // Why the turn failed, or null for any other end. The thread itself says nothing of it, so the
   // feature tells whoever reads the thread.
-  readonly failure: TurnFailure | null;
+  readonly failure: string | null;
 }
 
 export interface SummaryTarget {
@@ -275,17 +274,13 @@ export interface ModelThreadsOptions<S extends Scope> extends Pick<
   'slots' | 'userSlots'
 > {
   // The system prompt, read as each turn begins. A transcript keeps the one it opened with, and a changed
-  // one opens the next transcript.
-  readonly renderSystem: (tx: ReadTx<S>, threadID: string) => Promise<string>;
-  readonly readPrompt?: (
+  // one opens the next transcript. persona is the part that says who the model is, so a restart can tell
+  // the thread that this part changed. Left out, the thread hears of no such change.
+  readonly readPrompt: (
     tx: ReadTx<S>,
     inboxID: string,
     context: PromptContext,
   ) => Promise<Pick<Definitions, 'system' | 'versions'> & Partial<Pick<Definitions, 'persona'>>>;
-
-  // The part of the system prompt that says who the model is, so a restart can tell the thread that this
-  // part changed. Left out, the thread hears of no such change.
-  readonly readPersona?: (tx: ReadTx<S>, threadID: string) => Promise<string>;
 
   // The instruction for a summary of the requested length.
   readonly renderCompaction?: (

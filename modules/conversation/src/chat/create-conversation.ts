@@ -84,7 +84,6 @@ type ReadAudience = NonNullable<ModelThreadsOptions<ChatScope>['readAudience']>;
 
 export function createConversation(options: CreateConversationOptions) {
   const renderCompaction = options.renderCompaction;
-  const readPersona = options.readPersona;
   const ordinaryOptions = options.ordinary;
 
   const inboxTypes = createInboxMessageTypes((wired, input): Promise<OrdinaryMessage | null> => {
@@ -98,9 +97,7 @@ export function createConversation(options: CreateConversationOptions) {
   const chat = agent.modelThreads.use<ChatScope>({
     slots: options.ordinary?.slots ?? 1,
     ...(options.ordinary?.userSlots === undefined ? {} : { userSlots: options.ordinary.userSlots }),
-    renderSystem: (tx, inboxID) => options.renderSystem(tx.wired, inboxID),
-    ...(options.readPrompt === undefined ? {} : { readPrompt: options.readPrompt }),
-    ...(readPersona === undefined ? {} : { readPersona: (tx) => readPersona(tx.wired) }),
+    readPrompt: options.readPrompt,
     ...(renderCompaction === undefined
       ? {}
       : {
@@ -217,7 +214,7 @@ export function createConversation(options: CreateConversationOptions) {
 
     await kit.uses.messages.deliver(tx.wired, end.threadID, 'failed', {
       key: `failed/${end.turnID}`,
-      value: { text: end.failure.text, turnID: end.turnID },
+      value: { text: end.failure, turnID: end.turnID },
 
       wake: false,
     });

@@ -16,7 +16,7 @@ export const TALK_MODEL_SUBJECT = 'talk.model';
 export function buildTalkFeature() {
   const work = agent.modelThreads.use<TalkScope>({
     slots: 1,
-    renderSystem: () => Promise.resolve('You are the assistant of a test.'),
+    readPrompt: () => Promise.resolve({ system: 'You are the assistant of a test.' }),
   });
 
   const kit = defineFeature<object>()({

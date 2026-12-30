@@ -517,7 +517,7 @@ export function createOrdinaryThreads(deps: Dependencies) {
           threadID: source.threadID,
           key,
           author: { kind: 'agent', agentID: source.agentID },
-          words: { text: end.failure.text },
+          words: { text: end.failure },
           recipients: [],
           turnID: end.turnID,
         },

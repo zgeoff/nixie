@@ -104,7 +104,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const filing = buildNixieFiles(storage, (bytes) => bytes);
 
     const chat = createConversation({
-      renderSystem: () => Promise.resolve('You help your human.'),
+      readPrompt: () => Promise.resolve({ system: 'You help your human.' }),
       ownerName: 'your human',
       readZone,
       wordForUser: (wired, message) => {

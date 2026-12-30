@@ -50,7 +50,7 @@ export function createTestConversation(options: TestConversationOptions) {
   const readZone = () => Promise.resolve(zone);
 
   const chat = createConversation({
-    renderSystem: () => Promise.resolve('Answer briefly.'),
+    readPrompt: () => Promise.resolve({ system: 'Answer briefly.' }),
     ownerName: 'Robin',
     readZone,
     wordForUser: () => Promise.resolve(null),

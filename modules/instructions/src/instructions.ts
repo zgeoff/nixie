@@ -28,7 +28,6 @@ import { readHeldPrompt } from './state/read-held-prompt.ts';
 import { readThreadPromptTexts } from './state/read-thread-prompt-texts.ts';
 import type {
   InstructionsOptions,
-  PromptContexts,
   PromptProfile,
   PromptWithoutSafety,
   ThreadPromptFacts,
@@ -135,15 +134,6 @@ export function instructions(options: InstructionsOptions) {
             : profile.instructions,
       };
     }),
-
-    // The session prompt from the persona and overrides committed so far. Call it after the host
-    // has started, when the replay has filled them in.
-    renderSession: (context: Omit<PromptContexts['session'], 'persona'>) =>
-      renderPrompt(
-        definitions.session,
-        { ...context, persona: pickPersona() },
-        collectUsed()['session'],
-      ),
 
     // A prompt that another package brought, from the values it names.
     render: (

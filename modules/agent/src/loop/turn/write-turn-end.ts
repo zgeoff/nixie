@@ -1,4 +1,3 @@
-import type { TurnFailure } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
@@ -24,13 +23,6 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
   const isSilent = end.outcome === 'finished' && end.silent === true;
   const failure = end.outcome === 'failed' ? await readFailure(run, turnID, end.reason) : null;
 
-  const interrupt = run.records.findLast(
-    (record) => record.kind === 'interrupt' && record.turnID === turnID,
-  );
-
-  const post =
-    end.outcome === 'interrupted' && interrupt?.kind === 'interrupt' ? interrupt.post : undefined;
-
   await run.ctx.write(async (tx) => {
     await appendLoopEvent(tx, threadID, LOOP_KINDS.turnEnded, {
       clear: {
@@ -47,7 +39,6 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
       turnID,
       outcome: end.outcome,
       ...(failure === null ? {} : { failure }),
-      ...(post === undefined ? {} : { interruptedBy: post }),
       ...pickOpenedScope(run.records, turnID),
     });
   });
@@ -55,21 +46,14 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
   sendUpdate(run.runtime, { kind: 'turn-ended', threadID, turnID, outcome: end.outcome });
 }
 
-async function readFailure(
-  run: StepRun,
-  turnID: string,
-  reason: FailureReason,
-): Promise<TurnFailure> {
+async function readFailure(run: StepRun, turnID: string, reason: FailureReason): Promise<string> {
   const limitKill = reason.kind === 'unanswered' ? findLimitKill(run, turnID) : null;
   const outOfMemory = limitKill === null ? null : await readDetail(run, limitKill);
 
-  return {
-    text: renderTurnFailure(reason, {
-      outOfMemory,
-      pictures: pickHeldPictures(run),
-    }),
-    lastError: outOfMemory === null ? await readLastError(run, turnID) : null,
-  };
+  return renderTurnFailure(reason, {
+    outOfMemory,
+    pictures: pickHeldPictures(run),
+  });
 }
 
 // The turn's last request when the memory limit of its sandbox killed it, whose detail is nixie's own
@@ -101,23 +85,4 @@ function pickHeldPictures(run: StepRun): TurnFailureFacts['pictures'] {
     .reduce((total, record) => total + buildRecordTally(record).count, 0);
 
   return limit === null || count === 0 ? null : { count, limit };
-}
-
-// The detail of the newest request that failed since the turn's last answer, because the answer ended
-// any row of failures before it. A request that a restart cut has none.
-async function readLastError(run: StepRun, turnID: string): Promise<string | null> {
-  const answer = run.records.findLast((record) => record.kind === 'message');
-
-  const last = run.records.findLast(
-    (record) =>
-      record.kind === 'request-ended' &&
-      record.turnID === turnID &&
-      record.seq > (answer?.seq ?? 0) &&
-      record.error !== null &&
-      !isFailedCompaction(record),
-  );
-
-  const detail = last === undefined ? null : await readDetail(run, last);
-
-  return detail === '' ? null : detail;
 }

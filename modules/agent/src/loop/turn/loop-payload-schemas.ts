@@ -15,7 +15,6 @@ const pasted = z.array(
 const input = z.object({
   text: z.string(),
   from: z.string().exactOptional(),
-  sender: z.string().exactOptional(),
   zone: z.string().exactOptional(),
   session: z.string().exactOptional(),
   writtenAtMs: z.number().exactOptional(),
@@ -114,7 +113,6 @@ const historyMessage = z.object({
   from: z.string().exactOptional(),
   atMs: z.number(),
   text: z.string(),
-  sender: z.string().exactOptional(),
   shortID: z.string().exactOptional(),
   messageType: z.string().exactOptional(),
   zone: z.string().exactOptional(),

@@ -1,12 +1,6 @@
 import invariant from 'tiny-invariant';
 import { INSTRUCTIONS_NAME, PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
-import type {
-  AddedContext,
-  AddedPrompt,
-  InstructionsOptions,
-  PromptEntry,
-  PromptRegistry,
-} from '../types.ts';
+import type { AddedPrompt, InstructionsOptions, PromptRegistry, PromptShape } from '../types.ts';
 import { buildSessionPrompt } from './build-session-prompt.ts';
 import { sharedPrompt } from './shared-prompt.ts';
 
@@ -36,7 +30,7 @@ export function buildPromptRegistry(
   };
 }
 
-function buildAddedEntry(prompt: AddedPrompt): PromptEntry<AddedContext> {
+function buildAddedEntry(prompt: AddedPrompt): PromptShape {
   invariant(
     !(TEMPLATE_PART in prompt.parts),
     `${TEMPLATE_PART} names the layout, so no part can take the name`,
@@ -44,7 +38,6 @@ function buildAddedEntry(prompt: AddedPrompt): PromptEntry<AddedContext> {
 
   return {
     paths: prompt.values,
-    buildValues: (context) => ({ ...context.values, persona: context.persona.trim() }),
     parts: Object.fromEntries(Object.entries(prompt.parts).map(([name, text]) => [name, { text }])),
     template: prompt.template,
   };
