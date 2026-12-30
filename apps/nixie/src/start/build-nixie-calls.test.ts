@@ -668,7 +668,7 @@ test('it gives a call the selected agent’s tools and prompt', async () => {
   expect(session.tools).not.toContain('spending_read');
 });
 
-test('it opens a call with the memory index, and leaves the whole text of each memory out', async () => {
+test('it opens a call with the memory index, and leaves out a text that its short line doesn’t hold', async () => {
   const ctx = await setupTest();
 
   const remembered = await ctx.desk.act('memory.remember', {
