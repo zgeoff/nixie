@@ -76,7 +76,7 @@ test('it sends each result straight after the answer that made the call, before 
   const ctx = setupTest();
   const base = { seq: 1, atMs: 1, erased: false, turnID: 'turn-1' } as const;
 
-  const end = (toolUseID: string): LoopRecord => ({
+  const buildResult = (toolUseID: string): LoopRecord => ({
     ...base,
     eventID: `result of ${toolUseID}`,
     kind: 'tool-use-ended',
@@ -104,8 +104,8 @@ test('it sends each result straight after the answer that made the call, before 
       reply: null,
     },
     ctx.build('input', 'wait'),
-    end('call-1'),
-    end('call-2'),
+    buildResult('call-1'),
+    buildResult('call-2'),
     ctx.build('context', 'memories'),
   ];
 

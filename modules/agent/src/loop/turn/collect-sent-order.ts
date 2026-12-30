@@ -49,7 +49,6 @@ export function collectSentOrder(records: readonly LoopRecord[]): readonly LoopR
   return ordered;
 }
 
-// Right after the answer that made the call and the results that follow it, or last when no answer did.
 // A message can join the turn while a call waits for your approval, and a provider refuses a call whose
 // result doesn't come straight after it.
 function pickResultIndex(ordered: readonly LoopRecord[], toolUseID: string): number {
