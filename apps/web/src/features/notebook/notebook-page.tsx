@@ -67,7 +67,11 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
               {OWN_NOTES_LABEL}
             </h2>
             <NotesResults
-              empty="The assistant has no notes of its own."
+              empty={
+                search.whose === undefined
+                  ? 'The assistant has no notes of its own.'
+                  : 'No notes to show.'
+              }
               label={OWN_NOTES_LABEL}
               read={{ ...read, input: { ...read.input, isPrivate: true } }}
             />
