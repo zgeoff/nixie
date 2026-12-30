@@ -287,6 +287,45 @@ test('it rolls back a new history thread, reuses its committed identity across r
   });
 });
 
+test('it forgets a message that only the inbox of a kept thread holds', async () => {
+  const ctx = await setupTest();
+
+  const imported = await ctx.host.write(ctx.conversation, (tx) =>
+    ctx.writeHistory(tx.wired, 'old-inbox'),
+  );
+
+  const messageID = ctx.original.previous.messageID;
+
+  const forgotten = await ctx.host.capability().act('conversation.forget', { messageID });
+  const again = await ctx.host.capability().act('conversation.forget', { messageID });
+
+  const read = await ctx.host.capability().act('conversation.read-thread', {
+    threadID: schemas.threadIDInput.parse(imported.threadID),
+  });
+
+  expect({
+    forgotten: pickDoneValue(forgotten),
+    again,
+    message: pickDoneValue(read).messages.find((message) => message.messageID === messageID)?.text,
+  }).toMatchObject({
+    forgotten: { kind: 'forgotten' },
+    again: { kind: 'refused', refusal: { kind: 'already-forgotten' } },
+    message: null,
+  });
+});
+
+test('it reads the words of an imported message for the card that asks to forget it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.host.write(ctx.conversation, (tx) => ctx.writeHistory(tx.wired, 'old-inbox'));
+
+  const target = await ctx.host.read(ctx.conversation, (tx) =>
+    ctx.ordinary.readForgetTarget(tx.wired, ctx.original.title.eventID),
+  );
+
+  expect(target).toMatchObject({ erased: false, text: 'Shape the handle.' });
+});
+
 test('it finds a keyed legacy delivery after the recipient forgot the message', async () => {
   const ctx = await setupTest();
 

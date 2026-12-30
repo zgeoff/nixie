@@ -1,29 +1,35 @@
 import { toSentenceStart } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
 import type { WriteTx } from '@heynixie/kernel';
-import { CONVERSATION_THREAD_ID } from '../../constants.ts';
+import { findAskingThread } from '@heynixie/threads';
+import { readKeptMessage } from '../../ordinary/read-kept-message.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import type { Forgotten } from '../schema/forget-input.ts';
 import type { ChatScope, CreateConversationOptions } from '../types.ts';
-import { isAskedByAssistant } from './is-asked-by-assistant.ts';
 import type { AskedTx, ChatThread } from './types.ts';
 
-// Erases a message, and tells the assistant that the user did. The assistant reads the result of a
-// forget of its own, and the line would name the user for it.
+// Erases a message, and tells the agent that kept it that the user did. The line would name the user for
+// a forget that an agent asked for.
 export async function writeMessageForgotten(
   chat: ChatThread,
   options: Pick<CreateConversationOptions, 'ownerName'>,
   tx: WriteTx<ChatScope> & AskedTx,
   messageID: string,
 ) {
-  const forgotten = await chat.forgetMessage(tx.wired, messageID);
+  const kept = await readKeptMessage(tx, messageID, chat.readRecord);
+
+  if (kept === null) {
+    return refuse({ kind: 'not-found' } as const);
+  }
+
+  const forgotten = await chat.forgetMessage(tx.wired, kept.threadID, messageID);
 
   if (forgotten.kind !== 'forgotten') {
     return refuse(forgotten);
   }
 
-  if (!isAskedByAssistant(tx)) {
-    await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'forgotten', {
+  if (findAskingThread(tx.action.cause) === null) {
+    await chat.deliver(tx.wired, kept.threadID, 'forgotten', {
       key: `forgotten/${messageID}`,
       value: CHAT_MESSAGE_TYPES.forgotten.value.parse({
         messageID,

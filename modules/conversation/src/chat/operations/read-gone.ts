@@ -1,5 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import { readKeptMessage } from '../../ordinary/read-kept-message.ts';
 import { CHAT_MESSAGE_TYPES } from '../chat-message-types.ts';
 import type { ForgetRefusal } from '../schema/forget-refusal.ts';
 import type { ChatScope, CreateConversationOptions } from '../types.ts';
@@ -25,9 +26,9 @@ async function readMessageGone(
   tx: ReadTx<ChatScope>,
   messageID: string,
 ): Promise<ForgetRefusal | null> {
-  const [message] = await chat.readMessages(tx.wired, { messageID, limit: 1 });
+  const message = await readKeptMessage(tx, messageID, chat.readRecord);
 
-  if (message === undefined || CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
+  if (message === null || CHAT_MESSAGE_TYPES.startedFresh.is(message)) {
     return { kind: 'not-found' };
   }
 
