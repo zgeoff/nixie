@@ -69,7 +69,7 @@ test('it takes a use in a test for a test helper', () => {
   ).toStrictEqual([]);
 });
 
-test('it keeps allowAll and AttemptContext with no user', () => {
+test('it keeps allowAll with no user', () => {
   expect(
     collectPublicNameFaults(
       [
@@ -81,10 +81,7 @@ test('it keeps allowAll and AttemptContext with no user', () => {
         },
       ],
       {
-        inProduct: [
-          { file: 'modules/shed/src/index.ts', name: 'allowAll' },
-          { file: 'modules/shed/src/index.ts', name: 'AttemptContext' },
-        ],
+        inProduct: [{ file: 'modules/shed/src/index.ts', name: 'allowAll' }],
         anywhere: [],
       },
     ),

@@ -67,7 +67,6 @@ export async function startSmall(parts: SmallParts) {
     devices: started.built.devices,
     health: started.built.health,
     log: started.built.log,
-    storeEnded: started.storeEnded,
   };
 }
 
@@ -138,8 +137,5 @@ export async function startOnStore<
     host: started.host,
     actors: installation.actors,
     built,
-
-    // Nothing works once the store's thread has ended.
-    storeEnded: opened.store.ended,
   };
 }
