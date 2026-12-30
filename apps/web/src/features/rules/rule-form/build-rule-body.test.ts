@@ -12,7 +12,6 @@ test('it leaves out each field that is empty, a check with nothing in it too', (
       checks: [{ arg: ' ', op: 'eq', value: ' ' }],
     },
     'UTC',
-    null,
   );
 
   expect(built).toStrictEqual({ kind: 'built', body: { name: 'notes', ruling: 'allow' } });
@@ -27,7 +26,6 @@ test('it reads a type alone and a type with an ID, and joins the places of one k
       places: 'address sam@shop.example\nhost seeds.example\naddress  ines@shop.example',
     },
     'UTC',
-    null,
   );
 
   expect(built).toStrictEqual({
@@ -59,11 +57,13 @@ test('it reads an edited value as a number or as true or false when its text is 
       ],
     },
     'UTC',
-    null,
   );
 
-  expect(built).toMatchObject({
+  expect(built).toStrictEqual({
+    kind: 'built',
     body: {
+      name: 'codes',
+      ruling: 'allow',
       checks: [
         { arg: 'code', op: 'eq', value: 13 },
         { arg: 'urgent', op: 'eq', value: true },
@@ -86,11 +86,13 @@ test.each(['+61412345678', '0412', '1e5', '1.0', 'Infinity', 'NaN'])(
         ],
       },
       'UTC',
-      null,
     );
 
-    expect(built).toMatchObject({
+    expect(built).toStrictEqual({
+      kind: 'built',
       body: {
+        name: 'codes',
+        ruling: 'allow',
         checks: [
           { arg: 'code', op: 'eq', value },
           { arg: 'code', op: 'in', value: [value] },
@@ -137,16 +139,7 @@ test.each<[string, Partial<RuleDraft>, string]>([
     'Everything else also holds destinations. Say it in one place.',
   ],
 ])('it says what is wrong with %s', (_name, changed, message) => {
-  const built = buildRuleBody({ ...buildEmptyRuleDraft(), name: 'notes', ...changed }, 'UTC', null);
+  const built = buildRuleBody({ ...buildEmptyRuleDraft(), name: 'notes', ...changed }, 'UTC');
 
   expect(built).toStrictEqual({ kind: 'invalid', message });
-});
-
-test('it says that a line may be one ID when a type is implied', () => {
-  const draft = { ...buildEmptyRuleDraft(), name: 'notes', partOf: 'seed order' };
-
-  expect(buildRuleBody(draft, 'UTC', 'tasks.task')).toStrictEqual({
-    kind: 'invalid',
-    message: 'Write each line of Part of as a type, as in threads.thread, or as one ID.',
-  });
 });

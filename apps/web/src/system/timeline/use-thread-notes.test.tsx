@@ -77,24 +77,6 @@ test("it shows each module's notes of a thread at the end of the turn they came 
   ]);
 });
 
-test('it tells each module when the oldest message shown came', () => {
-  const ctx = setupTest();
-
-  const rendered = ctx.renderTimeline('conversation', [
-    {
-      name: 'moments',
-      useTimelineNotes: (_thread, sinceMs) => ({
-        notes: [{ key: 'm1', atMs: 2000 }],
-        isFailed: false,
-        retry: () => {},
-        render: () => <p>Since {sinceMs}</p>,
-      }),
-    },
-  ]);
-
-  expect(rendered.getByText('Since 1000')).toBeVisible();
-});
-
 test('it says when the notes of one module did not load, and reads that one alone again', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();

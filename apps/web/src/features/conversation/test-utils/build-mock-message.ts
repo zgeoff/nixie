@@ -1,8 +1,7 @@
 import type { Message } from '../types.ts';
 
-// A message as conversation.read answers it: present, from the owner's actor.
 export function buildMockMessage(
-  overrides: Partial<Extract<Message, { author: { kind: 'actor' } }>> = {},
+  overrides: Partial<Extract<Message, { state: 'present' }>> = {},
 ): Message {
   return {
     messageID: 'msg-1',

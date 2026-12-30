@@ -7,7 +7,7 @@ test('it shows nixie working while a turn runs', () => {
   expect(
     isWorking({
       messages: [],
-      turn: { turnID: 'turn-1', text: '', calls: [] },
+      turn: { turnID: 'turn-1', text: '' },
       hasPendingSend: false,
       sentMessageID: null,
       youID: 'actor-owner',

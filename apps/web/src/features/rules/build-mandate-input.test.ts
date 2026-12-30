@@ -10,7 +10,6 @@ test('it leaves the end to nixie when the field is empty', () => {
       rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }],
     },
     'Europe/London',
-    null,
   );
 
   expect(built).toStrictEqual({
@@ -27,7 +26,6 @@ test('it always makes an allow rule, whatever ruling the draft held', () => {
       rules: [{ ...buildEmptyRuleDraft(), ruling: 'deny', effects: 'wallet.pay' }],
     },
     'Europe/London',
-    null,
   );
 
   expect(built).toStrictEqual({
@@ -44,7 +42,6 @@ test('it gives the instant of the end on the clock of the zone', () => {
       rules: [{ ...buildEmptyRuleDraft(), effects: 'wallet.pay' }],
     },
     'Europe/London',
-    null,
   );
 
   expect(built).toStrictEqual({
@@ -101,7 +98,6 @@ test.each([
   const built = buildMandateInput(
     { title: 'Seed orders', ends: '', rules: [buildEmptyRuleDraft()], ...changed },
     'UTC',
-    null,
   );
 
   expect(built).toStrictEqual({ kind: 'invalid', message });

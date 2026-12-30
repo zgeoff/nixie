@@ -35,31 +35,6 @@ test("it shows the last error in a failed task's message without the marks for t
   );
 });
 
-test('it says that a damaged message would not open, and offers no forget of it', () => {
-  const rendered = render(
-    <MessageItem
-      actors={{ youID: 'actor-you', labels: new Map() }}
-      message={{
-        messageID: 'msg-1',
-        atMs: 1_800_000_000_000,
-        author: { kind: 'actor', actorID: 'actor-you' },
-        state: 'damaged',
-        detail: 'the record did not open',
-      }}
-      onForgotten={() => {}}
-    />,
-    { nixie: buildStubNixie({}).nixie },
-  );
-
-  expect({
-    item: rendered.getByRole('listitem').textContent,
-    buttons: rendered.queryAllByRole('button'),
-  }).toStrictEqual({
-    item: "You — this message would not open, so its text can't be shown",
-    buttons: [],
-  });
-});
-
 test('it shows a reminder as plain text, with its name and its time on lines of their own', () => {
   const stub = buildStubNixie({});
 
@@ -456,7 +431,7 @@ test('it draws a fresh start as a line that a link can open, with its time and n
   });
 });
 
-test("it keeps the words of a feature's own message about a thread, with a link to its page", async () => {
+test('it links a message from another thread to the page of that thread', async () => {
   const stub = buildStubNixie({});
 
   const rendered = renderWithRouter(
@@ -465,7 +440,7 @@ test("it keeps the words of a feature's own message about a thread, with a link 
       message={{
         messageID: 'msg-1',
         atMs: 1200,
-        author: { kind: 'sender', sender: 'garden', threadID: 'garden/bed-1', isAbout: true },
+        author: { kind: 'sender', sender: 'garden', threadID: 'garden/bed-1' },
         state: 'present',
         text: 'The bed missed its rain.',
       }}

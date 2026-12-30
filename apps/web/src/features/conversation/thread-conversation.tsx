@@ -212,7 +212,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
       !conversation.endedTurnIDs.includes(stored.turnID),
   );
 
-  const storedTurn = running === undefined ? null : { turnID: running.turnID, text: '', calls: [] };
+  const storedTurn = running === undefined ? null : { turnID: running.turnID, text: '' };
   const turn = hasTurnEnded ? storedTurn : (conversation.turn ?? storedTurn);
   const retryWait = hasTurnEnded ? null : props.shownWait;
   const hasTurn = turn !== null || retryWait !== null;
