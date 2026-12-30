@@ -29,7 +29,6 @@ const newsValue = z.object({
   endsAtMs: field.time().nullable(),
   permissions: z.array(z.enum(PERMISSIONS)),
   failedCalls: z.int(),
-  missedRuns: z.int(),
   address: field.outsideText().nullable(),
 });
 
@@ -63,7 +62,7 @@ export function makeAccountNews(options: Pick<GoogleOptions, 'breakNoticeMs' | '
           () =>
             `A Google account still doesn't work after ${formatLength(options.breakNoticeMs)}. ${renderBreak(shown, times)} ${stopped} Tell ${ownerName} about it once.`,
         )
-        .with('works-again', () => renderRecovery(shown.failedCalls, shown.missedRuns))
+        .with('works-again', () => renderRecovery(shown.failedCalls))
         .with(
           'ends-soon',
           () =>
@@ -79,13 +78,8 @@ export function makeAccountNews(options: Pick<GoogleOptions, 'breakNoticeMs' | '
   });
 }
 
-function renderRecovery(failedCalls: string | number, missedRuns: string | number): string {
-  const missed =
-    String(missedRuns) === '0' ? '' : ` and ${renderCount(missedRuns, 'task run')} went without it`;
+function renderRecovery(failedCalls: string | number): string {
+  const calls = String(failedCalls) === '1' ? '1 call' : `${String(failedCalls)} calls`;
 
-  return `A Google account works again. While it didn't, ${renderCount(failedCalls, 'call')} failed${missed}.`;
-}
-
-function renderCount(count: string | number, noun: string): string {
-  return String(count) === '1' ? `1 ${noun}` : `${String(count)} ${noun}s`;
+  return `A Google account works again. While it didn't, ${calls} failed.`;
 }

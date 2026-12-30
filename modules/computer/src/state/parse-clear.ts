@@ -12,7 +12,7 @@ const viewClear = z.object({
   picture: z.string().nullable(),
 });
 
-const openedClear = z.object({ action: z.string(), isNewDisk: z.boolean() });
+const openedClear = z.object({ action: z.string() });
 const takenClear = z.object({ connection: z.string(), thread: z.string().nullable() });
 const askedClear = z.object({ thread: z.string(), lapsesAtMs: z.int() });
 

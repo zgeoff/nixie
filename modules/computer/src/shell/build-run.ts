@@ -84,7 +84,7 @@ export function buildRun(plan: ActPlan) {
     write: async (tx, written) => {
       const reply = written.value.reply;
 
-      await writeOpened(tx, { ...written.by, isNewDisk: written.value.isNewDisk });
+      await writeOpened(tx, written.by.actionID);
 
       return {
         exitCode: reply.exitCode,

@@ -61,7 +61,6 @@ export function buildForgetAccount(
         endsAtMs: null,
         permissions: [],
         failedCalls: 0,
-        missedRuns: 0,
         address: null,
       });
 

@@ -47,7 +47,7 @@ export function buildWriteFile(plan: ActPlan) {
       return written.kind === 'refused' ? written : { kind: 'acted', value: written };
     },
     write: async (tx, written) => {
-      await writeOpened(tx, { ...written.by, isNewDisk: written.value.isNewDisk });
+      await writeOpened(tx, written.by.actionID);
 
       return {
         path: written.input.path,

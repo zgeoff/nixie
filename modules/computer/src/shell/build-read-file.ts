@@ -45,13 +45,11 @@ export function buildReadFile(plan: ActPlan) {
     }),
     attempt: (context, asked) => readFile(plan, context, asked),
     write: async (tx, written) => {
-      const { isNewDisk, ...content } = written.value;
-
-      await writeOpened(tx, { ...written.by, isNewDisk });
+      await writeOpened(tx, written.by.actionID);
 
       return {
         path: written.input.path,
-        ...content,
+        ...written.value,
         ...tellNewDisk(tx, plan.desktop.run),
       };
     },
@@ -67,7 +65,6 @@ interface FileContent {
   readonly text: string;
   readonly part: number;
   readonly parts: number;
-  readonly isNewDisk: boolean;
 }
 
 async function readFile(
@@ -102,6 +99,6 @@ async function readFile(
     ? buildRefused('missing', `The file has ${String(parts.length)} parts.`)
     : {
         kind: 'acted',
-        value: { text, part, parts: parts.length, isNewDisk: read.isNewDisk },
+        value: { text, part, parts: parts.length },
       };
 }

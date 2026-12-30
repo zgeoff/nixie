@@ -35,7 +35,7 @@ export async function writePage(
   const page = staged.page;
 
   if (opened.isOwn) {
-    await writeOpened(tx, { ...write.by, isNewDisk: opened.isNewDisk });
+    await writeOpened(tx, write.by.actionID);
   }
 
   const payload: ViewPayload = {

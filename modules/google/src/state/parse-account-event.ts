@@ -1,7 +1,7 @@
 import { parseStored } from '@heynixie/kernel';
 import type { EventEnvelope } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ACCOUNT_KINDS, FAILING_REASONS, RUN_TOLD_KIND } from '../constants.ts';
+import { ACCOUNT_KINDS, FAILING_REASONS } from '../constants.ts';
 import { permissionsSchema } from './permissions-schema.ts';
 
 const signedInClear = z.object({
@@ -20,7 +20,6 @@ const changedClear = z.object({
 });
 
 const checkedClear = z.object({ permissions: permissionsSchema });
-const runToldClear = z.object({ runID: z.string().min(1), isBroken: z.boolean() });
 
 // What an event of an account says in the clear. Throws UnreadableEventError for a shape that nixie
 // never writes.
@@ -40,7 +39,5 @@ export function parseAccountEvent(event: Pick<EventEnvelope, 'clear' | 'kind'>) 
     return { is: 'checked', ...parseStored(kind, checkedClear, clear) } as const;
   }
 
-  return kind === RUN_TOLD_KIND
-    ? ({ is: 'run-told', ...parseStored(kind, runToldClear, clear) } as const)
-    : ({ is: 'call-failed' } as const);
+  return { is: 'call-failed' } as const;
 }

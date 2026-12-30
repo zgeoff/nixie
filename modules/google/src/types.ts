@@ -160,14 +160,6 @@ interface AccountsTable {
   checked_at_ms: number | null;
 }
 
-// The stretches of background work that heard about an account.
-interface ToldRunsTable {
-  run_id: string;
-  account_id: string;
-  is_broken: 0 | 1;
-  at_ms: number;
-}
-
 export type ItemType =
   | 'google.message'
   | 'google.thread'
@@ -217,7 +209,6 @@ export interface GoogleTables {
   google_clients: ClientsTable;
   google_sign_ins: SignInsTable;
   google_accounts: AccountsTable;
-  google_told_runs: ToldRunsTable;
   google_items: ItemsTable;
   google_sent: SentTable;
   google_places: PlacesTable;
