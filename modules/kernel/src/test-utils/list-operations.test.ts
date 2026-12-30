@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { z } from 'zod';
+import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
-import { buildMarket } from '../test-utils/build-market.ts';
-import { buildTestService } from '../test-utils/build-test-service.ts';
-import { startTestHost } from '../test-utils/start-test-host.ts';
-import { done } from './done.ts';
+import { buildMarket } from './build-market.ts';
+import { buildTestService } from './build-test-service.ts';
 import { listOperations } from './list-operations.ts';
+import { startTestHost } from './start-test-host.ts';
 
 async function setupTest() {
   const kit = defineFeature<object>()({

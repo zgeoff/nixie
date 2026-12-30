@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
-import { defineFeature, done, field, listOperations } from '@heynixie/kernel';
-import { countCalls, manualClock, readOutside, startTestHost } from '@heynixie/kernel/test-utils';
+import { defineFeature, done, field } from '@heynixie/kernel';
+import {
+  countCalls,
+  listOperations,
+  manualClock,
+  readOutside,
+  startTestHost,
+} from '@heynixie/kernel/test-utils';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';

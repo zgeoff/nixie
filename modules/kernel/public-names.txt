@@ -1188,7 +1188,6 @@
 @heynixie/kernel isMatchingNode.root
 @heynixie/kernel isMatchingNode.textMarks
 @heynixie/kernel isUseAllowed
-@heynixie/kernel listOperations
 @heynixie/kernel listOwnerSchemas
 @heynixie/kernel listOwnerSchemas.migrations
 @heynixie/kernel listOwnerSchemas.name
@@ -1378,6 +1377,7 @@
 @heynixie/kernel/test-utils listAllReach.features
 @heynixie/kernel/test-utils listAllReach.services
 @heynixie/kernel/test-utils listNamedKinds
+@heynixie/kernel/test-utils listOperations
 @heynixie/kernel/test-utils manualClock
 @heynixie/kernel/test-utils manualClock.advance
 @heynixie/kernel/test-utils manualClock.setBack
