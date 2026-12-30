@@ -4,8 +4,7 @@ import { buildAccountNews } from './build-account-news.ts';
 import { toTimerKey } from './to-timer-key.ts';
 import type { NewsDesk } from './types.ts';
 
-// Tells that an account works again, with how many calls failed. broken is the account as it was in the
-// break.
+// Tells that an account works again, with how many calls failed. Takes the account as it was in the break.
 export async function writeWorksAgain(
   tx: WriteTx<GoogleScope>,
   desk: NewsDesk,
@@ -24,6 +23,6 @@ export async function writeWorksAgain(
   await desk.tell(
     tx,
     `works-again/${broken.accountID}/${String(broken.brokenSinceMs)}`,
-    buildAccountNews('works-again', { ...broken, state: 'working', why: null }, broken.failedCalls),
+    buildAccountNews('works-again', { ...broken, state: 'working', why: null }),
   );
 }

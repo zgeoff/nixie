@@ -6,7 +6,6 @@ import type { AccountNews } from './make-account-news.ts';
 export function buildAccountNews(
   event: Exclude<AccountNews['event'], 'forgotten'>,
   account: Account,
-  failedCalls = 0,
 ): AccountNews {
   return {
     event,
@@ -17,7 +16,7 @@ export function buildAccountNews(
     lastWorkedAtMs: account.lastWorkedAtMs,
     endsAtMs: account.endsAtMs,
     permissions: PERMISSIONS.filter((permission) => account.permissions[permission] === 'granted'),
-    failedCalls,
+    failedCalls: event === 'works-again' ? account.failedCalls : 0,
     address: account.address,
   };
 }
