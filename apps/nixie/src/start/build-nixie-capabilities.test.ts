@@ -85,6 +85,8 @@ test.each([true, false])(
       'proposals_list',
       'rules_list_all',
       'spending_read',
+      'threads_add_agent',
+      'threads_remove_agent',
       'vault_read_entries',
     ];
 
@@ -320,6 +322,8 @@ test('it keeps the internal operations outside the signed-in client capability',
     'conversation.post-thread',
     'conversation.history',
     'conversation.change-own-model',
+    'conversation.add-agent-to-thread',
+    'conversation.remove-agent-from-thread',
     'instructions.render-reference',
     'files.look',
     'devices.issue-operator-code',

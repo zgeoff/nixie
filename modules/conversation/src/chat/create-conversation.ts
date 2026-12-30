@@ -1,5 +1,5 @@
 import { agent } from '@heynixie/agent';
-import type { ModelTurnEnd } from '@heynixie/agent';
+import type { ModelThreadsOptions, ModelTurnEnd } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SubjectRef, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
@@ -14,7 +14,8 @@ import { createOrdinaryThreads } from '../ordinary/create-ordinary-threads.ts';
 import { ORDINARY_MIGRATION } from '../ordinary/ordinary-migration.ts';
 import { ORDINARY_PROJECTION } from '../ordinary/ordinary-projection.ts';
 import { ORDINARY_SEARCH } from '../ordinary/ordinary-search.ts';
-import type { OrdinaryMessage } from '../ordinary/types.ts';
+import { ORDINARY_SHARES_MIGRATION } from '../ordinary/ordinary-shares-migration.ts';
+import type { OrdinaryMessage, ThreadAudience } from '../ordinary/types.ts';
 import { writeInboxDeliveries } from '../ordinary/write-inbox-deliveries.ts';
 import { buildSchedulePorts } from '../schedule/build-schedule-ports.ts';
 import {
@@ -77,6 +78,8 @@ interface QuietWait {
   readonly subjects: readonly SubjectRef[];
 }
 
+type ReadAudience = NonNullable<ModelThreadsOptions<ChatScope>['readAudience']>;
+
 export function createConversation(options: CreateConversationOptions) {
   const renderCompaction = options.renderCompaction;
   const readPersona = options.readPersona;
@@ -105,6 +108,26 @@ export function createConversation(options: CreateConversationOptions) {
     ...(options.idleWake === undefined
       ? {}
       : { idleWake: { ...options.idleWake, threadID: CONVERSATION_THREAD_ID } }),
+    ...(ordinaryOptions === undefined
+      ? {}
+      : {
+          readAudience: async (wired, inboxID): ReturnType<ReadAudience> => {
+            const audience: ThreadAudience | null | undefined = await ordinary?.readAudience(
+              wired,
+              inboxID,
+            );
+
+            return audience === undefined || audience === null
+              ? null
+              : {
+                  membershipVersion: audience.membershipVersion,
+                  membershipIDs: audience.participants.map(
+                    (participant) => participant.membershipID,
+                  ),
+                  agentIDs: audience.participants.map((participant) => participant.agentID),
+                };
+          },
+        }),
     onReplied: async (tx, reply) => {
       if (ordinary !== undefined) {
         await ordinary.writeReply(tx.wired, {
@@ -113,6 +136,7 @@ export function createConversation(options: CreateConversationOptions) {
           text: reply.text,
           model: reply.model,
           sourceMessageID: reply.messageID,
+          audienceMembershipIDs: reply.audienceMembershipIDs ?? [],
         });
       }
     },
@@ -135,6 +159,7 @@ export function createConversation(options: CreateConversationOptions) {
       ...wakeLimitSettings.migrations,
       ORDINARY_MIGRATION,
       SCHEDULE_MIGRATION,
+      ORDINARY_SHARES_MIGRATION,
     ],
     uses: {
       chat,

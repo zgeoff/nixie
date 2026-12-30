@@ -47,6 +47,10 @@ export interface ScriptedProvider {
   // Every request the loop sent, in order.
   readonly requests: ModelRequest[];
   readonly push: (...replies: readonly ScriptedReply[]) => void;
+  readonly hold: (reply: ScriptedReply) => {
+    readonly entered: Promise<void>;
+    readonly release: () => void;
+  };
 
   // How many replies no request has taken yet.
   readonly countLeft: () => number;
@@ -69,6 +73,26 @@ export function buildScriptedProvider(replies: readonly ScriptedReply[] = []): S
     requests: script.requests,
     push: (...more) => {
       script.queue.push(...more);
+    },
+    hold: (reply) => {
+      const entered = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+
+      script.queue.push({
+        ...reply,
+        gate: gate.promise,
+        when: (request) => {
+          if (reply.when?.(request) === false) {
+            return false;
+          }
+
+          entered.resolve();
+
+          return true;
+        },
+      });
+
+      return { entered: entered.promise, release: gate.resolve };
     },
     countLeft: () => script.queue.length,
   };

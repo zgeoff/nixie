@@ -25,7 +25,11 @@ export interface ModelInspection {
     wired: WiredRead,
     asker: ActionOrigin,
     messageID: string,
-  ) => Promise<{ readonly inboxID: string; readonly reference: ReplyReference } | null>;
+  ) => Promise<{
+    readonly inboxID: string;
+    readonly reference: ReplyReference;
+    readonly replyAuthorName?: string;
+  } | null>;
   readonly readTurnAgent: (
     wired: WiredRead,
     asker: ActionOrigin,
@@ -57,6 +61,7 @@ export interface RequestSelection {
   readonly requestID: string;
   readonly turnID?: string;
   readonly inboxID?: string;
+  readonly replyAuthorName?: string;
 }
 
 export interface InspectionLookup<Input> {

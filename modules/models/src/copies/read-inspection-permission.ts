@@ -49,5 +49,5 @@ export async function readInspectionPermission(
     replyID,
   });
 
-  return agent === null ? null : { ...report, agent: agent.name };
+  return agent === null ? null : { ...report, agent: selected.replyAuthorName ?? agent.name };
 }

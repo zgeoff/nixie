@@ -147,6 +147,9 @@ export type LoopRecord = RecordBase &
         readonly kind: 'input';
         readonly turnID: string;
         readonly wake: false;
+        readonly audienceMembershipIDs?: readonly string[];
+        readonly audienceAgentIDs?: readonly string[];
+        readonly membershipVersion?: number;
         readonly messageID: string;
         readonly source: SubjectRef;
 
@@ -178,6 +181,9 @@ export type LoopRecord = RecordBase &
         readonly kind: 'input';
         readonly turnID: string;
         readonly wake: true;
+        readonly audienceMembershipIDs?: readonly string[];
+        readonly audienceAgentIDs?: readonly string[];
+        readonly membershipVersion?: number;
         readonly key: string;
         readonly scopeID?: string;
       }
@@ -319,7 +325,7 @@ export type LoopRecord = RecordBase &
         // The tokens of the transcript that the summary took the place of.
         readonly tokensBefore?: number;
       }
-    | { readonly kind: 'interrupt'; readonly turnID: string }
+    | { readonly kind: 'interrupt'; readonly turnID: string; readonly post?: SubjectRef }
 
     // The thread's verdict on a request's end said its limit is reached.
     | { readonly kind: 'limited'; readonly turnID: string; readonly requestID: string }

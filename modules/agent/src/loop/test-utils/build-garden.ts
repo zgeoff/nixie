@@ -1,4 +1,5 @@
 import { defineFeature, done } from '@heynixie/kernel';
+import type { WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 import { agent } from '../service/agent.ts';
@@ -28,6 +29,12 @@ interface GardenScope {
   readonly subjects: 'garden.season' | 'garden.bed' | 'garden.gate';
 }
 
+interface GardenPost {
+  readonly inboxIDs: readonly string[];
+  readonly words: string;
+  readonly author: { readonly kind: 'owner' } | { readonly kind: 'peer'; readonly inboxID: string };
+}
+
 // The garden's feature: it digs, plants, orders for and looks over beds, and keeps a line for each
 // reply and each end of a turn.
 export function buildGarden(parts: GardenParts) {
@@ -37,6 +44,7 @@ export function buildGarden(parts: GardenParts) {
   const facts = parts.facts;
   const onRequestEnded = options.onRequestEnded;
   const renderCompaction = options.renderCompaction;
+  const readAudience = options.readAudience;
 
   const renderSystem = () =>
     [hooks.persona ?? facts.persona, facts.systemRest].filter((part) => part !== '').join('\n');
@@ -45,6 +53,12 @@ export function buildGarden(parts: GardenParts) {
 
   const work = agent.modelThreads.use<GardenScope>({
     slots: options.slots ?? 1,
+    ...(readAudience === undefined
+      ? {}
+      : {
+          readAudience: (_wired, inboxID) =>
+            Promise.resolve({ membershipIDs: readAudience(inboxID) }),
+        }),
     renderSystem: () => Promise.resolve(renderSystem()),
     ...(promptVersion === undefined
       ? {}
@@ -74,6 +88,8 @@ export function buildGarden(parts: GardenParts) {
       });
 
       await hooks.replied?.();
+
+      tx.afterCommit(() => options.onReply?.(reply));
     },
     onTurnEnded: async (tx, end) => {
       parts.turnEnds.push(end);
@@ -223,7 +239,46 @@ export function buildGarden(parts: GardenParts) {
     projections: [log],
   });
 
-  return { feature, work, messages, questions };
+  const writePost = async (tx: WriteTx<GardenScope>, input: GardenPost) => {
+    const post = tx.newSubject('garden.bed');
+    const deliveries = [];
+
+    for (const inboxID of input.inboxIDs) {
+      const delivered = await messages.deliver(tx.wired, inboxID, 'text', {
+        key: post.id,
+        value: { text: input.words },
+        wake: true,
+        ...(input.author.kind === 'owner'
+          ? {
+              wakeChain: { kind: 'reset' },
+              from: { action: { id: post.id, actor: { id: 'owner', label: 'you' }, cause: [] } },
+            }
+          : { wakeChain: { kind: 'peer', from: input.author.inboxID } }),
+      });
+
+      if (delivered.kind === 'accepted' && delivered.wakes && delivered.isRepeat !== true) {
+        await work.interruptDraft(tx.wired, inboxID, post);
+      }
+
+      deliveries.push({ inboxID, delivered });
+    }
+
+    return { post, deliveries };
+  };
+
+  const writePlotStopped = async (tx: WriteTx<GardenScope>, inboxID: string) => {
+    await tx.stopCause({ type: 'garden.season', id: inboxID });
+    await work.stopTurn(tx.wired, inboxID);
+  };
+
+  return {
+    feature,
+    work,
+    messages,
+    questions,
+    postTo: kit.port(writePost),
+    stopPlot: kit.port(writePlotStopped),
+  };
 }
 
 function pickImpact() {

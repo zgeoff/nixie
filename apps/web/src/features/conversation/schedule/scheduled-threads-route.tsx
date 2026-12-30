@@ -22,7 +22,7 @@ export function ScheduledThreadsRoute(): ReactNode {
   const nixie = useNixieClient();
   const search: { readonly schedule?: string } = useSearch({ strict: false });
   const zone = useNixieZone();
-  const agents = useThreadAgents();
+  const agents = useThreadAgents().agents ?? [];
 
   const names = new Map(agents.map((agent) => [agent.agentID, agent.name]));
 

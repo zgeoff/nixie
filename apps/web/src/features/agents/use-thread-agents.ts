@@ -4,6 +4,11 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export function useThreadAgents() {
   const nixie = useNixieClient();
+  const query = useQuery(buildOperationQuery(nixie, 'agents.list', {}));
 
-  return useQuery(buildOperationQuery(nixie, 'agents.list', {})).data?.agents ?? [];
+  return {
+    agents: query.data?.agents,
+    isError: query.isError,
+    refetch: () => void query.refetch(),
+  };
 }

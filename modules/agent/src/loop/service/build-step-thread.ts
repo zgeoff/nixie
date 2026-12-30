@@ -53,6 +53,7 @@ export function buildStepThread<S extends Scope>(
       ? configuredWake
       : undefined;
 
+  const readAudience = options.readAudience;
   const onTurnEnded = options.onTurnEnded;
   const onRequestEnded = options.onRequestEnded;
 
@@ -230,6 +231,9 @@ export function buildStepThread<S extends Scope>(
     cause: step.capability.cause,
     ...(run === null ? {} : { scopeID: run.id }),
     ...(idleWake === undefined ? {} : { idleWake }),
+    ...(readAudience === undefined
+      ? {}
+      : { readAudience: (wired) => readAudience(wired, threadID) }),
     reserveReply: (wired) => step.within(wired, (tx) => tx.reserveReply()),
     say: (wired, reply) =>
       step.within(wired, async (tx) => {
@@ -239,6 +243,9 @@ export function buildStepThread<S extends Scope>(
           run,
           model: reply.model,
           key: reply.key,
+          ...(reply.audienceMembershipIDs === undefined
+            ? {}
+            : { audienceMembershipIDs: reply.audienceMembershipIDs }),
           text: reply.text,
           isFinal: reply.isFinal,
         });
@@ -257,6 +264,7 @@ export function buildStepThread<S extends Scope>(
                   run,
                   turnID: end.turnID,
                   outcome: end.outcome,
+                  ...(end.interruptedBy === undefined ? {} : { interruptedBy: end.interruptedBy }),
                   failure: end.failure ?? null,
                 }),
               );

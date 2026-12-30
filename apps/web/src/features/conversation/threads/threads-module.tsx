@@ -50,6 +50,10 @@ export const threadsModule: WebModule<'conversation' | 'threads'> = {
       operations: ['conversation.list', 'conversation.find'],
     },
     {
+      eventKindPrefix: 'conversation.membership-',
+      operations: ['conversation.list', 'conversation.find'],
+    },
+    {
       eventKindPrefix: 'events.erased',
       subjectPrefixes: ['conversation.message'],
       operations: ['conversation.list', 'conversation.find'],

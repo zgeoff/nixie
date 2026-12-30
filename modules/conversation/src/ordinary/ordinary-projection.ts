@@ -6,6 +6,8 @@ import { schemas } from './schemas.ts';
 export const ORDINARY_KINDS = {
   opened: 'conversation.thread-opened',
   membershipOpened: 'conversation.membership-opened',
+  membershipClosed: 'conversation.membership-closed',
+  messageShared: 'conversation.message-shared',
   posted: 'conversation.message-posted',
   delivered: 'conversation.message-delivered',
   modelChanged: 'conversation.model-changed',
@@ -22,9 +24,10 @@ const delivered = z.object({ wakes: z.boolean(), wakeLimitReached: z.boolean() }
 
 export const ORDINARY_PROJECTION: Projection<ChatTables> = {
   name: 'ordinary-threads',
-  version: 1,
+  version: 2,
   kinds: Object.values(ORDINARY_KINDS),
   reset: async (db) => {
+    await db.deleteFrom('conversation_shares').execute();
     await db.deleteFrom('conversation_messages').execute();
     await db.deleteFrom('conversation_participants').execute();
     await db.deleteFrom('conversation_threads').execute();
@@ -35,7 +38,7 @@ export const ORDINARY_PROJECTION: Projection<ChatTables> = {
         .insertInto('conversation_threads')
         .values({
           thread_id: event.subject.id,
-          membership_version: 1,
+          membership_version: 0,
           opening_id: null,
           changed_seq: event.seq,
         })
@@ -58,6 +61,39 @@ export const ORDINARY_PROJECTION: Projection<ChatTables> = {
           model: participant.model,
           left_seq: null,
         })
+        .execute();
+    }
+
+    if (event.kind === ORDINARY_KINDS.membershipClosed) {
+      await db
+        .updateTable('conversation_participants')
+        .set({ left_seq: event.seq })
+        .where('membership_id', '=', event.subject.id)
+        .execute();
+    }
+
+    if (
+      event.kind === ORDINARY_KINDS.membershipOpened ||
+      event.kind === ORDINARY_KINDS.membershipClosed
+    ) {
+      const changed = z.object({ threadID: z.string() }).parse(event.clear);
+
+      await db
+        .updateTable('conversation_threads')
+        .set((eb) => ({
+          membership_version: eb('membership_version', '+', 1),
+          changed_seq: event.seq,
+        }))
+        .where('thread_id', '=', changed.threadID)
+        .execute();
+    }
+
+    if (event.kind === ORDINARY_KINDS.messageShared) {
+      const shared = z.object({ messageID: z.string() }).parse(event.clear);
+
+      await db
+        .insertInto('conversation_shares')
+        .values({ membership_id: event.subject.id, message_id: shared.messageID })
         .execute();
     }
 

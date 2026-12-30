@@ -3,6 +3,7 @@ import type {
   JsonObject,
   ShortIDs,
   SubjectRef,
+  WiredRead,
   WiredTx,
   WorkerContext,
 } from '@heynixie/kernel';
@@ -47,6 +48,12 @@ export type Opened =
 
 export type OpenedPayloads = ReadonlyMap<string, Opened>;
 
+export interface TurnAudience {
+  readonly membershipIDs: readonly string[];
+  readonly membershipVersion?: number;
+  readonly agentIDs?: readonly string[];
+}
+
 // What every request of a transcript sends ahead of its messages.
 export interface SentDefinitions {
   readonly system: string;
@@ -81,7 +88,10 @@ export interface LoopRuntime {
   readonly guests: Pick<GuestHolder, 'giveUp' | 'close'>;
 
   // The thread's prompt and tools now, read outside any transaction.
-  readonly readDefinitions: (asked: Omit<ToolsAsk, 'wired'>) => Promise<Definitions>;
+  readonly readDefinitions: (
+    asked: Omit<ToolsAsk, 'wired'>,
+    audienceAgentIDs: readonly string[] | undefined,
+  ) => Promise<Definitions>;
   readonly context: readonly ContextSource[];
 
   // null for a distribution that keeps no files, whose model sees markers alone.
@@ -275,6 +285,8 @@ export interface LoopThread {
   // once the thread works for another, so it never acts for the next one.
   readonly scopeID?: string;
 
+  readonly readAudience?: (wired: WiredRead) => Promise<TurnAudience | null>;
+
   readonly reserveReply: (wired: WiredTx) => Promise<ReservedReply>;
 
   // Says a reply on the thread, in the caller's transaction, and returns the ID of its message.
@@ -290,6 +302,7 @@ export interface LoopThread {
 interface LoopReply {
   readonly reservation: ReservedReply;
   readonly model: string;
+  readonly audienceMembershipIDs?: readonly string[];
 
   // Stable per reply.
   readonly key: string;

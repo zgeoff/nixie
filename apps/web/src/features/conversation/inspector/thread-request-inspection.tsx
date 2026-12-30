@@ -13,6 +13,8 @@ import { RequestInspection } from './request-inspection.tsx';
 interface ThreadRequestInspectionProps {
   readonly agentLabel?: string | undefined;
   readonly children: ReactNode;
+  readonly inboxes: ReadonlyMap<string, string>;
+  readonly labels: ReadonlyMap<string, string>;
   readonly messages: readonly Message[];
   readonly revision: number;
   readonly threadID: string;
@@ -86,7 +88,12 @@ export function ThreadRequestInspection(props: ThreadRequestInspectionProps): Re
 
         const date = new Date(turn.startedAtMs).toLocaleString();
 
-        const label = [props.agentLabel, outcome.label, date].filter(Boolean).join(' · ');
+        const inboxID = props.inboxes.get(turn.turnID);
+
+        const agent =
+          (inboxID === undefined ? undefined : props.labels.get(inboxID)) ?? props.agentLabel;
+
+        const label = [agent, outcome.label, date].filter(Boolean).join(' · ');
 
         return [
           { turnID: turn.turnID, requestID: turn.lastRequestID, label, outcome: outcome.text },

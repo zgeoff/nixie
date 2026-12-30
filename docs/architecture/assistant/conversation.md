@@ -1,8 +1,8 @@
 # The conversation and its transcript
 
 The user can return to a conversation thread from any signed-in device. Each thread keeps its
-messages across changes to the agent's transcript. Even before the user writes, another feature can
-leave a message in the home conversation.
+messages across changes to its participants' transcripts. Even before the user writes, another
+feature can leave a message in the home conversation.
 
 ```mermaid
 flowchart LR
@@ -31,6 +31,13 @@ task.
 When an agent writes to another thread, nixie records the author and the thread it wrote from. Any
 reply stays in the recipient's thread. The recipient can send a separate message back.
 
+Each participant has its own transcript built from the inputs delivered to its inbox. An agent
+joining a thread receives future posts addressed to it and any earlier messages the user or an agent
+shares with it. Joining starts no turn. A reply can reach only the memberships that were present
+when the turn began and are still present when it posts. If the user tries to send a draft after the
+participants have changed, nixie keeps the draft and asks the user to review the participants before
+sending again.
+
 An agent with permission to read ordinary threads can look up their messages, message authors and
 failed turns with their reasons. The lookup wakes nobody. nixie keeps private instructions and raw
 tool results with the agent that used them.
@@ -42,13 +49,17 @@ can check the original message even if the model quotes an address back.
 
 ## When the user cuts in
 
-If the assistant is writing an answer, a message that cuts in interrupts the turn and starts
-another. If a tool is at work, the turn continues. The agent can bring the message into the next
-request once the tool calls have answers. That keeps the calls beside their results even when the
-user changes direction.
+A user's post interrupts each recipient's draft. An agent's post interrupts a recipient's draft when
+it wakes that inbox within the [wake limit](threads.md#who-gets-the-next-step). If a tool is at
+work, the turn continues. The agent can bring the message into the next request once the tool calls
+have answers. That keeps the calls beside their results even when the user changes direction.
 
 When the user interrupts a turn, nixie keeps its pending actions open. If the user approves an
 action later, nixie sends the result to the inbox that requested it.
+
+Removing a participant stops its work in that thread. Nixie withdraws the participant's pending
+approvals and cancels sends that can still be stopped. Published messages stay in the thread. A send
+already underway keeps its outcome on the original action.
 
 Forgetting a message on its own doesn't stop a queued send. The send can still deliver the words it
 already holds. A [transcript or saved request](request-copies.md) can keep those words too, because

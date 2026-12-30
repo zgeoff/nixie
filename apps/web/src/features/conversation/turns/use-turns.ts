@@ -1,6 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import { runRead } from '../../../system/act/run-read.ts';
@@ -28,6 +28,7 @@ interface Stop {
 export interface TurnsView {
   readonly stops: readonly Stop[];
   readonly turns: readonly Turn[];
+  readonly inboxes: ReadonlyMap<string, string>;
 
   // what nixie recorded of each action that the tools began, by its ID
   readonly actions: ReadonlyMap<string, ActionRecord>;
@@ -50,9 +51,10 @@ const batchDelayMs = 1000;
 export function useTurns(
   windows: readonly TurnWindow[],
   isReady: boolean,
-  threadID = CONVERSATION_THREAD_ID,
+  thread: string | readonly string[] = CONVERSATION_THREAD_ID,
 ): TurnsView {
-  const threadTurnsKey = [...turnsKey, threadID];
+  const threadIDs = useMemo(() => (typeof thread === 'string' ? [thread] : thread), [thread]);
+  const isOriginal = threadIDs.includes(CONVERSATION_THREAD_ID);
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
@@ -67,17 +69,21 @@ export function useTurns(
     queryFn: () => readStops(nixie, sinceMs),
     meta: { hasLiveReader: true },
     gcTime: 0,
-    enabled: isReady && threadID === CONVERSATION_THREAD_ID,
+    enabled: isReady && isOriginal,
     refetchOnWindowFocus: false,
   });
 
+  const reads = threadIDs.flatMap((threadID) =>
+    windows.map((window, index) => ({ threadID, window, isNewest: index === windows.length - 1 })),
+  );
+
   const turnReads = useQueries({
-    queries: windows.map((window) => ({
-      queryKey: [...threadTurnsKey, window],
+    queries: reads.map((read) => ({
+      queryKey: [...turnsKey, read.threadID, read.window],
       queryFn: async (context) => {
         const signal = context.signal;
 
-        const turns = await readTurns(nixie, window, threadID);
+        const turns = await readTurns(nixie, read.window, read.threadID);
 
         signal.throwIfAborted();
 
@@ -92,18 +98,20 @@ export function useTurns(
   });
 
   const actionReads = useQueries({
-    queries: windows.map((window, index) => {
-      const range = pickActionRange(turnReads[index]?.data ?? [], window);
-      const key = index === windows.length - 1 ? newestActionsKey : earlierActionsKey;
+    queries: reads.map((read, index) => {
+      const range = pickActionRange(turnReads[index]?.data ?? [], read.window);
+      const key = read.isNewest ? newestActionsKey : earlierActionsKey;
 
       return {
-        queryKey: [...key, threadID, window, range],
+        queryKey: [...key, read.threadID, read.window, range],
 
         // Taking the signal before the read starts lets a page that closes cancel it, so the words it
         // holds don't wait for the read to end.
         queryFn: async (context) => {
           const signal = context.signal;
-          const records = range === null ? [] : await readThreadActions(nixie, range, threadID);
+
+          const records =
+            range === null ? [] : await readThreadActions(nixie, range, read.threadID);
 
           signal.throwIfAborted();
 
@@ -126,7 +134,7 @@ export function useTurns(
       read: () => readChangedWhenIdle(queryClient),
     });
 
-    const pickTurnKey = (event: WireEvent | null) =>
+    const pickTurnKey = (threadID: string, event: WireEvent | null) =>
       event === null || event.eventKind === ERASED_EVENT_KIND
         ? [...turnsKey, threadID]
         : [...turnsKey, threadID, newest.current];
@@ -142,18 +150,20 @@ export function useTurns(
         isReading: () => queryClient.isFetching({ queryKey: stopsKey, type: 'active' }) > 0,
         read: () => readAgain(queryClient, stopsKey),
       }),
-      feed.addReader({
-        operation: 'agent.turns',
-        shouldRead: (event) =>
-          (event.eventKind === ERASED_EVENT_KIND &&
-            event.subject.type === 'agent.thread' &&
-            event.subject.id === threadID) ||
-          (event.subject.id === threadID && event.eventKind.startsWith('agent.')),
-        shouldBatch: () => true,
-        isReading: (event) =>
-          queryClient.isFetching({ queryKey: pickTurnKey(event), type: 'active' }) > 0,
-        read: (event) => readAgain(queryClient, pickTurnKey(event)),
-      }),
+      ...threadIDs.map((threadID) =>
+        feed.addReader({
+          operation: 'agent.turns',
+          shouldRead: (event) =>
+            (event.eventKind === ERASED_EVENT_KIND &&
+              event.subject.type === 'agent.thread' &&
+              event.subject.id === threadID) ||
+            (event.subject.id === threadID && event.eventKind.startsWith('agent.')),
+          shouldBatch: () => true,
+          isReading: (event) =>
+            queryClient.isFetching({ queryKey: pickTurnKey(threadID, event), type: 'active' }) > 0,
+          read: (event) => readAgain(queryClient, pickTurnKey(threadID, event)),
+        }),
+      ),
       feed.addReader({
         operation: 'kernel.activity',
         shouldRead: (event) =>
@@ -181,18 +191,25 @@ export function useTurns(
         stop();
       }
     };
-  }, [feed, nixie, queryClient, threadID]);
+  }, [feed, nixie, queryClient, threadIDs]);
 
   // a turn that began in one stretch and ended in the next is in both
   const turns = new Map(
     turnReads.flatMap((read) => read.data ?? []).map((turn) => [turn.turnID, turn]),
   );
 
+  const inboxes = new Map(
+    reads.flatMap((read, index) =>
+      (turnReads[index]?.data ?? []).map((turn) => [turn.turnID, read.threadID] as const),
+    ),
+  );
+
   const failed = [history, ...turnReads, ...actionReads].filter((read) => read.isError);
 
   return {
-    stops: threadID === CONVERSATION_THREAD_ID ? (history.data ?? []) : [],
-    turns: [...turns.values()],
+    stops: isOriginal ? (history.data ?? []) : [],
+    turns: [...turns.values()].toSorted((first, second) => first.startedAtMs - second.startedAtMs),
+    inboxes,
     actions: new Map(
       actionReads.flatMap((read) => read.data ?? []).map((record) => [record.id, record]),
     ),

@@ -15,6 +15,7 @@ export interface TurnTroubleNoticeProps {
   readonly retryWait: RetryWait | null;
   readonly canRetry?: boolean | undefined;
   readonly isOrdinary?: boolean | undefined;
+  readonly agentLabel?: string | undefined;
 }
 
 const notice = css({
@@ -36,7 +37,7 @@ export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
     <>
       {failedSummaries === 0 ? null : (
         <p className={notice} role="alert">
-          nixie failed to summarize the conversation{' '}
+          {props.agentLabel ?? 'nixie'} failed to summarize the conversation{' '}
           {failedSummaries === 1 ? 'once' : `${String(failedSummaries)} times in a row`}. You can
           keep chatting. If summaries keep failing, nixie rebuilds the conversation from recent
           messages and any previous summary.
@@ -44,7 +45,10 @@ export function TurnTroubleNotice(props: TurnTroubleNoticeProps): ReactNode {
       )}
       {failure === null ? null : (
         <div className={notice}>
-          <p role="alert">{failure}</p>
+          <p role="alert">
+            {props.agentLabel === undefined ? null : <strong>{props.agentLabel} </strong>}
+            {failure}
+          </p>
           {props.canRetry !== false && isRetryOffered(props.retryWait) ? (
             <RetryControl
               isOrdinary={props.isOrdinary}
@@ -67,7 +71,7 @@ function pickFailureText(props: TurnTroubleNoticeProps): string | null {
   }
 
   return props.canRetry === false
-    ? 'nixie failed to answer. Send a message to go on.'
+    ? `${props.agentLabel === undefined ? 'nixie failed' : 'Failed'} to answer. Send a message to go on.`
     : 'nixie failed to answer. It waits until you retry or send a message.';
 }
 

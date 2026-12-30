@@ -14,6 +14,8 @@ function setupTest(plan: WebJourneyPlan) {
 test('it opens a page from the menu only once the menu has given focus back to its button', async () => {
   const ctx = await setupTest({ conversation: [] });
 
+  await ctx.openPage('Approvals');
+
   // The page calls this binding at its first look at whether the menu is closed while the close event
   // waits. A view runs one evaluate at a time, so the test reaches the page through raw CDP while the
   // menu opens, and never competes with the steps that open it.
@@ -50,7 +52,7 @@ test('it opens a page from the menu only once the menu has given focus back to i
     }, { capture: true });
   })()`);
 
-  const opened = ctx.openPage('Tasks');
+  const opened = ctx.openPage('Threads');
 
   // openPage returns while the event waits, or keeps asking whether the menu is closed.
   const before = await Promise.race([opened.then(() => 'returned'), asked]);
@@ -61,6 +63,8 @@ test('it opens a page from the menu only once the menu has given focus back to i
   });
 
   await opened;
+
+  await ctx.waitForSelector('main ul[aria-label="Threads"] a[href="/"]');
 
   const menu: unknown = await ctx.view.evaluate(`(() => {
     const button = document.querySelector('button[aria-label="Menu"]');
@@ -226,6 +230,315 @@ test('it opens an ordinary thread from Threads and forgets its opening by messag
       forgotten: historyText.match(/— forgotten/gu)?.length,
       hasReply: historyText.includes('Use the large pot.'),
     }).toStrictEqual({ forgotten: 2, hasReply: false });
+  });
+});
+
+test('it goes idle when a send receipt arrives after two devices have each started a silent turn', async () => {
+  const ctx = await setupTest({
+    conversation: ['opening', 'first-device', 'second-device'].map((id) => () => ({
+      blocks: [{ type: 'tool_use', id, name: 'turn_end_silently', input: {} }],
+      stopReason: 'tool_use',
+    })),
+  });
+
+  const other = await ctx.openDevice();
+  const created = await other.act('conversation.create-thread', { message: 'Seed inventory' });
+
+  invariant(created.kind === 'done', 'the thread opened');
+
+  const threadID = created.value.threadID;
+
+  const history = await other.act('conversation.read-thread', { threadID });
+
+  invariant(history.kind === 'done', 'the thread can be read');
+
+  const [participant] = history.value.thread.participants;
+
+  invariant(participant !== undefined, 'the thread has an agent');
+
+  const inboxID = participant.inboxID;
+
+  await waitFor(async () => {
+    const turns = await other.act('agent.turns', { threadID: inboxID, sinceMs: 0 });
+
+    invariant(turns.kind === 'done', 'the agent turns can be read');
+
+    expect(turns.value.map((turn) => turn.outcome)).toStrictEqual(['finished']);
+  });
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('Seed inventory');
+  await ctx.waitForText('Seed inventory');
+
+  await ctx.view.cdp('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+    const send = globalThis.fetch;
+    const receipt = Promise.withResolvers();
+    const observed = { opened: false, held: false, silentEnds: [] };
+    globalThis.heldSendByTest = { observed, release: receipt.resolve };
+    globalThis.fetch = async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (path === '/rpc/operations/act') {
+        const body = await request.clone().json();
+        const response = await send(request);
+        if (body.json?.operation === 'conversation.send') {
+          observed.held = true;
+          await receipt.promise;
+        }
+        return response;
+      }
+      if (path !== '/rpc/live/follow') return send(request);
+      const body = await request.clone().json();
+      delete body.json.previews;
+      const response = await send(new Request(request, { body: JSON.stringify(body) }));
+      const decode = new TextDecoder();
+      let partial = '';
+      const stream = response.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+          const lines = (partial + decode.decode(chunk, { stream: true })).split(String.fromCharCode(10));
+          partial = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const frame = JSON.parse(line.slice(6)).json;
+            if (frame?.kind === 'opened') observed.opened = true;
+            const event = frame?.event;
+            if (event?.eventKind === 'agent.turn-ended' &&
+                event.subject.id === ${JSON.stringify(inboxID)} && event.clear.silent === true) {
+              observed.silentEnds.push(event.seq);
+            }
+          }
+          controller.enqueue(chunk);
+        },
+      }));
+      return new Response(stream, { status: response.status, headers: response.headers });
+    };
+  })()`,
+  });
+
+  await ctx.view.cdp('Page.reload');
+
+  await waitFor(async () => {
+    const opened = await ctx.view.evaluate('globalThis.heldSendByTest?.observed.opened');
+
+    expect(opened).toBeTrue();
+  });
+
+  const waitForSilentEnds = (count: number) =>
+    waitFor(async () => {
+      const ends = await ctx.view.evaluate('globalThis.heldSendByTest.observed.silentEnds');
+
+      expect(ends).toHaveLength(count);
+    });
+
+  try {
+    await ctx.send('Count the spare labels.');
+
+    await waitForSilentEnds(1);
+
+    const sent = await other.act('conversation.send', {
+      threadID,
+      membershipVersion: history.value.thread.membershipVersion,
+      message: 'Check the shelf by the window.',
+    });
+
+    invariant(sent.kind === 'done' && sent.value.wakes, 'the second device woke the same inbox');
+
+    await waitForSilentEnds(2);
+
+    await waitFor(async () => {
+      const held = await ctx.view.evaluate('globalThis.heldSendByTest.observed.held');
+
+      expect(held).toBeTrue();
+    });
+
+    await ctx.waitForText('Sending…');
+    await ctx.waitForText('Check the shelf by the window.');
+    await ctx.waitForSelector('main [role="progressbar"]');
+  } finally {
+    await ctx.view.evaluate('globalThis.heldSendByTest.release()');
+  }
+
+  await waitFor(async () => {
+    const shown = await ctx.view.evaluate(`({
+      sending: document.querySelector('main')?.textContent.includes('Sending…'),
+      status: document.querySelector('main [role="progressbar"]')?.getAttribute('aria-label') ?? null,
+    })`);
+
+    expect(shown).toStrictEqual({ sending: false, status: null });
+  });
+});
+
+test('it adds and removes an agent in an ordinary thread and refreshes another tab when they rejoin', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({
+        blocks: [{ type: 'text', text: 'Plant the bulbs along the wall.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  });
+
+  const other = await ctx.openDevice();
+
+  await ctx.openPage('Agents');
+  await ctx.clickButton('Add an agent');
+  await ctx.writeLabelled('Name', 'Willow');
+  await ctx.clickButton('Add agent');
+  await ctx.waitForText('Willow');
+
+  const agents = await other.act('agents.list', {});
+
+  invariant(agents.kind === 'done', 'the second device can list agents');
+
+  const willow = agents.value.agents.find((agent) => agent.name === 'Willow');
+
+  invariant(willow !== undefined, 'Willow appears after the browser creates the agent');
+
+  await ctx.openPage('Threads');
+  await ctx.openPageLink('New thread');
+  await ctx.waitForText('New thread');
+  await ctx.send('Plan the spring border');
+  await ctx.waitForText('Plant the bulbs along the wall.');
+  await ctx.clickButton('Add agent');
+  await ctx.updateLabelled('Agent', willow.agentID);
+  await ctx.view.click('form[aria-label="Add agent"] summary');
+  await ctx.view.click('form[aria-label="Add agent"] input[type="checkbox"]');
+  await ctx.clickButton('Add Willow');
+
+  const threadID = await ctx.view.evaluate<string>(
+    'decodeURIComponent(location.pathname.split("/").at(-1))',
+  );
+
+  await ctx.waitForText('Remove Willow');
+
+  const joined = await other.act('conversation.read-thread', { threadID });
+
+  invariant(joined.kind === 'done', 'the second device can read the joined thread');
+
+  const member = joined.value.thread.participants.find(
+    (participant) => participant.agentID === willow.agentID,
+  );
+
+  invariant(member !== undefined, 'Willow takes part after the browser adds them');
+
+  await ctx.clickButton('Remove Willow');
+  await ctx.waitForText('0 pending actions');
+  await ctx.clickButton('Remove Willow');
+  await ctx.waitForText('Add agent');
+
+  const observer = await ctx.openThreadInAnotherTab(threadID);
+
+  await observer.waitForText('Add agent');
+  await ctx.clickButton('Add agent');
+  await ctx.updateLabelled('Agent', willow.agentID);
+  await ctx.clickButton('Add Willow');
+  await ctx.waitForText('Remove Willow');
+  await observer.waitForText('Remove Willow');
+
+  const history = await other.act('conversation.read-thread', { threadID });
+
+  invariant(history.kind === 'done', 'the second device can read the final thread');
+
+  const rejoined = history.value.thread.participants.find(
+    (participant) => participant.agentID === willow.agentID,
+  );
+
+  invariant(rejoined !== undefined, 'Willow takes part after the browser adds them back');
+
+  expect({
+    newMembership: rejoined.membershipID !== member.membershipID,
+    participants: history.value.thread.participants.length,
+    reply: history.value.messages.find((message) => message.sourceMessageID !== null)?.text,
+  }).toStrictEqual({
+    newMembership: true,
+    participants: 2,
+    reply: 'Plant the bulbs along the wall.',
+  });
+});
+
+test('it keeps a draft unsent when an agent joins from another tab until you send it again', async () => {
+  const ctx = await setupTest({
+    conversation: [
+      () => ({
+        blocks: [{ type: 'text', text: 'Use the north wall.' }],
+        stopReason: 'end_turn',
+      }),
+    ],
+  });
+
+  const other = await ctx.openDevice();
+  const opened = await other.act('conversation.create-thread', { message: 'Hang the map.' });
+
+  invariant(opened.kind === 'done', 'the second device can open a thread');
+
+  const threadID = opened.value.threadID;
+  const draft = 'Leave room for the scale.';
+
+  const [writer, agentID] = await Promise.all([
+    (async () => {
+      const tab = await ctx.openThreadInAnotherTab(threadID);
+
+      await tab.waitForText('Add agent');
+      await tab.writeField('main textarea', draft);
+
+      return tab;
+    })(),
+    (async () => {
+      await ctx.openPage('Agents');
+      await ctx.clickButton('Add an agent');
+      await ctx.writeLabelled('Name', 'Alder');
+      await ctx.clickButton('Add agent');
+      await ctx.waitForText('Alder');
+
+      const agents = await other.act('agents.list', {});
+
+      invariant(agents.kind === 'done', 'the second device can list agents');
+
+      const alder = agents.value.agents.find((agent) => agent.name === 'Alder');
+
+      invariant(alder !== undefined, 'Alder appears after the browser creates the agent');
+
+      const origin = await ctx.view.evaluate<string>('location.origin');
+
+      await ctx.view.navigate(`${origin}/threads/${encodeURIComponent(threadID)}`);
+
+      return alder.agentID;
+    })(),
+  ]);
+
+  await ctx.clickButton('Add agent');
+  await ctx.updateLabelled('Agent', agentID);
+  await ctx.clickButton('Add Alder');
+  await writer.waitForText('Remove Alder');
+  await writer.view.press('Enter');
+
+  const refusal = await writer.waitForText(
+    'Reload the participants and send the same draft again.',
+  );
+
+  expect(refusal).toInclude(draft);
+
+  const beforeConfirmation = await other.act('conversation.read-thread', { threadID });
+
+  invariant(beforeConfirmation.kind === 'done', 'the second device can read before confirmation');
+
+  expect(beforeConfirmation.value.messages.some((message) => message.text === draft)).toBe(false);
+
+  await writer.clickButton('Send');
+
+  await waitFor(async () => {
+    const posted = await other.act('conversation.read-thread', { threadID });
+
+    invariant(posted.kind === 'done', 'the second device can read after confirmation');
+
+    const recipients = posted.value.messages
+      .filter((message) => message.text === draft)
+      .map((message) => message.recipientMembershipIDs.toSorted());
+
+    expect(recipients).toStrictEqual([
+      posted.value.thread.participants.map((participant) => participant.membershipID).toSorted(),
+    ]);
   });
 });
 

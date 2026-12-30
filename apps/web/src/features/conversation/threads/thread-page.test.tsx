@@ -1,8 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { useEffect } from 'react';
+import invariant from 'tiny-invariant';
 import { agentsModule, modelsModule } from '../../../modules/index.ts';
 import { LiveProvider } from '../../../system/live/live-provider.tsx';
+import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { PopupThreadsProvider } from '../../../system/questions/popup-threads-provider.tsx';
 import { QuestionPopup } from '../../../system/questions/question-popup.tsx';
 import { buildLiveStreams } from '../../../system/test-utils/build-live-streams.ts';
@@ -11,13 +14,23 @@ import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-e
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../../system/test-utils/render-with-router.tsx';
 import type { ReadInspectedInput } from '../../../system/timeline/inspection/types.ts';
+import type { LiveEvent } from '../../../system/types.ts';
 import { UnsentProvider } from '../../../system/unsent/unsent-provider.tsx';
+import { pickField } from '../../../system/utils/pick-field.ts';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
 import { ThreadDraftsProvider } from './thread-drafts-provider.tsx';
 import { ThreadPage } from './thread-page.tsx';
 import { threadsModule } from './threads-module.tsx';
 
-function setupTest() {
+function setupTest(onEvent: (event: LiveEvent) => void = () => {}) {
+  const ObserveLiveEvents = () => {
+    const feed = useLiveFeed();
+
+    useEffect(() => feed.subscribe(onEvent), [feed, onEvent]);
+
+    return null;
+  };
+
   const stub = buildStubNixie({
     'conversation.read-thread': {
       thread: {
@@ -38,8 +51,18 @@ function setupTest() {
       next: null,
     },
     'agents.list': {
-      agents: [{ agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true }],
       defaultAgentID: 'agent-larch',
+      agents: [
+        { agentID: 'agent-larch', name: 'Larch', state: 'active', isOriginal: true },
+        {
+          agentID: 'agent-aspen',
+          name: 'Aspen',
+          state: 'active',
+          isOriginal: false,
+          model: 'deep',
+        },
+        { agentID: 'agent-birch', name: 'Birch', state: 'retired', isOriginal: false },
+      ],
     },
     'agent.transcript': [],
     'agent.turns': [],
@@ -53,6 +76,24 @@ function setupTest() {
       wakes: true,
       wakeLimitReached: false,
     },
+    'conversation.add-agent': {
+      threadID: 'orchard',
+      membershipID: 'aspen-member',
+      agentID: 'agent-aspen',
+      membershipVersion: 4,
+    },
+    'conversation.remove-agent': {
+      threadID: 'orchard',
+      membershipID: 'aspen-member',
+      membershipVersion: 4,
+      joined: false,
+    },
+    'conversation.read-removal-preview': {
+      threadID: 'orchard',
+      membershipID: 'aspen-member',
+      agentID: 'agent-aspen',
+      pendingActions: 1,
+    },
   });
 
   const streams = buildLiveStreams();
@@ -65,6 +106,7 @@ function setupTest() {
           <PopupThreadsProvider>
             <QuestionPopup />
             <ThreadPage threadID="orchard" />
+            <ObserveLiveEvents />
           </PopupThreadsProvider>
         </ThreadDraftsProvider>
       </UnsentProvider>
@@ -191,6 +233,12 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
   const latestBody = replyBody.textContent;
   const originLinks = pane.queryAllByRole('link', { name: 'The barrel is already here.' });
 
+  const laterPosts = pane.getByRole('region', {
+    name: 'Peer messages that arrived after this request started',
+  });
+
+  const laterPost = within(laterPosts).getByRole('link', { name: 'Message peer-post' });
+
   await ctx.user.selectOptions(pane.getByRole('combobox', { name: 'Request' }), 'summary-request');
 
   const earlierBody = await pane.findByLabelText('Full model request');
@@ -199,6 +247,7 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
     chat: ctx.rendered.getByText('Leave room for the rain barrel.').textContent,
     agent: pane.getByRole('heading', { name: 'Larch · Local Garden model' }).textContent,
     latestBody,
+    laterPost: laterPost.getAttribute('href'),
     originLinks,
     earlierBody: earlierBody.textContent,
     peerLink: pane.getByRole('link', { name: 'The barrel is already here.' }).getAttribute('href'),
@@ -207,6 +256,7 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
     chat: 'Leave room for the rain barrel.',
     agent: 'Larch · Local Garden model',
     latestBody: '{"system":"Use metric units.","messages":["How wide is the planter?"]}',
+    laterPost: '/threads/weather?message=peer-post',
     originLinks: [],
     earlierBody: '{"system":"Summarize the earlier messages."}',
     peerLink: '#message-peer-post',
@@ -217,18 +267,52 @@ test('it opens the latest reply by its public ID and lets you see an earlier req
   });
 });
 
-test('it lets you inspect a silent turn while keeping it out of chat', async () => {
+test.each([
+  { state: 'still takes part', departed: false },
+  { state: 'has left', departed: true },
+])('it lets you inspect a silent turn when its agent $state', async (row) => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('agent.turns', [
-    buildMockTurn({ turnID: 'silent-turn', replyID: null, lastRequestID: 'silent-request' }),
-  ]);
+  const aspen = {
+    threadID: 'orchard',
+    inboxID: 'aspen-inbox',
+    agentID: 'agent-aspen',
+    membershipID: 'aspen-member',
+    model: 'deep',
+  };
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 4,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: 'clear',
+        },
+        ...(row.departed ? [] : [aspen]),
+      ],
+    },
+    ...(row.departed ? { departedParticipants: [aspen] } : {}),
+    messages: [],
+    next: null,
+  });
+
+  ctx.stub.updateValueByInput('agent.turns', (input) =>
+    pickField(input, 'threadID') === 'aspen-inbox'
+      ? [buildMockTurn({ turnID: 'silent-turn', replyID: null, lastRequestID: 'silent-request' })]
+      : [],
+  );
 
   ctx.readInspection.mockResolvedValueOnce({
     turnID: 'silent-turn',
     requestID: 'silent-request',
     source: 'reconstructed',
-    agent: 'Larch',
+    agent: 'Aspen',
     requests: [
       {
         turnID: 'silent-turn',
@@ -251,7 +335,9 @@ test('it lets you inspect a silent turn while keeping it out of chat', async () 
 
   const turns = await pane.findByRole('combobox', { name: 'Turn without a final reply' });
 
-  await ctx.user.selectOptions(turns, 'silent-turn');
+  const silent = within(turns).getByRole('option', { name: /^Aspen · Silent · /u });
+
+  await ctx.user.selectOptions(turns, silent);
 
   const body = await pane.findByLabelText('Full model request');
 
@@ -264,6 +350,274 @@ test('it lets you inspect a silent turn while keeping it out of chat', async () 
     outcome: 'This turn ended silently.',
     chat: null,
   });
+});
+
+test('it adds an available agent with the earlier message you select', async () => {
+  const ctx = setupTest();
+
+  const thread = {
+    threadID: 'orchard',
+    subject: 'Orchard layout',
+    membershipVersion: 3,
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        membershipID: 'orchard-member',
+        agentID: 'agent-larch',
+        model: 'clear',
+      },
+    ],
+  };
+
+  const message = {
+    author: { kind: 'user' as const },
+    atMs: 1,
+    text: 'Keep the path clear.',
+    messageID: 'path-note',
+    originThreadID: null,
+    scheduleID: null,
+    replyTo: null,
+    recipientMembershipIDs: ['orchard-member'],
+    turnID: null,
+    sourceMessageID: null,
+  };
+
+  ctx.stub.updateValue('conversation.read-thread', { thread, messages: [message], next: null });
+
+  const openAdd = await ctx.rendered.findByRole('button', { name: 'Add agent' });
+
+  await ctx.user.click(openAdd);
+
+  const choices = ctx.rendered.getByRole('combobox', { name: 'Agent' });
+
+  expect(
+    within(choices)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toStrictEqual(['Choose an agent', 'Aspen']);
+
+  await ctx.user.selectOptions(choices, 'agent-aspen');
+  await ctx.user.click(ctx.rendered.getByText('Share earlier messages'));
+  await ctx.user.click(ctx.rendered.getByRole('checkbox', { name: 'You Keep the path clear.' }));
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      ...thread,
+      membershipVersion: 4,
+      participants: [
+        ...thread.participants,
+        {
+          threadID: 'orchard',
+          inboxID: 'aspen-inbox',
+          agentID: 'agent-aspen',
+          membershipID: 'aspen-member',
+          model: null,
+        },
+      ],
+    },
+    messages: [message],
+    next: null,
+  });
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Add Aspen' }));
+
+  const participants = ctx.rendered.getByRole('region', { name: 'Participants' });
+
+  await within(participants).findByText('Aspen');
+
+  expect(within(participants).getByText('deep', { selector: 'span' })).toBeInTheDocument();
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'conversation.add-agent')
+      .map((call) => call.input),
+  ).toStrictEqual([{ threadID: 'orchard', agentID: 'agent-aspen', share: ['path-note'] }]);
+});
+
+test('it shows changed pending work before removing the displayed membership', async () => {
+  const ctx = setupTest();
+
+  const larch = {
+    threadID: 'orchard',
+    inboxID: 'orchard-inbox',
+    membershipID: 'orchard-member',
+    agentID: 'agent-larch',
+    model: 'clear',
+  };
+
+  const thread = {
+    threadID: 'orchard',
+    subject: 'Orchard layout',
+    membershipVersion: 3,
+    participants: [
+      larch,
+      {
+        threadID: 'orchard',
+        inboxID: 'aspen-inbox',
+        agentID: 'agent-aspen',
+        membershipID: 'aspen-member',
+        model: null,
+      },
+    ],
+  };
+
+  const message = {
+    author: { kind: 'agent' as const, agentID: 'agent-aspen' },
+    atMs: 1,
+    text: 'The path is clear.',
+    messageID: 'path-note',
+    originThreadID: null,
+    scheduleID: null,
+    replyTo: null,
+    recipientMembershipIDs: ['orchard-member'],
+    turnID: null,
+    sourceMessageID: null,
+  };
+
+  ctx.stub.updateValue('conversation.read-thread', { thread, messages: [message], next: null });
+
+  const openRemoval = await ctx.rendered.findByRole('button', { name: 'Remove Aspen' });
+
+  await ctx.user.click(openRemoval);
+
+  const confirm = ctx.rendered.getByRole('group', { name: 'Remove Aspen from this thread' });
+
+  await within(confirm).findByText('1 pending action');
+
+  ctx.stub.updateValue('conversation.read-removal-preview', {
+    threadID: 'orchard',
+    membershipID: 'aspen-member',
+    agentID: 'agent-aspen',
+    pendingActions: 2,
+  });
+
+  await ctx.user.click(within(confirm).getByRole('button', { name: 'Remove Aspen' }));
+
+  await within(confirm).findByText('2 pending actions');
+
+  expect(ctx.stub.calls.some((call) => call.operation === 'conversation.remove-agent')).toBe(false);
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: { ...thread, membershipVersion: 4, participants: [larch] },
+    messages: [message],
+    next: null,
+  });
+
+  await ctx.user.click(within(confirm).getByRole('button', { name: 'Remove Aspen' }));
+
+  await waitFor(() => {
+    expect(confirm).not.toBeInTheDocument();
+  });
+
+  expect(
+    ctx.stub.calls
+      .filter((call) => call.operation === 'conversation.remove-agent')
+      .map((call) => call.input),
+  ).toStrictEqual([{ threadID: 'orchard', membershipID: 'aspen-member' }]);
+
+  const conversation = ctx.rendered.getByRole('list', { name: 'Conversation' });
+
+  expect(within(conversation).getByText('Aspen')).toBeInTheDocument();
+  expect(within(conversation).getByText('The path is clear.')).toBeInTheDocument();
+  expect(ctx.rendered.queryByRole('button', { name: 'Remove Larch' })).not.toBeInTheDocument();
+});
+
+test('it keeps concurrent drafts separate when you interrupt one inbox', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.read-thread', {
+    thread: {
+      threadID: 'orchard',
+      subject: 'Orchard layout',
+      membershipVersion: 3,
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          membershipID: 'orchard-member',
+          agentID: 'agent-larch',
+          model: 'clear',
+        },
+        {
+          threadID: 'orchard',
+          inboxID: 'aspen-inbox',
+          agentID: 'agent-aspen',
+          membershipID: 'aspen-member',
+          model: null,
+        },
+      ],
+    },
+    messages: [],
+    next: null,
+  });
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'aspen-inbox' }] }),
+  ]);
+
+  await ctx.rendered.findByRole('complementary', { name: 'Approval' });
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  const [stream] = ctx.streams.opened;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+  stream?.push({
+    kind: 'preview',
+    preview: {
+      kind: 'text-delta',
+      threadID: 'orchard-inbox',
+      turnID: 'turn-larch',
+      text: 'Prune the pears.',
+    },
+  });
+
+  stream?.push({
+    kind: 'preview',
+    preview: {
+      kind: 'text-delta',
+      threadID: 'aspen-inbox',
+      turnID: 'turn-aspen',
+      text: 'Water the apples.',
+    },
+  });
+
+  const larchDraft = await ctx.rendered.findByLabelText('Larch is writing');
+  const aspenDraft = await ctx.rendered.findByLabelText('Aspen is writing');
+
+  expect(within(larchDraft).getByText('Prune the pears.')).toBeInTheDocument();
+  expect(within(aspenDraft).getByText('Water the apples.')).toBeInTheDocument();
+
+  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Interrupt Aspen' }));
+
+  await waitFor(() => {
+    expect(
+      ctx.stub.calls
+        .filter((call) => call.operation === 'agent.interrupt')
+        .map((call) => call.input),
+    ).toStrictEqual([{ threadID: 'aspen-inbox' }]);
+  });
+
+  stream?.push({
+    kind: 'preview',
+    preview: {
+      kind: 'turn-ended',
+      threadID: 'aspen-inbox',
+      turnID: 'turn-aspen',
+      outcome: 'interrupted',
+    },
+  });
+
+  await waitFor(() => {
+    expect(aspenDraft).not.toBeInTheDocument();
+  });
+
+  expect(larchDraft).toBeInTheDocument();
+  expect(ctx.rendered.getByRole('complementary', { name: 'Approval' })).toBeInTheDocument();
 });
 
 test('it interrupts the shown inbox and lets you keep talking while its approval waits', async () => {
@@ -625,10 +979,239 @@ test('it shows the wake limit notice beside the saved post without a working ind
   expect(ctx.rendered.queryByRole('progressbar')).toBeNull();
 });
 
-test('it retains a refused message and sends it again only after you see the changed participants', async () => {
+test('it clears repeated silent sends from the journal while keeping another agent working', async () => {
   const ctx = setupTest();
 
-  const previous = await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+  const thread = {
+    threadID: 'orchard',
+    subject: 'Orchard layout',
+    membershipVersion: 3,
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        membershipID: 'orchard-member',
+        agentID: 'agent-larch',
+        model: 'clear',
+      },
+      {
+        threadID: 'orchard',
+        inboxID: 'aspen-inbox',
+        membershipID: 'aspen-member',
+        agentID: 'agent-aspen',
+        model: null,
+      },
+    ],
+  };
+
+  ctx.stub.updateValue('conversation.read-thread', { thread, messages: [], next: null });
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  const [stream] = ctx.streams.opened;
+
+  stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+  const composer = ctx.rendered.getByRole('textbox', { name: 'Message' });
+  let seq = 0;
+
+  const tell = (event: Parameters<typeof buildMockWireEvent>[0]) => {
+    seq += 1;
+    stream?.push({ kind: 'event', event: buildMockWireEvent({ ...event, seq }) });
+  };
+
+  for (const [index, message] of ['Check the stakes.', 'Count the seed trays.'].entries()) {
+    const messageID = `post-${String(index)}`;
+    const deliveryID = `delivery-${String(index)}`;
+    const turnID = `turn-larch-${String(index)}`;
+    const guestTurnID = `turn-aspen-${String(index)}`;
+
+    ctx.stub.updateValue('conversation.send', {
+      threadID: 'orchard',
+      messageID,
+      wakes: true,
+      wakeLimitReached: false,
+    });
+
+    await ctx.user.clear(composer);
+    await ctx.user.type(composer, `${message}{Enter}`);
+    await ctx.rendered.findAllByText('Sent');
+    await ctx.rendered.findByRole('progressbar', { name: 'Larch is working' });
+    await ctx.user.type(composer, 'Leave this draft here.');
+
+    tell({
+      eventKind: 'threads.delivered',
+      subject: { type: 'threads.message', id: deliveryID },
+      references: [{ role: 'quotes', target: { type: 'conversation.message', id: messageID } }],
+      clear: { threadID: 'orchard-inbox', type: 'conversation.inbox-user', wakes: true },
+    });
+
+    tell({
+      eventKind: 'agent.input',
+      subject: { type: 'agent.thread', id: 'orchard-inbox' },
+      clear: { turnID, messageID: deliveryID },
+    });
+
+    stream?.push({
+      kind: 'preview',
+      preview: { kind: 'turn-started', threadID: 'aspen-inbox', turnID: guestTurnID },
+    });
+
+    const interrupt = await ctx.rendered.findByRole('button', { name: 'Interrupt Aspen' });
+
+    tell({
+      eventKind: 'agent.turn-ended',
+      subject: { type: 'agent.thread', id: 'orchard-inbox' },
+      clear: { turnID, outcome: 'finished', silent: true },
+    });
+
+    expect(interrupt).toBeVisible();
+
+    stream?.push({
+      kind: 'preview',
+      preview: {
+        kind: 'turn-ended',
+        threadID: 'aspen-inbox',
+        turnID: guestTurnID,
+        outcome: 'finished',
+      },
+    });
+
+    await waitFor(() => {
+      expect(interrupt).not.toBeInTheDocument();
+      expect(ctx.rendered.queryByRole('progressbar', { name: 'Larch is working' })).toBeNull();
+    });
+
+    expect(composer).toHaveValue('Leave this draft here.');
+  }
+});
+
+test.each([
+  { secondInboxID: 'other-inbox', location: 'in another inbox' },
+  { secondInboxID: null, location: 'absent' },
+  { secondInboxID: 'orchard-inbox', location: 'in the same inbox' },
+])(
+  'it goes idle when the send receipt follows a silent turn and the second turn is $location',
+  async (row) => {
+    const received = new Set<string>();
+
+    const ctx = setupTest((event) => {
+      if (event.kind === 'opened') {
+        received.add('opened');
+      } else if (event.kind === 'event' && event.event.eventKind === 'agent.turn-ended') {
+        received.add(String(pickField(event.event.clear, 'turnID')));
+      }
+    });
+
+    await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+    await waitFor(() => {
+      expect(ctx.streams.opened).toHaveLength(1);
+    });
+
+    const [stream] = ctx.streams.opened;
+    const receipt = ctx.stub.hold('conversation.send');
+    let seq = 0;
+
+    const tell = (event: Parameters<typeof buildMockWireEvent>[0]) => {
+      seq += 1;
+      stream?.push({ kind: 'event', event: buildMockWireEvent({ ...event, seq }) });
+    };
+
+    const finish = async (
+      messageID: string,
+      inboxID: string,
+      sessionID: string,
+      clientActionID: string,
+    ) => {
+      const actionID = `action-${messageID}`;
+      const deliveryID = `delivery-${messageID}`;
+      const turnID = `turn-${messageID}`;
+      const subject = { type: 'kernel.action', id: actionID };
+
+      tell({
+        eventKind: 'kernel.action-started',
+        subject,
+        clear: { operation: 'conversation.send', once: `${sessionID}/${clientActionID}` },
+      });
+
+      tell({
+        eventKind: 'threads.delivered',
+        subject: { type: 'threads.message', id: deliveryID },
+        references: [{ role: 'quotes', target: { type: 'conversation.message', id: messageID } }],
+        clear: {
+          threadID: inboxID,
+          type: 'conversation.inbox-user',
+          wakes: true,
+          from: { kind: 'user', id: 'you', actionID },
+        },
+      });
+
+      tell({ eventKind: 'kernel.action-settled', subject, clear: { state: 'done' } });
+
+      tell({
+        eventKind: 'agent.input',
+        subject: { type: 'agent.thread', id: inboxID },
+        clear: { turnID, messageID: deliveryID },
+      });
+
+      tell({
+        eventKind: 'agent.turn-ended',
+        subject: { type: 'agent.thread', id: inboxID },
+        clear: { turnID, outcome: 'finished', silent: true },
+      });
+
+      await waitFor(() => {
+        expect(received.has(turnID)).toBeTrue();
+      });
+    };
+
+    const composer = ctx.rendered.getByRole('textbox', { name: 'Message' });
+
+    try {
+      stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+      await waitFor(() => {
+        expect(received.has('opened')).toBeTrue();
+      });
+
+      await ctx.user.type(composer, 'Check the seeds.{Enter}');
+      await ctx.rendered.findByRole('progressbar', { name: 'Larch is working' });
+
+      const action = ctx.stub.calls.find((call) => call.operation === 'conversation.send');
+      const clientActionID = action?.clientActionID;
+
+      invariant(typeof clientActionID === 'string', 'the send has a client action ID');
+
+      await finish('next-post', 'orchard-inbox', 'session-1', clientActionID);
+
+      if (row.secondInboxID !== null) {
+        await finish('second-device-post', row.secondInboxID, 'session-2', 'check-the-tools');
+      }
+
+      expect(ctx.rendered.queryByText('Sent')).toBeNull();
+    } finally {
+      receipt.resolve();
+    }
+
+    await ctx.rendered.findByText('Sent');
+
+    expect(ctx.rendered.queryByRole('progressbar', { name: 'Larch is working' })).toBeNull();
+  },
+);
+
+test('it keeps the audience of a draft through a live refresh until you send the refused draft again', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  const composer = ctx.rendered.getByRole('textbox', { name: 'Message' });
+  const participants = within(ctx.rendered.getByRole('region', { name: 'Participants' }));
+
+  await ctx.user.type(composer, 'Check the soil');
 
   ctx.stub.updateResult('conversation.send', {
     kind: 'refused',
@@ -640,7 +1223,7 @@ test('it retains a refused message and sends it again only after you see the cha
   ctx.stub.updateValue('conversation.read-thread', {
     thread: {
       threadID: 'orchard',
-      subject: previous.textContent ?? 'Orchard layout',
+      subject: 'Orchard layout',
       membershipVersion: 4,
       participants: [
         {
@@ -648,6 +1231,13 @@ test('it retains a refused message and sends it again only after you see the cha
           inboxID: 'orchard-inbox',
           agentID: 'agent-larch',
           membershipID: 'orchard-member',
+          model: 'clear',
+        },
+        {
+          threadID: 'orchard',
+          inboxID: 'aspen-inbox',
+          agentID: 'agent-aspen',
+          membershipID: 'aspen-member',
           model: 'deep',
         },
       ],
@@ -656,12 +1246,19 @@ test('it retains a refused message and sends it again only after you see the cha
     next: null,
   });
 
-  await ctx.user.type(
-    ctx.rendered.getByRole('textbox', { name: 'Message' }),
-    'Check the soil.{Enter}',
-  );
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
 
-  await ctx.rendered.findByText('Larch · deep');
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({
+      eventKind: 'conversation.membership-opened',
+      subject: { type: 'conversation.membership', id: 'aspen-member' },
+      clear: { threadID: 'orchard' },
+    }),
+  });
+
+  await participants.findByText('Aspen');
+  await ctx.user.type(composer, '.{Enter}');
 
   const list = within(ctx.rendered.getByRole('list', { name: 'Conversation' }));
 

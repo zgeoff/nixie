@@ -1,4 +1,5 @@
 import type { ActionRecord } from '../../../system/activity/types.ts';
+import { pickField } from '../../../system/utils/pick-field.ts';
 import type { Message, TranscriptRecord } from '../types.ts';
 import { formatTurnEnd } from './format-turn-end.ts';
 import { pickSummaryText } from './pick-summary-text.ts';
@@ -6,7 +7,10 @@ import type { PlacedTool, Turn, TurnEntry } from './types.ts';
 
 export interface PlaceTurnsInput {
   // oldest first
-  readonly messages: readonly Pick<Message, 'messageID' | 'atMs' | 'author' | 'sourceMessageID'>[];
+  readonly messages: readonly Pick<
+    Message,
+    'messageID' | 'sourceMessageID' | 'atMs' | 'author' | 'agentName'
+  >[];
   readonly turns: readonly Turn[];
   readonly stops?: readonly {
     readonly id: string;
@@ -76,13 +80,15 @@ function placeTurn(turn: Turn, input: PlaceTurnsInput): readonly Placed[] {
   const isSilent =
     input.isOrdinary === true && turn.outcome === 'finished' && turn.replyID === null;
 
+  const cutMessage = input.messages[cutIn];
+
   const outcomeText =
-    turn.outcome === 'failed' && input.isOrdinary === true
-      ? 'This turn failed.'
-      : formatTurnEnd(turn, cutIn !== -1);
+    input.isOrdinary === true && cutMessage?.agentName !== undefined
+      ? `${cutMessage.agentName}’s message interrupted this turn.`
+      : formatTurnEnd(turn, cutIn !== -1, input.isOrdinary);
 
   const endText = isSilent ? null : outcomeText;
-  const cutText = input.cutTexts.get(turn.turnID);
+  const cutText = input.isOrdinary === true ? undefined : input.cutTexts.get(turn.turnID);
 
   // the totals follow the last tool, or stand alone for a turn that used none
   const lines =
@@ -167,6 +173,19 @@ function pickCutIn(turn: Turn, input: PlaceTurnsInput): number {
 
   if (turn.outcome !== 'interrupted' || endedAtMs === null) {
     return -1;
+  }
+
+  if (input.isOrdinary === true) {
+    const interrupted = input.records.findLast(
+      (record) => record.kind === 'interrupt' && record.turnID === turn.turnID,
+    );
+
+    const post = interrupted?.detail['post'];
+    const id = pickField(post, 'id');
+
+    return pickField(post, 'type') === 'conversation.message' && typeof id === 'string'
+      ? input.messages.findIndex((message) => message.messageID === id)
+      : -1;
   }
 
   return input.messages.findLastIndex(

@@ -1,4 +1,4 @@
-import type { ActionOrigin, WiredRead, WiredTx } from '@heynixie/kernel';
+import type { ActionOrigin, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import type { FileRefusal, OrdinaryRecordLookup, SendingAction } from '@heynixie/threads';
 import type { z } from 'zod';
 import type { schemas } from './schemas.ts';
@@ -19,6 +19,11 @@ export interface Participant {
   readonly inboxID: string;
   readonly agentID: string;
   readonly model: string | null;
+}
+
+export interface ThreadAudience {
+  readonly membershipVersion: number;
+  readonly participants: readonly Participant[];
 }
 
 export interface OrdinaryAgent {
@@ -46,11 +51,13 @@ export interface OrdinaryMessage {
 
 export interface OrdinaryDelivery {
   readonly message: OrdinaryMessage & { readonly words: OrdinaryWords };
+  readonly reference?: SubjectRef;
   readonly recipients: readonly Participant[];
   readonly action: SendingAction | null;
   readonly sourceInboxID: string | null;
   readonly dueAtMs?: number;
   readonly resetsWakeCount: boolean;
+  readonly wake?: false;
 }
 
 export type OrdinaryDelivered =
@@ -84,6 +91,7 @@ export interface OrdinaryOptions {
     wired: WiredTx,
     delivery: OrdinaryDelivery,
   ) => Promise<FileRefusal | null>;
+  readonly stopMembershipTriggers: (wired: WiredTx, participant: Participant) => Promise<void>;
   readonly scrubText: (text: string) => string;
   readonly slots?: number;
   readonly userSlots?: number;
@@ -104,6 +112,10 @@ export interface OrdinaryTables {
     model: string | null;
     left_seq: number | null;
   };
+  conversation_shares: {
+    membership_id: string;
+    message_id: string;
+  };
   conversation_messages: {
     message_id: string;
     event_id: string;
@@ -117,4 +129,13 @@ export interface OrdinaryTables {
     wakes: number | null;
     wake_limit_reached: number | null;
   };
+}
+
+export interface OrdinaryReply {
+  readonly inboxID: string;
+  readonly key: string;
+  readonly text: string;
+  readonly sourceMessageID: string;
+  readonly model: string;
+  readonly audienceMembershipIDs: readonly string[];
 }

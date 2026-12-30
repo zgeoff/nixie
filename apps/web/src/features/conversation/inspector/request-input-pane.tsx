@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { formatOutsideText } from '../../../system/text/format-outside-text.ts';
+import { buildThreadPath } from '../threads/build-thread-path.ts';
 import { toMessageAnchor } from '../to-message-anchor.ts';
 import type { Message } from '../types.ts';
 import type { InspectedInput, InspectionSelection, ReadInspectedInput } from './types.ts';
@@ -67,21 +68,11 @@ export function RequestInputPane(props: RequestInputPaneProps): ReactNode {
 
   const input = result.input;
   const request = input.requests.find((item) => item.requestID === input.requestID);
+  const later = input.laterPeerMessages;
 
   if (request === undefined) {
     return <p role="status">Model input unavailable.</p>;
   }
-
-  const laterPeers = input.laterPeerMessages;
-
-  const peerMessages =
-    laterPeers?.threadID === props.threadID
-      ? laterPeers.messageIDs.flatMap((messageID) => {
-          const message = props.messages?.find((item) => item.messageID === messageID);
-
-          return message?.state === 'present' ? [message] : [];
-        })
-      : [];
 
   return (
     <>
@@ -119,17 +110,29 @@ export function RequestInputPane(props: RequestInputPaneProps): ReactNode {
           {input.body}
         </pre>
       )}
-      {peerMessages.length === 0 ? null : (
-        <section>
-          <h4>Peer messages delivered after this request started</h4>
+      {later === undefined || later.messageIDs.length === 0 ? null : (
+        <section aria-label="Peer messages that arrived after this request started">
+          <h4>Peer messages that arrived after this request started</h4>
           <ul>
-            {peerMessages.map((message) => (
-              <li key={message.messageID}>
-                <a href={`#${toMessageAnchor(message.messageID)}`}>
-                  {formatOutsideText(message.text) || 'Open message'}
-                </a>
-              </li>
-            ))}
+            {later.messageIDs.map((messageID) => {
+              const message =
+                later.threadID === props.threadID
+                  ? props.messages?.find((item) => item.messageID === messageID)
+                  : undefined;
+
+              const text = message?.state === 'present' ? formatOutsideText(message.text) : '';
+
+              const href =
+                message?.state === 'present'
+                  ? `#${toMessageAnchor(messageID)}`
+                  : `${buildThreadPath(later.threadID)}?message=${encodeURIComponent(messageID)}`;
+
+              return (
+                <li key={messageID}>
+                  <a href={href}>{text || `Message ${messageID}`}</a>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

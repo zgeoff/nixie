@@ -300,3 +300,46 @@ test('it keeps what came before every message shown apart, for an earlier page t
 
   expect(placed).toStrictEqual([[null, [{ tools: [], hasTotals: true }]]]);
 });
+
+test('it names the agent whose committed post interrupted a draft in an ordinary thread', () => {
+  const ctx = setupTest();
+
+  const peer = {
+    ...ctx.reply,
+    agentName: 'Juniper',
+    messageID: 'peer-post',
+  };
+
+  const placed = placeTurns({
+    messages: [ctx.question, peer],
+    turns: [
+      buildMockTurn({
+        turnID: 'cut-turn',
+        startedAtMs: 1010,
+        endedAtMs: 4010,
+        outcome: 'interrupted',
+      }),
+    ],
+    actions: new Map(),
+    records: [
+      buildMockTranscriptRecord({
+        kind: 'interrupt',
+        turnID: 'cut-turn',
+        detail: { post: { type: 'conversation.message', id: 'peer-post' } },
+      }),
+    ],
+    showsRecords: false,
+    isOrdinary: true,
+    cutTexts: new Map([['cut-turn', 'A partial proposal']]),
+    youID: 'actor-owner',
+  });
+
+  expect(placed.get('question')?.slice(1)).toStrictEqual([
+    {
+      key: 'cut-turn/end',
+      atMs: 4010,
+      kind: 'end',
+      text: 'Juniper’s message interrupted this turn.',
+    },
+  ]);
+});

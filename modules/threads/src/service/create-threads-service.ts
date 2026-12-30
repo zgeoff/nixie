@@ -295,7 +295,7 @@ export function createThreadsService(
         options: interrupt,
       });
 
-      if (isKept) {
+      if (isKept || interrupt?.stopsCause === true) {
         tx.afterCommit(() => {
           step?.interrupt.abort();
         });

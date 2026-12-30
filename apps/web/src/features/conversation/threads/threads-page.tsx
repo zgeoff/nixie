@@ -22,7 +22,7 @@ export function ThreadsPage(): ReactNode {
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   const [isSettingsOpen, setSettingsOpen] = useState(false);
-  const agents = useThreadAgents();
+  const agents = useThreadAgents().agents ?? [];
   const hasSchedules = useWebModules().some((module) => module.name === SCHEDULED_THREADS_MODULE);
   const operation = query === '' ? 'conversation.list' : 'conversation.find';
 

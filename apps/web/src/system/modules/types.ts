@@ -98,8 +98,15 @@ export interface ModelRequestProps {
 export interface ThreadAgent {
   readonly agentID: string;
   readonly name: string | null;
+  readonly model?: string | null;
   readonly state: string;
   readonly isOriginal: boolean;
+}
+
+export interface ThreadAgentsRead {
+  readonly agents: readonly ThreadAgent[] | undefined;
+  readonly isError: boolean;
+  readonly refetch: () => void;
 }
 
 export interface ThreadModelPickerProps {
@@ -364,7 +371,7 @@ export interface WebModule<Feature extends string> {
   // What you may do next, once this browser added a passkey. null for nothing.
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
-  readonly useThreadAgents?: () => readonly ThreadAgent[];
+  readonly useThreadAgents?: () => ThreadAgentsRead;
   readonly ThreadModelPicker?: ComponentType<ThreadModelPickerProps>;
   readonly shownItems?: ShownItemsView;
 

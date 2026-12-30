@@ -1,3 +1,4 @@
+import { expect } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,11 +29,16 @@ import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 type TappedOperation =
   | 'agents.create'
   | 'agents.clone'
+  | 'agents.edit'
   | 'calls.connect'
+  | 'conversation.add-agent'
+  | 'conversation.remove-agent'
   | 'google.set-client'
   | 'google.connect'
   | 'google.turn-on'
   | 'rules.change';
+
+type ThreadID = InputOf<NixieOperations['conversation.read-thread']>['threadID'];
 
 // The standard distribution on a web address, with a browser that you signed in and gave a passkey. Its
 // requests to Google and to the speech service reach stand-ins on this machine, and any other request
@@ -193,7 +199,73 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
     clientSecret: 'client-secret-marrow',
   };
 
+  const readOrdinaryThread = async (threadID: ThreadID) => {
+    const read = await nixie.you.act('conversation.read-thread', { threadID });
+
+    invariant(read.kind === 'done', () => JSON.stringify(read));
+
+    return read.value;
+  };
+
+  const postToThread = async (threadID: ThreadID, message: string) => {
+    const read = await readOrdinaryThread(threadID);
+
+    const sent = await nixie.you.act('conversation.send', {
+      threadID,
+      membershipVersion: read.thread.membershipVersion,
+      message,
+    });
+
+    invariant(sent.kind === 'done', () => JSON.stringify(sent));
+  };
+
+  const readOrdinaryTurns = async (inboxID: string) => {
+    const read = await nixie.you.act('agent.turns', { threadID: inboxID, sinceMs: 0 });
+
+    invariant(read.kind === 'done', () => JSON.stringify(read));
+
+    return read.value.map((turn) => ({ outcome: turn.outcome, hasReply: turn.replyID !== null }));
+  };
+
+  const readSavedRequests = async (inboxID: string) => {
+    const transcript = await nixie.you.act('agent.transcript', { threadID: inboxID });
+    const copies = await nixie.you.act('models.read-copies', { threadID: inboxID });
+
+    invariant(transcript.kind === 'done', () => JSON.stringify(transcript));
+    invariant(copies.kind === 'done', () => JSON.stringify(copies));
+
+    const ids = transcript.value
+      .filter((item) => item.kind === 'request-started')
+      .map((item) => {
+        const requestID = item.detail['requestID'];
+
+        invariant(typeof requestID === 'string');
+
+        return requestID;
+      });
+
+    expect(copies.value.map((copy) => copy.requestID).toSorted()).toStrictEqual(ids.toSorted());
+
+    return Promise.all(
+      ids.map(async (requestID) => {
+        const opened = await nixie.you.act('models.read-copy', { requestID });
+
+        invariant(opened.kind === 'done', () => JSON.stringify(opened));
+
+        const copy = await nixie.downloads['request-copies']?.readOpened(requestID);
+
+        invariant(copy?.kind === 'read');
+
+        return new TextDecoder().decode(copy.bytes);
+      }),
+    );
+  };
+
   return {
+    readOrdinaryThread,
+    postToThread,
+    readOrdinaryTurns,
+    readSavedRequests,
     restart: async () => {
       await nixie.stop({ graceMs: 0 });
 

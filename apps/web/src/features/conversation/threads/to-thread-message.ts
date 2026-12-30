@@ -26,10 +26,10 @@ export function toThreadMessage(
     atMs: message.atMs,
     ...(message.originThreadID === null ? {} : { originThreadID: message.originThreadID }),
     ...(message.scheduleID === null ? {} : { scheduleID: message.scheduleID }),
-    ...(message.replyTo === null ? {} : { replyTo: message.replyTo }),
     ...(message.sourceMessageID === null ? {} : { sourceMessageID: message.sourceMessageID }),
+    ...(message.replyTo === null ? {} : { replyTo: message.replyTo }),
     ...(message.author.kind === 'agent'
-      ? { agentLabel: formatAgentLabel(message.replyAuthor, agents.get(message.author.agentID)) }
+      ? formatAuthorship(message.replyAuthor, agents.get(message.author.agentID))
       : {}),
   };
 
@@ -56,17 +56,21 @@ export function toThreadMessage(
   return { ...words, author: actor };
 }
 
-function formatAgentLabel(
+function formatAuthorship(
   replyAuthor: ThreadMessage['replyAuthor'],
   currentName: string | undefined,
 ) {
   if (replyAuthor === undefined) {
-    return currentName ?? 'Agent';
+    return currentName === undefined
+      ? { agentLabel: 'Agent' }
+      : { agentName: currentName, agentLabel: currentName };
   }
 
   if (replyAuthor === null) {
-    return 'Agent (name and model unavailable)';
+    return { agentLabel: 'Agent (name and model unavailable)' };
   }
 
-  return `${replyAuthor.name ?? 'Agent (name unavailable)'} · ${replyAuthor.model}`;
+  return replyAuthor.name === null
+    ? { agentLabel: `Agent (name unavailable) · ${replyAuthor.model}` }
+    : { agentName: replyAuthor.name, agentLabel: `${replyAuthor.name} · ${replyAuthor.model}` };
 }

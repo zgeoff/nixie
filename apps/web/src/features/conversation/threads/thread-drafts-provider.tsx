@@ -1,30 +1,34 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { EMPTY_DRAFT } from '../composer/constants.ts';
-import type { Draft } from '../composer/types.ts';
 import { ThreadDraftsContext } from './thread-drafts-context.ts';
+import type { ThreadDraft } from './types.ts';
 
 interface ThreadDraftsProviderProps {
   readonly children: ReactNode;
 }
 
 export function ThreadDraftsProvider(props: ThreadDraftsProviderProps): ReactNode {
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(() => new Map());
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, ThreadDraft>>(() => new Map());
 
   return (
     <ThreadDraftsContext
       value={{
         drafts,
-        update: (threadID, change) => {
+        update: (threadID, change, membershipVersion) => {
           setDrafts((current) => {
             const next = new Map(current);
 
-            const changed = change(current.get(threadID) ?? EMPTY_DRAFT);
+            const previous = current.get(threadID);
+            const changed = change(previous?.draft ?? EMPTY_DRAFT);
 
             if (changed.text === '' && changed.files.length === 0) {
               next.delete(threadID);
             } else {
-              next.set(threadID, changed);
+              next.set(threadID, {
+                draft: changed,
+                membershipVersion: previous?.membershipVersion ?? membershipVersion,
+              });
             }
 
             return next;

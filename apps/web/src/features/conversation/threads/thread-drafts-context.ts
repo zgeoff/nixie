@@ -1,7 +1,12 @@
 import { createContext } from 'react';
 import type { Draft } from '../composer/types.ts';
+import type { ThreadDraft } from './types.ts';
 
 export const ThreadDraftsContext = createContext<{
-  readonly drafts: ReadonlyMap<string, Draft>;
-  readonly update: (threadID: string, change: (draft: Draft) => Draft) => void;
+  readonly drafts: ReadonlyMap<string, ThreadDraft>;
+  readonly update: (
+    threadID: string,
+    change: (draft: Draft) => Draft,
+    membershipVersion: number | undefined,
+  ) => void;
 } | null>(null);

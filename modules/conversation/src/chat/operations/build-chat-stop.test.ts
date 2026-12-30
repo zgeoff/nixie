@@ -57,6 +57,7 @@ test('it stops an ordinary turn independently of a queued send and a waiting app
       resolveAgent: () => Promise.resolve({ agentID: 'shed-agent' }),
       scrubText: (text) => text,
       giveWithoutRecipients: () => Promise.resolve(null),
+      stopMembershipTriggers: () => Promise.resolve(),
     },
   });
 

@@ -83,6 +83,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     models: needs.modelChoice,
     files: needs.files,
     scrubText: needs.secretsService.scrubText,
+    stopMembershipTriggers: (wired, participant) =>
+      threading.stopTriggersForInbox(wired, participant.inboxID),
     ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
   });
 
@@ -146,8 +148,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const hostReads = buildHostReads(parts.clock);
 
   const chatting = createConversation({
-    readPrompt: async (tx, inboxID, tools, capability) => {
-      const facts = await prompts.readTurnFacts(tx.wired, inboxID, tools, capability);
+    readPrompt: async (tx, inboxID, context) => {
+      const facts = await prompts.readTurnFacts(tx.wired, inboxID, context);
 
       invariant(facts !== null, 'an ordinary turn has an active prompt profile');
 
@@ -310,7 +312,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     reach,
     surfaces,
-    collectOperations: collectNixieOperations,
+    collectOperations: (features) => collectNixieOperations([...features, threading.owner]),
     memory: remembering.feature,
     accounts: needs.taskAccounts,
     pickSkills: skilling.pickNamed,

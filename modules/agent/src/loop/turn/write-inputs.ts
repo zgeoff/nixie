@@ -6,13 +6,14 @@ import { toFilesClear } from '../state/to-files-clear.ts';
 import type { KeptFiles } from '../state/types.ts';
 import type { LoopScope } from '../types.ts';
 import { appendLoopEvent } from './append-loop-event.ts';
+import { pickAudienceClear } from './pick-audience-clear.ts';
 import type { Batch } from './pick-batch.ts';
 import { pickDeviceFacts } from './pick-device-facts.ts';
 import { pickMessageTags } from './pick-message-tags.ts';
 import { pickShownItemIssue } from './pick-shown-item-issue.ts';
 import { pickTurnScope } from './pick-turn-scope.ts';
 import { toPastedPayload } from './to-pasted-payload.ts';
-import type { LoopThread, UnreadMessage } from './types.ts';
+import type { LoopThread, TurnAudience, UnreadMessage } from './types.ts';
 
 export interface TakenInputs extends Batch {
   readonly turnID: string;
@@ -20,6 +21,7 @@ export interface TakenInputs extends Batch {
 
   // The gaps before the turn, for messages that start one.
   readonly gaps?: TurnGaps;
+  readonly audience?: TurnAudience;
 
   // The files of each message, by the message's ID.
   readonly kept: ReadonlyMap<string, KeptFiles>;
@@ -49,7 +51,12 @@ export async function writeInputs(
         ...pickWake(message),
         ...(taken.isEnded && message === kept.at(-1) ? { endsBatch: true } : {}),
         ...toFilesClear(taken.kept.get(message.messageID) ?? {}),
-        ...(message === kept[0] ? { ...taken.gaps } : {}),
+        ...(message === kept[0]
+          ? {
+              ...taken.gaps,
+              ...pickAudienceClear(taken.audience),
+            }
+          : {}),
         ...pickTurnScope(thread),
       },
       payload: {

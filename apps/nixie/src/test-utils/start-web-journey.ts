@@ -157,6 +157,15 @@ export async function startWebJourney(plan: WebJourneyPlan) {
 
       return client(enrolled.token);
     },
+
+    openThreadInAnotherTab: async (threadID: string) => {
+      const tab = await openBrowserPage(served.url, served.issueCode);
+
+      await tab.signIn();
+      await tab.view.navigate(`${served.url}/threads/${encodeURIComponent(threadID)}`);
+
+      return tab;
+    },
   };
 }
 

@@ -38,6 +38,7 @@ import { TASK_TIMES_STORY } from './task-times-story.ts';
 import { TASK_WORK_STORY } from './task-work-story.ts';
 import { TASKS_STORY } from './tasks-story.ts';
 import { TEXTS_STORY } from './texts-story.ts';
+import { THREAD_APPROVALS_STORY } from './thread-approvals-story.ts';
 import { THREAD_TASKS_STORY } from './thread-tasks-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
@@ -58,6 +59,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   NOTIFICATIONS_STORY,
   CALLS_STORY,
   THREADS_STORY,
+  THREAD_APPROVALS_STORY,
   THREAD_TASKS_STORY,
   AGENT_STORY,
   AGENTS_STORY,

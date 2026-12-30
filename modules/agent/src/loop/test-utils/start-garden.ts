@@ -19,7 +19,6 @@ import { buildGardenAsks } from './build-garden-asks.ts';
 import { buildGardenSurface } from './build-garden-surface.ts';
 import { buildGarden } from './build-garden.ts';
 import { buildScriptedProvider } from './build-scripted-provider.ts';
-import type { ScriptedReply } from './build-scripted-provider.ts';
 import { buildScriptedSurface } from './build-scripted-surface.ts';
 import { pickConnectedSeq } from './pick-connected-seq.ts';
 import { pickGardenHarness } from './pick-garden-harness.ts';
@@ -102,7 +101,7 @@ export async function startGarden(options: GardenOptions = {}) {
       userID: 'owner',
       operationsFor: () => [...operations, ...(extra?.operations ?? [])],
       isKindNamed: () => true,
-      wakeLimit: { times: 20, tells: 'bed' },
+      wakeLimit: { times: options.wakeLimit ?? 20, tells: 'bed' },
     });
 
     const running: AgentService = createAgentService<unknown>({
@@ -249,10 +248,8 @@ export async function startGarden(options: GardenOptions = {}) {
     outbox: (wired, notice) => parts.outbox(wired, notice),
   });
 
-  const write = (work: (wired: WiredTx) => Promise<unknown>) =>
-    testHost.write(parts.feature, async (tx) => {
-      await work(tx.wired);
-    });
+  const write = <T>(work: (wired: WiredTx) => Promise<T>) =>
+    testHost.write(parts.feature, (tx) => work(tx.wired));
 
   await write((wired) => parts.work.open(wired, { id: 'bed', cause: [] }));
 
@@ -327,28 +324,7 @@ export async function startGarden(options: GardenOptions = {}) {
     requests: scripted.requests,
     script: scripted.push,
 
-    // Queues an answer that streams until the test releases it.
-    scriptHeld: (reply: ScriptedReply) => {
-      const entered = Promise.withResolvers<void>();
-      const gate = Promise.withResolvers<void>();
-
-      scripted.push({
-        ...reply,
-        gate: gate.promise,
-        when: () => {
-          entered.resolve();
-
-          return true;
-        },
-      });
-
-      return {
-        entered: entered.promise,
-        release: () => {
-          gate.resolve();
-        },
-      };
-    },
+    scriptHeld: scripted.hold,
 
     // Each use of a tool from the script, in order.
     uses: surface.uses,
@@ -428,6 +404,8 @@ export async function startGarden(options: GardenOptions = {}) {
       deliver('bed', words, wake, true),
     sayTo: (threadID: string, words: string, wake: true | { atMs: number } = true) =>
       deliver(threadID, words, wake, true),
+    postTo: (input: Parameters<typeof parts.postTo>[1]) =>
+      write((wired) => parts.postTo(wired, input)),
 
     tell: (words: string, wake = true) => deliver('bed', words, wake, false),
 
@@ -455,7 +433,10 @@ export async function startGarden(options: GardenOptions = {}) {
 
     // Opens another thread that is there for good.
     openPlot: (threadID: string) =>
-      write((wired) => parts.work.open(wired, { id: threadID, cause: [] })),
+      write((wired) =>
+        parts.work.open(wired, { id: threadID, cause: [{ type: 'garden.season', id: threadID }] }),
+      ),
+    stopPlot: (threadID: string) => write((wired) => parts.stopPlot(wired, threadID)),
     plantAgain: (threadID: string, runID: string) =>
       write((wired) =>
         parts.work.begin(wired, threadID, { run: { type: 'garden.season', id: runID } }),

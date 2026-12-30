@@ -24,6 +24,7 @@ import { runThreadWork } from '../turn/run-thread-work.ts';
 import type { KnownTurn, LoopRuntime, ProcessStart, WorkContext } from '../turn/types.ts';
 import { writeInterrupt } from '../turn/write-interrupt.ts';
 import { writeStoppedRequest } from '../turn/write-stopped-request.ts';
+import { writeStoppedTurn } from '../turn/write-stopped-turn.ts';
 import type { LoopModel, LoopRequest, ModelWait } from '../types.ts';
 import { attachKey, isAttachable } from './attach-key.ts';
 import type { AgentPorts, RunningThreads } from './attach-key.ts';
@@ -394,7 +395,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             }),
 
           // Read for each turn, since a step may run several, and the user may change either between them.
-          readDefinitions: async (asked) => {
+          readDefinitions: async (asked, audienceAgentIDs) => {
             const now = await read(async (wired) => {
               const tx = running.binding.enterRead(wired);
 
@@ -405,15 +406,14 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
               const prompt =
                 readPrompt === undefined
                   ? { system: await running.options.renderSystem(tx, threadID) }
-                  : await readPrompt(
-                      tx,
-                      threadID,
-                      (asked.canLoad
+                  : await readPrompt(tx, threadID, {
+                      tools: (asked.canLoad
                         ? await built.tools.readTools({ wired, canLoad: false, carried: [] })
                         : list
                       ).loaded,
-                      step.capability,
-                    );
+                      capability: step.capability,
+                      audienceAgentIDs,
+                    });
 
               const persona =
                 'persona' in prompt
@@ -532,13 +532,27 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
             await removeGuests(tx, guest, ended.threadID);
 
-            return writeStoppedRequest(tx, ended.threadID);
+            const stopped = await writeStoppedRequest(tx, ended.threadID);
+
+            if (ended.endsTurn === true) {
+              await writeInterrupt(tx, active, ended.threadID);
+              await writeStoppedTurn(tx, ended.threadID, options.onUpdate);
+            }
+
+            return stopped;
           });
 
           if (request !== null) {
-            await hooks.tellPriced(wired, { ...request, ...ended });
+            await hooks.tellPriced(wired, {
+              ...request,
+              feature: ended.feature,
+              threadID: ended.threadID,
+              run: ended.run,
+            });
           }
         },
+        writeDraftInterrupt: (wired, inboxID, post) =>
+          loop.runPort(wired, (tx) => writeInterrupt(tx, active, inboxID, post)),
         startFresh: loop.startFresh,
         readTurnState: loop.readTurnState,
       };

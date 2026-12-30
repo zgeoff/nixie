@@ -8,4 +8,5 @@ export type {
   OrdinaryOptions,
   OrdinaryReceipt,
   Participant,
+  ThreadAudience,
 } from './ordinary/types.ts';

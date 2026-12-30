@@ -59,6 +59,27 @@ export function createModelThreadsUse<S extends Scope>(
       return run;
     },
     interrupt: running.interrupt,
+    interruptDraft: async (wired, inboxID, post) => {
+      await running.interrupt(wired, inboxID, {
+        writeInterrupt: (inside) =>
+          attachment.getPorts().writeDraftInterrupt(inside, inboxID, post),
+      });
+    },
+    stopTurn: async (wired, inboxID) => {
+      await running.interrupt(wired, inboxID, {
+        stopsCause: true,
+        writeInterrupt: async (inside) => {
+          await attachment.getPorts().closeEnded(inside, {
+            feature: attachment.getBinding().feature,
+            threadID: inboxID,
+            run: null,
+            endsTurn: true,
+          });
+
+          return false;
+        },
+      });
+    },
     lookAgain: running.lookAgain,
     readWaiting: running.readWaiting,
     countWaits: running.countWaits,

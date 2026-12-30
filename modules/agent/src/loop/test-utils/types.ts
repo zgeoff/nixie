@@ -11,7 +11,7 @@ import type {
   ThreadMessage,
 } from '../../types.ts';
 import type { LOOP_KINDS } from '../constants.ts';
-import type { AgentService, ModelRequestEnd } from '../service/types.ts';
+import type { AgentService, ModelReply, ModelRequestEnd } from '../service/types.ts';
 import type { Outage } from '../turn/types.ts';
 import type {
   HookTransactions,
@@ -50,6 +50,9 @@ export interface GardenOptions extends Partial<GardenStart> {
   readonly pictures?: PictureLimit | null;
   readonly threadPictures?: PictureLimit;
   readonly slots?: number;
+  readonly wakeLimit?: number;
+  readonly readAudience?: (inboxID: string) => readonly string[];
+  readonly onReply?: (reply: ModelReply) => void;
   readonly silentAfterMs?: number;
   readonly loop?: LoopOptions;
 

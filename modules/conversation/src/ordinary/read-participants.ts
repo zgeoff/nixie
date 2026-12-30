@@ -5,7 +5,7 @@ import type { Participant } from './types.ts';
 export function readParticipants(
   tx: ReadTx<ChatScope>,
   threadID: string,
-  mode: 'current' | 'historical' = 'current',
+  mode: 'current' | 'historical' | 'departed' = 'current',
 ): Promise<Participant[]> {
   const members = tx.db
     .selectFrom('conversation_participants')
@@ -19,5 +19,11 @@ export function readParticipants(
     .where('thread_id', '=', threadID)
     .orderBy('membership_id');
 
-  return (mode === 'current' ? members.where('left_seq', 'is', null) : members).execute();
+  if (mode === 'historical') {
+    return members.execute();
+  }
+
+  const operator = mode === 'current' ? 'is' : 'is not';
+
+  return members.where('left_seq', operator, null).execute();
 }
