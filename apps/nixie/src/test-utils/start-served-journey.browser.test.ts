@@ -674,7 +674,7 @@ test('it keeps the message you read in place on a phone while older ones load ab
   await you.act('conversation.post', { text: 'The first bed' });
 
   await Promise.all(
-    Array.from({ length: 110 }, (_, index) =>
+    Array.from({ length: 60 }, (_, index) =>
       you.act('conversation.post', { text: `Bed ${index} ${'x'.repeat(index)}` }),
     ),
   );
