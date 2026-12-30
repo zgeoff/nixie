@@ -3,8 +3,8 @@ import type { OutputOf } from '@heynixie/contract';
 type Hold = OutputOf<'kernel.status'>['holds'][number];
 
 export interface Pause {
-  // Who paused all of nixie, as the banner names them.
-  readonly by: 'you' | 'a restore';
+  // Whether a restore paused all of nixie. For any other pause, the hold doesn't say who asked.
+  readonly isRestore: boolean;
   readonly sinceMs: number;
 }
 
@@ -18,7 +18,7 @@ export function pickPause(holds: readonly Hold[]): Pause | null {
   }
 
   return {
-    by: onEverything.some((hold) => hold.reason === 'kernel.restored') ? 'a restore' : 'you',
+    isRestore: onEverything.some((hold) => hold.reason === 'kernel.restored'),
     sinceMs: Math.min(...onEverything.map((hold) => hold.sinceMs)),
   };
 }

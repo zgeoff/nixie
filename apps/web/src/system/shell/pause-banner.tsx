@@ -37,7 +37,7 @@ const button = css({
   paddingInline: '3',
 });
 
-// Says on every page that nixie is paused, by whom and since when, with the button that resumes it;
+// Says on every page that nixie is paused and since when, with the button that resumes it;
 // while nixie runs, it offers the button that pauses it.
 export function PauseBanner(): ReactNode {
   const nixie = useNixieClient();
@@ -74,11 +74,10 @@ export function PauseBanner(): ReactNode {
   return (
     <section aria-label="nixie is paused" className={banner}>
       <p role="status">
-        nixie is paused by {paused.by} since <ShownTime atMs={paused.sinceMs} />.
+        nixie is paused{paused.isRestore ? ' by a restore' : ''} since{' '}
+        <ShownTime atMs={paused.sinceMs} />.
       </p>
-      {paused.by === 'a restore' ? (
-        <p>Approvals you gave before the restore will be asked again.</p>
-      ) : null}
+      {paused.isRestore ? <p>Approvals you gave before the restore will be asked again.</p> : null}
       <div>
         <button
           className={button}
