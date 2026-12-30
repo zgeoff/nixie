@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test';
-import type { ModelRequest } from '@heynixie/agent';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { SubjectRef } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { z } from 'zod';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
 
 interface Held {
@@ -35,15 +33,6 @@ async function setupTest(
   return {
     you,
     readTexts,
-    script: testHost.scripted.push,
-
-    // The fields of a tool, as the model's newest request names them.
-    readToolFields: (name: string) => {
-      const tool = testHost.scripted.requests.at(-1)?.tools.find((one) => one.name === name);
-      const schema = z.looseObject({ properties: z.record(z.string(), z.unknown()) });
-
-      return Object.keys(schema.parse(tool?.inputSchema).properties);
-    },
 
     // What the newest request for the task of this name says.
     readInputOf: (name: string) => {
@@ -51,18 +40,6 @@ async function setupTest(
 
       return JSON.stringify(request?.messages);
     },
-
-    // Picks a reply of the script for the task of this name, or for every other thread.
-    isFor: (name: string) => (request: ModelRequest) => request.system.includes(name),
-    isNotFor: (name: string) => (request: ModelRequest) => !request.system.includes(name),
-
-    // Each request's messages, one line each.
-    readRequests: () =>
-      testHost.scripted.requests.map((request) =>
-        request.messages.map((message) => JSON.stringify(message)),
-      ),
-    countRequestsFor: (name: string) =>
-      testHost.scripted.requests.filter((request) => request.system.includes(name)).length,
 
     // Posts from a device in a zone, and returns once the model has answered.
     post: async (text: string, zone: string) => {
@@ -87,35 +64,9 @@ async function setupTest(
 
       invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
     },
-
-    // Puts the conversation on a key whose last day is given.
-    useKeyUntil: async (lastDay: string) => {
-      const connected = await you.act('models.connect', {
-        provider: 'openrouter',
-        key: 'the-orchard-key',
-        lastDay,
-      });
-
-      const chosen = await you.act('models.choose', {
-        conversation: { provider: 'openrouter', model: 'anthropic/claude-haiku-5.5' },
-      });
-
-      invariant(
-        connected.kind === 'done' && chosen.kind === 'done',
-        `the connect ended ${connected.kind}, and the choice ${chosen.kind}`,
-      );
-    },
     pause: (input: Held) => you.act('kernel.pause', input),
-    resume: (input: Held) => you.act('kernel.resume', input),
     advanceTo: (at: string) => {
       testHost.advanceClock(Date.parse(at) - testHost.clock.now());
-    },
-    readNow: async () => {
-      const now = await you.act('time.now', {});
-
-      invariant(now.kind === 'done', `the time read ended ${now.kind}`);
-
-      return [now.value.local, now.value.timeZone, now.value.timeZoneFrom];
     },
   };
 }

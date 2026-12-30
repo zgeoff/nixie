@@ -120,7 +120,6 @@ async function setupTest() {
     ...testHost,
     waits,
     delivered,
-    judged,
     act: (operation: 'garden.label', text: string) => capability.act(operation, { text }),
     askToPost: () => capability.act('mail.post', { to: 'ana@example.test', text: 'hello' }),
     approveOpen: async () => {

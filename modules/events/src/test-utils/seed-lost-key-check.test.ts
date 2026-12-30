@@ -39,7 +39,6 @@ async function setupTest() {
 
   return {
     store,
-    log,
     readRows: () =>
       store.withReadTransaction(async (tx) => {
         const db = EVENTS_OWNER.toTables(tx);

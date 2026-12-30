@@ -35,7 +35,6 @@ async function setupTest() {
   };
 
   return {
-    guestPath,
     removeGuest: () => rm(guestPath),
 
     startWithSandbox: (env: Readonly<Record<string, string>> = {}) =>

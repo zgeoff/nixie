@@ -385,20 +385,6 @@ function setupTest() {
       writeFileSync(join(folder, file), '');
     },
 
-    // Before backups kept their own keys, a successful upgrade left just the data
-    // with a four-column mark.
-    writeEarlierCopy: (name: string) => {
-      const data = new Database(join(folder, name, COPY_FILES.data));
-
-      try {
-        data.run(`alter table ${COPY_MARK_TABLE} drop column apart_rows`);
-      } finally {
-        data.close();
-      }
-
-      rmSync(join(folder, name, COPY_FILES.apart));
-    },
-
     // Leaves a backup's two marks as releases before the count of the keys wrote them.
     makeUncounted: (name: string) => {
       for (const file of [COPY_FILES.data, COPY_FILES.apart]) {

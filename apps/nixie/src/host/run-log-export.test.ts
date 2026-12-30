@@ -77,7 +77,6 @@ async function setupTest() {
   };
 
   return {
-    exports,
     path,
     start: async () => {
       const started = await startTestNixie({

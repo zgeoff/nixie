@@ -36,7 +36,6 @@ async function setupTest() {
 
   return {
     ...started,
-    clock,
 
     // Opens your page with the live view, and gives the ID that a take-over names.
     openLiveView: async () => {

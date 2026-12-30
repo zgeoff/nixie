@@ -97,12 +97,10 @@ async function setupTest() {
     });
 
   return {
-    clock,
     gemini,
     scripted,
     you,
     connect: () => you.act('recordings.connect', { key: 'pear-pear-pear-pear' }),
-    upload,
 
     // Sends the recording to the conversation, and gives its ID.
     sendRecording: async (text: string) => {
@@ -114,23 +112,6 @@ async function setupTest() {
     },
     askIn: (threadID: string, fileID: string) =>
       actIn(threadID).act('recordings.ask', { fileID, question: 'What drips?' }),
-
-    // A recording that the thread made, such as by running code.
-    writeOwnRecording: async (threadID: string) => {
-      const staged = await shed.files.stage(
-        { name: 'rain.wav', mediaType: 'audio/wav', bytes: buildWAVBytes(5) },
-        {
-          action: {
-            actor: nixie.actors.assistant,
-            cause: [{ type: 'threads.thread', id: threadID }],
-          },
-        },
-      );
-
-      const saved = await nixie.host.writePorts((wired) => shed.files.save(wired, staged, {}));
-
-      return saved.id;
-    },
     script: (...replies: readonly ScriptedReply[]) => {
       scripted.push(...replies);
     },

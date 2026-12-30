@@ -64,7 +64,6 @@ function setupTest() {
   type Work = Parameters<typeof kit.worker>[0]['work'];
 
   const clock = manualClock(0);
-  const steps: string[] = [];
   const lines: LogFields[] = [];
 
   // The rounds of the test's worker that rejected.
@@ -117,11 +116,7 @@ function setupTest() {
 
     const closing = {
       ...store,
-      close: () => {
-        steps.push('store closed');
-
-        return Promise.resolve();
-      },
+      close: () => Promise.resolve(),
     };
 
     const started = await startInstalledHost(closing, {
@@ -188,7 +183,7 @@ function setupTest() {
     };
   };
 
-  return { clock, steps, lines, rounds, start };
+  return { clock, lines, rounds, start };
 }
 
 test('#start starts one round of each worker at start', async () => {

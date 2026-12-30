@@ -42,7 +42,6 @@ function setupTest() {
     clock,
     key,
     line,
-    asked,
 
     // A file too large for one request.
     large: { ...asked, bytes: new Uint8Array(15_800_000).fill(7) },

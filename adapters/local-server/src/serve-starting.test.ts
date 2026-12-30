@@ -109,7 +109,6 @@ function setupTest() {
   const host = buildHostClient(socketPath, fetch);
 
   return {
-    folder,
     webDir,
     socketPath,
     clock,

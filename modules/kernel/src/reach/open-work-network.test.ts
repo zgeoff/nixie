@@ -78,7 +78,6 @@ async function setupTest() {
 
   return {
     ...testHost,
-    harbour,
     net,
     rules,
     asked,

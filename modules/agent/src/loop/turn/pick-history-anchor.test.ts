@@ -11,7 +11,6 @@ type RecordSpec = LoopRecord extends infer Item
 function setupTest() {
   return {
     source: { type: 'message', id: 'm-1' },
-    sentAtMs: 1,
     build: (...specs: readonly RecordSpec[]): LoopRecord[] =>
       specs.map((spec, index) =>
         Object.assign(spec, { seq: index + 1, eventID: `e-${index + 1}`, atMs: 1, erased: false }),

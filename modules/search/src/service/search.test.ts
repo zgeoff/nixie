@@ -49,7 +49,6 @@ async function setupTest() {
   return {
     host,
     garden,
-    service,
     session,
     opened,
     buildService,

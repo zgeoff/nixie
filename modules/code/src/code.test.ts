@@ -12,7 +12,6 @@ import {
 import type { ActionID, Actor, Clock, SubjectRef } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost } from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
-import type { SandboxFailure } from '@heynixie/sandboxes';
 import { threads } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -27,7 +26,6 @@ async function setupTest(image: string | null = 'code-test') {
   const ranFiles = z.object({ run: z.string(), files: z.array(writtenFile) });
   const ranStream = z.object({ stdout: writtenFile });
   const fake = createFakeCodeRuntime(runFakeLines);
-  const failures: SandboxFailure[] = [];
 
   // The running host's clock, which each run reads its wall time and call limit from, as the
   // sandboxes service does.
@@ -69,9 +67,7 @@ async function setupTest(image: string | null = 'code-test') {
 
     const sandboxesService = sandboxes.create({
       runtime: fake.runtime,
-      onFailure: (failure) => {
-        failures.push(failure);
-      },
+      onFailure: () => {},
     });
 
     const shed = createShed();
@@ -140,7 +136,6 @@ async function setupTest(image: string | null = 'code-test') {
     advance: (durationMs: number) => {
       running.host.clock.advance(durationMs);
     },
-    failures,
     outside,
     openThread,
 

@@ -48,7 +48,6 @@ async function setupTest() {
   });
 
   return {
-    store,
     log,
     memorySeen,
     replayMemoryLog: () => store.withWriteTransaction((tx) => memoryLog.replayInMemory(tx)),

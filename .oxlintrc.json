@@ -405,6 +405,13 @@
       "rules": { "nixie/declared-names": "error" }
     },
     {
+      // The web client's tests are left out: some still return a member that no test reads.
+      "files": [
+        "{adapters,apps/nixie,apps/small,libs,modules,preview,scripts,testing,verify}/**/*.test.{ts,tsx}"
+      ],
+      "rules": { "nixie/used-setup": "error" }
+    },
+    {
       // A package writes each line to the log it is given, which holds no words and no secret.
       "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "testing/**"],
       "rules": { "no-console": "error" }

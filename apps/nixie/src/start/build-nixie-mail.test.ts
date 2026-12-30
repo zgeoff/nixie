@@ -117,25 +117,11 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     service,
     modelRequests: scripted.requests,
     script: scripted.push,
-
-    // whether the request is of the task called Ask Sam
-    isTask,
     assistant,
     you: nixie.you,
-    connect,
     readCards,
     readCard,
     listMail,
-
-    // The Message-ID of the mail that went out with the subject.
-    readMessageID: (subject: string) => {
-      const mail = service.mails.find((one) => one.raw.includes(`\r\nSubject: ${subject}\r\n`));
-      const id = /^Message-ID: <(?<id>.+)>\r?$/imu.exec(mail?.raw ?? '')?.groups?.['id'];
-
-      invariant(id !== undefined, `no mail about ${subject} went out`);
-
-      return id;
-    },
 
     // the mail operations that nixie shows your browser now
     listOffered: async () => {

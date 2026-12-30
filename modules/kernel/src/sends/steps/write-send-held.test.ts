@@ -86,8 +86,6 @@ async function setupTest() {
       testHost.write(courier, (tx) =>
         tx.withdrawQuestions({ type: 'courier.account', id: 'acc-1' }),
       ),
-    stopRun: (runID: string) =>
-      testHost.write(courier, (tx) => tx.stopCause({ type: 'courier.note', id: runID })),
 
     // The service turns the mail down with a refusal that could clear, so nothing went out.
     refuseBusy: () =>

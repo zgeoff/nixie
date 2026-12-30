@@ -52,7 +52,6 @@ function setupTest() {
   let fences = 0;
 
   return {
-    base,
     other,
     none: {
       index: [],

@@ -102,7 +102,6 @@ async function setupTest() {
     speech,
     scripted,
     summaries,
-    clock,
     readSession,
 
     startCall: () => startTestCall(nixie, signedIn.sessionID),

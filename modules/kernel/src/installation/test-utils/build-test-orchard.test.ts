@@ -9,7 +9,6 @@ async function setupTest() {
   const host = await startTestHost({ features: [orchard] });
 
   return {
-    calls,
     capability: host.capability(['orchard.plant', 'orchard.post']),
     readTrees: () =>
       host.read(orchard, (tx) => tx.db.selectFrom('orchard_trees').select(['name']).execute()),

@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import type { ScriptedProvider, ScriptedToolUse } from '@heynixie/agent/test-utils';
+import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
 import type { OutputOf } from '@heynixie/contract';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { field } from '@heynixie/kernel';
 import { readTableRows } from '@heynixie/store-sqlite/test-utils';
@@ -10,8 +9,6 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
-
-type ModelRequest = ScriptedProvider['requests'][number];
 
 type ReadMoment = OutputOf<'moments.read'>;
 
@@ -49,9 +46,6 @@ async function setupTest() {
   const ctx = {
     you,
     scripted,
-    usedModels: testHost.usedModels,
-    isOfPlanTask: (request: ModelRequest) => request.system.includes('Garden plan'),
-    isOfNightTask: (request: ModelRequest) => request.system.includes('Reflect on moments'),
     advanceClock: testHost.advanceClock,
 
     isInNewestRequest: (words: string) =>
@@ -178,43 +172,6 @@ async function setupTest() {
       await waitForReply(count, reply);
 
       return posted.value.messageID;
-    },
-
-    // Keeps one message through the assistant's operation so the task can read it.
-    keepMoment: async (text: string, title: string) => {
-      const count = scripted.requests.length + 1;
-
-      scripted.push({ text: 'Noted.' });
-
-      const posted = await you.act('conversation.post', { text });
-
-      invariant(posted.kind === 'done', `your post ended ${posted.kind}`);
-
-      await waitForReply(count, 'Noted.');
-
-      const assistant = testHost.nixie.host.capability(
-        testHost.nixie.actors.assistant,
-        ['moments.keep'],
-        { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
-      );
-
-      const message = {
-        type: 'threads.message',
-        id: posted.value.messageID,
-      } as const;
-
-      const kept = await assistant.act('moments.keep', { first: message, last: message, title });
-
-      invariant(kept.kind === 'done', `the moment ended ${kept.kind}`);
-
-      const momentID = await testHost.nixie.host.shortIDs.readShortID({
-        type: 'moments.moment',
-        id: kept.value.momentID,
-      });
-
-      invariant(momentID !== null, 'the moment has a short ID');
-
-      return momentID;
     },
 
     readOnlyMoment: async () => {

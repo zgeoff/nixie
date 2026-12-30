@@ -9,7 +9,6 @@ async function setupTest() {
   const host = await startTestHost({ features: [garden] });
 
   return {
-    view,
     capability: host.capability(['garden.plant']),
     readBeds: () =>
       host.read(garden, (tx) => tx.db.selectFrom('garden_beds').select(['name']).execute()),
