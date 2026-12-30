@@ -99,6 +99,10 @@ test('it shows how to unblock the microphone when the user blocks the prompt', a
   expect(rendered.getByRole('list')).toHaveTextContent(
     'If access is still blocked, allow the microphone for your browser or app in your device settings.',
   );
+
+  expect(rendered.getByRole('list')).toHaveTextContent(
+    /On Android, open the device’s Settings and tap Apps\. Select your browser or installed app, tap Permissions, then Microphone/u,
+  );
 });
 
 test('it shows how to unblock the microphone without asking when the site is already blocked', async () => {

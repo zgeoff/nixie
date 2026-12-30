@@ -48,7 +48,8 @@ export function VoiceTypingControl(): ReactNode {
           </li>
           <li>
             If access is still blocked, allow the microphone for your browser or app in your device
-            settings.
+            settings. On Android, open the device’s Settings and tap Apps. Select your browser or
+            installed app, tap Permissions, then Microphone, and allow access.
           </li>
         </ol>
         <button onClick={microphone.request} type="button">
