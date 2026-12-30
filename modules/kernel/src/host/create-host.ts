@@ -233,7 +233,6 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
     capability: (actor, reach, options) => typeCapability(grant(actor, reach, options)),
     writePorts: (work) => context.write((ktx) => work(ktx.wired)),
     readPorts: (work) => context.read((ktx) => work(parts.opened.env.wired.wireRead(ktx.tx))),
-    actors: parts.actors,
     get restoredFrom() {
       return context.restored.copyID;
     },

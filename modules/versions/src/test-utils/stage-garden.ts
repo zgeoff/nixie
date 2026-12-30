@@ -86,7 +86,7 @@ export async function stageGarden(records: readonly HistoryRecord[] = []) {
 
     hosts.push(started.host);
 
-    const owner = started.host.actors.get('owner');
+    const owner = started.actors['owner'];
 
     invariant(owner !== undefined, 'the installation holds no owner');
 

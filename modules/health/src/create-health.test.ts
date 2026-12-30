@@ -57,7 +57,7 @@ function setupTest() {
         await stop();
       });
 
-      const owner = host.actors.get('owner');
+      const owner = started.actors['owner'];
 
       invariant(owner !== undefined, 'the host has no owner');
 

@@ -78,7 +78,7 @@ export async function startBarnHost(plan: BarnPlan) {
   }
 
   const host = started.host;
-  const owner = host.actors.get('owner');
+  const owner = started.actors['owner'];
 
   invariant(owner !== undefined, 'the installation keeps its owner');
 

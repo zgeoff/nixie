@@ -139,13 +139,13 @@ test('#openInstallation reads the actors that the installation made, the same on
     throw new Error(installation.detail);
   }
 
-  const started = await ctx.startOrchard(installation);
+  await ctx.startOrchard(installation);
+
   const again = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
 
   expect({
     installation: { kind: installation.kind, id: installation.id, actors: installation.actors },
     again: again.kind === 'opened' && again.actors,
-    host: started.kind === 'started' && Object.fromEntries(started.host.actors),
   }).toStrictEqual({
     installation: {
       kind: 'opened',
@@ -156,7 +156,6 @@ test('#openInstallation reads the actors that the installation made, the same on
       },
     },
     again: installation.actors,
-    host: installation.actors,
   });
 });
 

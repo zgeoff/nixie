@@ -541,9 +541,6 @@ export interface Host<Ops extends OperationMap> {
   // Then the signals abort, and it returns within twice the stop timeout. A transaction that still
   // holds the store delays its close, whose report the next stop gives. A second stop joins the first.
   readonly stop: (options: StopOptions) => Promise<StopReport>;
-
-  // Each declared role's actor, as the installation stores it.
-  readonly actors: ReadonlyMap<string, Actor>;
 }
 
 export type StartResult<Ops extends OperationMap> =

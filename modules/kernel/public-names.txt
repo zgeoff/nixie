@@ -242,7 +242,6 @@
 @heynixie/kernel HealthPort
 @heynixie/kernel HealthPort.readStatus
 @heynixie/kernel Host
-@heynixie/kernel Host.actors
 @heynixie/kernel Host.capability
 @heynixie/kernel Host.capability.cause
 @heynixie/kernel Host.capability.inspection
@@ -1379,6 +1378,7 @@
 @heynixie/kernel/test-utils readOutside.children
 @heynixie/kernel/test-utils readOutside.open
 @heynixie/kernel/test-utils startInstalledHost
+@heynixie/kernel/test-utils startInstalledHost.actors
 @heynixie/kernel/test-utils startInstalledHost.clock
 @heynixie/kernel/test-utils startInstalledHost.detail
 @heynixie/kernel/test-utils startInstalledHost.features

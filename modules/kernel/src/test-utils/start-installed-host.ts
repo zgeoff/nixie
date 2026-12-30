@@ -5,7 +5,7 @@ import type { StartOptions } from '../host/start-host.ts';
 import { createInstallation } from '../installation/create-installation.ts';
 import { openInstallation } from '../installation/open-installation.ts';
 import type { InstallationParts, StoreGuards } from '../installation/open-installation.ts';
-import type { Feature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
+import type { Actor, Feature, HostPlan, OperationsOf, Service, StartResult } from '../types.ts';
 import { buildTestCapabilities } from './build-test-capabilities.ts';
 
 export interface InstalledHostOptions<
@@ -24,16 +24,20 @@ export interface InstalledHostOptions<
   readonly isNew?: boolean;
 }
 
+type InstalledStart<Result extends StartResult<never>> =
+  | (Extract<Result, { kind: 'started' }> & { readonly actors: Readonly<Record<string, Actor>> })
+  | Extract<Result, { kind: 'refused' }>;
+
 // Opens the installation and starts a host on it as a distribution does, with the worker loops
 // running. Left out, the policy allows all, nothing is scrubbed and every late notice
-// is taken. A refusal closes the store.
+// is taken. The result carries the actor of each role too. A refusal closes the store.
 export async function startInstalledHost<
   const Features extends readonly Feature[],
   const Services extends readonly Service[] = readonly [],
 >(
   store: Store,
   options: InstalledHostOptions<Features, Services>,
-): Promise<StartResult<OperationsOf<Features, Services>>> {
+): Promise<InstalledStart<StartResult<OperationsOf<Features, Services>>>> {
   if (options.isNew === true) {
     const created = await createInstallation(
       { ...store, close: () => Promise.resolve() },
@@ -61,7 +65,9 @@ export async function startInstalledHost<
   const limits =
     options.stopTimeoutMs === undefined ? {} : { stopTimeoutMs: options.stopTimeoutMs };
 
-  return startHost<Features, Services>(installation, buildTestPlan(options), limits);
+  const started = await startHost<Features, Services>(installation, buildTestPlan(options), limits);
+
+  return started.kind === 'started' ? { ...started, actors: installation.actors } : started;
 }
 
 // The plan of a test's host, with the defaults above for each part the test leaves out.
