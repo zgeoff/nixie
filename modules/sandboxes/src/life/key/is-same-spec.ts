@@ -7,10 +7,6 @@ export function isSameSpec(stored: RuntimeSpec, wanted: RuntimeSpec): boolean {
   return (
     stored.image === wanted.image &&
     limits.every((limit) => stored.limits[limit] === wanted.limits[limit]) &&
-    toNetworkText(stored.network) === toNetworkText(wanted.network)
+    stored.network === wanted.network
   );
-}
-
-function toNetworkText(network: RuntimeSpec['network']): string {
-  return typeof network === 'string' ? network : JSON.stringify(network.hosts);
 }

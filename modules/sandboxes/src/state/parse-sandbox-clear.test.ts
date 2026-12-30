@@ -19,7 +19,7 @@ test.each<Extract<SandboxClear, { readonly clear: unknown }>>([
     clear: {
       kind: 'studio.desk',
       key: 'desk-1',
-      spec: '{"image":"desk","limits":{"vcpus":2,"memoryMiB":512,"diskMiB":1024},"network":{"hosts":["orchard.test"]}}',
+      spec: '{"image":"desk","limits":{"vcpus":2,"memoryMiB":512,"diskMiB":1024},"network":"public"}',
       matters: true,
     },
   },

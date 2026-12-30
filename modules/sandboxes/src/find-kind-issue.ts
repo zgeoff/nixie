@@ -10,10 +10,6 @@ export function findKindIssue(
 ): string | null {
   const network = kind.network ?? 'none';
 
-  if (typeof network === 'object' && network.hosts.length === 0) {
-    return `${name} allows a list of hosts and names none; list them, or leave network out`;
-  }
-
   // A page could have the guest use whatever answers it, such as a credential's broker.
   if (network === 'public' && kind.answer !== undefined) {
     return `${name} has public network and an answer from the host; give it one of the two`;
@@ -23,9 +19,7 @@ export function findKindIssue(
     return `${name} names the account ${kind.pageAccount} in pageAccount, which only a kind with public network has`;
   }
 
-  const needed = typeof network === 'object' ? 'hosts' : network;
-
-  return networks === null || networks.includes(needed)
+  return networks === null || networks.includes(network)
     ? null
-    : `${name} needs the network access ${needed}, which this sandbox runtime can't enforce; leave the feature out, or set the runtime up for it`;
+    : `${name} needs the network access ${network}, which this sandbox runtime can't enforce; leave the feature out, or set the runtime up for it`;
 }

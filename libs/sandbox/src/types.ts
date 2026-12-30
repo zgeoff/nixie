@@ -64,7 +64,7 @@ export type MemoryKillRead =
 
 // What a guest reaches. A runtime gives no guest a network of its own: one with public access reaches
 // its forwards and nothing else, and each leads to a proxy on the host.
-export type NetworkAccess = 'none' | 'public' | { readonly hosts: readonly string[] };
+export type NetworkAccess = 'none' | 'public';
 
 export interface RuntimeSpec {
   // the image's name in the runtime
@@ -104,7 +104,7 @@ export interface HostForward {
 // host rejects with a HostSilentError.
 export interface SandboxRuntime {
   // The kinds of network access it can enforce. The service refuses at start a kind that needs more.
-  readonly networks: readonly ('none' | 'public' | 'hosts')[];
+  readonly networks: readonly NetworkAccess[];
 
   // Makes an awake sandbox under the ID, which the service has already noted. A failure may leave
   // one behind, which the service then destroys by the same ID.
