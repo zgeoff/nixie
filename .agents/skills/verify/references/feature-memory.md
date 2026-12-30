@@ -26,6 +26,8 @@ moves, retires, restores, forgets and exports facts there.
 - whose: from the second agent on, each row names its agent, with "(Retired)" on a retired one, and
   you pick in the combobox "Whose" to list every agent's facts, one agent's or the system ones. With
   one agent the page shows neither.
+- memory-off: with "Memory" unticked on an agent on `/agents`, that agent gets no index, recalled
+  facts or news of changes. Its memory tools still work.
 - forget-everything: asks once more before it forgets all the facts.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
