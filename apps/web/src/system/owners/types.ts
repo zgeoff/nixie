@@ -1,4 +1,4 @@
-export interface OwnerOption {
+interface OwnerOption {
   readonly agentID: string;
   readonly label: string;
 }
