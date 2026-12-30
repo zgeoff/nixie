@@ -22,7 +22,7 @@ export async function openBrowserPage(url: string, readCode: () => Promise<strin
 
       await cleaner.cdp('Storage.clearDataForOrigin', {
         origin: new URL(url).origin,
-        storageTypes: 'local_storage,indexeddb,cache_storage,service_workers,file_systems',
+        storageTypes: 'local_storage,indexeddb,cache_storage,service_workers',
       });
     } finally {
       cleaner.close();
