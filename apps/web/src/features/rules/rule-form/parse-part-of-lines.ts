@@ -2,8 +2,6 @@ import { parseLines } from './parse-lines.ts';
 import { splitFirstWord } from './split-first-word.ts';
 import type { RuleInput } from './types.ts';
 
-// What the action is part of: anything of a type, such as threads.thread, or one thing by its type and
-// its ID. null for a line that says no type.
 export function parsePartOfLines(text: string): Pick<RuleInput, 'cause' | 'subjects'> | null {
   const cause: string[] = [];
   const subjects: NonNullable<RuleInput['subjects']>[number][] = [];

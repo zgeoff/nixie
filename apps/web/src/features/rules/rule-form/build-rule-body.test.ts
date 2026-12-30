@@ -59,8 +59,11 @@ test('it reads an edited value as a number or as true or false when its text is 
     'UTC',
   );
 
-  expect(built).toMatchObject({
+  expect(built).toStrictEqual({
+    kind: 'built',
     body: {
+      name: 'codes',
+      ruling: 'allow',
       checks: [
         { arg: 'code', op: 'eq', value: 13 },
         { arg: 'urgent', op: 'eq', value: true },
@@ -85,8 +88,11 @@ test.each(['+61412345678', '0412', '1e5', '1.0', 'Infinity', 'NaN'])(
       'UTC',
     );
 
-    expect(built).toMatchObject({
+    expect(built).toStrictEqual({
+      kind: 'built',
       body: {
+        name: 'codes',
+        ruling: 'allow',
         checks: [
           { arg: 'code', op: 'eq', value },
           { arg: 'code', op: 'in', value: [value] },

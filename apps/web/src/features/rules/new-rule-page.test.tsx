@@ -35,6 +35,7 @@ test('it writes the rule you filled in, and opens its page', async () => {
 
   await ctx.user.type(name, 'seeds from one shop');
   await ctx.user.type(ctx.rendered.getByLabelText(/^Actions/u), 'wallet.pay');
+  await ctx.user.type(ctx.rendered.getByLabelText(/^Part of/u), 'tasks.run{Enter}garden.bed bed-1');
   await ctx.user.type(ctx.rendered.getByLabelText(/^Places/u), 'origin https://seeds.example');
   await ctx.user.type(ctx.rendered.getByLabelText(/^Price at most/u), '20');
   await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Add a check' }));
@@ -53,6 +54,8 @@ test('it writes the rule you filled in, and opens its page', async () => {
         name: 'seeds from one shop',
         ruling: 'allow',
         effects: ['wallet.pay'],
+        cause: ['tasks.run'],
+        subjects: [{ type: 'garden.bed', id: 'bed-1' }],
         impact: {
           destinations: [{ kind: 'origin', in: ['https://seeds.example'] }],
           price: { atMost: 20 },
