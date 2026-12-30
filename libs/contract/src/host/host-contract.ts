@@ -1,8 +1,25 @@
 import { oc } from '@orpc/contract';
 import { z } from 'zod';
 
+// A file's name is sealed, so its ID, type and upload time say which one it is.
+const missingFile = z.object({
+  fileID: z.string(),
+  mediaType: z.string(),
+  uploadedAtMs: z.int(),
+});
+
+// The files that nixie keeps in a folder: how many, and each one that a copy lacks.
+const backupFilesReport = z.object({ kept: z.int(), missing: z.array(missingFile) });
+
+export type BackupFilesReport = z.output<typeof backupFilesReport>;
+
 const backupAnswer = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('written'), copyID: z.string(), copyMs: z.number() }),
+  z.object({
+    kind: z.literal('written'),
+    copyID: z.string(),
+    copyMs: z.number(),
+    files: backupFilesReport,
+  }),
   z.object({
     kind: z.literal('refused'),
     reason: z.enum([

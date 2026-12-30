@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import { EVENTS_OWNER, KEY_TABLES, openEventLog } from '@heynixie/events';
 import { sql } from 'kysely';
 import { match } from 'ts-pattern';
-import type { KeptFile, MissingFiles } from '../files-folder/count-missing-files.ts';
-import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
+import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
+import type { KeptFile } from '../files-folder/list-missing-files.ts';
+import { listMissingInFolder } from '../files-folder/list-missing-in-folder.ts';
+import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { openRootKeyRing } from '../opening/open-root-key-ring.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
@@ -55,13 +57,12 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
 
   const kept = await readCopiedStore(files.backupData, request.listKeptFiles);
 
-  const counted = await countMissingInFolder({
-    filesDir: files.filesCopy?.from ?? null,
-    listKept: () => Promise.resolve(kept),
-  });
-
-  if (counted.missing > 0) {
-    return buildFilesRefusal(work, counted);
+  if (kept.length > 0 && request.filesDir === null) {
+    return {
+      kind: 'refused',
+      reason: 'no-files-dir',
+      detail: `the store in ${files.from} keeps ${String(kept.length)} files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then run the restore again`,
+    };
   }
 
   const staging = mkdtempSync(`${storePath}${RESTORE_STAGE_PREFIX}`);
@@ -71,17 +72,6 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
-}
-
-function buildFilesRefusal(work: RestoreWork, counted: MissingFiles): RefusedRestore {
-  const files = work.files;
-  const request = work.request;
-
-  return {
-    kind: 'refused',
-    reason: 'files-missing',
-    detail: `the restore from ${files.from} would lack ${String(counted.missing)} of the ${String(counted.kept)} files that nixie keeps, and ${formatStoreState(request.dataPath, files.hasLive)}. Use a complete backup that holds those files`,
-  };
 }
 
 async function writeJoinedStore(
@@ -131,21 +121,19 @@ async function writeJoinedStore(
     return keyIssue;
   }
 
-  if (files.filesCopy !== null) {
-    const blocked = await readAttachmentConflict(files.filesCopy, kept);
+  const filesIssue = await writeHeldFiles(work, kept);
 
-    if (blocked !== null) {
-      return blocked;
-    }
-
-    const counted = await steps.writeMissingFiles(files.filesCopy, kept);
-
-    if (counted.missing > 0) {
-      return buildFilesRefusal(work, counted);
-    }
+  if (filesIssue !== null) {
+    return filesIssue;
   }
 
-  const restored: RestoredBackup = { kind: 'restored' };
+  // A file that the backup lacks can still be whole at the destination.
+  const report = await listMissingInFolder({
+    filesDir: request.filesDir,
+    listKept: () => Promise.resolve(kept),
+  });
+
+  const restored: RestoredBackup = { kind: 'restored', files: report };
 
   if (live?.kind === 'damaged') {
     const aside = moveStoreAside(storePath, request.clock.now(), () => {
@@ -254,6 +242,51 @@ async function readBackupKeyIssue(
         'the configured root key does not open this backup. Put the root key saved with this backup at NIXIE_ROOT_KEY_PATH, then run the restore again',
     }))
     .exhaustive();
+}
+
+async function writeHeldFiles(
+  work: RestoreWork,
+  kept: readonly KeptFile[],
+): Promise<RefusedRestore | null> {
+  const files = work.files;
+  const request = work.request;
+
+  if (files.filesCopy === null) {
+    // nixie never makes the folder itself while it keeps files, and saves none without one.
+    if (kept.length > 0 && request.filesDir !== null) {
+      await createFolderFlushed(request.filesDir, writeFolderFlushed);
+    }
+
+    return null;
+  }
+
+  const source = files.filesCopy.from;
+  const held = kept.filter((file) => probeIsWhole(source, file));
+
+  const blocked = await readAttachmentConflict(files.filesCopy, held);
+
+  if (blocked !== null) {
+    return blocked;
+  }
+
+  const incomplete = await work.steps.writeMissingFiles(files.filesCopy, held);
+
+  if (incomplete !== null) {
+    return {
+      kind: 'refused',
+      reason: 'files-missing',
+      detail: `the copy of ${join(source, incomplete.name)} came out incomplete, and ${formatStoreState(request.dataPath, files.hasLive)}. Check that nothing else changes the backup, then run the restore again`,
+    };
+  }
+
+  return null;
+}
+
+// Throws when the disk or the folder's permissions won't say, because such a file isn't lost.
+function probeIsWhole(folder: string, file: KeptFile): boolean {
+  const entry = lstatSync(join(folder, file.name), { throwIfNoEntry: false });
+
+  return entry?.isFile() === true && entry.size === file.sealedBytes;
 }
 
 async function readAttachmentConflict(

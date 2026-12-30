@@ -33,7 +33,12 @@ function setupTest() {
           health: implementer.health.handler(() => ({ status: 'ready', parts: [] })),
           issueCode: implementer.issueCode.handler(() => ({ code: 'unused', expiresAtMs: 0 })),
           ping: implementer.ping.handler(() => ({})),
-          backup: implementer.backup.handler(() => ({ kind: 'written', copyID: '', copyMs: 0 })),
+          backup: implementer.backup.handler(() => ({
+            kind: 'written',
+            copyID: '',
+            copyMs: 0,
+            files: { kept: 0, missing: [] },
+          })),
           exportLog: implementer.exportLog.handler((call) => answerExport(call.input.path)),
           act: implementer.act.handler(() => ({ kind: 'asked' })),
         }),

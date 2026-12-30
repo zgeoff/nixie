@@ -22,9 +22,12 @@ flowchart LR
 A running server writes the backup itself, because only one process may open the store. The backup
 holds the store's data, its keys and, when they live outside the database, the encrypted
 [files](files.md). The server copies the database first. Every file the copied database names
-already existed at that point. If the user forgets a file before the server copies it, the backup is
-missing a file it needs, so the server refuses it and leaves nothing behind. The folder takes its
-name only once everything is in it.
+already existed at that point. The folder takes its name only once everything is in it.
+
+One lost file must not stop every later backup, so the server copies the rest and lists each file
+that is missing. A file the user forgets during the copy can be on that list too. A folder with none
+of the files looks the same as a disk that isn't mounted, so the server refuses the backup and
+leaves nothing behind. A restore also brings back everything else and lists what is missing.
 
 The root key stays outside the backup. Without it, the sealed contents stay closed, but someone can
 still read other parts of the database pages. The deployment encrypts the folder before it reaches

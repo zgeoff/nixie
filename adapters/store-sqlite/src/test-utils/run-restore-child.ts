@@ -4,7 +4,12 @@ import { copyFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { RESTORE_STEPS, restoreBackup } from '../backup/restore-backup.ts';
 
-const keptFile = z.object({ name: z.string(), sealedBytes: z.number().nullable() });
+const keptFile = z.object({
+  name: z.string(),
+  sealedBytes: z.number().nullable(),
+  mediaType: z.string(),
+  uploadedAtMs: z.number(),
+});
 
 const argsSchema = z.object({
   from: z.string(),
@@ -40,7 +45,7 @@ await restoreBackup(
       return joined;
     },
     writeMissingFiles: async (copy, kept) => {
-      const counted = await RESTORE_STEPS.writeMissingFiles(copy, kept, {
+      const incomplete = await RESTORE_STEPS.writeMissingFiles(copy, kept, {
         copyAttachment: async (source, staged) => {
           await copyFile(source, staged);
 
@@ -50,7 +55,7 @@ await restoreBackup(
 
       killAfter('writeMissingFiles');
 
-      return counted;
+      return incomplete;
     },
     moveStore: (from, to) => {
       RESTORE_STEPS.moveStore(from, to);

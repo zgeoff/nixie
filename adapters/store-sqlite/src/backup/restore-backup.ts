@@ -87,7 +87,16 @@ async function runRestoreSteps(
   }
 
   const backupFiles = join(from, BACKUP_FILES_FOLDER);
-  const hasFiles = lstatSync(backupFiles, { throwIfNoEntry: false })?.isDirectory() === true;
+  const filesEntry = lstatSync(backupFiles, { throwIfNoEntry: false });
+  const hasFiles = filesEntry?.isDirectory() === true;
+
+  if (filesEntry !== undefined && !hasFiles) {
+    return {
+      kind: 'refused',
+      reason: 'files-not-folder',
+      detail: `${backupFiles} is a link or a file, where nixie backup writes a folder; put the backup's own files folder there, or remove it to restore without its files`,
+    };
+  }
 
   if (hasFiles && request.filesDir === null) {
     return {
@@ -97,7 +106,7 @@ async function runRestoreSteps(
     };
   }
 
-  if (hasFiles && request.filesDir !== null && probeIsNotFolder(request.filesDir)) {
+  if (request.filesDir !== null && probeIsNotFolder(request.filesDir)) {
     return {
       kind: 'refused',
       reason: 'files-dir-not-folder',

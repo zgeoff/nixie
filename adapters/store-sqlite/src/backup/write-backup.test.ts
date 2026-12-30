@@ -47,7 +47,7 @@ async function setupTest() {
   };
 }
 
-test('it refuses an incomplete snapshot when the live file is forgotten after copying the store', async () => {
+test('it refuses a snapshot when its only file is forgotten after copying the store', async () => {
   const ctx = await setupTest();
 
   const files = join(ctx.folder, 'files');
@@ -75,7 +75,12 @@ test('it refuses an incomplete snapshot when the live file is forgotten after co
         .execute(),
     );
 
-    return rows.map((row) => ({ name: row.subject_id, sealedBytes: 12 }));
+    return rows.map((row) => ({
+      name: row.subject_id,
+      sealedBytes: 12,
+      mediaType: 'image/png',
+      uploadedAtMs: 1000,
+    }));
   };
 
   const answer = await ctx.write(files);
@@ -88,7 +93,7 @@ test('it refuses an incomplete snapshot when the live file is forgotten after co
     answer: {
       kind: 'refused',
       reason: 'files-missing',
-      detail: expect.stringContaining('lacks 1 of the 1 files'),
+      detail: expect.stringContaining('holds none of the 1 files'),
     },
     isWritten: false,
     isPartial: false,
@@ -150,7 +155,12 @@ test('it writes a backup beside the files folder, under a name that starts with 
 
   const answer = await ctx.write(files, 'files-saved');
 
-  expect(answer).toStrictEqual({ kind: 'written', copyID: expect.any(String), copyMs: 0 });
+  expect(answer).toStrictEqual({
+    kind: 'written',
+    copyID: expect.any(String),
+    copyMs: 0,
+    files: { kept: 0, missing: [] },
+  });
 });
 
 test('it copies only the files kept by the snapshot and leaves a completed upload in place', async () => {
@@ -162,7 +172,10 @@ test('it copies only the files kept by the snapshot and leaves a completed uploa
   writeFileSync(join(files, 'beans'), 'sealed bytes');
   writeFileSync(join(files, 'draft'), 'a completed upload');
 
-  ctx.inventory.listKeptFiles = () => Promise.resolve([{ name: 'beans', sealedBytes: 12 }]);
+  ctx.inventory.listKeptFiles = () =>
+    Promise.resolve([
+      { name: 'beans', sealedBytes: 12, mediaType: 'image/png', uploadedAtMs: 1000 },
+    ]);
 
   await ctx.write(files);
 
@@ -183,10 +196,17 @@ test('it measures the backup through the attachment stage', async () => {
   ctx.inventory.listKeptFiles = () => {
     ctx.time.nowMs += 2500;
 
-    return Promise.resolve([{ name: 'beans', sealedBytes: 12 }]);
+    return Promise.resolve([
+      { name: 'beans', sealedBytes: 12, mediaType: 'image/png', uploadedAtMs: 1000 },
+    ]);
   };
 
   const answer = await ctx.write(files);
 
-  expect(answer).toStrictEqual({ kind: 'written', copyID: expect.any(String), copyMs: 2500 });
+  expect(answer).toStrictEqual({
+    kind: 'written',
+    copyID: expect.any(String),
+    copyMs: 2500,
+    files: { kept: 1, missing: [] },
+  });
 });

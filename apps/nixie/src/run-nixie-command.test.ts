@@ -1672,14 +1672,79 @@ test.each([
   { lost: 'last byte of an attachment', missing: 1, target: 'a fresh store', hasStore: false },
   { lost: 'files folder', missing: 2, target: 'a fresh store', hasStore: false },
   { lost: 'files folder', missing: 2, target: 'an existing store', hasStore: true },
-])('it refuses to restore a backup that lost its $lost to $target', async (row) => {
+])(
+  'it restores a backup that lost its $lost to $target, and lists what is missing',
+  async (row) => {
+    const ctx = setupTest();
+
+    await ctx.writeInstalledStore();
+
+    const filesDir = join(ctx.folder, 'kept-files');
+
+    const kept = await ctx.writeKeptFile(filesDir);
+    const other = await ctx.writeKeptFile(filesDir);
+
+    const saved = join(ctx.folder, 'saved');
+
+    const backupCode = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: filesDir });
+
+    invariant(backupCode === 0, 'the backup did not complete');
+
+    const backedUpFile = join(saved, 'files', kept.fileID);
+
+    if (row.lost === 'last byte of an attachment') {
+      writeFileSync(backedUpFile, readFileSync(backedUpFile).subarray(0, -1));
+    } else {
+      const lostPath = row.lost === 'attachment' ? backedUpFile : join(saved, 'files');
+
+      rmSync(lostPath, { recursive: true });
+    }
+
+    const trial = join(ctx.folder, 'trial');
+
+    mkdirSync(trial);
+
+    const targetFolder = row.hasStore ? ctx.folder : trial;
+    const trialData = join(targetFolder, 'nixie.db');
+
+    const code = await ctx.run(['restore', '--from', saved, '--yes'], {
+      NIXIE_DATA_PATH: trialData,
+      NIXIE_FILES_DIR: join(trial, 'files'),
+    });
+
+    const ended = ctx.lines.findIndex((line) => line.startsWith('restored '));
+
+    expect({
+      code,
+      warning: ctx.lines.at(ended + 1),
+      listed: ctx.lines
+        .slice(ended + 2)
+        .map((line) => line.replace(/uploaded \d{4}-\d\d-\d\d$/u, 'uploaded that day')),
+      hasStore: existsSync(trialData),
+      files: ctx.readFiles(join('trial', 'files')),
+      staging: readdirSync(targetFolder).filter((name) => name.startsWith('nixie.db.restoring')),
+    }).toStrictEqual({
+      code: 0,
+      warning: expect.stringContaining(
+        `the restored store lacks ${String(row.missing)} of the 2 files that nixie keeps`,
+      ),
+      listed: [kept.fileID, other.fileID]
+        .slice(0, row.missing)
+        .toSorted()
+        .map((fileID) => `missing ${fileID}, image/png, uploaded that day`),
+      hasStore: true,
+      files: row.missing === 2 ? [] : [other.fileID],
+      staging: [],
+    });
+  },
+);
+
+test('it refuses to restore a store that keeps files from a backup with no files folder while NIXIE_FILES_DIR is unset, and changes nothing', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
 
   const filesDir = join(ctx.folder, 'kept-files');
-
-  const kept = await ctx.writeKeptFile(filesDir);
 
   await ctx.writeKeptFile(filesDir);
 
@@ -1688,46 +1753,22 @@ test.each([
   const backupCode = await ctx.run(['backup', '--to', saved], { NIXIE_FILES_DIR: filesDir });
 
   invariant(backupCode === 0, 'the backup did not complete');
+  rmSync(join(saved, 'files'), { recursive: true });
 
-  const backedUpFile = join(saved, 'files', kept.fileID);
-
-  if (row.lost === 'last byte of an attachment') {
-    writeFileSync(backedUpFile, readFileSync(backedUpFile).subarray(0, -1));
-  } else {
-    const lostPath = row.lost === 'attachment' ? backedUpFile : join(saved, 'files');
-
-    rmSync(lostPath, { recursive: true });
-  }
-
-  const trial = join(ctx.folder, 'trial');
-
-  mkdirSync(trial);
-
-  const targetFolder = row.hasStore ? ctx.folder : trial;
-  const trialData = join(targetFolder, 'nixie.db');
   const before = readFileSync(ctx.dataPath);
 
-  const code = await ctx.run(['restore', '--from', saved, '--yes'], {
-    NIXIE_DATA_PATH: trialData,
-    NIXIE_FILES_DIR: join(trial, 'files'),
-  });
+  const code = await ctx.run(['restore', '--from', saved, '--yes']);
 
   expect({
     code,
     line: ctx.lines.at(-1),
-    hasStore: existsSync(trialData),
-    isOriginalKept: readFileSync(ctx.dataPath).equals(before),
-    hasFilesFolder: existsSync(join(trial, 'files')),
-    staging: readdirSync(targetFolder).filter((name) => name.startsWith('nixie.db.restoring')),
+    storeKept: readFileSync(ctx.dataPath).equals(before),
   }).toStrictEqual({
     code: 1,
-    line: expect.stringContaining(
-      `refused files-missing: the restore from ${saved} would lack ${String(row.missing)} of the 2 files`,
+    line: expect.stringMatching(
+      /^refused no-files-dir: .*keeps 1 files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR /u,
     ),
-    hasStore: row.hasStore,
-    isOriginalKept: true,
-    hasFilesFolder: false,
-    staging: [],
+    storeKept: true,
   });
 });
 
@@ -1842,7 +1883,7 @@ test('it starts without making an empty files folder in place of one that is gon
 
   const filesDir = join(ctx.folder, 'kept-files');
 
-  await ctx.writeKeptFile(filesDir);
+  const kept = await ctx.writeKeptFile(filesDir);
 
   rmSync(filesDir, { recursive: true });
 
@@ -1868,8 +1909,9 @@ test('it starts without making an empty files folder in place of one that is gon
         {
           part: 'files',
           isReady: false,
-          reason:
-            "nixie can't find complete copies of 1 of the 1 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup",
+          reason: expect.stringContaining(
+            `nixie can't find complete copies of 1 of the 1 files it keeps in the folder that NIXIE_FILES_DIR names; put that folder back, or fix the setting and start nixie again, or copy the files back from the files folder of a backup. Missing: ${kept.fileID}, image/png, uploaded `,
+          ),
         },
       ]),
     });
@@ -1929,37 +1971,47 @@ test('it reports a truncated restored attachment in trial health', async () => {
   });
 });
 
-test('it refuses a live backup while the files folder lacks a file that nixie keeps, and leaves no backup', async () => {
-  const ctx = setupTest();
+test.each([{ state: 'running' }, { state: 'stopped' }])(
+  'it backs up a $state nixie whose files folder lacks a file, and lists the file each time',
+  async (row) => {
+    const ctx = setupTest();
 
-  await ctx.writeInstalledStore();
+    await ctx.writeInstalledStore();
 
-  const filesDir = join(ctx.folder, 'kept-files');
+    const filesDir = join(ctx.folder, 'kept-files');
 
-  const kept = await ctx.writeKeptFile(filesDir);
+    const lost = await ctx.writeKeptFile(filesDir);
+    const kept = await ctx.writeKeptFile(filesDir);
 
-  await ctx.writeKeptFile(filesDir);
+    rmSync(join(filesDir, lost.fileID));
 
-  rmSync(join(filesDir, kept.fileID));
+    if (row.state === 'running') {
+      await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
+    }
 
-  await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
+    const codes = [
+      await ctx.run(['backup', '--to', join(ctx.folder, 'first')], { NIXIE_FILES_DIR: filesDir }),
+      await ctx.run(['backup', '--to', join(ctx.folder, 'second')], { NIXIE_FILES_DIR: filesDir }),
+    ];
 
-  const code = await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
+    const listed = ctx.lines
+      .filter((line) => /^(?:warning|missing)/u.test(line))
+      .map((line) => line.replace(/uploaded \d{4}-\d\d-\d\d$/u, 'uploaded that day'));
 
-  expect({
-    code,
-    line: ctx.lines.at(-1),
-    made: ['saved', 'saved.partial'].filter((name) => existsSync(join(ctx.folder, name))),
-  }).toStrictEqual({
-    code: 1,
-    line: expect.stringMatching(
-      /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, lacks 1 of the 2 files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again$/u,
-    ),
-    made: [],
-  });
-});
+    const warning =
+      'warning: this backup is not whole: it lacks 1 of the 2 files that nixie keeps, because the folder that NIXIE_FILES_DIR names has no complete copy of them; copy them back from the files folder of an older backup, then back up again';
 
-test('it refuses a live backup while a kept attachment is truncated and leaves no backup', async () => {
+    const missing = `missing ${lost.fileID}, image/png, uploaded that day`;
+
+    expect({ codes, listed, files: ctx.readFiles(join('second', 'files')) }).toStrictEqual({
+      codes: [0, 0],
+      listed: [warning, missing, warning, missing],
+      files: [kept.fileID],
+    });
+  },
+);
+
+test('it backs up a running nixie while a kept attachment is truncated, and lists it as missing', async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -1980,14 +2032,12 @@ test('it refuses a live backup while a kept attachment is truncated and leaves n
 
   expect({
     code,
-    line: ctx.lines.at(-1),
-    backup: existsSync(saved),
-    partial: existsSync(`${saved}.partial`),
+    missing: ctx.lines.filter((line) => line.startsWith('missing ')),
+    backup: ctx.readFiles('saved'),
   }).toStrictEqual({
-    code: 1,
-    line: expect.stringMatching(/^refused files-missing:/u),
-    backup: false,
-    partial: false,
+    code: 0,
+    missing: [expect.stringMatching(new RegExp(`^missing ${kept.fileID}, image/png, `, 'u'))],
+    backup: ['files', 'keys.db', 'nixie.db'],
   });
 });
 
@@ -1996,7 +2046,7 @@ test.each([
     state: 'is empty',
     extraEnv: (filesDir: string) => ({ NIXIE_FILES_DIR: filesDir }),
     refusal:
-      /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, lacks 1 of the 1 files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again$/u,
+      /^refused files-missing: .*kept-files, which NIXIE_FILES_DIR names, holds none of the 1 files that nixie keeps; if you forgot something while the backup ran, back up again; if you restored an older copy, forget again what you forgot after it; otherwise put the folder back or fix NIXIE_FILES_DIR, or copy the files back from the files folder of an older backup, then back up again$/u,
   },
   {
     state: 'is not in NIXIE_FILES_DIR',

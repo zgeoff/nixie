@@ -29,7 +29,7 @@ function setupTest() {
 test.each([
   {
     name: 'a restored store that starts held',
-    restored: { kind: 'restored' },
+    restored: { kind: 'restored', files: { kept: 2, missing: [] } },
     code: 0,
     line: 'restored /data/nixie.db from /backups/saved; nixie starts held, and runs its work again once you resume it',
   },
@@ -45,7 +45,12 @@ test.each([
     code: 1,
     line: 'refused no-keys: no keys there',
   },
-] as const)('it prints how $name ended, with exit code $code', async (row) => {
+] satisfies readonly {
+  name: string;
+  restored: RestoredBackup;
+  code: number;
+  line: string;
+}[])('it prints how $name ended, with exit code $code', async (row) => {
   const ctx = setupTest();
 
   const code = await ctx.restore(row.restored);

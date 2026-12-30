@@ -20,12 +20,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import type { BackupFilesReport } from '@heynixie/contract/host';
 import { seedLostKeyCheck } from '@heynixie/events/test-utils';
 import { COPY_MARK_TABLE } from '@heynixie/storage';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { createFilesCheck } from '../checks/create-files-check.ts';
-import type { KeptFile } from '../files-folder/count-missing-files.ts';
+import type { KeptFile } from '../files-folder/list-missing-files.ts';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import { DatabaseError } from '../sqlite/database-error.ts';
@@ -272,11 +273,11 @@ function setupTest() {
             return joined;
           },
           writeMissingFiles: async (...args) => {
-            const counted = await RESTORE_STEPS.writeMissingFiles(...args);
+            const incomplete = await RESTORE_STEPS.writeMissingFiles(...args);
 
             stopAt('added-files');
 
-            return counted;
+            return incomplete;
           },
           moveStore: (joined, storePath) => {
             stopAt('moving');
@@ -1067,7 +1068,10 @@ test.each([
 
 test('it leaves the old store whole when stopped after adding the files and before the swap, and a rerun restores the backup and replaces no file', async () => {
   const ctx = setupTest();
-  const kept = [{ name: 'c4d2f9e1-file', sealedBytes: 19 }];
+
+  const kept = [
+    { name: 'c4d2f9e1-file', sealedBytes: 19, mediaType: 'image/png', uploadedAtMs: 1000 },
+  ];
 
   const filesDir = ctx.writeFilesFolder('kept-files', {
     'b7e3c1a0-file': 'a picture of the beans',
@@ -1307,45 +1311,46 @@ test.each([
   },
 );
 
-test('it refuses an incomplete backup even when the destination already has its missing attachment', async () => {
-  const ctx = setupTest();
-  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture', rain: 'a recording' });
-  const destination = ctx.writeFilesFolder('kept-files', { beans: 'a picture already kept' });
+test.each<{ state: string; text: string; missing: BackupFilesReport['missing'] }>([
+  { state: 'whole', text: 'a picture', missing: [] },
+  {
+    state: 'cut short',
+    text: 'a pic',
+    missing: [{ fileID: 'beans', mediaType: 'image/png', uploadedAtMs: 1000 }],
+  },
+])(
+  'it restores a backup that lacks an attachment, and leaves the $state one at the destination',
+  async (row) => {
+    const ctx = setupTest();
 
-  const original = await ctx.start(1000);
+    const source = ctx.writeFilesFolder('source-files', {
+      beans: 'a picture',
+      rain: 'a recording',
+    });
 
-  await original.stop();
+    const destination = ctx.writeFilesFolder('kept-files', { beans: row.text });
 
-  await ctx.backup('saved', ctx.dataPath, source, [
-    { name: 'beans', sealedBytes: 9 },
-    { name: 'rain', sealedBytes: 11 },
-  ]);
+    const kept = [
+      { name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+      { name: 'rain', sealedBytes: 11, mediaType: 'audio/wav', uploadedAtMs: 2000 },
+    ];
 
-  ctx.removeFile(join('saved', 'files', 'beans'));
+    await ctx.writeBackupThenForget();
+    await ctx.backup('incomplete', ctx.dataPath, source, kept);
 
-  const before = ctx.readDataFile();
+    ctx.removeFile(join('incomplete', 'files', 'beans'));
 
-  const ended = await ctx.restore('saved', openWriterLock, destination, () =>
-    Promise.resolve([
-      { name: 'beans', sealedBytes: 9 },
-      { name: 'rain', sealedBytes: 11 },
-    ]),
-  );
+    const ended = await restoreBackup({
+      ...ctx.buildRequest('incomplete', destination),
+      listKeptFiles: () => Promise.resolve(kept),
+    });
 
-  expect({
-    ended,
-    reason: ctx.lines.at(-1),
-    databaseKept: ctx.readDataFile().equals(before),
-    destination: ctx.readTexts('kept-files'),
-    backup: ctx.readTexts(join('saved', 'files')),
-  }).toStrictEqual({
-    ended: 'refused',
-    reason: expect.stringMatching(/^refused files-missing:/u),
-    databaseKept: true,
-    destination: { beans: 'a picture already kept' },
-    backup: { rain: 'a recording' },
-  });
-});
+    expect({ ended, destination: ctx.readTexts('kept-files') }).toStrictEqual({
+      ended: { kind: 'restored', files: { kept: 2, missing: row.missing } },
+      destination: { beans: row.text, rain: 'a recording' },
+    });
+  },
+);
 
 test('it refuses the wrong configured root key before replacing the store', async () => {
   const ctx = setupTest();
@@ -1418,7 +1423,9 @@ test('it restores only the files kept by the snapshot and preserves other files 
   ctx.writeFilesFolder('saved/files', { beans: 'a picture', draft: 'a recording' });
 
   const ended = await ctx.restore('saved', openWriterLock, destination, () =>
-    Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
+    Promise.resolve([
+      { name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+    ]),
   );
 
   expect({
@@ -1440,7 +1447,7 @@ test('it restores an inline backup with no configured root key', async () => {
   const restored = await ctx.start(3000);
 
   expect({ ended, isForgotten: await ctx.readIsErased(restored, notes.gone) }).toStrictEqual({
-    ended: { kind: 'restored' },
+    ended: { kind: 'restored', files: { kept: 0, missing: [] } },
     isForgotten: false,
   });
 });
@@ -1457,7 +1464,7 @@ test('it restores with a root key reached through a mounted symlink', async () =
 
   const ended = await restoreBackup({ ...request, rootKeyPath });
 
-  expect(ended).toStrictEqual({ kind: 'restored' });
+  expect(ended).toStrictEqual({ kind: 'restored', files: { kept: 0, missing: [] } });
 });
 
 test.each([true, false])(
@@ -1503,13 +1510,16 @@ test('it refuses a different attachment of the right size while file health repo
   const destination = ctx.writeFilesFolder('kept-files', { beans: 'a drawing' });
 
   const kept = [
-    { name: 'beans', sealedBytes: 9 },
-    { name: 'rain', sealedBytes: 11 },
+    { name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+    { name: 'rain', sealedBytes: 11, mediaType: 'audio/wav', uploadedAtMs: 1000 },
   ];
 
   const health = createFilesCheck({
     filesDir: destination,
-    listKept: () => Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
+    listKept: () =>
+      Promise.resolve([
+        { name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+      ]),
   });
 
   await ctx.writeBackupThenForget();
@@ -1548,12 +1558,17 @@ test('it refuses a restore while a directory occupies a required attachment path
   const occupied = ctx.writeFilesFolder('kept-files/beans', { note: 'keep this directory' });
 
   await ctx.writeBackupThenForget();
-  await ctx.backup('complete', ctx.dataPath, source, [{ name: 'beans', sealedBytes: 9 }]);
+
+  await ctx.backup('complete', ctx.dataPath, source, [
+    { name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+  ]);
 
   const before = ctx.readDataFile();
 
   const ended = await ctx.restore('complete', openWriterLock, dirname(occupied), () =>
-    Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
+    Promise.resolve([
+      { name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+    ]),
   );
 
   expect({
@@ -1583,7 +1598,9 @@ test('it refuses a backup whose files folder links to the destination', async ()
   const before = ctx.readDataFile();
 
   const ended = await ctx.restore('saved', openWriterLock, destination, () =>
-    Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
+    Promise.resolve([
+      { name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+    ]),
   );
 
   expect({ ended, storeKept: ctx.readDataFile().equals(before) }).toStrictEqual({
@@ -1602,7 +1619,7 @@ test('it restores a set that an earlier release staged for its backup job, and l
   await original.stop();
 
   await ctx.backup('000000000041', ctx.dataPath, filesDir, [
-    { name: 'b7e3c1a0-file', sealedBytes: 9 },
+    { name: 'b7e3c1a0-file', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
   ]);
 
   ctx.makeEarlier('000000000041', 'uncounted');
@@ -1611,7 +1628,9 @@ test('it restores a set that an earlier release staged for its backup job, and l
   ctx.removeFile(join('kept-files', 'b7e3c1a0-file'));
 
   const ended = await ctx.restore('000000000041', openWriterLock, filesDir, () =>
-    Promise.resolve([{ name: 'b7e3c1a0-file', sealedBytes: 9 }]),
+    Promise.resolve([
+      { name: 'b7e3c1a0-file', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+    ]),
   );
 
   const restored = await ctx.start(2000);
@@ -1927,7 +1946,10 @@ test('it says why a file of the backup could not be copied, keeps the store and 
   await original.stop();
 
   const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
-  const kept = [{ name: 'b7e3c1a0-file', sealedBytes: 9 }];
+
+  const kept = [
+    { name: 'b7e3c1a0-file', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+  ];
 
   await ctx.backup('saved', ctx.dataPath, filesDir, kept);
 
@@ -2112,7 +2134,9 @@ test('it writes over the half-made attachment of a killed copy when the restore 
 
   await original.stop();
 
-  const inventory = [{ name: 'beans', sealedBytes: 22 }];
+  const inventory = [
+    { name: 'beans', sealedBytes: 22, mediaType: 'image/png', uploadedAtMs: 1000 },
+  ];
 
   await ctx.backup('saved', ctx.dataPath, source, inventory);
 
