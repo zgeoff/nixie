@@ -11,7 +11,7 @@ there.
 I'm allergic to penicillin. Keep that in mind for good.
 ```
 
-The assistant saves it as a fact. See it on the "Memory" page.
+The assistant saves this as a fact. See the fact on the "Memory" page.
 
 ```text
 Remind me every Thursday at 19:30 to put the bins out.

@@ -27,9 +27,9 @@ nixie sends recent chat. xAI charges for each minute.
 When you start a call, you talk to your default agent. When you answer a ring, you talk to the agent
 that rang you.
 
-When the call ends, the conversation gets a summary of it. To read every word, press "Show the
-words" on the "Calls" page before you load the page again or start another call. nixie keeps no
-sound.
+When the call ends, the conversation gets a report of it, with a summary when the model writes one.
+To read every word, press "Show the words" on the "Calls" page before you load the page again or
+start another call. nixie keeps no sound.
 
 ## Let the assistant ring you
 

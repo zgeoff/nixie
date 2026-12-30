@@ -32,7 +32,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   first, because it ends the call.
 - cost: `/spending` shows what the minutes of calls cost. A minute with no price set shows as an
   unknown price.
-- summary: the conversation hears that the call ended. When somebody spoke on it, a summary follows.
+- summary: nixie tells the conversation that the call ended. When somebody spoke on it, a summary
+  follows.
 - sound: what the user hears. Can't be driven: the test browser's microphone is silent, and nothing
   listens to its speaker.
 
@@ -94,8 +95,9 @@ bun verify action script-reply --call-brief 'The gate is at the back.' --text 'I
 bun verify speech sessions
 ```
 
-Send a chat message, as the [chat map](feature-chat.md) says. Start a call and run
-`bun verify speech sessions` before calling any tools. Look for the message in the background.
+To check what a call opens with, send a chat message, as the [chat map](feature-chat.md) says. Then
+start a call, run `bun verify speech sessions` before you call any tools, and look for the message
+in the background.
 
 To see the call come back, take the speech service away for a few seconds. Then restart nixie with
 `advance-clock --off`:
@@ -136,9 +138,10 @@ To miss a ring, run `bun verify action advance-clock --minutes 1`. The page at i
 
 Set quiet hours to cover the current time as the [notifications map](feature-notifications.md)
 describes. Request a ring four times as above. Open each ring's link and decline the call before
-requesting the next one. Check the quiet-hours flag in `bun verify model input` and find the
-delivered ring in the app stream described in the notifications map. Then turn on "Do not disturb"
-and check the refusal in the next model input.
+requesting the next one, because nixie refuses to ring while a call is ringing or going on. Check
+the quiet-hours flag in `bun verify model input` and find the delivered ring in the app stream
+described in the notifications map. Then turn on "Do not disturb" and check the refusal in the next
+model input.
 
 ## Gotchas
 
