@@ -9,8 +9,8 @@ import type { ActDeps, ActionView } from './types.ts';
 
 const SUBJECTS = z.array(z.object({ type: z.string(), id: z.string() }));
 
-// What the kernel knows of one action: who asked, why, with what input, and where it stands. A
-// forgotten input reads as erased.
+// What the kernel knows of one action: who asked, why, with what input, and what it may reach.
+// A forgotten input reads as erased.
 export async function readActionView(
   deps: ActDeps,
   ktx: KernelReadTx | KernelWriteTx,

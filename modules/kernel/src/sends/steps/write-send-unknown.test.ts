@@ -47,6 +47,9 @@ async function setupTest() {
       return send?.state;
     },
 
+    stopRun: (runID: string) =>
+      testHost.write(courier, (tx) => tx.stopCause({ type: 'courier.note', id: runID })),
+
     // Mails a letter in a run whose answer never comes, and waits for the question about it.
     loseMail: async () => {
       const mailed = await testHost
@@ -160,6 +163,21 @@ test('it sends once more when you answer Send it again, and settles the send', a
     requests: attemptsBefore + 1,
     open: [],
   });
+});
+
+test('it keeps asking about a send with an unknown result when its run stops', async () => {
+  const ctx = await setupTest();
+
+  await ctx.loseMail();
+
+  const before = await ctx.readQuestions();
+
+  await ctx.stopRun('run-1');
+
+  expect({
+    state: await ctx.readSendState(),
+    open: await ctx.readQuestions(),
+  }).toStrictEqual({ state: 'unknown', open: before });
 });
 
 test('it says that a send you drop may have gone', async () => {
