@@ -121,17 +121,27 @@ parent=/data/backup
 name="$(date -u +%Y%m%dT%H%M%SZ)"
 in_nixie=(kubectl --namespace nixie exec nixie-0 --container nixie --)
 
-"${in_nixie[@]}" nixie backup --to "$parent/$name"
+report="$("${in_nixie[@]}" nixie backup --to "$parent/$name")" || { echo "$report"; exit 1; }
+echo "$report"
 restic backup --host nixie --stdin-filename nixie.tar --stdin-from-command -- \
   "${in_nixie[@]}" tar -cf - -C "$parent" "$name"
 "${in_nixie[@]}" rm -rf "$parent/$name"
+
+# An older backup can hold the only copy of a missing attachment.
+if grep -q '^missing ' <<<"$report"; then
+  echo 'attachments are missing, so no backup was deleted' >&2
+  exit 1
+fi
+
 restic forget --host nixie --group-by host --prune \
   --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
 ```
 
 Expect: `backed up /data/nixie.db into /data/backup/<name>`, then a saved snapshot. When restic
 can't send a backup, the script stops and leaves the folder in `/data/backup`. Send or delete it
-yourself, because nixie never does.
+yourself, because nixie never does. When
+[attachments are missing](../runbooks/backup-and-restore.md#when-attachments-are-missing), the
+script sends the backup, then exits with code 1 before it deletes old ones.
 
 To run the script in the cluster, give a CronJob an image with both programs, and a service account
 that may `get` pods and `create` `pods/exec` in nixie's namespace. That account can run any command

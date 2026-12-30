@@ -43,7 +43,7 @@ folder and you leave the setting out, the command refuses.
 
 The backup folder holds `nixie.db` and `keys.db`, and only the user who owns the store can open it.
 Keep the two files together. For attachments stored outside SQLite, the backup has a `files` folder
-with the files referenced by the snapshot.
+with each one that nixie could find.
 
 ### When attachments are missing
 
@@ -55,7 +55,8 @@ because the name is encrypted.
 
 Copy each listed file into the `NIXIE_FILES_DIR` folder from the `files` folder of an older backup,
 where it has the same `<file_id>` as its name. If you have no copy left, ask nixie to forget the
-file by its ID. Every backup lists the file until you do one of these.
+file by its ID. Every backup lists the file until you do one of these. Until then, delete no older
+backup, and stop any schedule of your own that does.
 
 The backup refuses with `files-missing` when the folder holds none of the attachments, because the
 disk may not be mounted. Mount the folder or fix `NIXIE_FILES_DIR`. If you lost every attachment,
@@ -79,9 +80,17 @@ backs up a nixie on this machine. For the commands in containers, see
 
    folder="<backups_folder>/$(date -u +%Y%m%dT%H%M%SZ)"
 
-   nixie backup --to "$folder"
+   report="$(nixie backup --to "$folder")" || { echo "$report"; exit 1; }
+   echo "$report"
    restic backup --host nixie "$folder"
    rm -rf "$folder"
+
+   # An older backup can hold the only copy of a missing attachment.
+   if grep -q '^missing ' <<<"$report"; then
+     echo 'attachments are missing, so no backup was deleted' >&2
+     exit 1
+   fi
+
    restic forget --host nixie --group-by host --prune \
      --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 6
    ```
@@ -92,6 +101,10 @@ backs up a nixie on this machine. For the commands in containers, see
    a folder whose name ends in `.partial` can stay there with a copy of your keys. Delete it once no
    backup is running.
 
+   When [attachments are missing](#when-attachments-are-missing), the script still sends the backup.
+   Then it exits with code 1 before it deletes old backups, because one of them can hold the only
+   copy.
+
 3. Run the script from your scheduler, as the user that nixie runs as:
 
    ```text
@@ -99,8 +112,7 @@ backs up a nixie on this machine. For the commands in containers, see
    ```
 
    Expect: exit code 0, and the new backup in `restic snapshots`. Have your scheduler tell you when
-   the script fails or stops running, and send you its output, because a backup that
-   [lacks attachments](#when-attachments-are-missing) also exits with code 0.
+   the script fails or stops running.
 
 4. [Test a restore](#test-a-restore) from storage now, and again every few months.
 
@@ -117,8 +129,8 @@ and prints where it went. It can hold your keys, so once you no longer need it, 
 
 Restore adds files the destination lacks and preserves the files there. When neither the backup nor
 the destination has a complete copy of an attachment, the restore brings back everything else and
-lists that attachment. If a required file at the destination differs from the backup, the restore
-refuses. Keep both copies. Restore the backup in a [trial](#test-a-restore) and
+lists that attachment. If a file at the destination differs from a complete copy in the backup, the
+restore refuses. Keep both copies. Restore the backup in a [trial](#test-a-restore) and
 [open the attachment there](#open-an-attachment-in-the-trial). If the backup file opens, move the
 destination copy aside and retry.
 

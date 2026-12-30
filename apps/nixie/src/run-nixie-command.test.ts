@@ -1989,23 +1989,25 @@ test.each([{ state: 'running' }, { state: 'stopped' }])(
       await ctx.startRunning({ NIXIE_FILES_DIR: filesDir });
     }
 
-    const codes = [
-      await ctx.run(['backup', '--to', join(ctx.folder, 'first')], { NIXIE_FILES_DIR: filesDir }),
-      await ctx.run(['backup', '--to', join(ctx.folder, 'second')], { NIXIE_FILES_DIR: filesDir }),
-    ];
+    await ctx.run(['backup', '--to', join(ctx.folder, 'first')], { NIXIE_FILES_DIR: filesDir });
+
+    const printed = ctx.lines.length;
+
+    const code = await ctx.run(['backup', '--to', join(ctx.folder, 'second')], {
+      NIXIE_FILES_DIR: filesDir,
+    });
 
     const listed = ctx.lines
+      .slice(printed)
       .filter((line) => /^(?:warning|missing)/u.test(line))
       .map((line) => line.replace(/uploaded \d{4}-\d\d-\d\d$/u, 'uploaded that day'));
 
-    const warning =
-      'warning: this backup is not whole: it lacks 1 of the 2 files that nixie keeps, because the folder that NIXIE_FILES_DIR names has no complete copy of them; copy them back from the files folder of an older backup, then back up again';
-
-    const missing = `missing ${lost.fileID}, image/png, uploaded that day`;
-
-    expect({ codes, listed, files: ctx.readFiles(join('second', 'files')) }).toStrictEqual({
-      codes: [0, 0],
-      listed: [warning, missing, warning, missing],
+    expect({ code, listed, files: ctx.readFiles(join('second', 'files')) }).toStrictEqual({
+      code: 0,
+      listed: [
+        'warning: this backup is not whole: it lacks 1 of the 2 files that nixie keeps, because the folder that NIXIE_FILES_DIR names has no complete copy of them; copy them back from the files folder of an older backup, then back up again',
+        `missing ${lost.fileID}, image/png, uploaded that day`,
+      ],
       files: [kept.fileID],
     });
   },

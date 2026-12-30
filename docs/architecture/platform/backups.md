@@ -22,7 +22,7 @@ flowchart LR
 A running server writes the backup itself, because only one process may open the store. The backup
 holds the store's data, its keys and, when they live outside the database, the encrypted
 [files](files.md). The server copies the database first. Every file the copied database names
-already existed at that point. The folder takes its name only once everything is in it.
+already existed at that point. The folder takes its name only once the copy has ended.
 
 One lost file must not stop every later backup, so the server copies the rest and lists each file
 that is missing. A file the user forgets during the copy can be on that list too. A folder with none

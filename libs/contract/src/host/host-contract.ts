@@ -8,7 +8,6 @@ const missingFile = z.object({
   uploadedAtMs: z.int(),
 });
 
-// The files that nixie keeps in a folder: how many, and each one that a copy lacks.
 const backupFilesReport = z.object({ kept: z.int(), missing: z.array(missingFile) });
 
 export type BackupFilesReport = z.output<typeof backupFilesReport>;

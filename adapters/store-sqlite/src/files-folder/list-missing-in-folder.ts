@@ -12,7 +12,6 @@ export interface KeptFolder {
   readonly listKept: () => Promise<readonly KeptFile[]>;
 }
 
-// Lists the kept files that the folder lacks, or holds at another size.
 export function listMissingInFolder(folder: KeptFolder): Promise<BackupFilesReport> {
   return listMissingFiles(folder.listKept, (kept) => listWholeFiles(folder.filesDir, kept));
 }

@@ -7,8 +7,7 @@ export interface KeptFile {
   readonly uploadedAtMs: number;
 }
 
-// Lists the kept files that the names lack, beside how many nixie kept before the names were read. A
-// file saved while the names were read is on neither list, and one forgotten meanwhile is off the
+// A file saved while the names were read is on neither list, and one forgotten meanwhile is off the
 // second, so neither counts as missing.
 export async function listMissingFiles(
   listKept: () => Promise<readonly KeptFile[]>,

@@ -1352,6 +1352,38 @@ test.each<{ state: string; text: string; missing: BackupFilesReport['missing'] }
   },
 );
 
+test("it keeps the store when it may not look up the backup's attachments", async () => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture' });
+  const destination = ctx.writeFilesFolder('kept-files', {});
+  const kept = [{ name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 }];
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('complete', ctx.dataPath, source, kept);
+
+  const backupFiles = join(dirname(ctx.dataPath), 'complete', 'files');
+
+  chmodSync(backupFiles, 0o400);
+
+  const before = ctx.readDataFile();
+
+  const ended = await restoreBackup({
+    ...ctx.buildRequest('complete', destination),
+    listKeptFiles: () => Promise.resolve(kept),
+  });
+
+  chmodSync(backupFiles, 0o700);
+
+  expect({ ended, storeKept: ctx.readDataFile().equals(before) }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: expect.any(String),
+      detail: expect.stringContaining('permission denied'),
+    },
+    storeKept: true,
+  });
+});
+
 test('it refuses the wrong configured root key before replacing the store', async () => {
   const ctx = setupTest();
 
