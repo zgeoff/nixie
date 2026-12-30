@@ -432,7 +432,7 @@ test('it deletes the upload when the time runs out while Gemini still reads it',
   expect(ctx.gemini.listFiles()).toStrictEqual([]);
 });
 
-test('it says so after an answer that stopped at the token limit', async () => {
+test('it ends an answer with a note when the token limit cut it off', async () => {
   const ctx = setupTest();
 
   ctx.gemini.replyTo('POST /v1beta/interactions', () =>
