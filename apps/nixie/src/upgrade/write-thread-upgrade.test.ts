@@ -6,7 +6,7 @@ import type { ModelRequest } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { LEGACY_THREADS_CONVERTED } from '@heynixie/conversation';
 import { EVENTS_OWNER, openEventLog } from '@heynixie/events';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import { field, openInstallation } from '@heynixie/kernel';
 import { manualClock, startManualHost } from '@heynixie/kernel/test-utils';
 import {
@@ -78,10 +78,7 @@ async function setupTest() {
 
   const cut = new Set<string>();
 
-  const startWithSendsHeld = async (
-    files: Awaited<ReturnType<typeof copyThreadUpgradeStore>>,
-    leaveOut?: string,
-  ) => {
+  const startWithSendsHeld = async (files: Awaited<ReturnType<typeof copyThreadUpgradeStore>>) => {
     const opened = openRootKeyRing(files.rootKeyPath);
 
     invariant(opened.kind === 'opened', 'the fixture root key opens');
@@ -144,25 +141,7 @@ async function setupTest() {
 
     stack.defer(() => nixie.built.search.close());
 
-    const table = nixie.capabilities;
-    const own = `${leaveOut}.`;
-
-    const capabilities = {
-      ...table,
-      rows: table.rows.filter((row) => !row.startsWith(own)),
-      for: (caller: Parameters<typeof table.for>[0]) =>
-        table.for(caller).filter((operation) => !operation.startsWith(own)),
-      forKind: (kind: string) =>
-        table.forKind(kind).filter((operation) => !operation.startsWith(own)),
-    };
-
-    const plan = {
-      ...nixie.plan,
-      features: nixie.plan.features.filter((feature) => feature.name !== leaveOut),
-      capabilities,
-    };
-
-    const started = await startManualHost(installation, plan, 'held');
+    const started = await startManualHost(installation, nixie.plan, 'held');
 
     invariant(started.kind === 'started', () => JSON.stringify(started));
 
@@ -795,50 +774,39 @@ test('it delivers two quiet events to the same converted inbox and attaches the 
   });
 });
 
-test('it converts and opens scheduled threads when the upgraded distribution leaves reminders out', async () => {
-  const ctx = await setupTest();
-  const files = await copyThreadUpgradeStore(ctx.folder, 'settled');
-
-  const before = readThreadUpgradeInventory(files.dataPath);
-
-  const started = await ctx.startWithSendsHeld(files, 'reminders');
-
-  ctx.deps.clock.advance(Date.parse('2026-03-02T17:00:00.000Z') - ctx.deps.clock.now());
-
-  await started.runWorker('timers.due-timers');
-  await started.host.stop({ graceMs: 0 });
-
-  const after = readThreadUpgradeInventory(files.dataPath);
-
-  expect({
-    opened: after.eventCounts['conversation.schedule-opened'],
-    reminders: after.reminders,
-  }).toStrictEqual({ opened: 1, reminders: before.reminders });
-});
-
 test('it lists a held start after the legacy wait retires and after rebuilding the store', async () => {
   const ctx = await setupTest();
   const files = await copyThreadUpgradeStore(ctx.folder, 'settled');
 
   const before = readThreadUpgradeInventory(files.dataPath);
-  const reused = before.tasks.find((task) => task['is_ongoing'] === 1);
+  const repeatEventID = before.repeats[0]?.['set_event_id'];
 
-  invariant(reused !== undefined, 'the fixture has an ongoing task');
+  const timer = readTableRows(files.dataPath, 'time_timers').find(
+    (row) => row['name'] === 'repeats',
+  );
 
-  const start = before.taskWaits.find((wait) => wait['task_id'] === reused['task_id']);
+  invariant(typeof repeatEventID === 'string', 'the fixture has a start that repeats');
 
-  invariant(typeof start?.['wait_id'] === 'string', 'the ongoing task has a timed start');
+  const legacy = await openInstalledStore(files, ctx.deps);
+
+  invariant(legacy.kind === 'opened', 'the old store opens to damage the saved times');
+
+  try {
+    await seedDamagedPayload(legacy.store, repeatEventID);
+  } finally {
+    await legacy.store.close();
+  }
 
   const held = {
-    triggerID: start['wait_id'],
+    triggerID: timer?.['wait_id'],
     threadID: null,
     on: null,
     match: null,
     canFire: false,
-    heldReason: 'reminders-unavailable',
+    heldReason: 'unavailable-time',
   };
 
-  const first = await ctx.startWithSendsHeld(files, 'reminders');
+  const first = await ctx.startWithSendsHeld(files);
   const listed = await first.you.act('threads.list-waits', {});
 
   await first.host.stop({ graceMs: 0 });
@@ -848,12 +816,14 @@ test('it lists a held start after the legacy wait retires and after rebuilding t
   invariant(opened.kind === 'opened', 'the converted store opens to mark projections stale');
 
   try {
+    // The same flip puts the payload back, because no store rebuilds over a damaged one.
+    await seedDamagedPayload(opened.store, repeatEventID);
     await seedStaleProjections(opened.store);
   } finally {
     await opened.store.close();
   }
 
-  const rebuilt = await ctx.startWithSendsHeld(files, 'reminders');
+  const rebuilt = await ctx.startWithSendsHeld(files);
   const replayed = await rebuilt.you.act('threads.list-waits', {});
 
   await rebuilt.host.stop({ graceMs: 0 });
