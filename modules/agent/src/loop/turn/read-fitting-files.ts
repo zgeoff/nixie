@@ -74,7 +74,7 @@ async function readPictureLimit(run: StepRun): Promise<PictureLimit | null> {
 
   const model = found.kind === 'ready' ? found.pictures : undefined;
 
-  return pickPictureLimit(model, run.runtime.threadPictureLimit);
+  return pickPictureLimit(model);
 }
 
 function collectIDs(messages: readonly UnreadMessage[]): ReadonlySet<string> {

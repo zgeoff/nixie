@@ -203,19 +203,6 @@ test('it refuses a message whose pictures alone pass the limit once, and answers
   });
 });
 
-test("it keeps to the thread's limit when that is smaller than the model's", async () => {
-  const ctx = await setupTest({ threadPictures: { count: 1, bytes: 10_000 } });
-
-  ctx.script({ text: 'One.' }, { text: 'Two.' });
-
-  await ctx.show('First', 'a');
-  await ctx.settle();
-  await ctx.show('Second', 'b');
-  await ctx.settle();
-
-  expect(ctx.readShown(1)).toStrictEqual(['b']);
-});
-
 test('it sends a model that sees no pictures the markers alone', async () => {
   const ctx = await setupTest({ pictures: null });
 

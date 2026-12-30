@@ -471,7 +471,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
                 },
               }),
           readShortID: context.shortIDs.readShortID,
-          threadPictureLimit: options.pictureLimits?.[feature] ?? null,
 
           // Each read acts under a key of its own, so a rebuilt transcript never gets an old answer.
           actForContext: (signal) => async (operation, input) => {

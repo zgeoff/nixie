@@ -40,6 +40,10 @@ code can appear in the log.
 Follow the setup steps on nixie's "Google" page. In your Google Cloud project, enable the Google
 Docs API to edit Docs. Enable the Google Sheets API to read or edit spreadsheet ranges.
 
+When you connect a new Gmail account, nixie starts checking for new mail from its first successful
+poll. If a message arrives between sign-in and that poll, nixie may miss it when checking waits for
+new mail. You can still find the message in Gmail.
+
 If you connected your account before nixie added Docs and Sheets support, press "Sign in again" once
 on nixie's "Google" page. Use your passkey to approve the start of sign-in. Finish signing in on
 Google's page so nixie can use your existing Drive permission with the Docs and Sheets APIs.
