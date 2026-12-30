@@ -132,6 +132,18 @@ test('it saves no key, and keeps what you pasted, when you close the passkey she
   expect(ctx.page.getByLabelText('Key')).toHaveValue('a-key-to-paste');
 });
 
+test('it warns before it saves a key for a place on plain http', async () => {
+  const ctx = setupTest({ providers: [buildMockProvider({ isPlainHTTP: true })] });
+
+  const connect = await ctx.page.findByRole('button', { name: 'Connect' });
+
+  await ctx.user.click(connect);
+
+  const warning = ctx.page.getByRole('note');
+
+  expect(warning.textContent).toBe('Anyone on your network can read this key.');
+});
+
 test('it shows the address and the code of a sign-in once nixie has them', async () => {
   const ctx = setupTest({
     providers: [

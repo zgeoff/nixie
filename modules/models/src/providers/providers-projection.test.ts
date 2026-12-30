@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
-import { EVENTS_OWNER } from '@heynixie/events';
-import { seedStaleProjections } from '@heynixie/events/test-utils';
+import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
+import { seedHistory, seedStaleProjections } from '@heynixie/events/test-utils';
 import type { NetworkPass } from '@heynixie/kernel';
-import { createNetworkPass, startTestHost } from '@heynixie/kernel/test-utils';
+import { createNetworkPass, createTestIDs, startTestHost } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import { isRecord } from '@zgeoff/std';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { PROVIDER_SUBJECT_TYPE } from '../constants.ts';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
 import { writeProviderEvent } from './write-provider-event.ts';
@@ -19,8 +21,13 @@ async function setupTest(provider: string) {
   });
 
   let built = createParts();
+  const ids = createTestIDs();
 
-  let host = await startTestHost({ features: [built.models.feature], services: [built.service] });
+  let host = await startTestHost({
+    features: [built.models.feature],
+    services: [built.service],
+    ids,
+  });
 
   const sent: { url: string; authorization: string | null }[] = [];
 
@@ -37,6 +44,7 @@ async function setupTest(provider: string) {
   return {
     host,
     feature: built.models.feature,
+    ids,
     sent,
     act: (operation: string, input: object) => host.capability().actByName(operation, input),
     readProvider: () =>
@@ -52,6 +60,8 @@ async function setupTest(provider: string) {
       built = createParts();
 
       host = await host.restart([built.models.feature], [built.service]);
+
+      return host;
     },
     send: async () => {
       const model = await host.host.writePorts((wired) =>
@@ -81,7 +91,7 @@ async function setupTest(provider: string) {
   };
 }
 
-test('it keeps the imported key and clears retired provider fields on rebuild', async () => {
+test('it keeps the imported key and its history while clearing retired provider fields on rebuild', async () => {
   const provider = 'openai-key';
 
   const ctx = await setupTest(provider);
@@ -105,27 +115,53 @@ test('it keeps the imported key and clears retired provider fields on rebuild', 
     });
   });
 
+  // The test host opens the store with this key on every restart.
+  const keyRing = openLocalKeyRing(Uint8Array.from({ length: 32 }, (_, index) => index + 1));
+
   await ctx.host.store.withWriteTransaction(async (tx) => {
-    await sql`
+    const updated = await sql`
       update models_providers
       set connected_by = 'deployment', taken_digest = 'digest-1'
       where provider = ${provider}
+      returning subject_id
     `.execute(EVENTS_OWNER.toTables(tx));
+
+    const [row] = updated.rows;
+
+    invariant(
+      isRecord(row) && typeof row.subject_id === 'string',
+      'the imported provider has a subject',
+    );
+
+    await seedHistory(tx, { keyRing, ids: ctx.ids }, [
+      {
+        eventID: ctx.ids.uuid(),
+        atMs: ctx.host.clock.now(),
+        actorID: 'owner',
+        kind: 'models.key-taken',
+        subject: { type: PROVIDER_SUBJECT_TYPE, id: row.subject_id },
+        clear: { provider, digest: 'digest-1' },
+        content: { kind: 'present', payload: {} },
+      },
+    ]);
   });
 
   await seedStaleProjections(ctx.host.store, { owner: 'models', name: 'providers' });
 
   const beforeRebuild = await ctx.readProvider();
-
-  await ctx.restart();
-
+  const rebuilt = await ctx.restart();
   const afterRebuild = await ctx.readProvider();
 
   await ctx.send();
   await ctx.act('models.connect', { provider, key: 'pasted-key' });
   await ctx.send();
 
-  expect({ beforeRebuild, afterRebuild, sent: ctx.sent }).toStrictEqual({
+  expect({
+    beforeRebuild,
+    afterRebuild,
+    keptHistory: await rebuilt.readKindPayloads('models.key-taken'),
+    sent: ctx.sent,
+  }).toStrictEqual({
     beforeRebuild: {
       action_id: null,
       fingerprint: '0a1b2c3d',
@@ -140,6 +176,7 @@ test('it keeps the imported key and clears retired provider fields on rebuild', 
       connected_by: null,
       taken_digest: null,
     },
+    keptHistory: [{ kind: 'present', payload: {} }],
     sent: [
       { url: 'https://openai-key.test/v1', authorization: 'Bearer file-key' },
       { url: 'https://openai-key.test/v1', authorization: 'Bearer pasted-key' },

@@ -111,7 +111,7 @@ export interface Provider<Profile> {
   readonly connect: PastedKey | CodeSignIn | { readonly kind: 'none' };
 
   // Where its model requests go.
-  readonly reaches: { readonly origin: string };
+  readonly reaches: { readonly origin: string; readonly within?: string };
 
   // The list that nixie ships with.
   readonly models: readonly OfferedModel[];

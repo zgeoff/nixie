@@ -91,6 +91,7 @@ export function KeyForm(props: KeyFormProps): ReactNode {
           />
         </label>
       </div>
+      {provider.isPlainHTTP ? <p role="note">Anyone on your network can read this key.</p> : null}
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}

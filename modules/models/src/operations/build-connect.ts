@@ -107,6 +107,8 @@ function describeConnectRefusal(refusal: ConnectRefusal): string {
 
 function collectContacts<Profile>(provider: Provider<Profile>) {
   const origin = provider.reaches.origin;
+  const within = provider.reaches.within;
+  const site = within === undefined ? origin : { origin, within };
 
-  return provider.connect.kind === 'code' ? [origin, provider.connect.signInOrigin] : [origin];
+  return provider.connect.kind === 'code' ? [site, provider.connect.signInOrigin] : [site];
 }

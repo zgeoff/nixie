@@ -59,6 +59,7 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
     sent,
     lines,
     act: (operation: string, input: object) => testHost.capability().actByName(operation, input),
+    readConnectionRulings: () => testHost.readKindPayloads('kernel.action-ruled'),
     clock: testHost.clock,
     readModel: (
       asked: AskedFor & { inTurn?: { provider: string; model: string; effort: string } },
@@ -784,6 +785,33 @@ test('it refuses two providers with one ID', () => {
       providers: [buildTestProvider({ id: 'home' }), buildTestProvider({ id: 'home' })],
     }),
   ).toThrow(/an ID of its own/u);
+});
+
+test('it approves the private range that a distribution provider uses for model requests', async () => {
+  const place = { origin: 'http://10.4.0.9:8080', within: '10.4.0.0/24' };
+
+  const provider = {
+    ...buildTestProvider({ id: 'orchard', origin: place.origin }),
+    reaches: place,
+  };
+
+  const ctx = await setupTest({
+    providers: [provider],
+    first: { choice: { provider: provider.id, model: 'pear-1', effort: 'medium' } },
+  });
+
+  const connected = await ctx.act('models.connect', { provider: provider.id, key: 'key-1' });
+  const model = await ctx.readModel({ role: 'conversation' });
+  const rulings = await ctx.readConnectionRulings();
+
+  invariant('actionID' in connected && model?.kind === 'ready', 'the provider did not connect');
+
+  expect(model.reaches).toStrictEqual([{ ...place, coveredBy: connected.actionID }]);
+
+  expect(rulings.at(-1)).toMatchObject({
+    kind: 'present',
+    payload: { contacts: [place] },
+  });
 });
 
 test('it says how each plan that you connected stands, and nothing of a key', async () => {
