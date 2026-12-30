@@ -54,7 +54,7 @@ export interface ControlProgramOptions {
   readonly toolServerPort: number;
   readonly fixtureURLs?: ControlFixtureURLs;
 
-  // The preview gateway and the model it meters. A local harness only scripts replies.
+  // The address of the real model's API and the model to ask for, or null where replies are scripted.
   readonly realModel: { readonly url: string; readonly model: string } | null;
 
   // The persona of each new store that the real model answers, or null for none. A store on the

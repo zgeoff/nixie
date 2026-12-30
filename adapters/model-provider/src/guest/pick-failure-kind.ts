@@ -54,10 +54,6 @@ export function pickFailureKind(error: APIError): FailureKind {
   }
 
   if (error.status === 403) {
-    if (error.code === 'limit_reached') {
-      return 'quota';
-    }
-
     // a key that works can still be refused one model
     return error.code !== null && credentialCodePattern.test(error.code)
       ? 'auth'

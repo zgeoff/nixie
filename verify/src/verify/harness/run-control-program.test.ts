@@ -174,34 +174,34 @@ test('it brings the speech service back when it resets the data', async () => {
   });
 });
 
-test('it passes the preview model to nixie on loopback and sends its calls through the gateway', async () => {
+test('it passes the preview model to nixie on loopback and sends its calls on to the real one', async () => {
   const ctx = await setupTest();
 
   const requests: unknown[] = [];
 
-  const gateway = Bun.serve({
+  const real = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     routes: {
-      '/preview/v1/messages': async (request) => {
+      '/v1/messages': async (request) => {
         const body: unknown = await request.json();
 
         requests.push(body);
 
-        return new Response('from the gateway');
+        return new Response('from the real model');
       },
     },
   });
 
-  registerTestCleanup(() => gateway.stop(true));
+  registerTestCleanup(() => real.stop(true));
 
-  const program = await ctx.start({ url: new URL('/preview', gateway.url).href, model: 'fern' });
+  const program = await ctx.start({ url: real.url.origin, model: 'fern' });
   const answer = await program.readModelReply();
 
   expect({ answer, requests }).toStrictEqual({
     answer: {
       model: {
-        baseURL: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/preview$/u),
+        baseURL: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/u),
         model: 'fern',
         effort: 'low',
         contextWindow: 1_000_000,
@@ -209,7 +209,7 @@ test('it passes the preview model to nixie on loopback and sends its calls throu
       },
       localOrigins: ['http://127.0.0.1:9', expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/u)],
       status: 200,
-      reply: 'from the gateway',
+      reply: 'from the real model',
     },
     requests: [{ model: 'fern', max_tokens: 32, stream: true }],
   });

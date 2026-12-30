@@ -46,7 +46,8 @@ bun verify db query "select date, provider, model, micros, unpriced from spendin
 
 ## Gotchas
 
-- The cost of the default scripted model shows as "unknown".
+- A short scripted reply from the default model shows as "under $0.01". Read its exact cost from
+  `micros` in the `spending_requests` table.
 - To start a new day, move the clock past midnight in the user's zone with `action advance-clock`.
   To see an open page turn to the new day, move the clock to the last minute before midnight, load
   the page, then move the clock past midnight. The page reads again within about a minute, with no

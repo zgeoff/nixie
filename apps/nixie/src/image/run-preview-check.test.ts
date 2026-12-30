@@ -33,7 +33,7 @@ test('it hides command stderr when Compose cannot find the preview', () => {
   }).toStrictEqual({ exitCode: 1, stdout: '::error::preview check failed\n', stderr: '' });
 });
 
-test('it reports health and probe status without the URL or Compose output', () => {
+test('it reports the health status without the URL or Compose output', () => {
   const ctx = setupTest();
   const preload = join(ctx.folder, 'preview.ts');
 
@@ -44,7 +44,7 @@ echo "::warning::private" >&2
 case "$*" in
   *"port proxy"*) echo "127.0.0.1:8080" ;;
   *"enrol-code"*) echo "enrolment code K7Q2M-X9P4R, works once" ;;
-  *) echo "parse error (HTTP 502)"; exit 1 ;;
+  *) exit 1 ;;
 esac
 `,
     { mode: 0o755 },
@@ -82,7 +82,6 @@ esac
     stdout: [
       '::error::the preview readiness check failed (HTTP 503)',
       '::error::missing or invalid client asset',
-      '::error::the preview model gateway did not confirm the provider override refusal (parse error (HTTP 502))',
       '',
     ].join('\n'),
     stderr: '',

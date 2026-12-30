@@ -138,8 +138,8 @@ model under "Test model" in "Conversation". The waiting turn goes on.
 ## Gotchas
 
 - Choose a model under "Test model" for scripted replies on `local`. On `preview`, "Test model"
-  starts in real model mode and sends requests through the spend gateway. Follow the
-  [preview setup](preview-setup.md#check-a-feature-there) to switch to scripted replies.
+  starts in real model mode. Follow the [preview setup](preview-setup.md#check-a-feature-there) to
+  switch to scripted replies.
 - The stand-in for the ChatGPT plan runs no model, so a message on it gets no answer while the
   sign-in stands.
 - The snapshot is long, because it lists every model of every provider. Read it from its evidence
