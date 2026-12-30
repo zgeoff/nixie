@@ -5,7 +5,7 @@ import type { WebModule } from './types.ts';
 test.each([
   ['rules.list' as const, ['rules.rule']],
   ['reminders.list' as const, ['reminders.reminder']],
-  ['notebook.list' as const, []],
+  ['notebook.list' as const, ['notebook']],
 ])('it collects for the operation %p the subject types %p', (operation, expected) => {
   const modules: readonly WebModule<string>[] = [
     {
