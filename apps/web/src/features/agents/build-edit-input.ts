@@ -50,12 +50,13 @@ function pickToolsChange(
   return isSame ? undefined : next;
 }
 
+// null gives the agent the usual access again, and undefined changes nothing.
 function pickSelectionChange(
   before: readonly string[] | undefined,
   text: string | undefined,
-): readonly string[] | undefined {
+): readonly string[] | null | undefined {
   if (text === undefined) {
-    return undefined;
+    return before === undefined ? undefined : null;
   }
 
   const next = parseAgentSelection(text);

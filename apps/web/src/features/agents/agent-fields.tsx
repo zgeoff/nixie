@@ -98,7 +98,6 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
         that need it.
       </p>
       <AgentAccessField
-        hasSavedSelection={false}
         instruction="Enter one tool name per line, such as notebook_read. Leave the list empty for no tools, or uncheck Choose tools for every tool."
         label="Tools"
         onChange={(tools) => {
@@ -116,14 +115,14 @@ export function AgentFields(props: AgentFieldsProps): ReactNode {
       )}
       {accessFields.map((access) => (
         <AgentAccessField
-          hasSavedSelection={props.base[access.name] !== undefined}
           instruction={access.instruction}
           key={access.name}
           label={access.label}
           onChange={(value) => {
             props.onChange({ [access.name]: value });
           }}
-          usual="Leave unchecked to keep the usual access."
+          saved={props.base[access.name]}
+          usual="Leave unchecked for the usual access."
           value={values[access.name]}
         />
       ))}

@@ -18,6 +18,7 @@ import type { AgentsReadTx, AgentsScope } from '../state/types.ts';
 import type { AgentsOptions } from '../types.ts';
 import { describeAgentRefusal } from './describe-agent-refusal.ts';
 import { describeEveryTool } from './describe-every-tool.ts';
+import { describeLimit } from './describe-limit.ts';
 import type { AgentsParts } from './types.ts';
 
 export function buildEdit(
@@ -37,11 +38,7 @@ export function buildEdit(
     content: ['name'],
     impact: async (input, tx) => {
       const current = await readAgent(tx, parts, { kind: 'agent', agentID: input.agentID });
-
-      const next = await readAgentSettings(tx, parts, {
-        ...input,
-        onlyUses: [],
-      });
+      const next = await readAgentSettings(tx, parts, pickNamedLimits(input));
 
       const before = current?.body;
       const after = next.kind === 'planned' ? next.settings : {};
@@ -49,7 +46,11 @@ export function buildEdit(
       const widensSettings =
         before !== undefined &&
         before !== null &&
-        isNarrowerGrant({ ...before, ...after }, before, parts.options.collectWiderPlaces);
+        isNarrowerGrant(
+          { ...omitLiftedLimits(before, input), ...after },
+          before,
+          parts.options.collectWiderPlaces,
+        );
 
       return {
         changesData: true,
@@ -74,7 +75,7 @@ export function buildEdit(
       const tools = pickEditedTools(input, stored?.body ?? null, parts.options);
 
       const accounts =
-        input.accounts === undefined
+        input.accounts === undefined || input.accounts === null
           ? null
           : await readAccountSelection(tx.wired, parts.options.accounts, input.accounts, []);
 
@@ -125,6 +126,28 @@ export function buildEdit(
         )
         .exhaustive();
     },
+  };
+}
+
+// The limits that the edit names. It lifts a null one, which leaves nothing to look up.
+function pickNamedLimits(input: EditInput) {
+  return {
+    accounts: input.accounts ?? undefined,
+    skills: input.skills ?? undefined,
+    places: input.places ?? undefined,
+    onlyUses: [],
+  };
+}
+
+// The stored agent without each limit that the edit lifts, because one with no limit stores none.
+function omitLiftedLimits(current: AgentBody, input: EditInput): AgentBody {
+  const { accounts, skills, places, ...rest } = current;
+
+  return {
+    ...rest,
+    ...(accounts === undefined || input.accounts === null ? {} : { accounts }),
+    ...(skills === undefined || input.skills === null ? {} : { skills }),
+    ...(places === undefined || input.places === null ? {} : { places }),
   };
 }
 
@@ -186,16 +209,13 @@ async function readEditPlan(
 
   invariant(stored.version !== null, 'readable active settings have a version');
 
-  const adjusted = await readAgentSettings(tx, parts, {
-    ...input,
-    onlyUses: [],
-  });
+  const adjusted = await readAgentSettings(tx, parts, pickNamedLimits(input));
 
   if (adjusted.kind === 'refused') {
     return adjusted;
   }
 
-  const { usesDefaultTools: hadDefaultTools, ...settings } = current;
+  const { usesDefaultTools: hadDefaultTools, ...settings } = omitLiftedLimits(current, input);
 
   const usesDefaultTools =
     input.tools === null || (input.tools === undefined && hadDefaultTools === true);
@@ -287,26 +307,13 @@ function describeChanges(input: EditInput, hasMemory: boolean): DescriptionField
       ? []
       : [{ label: 'Tools', value: describeTools(input.tools, hasMemory) }];
 
-  const selections = (
-    [
-      ['Accounts', input.accounts],
-      ['Skills', input.skills],
-      ['Places', input.places],
-    ] as const
-  ).flatMap(([label, values]) =>
-    values === undefined
-      ? []
-      : [
-          {
-            label,
-            value:
-              values.join(', ') ||
-              (label === 'Places' ? 'External places need approval or a rule' : 'None'),
-          },
-        ],
-  );
+  const limits = (['accounts', 'skills', 'places'] as const).flatMap((limit) => {
+    const names = input[limit];
 
-  return [...settings, ...memory, ...tools, ...selections];
+    return names === undefined ? [] : [describeLimit(limit, names)];
+  });
+
+  return [...settings, ...memory, ...tools, ...limits];
 }
 
 function describeTools(tools: readonly string[] | null, hasMemory: boolean): string {

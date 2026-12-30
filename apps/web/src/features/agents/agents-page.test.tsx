@@ -412,6 +412,48 @@ test('it sends only the access changes and clears a saved list when you empty it
   });
 });
 
+test('it asks for the usual access again when you uncheck a saved list', async () => {
+  const ctx = setupTest();
+
+  const agent = {
+    agentID: 'agent-one',
+    name: 'Lark',
+    state: 'active',
+    isOriginal: false,
+    model: null,
+    memory: false,
+    tools: [],
+    accounts: ['art@studio.example'],
+    skills: [],
+    places: ['host framing.example'],
+  } as const;
+
+  ctx.stub.updateValue('agents.list', { defaultAgentID: null, agents: [agent] });
+  ctx.stub.updateValue('agents.edit', { version: 2 });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Lark' });
+
+  await ctx.user.click(edit);
+
+  const form = within(rendered.getByRole('form', { name: 'Edit Lark' }));
+
+  await ctx.user.click(form.getByRole('checkbox', { name: 'Choose connected accounts' }));
+  await ctx.user.click(form.getByRole('checkbox', { name: 'Choose skills' }));
+  await ctx.user.click(form.getByRole('checkbox', { name: 'Choose places' }));
+  await ctx.user.click(form.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(ctx.collectPresses()).toStrictEqual([
+      {
+        operation: 'agents.edit',
+        input: { agentID: 'agent-one', accounts: null, skills: null, places: null },
+      },
+    ]);
+  });
+});
+
 test.each([
   { places: ['address orders@press.example'], summary: 'address orders@press.example' },
   { places: [], summary: 'External places need approval or a rule' },

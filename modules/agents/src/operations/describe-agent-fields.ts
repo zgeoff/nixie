@@ -1,6 +1,7 @@
 import type { DescriptionField } from '@heynixie/kernel';
 import type { AgentsOptions } from '../types.ts';
 import { describeEveryTool } from './describe-every-tool.ts';
+import { describeLimit } from './describe-limit.ts';
 import type { AgentDraft } from './types.ts';
 
 type CardOptions = Pick<AgentsOptions, 'keptAccess' | 'keptOperations' | 'memoryOperations'>;
@@ -24,7 +25,9 @@ export function describeAgentFields(draft: AgentDraft, options: CardOptions): De
     ...settings,
     { label: 'Shared memory', value: describeMemory(hasMemory, options) },
     ...describeTools(draft.tools, hasMemory),
-    ...describeSelections(draft),
+    describeLimit('accounts', draft.accounts ?? null),
+    describeLimit('skills', draft.skills ?? null),
+    describeLimit('places', draft.places ?? null),
     ...unasked,
   ];
 }
@@ -51,27 +54,4 @@ function describeTools(
   return tools.length === 0
     ? [{ label: 'Tools', value: 'None' }]
     : [...new Set(tools)].map((tool) => ({ label: 'May use', value: tool }));
-}
-
-function describeSelections(draft: AgentDraft): DescriptionField[] {
-  return [
-    {
-      label: 'Accounts',
-      value:
-        draft.accounts === undefined
-          ? 'Connected accounts under the usual rules'
-          : draft.accounts.join(', ') || 'None',
-    },
-    {
-      label: 'Skills',
-      value: draft.skills === undefined ? 'All enabled skills' : draft.skills.join(', ') || 'None',
-    },
-    {
-      label: 'Places',
-      value:
-        draft.places === undefined
-          ? 'Usual place rules everywhere'
-          : draft.places.join(', ') || 'External places need approval or a rule',
-    },
-  ];
 }

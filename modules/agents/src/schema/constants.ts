@@ -102,19 +102,22 @@ export const editInputSchema = z.strictObject({
       'Whether the agent can read or write shared memory. Leave it out to keep the setting.',
     ),
   accounts: accountNamesSchema
+    .nullable()
     .exactOptional()
     .describe(
-      'The replacement accounts, by address or account ID, such as mail@example.org. Use [] for none. Leave it out to keep the setting.',
+      'The replacement accounts, by address or account ID, such as mail@example.org. Use [] for none, or null to use connected accounts under the usual rules. Leave it out to keep the setting.',
     ),
   skills: skillNamesSchema
+    .nullable()
     .exactOptional()
     .describe(
-      'The replacement skills, by exact name, such as proofreading. Use [] for none. Leave it out to keep the setting.',
+      'The replacement skills, by exact name, such as proofreading. Use [] for none, or null to use all enabled skills. Leave it out to keep the setting.',
     ),
   places: placeNamesSchema
+    .nullable()
     .exactOptional()
     .describe(
-      'The replacement places to consider under the usual rules, such as host nursery.example or address letters@example.org. Reaching any other external place needs approval or a rule that covers it. Use [] for no listed places. Leave it out to keep the setting.',
+      'The replacement places to consider under the usual rules, such as host nursery.example or address letters@example.org. Reaching any other external place needs approval or a rule that covers it. Use [] for no listed places, or null to use the usual place rules everywhere. Leave it out to keep the setting.',
     ),
   tools: toolsSchema
     .nullable()
