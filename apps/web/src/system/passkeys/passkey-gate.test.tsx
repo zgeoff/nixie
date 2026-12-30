@@ -87,7 +87,6 @@ function setupTest() {
   };
 
   return {
-    stub,
     desk,
     begun,
     answers,

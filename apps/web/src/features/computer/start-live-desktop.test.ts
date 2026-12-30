@@ -11,7 +11,6 @@ function setupTest() {
   const timer = buildStubTimer();
   const viewers = buildStubViewer();
   const shown: LiveDesktop[] = [];
-  const copied: string[] = [];
 
   const run = startLiveDesktop(
     {
@@ -26,15 +25,13 @@ function setupTest() {
       onChange: (desktop) => {
         shown.push(desktop);
       },
-      onCopy: (text) => {
-        copied.push(text);
-      },
+      onCopy: () => {},
     },
   );
 
   onTestFinished(run.stop);
 
-  return { sockets, timer, viewers, shown, copied, run };
+  return { sockets, timer, viewers, shown, run };
 }
 
 test('it wakes, watches and passes the bytes of the screen both ways', () => {

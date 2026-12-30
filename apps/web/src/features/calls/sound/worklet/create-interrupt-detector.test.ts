@@ -7,7 +7,7 @@ function setupTest() {
   const observe = (levels: readonly (number | null)[]) =>
     levels.map((level) => detector.observe(level, true));
 
-  return { detector, observe };
+  return { observe };
 }
 
 test('it claims speech over a reply once, and lowers the reply before that', () => {

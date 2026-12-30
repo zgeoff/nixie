@@ -55,13 +55,11 @@ async function setupTest() {
   stub.updateValue('vault.read-lock', { lock: view, isSetUp: true, locked: view.locked });
 
   // What the sheet of the passkey that allows it ends with, then the sheets that make the new one.
-  const allowing: { end: PromptEnd } = {
-    end: {
-      kind: 'answered',
-      response: { id: 'cred-desk' },
-      credentialID: 'cred-desk',
-      derived: new Uint8Array(32).fill(7),
-    },
+  const allowing: PromptEnd = {
+    kind: 'answered',
+    response: { id: 'cred-desk' },
+    credentialID: 'cred-desk',
+    derived: new Uint8Array(32).fill(7),
   };
 
   const making: PromptEnd[] = [];
@@ -75,7 +73,7 @@ async function setupTest() {
         tap: () => {
           prompts.push('tap');
 
-          return Promise.resolve(allowing.end);
+          return Promise.resolve(allowing);
         },
         makePasskey: () => {
           prompts.push('make');
@@ -91,7 +89,6 @@ async function setupTest() {
     pair,
     view,
     asked,
-    allowing,
     making,
     prompts,
     add: () =>

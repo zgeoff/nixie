@@ -52,7 +52,6 @@ function setupTest() {
 
   return {
     stub,
-    clock,
     sheets,
     pages,
     shown,
