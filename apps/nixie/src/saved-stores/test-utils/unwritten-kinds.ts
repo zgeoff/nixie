@@ -1,7 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const ENDED_SIGN_IN = 'nixie drops the words of a sign-in in your browser as it ends';
-const OLDER_STORES = 'nixie reads this event from older stores and no longer writes it';
+const OLDER_STORES = 'only an older store holds this event, because nixie no longer writes it';
 const THREAD_UPGRADE = 'nixie writes this during conversion of an old installation';
 
 // Remove a kind from here when a story part starts to write it.
