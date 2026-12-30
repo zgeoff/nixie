@@ -13,7 +13,7 @@ export interface BackupRestoreRequest extends Pick<BackupRequest, 'listKeptFiles
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
 
-  // The root key file that start reads, which the files folder may not hold.
+  // The root key file that start reads, or null when it isn't set.
   readonly rootKeyPath: string | null;
   readonly isConfirmed: boolean;
 

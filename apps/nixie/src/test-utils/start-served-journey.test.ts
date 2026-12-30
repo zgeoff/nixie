@@ -280,6 +280,7 @@ async function setupTest() {
         dataPath: store.dataPath,
         filesDir: null,
         rootKeyPath: null,
+        listKeptFiles: () => Promise.resolve([]),
       };
 
       const saved = join(folder, 'saved');

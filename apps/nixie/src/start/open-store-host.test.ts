@@ -96,7 +96,7 @@ async function setupTest() {
           folder: join(root, 'saved'),
           dataPath: config.dataPath,
           filesDir: null,
-          rootKeyPath: config.rootKeyPath,
+          listKeptFiles: () => Promise.resolve([]),
           clock: deps.clock,
           ids: deps.ids,
         });
@@ -112,6 +112,7 @@ async function setupTest() {
         dataPath: buildConfig(folder).dataPath,
         filesDir: null,
         rootKeyPath: buildConfig(folder).rootKeyPath,
+        listKeptFiles: () => Promise.resolve([]),
         isConfirmed: true,
         warn: () => {},
         log: deps.log,

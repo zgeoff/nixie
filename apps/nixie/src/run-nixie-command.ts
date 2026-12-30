@@ -475,7 +475,6 @@ function runCopyCommand(
       to: parsed.to,
       dataPath: paths.dataPath,
       filesDir: paths.filesDir,
-      rootKeyPath: paths.rootKeyPath,
       socketPath,
       print: io.print,
       requestBackup: (folder, deadlineMs) =>

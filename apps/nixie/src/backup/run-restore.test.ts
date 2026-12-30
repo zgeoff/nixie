@@ -13,6 +13,7 @@ function setupTest() {
         dataPath: '/data/nixie.db',
         filesDir: null,
         rootKeyPath: null,
+        listKeptFiles: () => Promise.resolve([]),
         isConfirmed: true,
         print: (line) => {
           lines.push(line);

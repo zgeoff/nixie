@@ -210,7 +210,13 @@ test('it converts a restored old installation once and keeps the restored store 
   invariant(opened.kind === 'opened', 'the old store opens to take a backup');
 
   try {
-    await writeBackup(opened.store, { ...original, ...ctx.deps, folder: backup, filesDir: null });
+    await writeBackup(opened.store, {
+      ...ctx.deps,
+      dataPath: original.dataPath,
+      folder: backup,
+      filesDir: null,
+      listKeptFiles: () => Promise.resolve([]),
+    });
   } finally {
     await opened.store.close();
   }
@@ -225,6 +231,7 @@ test('it converts a restored old installation once and keeps the restored store 
     ...ctx.deps,
     from: backup,
     filesDir: null,
+    listKeptFiles: () => Promise.resolve([]),
     isConfirmed: true,
     warn: () => {},
   });

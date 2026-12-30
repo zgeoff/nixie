@@ -9,7 +9,13 @@ import { createFaultNixie } from '../src/test-utils/recover/create-fault-nixie.t
 
 async function setupTest() {
   const folder = createTempDir('recover-restore').path;
-  const paths = { dataPath: join(folder, 'nixie.db'), filesDir: null };
+
+  const paths = {
+    dataPath: join(folder, 'nixie.db'),
+    filesDir: null,
+    listKeptFiles: () => Promise.resolve([]),
+  };
+
   const io = { clock: systemClock, ids: systemIDs };
 
   return {
@@ -25,7 +31,6 @@ async function setupTest() {
         ...paths,
         ...io,
         folder: join(folder, 'saved'),
-        rootKeyPath: null,
       });
 
       await opened.store.close();

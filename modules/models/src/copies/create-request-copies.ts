@@ -2,7 +2,7 @@ import type { FileStorage } from '@heynixie/files';
 import invariant from 'tiny-invariant';
 
 export interface RequestCopiesOptions {
-  // In a folder of its own, outside the one that a backup reads.
+  // A backup leaves out what is stored here.
   readonly storage: FileStorage;
 
   // Whether nixie keeps copies until the user first turns them on or off.

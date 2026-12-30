@@ -2,15 +2,12 @@ import { chmod, copyFile, mkdir, open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { KeptFile } from '../files-folder/count-missing-files.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
-import { readFileIdentity } from './read-file-identity.ts';
-import type { FileIdentity } from './read-file-identity.ts';
 
 // Copies the snapshot's files. A live forget can still remove one while the copy runs.
 export async function writeFilesCopy(
   from: string,
   to: string,
   kept: readonly KeptFile[],
-  rootKey: FileIdentity,
 ): Promise<void> {
   await mkdir(to, { mode: 0o700 });
   await chmod(to, 0o700);
@@ -19,12 +16,6 @@ export async function writeFilesCopy(
 
   for (const entry of await readdir(from, { withFileTypes: true })) {
     if (!entry.isFile() || entry.name.endsWith('.partial') || !names.has(entry.name)) {
-      continue;
-    }
-
-    const identity = await readFileIdentity(join(from, entry.name));
-
-    if (identity === null || (identity.dev === rootKey.dev && identity.ino === rootKey.ino)) {
       continue;
     }
 

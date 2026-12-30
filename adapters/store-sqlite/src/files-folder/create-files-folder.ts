@@ -1,6 +1,10 @@
 import { mkdir } from 'node:fs/promises';
 import { toSettledResult } from '@zgeoff/std';
-import type { FoldersIssue } from '../backup/read-folders-issue.ts';
+
+interface FoldersIssue {
+  readonly reason: string;
+  readonly detail: string;
+}
 
 // Makes the folder that the files' bytes go in when it isn't there, and says why it can't, or null.
 // A backup refuses a files folder that isn't there, since a missing mount looks the same.

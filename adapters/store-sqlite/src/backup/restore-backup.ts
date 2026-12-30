@@ -8,7 +8,6 @@ import { COPY_FILES } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { formatStoreState } from './format-store-state.ts';
 import { isSystemError } from './is-system-error.ts';
-import { readFoldersIssue } from './read-folders-issue.ts';
 import type {
   BackupRestoreRequest,
   RestoreProgress,
@@ -103,26 +102,6 @@ async function runRestoreSteps(
       kind: 'refused',
       reason: 'files-dir-not-folder',
       detail: `NIXIE_FILES_DIR names ${request.filesDir}, which is not a folder; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then run the restore again`,
-    };
-  }
-
-  const foldersIssue = readFoldersIssue({
-    filesDir: request.filesDir,
-    dataPath: request.dataPath,
-    rootKeyPath: request.rootKeyPath,
-    requestCopiesDir: null,
-    sources: hasFiles ? [{ name: "the backup's files folder", path: backupFiles }] : [],
-  });
-
-  if (foldersIssue !== null) {
-    return { kind: 'refused', ...foldersIssue };
-  }
-
-  if (request.filesDir !== null && request.listKeptFiles === undefined) {
-    return {
-      kind: 'refused',
-      reason: 'files-missing',
-      detail: 'a folder restore needs a file inventory from the distribution',
     };
   }
 
