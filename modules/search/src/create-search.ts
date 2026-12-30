@@ -101,11 +101,13 @@ export function createSearch(options: SearchOptions): Search {
 
       await Promise.allSettled(rounds);
 
-      // The encoder releases its model only after a run in flight ends, so this waits for it.
-      await handle?.close();
-
-      for (const owner of owners.values()) {
-        owner.keywords.close();
+      try {
+        for (const owner of owners.values()) {
+          owner.keywords.close();
+        }
+      } finally {
+        // The encoder releases its model only after a run in flight ends, so this waits for it.
+        await handle?.close();
       }
     },
   };
