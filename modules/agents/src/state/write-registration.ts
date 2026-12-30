@@ -3,13 +3,13 @@ import type { AgentBody } from '../schema/agent-body-schema.ts';
 import type { AgentVersions } from './create-agent-versions.ts';
 import type { AgentsWriteTx } from './types.ts';
 
-export interface Registration {
+interface Registration {
   readonly body: AgentBody;
   readonly identity: {
     readonly actorID: string;
     readonly isOriginal: boolean;
     readonly clonedFrom: string | null;
-    readonly lifetimeID: string | null;
+    readonly lifetimeID: string;
   };
 }
 

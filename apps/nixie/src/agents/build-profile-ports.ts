@@ -76,8 +76,6 @@ export function buildProfilePorts<Profile>(needs: ProfileNeeds<Profile>) {
         recall: allowed?.includes('memory.recall') ?? true,
         skills: allowed?.includes('skills.read') ?? true,
         moments: allowed?.includes('moments.read') ?? true,
-        connectionStatus: true,
-        modelStatus: true,
       };
     },
   };

@@ -4,15 +4,11 @@ import { makeStatusContext } from './make-status-context.ts';
 
 function setupTest() {
   return {
-    readLines: async (
-      opening: ContextQuery['opening'],
-      model: string | null = 'orchard-large',
-      version: string | null = '2.1.0',
-    ) => {
+    readLines: async (opening: ContextQuery['opening']) => {
       const readStatus = makeStatusContext({
         nowMs: () => Date.parse('2027-05-08T07:00:00Z'),
         ownerName: 'Robin',
-        version,
+        version: '2.1.0',
       });
 
       const blocks = await readStatus(
@@ -23,7 +19,7 @@ function setupTest() {
           changed: [],
           givenItems: [],
           contextWindow: 100_000,
-          model,
+          model: 'orchard-large',
           opening,
           act: () => Promise.reject(new Error('the status lines read nothing')),
         },
@@ -46,14 +42,6 @@ test('it says how the session started, when, on which nixie and on which model, 
     'nixie version: 2.1.0',
     'Model: orchard-large',
   ]);
-});
-
-test('it leaves out a version that it was not given', async () => {
-  const ctx = setupTest();
-
-  const lines = await ctx.readLines('first', 'orchard-large', null);
-
-  expect(lines).toHaveLength(3);
 });
 
 test('it says nothing while no transcript opens', async () => {

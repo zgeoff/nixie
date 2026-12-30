@@ -21,8 +21,7 @@ export function toAgentRead(
       label: read.kind === 'found' ? read.item.body.name : UNREADABLE_LABEL,
     },
     isOriginal,
-    lifetime:
-      row.lifetime_id === null ? null : { type: LIFETIME_SUBJECT_TYPE, id: row.lifetime_id },
+    lifetime: { type: LIFETIME_SUBJECT_TYPE, id: row.lifetime_id },
   };
 
   if (read.kind === 'forgotten') {

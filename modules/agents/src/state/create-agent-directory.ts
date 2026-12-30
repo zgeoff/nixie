@@ -61,10 +61,6 @@ export function createAgentDirectory(): HeldDirectory {
 
     const clear = parseStored(event.kind, identityClearSchema, event.clear);
 
-    if (clear.lifetimeID === null) {
-      return;
-    }
-
     agentIDs.set(clear.actorID, agentID);
 
     held.set(agentID, {

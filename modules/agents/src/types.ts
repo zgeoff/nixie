@@ -98,8 +98,7 @@ export interface AgentIdentity {
   readonly isOriginal: boolean;
 
   // The subject whose stop ends the actor's capabilities, which the host adds to the cause of each.
-  // null when a registration has no grant lifetime.
-  readonly lifetime: SubjectRef | null;
+  readonly lifetime: SubjectRef;
 }
 
 export interface AgentProfile {

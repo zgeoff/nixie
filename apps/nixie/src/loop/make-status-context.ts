@@ -6,8 +6,8 @@ export interface StatusContextOptions {
   readonly nowMs: () => number;
   readonly ownerName: string;
 
-  // The version of nixie that the lines name, or null to leave it out.
-  readonly version: string | null;
+  // The version of nixie that the lines name.
+  readonly version: string;
 }
 
 // The status lines a transcript opens with: why it opened, when, on which nixie and on which model.
@@ -32,7 +32,7 @@ function renderStatusLines(
   return [
     renderOpening(opening, options.ownerName),
     `Session started: ${opened}. Each message carries its own time.`,
-    ...(options.version === null ? [] : [`nixie version: ${options.version}`]),
+    `nixie version: ${options.version}`,
     ...(query.model === null ? [] : [`Model: ${query.model}`]),
   ];
 }
