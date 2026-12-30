@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.209.4](https://github.com/zgeoff/nixie/compare/v0.209.3...v0.209.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* **page-reader:** read the text around an article ([#3039](https://github.com/zgeoff/nixie/issues/3039)) ([f3bb0fa](https://github.com/zgeoff/nixie/commit/f3bb0fabd94d394eed5d6c19db8afb30f9e51ae5))
+* **recordings:** tell the assistant when an answer was cut off ([#3034](https://github.com/zgeoff/nixie/issues/3034)) ([d5d51c8](https://github.com/zgeoff/nixie/commit/d5d51c871a805c577e7a381332b7d7ff31f13d66))
+* **screens:** ask again for page data that was never read ([#3033](https://github.com/zgeoff/nixie/issues/3033)) ([bd22763](https://github.com/zgeoff/nixie/commit/bd227635bb2c8c1defbca2819b82d6338d2f760f))
+* **screens:** restore the page that an ended page covered ([#3038](https://github.com/zgeoff/nixie/issues/3038)) ([1af9bf0](https://github.com/zgeoff/nixie/commit/1af9bf0f596d0072e0b16659d339cb74fce1e031))
+* **skills:** drop reports and tasks from what the assistant reads ([dcd3ec2](https://github.com/zgeoff/nixie/commit/dcd3ec2beacfe1d38ca8adc65a35ed1c05080ff8))
+* **skills:** stop telling an agent to write a report ([#3040](https://github.com/zgeoff/nixie/issues/3040)) ([dcd3ec2](https://github.com/zgeoff/nixie/commit/dcd3ec2beacfe1d38ca8adc65a35ed1c05080ff8))
+
 ## [0.209.3](https://github.com/zgeoff/nixie/compare/v0.209.2...v0.209.3) (2026-12-30)
 
 
