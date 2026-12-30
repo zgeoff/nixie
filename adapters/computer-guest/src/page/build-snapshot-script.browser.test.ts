@@ -12,7 +12,8 @@ test('it reads the words, controls and fields inside open shadow roots, where th
           <input aria-label="Email" type="email"><input aria-label="Password" type="password">
           <push-button><template shadowrootmode="open"><button>Go: <slot>on</slot></button></template>Sign in</push-button>
         </form></template><p>Loading</p></sign-in>
-        <site-trap aria-hidden="true"><template shadowrootmode="open"><input aria-label="Trap" autocomplete="cc-number"></template></site-trap>`,
+        <site-trap aria-hidden="true"><template shadowrootmode="open"><input aria-label="Trap" autocomplete="cc-number"></template></site-trap>
+        <form name="host"></form>`,
     },
   });
 

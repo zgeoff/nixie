@@ -17,11 +17,11 @@ export const ELEMENT_SCRIPT = `
     return given.length > 0 ? given : node.childNodes;
   };
   // innerText leaves out what a slot was given
-  const wordsOf = (el) => [el.innerText || '', ...[...el.querySelectorAll('slot')]
+  const wordsOf = (el) => ((el.innerText || '') + ' ' + [...el.querySelectorAll('slot')]
     .filter((slot) => slot.assignedNodes().length > 0)
     .flatMap((slot) => slot.assignedNodes({ flatten: true }))
-    .map((node) => node.nodeType === 3 ? node.textContent : node.nodeType !== 1 || isHidden(node) ? '' : node.innerText)]
-    .join(' ').trim();
+    .map((node) => node.nodeType === 3 ? node.textContent : node.nodeType !== 1 || isHidden(node) ? '' : node.innerText)
+    .join('')).trim();
   const isWebLink = (el) => el.tagName === 'A' && /^https?:/i.test(el.href || '');
   const kindOf = (el) => (el.tagName === 'INPUT' ? el.type || 'text' : '').toLowerCase();
   const formOf = (el) => el.form || el.closest('form');

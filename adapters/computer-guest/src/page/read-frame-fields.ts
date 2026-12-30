@@ -27,10 +27,10 @@ const FIELDS_SCRIPT = `(() => {
     const box = el.getBoundingClientRect();
     return style.display !== 'none' && style.visibility !== 'hidden' && box.width > 0 && box.height > 0;
   };
-  const isAriaHidden = (el) => {
-    const host = el.getRootNode().host;
-    return el.closest('[aria-hidden="true"]') !== null || (host !== undefined && isAriaHidden(host));
-  };
+  const around = (el) => el.assignedSlot || el.parentElement ||
+    (el.parentNode instanceof ShadowRoot ? el.parentNode.host : null);
+  const isAriaHidden = (el) =>
+    el !== null && (el.getAttribute('aria-hidden') === 'true' || isAriaHidden(around(el)));
   const text = (value) => value === null || value === undefined ? null : String(value).trim().replace(/\\s+/g, ' ').slice(0, 80);
   const labelOf = (el) => {
     const labelled = el.labels && el.labels[0] ? el.labels[0].innerText : '';
