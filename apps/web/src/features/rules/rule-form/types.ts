@@ -1,8 +1,16 @@
 import type { InputOf } from '@heynixie/contract';
 
-export type RuleBody = NonNullable<InputOf<'rules.change'>['body']>;
+export type RuleInput = NonNullable<InputOf<'rules.change'>['body']>;
 
-export type RuleCheck = NonNullable<RuleBody['checks']>[number];
+export type RuleCheck = NonNullable<RuleInput['checks']>[number];
+
+// An agent that the form offers a rule to be for.
+export interface AgentChoice {
+  // the ID that a rule names it by, and its full ID, which a rule may hold in its place
+  readonly id: string;
+  readonly agentID: string;
+  readonly name: string;
+}
 
 export interface CheckDraft {
   readonly arg: string;
@@ -18,7 +26,10 @@ export interface CheckDraft {
 // A rule as the form holds it. A field that lists things is text, one to a line.
 export interface RuleDraft {
   readonly name: string;
-  readonly ruling: RuleBody['ruling'];
+  readonly ruling: RuleInput['ruling'];
+
+  // the listed agents that the rule is for, as the rule holds them; none means any caller
+  readonly agents: readonly string[];
   readonly effects: string;
 
   // a kind and a place, a kind alone for any place of it, or nowhere

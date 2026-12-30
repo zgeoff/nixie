@@ -39,7 +39,6 @@ export function makeConditionEnvironment(wrapperRoom = 0): Environment {
     .registerVariable('operation', 'string')
     .registerVariable('effects', 'list<string>')
     .registerVariable('cause', 'list<string>')
-    .registerVariable('actor', 'string')
     .registerVariable('args', 'map<string, dyn>')
     .registerVariable('destinations', 'list<string>')
     .registerVariable('now', 'google.protobuf.Timestamp');

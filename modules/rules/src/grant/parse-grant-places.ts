@@ -116,7 +116,12 @@ function parsePlace(line: string, known: KnownPlaces): ParsedPlace {
 
   const [issue] = collectRuleIssues(
     { name: 'places', ruling: 'allow', impact: { destinations: [{ kind: checked, in: [id] }] } },
-    { effects: new Set(), placeLists: known.placeLists, causeTypes: new Set() },
+    {
+      effects: new Set(),
+      placeLists: known.placeLists,
+      causeTypes: new Set(),
+      actorIDs: new Set(),
+    },
   );
 
   return issue === undefined

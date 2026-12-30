@@ -43,7 +43,6 @@ export function toConditionInput(action: RuledAction): ConditionInput {
     operation: action.operation,
     effects: action.effects,
     cause: action.cause.map((ref) => ref.type),
-    actor: action.actorID,
     args: action.input,
     contentArgs: action.contentArgs,
     destinations: action.impact.destinations.map((place) => place.id),

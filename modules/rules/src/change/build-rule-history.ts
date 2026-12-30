@@ -1,16 +1,19 @@
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, WiredReadPort } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
 import { z } from 'zod';
+import { toShownRule } from '../callers/to-shown-rule.ts';
 import { READ_IMPACT } from '../constants.ts';
 import { historyOutputSchema, missingSchema, ruleIDSchema } from '../schema/constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readRuleRef } from '../tables/read-rule-ref.ts';
+import type { Callers } from '../types.ts';
 import type { RuleItems } from './create-rule-items.ts';
 
 const historyInputSchema = z.object({ rule: ruleIDSchema });
 
 export function buildRuleHistory(
   items: Pick<RuleItems, 'history' | 'read'>,
+  readCallers: WiredReadPort<[], Callers>,
 ): Operation<
   RulesScope,
   z.output<typeof historyInputSchema>,
@@ -31,12 +34,14 @@ export function buildRuleHistory(
         return refuse({ code: 'missing' });
       }
 
+      const callers = await readCallers(tx.wired);
+
       const versions = [];
 
       for (const head of await items.history(tx, item)) {
         const read = await items.read(tx, item, head.version);
 
-        const body = read.kind === 'found' ? read.item.body : null;
+        const body = read.kind === 'found' ? toShownRule(read.item.body, callers) : null;
 
         versions.push({ version: head.version, atMs: head.atMs, actorID: head.actorID, body });
       }

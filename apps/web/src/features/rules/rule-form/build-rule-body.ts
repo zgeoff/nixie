@@ -4,10 +4,10 @@ import { parseCheckValue } from './parse-check-value.ts';
 import { parseLines } from './parse-lines.ts';
 import { parsePartOfLines } from './parse-part-of-lines.ts';
 import { parsePlaceLines } from './parse-place-lines.ts';
-import type { RuleBody, RuleDraft } from './types.ts';
+import type { RuleDraft, RuleInput } from './types.ts';
 
 export type BuiltRule =
-  | { readonly kind: 'built'; readonly body: RuleBody }
+  | { readonly kind: 'built'; readonly body: RuleInput }
   | { readonly kind: 'invalid'; readonly message: string };
 
 // The rule that the form says. An empty field leaves its key out, so the rule is open on that field.
@@ -62,11 +62,25 @@ export function buildRuleBody(draft: RuleDraft, zone: string, bareType: string |
   }
 
   const checks = rows.map((check) => parseCheckValue(check));
-  const unread = checks.find((check) => check === null);
+  const unparsed = checks.find((check) => check === null);
 
-  if (unread === null) {
+  if (unparsed === null) {
     return { kind: 'invalid', message: 'A check for lt or gt compares a number.' };
   }
+
+  const unlisted = rest['agents'] ?? [];
+
+  if (!Array.isArray(unlisted)) {
+    return { kind: 'invalid', message: 'The agents in everything else must be a list.' };
+  }
+
+  const unread = unlisted.filter((id) => typeof id !== 'string');
+
+  if (unread.length > 0) {
+    return { kind: 'invalid', message: 'Each agent in everything else must be an ID as text.' };
+  }
+
+  const agents = [...draft.agents, ...unlisted.filter((id) => typeof id === 'string')];
 
   const impact = {
     ...(destinations === undefined ? {} : { destinations }),
@@ -101,7 +115,7 @@ export function buildRuleBody(draft: RuleDraft, zone: string, bareType: string |
     };
   }
 
-  const { impact: _impact, ...others } = rest;
+  const { agents: _agents, impact: _impact, ...others } = rest;
   const wholeImpact = { ...restImpact, ...impact };
 
   return {
@@ -109,6 +123,7 @@ export function buildRuleBody(draft: RuleDraft, zone: string, bareType: string |
     body: {
       ...others,
       ...own,
+      ...(agents.length === 0 ? {} : { agents }),
       ...(Object.keys(wholeImpact).length === 0 ? {} : { impact: wholeImpact }),
     },
   };

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import invariant from 'tiny-invariant';
 import type { HostActionCommand } from '../host/act-through-host.ts';
 import { openHostCommands } from '../host/open-host-commands.ts';
@@ -88,7 +88,7 @@ function setupTest() {
             return total + list.value.total;
           }, 0);
         },
-        writeRule: async (body: RuleBody) => {
+        writeRule: async (body: RuleInput) => {
           const written = await nixie.you.act('rules.change', { kind: 'write', body });
 
           invariant(written.kind === 'done', `the rule write ended ${written.kind}`);

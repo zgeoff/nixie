@@ -1,7 +1,7 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ruleWordsSchema } from '../schema/constants.ts';
-import { mandateRuleSchema, ruleBodySchema } from '../schema/rule-body-schema.ts';
+import { ruleWordsSchema, unknownCallerSchema } from '../schema/constants.ts';
+import { mandateRuleSchema, ruleInputSchema } from '../schema/rule-body-schema.ts';
 
 export const PROPOSE_MANDATE_OPERATION = 'rules.propose-mandate';
 export const MANDATE_RULE_WRITTEN_KIND = 'rules.mandate-rule-written';
@@ -42,6 +42,7 @@ export const mandateRefusalSchema = z.discriminatedUnion('code', [
   invalidConditionSchema,
   z.object({ code: z.literal('expires_past'), message: z.string(), nowMs: field.time() }),
   z.object({ code: z.literal('zone_unknown'), message: z.string() }),
+  unknownCallerSchema,
 ]);
 
 const writtenRuleSchema = ruleWordsSchema.extend({ rule: z.string() });
@@ -85,7 +86,7 @@ const standingRuleSchema = ruleWordsSchema.extend({
 
   // what an edit of the rule starts from
   version: z.int(),
-  body: ruleBodySchema,
+  body: ruleInputSchema,
 });
 
 export const endMandateInputSchema = z.object({

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { createRules } from '@heynixie/rules';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { buildSkimmedPurse } from '../test-utils/build-skimmed-purse.ts';
@@ -44,7 +44,7 @@ async function setupTest() {
 
   return {
     typed: purse.typed,
-    writeRule: async (body: RuleBody) => {
+    writeRule: async (body: RuleInput) => {
       const written = await you.act('rules.change', { kind: 'write', body });
 
       invariant(written.kind === 'done', () => `the rule ended ${JSON.stringify(written)}`);

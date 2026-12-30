@@ -3,10 +3,11 @@ import type { ModelRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { ACCOUNT_SUBJECT_TYPE } from '@heynixie/google';
 import { field } from '@heynixie/kernel';
-import { ruleBodySchema } from '@heynixie/rules';
+import { ruleInputSchema } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { startGoogleTestNixie } from './test-utils/start-google-test-nixie.ts';
 
 test('it connects an account that you sign in to on the page of Google, and comes back to its page', async () => {
@@ -144,7 +145,7 @@ test.each([
       body: {
         name: 'Calendar access',
         ruling,
-        actors: [original.id],
+        agents: [await readAgentID(ctx.nixie)],
         effects: ['google.calendar-list-events'],
       },
     });
@@ -1029,7 +1030,7 @@ test.each(['copy', 'reconstructed'] as const)(
       kind: 'write',
       body: {
         name: 'Keep request bodies and prompt previews off this agent',
-        actors: [actor.id],
+        agents: [await readAgentID(ctx.nixie, 'Rowan')],
         ruling: 'deny',
         effects: ['models.read-copy', 'instructions.render-reference'],
       },
@@ -1299,7 +1300,7 @@ test.each([
       body: {
         name: `${ruling} bindery mail`,
         ruling,
-        actors: [actor.id],
+        agents: [await readAgentID(ctx.nixie, 'Maple')],
         effects: ['google.mail-send'],
       },
     });
@@ -1357,7 +1358,7 @@ test.each([
         body: {
           name: 'Bindery mail',
           ruling: row.ruling,
-          actors: [actor.id],
+          agents: [await readAgentID(ctx.nixie, 'Maple')],
           effects: ['google.mail-send'],
         },
       });
@@ -1456,7 +1457,7 @@ test('it applies an edited starter rule outside the agent’s places with its or
     base: starter.version,
     body: {
       ...starter.body,
-      actors: [actor.id],
+      agents: [await readAgentID(ctx.nixie, 'Aster')],
       effects: ['google.mail-send'],
       impact: { destinations: [{ kind: 'address', in: ['studio@ceramics.example'] }] },
     },
@@ -1509,7 +1510,7 @@ test('it applies an accepted Always allow offer outside the agent’s places on 
   invariant(asked.kind === 'asked');
   invariant(asked.reason?.text === "it reaches outside the agent's places");
 
-  const offer = z.object({ always: ruleBodySchema }).parse(asked.reason.detail).always;
+  const offer = z.object({ always: ruleInputSchema }).parse(asked.reason.detail).always;
 
   const questions = await ctx.browser.act('kernel.questions', { state: 'open' });
 

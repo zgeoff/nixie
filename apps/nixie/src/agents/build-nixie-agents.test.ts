@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { field as inputField } from '@heynixie/kernel';
 import type { Actor } from '@heynixie/kernel';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -15,6 +15,7 @@ import { systemIDs } from '../start/system-ids.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { stopTestNixie } from '../start/test-utils/stop-test-nixie.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
 interface NewAgent {
@@ -132,7 +133,7 @@ async function setupTest() {
           note: 'Oil the gate',
           when: { at: systemClock.now() + 3_600_000 },
         }),
-    writeRule: async (body: RuleBody) => {
+    writeRule: async (body: RuleInput) => {
       const written = await readRunning().nixie.you.act('rules.change', { kind: 'write', body });
 
       invariant(written.kind === 'done', () => `the rule ended ${JSON.stringify(written)}`);
@@ -170,7 +171,7 @@ test("it asks you before an agent's request for another agent takes effect", asy
 test.each([
   [{ name: 'wider', ruling: 'allow', impact: { widensAccess: true } }],
   [{ name: 'new-agents', ruling: 'allow', effects: ['agents.create'] }],
-] satisfies [RuleBody][])(
+] satisfies [RuleInput][])(
   'it asks you about a new agent though a rule of yours allows it: %j',
   async (rule) => {
     const ctx = await setupTest();
@@ -324,7 +325,7 @@ test("it shows your rules for the assistant on a new agent's card, as they bind 
     name: 'no-reminders',
     ruling: 'deny',
     effects: ['reminders.set'],
-    actors: [nixie.actors.assistant.id],
+    agents: [await readAgentID(nixie)],
   });
 
   await nixie.host
@@ -451,13 +452,7 @@ test.each([
   });
 });
 
-test.each([
-  ['', ['`actor` is "the assistant"']],
-  [
-    ' && operation == "reminders.set"',
-    ['`actor` is "the assistant"', '`operation` is "reminders.set"'],
-  ],
-])('it shows inherited conditions on the creation card (%s)', async (other, words) => {
+test('it shows the conditions of inherited rules on the creation card', async () => {
   const ctx = await setupTest();
 
   const nixie = ctx.readRunning().nixie;
@@ -466,7 +461,8 @@ test.each([
     name: 'quiet-assistant',
     ruling: 'deny',
     effects: ['reminders.set'],
-    condition: `actor == "${nixie.actors.assistant.id}"${other}`,
+    agents: [await readAgentID(nixie)],
+    condition: 'operation == "reminders.set"',
     note: 'The assistant sets none.',
   });
 
@@ -484,14 +480,10 @@ test.each([
 
   const limit = question.description.value.fields.find((field) => field.label === 'Also bound by');
 
-  invariant(limit !== undefined && 'value' in limit);
-
-  expect({
-    namesActorID: limit.value.includes(nixie.actors.assistant.id),
-    showsConditions: words.map((word) => limit.value.includes(word)),
-  }).toStrictEqual({
-    namesActorID: false,
-    showsConditions: words.map(() => true),
+  expect(limit).toStrictEqual({
+    label: 'Also bound by',
+    value:
+      'Deny reminders.set, when its condition holds. Condition: `operation` is "reminders.set"',
   });
 });
 
@@ -534,7 +526,7 @@ test('it gives an agent no allow that a rule gives the assistant', async () => {
   await ctx.writeRule({
     name: 'forget-notes',
     ruling: 'allow',
-    actors: [nixie.actors.assistant.id],
+    agents: [await readAgentID(nixie)],
     effects: ['notebook.forget'],
   });
 
@@ -566,7 +558,7 @@ test('it lets a rule that names an agent allow what asks the assistant', async (
   await ctx.writeRule({
     name: 'forget-notes',
     ruling: 'allow',
-    actors: [agent.actor.id],
+    agents: [agent.agentID],
     effects: ['notebook.forget'],
   });
 
@@ -603,7 +595,7 @@ test.each([
   await ctx.writeRule({
     name: 'assistant-reminders',
     ruling,
-    actors: [nixie.actors.assistant.id],
+    agents: [await readAgentID(nixie)],
     effects: ['reminders.set'],
   });
 
@@ -746,7 +738,7 @@ test.each([
   await ctx.writeRule({
     name: 'Change settings',
     ruling,
-    actors: [agent.actor.id],
+    agents: [agent.agentID],
     effects: ['agents.edit'],
   });
 
@@ -945,7 +937,7 @@ test('it previews and withdraws a request to retire the same target', async () =
     name: 'review retirement',
     ruling: 'ask',
     effects: ['agents.retire'],
-    actors: [nixie.actors.assistant.id],
+    agents: [await readAgentID(nixie)],
   });
 
   const pending = await nixie.host

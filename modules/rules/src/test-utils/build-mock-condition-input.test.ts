@@ -6,7 +6,6 @@ test('it builds the condition input of a mail send, with overrides on top', () =
     operation: 'mail.send',
     effects: ['mail.send'],
     cause: ['agent.thread'],
-    actor: 'assistant',
     args: {},
     contentArgs: new Set(),
     destinations: [],

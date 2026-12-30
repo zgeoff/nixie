@@ -1,13 +1,15 @@
 import type { Operation, OwnAction, ReadTx, WiredReadPort } from '@heynixie/kernel';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
+import { toShownRule } from '../callers/to-shown-rule.ts';
+import { toStoredRule } from '../callers/to-stored-rule.ts';
 import { READ_IMPACT } from '../constants.ts';
 import { isCallerMatch } from '../match/is-caller-match.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { NoteWriterDeps } from '../tables/read-note-versions.ts';
 import { readNoteWriters } from '../tables/read-note-writers.ts';
-import type { StoredRule, UseNames } from '../types.ts';
+import type { Callers, StoredRule, UseNames } from '../types.ts';
 import {
   MANDATE_LIST_LIMIT,
   MANDATE_READ_LIMIT,
@@ -22,6 +24,7 @@ import { toRuleWords } from './to-rule-words.ts';
 export interface ListStandingDeps extends NoteWriterDeps {
   readonly readZone: WiredReadPort<[], string>;
   readonly readUseNames: WiredReadPort<[], UseNames>;
+  readonly readCallers: WiredReadPort<[], Callers>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
 
@@ -46,6 +49,7 @@ export function buildListStanding(
     apply: async (tx) => {
       const zone = await readWordsZone(deps.readZone, tx.wired);
       const names = await deps.readUseNames(tx.wired);
+      const callers = await deps.readCallers(tx.wired);
 
       // A rule for the runs of a task names a cause that no call from here has.
       const caller = { actorID: tx.action.actor.id, cause: tx.action.cause };
@@ -80,7 +84,14 @@ export function buildListStanding(
 
       const mandates = proposed
         .flatMap((proposal) =>
-          collectMandate(proposal, { nowMs: tx.nowMs, zone, names, you: deps.you, heldIDs }),
+          collectMandate(proposal, {
+            nowMs: tx.nowMs,
+            zone,
+            names,
+            callers,
+            you: deps.you,
+            heldIDs,
+          }),
         )
         .slice(0, MANDATE_LIST_LIMIT);
 
@@ -126,8 +137,13 @@ export function buildListStanding(
           name: rule.body.name,
           ruling: rule.ruling,
           version: rule.version,
-          body: rule.body,
-          ...toRuleWords(rule.body, { zone, names, noteBy: noteWriters.get(rule.item.id) }),
+          body: toShownRule(rule.body, callers),
+          ...toRuleWords(rule.body, {
+            zone,
+            names,
+            callers,
+            noteBy: noteWriters.get(rule.item.id),
+          }),
         },
       ]);
 
@@ -148,6 +164,7 @@ interface MandateContext {
   readonly nowMs: number;
   readonly zone: string;
   readonly names: UseNames;
+  readonly callers: Callers;
   readonly you: string;
   readonly heldIDs: ReadonlySet<string>;
 }
@@ -191,9 +208,10 @@ function collectMandate(
       state,
       expiresAtMs,
       rules: rules.map((rule) =>
-        toRuleWords(rule, {
+        toRuleWords(toStoredRule({ ...rule, name: 'mandate rule' }, context.callers).body, {
           zone: context.zone,
           names: context.names,
+          callers: context.callers,
           noteBy: action.actorID === context.you ? 'you' : 'nixie',
         }),
       ),

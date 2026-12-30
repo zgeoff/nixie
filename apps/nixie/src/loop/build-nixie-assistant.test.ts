@@ -10,8 +10,8 @@ import { field } from '@heynixie/kernel';
 import type { ActionID, JsonObject, SubjectID } from '@heynixie/kernel';
 import type { QuestionID } from '@heynixie/kernel/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
-import { ruleBodySchema } from '@heynixie/rules';
-import type { RuleBody } from '@heynixie/rules';
+import { ruleInputSchema } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -168,7 +168,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
     },
-    writeRule: async (body: RuleBody) => {
+    writeRule: async (body: RuleInput) => {
       const written = await readYou().act('rules.change', { kind: 'write', body });
 
       invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
@@ -185,7 +185,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       invariant(reason?.kind === 'ruling', 'a rule or its lack raised the question');
 
       const detail = z
-        .object({ always: ruleBodySchema, alwaysWords: z.string() })
+        .object({ always: ruleInputSchema, alwaysWords: z.string() })
         .parse(reason.reason.detail);
 
       return { rule: detail.always, words: detail.alwaysWords };
@@ -3231,10 +3231,32 @@ test('it covers later edits once you always allow a change to its instructions, 
       name: 'always instructions.edit',
       ruling: 'allow',
       effects: ['instructions.edit'],
-      actors: [expect.any(String)],
+      agents: [expect.stringMatching(/^agn_/u)],
     },
     asked: [],
     edited: expect.stringMatching(/"version"\s*:\s*1/u),
+  });
+});
+
+test('it saves no rule for an agent ID that no agent has, and takes the one its agents list shows', async () => {
+  const ctx = await setupTest([]);
+  const listed = await ctx.callTool('agents_list', {});
+
+  const agentID = /"agentID":"(?<shortID>agn_\w+)"/u.exec(listed)?.groups?.['shortID'] ?? listed;
+  const rule = { name: 'ask before notes', ruling: 'ask', effects: ['notebook.write'] };
+
+  const unknown = await ctx.callTool('rules_change', {
+    kind: 'write',
+    body: { ...rule, agents: ['zz99'] },
+  });
+
+  await ctx.callTool('rules_change', { kind: 'write', body: { ...rule, agents: [agentID] } });
+
+  const asked = await ctx.readAskedOperations();
+
+  expect({ unknown, asked }).toStrictEqual({
+    unknown: expect.stringContaining(`No agent has the ID zz99. Your agents: `),
+    asked: ['rules.change'],
   });
 });
 

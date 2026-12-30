@@ -3,9 +3,9 @@ import { match } from 'ts-pattern';
 import { collectConditionFields } from '../mandate/collect-condition-fields.ts';
 import { renderQuoted } from '../mandate/render-quoted.ts';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
-import type { ChangeInput } from '../schema/constants.ts';
-import type { NoteWriter, RuleBody, UseNames } from '../types.ts';
+import type { Callers, NoteWriter, RuleBody, UseNames } from '../types.ts';
 import type { RuleChange } from './is-widening.ts';
+import type { StoredChange } from './to-stored-change.ts';
 
 interface ChangeRenderOptions {
   readonly zone: string;
@@ -14,18 +14,19 @@ interface ChangeRenderOptions {
   // your own change takes no card.
   readonly heldNoteBy: NoteWriter;
   readonly names: UseNames;
+  readonly callers: Callers;
 }
 
 // What a card says of a rule change. It opens with the rule in words, and shows the name in quotes
 // beside its label, because whoever asks for the change writes the name and it can read like a rule.
 // change is the rule as it stands and as the change leaves it, or null when the rule can't be read.
 export function renderChange(
-  input: ChangeInput,
+  input: StoredChange,
   change: RuleChange | null,
   options: ChangeRenderOptions,
 ): Description {
   const toWords = (rule: RuleBody): string =>
-    renderRuleWords(rule, options.zone, 'plain', options.names);
+    renderRuleWords(rule, { ...options, wording: 'plain' });
 
   const held = change === null || change.kind === 'write' ? null : change.before;
 

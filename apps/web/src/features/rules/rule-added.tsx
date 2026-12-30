@@ -16,7 +16,7 @@ import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildNarrowedRule } from './build-narrowed-rule.ts';
 import { collectRulePlaces } from './collect-rule-places.ts';
-import type { RuleBody } from './rule-form/types.ts';
+import type { RuleInput } from './rule-form/types.ts';
 import { useRuleNames } from './use-rule-names.ts';
 
 const box = css({
@@ -67,7 +67,7 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
   });
 
   const narrow = useMutation({
-    mutationFn: async (body: RuleBody) => {
+    mutationFn: async (body: RuleInput) => {
       const saved = await runForValue(press, {
         kind: 'edit',
         rule: held.rule,

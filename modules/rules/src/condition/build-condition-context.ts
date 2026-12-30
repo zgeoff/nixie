@@ -50,7 +50,6 @@ export function buildConditionContext(call: ConditionInput): ConditionContext {
         operation: convertText(call.operation, budget),
         effects: convertList(call.effects, budget),
         cause: convertList(call.cause, budget),
-        actor: convertText(call.actor, budget),
         args: hidden.length === 0 ? args : buildGuardedArgs(args, new Set(hidden)),
         destinations: convertList(call.destinations, budget),
         now: new Date(call.atMs),

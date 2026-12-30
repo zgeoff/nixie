@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
-import type { CheckDraft, RuleDraft } from './types.ts';
+import type { AgentChoice, CheckDraft, RuleDraft } from './types.ts';
 
 export interface RuleFormProps {
   // names the group, so a page with several forms names each
@@ -11,6 +11,9 @@ export interface RuleFormProps {
 
   // The zone that the end is read in.
   readonly zone: string;
+
+  // the agents that the rule can be for
+  readonly agents: readonly AgentChoice[];
 
   // A rule of a mandate always allows, and takes its name and its end from the mandate.
   readonly isInMandate?: boolean;
@@ -114,6 +117,30 @@ export function RuleForm(props: RuleFormProps): ReactNode {
             </select>
           </label>
         </>
+      )}
+      {props.agents.length === 0 ? null : (
+        <fieldset className={form}>
+          <legend className={field}>Agents, or any caller when none is ticked</legend>
+          {props.agents.map((agent) => (
+            <label className={pageStyles.check} key={agent.agentID}>
+              <input
+                checked={draft.agents.includes(agent.id) || draft.agents.includes(agent.agentID)}
+                onChange={(event) => {
+                  const others = draft.agents.filter(
+                    (id) => id !== agent.id && id !== agent.agentID,
+                  );
+
+                  props.onDraft({
+                    ...draft,
+                    agents: event.target.checked ? [...others, agent.id] : others,
+                  });
+                }}
+                type="checkbox"
+              />
+              {agent.name}
+            </label>
+          ))}
+        </fieldset>
       )}
       <label className={field}>
         Actions, one a line, such as mail.send or mail.*

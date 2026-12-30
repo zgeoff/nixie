@@ -303,8 +303,8 @@ test('it folds the rule in words under the card, with a value as code and no ID'
             text: 'no rule allows garden.water',
             credits: [],
             detail: {
-              always: { name: 'always garden.water', ruling: 'allow', actors: ['actor-7f3e'] },
-              alwaysWords: '**Allow** `garden.water` when the actor is `the assistant`.',
+              always: { name: 'always garden.water', ruling: 'allow', agents: ['agn_4t9q'] },
+              alwaysWords: '**Allow** `garden.water` when the agent is `Aster`.',
             },
           },
           sendID: null,
@@ -319,10 +319,10 @@ test('it folds the rule in words under the card, with a value as code and no ID'
   expect(offer).not.toHaveAttribute('open');
 
   expect(offer).toHaveTextContent(
-    /^Remember a permissionSaving a permission also approves this request\.Allow garden\.water when the actor is the assistant\.Always allow$/u,
+    /^Remember a permissionSaving a permission also approves this request\.Allow garden\.water when the agent is Aster\.Always allow$/u,
   );
 
-  expect(rendered.getByText('the assistant', { selector: 'code' })).toBeInTheDocument();
+  expect(rendered.getByText('Aster', { selector: 'code' })).toBeInTheDocument();
 });
 
 test('it shows each line of the card in full while it offers to save a rule', () => {
@@ -365,7 +365,7 @@ test('it shows each line of the card in full while it offers to save a rule', ()
 
 test('it saves the rule as it came, beside the approval', async () => {
   const ctx = setupTest();
-  const rule = { name: 'always garden.water', ruling: 'allow', actors: ['actor-7f3e'] };
+  const rule = { name: 'always garden.water', ruling: 'allow', agents: ['agn_4t9q'] };
 
   const rendered = render(
     <QuestionCard

@@ -3,10 +3,12 @@ import type { SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createRules } from '../create-rules.ts';
+import { buildMockCallerSource } from '../test-utils/build-mock-caller-source.ts';
 import type { RuleBody } from '../types.ts';
 
 async function setupTest() {
   const rules = createRules({
+    callers: buildMockCallerSource(),
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
       you: 'owner',

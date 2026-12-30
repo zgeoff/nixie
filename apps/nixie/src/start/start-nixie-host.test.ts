@@ -9,6 +9,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encoder.ts';
+import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
@@ -523,7 +524,7 @@ test('it flags a rule whose cause names a type that nothing installed has, in th
     draft: { body },
     action: {
       operation: 'notebook.write',
-      actorID: nixie.actors.assistant.id,
+      askedBy: await readAgentID(nixie),
       input: {},
       impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
     },
@@ -764,7 +765,7 @@ test('it warns you that the rules never decide your own action when you test a d
     draft: { body: { name: 'no device list', ruling: 'deny', effects: ['devices.list'] } },
     action: {
       operation: 'devices.list',
-      actorID: nixie.actors.owner.id,
+      askedBy: 'you',
       input: {},
       impact: { changesData: false, undoable: true, widensAccess: false, destinations: [] },
     },

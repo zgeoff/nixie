@@ -37,6 +37,7 @@ import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
 import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
+import { buildSystemCallers } from '../rules/build-system-callers.ts';
 import { makeShippedNoteCheck } from '../rules/make-shipped-note-check.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
@@ -183,10 +184,22 @@ export function buildNixieFeatures(
   });
 
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
-  const starterRules = buildNixieStarterRules(actors, CAPSOLVER_HOST);
+  const starterRules = buildNixieStarterRules(CAPSOLVER_HOST);
 
   const ruling = createRules({
     starterRules,
+    callers: {
+      listAgents: () =>
+        Promise.resolve(
+          assistant.agents.directory.listAgents().map((agent) => ({
+            subject: { type: AGENT_SUBJECT_TYPE, id: agent.agentID },
+            actorID: agent.actorID,
+            name: agent.name,
+            state: agent.state,
+          })),
+        ),
+      system: buildSystemCallers(actors),
+    },
     isShippedNote: makeShippedNoteCheck(starterRules),
     placeLists: {
       ...places.lists,

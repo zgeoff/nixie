@@ -2,6 +2,8 @@ import type { InvalidInput, Operation, ReadTx, WiredReadPort, WriteTx } from '@h
 import { done, invalid, refuse } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
+import { pickCallerRefusal } from '../callers/pick-caller-refusal.ts';
+import type { CallerRefusal } from '../callers/pick-caller-refusal.ts';
 import { checkCondition } from '../condition/check-condition.ts';
 import type { Mandates } from '../mandate/create-mandates.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
@@ -10,11 +12,13 @@ import type { ChangeInput } from '../schema/constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readNoteWriters } from '../tables/read-note-writers.ts';
 import { readRuleRef } from '../tables/read-rule-ref.ts';
-import type { MatchFields, UseNames } from '../types.ts';
+import type { Callers, MatchFields, UseNames } from '../types.ts';
 import type { RuleItems } from './create-rule-items.ts';
 import { isWidening } from './is-widening.ts';
 import type { RuleChange } from './is-widening.ts';
 import { renderChange } from './render-change.ts';
+import { toStoredChange } from './to-stored-change.ts';
+import type { StoredChange } from './to-stored-change.ts';
 
 export interface ChangeRuleDeps {
   // your actor's ID, which tells your notes from nixie's
@@ -26,6 +30,7 @@ export interface ChangeRuleDeps {
   readonly mandates: Pick<Mandates, 'writeEmptyEnded'>;
   readonly readZone: WiredReadPort<[], string>;
   readonly readUseNames: WiredReadPort<[], UseNames>;
+  readonly readCallers: WiredReadPort<[], Callers>;
 }
 
 type ChangeRefusal = z.output<typeof changeRefusalSchema>;
@@ -38,7 +43,7 @@ export function buildChangeRule(
 
   const readChange = async (
     tx: ReadTx<RulesScope>,
-    input: ChangeInput,
+    input: StoredChange,
   ): Promise<RuleChange | null> => {
     if (input.kind === 'write') {
       return { kind: 'write', after: input.body };
@@ -61,6 +66,15 @@ export function buildChangeRule(
       .exhaustive();
   };
 
+  const readCallerRefusal = async (
+    tx: ReadTx<RulesScope>,
+    input: ChangeInput,
+  ): Promise<CallerRefusal | null> => {
+    const callers = await deps.readCallers(tx.wired);
+
+    return pickCallerRefusal(toStoredChange(input, callers).unknown, callers);
+  };
+
   // Why a change of a rule can't be made, told before anyone reads a card about it.
   const readRefusal = async (
     tx: ReadTx<RulesScope>,
@@ -81,7 +95,16 @@ export function buildChangeRule(
     return head.version === input.base ? null : { code: 'stale', current: head.version };
   };
 
-  const writeChange = async (tx: WriteTx<RulesScope>, input: ChangeInput) => {
+  const readStoredChange = async (
+    tx: ReadTx<RulesScope>,
+    input: ChangeInput,
+  ): Promise<StoredChange> => {
+    const callers = await deps.readCallers(tx.wired);
+
+    return toStoredChange(input, callers).change;
+  };
+
+  const writeChange = async (tx: WriteTx<RulesScope>, input: StoredChange) => {
     if (input.kind === 'write') {
       return items.write(tx, input.body);
     }
@@ -108,12 +131,16 @@ export function buildChangeRule(
     refusal: changeRefusalSchema,
     describeRefusal,
     check: async (input, tx) => {
-      const refusal = await readRefusal(tx, input);
+      const unmade = await readRefusal(tx, input);
+      const unnamed = await readCallerRefusal(tx, input);
+
+      const refusal = unmade ?? unnamed;
 
       return refusal === null ? collectConditionIssues(input) : { kind: 'refused', refusal };
     },
     impact: async (input, tx) => {
-      const change = await readChange(tx, input);
+      const stored = await readStoredChange(tx, input);
+      const change = await readChange(tx, stored);
 
       const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
 
@@ -128,13 +155,17 @@ export function buildChangeRule(
       };
     },
     describe: async (input, tx) => {
-      const change = await readChange(tx, input);
+      const callers = await deps.readCallers(tx.wired);
+
+      const stored = toStoredChange(input, callers).change;
+
+      const change = await readChange(tx, stored);
 
       const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
       const held = change === null || change.kind === 'write' ? null : change.before;
 
       // An edit shows both versions, including names and times that the edit removes.
-      const shown = [held, 'body' in input ? input.body : null];
+      const shown = [held, 'body' in stored ? stored.body : null];
       const hasExpiry = shown.some((rule) => rule?.expiresAtMs !== undefined);
       const zone = hasExpiry ? await readWordsZone(deps.readZone, tx.wired) : 'UTC';
 
@@ -151,11 +182,21 @@ export function buildChangeRule(
       );
 
       const names: UseNames = needsNames ? await deps.readUseNames(tx.wired) : new Map();
+      const noteBy = heldNoteBy ?? 'nixie';
 
-      return renderChange(input, change, { zone, heldNoteBy: heldNoteBy ?? 'nixie', names });
+      return renderChange(stored, change, { zone, heldNoteBy: noteBy, names, callers });
     },
     apply: async (tx, input) => {
-      const result = await writeChange(tx, input);
+      const callers = await deps.readCallers(tx.wired);
+
+      const stored = toStoredChange(input, callers);
+      const unnamed = pickCallerRefusal(stored.unknown, callers);
+
+      if (unnamed !== null) {
+        return refuse(unnamed);
+      }
+
+      const result = await writeChange(tx, stored.change);
 
       // A mandate ends with the last rule that is still as it wrote it.
       if (result.kind === 'applied' && (input.kind === 'edit' || input.kind === 'retire')) {
@@ -185,6 +226,7 @@ function describeRefusal(refusal: ChangeRefusal): string {
     .with({ code: 'missing' }, () => 'No rule has that short ID.')
     .with({ code: 'unchanged' }, () => 'The rule already says that, so nothing changed.')
     .with({ code: 'damaged' }, (damaged) => `The rule can't be read: ${damaged.detail}.`)
+    .with({ code: 'unknown_caller' }, (unknown) => unknown.message)
     .exhaustive();
 }
 

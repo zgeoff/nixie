@@ -6,8 +6,8 @@ import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { resolveHostAddresses } from '@heynixie/network';
 import { openTestNetwork } from '@heynixie/network/test-utils';
-import { ruleBodySchema } from '@heynixie/rules';
-import type { RuleBody } from '@heynixie/rules';
+import { ruleInputSchema } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -22,7 +22,7 @@ import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { SignInDoor } from './start-sign-in-door.ts';
 
 const offeredSchema = z.object({
-  reason: z.object({ detail: z.object({ always: ruleBodySchema }) }),
+  reason: z.object({ detail: z.object({ always: ruleInputSchema }) }),
 });
 
 // The standard distribution as nixie start starts it, on the real network, signed in to one server on
@@ -146,7 +146,7 @@ export async function startMCPHost(stack: AsyncDisposableStack, name: string, se
         tapped,
       );
     },
-    writeRule: async (body: RuleBody) => {
+    writeRule: async (body: RuleInput) => {
       const tapped = await setup.tap(nixie, 'rules.change');
 
       const written = await nixie

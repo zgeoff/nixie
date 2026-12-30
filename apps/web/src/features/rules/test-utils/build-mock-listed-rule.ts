@@ -12,7 +12,7 @@ export function buildMockListedRule(overrides: Partial<ListedRule> = {}): Listed
       name: 'seed orders',
       ruling: 'ask',
       effects: ['wallet.pay'],
-      except: [{ actors: ['actor-host'] }],
+      except: [{ system: ['host'] }],
     },
     issues: [],
     words: { words: 'Ask before wallet.pay.' },

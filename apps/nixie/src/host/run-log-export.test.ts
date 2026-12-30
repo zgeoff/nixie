@@ -8,7 +8,7 @@ import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { defineFeature } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import { createTestBrowser } from '@heynixie/notifications/test-utils';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import { openInstalledStore } from '@heynixie/store-sqlite';
 import { readTableRows, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -110,7 +110,7 @@ async function setupTest() {
       return takeStarted(started);
     },
     exportLog: (nixie: NixieHost) => runLogExport(nixie.hostCommands, path),
-    writeRule: (nixie: NixieHost, body: RuleBody) =>
+    writeRule: (nixie: NixieHost, body: RuleInput) =>
       nixie.you.act('rules.change', { kind: 'write', body }),
     putSecret: async (nixie: NixieHost, value: string, clientSecret: string) => {
       const added = await nixie.host.writePorts((wired) =>

@@ -13,6 +13,7 @@ import { describeMandateError } from './describe-mandate-error.ts';
 import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
 import type { MandateInput, StartedMandate } from './types.ts';
+import { useAgentChoices } from './use-agent-choices.ts';
 import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 export interface MandateFormProps {
@@ -37,6 +38,7 @@ const box = css({
 export function MandateForm(props: MandateFormProps): ReactNode {
   const queryClient = useQueryClient();
   const bareType = useBareSubjectType();
+  const choices = useAgentChoices();
   const press = usePress('rules.propose-mandate', 'new');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -104,6 +106,7 @@ export function MandateForm(props: MandateFormProps): ReactNode {
         <section className={pageStyles.stack} key={index}>
           <h3 className={pageStyles.subheading}>Rule {index + 1}: nixie may</h3>
           <RuleForm
+            agents={choices.agents}
             draft={rule}
             isDisabled={start.isPending}
             isInMandate

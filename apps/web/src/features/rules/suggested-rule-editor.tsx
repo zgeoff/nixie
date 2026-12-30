@@ -5,19 +5,33 @@ import { isSameValue } from '../../system/utils/is-same-value.ts';
 import { buildRuleBody } from './rule-form/build-rule-body.ts';
 import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
+import { useAgentChoices } from './use-agent-choices.ts';
+import type { AgentChoices } from './use-agent-choices.ts';
 import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 // Edits the rule that a card suggests, in the same form as the Rules page.
 export function SuggestedRuleEditor(props: RuleEditorProps): ReactNode {
+  const choices = useAgentChoices();
+
+  // The draft ticks the agents that the rule names, so it waits for them.
+  return choices.isSettled ? <SuggestedRuleForm {...props} agents={choices.agents} /> : null;
+}
+
+function SuggestedRuleForm(props: RuleEditorProps & Pick<AgentChoices, 'agents'>): ReactNode {
   // the zone that the form opened in, because the end is written on its clock
   const [zone] = useState(props.zone);
   const bareType = useBareSubjectType();
-  const [draft, setDraft] = useState(() => buildRuleDraft(props.rule, zone, bareType));
+
+  const [draft, setDraft] = useState(() =>
+    buildRuleDraft(props.rule, zone, bareType, props.agents),
+  );
+
   const built = buildRuleBody(draft, zone, bareType);
 
   return (
     <>
       <RuleForm
+        agents={props.agents}
         draft={draft}
         isDisabled={props.isReadOnly}
         label={props.label}

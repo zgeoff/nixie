@@ -1,9 +1,11 @@
-import type { RuleBody } from './rule-form/types.ts';
+import type { RuleInput } from './rule-form/types.ts';
 import type { TestInput } from './types.ts';
 
 export interface TestForm {
   readonly operation: string;
-  readonly actorID: string;
+
+  // an agent ID, a caller that system takes, or you
+  readonly askedBy: string;
   readonly inputText: string;
   readonly changesData: boolean;
   readonly undoable: boolean;
@@ -28,7 +30,7 @@ export type BuiltTestInput =
 // The test of a draft against one sample action. A draft of a rule in force replaces that rule;
 // any other draft sits beside the rules in force.
 export function buildTestInput(
-  body: RuleBody,
+  body: RuleInput,
   replacedRule: string | null,
   form: TestForm,
 ): BuiltTestInput {
@@ -75,7 +77,7 @@ export function buildTestInput(
       draft: replacedRule === null ? { body } : { rule: replacedRule, body },
       action: {
         operation: form.operation.trim(),
-        actorID: form.actorID,
+        askedBy: form.askedBy,
         input,
         impact: {
           changesData: form.changesData,

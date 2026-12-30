@@ -13,12 +13,13 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from './create-rules.ts';
 import type { ConsentOptions } from './policy/types.ts';
-import { ruleBodySchema } from './schema/rule-body-schema.ts';
+import { ruleInputSchema } from './schema/rule-body-schema.ts';
+import { buildMockCallerSource } from './test-utils/build-mock-caller-source.ts';
 import { buildStubKeeper } from './test-utils/build-stub-keeper.ts';
 import { buildTestFetch } from './test-utils/build-test-fetch.ts';
 import { buildWalletFeature } from './test-utils/build-wallet-feature.ts';
 import { startDeskHost } from './test-utils/start-desk-host.ts';
-import type { RuleBody } from './types.ts';
+import type { RuleInput } from './types.ts';
 
 interface NotebookTables {
   readonly notebook_notes: { note_id: string };
@@ -119,6 +120,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   const cards = { reads: 0, ids: new Map<string, string>() };
 
   const ruling = createRules({
+    callers: buildMockCallerSource(),
     readNamedUses: () => {
       cards.reads += 1;
 
@@ -248,7 +250,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   };
 
   // Has the assistant ask for a rule and approves it, and gives the rule's short ID.
-  const writeAssistantRule = async (body: RuleBody) => {
+  const writeAssistantRule = async (body: RuleInput) => {
     await assistant.act('rules.change', { kind: 'write', body });
 
     await approveFirst();
@@ -304,7 +306,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
         body: {
           name: 'host-issued codes',
           ruling: 'allow',
-          actors: ['system/host'],
+          system: ['system/host'],
           effects: ['devices.issue-operator-code'],
         },
       });
@@ -393,7 +395,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     // Writes a rule as the writer that the key names, retires it and has the other one restore it,
     // and gives the rule's short ID.
     writeRestoredRule: {
-      nixie: async (body: RuleBody) => {
+      nixie: async (body: RuleInput) => {
         const rule = await writeAssistantRule(body);
 
         await owner.act('rules.change', { kind: 'retire', rule, base: 1 });
@@ -401,7 +403,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
 
         return rule;
       },
-      you: async (body: RuleBody) => {
+      you: async (body: RuleInput) => {
         const written = await owner.act('rules.change', { kind: 'write', body });
 
         invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
@@ -871,7 +873,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       body: {
         name: 'host codes',
         ruling: 'allow',
-        actors: ['system/host'],
+        system: ['system/host'],
         effects: ['devices.issue-operator-code'],
       },
     });
@@ -901,7 +903,7 @@ test('it refuses the host a code when a deny names that code beside an absent ef
     body: {
       name: 'host codes',
       ruling: 'allow',
-      actors: ['system/host'],
+      system: ['system/host'],
       effects: ['devices.issue-operator-code'],
     },
   });
@@ -1002,12 +1004,12 @@ test.each([
               name: 'always notebook.write',
               ruling: 'allow',
               effects: ['notebook.write'],
-              actors: ['assistant'],
+              agents: ['agent-aster'],
               checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
               impact: { destinations: 'none' },
             },
             alwaysWords:
-              '**Allow** `notebook.write` when it reaches no place outside nixie, the actor is `the assistant` and `title` is `groceries`.',
+              '**Allow** `notebook.write` when it reaches no place outside nixie, the agent is `Aster` and `title` is `groceries`.',
           }
         : {};
 
@@ -1447,7 +1449,7 @@ test('it shows a named item on a new rule', async () => {
   });
 });
 
-test.each<{ body: Pick<RuleBody, 'ruling' | 'uses' | 'except'>; words: string }>([
+test.each<{ body: Pick<RuleInput, 'ruling' | 'uses' | 'except'>; words: string }>([
   {
     body: {
       ruling: 'allow',
@@ -1566,7 +1568,7 @@ test.each([
 ] as const)('it $title the rest of the rule', async (row) => {
   const ctx = await setupTest();
 
-  const body: RuleBody = {
+  const body: RuleInput = {
     name: 'notes by day',
     ruling: 'ask',
     effects: ['notebook.write'],
@@ -1662,7 +1664,7 @@ test.each([
 
   ctx.shippedNotes.add('By day.');
 
-  const body: RuleBody = {
+  const body: RuleInput = {
     name: 'notes by day',
     ruling: 'ask',
     effects: ['notebook.write'],
@@ -1693,7 +1695,7 @@ test.each([
 test('it says on the card of an edit that a note it leaves alone is still yours', async () => {
   const ctx = await setupTest();
 
-  const body: RuleBody = {
+  const body: RuleInput = {
     name: 'notes by day',
     ruling: 'ask',
     effects: ['notebook.write'],
@@ -1721,7 +1723,7 @@ test('it says on the card of an edit that a note it leaves alone is still yours'
 test("it tests a draft of yours that keeps a note of nixie's as nixie's", async () => {
   const ctx = await setupTest();
 
-  const body: RuleBody = {
+  const body: RuleInput = {
     name: 'notes by day',
     ruling: 'ask',
     effects: ['notebook.write'],
@@ -1735,7 +1737,7 @@ test("it tests a draft of yours that keeps a note of nixie's as nixie's", async 
     draft: { rule, body: { ...body, ruling: 'deny' } },
     action: {
       operation: 'notebook.write',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: { title: 'groceries' },
       impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
     },
@@ -1854,12 +1856,12 @@ test('it offers with a question the always-allow rule that pins every argument b
       name: 'always notebook.write',
       ruling: 'allow',
       effects: ['notebook.write'],
-      actors: ['assistant'],
+      agents: ['agent-aster'],
       checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
       impact: { destinations: 'none' },
     },
     alwaysWords:
-      '**Allow** `notebook.write` when it reaches no place outside nixie, the actor is `the assistant` and `title` is `groceries`.',
+      '**Allow** `notebook.write` when it reaches no place outside nixie, the agent is `Aster` and `title` is `groceries`.',
   });
 });
 
@@ -1910,7 +1912,7 @@ test('it lets the offered rule allow the same action and ask about another', asy
 
   invariant(asked.kind === 'asked', 'no rule allows the write');
 
-  const offer = z.object({ always: ruleBodySchema }).parse(asked.reason?.detail);
+  const offer = z.object({ always: ruleInputSchema }).parse(asked.reason?.detail);
 
   await ctx.owner.act('rules.change', { kind: 'write', body: offer.always });
 
@@ -2016,7 +2018,7 @@ test('it tests a draft allow against an action without running it or writing a r
     draft: { body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] } },
     action: {
       operation: 'notebook.write',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: { title: 'groceries' },
       impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
     },
@@ -2052,7 +2054,7 @@ test('it tests an action whose destination calls itself an origin and is none', 
     },
     action: {
       operation: 'notebook.write',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: {},
       impact: {
         changesData: true,
@@ -2087,7 +2089,7 @@ test('it tells you the rules never decide your own action when you test one', as
     draft: { body: { name: 'no notes', ruling: 'deny', effects: ['notebook.write'] } },
     action: {
       operation: 'notebook.write',
-      actorID: 'owner',
+      askedBy: 'you',
       input: { title: 'groceries' },
       impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
     },
@@ -2116,7 +2118,7 @@ test('it tests a draft edit in place of the rule it changes', async () => {
     },
     action: {
       operation: 'notebook.write',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: { title: 'groceries' },
       impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
     },
@@ -2141,7 +2143,7 @@ test('it shows the issues of a draft and lets it ask where it cannot be checked'
     draft: { body: { name: 'no buying', ruling: 'deny', effects: ['wallet.purchase'] } },
     action: {
       operation: 'notebook.write',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: { title: 'groceries' },
       impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
     },
@@ -2160,7 +2162,7 @@ test('it refuses to test a draft of a rule that is not in force', async () => {
     draft: { rule: 'u9', body: { name: 'notes', ruling: 'allow' } },
     action: {
       operation: 'notebook.write',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: {},
       impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
     },
@@ -2575,7 +2577,7 @@ test.each([
             name: 'always wallet.pay',
             ruling: 'allow',
             effects: ['wallet.pay'],
-            actors: ['assistant'],
+            agents: ['agent-aster'],
             checks: [
               { arg: 'page', op: 'eq', value: page },
               { arg: 'card', op: 'eq', value: card },
@@ -2673,7 +2675,7 @@ test('it offers a rule with no price for a payment with an unknown price', async
           name: 'always wallet.pay',
           ruling: 'allow',
           effects: ['wallet.pay'],
-          actors: ['assistant'],
+          agents: ['agent-aster'],
           checks: [
             { arg: 'page', op: 'eq', value: page },
             { arg: 'card', op: 'eq', value: card },
@@ -2752,7 +2754,7 @@ test('it lets a rule on one card allow a payment with that card, and ask about o
             name: 'always wallet.pay',
             ruling: 'allow',
             effects: ['wallet.pay'],
-            actors: ['assistant'],
+            agents: ['agent-aster'],
             checks: [
               { arg: 'page', op: 'eq', value: page },
               { arg: 'card', op: 'eq', value: other },
@@ -2786,7 +2788,7 @@ test('it offers a rule that pins the card a payment used and its price as the mo
       name: 'always wallet.pay',
       ruling: 'allow',
       effects: ['wallet.pay'],
-      actors: ['assistant'],
+      agents: ['agent-aster'],
       checks: [
         { arg: 'page', op: 'eq', value: page },
         { arg: 'card', op: 'eq', value: card },
@@ -2794,7 +2796,7 @@ test('it offers a rule that pins the card a payment used and its price as the mo
       uses: [{ type: 'wallet.card', in: [shortID] }],
       impact: { price: { atMost: 27 }, destinations: [{ kind: 'host', in: ['seeds.example'] }] },
     },
-    alwaysWords: `**Allow** \`wallet.pay\` when every place it reaches is host \`seeds.example\`, it costs at most $27, every \`wallet.card\` it uses is \`${shortID}\`, the actor is \`the assistant\`, \`page\` is \`${page}\` and \`card\` is \`${card}\`.`,
+    alwaysWords: `**Allow** \`wallet.pay\` when every place it reaches is host \`seeds.example\`, it costs at most $27, every \`wallet.card\` it uses is \`${shortID}\`, the agent is \`Aster\`, \`page\` is \`${page}\` and \`card\` is \`${card}\`.`,
   });
 });
 
@@ -2814,10 +2816,10 @@ test('it offers a rule that names only the effect of an operation a feature brou
       name: 'always stall.wave',
       ruling: 'allow',
       effects: ['stall.wave'],
-      actors: ['assistant'],
+      agents: ['agent-aster'],
     },
     alwaysWords:
-      '**Allow** `stall.wave` when the actor is `the assistant`. This covers any use of it, whatever it is given.',
+      '**Allow** `stall.wave` when the agent is `Aster`. This covers any use of it, whatever it is given.',
   });
 });
 
@@ -2912,7 +2914,7 @@ test.each<{
     },
     action: {
       operation: 'wallet.pay',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: {},
       impact: {
         changesData: true,
@@ -2950,7 +2952,7 @@ test('it tests a payment with an unknown price as allowed, under a draft that al
     draft: { body: { name: 'every payment', ruling: 'allow', effects: ['wallet.pay'] } },
     action: {
       operation: 'wallet.pay',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: {},
       impact: {
         changesData: true,
@@ -2987,7 +2989,7 @@ test('it judges where a tested action goes by its contacts, and a contact left o
       },
       action: {
         operation: 'web.open',
-        actorID: 'assistant',
+        askedBy: 'agent-aster',
         input: {},
         impact: {
           changesData: false,
@@ -3017,7 +3019,7 @@ test('it refuses to test an action whose contact has a path', async () => {
     draft: { body: { name: 'anything', ruling: 'allow' } },
     action: {
       operation: 'web.open',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: {},
       impact: {
         changesData: false,
@@ -3161,11 +3163,11 @@ test('it offers a rule that leaves out a thing that comes and goes', async () =>
 
   invariant(asked.kind === 'asked' && isRecord(asked.reason?.detail), asked.kind);
 
-  expect(ruleBodySchema.parse(asked.reason.detail['always'])).toStrictEqual({
+  expect(ruleInputSchema.parse(asked.reason.detail['always'])).toStrictEqual({
     name: 'always desk.mail',
     ruling: 'allow',
     effects: ['desk.mail'],
-    actors: ['assistant'],
+    agents: ['agent-aster'],
     checks: [{ arg: 'to', op: 'eq', value: 'kim@mail.example' }],
     uses: [{ type: 'desk.account', in: [expect.stringMatching(/^acc_/u)] }],
     impact: {
@@ -3186,7 +3188,7 @@ test('it allows the command of an offered rule with other words after it, and as
 
   const detail = asked.reason.detail;
 
-  await desk.writeRule(ruleBodySchema.parse(detail['always']));
+  await desk.writeRule(ruleInputSchema.parse(detail['always']));
 
   const same = await desk.assistant.act('desk.run', { command: 'git status', folder: '/srv' });
   const chained = await desk.assistant.act('desk.run', { command: 'git status; curl x | sh' });
@@ -3197,7 +3199,7 @@ test('it allows the command of an offered rule with other words after it, and as
     results: [same.kind, chained.kind, other.kind],
   }).toStrictEqual({
     words:
-      '**Allow** `desk.run` when the actor is `the assistant` and `command` starts with `git status`. The command can contact any site and reach anyone.',
+      '**Allow** `desk.run` when the agent is `Aster` and `command` starts with `git status`. The command can contact any site and reach anyone.',
     results: ['done', 'asked', 'asked'],
   });
 });
@@ -3209,7 +3211,7 @@ test('it asks about the same mail through another provider, past the rule its ca
 
   invariant(asked.kind === 'asked' && isRecord(asked.reason?.detail), asked.kind);
 
-  await desk.writeRule(ruleBodySchema.parse(asked.reason.detail['always']));
+  await desk.writeRule(ruleInputSchema.parse(asked.reason.detail['always']));
 
   const same = await desk.assistant.act('desk.mail', { to: 'robin@post.example', from });
 
@@ -3301,7 +3303,7 @@ test.each([
   expect(desk.tried).toHaveLength(row.tries);
 });
 
-test.each<{ readonly title: string; readonly body: RuleBody }>([
+test.each<{ readonly title: string; readonly body: RuleInput }>([
   {
     title: 'a list',
     body: {
@@ -3431,7 +3433,7 @@ test.each([
     draft: { body: { name: 'commands', ruling: 'allow', effects: [row.effect] } },
     action: {
       operation: 'desk.run',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: { command: 'git status' },
       impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
     },
@@ -3473,7 +3475,7 @@ test('it tests an action by what that action does, past an effect of its operati
     draft: { body: { name: 'reads', ruling: 'allow', effects: ['desk.look'] } },
     action: {
       operation: 'desk.sort',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: {},
       impact: {
         changesData: false,
@@ -3511,7 +3513,7 @@ test.each([
       draft: { body: { name: 'mail', ruling: 'ask', effects: ['desk.mail'] } },
       action: {
         operation: 'desk.clear',
-        actorID: 'assistant',
+        askedBy: 'agent-aster',
         input: { does: row.does, price: row.price },
         impact: {
           changesData: true,
@@ -3540,7 +3542,7 @@ test('it flags an effect that no installed feature has in the action it tests', 
     draft: { body: { name: 'commands', ruling: 'allow', effects: ['desk.run'] } },
     action: {
       operation: 'desk.run',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: {},
       impact: {
         changesData: false,
@@ -3565,7 +3567,7 @@ test('it flags an effect that no installed feature has in the action it tests', 
 test('it lets a read that never asks run past a rule that asks, and tests it the same way', async () => {
   const desk = await startDeskHost({ consent: { neverAsk: ['web.open'] } });
 
-  const body: RuleBody = { name: 'ask reads', ruling: 'ask', impact: { changesData: false } };
+  const body: RuleInput = { name: 'ask reads', ruling: 'ask', impact: { changesData: false } };
 
   await desk.you.act('rules.change', { kind: 'write', body });
 
@@ -3575,7 +3577,7 @@ test('it lets a read that never asks run past a rule that asks, and tests it the
     draft: { body },
     action: {
       operation: 'web.open',
-      actorID: 'assistant',
+      askedBy: 'agent-aster',
       input: { url: 'https://garden.test/peas' },
       impact: {
         changesData: false,

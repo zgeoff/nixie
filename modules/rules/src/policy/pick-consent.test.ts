@@ -36,6 +36,18 @@ function setupTest() {
           uses: [],
           resolveArguments: () => null,
           names: new Map(),
+          callers: {
+            agents: [
+              {
+                id: 'agn_4t9q',
+                agentID: 'agent-aster',
+                actorID: 'assistant',
+                name: 'Aster',
+                state: 'active',
+              },
+            ],
+            system: [],
+          },
           ruleRuling: () => ({ kind: 'ask', text: 'no rule allows it', credits: [] }),
           ...facts,
         },
@@ -349,7 +361,7 @@ test('it gives the hold of no matching rule beside the rule that would allow the
       name: expect.any(String),
       ruling: 'allow',
       effects: ['notebook.write'],
-      actors: ['assistant'],
+      agents: ['agn_4t9q'],
       checks: [{ arg: 'title', op: 'eq', value: 'groceries' }],
       impact: { destinations: 'none' },
     },
@@ -357,22 +369,30 @@ test('it gives the hold of no matching rule beside the rule that would allow the
   });
 });
 
-test('it words the offered rule with the label of the actor, and keeps the ID in the rule', () => {
+test('it offers the rule for an agent by its ID, and names the agent in the words', () => {
   const ctx = setupTest();
 
   const ruling = ctx.pick({
-    input: buildMockPolicyInput({
-      actor: { id: '6f1c2d3e-0000-4000-8000-000000000001', label: 'the assistant' },
-      contentArgs: [],
-    }),
+    input: buildMockPolicyInput({ contentArgs: [] }),
     ruleRuling: () => ({ kind: 'ask', text: 'no rule allows notebook.write', credits: [] }),
   });
 
   expect(ruling.reason.detail).toMatchObject({
-    always: { actors: ['6f1c2d3e-0000-4000-8000-000000000001'] },
+    always: { agents: ['agn_4t9q'] },
     alwaysWords:
-      '**Allow** `notebook.write` when it reaches no place outside nixie, the actor is `the assistant` and `title` is `groceries`.',
+      '**Allow** `notebook.write` when it reaches no place outside nixie, the agent is `Aster` and `title` is `groceries`.',
   });
+});
+
+test('it offers no rule for an actor that a rule cannot name', () => {
+  const ctx = setupTest();
+
+  const ruling = ctx.pick({
+    input: buildMockPolicyInput({ actor: { id: 'stranger', label: 'a stranger' } }),
+    ruleRuling: () => ({ kind: 'ask', text: 'no rule allows notebook.write', credits: [] }),
+  });
+
+  expect(ruling.reason.detail).toStrictEqual({ answerTakes: 'none' });
 });
 
 test.each([

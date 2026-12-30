@@ -1,4 +1,4 @@
-import type { RuleBody } from './rule-form/types.ts';
+import type { RuleInput } from './rule-form/types.ts';
 
 export interface RulePlace {
   // the place as the rule form writes it, such as address sam@shop.example
@@ -10,7 +10,7 @@ export interface RulePlace {
 }
 
 // Every place that a rule names, one by one.
-export function collectRulePlaces(body: RuleBody): readonly RulePlace[] {
+export function collectRulePlaces(body: RuleInput): readonly RulePlace[] {
   const destinations = body.impact?.destinations;
 
   return destinations === undefined || destinations === 'none'

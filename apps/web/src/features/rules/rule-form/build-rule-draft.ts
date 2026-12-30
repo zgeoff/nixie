@@ -5,14 +5,34 @@ import { formatCheckValue } from './format-check-value.ts';
 import { parseLines } from './parse-lines.ts';
 import { parsePartOfLines } from './parse-part-of-lines.ts';
 import { parsePlaceLines } from './parse-place-lines.ts';
-import type { RuleBody, RuleDraft } from './types.ts';
+import type { AgentChoice, RuleDraft, RuleInput } from './types.ts';
 
 // A rule as the form shows it. What an input can't say again exactly, such as a place with a network
 // range, stays in the JSON of everything else, so saving the rule never drops or changes it.
-export function buildRuleDraft(body: RuleBody, zone: string, bareType: string | null): RuleDraft {
-  const { name, ruling, effects, cause, subjects, expiresAtMs, checks, note, impact, ...others } =
-    body;
+export function buildRuleDraft(
+  body: RuleInput,
+  zone: string,
+  bareType: string | null,
+  choices: readonly AgentChoice[],
+): RuleDraft {
+  const {
+    name,
+    ruling,
+    agents,
+    effects,
+    cause,
+    subjects,
+    expiresAtMs,
+    checks,
+    note,
+    impact,
+    ...others
+  } = body;
 
+  const isListed = (id: string): boolean =>
+    choices.some((choice) => choice.id === id || choice.agentID === id);
+
+  const unlisted = (agents ?? []).filter((id) => !isListed(id));
   const { destinations, price, ...otherImpact } = impact ?? {};
   const effectsText = (effects ?? []).join('\n');
   const isEffectsShown = isSameValue(parseLines(effectsText), effects ?? []);
@@ -44,6 +64,7 @@ export function buildRuleDraft(body: RuleBody, zone: string, bareType: string | 
 
   const rest = {
     ...others,
+    ...(unlisted.length === 0 ? {} : { agents: unlisted }),
     ...(isEffectsShown ? {} : { effects }),
     ...(isPartOfShown ? {} : { cause, subjects }),
     ...(isEndShown ? {} : { expiresAtMs }),
@@ -53,6 +74,7 @@ export function buildRuleDraft(body: RuleBody, zone: string, bareType: string | 
   return {
     name,
     ruling,
+    agents: (agents ?? []).filter((id) => isListed(id)),
     effects: isEffectsShown ? effectsText : '',
     places: isPlacesShown ? places : '',
     partOf: isPartOfShown ? partOf : '',
@@ -71,7 +93,7 @@ export function buildRuleDraft(body: RuleBody, zone: string, bareType: string | 
 
 // An ID with a space or a dot would read back as something else, so it keeps its type.
 function formatSubjectLine(
-  subject: NonNullable<RuleBody['subjects']>[number],
+  subject: NonNullable<RuleInput['subjects']>[number],
   bareType: string | null,
 ): string {
   return subject.type === bareType && !/[\s.]/u.test(subject.id)
@@ -79,7 +101,7 @@ function formatSubjectLine(
     : `${subject.type} ${subject.id}`;
 }
 
-function formatPlaces(destinations: NonNullable<RuleBody['impact']>['destinations']): string {
+function formatPlaces(destinations: NonNullable<RuleInput['impact']>['destinations']): string {
   if (destinations === undefined) {
     return '';
   }

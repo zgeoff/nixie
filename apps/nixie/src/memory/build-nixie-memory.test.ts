@@ -3,7 +3,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { InputOf } from '@heynixie/kernel/test-utils';
 import { readRecalled } from '@heynixie/memory/test-utils';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -190,7 +190,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return readRecalled(recalled).items;
     },
-    writeRule: (body: RuleBody) => nixie.you.act('rules.change', { kind: 'write', body }),
+    writeRule: (body: RuleInput) => nixie.you.act('rules.change', { kind: 'write', body }),
     readItems: async () => {
       const recalled = await nixie.you.act('memory.recall', { includeRetired: true });
 

@@ -11,6 +11,9 @@ import { rewriteHostMethods } from './rewrite-host-methods.ts';
 import type { CompiledCondition } from './types.ts';
 import { wrapRunOperands } from './wrap-run-operands.ts';
 
+const ACTOR_REFUSAL =
+  "a condition can't read actor. Use agents to say which agents the rule is for, or system for a caller that is no agent";
+
 export type ConditionCompiler = (text: string, hasNote: boolean) => CompiledCondition;
 
 export function makeConditionCompiler(): ConditionCompiler {
@@ -64,7 +67,8 @@ export function makeConditionCompiler(): ConditionCompiler {
     const refused = pickTypeRefusal(parsed.check());
 
     if (refused !== null) {
-      return refused;
+      // A condition can't read who acts, so the type check fails on the name. Say what does that job.
+      return readsActor ? refuse('condition_type', ACTOR_REFUSAL) : refused;
     }
 
     const runnable = runEnvironment.parse(wrapRunOperands(text, parsed.ast));
@@ -76,7 +80,7 @@ export function makeConditionCompiler(): ConditionCompiler {
 
     return (
       wrapped ?? {
-        check: { ok: true, view, readsActor, capitals: [...new Set(capitals)] },
+        check: { ok: true, view, capitals: [...new Set(capitals)] },
         run: runnable,
       }
     );

@@ -1,8 +1,11 @@
-import type { RuleBody } from './rule-form/types.ts';
+import type { RuleInput } from './rule-form/types.ts';
 
 // The rule without the places that you unticked, or null when it would cover more than it did. A rule
 // that names no place covers every place, and one that names no site allows contact with any site.
-export function buildNarrowedRule(body: RuleBody, unticked: ReadonlySet<string>): RuleBody | null {
+export function buildNarrowedRule(
+  body: RuleInput,
+  unticked: ReadonlySet<string>,
+): RuleInput | null {
   const destinations = body.impact?.destinations;
 
   if (destinations === undefined || destinations === 'none') {

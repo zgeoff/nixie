@@ -1,7 +1,8 @@
 import type { NextWake, OwnAction, ReadTx, WorkerContext, WriteTx } from '@heynixie/kernel';
+import { z } from 'zod';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readOperationArguments } from '../tables/read-operation-arguments.ts';
-import type { OperationArguments } from '../types.ts';
+import type { Callers, OperationArguments } from '../types.ts';
 import { collectAlikeGroups } from './collect-alike-groups.ts';
 import { DAY_MS, SUGGEST_OPERATION, SUGGEST_READ_LIMIT, suggestInputSchema } from './constants.ts';
 import { pickSuggestionEnd } from './pick-suggestion-end.ts';
@@ -74,10 +75,13 @@ async function writeRound(deps: SuggestionDeps, tx: WriteTx<RulesScope>): Promis
 
   const countedIDs = new Set(answers.map((answer) => answer.answerID));
 
-  const going = await writeEnds(deps, tx, suggestions, { countedIDs, decidedIDs });
+  const callers = await deps.readCallers(tx.wired);
+  const going = await writeEnds(deps, tx, suggestions, { countedIDs, decidedIDs, callers });
 
   const made =
-    options === null ? [] : await writeSuggestions(deps, tx, { options, groups, suggestions });
+    options === null
+      ? []
+      : await writeSuggestions(deps, tx, { options, groups, suggestions, callers });
 
   return { unasked: [...going.unasked, ...made], expireAtMs: going.expireAtMs };
 }
@@ -133,6 +137,7 @@ interface Evidence {
 
   // those that the rules in force already decide
   readonly decidedIDs: ReadonlySet<string>;
+  readonly callers: Callers;
 }
 
 // Ends each open suggestion whose card is over, whose words a forget erased, or whose approvals the
@@ -169,7 +174,7 @@ async function writeEnds(
     } else if (made === null || isCovered || isGone) {
       await writeSuggestionEnd(tx, { suggestionID, ended: 'withdrawn', atMs: tx.nowMs });
     } else if (action === undefined) {
-      unasked.push(toSuggestInput(suggestionID, made));
+      unasked.push(toSuggestInput(suggestionID, made, evidence.callers));
     } else {
       expireAtMs.push(ranOutAtMs);
     }
@@ -177,6 +182,8 @@ async function writeEnds(
 
   return { unasked, expireAtMs };
 }
+
+const askedSchema = z.object({ suggestionID: suggestInputSchema.shape.suggestionID });
 
 // What became of each suggestion that was asked, by the suggestion's ID.
 async function readSuggestActions(
@@ -186,10 +193,9 @@ async function readSuggestActions(
 
   return new Map(
     actions.flatMap((action) => {
+      // Only its ID is read, so a card asked with an earlier shape of rule still counts.
       const input =
-        action.input.kind === 'present'
-          ? suggestInputSchema.safeParse(action.input.value)
-          : undefined;
+        action.input.kind === 'present' ? askedSchema.safeParse(action.input.value) : undefined;
 
       return input?.success === true ? [[input.data.suggestionID, action] as const] : [];
     }),

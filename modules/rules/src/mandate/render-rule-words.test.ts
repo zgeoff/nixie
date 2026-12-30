@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildMockCallers } from '../test-utils/build-mock-callers.ts';
 import { renderRuleWords } from './render-rule-words.ts';
 import type { WordedRule } from './render-rule-words.ts';
 
@@ -30,7 +31,14 @@ test.each<[string, WordedRule, string]>([
 ])('#renderRuleWords words the things of %s by name', (_case, rule, expected) => {
   const names = new Map([['garden.bed', new Map([['bed_1', 'herbs']])]]);
 
-  expect(renderRuleWords(rule, 'UTC', 'marked', names)).toBe(expected);
+  expect(
+    renderRuleWords(rule, {
+      zone: 'UTC',
+      wording: 'marked',
+      names,
+      callers: { agents: [], system: [] },
+    }),
+  ).toBe(expected);
 });
 
 test.each<[string, WordedRule, string]>([
@@ -106,15 +114,14 @@ test.each<[string, WordedRule, string]>([
     '**Allow** `mail.send` when it costs nothing.',
   ],
   [
-    'the uses, cause, subjects and actors',
+    'the uses, cause and subjects',
     {
       ruling: 'allow',
       cause: ['tasks.run'],
       subjects: [{ type: 'tasks.task', id: 'job-1' }],
       uses: [{ type: 'skills.skill', in: ['skl_ab12'] }],
-      actors: ['assistant'],
     },
-    '**Allow** any action when its cause is a `tasks.run`, its cause is `tasks.task job-1`, every `skills.skill` it uses is `skl_ab12` and the actor is `assistant`.',
+    '**Allow** any action when its cause is a `tasks.run`, its cause is `tasks.task job-1` and every `skills.skill` it uses is `skl_ab12`.',
   ],
   [
     'the uses of an allow, each type apart',
@@ -182,5 +189,36 @@ test.each<[string, WordedRule, string]>([
     '**Allow** `notebook.write`, until 2031-03-04T00:00:00+11:00, when its condition holds, except when it has the effect `notebook.publish`.',
   ],
 ])('#renderRuleWords words %s', (_case, rule, expected) => {
-  expect(renderRuleWords(rule, 'Australia/Sydney')).toBe(expected);
+  expect(
+    renderRuleWords(rule, {
+      zone: 'Australia/Sydney',
+      wording: 'marked',
+      names: new Map(),
+      callers: { agents: [], system: [] },
+    }),
+  ).toBe(expected);
+});
+
+test.each([
+  ['an agent by its name', ['actor-1'], 'the agent is `Aster`'],
+  ['a retired agent', ['actor-2'], 'the agent is `Tern` (retired)'],
+  ['a caller that is no agent', ['actor-host'], 'it comes from a command typed here'],
+  ["a feature's worker", ['system/mail'], "it comes from nixie's own `mail` work"],
+  ['an agent ID saved as an actor', ['a-1'], 'the agent is the unknown ID `a-1`'],
+  [
+    'an agent and another caller',
+    ['actor-1', 'actor-host'],
+    'the agent is `Aster` or it comes from a command typed here',
+  ],
+])('#renderRuleWords names %s', (_case, actors, phrase) => {
+  const rule = { ruling: 'deny' as const, actors };
+
+  expect(
+    renderRuleWords(rule, {
+      zone: 'UTC',
+      wording: 'marked',
+      names: new Map(),
+      callers: buildMockCallers(),
+    }),
+  ).toBe(`**Deny** any action when ${phrase}.`);
 });

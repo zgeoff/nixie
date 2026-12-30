@@ -55,7 +55,7 @@ test('it writes a store that starts with the starter rules written at the instal
 
   invariant(listed.kind === 'done', `the rules read ended ${listed.kind}`);
 
-  const shipped = buildNixieStarterRules(nixie.actors, CAPSOLVER_HOST);
+  const shipped = buildNixieStarterRules(CAPSOLVER_HOST);
 
   expect(
     listed.value.map((rule) => ({ body: rule.body, version: rule.version, atMs: rule.atMs })),

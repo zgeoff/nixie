@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { defineFeature } from '@heynixie/kernel';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -89,7 +89,7 @@ async function setupTest() {
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
-  const writeRule = async (body: RuleBody) => {
+  const writeRule = async (body: RuleInput) => {
     const written = await nixie.you.act('rules.change', { kind: 'write', body });
 
     invariant(written.kind === 'done', `the rule write ended ${written.kind}`);

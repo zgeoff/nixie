@@ -4,8 +4,9 @@ import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
 import { createRules } from '../create-rules.ts';
 import type { ConsentOptions } from '../policy/types.ts';
-import type { RuleBody } from '../types.ts';
+import type { RuleInput } from '../types.ts';
 import { buildDeskFeature } from './build-desk-feature.ts';
+import { buildMockCallerSource } from './build-mock-caller-source.ts';
 import { buildTestFetch } from './build-test-fetch.ts';
 
 const YOU = { id: 'owner', label: 'you' };
@@ -40,6 +41,7 @@ export async function startDeskHost(settings: DeskOptions = {}) {
   const createParts = () => {
     const rules = createRules({
       readZone: () => Promise.resolve('UTC'),
+      callers: buildMockCallerSource(),
       waiting: {
         readQuestions: ports?.readWaitingQuestions ?? (() => Promise.resolve([])),
         leavesOut: ['web.open'],
@@ -179,7 +181,7 @@ export async function startDeskHost(settings: DeskOptions = {}) {
     readCards,
     answer,
     answerCard,
-    writeRule: (body: RuleBody) => open.you.act('rules.change', { kind: 'write', body }),
+    writeRule: (body: RuleInput) => open.you.act('rules.change', { kind: 'write', body }),
 
     // Has the assistant run a command, and answers its card.
     answerRun: async (command: string, choice: CardAnswer['choice'] = 'approve') => {

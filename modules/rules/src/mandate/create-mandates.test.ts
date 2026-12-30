@@ -5,6 +5,7 @@ import { buildBench } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from '../create-rules.ts';
+import { buildMockCallerSource } from '../test-utils/build-mock-caller-source.ts';
 import { mandateNews } from './mandate-news.ts';
 
 async function setupTest() {
@@ -27,6 +28,7 @@ async function setupTest() {
     });
 
     const rules = createRules({
+      callers: buildMockCallerSource(),
       readZone: () => zone.read(),
       news: { threadID: 'home' },
       consent: {

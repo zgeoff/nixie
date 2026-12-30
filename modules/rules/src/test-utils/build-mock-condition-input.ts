@@ -5,7 +5,6 @@ export function buildMockConditionInput(overrides: Partial<ConditionInput> = {})
     operation: 'mail.send',
     effects: ['mail.send'],
     cause: ['agent.thread'],
-    actor: 'assistant',
     args: {},
     contentArgs: new Set(),
     destinations: [],

@@ -1,10 +1,63 @@
 import type { Listing, SubjectRef } from '@heynixie/kernel';
 import type { z } from 'zod';
-import type { matchFieldsSchema, ruleBodySchema } from './schema/rule-body-schema.ts';
+import type { ruleBodySchema, ruleInputSchema } from './schema/rule-body-schema.ts';
 
-export type RuleBody = z.output<typeof ruleBodySchema>;
+type StoredShape = z.output<typeof ruleBodySchema>;
 
-export type MatchFields = z.output<typeof matchFieldsSchema>;
+type ShownShape = z.output<typeof ruleInputSchema>;
+
+// The two shapes of a rule differ only in how they name callers, and every field of each is optional
+// there, so each refuses the other's fields. Code that matches a shown rule would skip its callers.
+interface NotShown {
+  readonly agents?: never;
+  readonly system?: never;
+}
+
+interface NotStored {
+  readonly actors?: never;
+}
+
+type StoredBlock = NonNullable<StoredShape['except']>[number] & NotShown;
+
+type ShownBlock = NonNullable<ShownShape['except']>[number] & NotStored;
+
+// A rule as it is saved and matched.
+export type RuleBody = Omit<StoredShape, 'except'> & {
+  except?: StoredBlock[] | undefined;
+} & NotShown;
+
+// A rule as a person or an agent writes and reads it.
+export type RuleInput = Omit<ShownShape, 'except'> & {
+  except?: ShownBlock[] | undefined;
+} & NotStored;
+
+export type MatchFields = StoredBlock;
+
+export type ShownMatchFields = ShownBlock;
+
+// An agent that a rule can name.
+export interface NamedAgent {
+  // the short ID, or the full one for an agent with none
+  readonly id: string;
+  readonly agentID: string;
+  readonly actorID: string;
+  readonly name: string;
+  readonly state: 'active' | 'retired';
+}
+
+// A caller that is no agent, such as a command typed on nixie's own machine.
+export interface SystemCaller {
+  readonly name: string;
+  readonly actorID: string;
+
+  // as a rule in words reads it, after "it comes from"
+  readonly words: string;
+}
+
+export interface Callers {
+  readonly agents: readonly NamedAgent[];
+  readonly system: readonly SystemCaller[];
+}
 
 // The places a rule lists, or none for an action that reaches no place outside nixie.
 export type PlaceReach = NonNullable<NonNullable<MatchFields['impact']>['destinations']>;
@@ -121,6 +174,9 @@ export interface InstalledNames {
   readonly effects: ReadonlySet<string>;
   readonly placeLists: ReadonlySet<string>;
   readonly causeTypes: ReadonlySet<string>;
+
+  // the actor of each agent and of each caller that is no agent
+  readonly actorIDs: ReadonlySet<string>;
 }
 
 // How an operation has its arguments, as it is installed now, for the rule offered for it.
