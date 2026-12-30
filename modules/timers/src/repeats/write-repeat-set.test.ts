@@ -114,6 +114,25 @@ test('it keeps a skip when weekdays are reordered', async () => {
   expect(next).toStrictEqual({ nextAtMs: Date.parse('2027-06-02T07:00Z') });
 });
 
+test('it keeps a skip when the times of day are reordered, and one is given twice', async () => {
+  const ctx = await setupTest();
+
+  await ctx.repeat({
+    schedule: { ...ctx.daily.schedule, repeat: { frequency: 'daily', at: ['07:00', '19:00'] } },
+  });
+
+  await ctx.skip();
+
+  const next = await ctx.repeat({
+    schedule: {
+      ...ctx.daily.schedule,
+      repeat: { frequency: 'daily', at: ['19:00', '07:00', '19:00'] },
+    },
+  });
+
+  expect(next).toStrictEqual({ nextAtMs: Date.parse('2027-06-01T19:00Z') });
+});
+
 test('it keeps a postponement when months and month days are reordered', async () => {
   const ctx = await setupTest();
 

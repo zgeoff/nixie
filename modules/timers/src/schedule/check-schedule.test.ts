@@ -13,135 +13,98 @@ function setupTest() {
   };
 }
 
-test('it fills the start date with the local date of now and sorts the times', () => {
-  const ctx = setupTest();
-  const checked = ctx.check({ repeat: { frequency: 'daily', at: ['17:00', '09:00', '17:00'] } });
-
-  expect(checked).toStrictEqual({
-    status: 'ok',
-    schedule: {
-      repeat: { frequency: 'daily', at: ['09:00', '17:00'], starts: '2026-11-21' },
-      zone: 'owner',
-      catchUp: 'once',
-    },
-  });
-});
-
-test('it keeps a start date it is given', () => {
-  const ctx = setupTest();
-
-  const checked = ctx.check({
-    repeat: {
-      frequency: 'weekly',
-      interval: 2,
-      byDay: ['mon'],
-      at: ['09:00'],
-      starts: '2026-11-09',
-    },
-  });
-
-  expect(checked).toMatchObject({ status: 'ok', schedule: { repeat: { starts: '2026-11-09' } } });
-});
-
 test.each([
   [
     'a daily schedule with no times',
     { repeat: { frequency: 'daily' } },
-    'AT_REQUIRED',
+    /needs the times of day it comes at: add repeat\.at, such as 09:00\.$/u,
     'repeat.at',
   ],
   [
     'an hourly schedule with times',
     { repeat: { frequency: 'hourly', at: ['09:00'] } },
-    'AT_NOT_ALLOWED',
+    /so drop repeat\.at\. To limit it to a part of the day, set hours/u,
     'repeat.at',
   ],
   [
     'an nth weekday on a weekly schedule',
     { repeat: { frequency: 'weekly', byDay: [{ day: 'fri', nth: -1 }], at: ['09:00'] } },
-    'NTH_NOT_ALLOWED',
+    /can't name the nth weekday of a month\. Drop nth, or set frequency to monthly\.$/u,
     'repeat.byDay',
   ],
   [
     'a day of the month on a weekly schedule',
     { repeat: { frequency: 'weekly', byMonthDay: [1], at: ['09:00'] } },
-    'BY_MONTH_DAY_NOT_ALLOWED',
+    /so drop repeat\.byMonthDay, or set frequency to monthly\.$/u,
     'repeat.byMonthDay',
   ],
   [
     'an interval above 1 with no start date',
     { repeat: { frequency: 'weekly', interval: 2, byDay: ['mon'], at: ['09:00'] } },
-    'STARTS_REQUIRED',
+    /^An interval above 1 counts from a start date: add repeat\.starts, such as 2026-11-23\.$/u,
     'repeat.starts',
   ],
   [
     'a weekly schedule with no day and no start date',
     { repeat: { frequency: 'weekly', at: ['09:00'] } },
-    'STARTS_REQUIRED',
+    /comes on the weekday of its start date: add repeat\.starts, such as 2026-11-23\.$/u,
     'repeat.starts',
   ],
   [
     'a monthly schedule with no day and no start date',
     { repeat: { frequency: 'monthly', at: ['09:00'] } },
-    'STARTS_REQUIRED',
+    /comes on the day of its start date: add repeat\.starts, such as 2026-11-23\.$/u,
     'repeat.starts',
   ],
   [
     'a day that no month has',
     { repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [30], at: ['09:00'] } },
-    'NO_FIRE',
+    /^No time of this repeat comes in the next 400 days\. Check that its days, months and hours leave a time that exists/u,
     'repeat',
   ],
   [
     'a time outside the hours',
     { repeat: { frequency: 'daily', at: ['03:00'] }, hours: { from: '09:00', until: '17:00' } },
-    'NO_FIRE',
+    /^No time of this repeat comes in the next 400 days\. Check that its days, months and hours leave a time that exists/u,
     'repeat',
   ],
   [
     'a minute schedule closer than the minimum gap',
     { repeat: { frequency: 'minutely', interval: 5, starts: '2026-11-21' } },
-    'MIN_GAP',
+    /^Times must come at least 15 minutes apart, and 2 of these are closer\. Widen the interval, or drop a time from at\.$/u,
     'repeat',
   ],
   [
     'two times a day closer than the minimum gap',
     { repeat: { frequency: 'daily', at: ['09:00', '09:10'] } },
-    'MIN_GAP',
+    /^Times must come at least 15 minutes apart, and 2 of these are closer\. Widen the interval, or drop a time from at\.$/u,
     'repeat',
   ],
-])('it refuses %s', (_name, schedule, code, path) => {
+])('it refuses %s', (_name, schedule, sentence, path) => {
   const ctx = setupTest();
-  const checked = ctx.check(schedule);
+  const refusal = ctx.check(schedule);
 
-  expect(checked).toMatchObject({ status: 'refused', code, path });
-
-  expect(checked).toStrictEqual({
-    status: 'refused',
-    code: expect.any(String),
-    path,
-    sentence: expect.stringMatching(/\.$/u),
-  });
+  expect(refusal).toStrictEqual({ path, sentence: expect.stringMatching(sentence) });
 });
 
 test('it accepts an hourly schedule that the hours limit', () => {
   const ctx = setupTest();
 
-  const checked = ctx.check({
+  const refusal = ctx.check({
     repeat: { frequency: 'hourly', byDay: ['mon', 'tue', 'wed', 'thu', 'fri'] },
     hours: { from: '09:00', until: '17:00' },
   });
 
-  expect(checked.status).toBe('ok');
+  expect(refusal).toBeNull();
 });
 
 test('it counts the 400 days from the start date when that lies later than now', () => {
   const ctx = setupTest();
 
-  const checked = ctx.check({
+  const refusal = ctx.check({
     repeat: { frequency: 'daily', at: ['09:00'], starts: '2028-03-01' },
     zone: 'UTC',
   });
 
-  expect(checked.status).toBe('ok');
+  expect(refusal).toBeNull();
 });

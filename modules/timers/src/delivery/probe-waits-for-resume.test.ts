@@ -37,7 +37,7 @@ async function setupTest() {
         kind: 'garden.delivered',
         subject,
         references: buildTimerReferences([]),
-        payload: { key: subject.id, attempt: 0, dueAtMs: 0, payload: {} },
+        payload: { key: subject.id, dueAtMs: 0, payload: {} },
       });
     }
   });

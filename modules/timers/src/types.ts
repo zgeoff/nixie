@@ -95,9 +95,6 @@ export interface Due {
 
   // The time the timer was set for, never moved by a retry.
   readonly dueAtMs: number;
-
-  // 1 on the first try. A crash before commit repeats the same attempt.
-  readonly attempt: number;
   readonly payload: JsonObject;
 
   // The subjects the timer serves, for whoever sets another from this one.

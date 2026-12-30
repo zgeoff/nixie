@@ -17,13 +17,13 @@ export function findScheduleTimeIssue(
       : { kind: 'invalid', path: ['when', 'at'], message: 'Choose a future time.' };
   }
 
-  const checked = checkSchedule(when.schedule, facts);
+  const refusal = checkSchedule(when.schedule, facts);
 
-  return checked.status === 'ok'
+  return refusal === null
     ? undefined
     : {
         kind: 'invalid',
-        path: ['when', 'schedule', ...checked.path.split('.')],
-        message: checked.sentence,
+        path: ['when', 'schedule', ...refusal.path.split('.')],
+        message: refusal.sentence,
       };
 }

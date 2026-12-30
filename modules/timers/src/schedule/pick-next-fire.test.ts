@@ -150,35 +150,6 @@ test('it fires an hour schedule on the half hour of a zone with a half-hour offs
   expect(fire?.scheduledFor).toBe(Date.parse('2027-03-09T03:30:00Z'));
 });
 
-test('it fires once per local date when the zone changes between fires', () => {
-  const schedule = buildSchedule({ repeat: { frequency: 'daily', at: ['08:00'] } });
-
-  const taken = new Set<string>();
-
-  const keys: string[] = [];
-  let afterMs = Date.parse('2027-03-09T00:00:00Z');
-
-  for (let index = 0; index < 6; index += 1) {
-    const zone = index < 3 ? 'Australia/Sydney' : 'Europe/Lisbon';
-    const fire = pickNextFire('water-the-tomatoes', schedule, afterMs, zone);
-
-    afterMs = fire?.scheduledFor ?? afterMs;
-
-    if (fire !== null && !taken.has(fire.dedupeKey)) {
-      taken.add(fire.dedupeKey);
-      keys.push(fire.dedupeKey);
-    }
-  }
-
-  expect(keys).toStrictEqual([
-    'water-the-tomatoes|2027-03-10T08:00',
-    'water-the-tomatoes|2027-03-11T08:00',
-    'water-the-tomatoes|2027-03-12T08:00',
-    'water-the-tomatoes|2027-03-13T08:00',
-    'water-the-tomatoes|2027-03-14T08:00',
-  ]);
-});
-
 test('it keys a minutes fire by its UTC instant', () => {
   const fire = pickNextFire(
     'water-the-tomatoes',

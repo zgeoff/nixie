@@ -26,19 +26,16 @@ export interface TimerPartsOptions {
 
   // The user's zone now. A repeat in the user's zone moves with it.
   readonly readZone?: ReadZone;
-
-  // How often to look for due timers when no commit and no due time woke the worker first.
-  readonly everyMs?: number;
 }
 
-const DEFAULT_EVERY_MS = 60_000;
+// How often to look for due timers when no commit and no due time woke the worker first.
+const EVERY_MS = 60_000;
 const BACK_OFF_MS = 1000;
 
 // What the timers service keeps and runs. Each call builds its own kit, so every host installs a
 // fresh one. handlers may fill up after this, and before the worker runs.
 export function createTimerParts(options: TimerPartsOptions) {
   const handlers = options.handlers;
-  const everyMs = options.everyMs ?? DEFAULT_EVERY_MS;
   const readZone = options.readZone ?? (() => Promise.resolve('UTC'));
 
   const kit = defineFeature<TimersTables>()({
@@ -80,8 +77,8 @@ export function createTimerParts(options: TimerPartsOptions) {
     workers: [
       kit.worker({
         name: 'due-timers',
-        everyMs,
-        backOffMs: Math.min(everyMs, BACK_OFF_MS),
+        everyMs: EVERY_MS,
+        backOffMs: BACK_OFF_MS,
 
         // A pause keeps the times that serve nothing the user let through, and a release wakes it.
         runsWhileHeld: true,

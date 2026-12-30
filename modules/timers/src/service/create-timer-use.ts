@@ -123,7 +123,6 @@ export function createTimerUse<S extends Scope>(options: TimerUseOptions<S>): Ti
           options.onDue(tx, {
             key,
             dueAtMs: due.dueAtMs,
-            attempt: due.attempt,
             payload: due.payload,
             subjects: due.subjects,
             missed: due.missed,

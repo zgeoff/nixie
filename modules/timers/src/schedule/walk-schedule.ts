@@ -222,9 +222,6 @@ function* walkCalendar(
 
       if (scheduledFor > latest) {
         latest = scheduledFor;
-
-        // Date.UTC maps years 0 through 99 to 1900 through 1999.
-        cursor = Math.max(cursor, latest + offsetAt(latest) - 2 * DAY_MS);
         remaining = MAX_SEARCH_STEPS;
 
         yield {

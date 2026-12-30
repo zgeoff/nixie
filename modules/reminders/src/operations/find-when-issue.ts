@@ -19,16 +19,16 @@ export function findWhenIssue(when: ReminderWhen, facts: WhenFacts): InvalidInpu
       : { kind: 'invalid', path: ['when', 'at'], message: PAST.sentence };
   }
 
-  const checked = checkSchedule(when.schedule, {
+  const refusal = checkSchedule(when.schedule, {
     nowMs: facts.nowMs,
     ownerZone: facts.zone,
   });
 
-  return checked.status === 'ok'
+  return refusal === null
     ? null
     : {
         kind: 'invalid',
-        path: ['when', 'schedule', ...checked.path.split('.')],
-        message: checked.sentence,
+        path: ['when', 'schedule', ...refusal.path.split('.')],
+        message: refusal.sentence,
       };
 }

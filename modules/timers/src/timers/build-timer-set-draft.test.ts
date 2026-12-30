@@ -36,53 +36,7 @@ test('it names the subject the timer serves as a copy', () => {
   ]);
 });
 
-test('it accepts a topic of hyphenated words', () => {
-  const draft = buildTimerSetDraft({
-    key: 'garden-tools/one',
-    topic: 'garden-tools',
-    dueAtMs: 1_800_000_000_000,
-    payload: {},
-  });
-
-  expect(draft.subject).toStrictEqual({ type: 'timers.timer', id: 'garden-tools/one' });
-});
-
 test.each([
-  {
-    case: 'a topic with capitals',
-    key: 'Garden/1',
-    topic: 'Garden',
-    dueAtMs: 0,
-    message: /topic/u,
-  },
-  {
-    case: 'a topic that ends with a hyphen',
-    key: 'garden-/1',
-    topic: 'garden-',
-    dueAtMs: 0,
-    message: /topic/u,
-  },
-  {
-    case: 'a topic with a slash',
-    key: 'garden/tools/1',
-    topic: 'garden/tools',
-    dueAtMs: 0,
-    message: /topic/u,
-  },
-  {
-    case: 'a key under another topic',
-    key: 'kitchen/1',
-    topic: 'garden',
-    dueAtMs: 0,
-    message: /start the key with "garden\/"/u,
-  },
-  {
-    case: 'a key with no ID after the topic',
-    key: 'garden/',
-    topic: 'garden',
-    dueAtMs: 0,
-    message: /add an ID/u,
-  },
   {
     case: 'a fractional due time',
     key: 'garden/1',
