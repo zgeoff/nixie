@@ -67,7 +67,7 @@ To check the refusal, queue a rule that names an agent ID no agent has, and send
 reply of the next turn holds the refusal:
 
 ```wringer
-bun verify action script-reply --rule-write '{"name":"no mail","ruling":"deny","effects":["mail.send"],"agents":["zz99"]}' --text 'Refused.'
+bun verify action script-reply --rule-write '{"name":"no mail","ruling":"deny","effects":["mail.send"],"agents":["agn_9kx3"]}' --text 'Refused.'
 ```
 
 Start a mandate. It ends at the next midnight, or when you press "End now":

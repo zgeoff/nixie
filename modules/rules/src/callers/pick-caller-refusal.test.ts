@@ -8,12 +8,12 @@ test('it gives null when every caller is known', () => {
 
 test('it lists the active agents for an unknown ID, and the names for an unknown caller', () => {
   expect(
-    pickCallerRefusal({ agents: ['zz99'], system: ['garden'] }, buildMockCallers()),
+    pickCallerRefusal({ agents: ['agn_9kx3'], system: ['garden'] }, buildMockCallers()),
   ).toStrictEqual({
     code: 'unknown_caller',
     message:
-      'No agent has the ID zz99. Your agents: Aster (agn_4t9q). No caller is named garden. system takes host.',
-    unknownIDs: ['zz99', 'garden'],
+      'No agent has the ID agn_9kx3. Your agents: Aster (agn_4t9q). No caller is named garden. system takes host.',
+    unknownIDs: ['agn_9kx3', 'garden'],
     agents: [{ agentID: 'agn_4t9q', name: 'Aster' }],
   });
 });

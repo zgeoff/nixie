@@ -3247,7 +3247,7 @@ test('it saves no rule for an agent ID that no agent has, and takes the one its 
 
   const unknown = await ctx.callTool('rules_change', {
     kind: 'write',
-    body: { ...rule, agents: ['zz99'] },
+    body: { ...rule, agents: ['agn_9kx3'] },
   });
 
   await ctx.callTool('rules_change', { kind: 'write', body: { ...rule, agents: [agentID] } });
@@ -3255,7 +3255,7 @@ test('it saves no rule for an agent ID that no agent has, and takes the one its 
   const asked = await ctx.readAskedOperations();
 
   expect({ unknown, asked }).toStrictEqual({
-    unknown: expect.stringContaining(`No agent has the ID zz99. Your agents: `),
+    unknown: expect.stringContaining(`No agent has the ID agn_9kx3. Your agents: `),
     asked: ['rules.change'],
   });
 });

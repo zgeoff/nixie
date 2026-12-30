@@ -160,13 +160,13 @@ test.each(['shortID', 'agentID'] as const)(
 
 test('it refuses an agent ID that no agent has, and lists the agents', async () => {
   const ctx = await setupTest();
-  const refused = await ctx.changeRule({ name: 'no notes', ruling: 'deny', agents: ['zz99'] });
+  const refused = await ctx.changeRule({ name: 'no notes', ruling: 'deny', agents: ['agn_9kx3'] });
 
   expect(refused).toMatchObject({
     kind: 'refused',
     refusal: {
       code: 'unknown_caller',
-      message: `No agent has the ID zz99. Your agents: "the assistant" (${ctx.assistant.shortID}), Tern (${ctx.tern.shortID}).`,
+      message: `No agent has the ID agn_9kx3. Your agents: "the assistant" (${ctx.assistant.shortID}), Tern (${ctx.tern.shortID}).`,
     },
   });
 });

@@ -27,12 +27,12 @@ test('it gives each ID and name that no caller has', () => {
   const input: RuleInput = {
     name: 'r',
     ruling: 'ask',
-    agents: ['zz99'],
+    agents: ['agn_9kx3'],
     except: [{ system: ['garden'] }],
   };
 
   expect(toStoredRule(input, buildMockCallers()).unknown).toStrictEqual({
-    agents: ['zz99'],
+    agents: ['agn_9kx3'],
     system: ['garden'],
   });
 });
