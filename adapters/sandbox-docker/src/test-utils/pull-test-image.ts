@@ -1,12 +1,12 @@
-import { requireImage } from '../docker/require-image.ts';
 import { runDocker } from '../docker/run-docker.ts';
-import { TEST_IMAGE } from './constants.ts';
+import { PULL_WAITS_MS, TEST_IMAGE } from './constants.ts';
+import { runTestImagePull } from './run-test-image-pull.ts';
 
 // CI runs this before the Docker tests, so neither a cold pull nor the runner's first container
 // start counts against the first test's limit.
 const pullStartMs = performance.now();
 
-await requireImage('docker', TEST_IMAGE);
+await runTestImagePull('docker', TEST_IMAGE, PULL_WAITS_MS, Bun.sleep);
 
 const runStartMs = performance.now();
 
