@@ -103,14 +103,14 @@ function joinList(items: readonly string[], word: string): string {
   return items.length <= 1 ? last : `${items.slice(0, -1).join(', ')} ${word} ${last}`;
 }
 
-// Agents, and any actor that nothing knows, read as "the agent is", and other callers as where the
-// action comes from.
+// Agents, and any actor that nothing knows, read as "the agent is". With any other caller, each is
+// named as where the action comes from.
 function renderCallers(
   actorIDs: readonly string[],
   callers: Callers,
   renderValue: RenderValue,
 ): string {
-  const agents: string[] = [];
+  const agents: { words: string; isKnown: boolean }[] = [];
   const others: string[] = [];
 
   for (const actorID of actorIDs) {
@@ -120,22 +120,26 @@ function renderCallers(
     if (agent !== undefined) {
       const retired = agent.state === 'retired' ? ' (retired)' : '';
 
-      agents.push(`${renderValue(agent.name)}${retired}`);
+      agents.push({ words: `${renderValue(agent.name)}${retired}`, isKnown: true });
     } else if (caller !== undefined) {
       others.push(caller.words);
-    } else if (actorID.startsWith(FEATURE_ACTOR_PREFIX)) {
+    } else if (callers.workerIDs?.has(actorID)) {
       const feature = actorID.slice(FEATURE_ACTOR_PREFIX.length);
 
       others.push(`nixie's own ${renderValue(feature)} work`);
     } else {
-      agents.push(`the unknown ID ${renderValue(actorID)}`);
+      agents.push({ words: `the unknown ID ${renderValue(actorID)}`, isKnown: false });
     }
   }
 
-  return joinOr([
-    ...(agents.length === 0 ? [] : [`the agent is ${joinOr(agents)}`]),
-    ...(others.length === 0 ? [] : [`it comes from ${joinOr(others)}`]),
-  ]);
+  if (others.length === 0) {
+    return `the agent is ${joinOr(agents.map((agent) => agent.words))}`;
+  }
+
+  // One clause, so no other condition of the rule reads as part of one side of the "or".
+  const named = agents.map((agent) => (agent.isKnown ? `the agent ${agent.words}` : agent.words));
+
+  return `it comes from ${joinOr([...named, ...others])}`;
 }
 
 interface Renderers {

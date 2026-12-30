@@ -55,6 +55,48 @@ test('it shows a saved actor that nothing knows as unknown, and says that it mat
   );
 });
 
+test('it refuses a worker that no installed feature has', async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.desk.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no watering', ruling: 'deny', system: ['system/desc'] },
+  });
+
+  expect(written).toMatchObject({
+    kind: 'refused',
+    refusal: { code: 'unknown_caller', unknownIDs: ['system/desc'] },
+  });
+});
+
+test("it takes an installed feature's worker", async () => {
+  const ctx = await setupTest();
+
+  const written = await ctx.desk.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no watering', ruling: 'deny', system: ['system/desk'] },
+  });
+
+  expect(written).toMatchObject({ kind: 'done' });
+});
+
+test('it takes an edit that only reorders the callers as no change', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.writeRule({ name: 'no runs', ruling: 'deny', system: ['host', 'system/desk'] });
+
+  const rule = await ctx.readRule();
+
+  const edited = await ctx.desk.you.act('rules.change', {
+    kind: 'edit',
+    rule: rule.rule,
+    base: rule.version,
+    body: { ...rule.body, system: ['system/desk', 'host'] },
+  });
+
+  expect(edited).toMatchObject({ kind: 'refused', refusal: { code: 'unchanged' } });
+});
+
 test('it refuses to save a listed body that holds an unknown actor', async () => {
   const ctx = await setupTest();
 

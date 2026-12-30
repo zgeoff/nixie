@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { css } from '../../../styled-system/css';
 import { pageStyles } from '../../../system/shell/page-styles.ts';
+import { isDraftAgent, toggleDraftAgent } from './toggle-draft-agent.ts';
 import type { AgentChoice, CheckDraft, RuleDraft } from './types.ts';
 
 export interface RuleFormProps {
@@ -124,16 +125,9 @@ export function RuleForm(props: RuleFormProps): ReactNode {
           {props.agents.map((agent) => (
             <label className={pageStyles.check} key={agent.agentID}>
               <input
-                checked={draft.agents.includes(agent.id) || draft.agents.includes(agent.agentID)}
+                checked={isDraftAgent(draft, agent)}
                 onChange={(event) => {
-                  const others = draft.agents.filter(
-                    (id) => id !== agent.id && id !== agent.agentID,
-                  );
-
-                  props.onDraft({
-                    ...draft,
-                    agents: event.target.checked ? [...others, agent.id] : others,
-                  });
+                  props.onDraft(toggleDraftAgent(draft, agent, event.target.checked));
                 }}
                 type="checkbox"
               />

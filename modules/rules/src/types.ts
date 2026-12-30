@@ -57,6 +57,10 @@ export interface SystemCaller {
 export interface Callers {
   readonly agents: readonly NamedAgent[];
   readonly system: readonly SystemCaller[];
+
+  // whether the actor ID is one that an installed feature's own worker acts as, which system takes as
+  // itself
+  readonly workerIDs?: ReadonlySet<string>;
 }
 
 // The places a rule lists, or none for an action that reaches no place outside nixie.

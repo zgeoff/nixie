@@ -1,5 +1,4 @@
 import type { Callers } from '../types.ts';
-import { FEATURE_ACTOR_PREFIX } from './constants.ts';
 
 // The actor ID of the caller that a tested action names: an agent ID, a name that system takes, or you.
 // null for one that nothing has.
@@ -15,5 +14,5 @@ export function findAskedActor(askedBy: string, you: string, callers: Callers): 
     return agent?.actorID ?? caller?.actorID ?? null;
   }
 
-  return askedBy.startsWith(FEATURE_ACTOR_PREFIX) ? askedBy : null;
+  return callers.workerIDs?.has(askedBy) === true ? askedBy : null;
 }

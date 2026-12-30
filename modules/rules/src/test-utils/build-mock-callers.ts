@@ -8,6 +8,7 @@ export function buildMockCallers(overrides: Partial<Callers> = {}): Callers {
       { id: 'agn_7h2m', agentID: 'a-2', actorID: 'actor-2', name: 'Tern', state: 'retired' },
     ],
     system: [{ name: 'host', actorID: 'actor-host', words: 'a command typed here' }],
+    workerIDs: new Set(['system/mail']),
     ...overrides,
   };
 }

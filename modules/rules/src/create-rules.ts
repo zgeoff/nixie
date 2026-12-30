@@ -13,6 +13,7 @@ import { defineFeature, done } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
+import { collectWorkerIDs } from './callers/collect-worker-ids.ts';
 import { readCallers } from './callers/read-callers.ts';
 import type { CallerSource } from './callers/read-callers.ts';
 import { toShownRule } from './callers/to-shown-rule.ts';
@@ -213,7 +214,10 @@ export function createRules(options: RulesOptions) {
       ]),
       placeLists: new Set(Object.keys(placeLists)),
       causeTypes: installed.subjectTypes,
-      actorIDs: new Set([...callers.agents, ...callers.system].map((one) => one.actorID)),
+      actorIDs: new Set([
+        ...[...callers.agents, ...callers.system].map((one) => one.actorID),
+        ...collectWorkerIDs(installed),
+      ]),
     };
   };
 

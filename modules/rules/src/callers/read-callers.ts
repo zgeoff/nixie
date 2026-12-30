@@ -1,5 +1,6 @@
 import type { SubjectRef, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { Callers, SystemCaller } from '../types.ts';
+import { collectWorkerIDs } from './collect-worker-ids.ts';
 
 export interface ListedAgent {
   readonly subject: SubjectRef;
@@ -44,5 +45,13 @@ export async function readCallers(
     }),
   );
 
-  return { agents, system: source?.system ?? [] };
+  return {
+    agents,
+    system: source?.system ?? [],
+
+    // Listing what is installed reads every operation, so only a name that could be a worker asks.
+    get workerIDs(): ReadonlySet<string> {
+      return collectWorkerIDs(tx.wired.readInstalled());
+    },
+  };
 }

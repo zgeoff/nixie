@@ -37,6 +37,18 @@ test('it gives each ID and name that no caller has', () => {
   });
 });
 
+test.each(['system/', 'system/maill'])(
+  'it takes %s for no caller, as no installed feature has that worker',
+  (name) => {
+    const input: RuleInput = { name: 'r', ruling: 'deny', system: [name] };
+
+    expect(toStoredRule(input, buildMockCallers()).unknown).toStrictEqual({
+      agents: [],
+      system: [name],
+    });
+  },
+);
+
 test('it keeps a written rule and a saved rule apart as types', () => {
   expectTypeOf<RuleInput>().not.toExtend<RuleBody>();
   expectTypeOf<RuleBody>().not.toExtend<RuleInput>();

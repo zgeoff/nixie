@@ -1,5 +1,4 @@
 import type { Callers, MatchFields, RuleBody, RuleInput, ShownMatchFields } from '../types.ts';
-import { FEATURE_ACTOR_PREFIX } from './constants.ts';
 
 export interface UnknownCallers {
   readonly agents: readonly string[];
@@ -35,7 +34,7 @@ export function toStoredRule(input: RuleInput, callers: Callers): StoredRuleInpu
       ...(others ?? []).map((name) => {
         const caller = callers.system.find((one) => one.name === name);
 
-        if (caller === undefined && !name.startsWith(FEATURE_ACTOR_PREFIX)) {
+        if (caller === undefined && callers.workerIDs?.has(name) !== true) {
           system.add(name);
         }
 

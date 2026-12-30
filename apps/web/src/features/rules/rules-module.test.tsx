@@ -150,14 +150,14 @@ test('it opens the form on a suggested rule, and sends the whole rule as one edi
   });
 });
 
-test('it says the rule it added after Always allow, with each actor by name, and takes it back on Undo', async () => {
+test('it says the rule it added after Always allow, in its words, and takes it back on Undo', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('rules.list', [
     buildMockListedRule({
       rule: 'rule-1',
       version: 1,
-      words: { words: '**Allow** `garden.water` when the actor is `actor-assistant`.' },
+      words: { words: '**Allow** `garden.water` when the agent is `Aster`.' },
     }),
   ]);
 
@@ -183,15 +183,13 @@ test('it says the rule it added after Always allow, with each actor by name, and
 
   const added = await rendered.findByRole('group', { name: 'Rule added' });
 
-  await within(added).findByText('the assistant');
-
   const words = added.textContent;
 
   await ctx.user.click(within(added).getByRole('button', { name: 'Undo' }));
   await rendered.findByText('The rule is gone. nixie asks you again.');
 
   expect({ words, change: ctx.readChanges().at(-1) }).toStrictEqual({
-    words: 'Rule added: Allow garden.water when the actor is the assistant.Undo',
+    words: 'Rule added: Allow garden.water when the agent is Aster.Undo',
     change: { kind: 'retire', rule: 'rule-1', base: 1 },
   });
 });

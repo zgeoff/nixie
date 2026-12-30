@@ -16,6 +16,7 @@ import type { Callers, MatchFields, UseNames } from '../types.ts';
 import type { RuleItems } from './create-rule-items.ts';
 import { isWidening } from './is-widening.ts';
 import type { RuleChange } from './is-widening.ts';
+import { keepCallerOrder } from './keep-caller-order.ts';
 import { renderChange } from './render-change.ts';
 import { toStoredChange } from './to-stored-change.ts';
 import type { StoredChange } from './to-stored-change.ts';
@@ -115,8 +116,15 @@ export function buildChangeRule(
       return { kind: 'missing' } as const;
     }
 
+    const read = input.kind === 'edit' ? await items.read(tx, item) : null;
+
     return match(input)
-      .with({ kind: 'edit' }, (edit) => items.edit(tx, item, { base: edit.base, body: edit.body }))
+      .with({ kind: 'edit' }, (edit) => {
+        const body =
+          read?.kind === 'found' ? keepCallerOrder(read.item.body, edit.body) : edit.body;
+
+        return items.edit(tx, item, { base: edit.base, body });
+      })
       .with({ kind: 'retire' }, (retire) => items.retire(tx, item, retire.base))
       .with({ kind: 'restore' }, (restore) => items.restore(tx, item, restore.base))
       .exhaustive();

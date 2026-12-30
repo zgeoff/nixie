@@ -120,7 +120,9 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   const cards = { reads: 0, ids: new Map<string, string>() };
 
   const ruling = createRules({
-    callers: buildMockCallerSource(),
+    callers: buildMockCallerSource({
+      system: [{ name: 'host', actorID: 'system/host', words: 'a command typed on the host' }],
+    }),
     readNamedUses: () => {
       cards.reads += 1;
 
@@ -306,7 +308,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
         body: {
           name: 'host-issued codes',
           ruling: 'allow',
-          system: ['system/host'],
+          system: ['host'],
           effects: ['devices.issue-operator-code'],
         },
       });
@@ -873,7 +875,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       body: {
         name: 'host codes',
         ruling: 'allow',
-        system: ['system/host'],
+        system: ['host'],
         effects: ['devices.issue-operator-code'],
       },
     });
@@ -903,7 +905,7 @@ test('it refuses the host a code when a deny names that code beside an absent ef
     body: {
       name: 'host codes',
       ruling: 'allow',
-      system: ['system/host'],
+      system: ['host'],
       effects: ['devices.issue-operator-code'],
     },
   });

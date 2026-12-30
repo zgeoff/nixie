@@ -1,5 +1,5 @@
 import type { Callers, MatchFields, RuleBody, RuleInput, ShownMatchFields } from '../types.ts';
-import { FEATURE_ACTOR_PREFIX, UNKNOWN_ACTOR_PREFIX } from './constants.ts';
+import { UNKNOWN_ACTOR_PREFIX } from './constants.ts';
 
 // A saved rule as a person or an agent reads it, which they can write back. An actor that is neither
 // an agent's nor another known caller's reads as unknown.
@@ -18,12 +18,9 @@ export function toShownRule(body: RuleBody, callers: Callers): RuleInput {
       }
 
       const caller = callers.system.find((one) => one.actorID === actorID);
+      const isWorker = caller === undefined && callers.workerIDs?.has(actorID) === true;
 
-      const unnamed = actorID.startsWith(FEATURE_ACTOR_PREFIX)
-        ? actorID
-        : `${UNKNOWN_ACTOR_PREFIX}${actorID}`;
-
-      system.push(caller?.name ?? unnamed);
+      system.push(caller?.name ?? (isWorker ? actorID : `${UNKNOWN_ACTOR_PREFIX}${actorID}`));
     }
 
     return {

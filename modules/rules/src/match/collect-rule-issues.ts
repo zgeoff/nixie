@@ -1,5 +1,4 @@
 import { parseContact } from '@heynixie/kernel';
-import { FEATURE_ACTOR_PREFIX } from '../callers/constants.ts';
 import { checkCondition } from '../condition/check-condition.ts';
 import { PLACE_LIST_NAME } from '../constants.ts';
 import type { InstalledNames, MatchFields, RuleBody } from '../types.ts';
@@ -67,7 +66,6 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
       ),
     ...[...new Set(blocks.flatMap((fields) => fields.actors ?? []))]
       .filter((actorID) => !installed.actorIDs.has(actorID))
-      .filter((actorID) => !actorID.startsWith(FEATURE_ACTOR_PREFIX))
       .map(
         (actorID) =>
           `it names the unknown ID ${actorID}, which no agent or other caller has, so it matches no action`,

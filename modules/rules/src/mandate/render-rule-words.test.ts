@@ -208,7 +208,17 @@ test.each([
   [
     'an agent and another caller',
     ['actor-1', 'actor-host'],
-    'the agent is `Aster` or it comes from a command typed here',
+    'it comes from the agent `Aster` or a command typed here',
+  ],
+  [
+    'two agents and a caller that is no agent',
+    ['actor-1', 'actor-2', 'actor-host'],
+    'it comes from the agent `Aster`, the agent `Tern` (retired) or a command typed here',
+  ],
+  [
+    'a worker that no installed feature has',
+    ['system/maill'],
+    'the agent is the unknown ID `system/maill`',
   ],
 ])('#renderRuleWords names %s', (_case, actors, phrase) => {
   const rule = { ruling: 'deny' as const, actors };
