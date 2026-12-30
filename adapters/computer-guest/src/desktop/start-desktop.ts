@@ -16,9 +16,6 @@ export interface DesktopStart {
   readonly onDisplayExit: () => void;
   readonly log: ProcessSupervision['log'];
   readonly restoreFolder: ProcessSupervision['restoreFolder'];
-
-  // runs the desktop's processes once the files of the last guest are gone
-  readonly runProcesses?: typeof runDesktopProcesses;
 }
 
 // Clears what a guest that a sleep or a time limit ended left of its desktop, and then starts the
@@ -26,9 +23,7 @@ export interface DesktopStart {
 export async function startDesktop(start: DesktopStart): Promise<Desktop> {
   await removeDesktopStaleFiles(start.locations);
 
-  const runProcesses = start.runProcesses ?? runDesktopProcesses;
-
-  return runProcesses(start);
+  return runDesktopProcesses(start);
 }
 
 // Starts the display, waits until it listens, then starts the rest. A supervised process starts again
