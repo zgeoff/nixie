@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.207.0](https://github.com/zgeoff/nixie/compare/v0.206.1...v0.207.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **nixie:** upgrade existing tasks to threads ([#2932](https://github.com/zgeoff/nixie/issues/2932))
+* deliver thread reminders and schedule openings ([#2929](https://github.com/zgeoff/nixie/issues/2929))
+* **conversation:** add continuing ordinary threads ([#2924](https://github.com/zgeoff/nixie/issues/2924))
+* give agents their own identity and access ([#2923](https://github.com/zgeoff/nixie/issues/2923))
+
+### Features
+
+* **conversation:** add continuing ordinary threads ([#2924](https://github.com/zgeoff/nixie/issues/2924)) ([e0b4602](https://github.com/zgeoff/nixie/commit/e0b46027c3dd2b102362275a5b19919e4906430d))
+* deliver thread reminders and schedule openings ([#2929](https://github.com/zgeoff/nixie/issues/2929)) ([a071ee4](https://github.com/zgeoff/nixie/commit/a071ee4484d459dc3a3ef2bb46c5981954a42e94))
+* give agents their own identity and access ([#2923](https://github.com/zgeoff/nixie/issues/2923)) ([84dd5eb](https://github.com/zgeoff/nixie/commit/84dd5ebf4df58d5025a4c4ef1fb1245fd17e8f61))
+* **nixie:** upgrade existing tasks to threads ([#2932](https://github.com/zgeoff/nixie/issues/2932)) ([1d70ddf](https://github.com/zgeoff/nixie/commit/1d70ddf4643dd754c62261270f7b62071d833bd1))
+* preview prompts and inspect model requests ([#2930](https://github.com/zgeoff/nixie/issues/2930)) ([3d216f9](https://github.com/zgeoff/nixie/commit/3d216f94e01fa1bf341a2235452fb7eea9f22030))
+* **threads:** let several agents share a thread ([#2931](https://github.com/zgeoff/nixie/issues/2931)) ([a82216c](https://github.com/zgeoff/nixie/commit/a82216cae6402b6899a4d05c7465cf17f3d5245f))
+* **web:** make the web app usable on a phone ([#2960](https://github.com/zgeoff/nixie/issues/2960)) ([122961c](https://github.com/zgeoff/nixie/commit/122961c8ab7e0c5e0f042a0ed2c1da8ddc9543c8))
+
+
+### Bug Fixes
+
+* **packaging:** preserve documentation links in npm packages ([#2967](https://github.com/zgeoff/nixie/issues/2967)) ([c690759](https://github.com/zgeoff/nixie/commit/c690759cedf9bbdd5e1aa005f37178d6ad4d7dd0))
+* **threads:** keep each agent's transcript when members change ([#2963](https://github.com/zgeoff/nixie/issues/2963)) ([0ec69ca](https://github.com/zgeoff/nixie/commit/0ec69cab9ea94d6e2ab9c8139443307e81defdde))
+
 ## [0.206.1](https://github.com/zgeoff/nixie/compare/v0.206.0...v0.206.1) (2026-12-30)
 
 
