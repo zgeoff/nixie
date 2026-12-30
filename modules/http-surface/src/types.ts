@@ -20,10 +20,6 @@ export interface Presence {
   readonly evidence: JsonValue;
 }
 
-export interface Listing extends WireListing {
-  readonly toolName: string | null;
-}
-
 // An event's clear part, as the log hands it to a follower.
 export interface EventEnvelope {
   readonly seq: number;
@@ -75,7 +71,7 @@ export interface Diverged {
 // What the transport needs of a capability. The kernel's capability fits it as it is.
 export interface OperationCapability {
   // One operation the session may ask for, by its name, or null.
-  readonly findListing: (name: string) => Listing | null;
+  readonly findListing: (name: string) => WireListing | null;
   readonly actByName: (
     name: string,
     input: unknown,
@@ -476,7 +472,7 @@ export interface HTTPTransportOptions {
   readonly openCapability: OpenCapability;
 
   // The operations to show the caller's client now.
-  readonly listOffered: (caller: Caller) => Promise<readonly Listing[]>;
+  readonly listOffered: (caller: Caller) => Promise<readonly WireListing[]>;
   readonly live: LiveFeeds;
   readonly signIn: SessionPort;
 
@@ -543,8 +539,6 @@ export type SignIn =
   | FailedCheck;
 
 export interface RequestContext {
-  readonly request: Request;
-
   // As the request came. A handler takes the session that the implementer checked in its place.
   readonly uncheckedSignIn: SignIn;
 

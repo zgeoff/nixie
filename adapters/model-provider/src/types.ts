@@ -23,7 +23,7 @@ export interface JsonObject {
   readonly [key: string]: JsonValue;
 }
 
-export type ProviderAPI = 'anthropic-messages' | 'openai-responses';
+type ProviderAPI = 'anthropic-messages' | 'openai-responses';
 
 export type ProviderCredential =
   | { readonly kind: 'api_key' }

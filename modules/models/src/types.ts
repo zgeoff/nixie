@@ -169,19 +169,10 @@ export interface ContextWindows {
 
 export type AskedFor = { readonly role: ModelRole } | { readonly agentModel: string };
 
-export type WaitReason =
-  | 'none-chosen'
-  | 'provider-gone'
-  | 'model-gone'
-  | 'not-connected'
-  | 'sign-in-ended'
-  | 'key-refused';
-
 // No request can go out, and text says why, in words for the user.
 export interface WaitingModel {
   readonly kind: 'waiting';
   readonly provider: string | null;
-  readonly reason: WaitReason;
   readonly text: string;
 }
 

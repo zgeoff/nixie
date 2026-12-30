@@ -690,7 +690,6 @@ test('it waits for a new sign-in once the provider ends the old one, and goes on
     held: {
       kind: 'waiting',
       provider: 'orchard',
-      reason: 'sign-in-ended',
       text: 'The orchard ended its sign-in.',
     },
     kindBeforeCode: 'waiting',
