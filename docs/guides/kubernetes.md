@@ -289,13 +289,17 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
      store=$(basename "$NIXIE_DATA_PATH")
      test -f "$store"
      mkdir -m 700 aside
-     mv "$store"* aside/
+     for path in "$store" "${store}-wal" "${store}-shm" "${store}-journal"; do
+       if test -e "$path" || test -L "$path"; then
+         mv -- "$path" aside/
+       fi
+     done
      test -f "aside/$store"
    '
    ```
 
    If the move fails or you lose the connection, leave nixie stopped. Inspect both folders. Continue
-   only when `aside` holds the entire empty store and its files are gone from the store's folder.
+   only when the store and any SQLite sidecars are in `aside` and the original paths are empty.
 
 4. Preview the restore in the same pod.
 
@@ -319,10 +323,14 @@ Skip to [Restore the store](#restore-the-store) on the original cluster.
      cd "$(dirname "$NIXIE_DATA_PATH")"
      store=$(basename "$NIXIE_DATA_PATH")
      test -f "aside/$store"
-     for path in "$store"*; do
+     for path in "$store" "${store}-wal" "${store}-shm" "${store}-journal"; do
        test ! -e "$path" && test ! -L "$path" || exit 1
      done
-     mv -n "aside/$store"* .
+     for path in "$store" "${store}-wal" "${store}-shm" "${store}-journal"; do
+       if test -e "aside/$path" || test -L "aside/$path"; then
+         mv -n -- "aside/$path" .
+       fi
+     done
      rmdir aside
      test -f "$store"
      echo "Store back in place"

@@ -1445,6 +1445,54 @@ test('it refuses a different attachment of the right size while file health repo
   });
 });
 
+test('it refuses before swapping the store when a different attachment of the right size appears during staging', async () => {
+  const ctx = setupTest();
+  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture' });
+  const destination = ctx.writeFilesFolder('kept-files', {});
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('complete', ctx.dataPath, source);
+
+  const before = ctx.readDataFile();
+
+  const restored = await restoreBackup(
+    {
+      ...ctx.buildRequest('complete', destination),
+      listKeptFiles: () => Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
+    },
+    {
+      ...RESTORE_STEPS,
+      writeMissingFiles: (copy, kept, storeStage) =>
+        RESTORE_STEPS.writeMissingFiles(copy, kept, storeStage, {
+          copyAttachment: (backupPath, staged) => {
+            copyFileSync(backupPath, staged);
+            writeFileSync(join(destination, 'beans'), 'a drawing', { flag: 'wx' });
+
+            return Promise.resolve();
+          },
+        }),
+    },
+  );
+
+  expect({
+    restored,
+    storeKept: ctx.readDataFile().equals(before),
+    destination: ctx.readTexts('kept-files'),
+    backup: ctx.readTexts(join('complete', 'files')),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    restored: {
+      kind: 'refused',
+      reason: 'files-missing',
+      detail: expect.stringMatching(/beans.*Move the entry aside/u),
+    },
+    storeKept: true,
+    destination: { beans: 'a drawing' },
+    backup: { beans: 'a picture' },
+    leftovers: [],
+  });
+});
+
 test('it refuses a restore while a directory occupies a required attachment path', async () => {
   const ctx = setupTest();
   const source = ctx.writeFilesFolder('source-files', { beans: 'a picture' });
