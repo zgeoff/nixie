@@ -12,7 +12,6 @@ import type { AgentChoice, RuleDraft, RuleInput } from './types.ts';
 export function buildRuleDraft(
   body: RuleInput,
   zone: string,
-  bareType: string | null,
   choices: readonly AgentChoice[],
 ): RuleDraft {
   const {
@@ -39,10 +38,10 @@ export function buildRuleDraft(
 
   const partOf = [
     ...(cause ?? []),
-    ...(subjects ?? []).map((subject) => formatSubjectLine(subject, bareType)),
+    ...(subjects ?? []).map((subject) => `${subject.type} ${subject.id}`),
   ].join('\n');
 
-  const isPartOfShown = isSameValue(parsePartOfLines(partOf, bareType), {
+  const isPartOfShown = isSameValue(parsePartOfLines(partOf), {
     ...(cause === undefined ? {} : { cause }),
     ...(subjects === undefined ? {} : { subjects }),
   });
@@ -89,16 +88,6 @@ export function buildRuleDraft(
     note: note ?? '',
     rest: Object.keys(rest).length === 0 ? '' : JSON.stringify(rest, null, 2),
   };
-}
-
-// An ID with a space or a dot would read back as something else, so it keeps its type.
-function formatSubjectLine(
-  subject: NonNullable<RuleInput['subjects']>[number],
-  bareType: string | null,
-): string {
-  return subject.type === bareType && !/[\s.]/u.test(subject.id)
-    ? subject.id
-    : `${subject.type} ${subject.id}`;
 }
 
 function formatPlaces(destinations: NonNullable<RuleInput['impact']>['destinations']): string {

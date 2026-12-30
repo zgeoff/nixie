@@ -7,7 +7,7 @@ import { isDraftAgent, toggleDraftAgent } from './toggle-draft-agent.ts';
 test.each(['agn_4t9q', 'a-1'])(
   '#isDraftAgent finds %s in everything else, where a draft made before the list loaded holds it',
   (id) => {
-    const draft = buildRuleDraft({ name: 'r', ruling: 'ask', agents: [id] }, 'UTC', null, []);
+    const draft = buildRuleDraft({ name: 'r', ruling: 'ask', agents: [id] }, 'UTC', []);
 
     expect(isDraftAgent(draft, { id: 'agn_4t9q', agentID: 'a-1', name: 'Aster' })).toBeTrue();
   },
@@ -22,14 +22,12 @@ test('#toggleDraftAgent takes an unticked agent out of everything else too', () 
       uses: [{ type: 'skills.skill' }],
     },
     'UTC',
-    null,
     [],
   );
 
   const built = buildRuleBody(
     toggleDraftAgent(draft, { id: 'agn_4t9q', agentID: 'a-1', name: 'Aster' }, false),
     'UTC',
-    null,
   );
 
   expect(built).toStrictEqual({

@@ -20,7 +20,6 @@ function setupTest() {
         {
           name: 'garden',
           readZone: () => Promise.resolve('Europe/London'),
-          ruleSubject: 'garden.bed',
         },
       ],
       nixie: stub.nixie,
@@ -59,32 +58,6 @@ test('it writes the rule you filled in, and opens its page', async () => {
           price: { atMost: 20 },
         },
         checks: [{ arg: 'account', op: 'eq', value: 'garden' }],
-      },
-    },
-  ]);
-});
-
-test('it takes the ID of one thing alone, with the type that a feature names for it', async () => {
-  const ctx = setupTest();
-
-  const name = await ctx.rendered.findByLabelText('Name');
-
-  await ctx.user.type(name, 'the first bed');
-  await ctx.user.type(ctx.rendered.getByLabelText(/^Part of/u), 'tasks.run{Enter}bed-1');
-  await ctx.user.click(ctx.rendered.getByRole('button', { name: 'Save' }));
-
-  await waitFor(() => {
-    expect(ctx.readChanges()).toHaveLength(1);
-  });
-
-  expect(ctx.readChanges().map((call) => call.input)).toStrictEqual([
-    {
-      kind: 'write',
-      body: {
-        name: 'the first bed',
-        ruling: 'allow',
-        cause: ['tasks.run'],
-        subjects: [{ type: 'garden.bed', id: 'bed-1' }],
       },
     },
   ]);

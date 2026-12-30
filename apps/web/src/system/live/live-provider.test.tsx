@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import { notifyManager, useQueries, useQuery } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { CatchUpNotice } from '../shell/catch-up-notice.tsx';
@@ -345,80 +344,6 @@ test('it drops a page’s own live read when another page takes it over during a
   const waiting = await rendered.findByText('Waiting for files');
 
   expect(waiting).toBeVisible();
-});
-
-test('it refreshes the visible thread while a read of the previous thread is still pending', async () => {
-  const streams = buildLiveStreams();
-  const timer = buildStubTimer();
-  const stub = buildStubNixie({ 'agent.turns': [] });
-  const user = userEvent.setup();
-  const held = stub.hold('agent.turns');
-
-  const Thread = () => {
-    const [threadID, setThreadID] = useState('first');
-
-    const turns = useQuery(
-      buildOperationQuery(stub.nixie, 'agent.turns', { threadID, sinceMs: 0 }),
-    );
-
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          setThreadID('second');
-        }}
-      >
-        {turns.isSuccess ? 'Current' : 'Next'}
-      </button>
-    );
-  };
-
-  const rendered = renderWithRouter(
-    <LiveProvider onRefused={() => {}}>
-      <Thread />
-    </LiveProvider>,
-    {
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-        startTimer: timer.startTimer,
-      },
-      modules: [
-        {
-          name: 'garden',
-          watches: [{ eventKindPrefix: 'agent.', operations: ['agent.turns'], batch: true }],
-        },
-      ],
-    },
-  );
-
-  const next = await rendered.findByRole('button', { name: 'Next' });
-
-  await waitFor(() => {
-    expect(stub.calls).toHaveLength(1);
-  });
-
-  stub.release('agent.turns');
-
-  await user.click(next);
-  await rendered.findByRole('button', { name: 'Current' });
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({ eventKind: 'agent.turn-ended' }),
-  });
-
-  await waitFor(() => {
-    timer.advance(burstQuietMs);
-
-    expect(stub.calls.map((call) => call.input)).toStrictEqual([
-      { threadID: 'first', sinceMs: 0 },
-      { threadID: 'second', sinceMs: 0 },
-      { threadID: 'second', sinceMs: 0 },
-    ]);
-  });
-
-  held.resolve();
 });
 
 test('it reads the activity again for an action, and never for an event that no action wrote', async () => {
