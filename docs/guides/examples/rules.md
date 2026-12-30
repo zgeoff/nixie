@@ -31,6 +31,19 @@ mail and texts through to everyone there.
 
 With this rule, nixie also asks before an agent saves a fact while working in another thread.
 
+## Ask before one agent sends mail
+
+| Field           | Value             |
+| --------------- | ----------------- |
+| Name            | `ask-before-mail` |
+| What nixie does | Ask me first      |
+| Agents          | tick the agent    |
+| Actions         | `mail.send`       |
+
+With this rule, nixie asks before that agent sends mail. Leave each agent unticked for a rule that
+covers every caller. A rule that asks or refuses for your first agent covers each agent you add
+later too. When the assistant writes the rule, it names each agent by its agent ID.
+
 ## Keep a topic out of memory
 
 | Field           | Value                                                 |
