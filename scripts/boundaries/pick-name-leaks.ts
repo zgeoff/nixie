@@ -49,6 +49,12 @@ const owned = {
 
 const exceptions = [
   {
+    where: 'modules/versions/src',
+    names: ['agent', 'agents'],
+    reason:
+      'an item belongs to the agent that made it unless it is marked system, and the features share that one rule here, knowing an agent only by the ID that the distribution gives',
+  },
+  {
     where: 'testing/distribution/src',
     names: serviceNames,
     reason: 'it starts every core service that a feature can use, as a distribution does',
