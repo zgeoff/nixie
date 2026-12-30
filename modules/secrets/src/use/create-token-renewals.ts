@@ -77,7 +77,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
   const runs = new Map<string, symbol>();
   const troubles = new Map<string, CountedTrouble>();
 
-  // When each short-lived token that the scrub knows ends, or Infinity when no provider said.
+  // When each token that the scrub knows ends, or Infinity for a stored one and when no provider said.
   const endings = new Map<string, number>();
 
   // An ended token opens nothing, and the scrub's patterns for a long one take most of a megabyte.
@@ -156,10 +156,10 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       endings.set(value, Math.max(endings.get(value) ?? 0, saidEndMs));
 
       // a provider may give one token as both, and the stored one stays known
-      endings.delete(stored.value);
+      endings.set(stored.value, Infinity);
 
       if (next !== undefined) {
-        endings.delete(next);
+        endings.set(next, Infinity);
       }
 
       dropEnded(gotAtMs);
