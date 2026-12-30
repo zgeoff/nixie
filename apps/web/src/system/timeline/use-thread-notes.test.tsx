@@ -8,7 +8,7 @@ import type { TimelineMessage } from './types.ts';
 import { useThreadNotes } from './use-thread-notes.tsx';
 
 interface TimelineProps {
-  readonly threadID: string;
+  readonly inboxID: string;
 }
 
 function setupTest() {
@@ -19,7 +19,7 @@ function setupTest() {
   ];
 
   const Timeline = (props: TimelineProps): ReactNode => {
-    const notes = useThreadNotes({ threadID: props.threadID, inboxIDs: [] }, messages);
+    const notes = useThreadNotes({ inboxIDs: [props.inboxID] }, messages);
 
     return (
       <ol>
@@ -38,19 +38,19 @@ function setupTest() {
   };
 
   return {
-    renderTimeline: (threadID: string, modules: readonly WebModule<string>[]) =>
-      render(<Timeline threadID={threadID} />, { nixie: buildStubNixie({}).nixie, modules }),
+    renderTimeline: (inboxID: string, modules: readonly WebModule<string>[]) =>
+      render(<Timeline inboxID={inboxID} />, { nixie: buildStubNixie({}).nixie, modules }),
   };
 }
 
 test("it shows each module's notes of a thread at the end of the turn they came in", () => {
   const ctx = setupTest();
 
-  const rendered = ctx.renderTimeline('orchard', [
+  const rendered = ctx.renderTimeline('orchard-inbox', [
     {
       name: 'moments',
       useTimelineNotes: (thread) => ({
-        notes: thread.threadID === 'orchard' ? [{ key: 'm1', atMs: 2000 }] : [],
+        notes: thread.inboxIDs.includes('orchard-inbox') ? [{ key: 'm1', atMs: 2000 }] : [],
         isFailed: false,
         retry: () => {},
         render: (notes) => <p>Kept {notes.map((note) => note.key).join(' ')}.</p>,

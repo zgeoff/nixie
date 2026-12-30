@@ -90,7 +90,7 @@ test('it marks optional fields and writes each field mark as a comment above its
     [
       '    readonly output: {',
       '      // field: id of example.note',
-      '      readonly noteID: string;',
+      "      readonly noteID: (string & { readonly subjectType?: 'example.note' });",
       '',
       '      // field: time',
       "      readonly 'due-at'?: number;",

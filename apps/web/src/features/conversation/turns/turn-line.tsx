@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../../styled-system/css';
 import { ReplyText } from '../../../system/text/reply-text.tsx';
+import type { InboxID } from '../../../system/types.ts';
 import { RuleLine } from '../rule-line.tsx';
 import type { Message } from '../types.ts';
 import { formatRenewal } from './format-renewal.ts';
@@ -15,7 +16,7 @@ export interface TurnLineProps {
   readonly entry: TurnEntry;
   readonly messages: readonly Message[];
   readonly youID: string;
-  readonly threadID?: string | undefined;
+  readonly threadID?: InboxID | undefined;
 
   // who wrote a line that names no agent
   readonly agentLabel?: string | undefined;

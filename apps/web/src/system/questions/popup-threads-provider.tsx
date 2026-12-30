@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCallback, useMemo, useState } from 'react';
+import type { InboxID } from '../types.ts';
 import { PopupThreadsContext } from './popup-threads-context.ts';
 
 export interface PopupThreadsProviderProps {
@@ -10,7 +11,7 @@ export interface PopupThreadsProviderProps {
 export function PopupThreadsProvider(props: PopupThreadsProviderProps): ReactNode {
   const [shownIDs, setShownIDs] = useState<readonly string[]>([]);
 
-  const show = useCallback((threadID: string) => {
+  const show = useCallback((threadID: InboxID) => {
     setShownIDs((current) => [...current, threadID]);
 
     return () => {

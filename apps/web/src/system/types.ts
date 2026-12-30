@@ -11,6 +11,11 @@ import type { StartTimer } from './utils/start-platform-timer.ts';
 
 export type { OperationName, WireEvent } from '@heynixie/contract';
 
+// The ID of one agent's inbox in a conversation. nixie files what an agent does under its inbox, and
+// calls that a thread too. The main conversation's first inbox shares its conversation's ID, so a mix-up
+// shows on every other page alone.
+export type InboxID = string & { readonly subjectType?: 'threads.thread' };
+
 // Whether the page is on screen. It is not while its tab is in the background or its window is
 // minimized, nor once the user left it for another page and the browser keeps it for Back.
 export interface PageView {

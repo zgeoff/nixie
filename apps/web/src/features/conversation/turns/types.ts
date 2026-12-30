@@ -1,5 +1,6 @@
 import type { OutputOf } from '@heynixie/contract';
 import type { ActionRecord } from '../../../system/activity/types.ts';
+import type { InboxID } from '../../../system/types.ts';
 import type { TranscriptRecord } from '../types.ts';
 
 export type Turn = OutputOf<'agent.turns'>[number];
@@ -27,7 +28,7 @@ export interface PlacedTool {
 export type TurnEntry = {
   readonly key: string;
   readonly atMs: number;
-  readonly inboxID?: string;
+  readonly inboxID?: InboxID;
   readonly agentLabel?: string;
 } & (
   | {

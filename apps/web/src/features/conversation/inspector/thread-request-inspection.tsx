@@ -6,7 +6,7 @@ import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
 import { isModelMessage } from '../is-model-message.ts';
 import type { Turn } from '../turns/types.ts';
-import type { Message } from '../types.ts';
+import type { Message, ThreadID } from '../types.ts';
 import { makeInspectionReader } from './make-inspection-reader.ts';
 import { RequestInspection } from './request-inspection.tsx';
 
@@ -17,7 +17,7 @@ interface ThreadRequestInspectionProps {
   readonly labels: ReadonlyMap<string, string>;
   readonly messages: readonly Message[];
   readonly revision: number;
-  readonly threadID: string;
+  readonly threadID: ThreadID;
   readonly turns: readonly Turn[];
 }
 

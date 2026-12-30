@@ -1,6 +1,6 @@
 import { runRead } from '../../../system/act/run-read.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
-import type { NixieClient } from '../../../system/types.ts';
+import type { InboxID, NixieClient } from '../../../system/types.ts';
 import { sortValues } from '../../../system/utils/sort-values.ts';
 import type { Turn, TurnWindow } from './types.ts';
 
@@ -12,7 +12,7 @@ const mostTurns = 200;
 export async function readTurns(
   nixie: NixieClient,
   window: TurnWindow,
-  threadID = CONVERSATION_THREAD_ID,
+  threadID: InboxID = CONVERSATION_THREAD_ID,
 ): Promise<readonly Turn[]> {
   const turns = new Map<string, Turn>();
 

@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import { css } from '../../styled-system/css';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
+import type { InboxID } from '../../system/types.ts';
 import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { UnsentItem } from '../../system/unsent/unsent-item.tsx';
 import { MessageItem } from './message-item.tsx';
@@ -13,7 +14,7 @@ import type { Message } from './types.ts';
 
 export interface ConversationListProps {
   readonly messages: readonly Message[];
-  readonly threadID?: string | undefined;
+  readonly threadID?: InboxID | undefined;
   readonly agentLabel?: string | undefined;
 
   // the files the assistant sent, by the reply they stand under

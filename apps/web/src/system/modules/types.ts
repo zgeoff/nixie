@@ -6,7 +6,7 @@ import type { LaterSettings } from '../questions/build-later-times.ts';
 import type { SchemaDraft } from '../questions/collect-edits.ts';
 import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
 import type { InspectionSelection, ReadInspectedInput } from '../timeline/inspection/types.ts';
-import type { NixieClient, WireEvent } from '../types.ts';
+import type { InboxID, NixieClient, WireEvent } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
 
 export interface SubjectRef {
@@ -56,11 +56,9 @@ export interface TimelineNote {
 }
 
 export interface ShownThread {
-  readonly threadID: string;
-
   // The inbox of each agent that takes part or left. What an agent did names its inbox, never the
   // thread.
-  readonly inboxIDs: readonly string[];
+  readonly inboxIDs: readonly InboxID[];
 }
 
 // One module's notes, which it shows itself as one group at the end of each turn.
@@ -79,7 +77,7 @@ export interface ShownItem {
 
 export interface ShownItemsProps {
   readonly items: readonly ShownItem[];
-  readonly threadID: string;
+  readonly threadID: InboxID;
 
   // when the turn ended, or null while it still works
   readonly untilMs: number | null;
@@ -96,7 +94,7 @@ export interface ShownItemsView {
 }
 
 export interface ModelRequestProps {
-  readonly threadID: string;
+  readonly threadID: InboxID;
   readonly requestID: string;
 
   // when it went to the model

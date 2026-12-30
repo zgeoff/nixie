@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { useWebModules } from '../../../system/modules/use-web-modules.ts';
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
+import type { InboxID } from '../../../system/types.ts';
 import { collectShownItems } from './collect-shown-items.ts';
 import { formatToolsLine } from './format-tools-line.ts';
 import { ToolItem } from './tool-item.tsx';
@@ -10,7 +11,7 @@ import type { TurnEntry } from './types.ts';
 
 export interface ToolsLineProps {
   readonly entry: Extract<TurnEntry, { kind: 'tools' }>;
-  readonly threadID?: string | undefined;
+  readonly threadID?: InboxID | undefined;
 }
 
 const list = css({ display: 'flex', flexDirection: 'column', gap: '1', paddingInlineStart: '4' });

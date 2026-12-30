@@ -55,7 +55,7 @@ declare module '@heynixie/contract' {
         readonly startedAtMs: number;
         readonly endedAtMs: number | null;
         readonly outcome: 'finished' | 'interrupted' | 'failed' | 'limit' | null;
-        readonly replyID: string | null;
+        readonly replyID: (string & { readonly subjectType?: 'threads.message' }) | null;
         readonly lastRequestID?: string;
         readonly tools: readonly {
           readonly name: string;
@@ -80,7 +80,7 @@ declare module '@heynixie/contract' {
             | 'interrupted'
             | 'unknown'
             | null;
-          readonly actionID: string | null;
+          readonly actionID: (string & { readonly subjectType?: 'kernel.action' }) | null;
         }[];
         readonly context: {
           readonly tokens: number;
@@ -102,11 +102,11 @@ declare module '@heynixie/contract' {
     readonly 'agents.choose-default': {
       readonly input: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
       };
       readonly output: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
       };
       readonly refusal:
         | {
@@ -177,12 +177,12 @@ declare module '@heynixie/contract' {
     readonly 'agents.clone': {
       readonly input: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
         readonly name: string;
       };
       readonly output: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
         readonly version: number;
       };
       readonly refusal:
@@ -265,7 +265,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
         readonly version: number;
       };
       readonly refusal:
@@ -337,7 +337,7 @@ declare module '@heynixie/contract' {
     readonly 'agents.edit': {
       readonly input: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
         readonly name?: string;
         readonly model?: string | null;
         readonly memory?: boolean;
@@ -420,7 +420,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly agents: readonly {
           // field: id of agents.agent
-          readonly agentID: string;
+          readonly agentID: string & { readonly subjectType?: 'agents.agent' };
           readonly name: string | null;
           readonly state: 'active' | 'retired' | 'held';
           readonly isOriginal: boolean;
@@ -437,7 +437,7 @@ declare module '@heynixie/contract' {
             readonly shortID: string;
           }[];
         }[];
-        readonly defaultAgentID: string | null;
+        readonly defaultAgentID: (string & { readonly subjectType?: 'agents.agent' }) | null;
       };
       readonly refusal: never;
     };
@@ -447,11 +447,11 @@ declare module '@heynixie/contract' {
     readonly 'agents.retire': {
       readonly input: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
       };
       readonly output: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
       };
       readonly refusal:
         | {
@@ -522,12 +522,12 @@ declare module '@heynixie/contract' {
     readonly 'calls.answer': {
       readonly input: {
         // field: id of calls.call
-        readonly callID: string;
+        readonly callID: string & { readonly subjectType?: 'calls.call' };
         readonly tabID: string;
       };
       readonly output: {
         // field: id of calls.call
-        readonly callID: string;
+        readonly callID: string & { readonly subjectType?: 'calls.call' };
         readonly threadID: string;
       };
       readonly refusal:
@@ -578,7 +578,7 @@ declare module '@heynixie/contract' {
     readonly 'calls.decline': {
       readonly input: {
         // field: id of calls.call
-        readonly callID: string;
+        readonly callID: string & { readonly subjectType?: 'calls.call' };
       };
       readonly output: {
         readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped';
@@ -605,7 +605,7 @@ declare module '@heynixie/contract' {
     readonly 'calls.hang-up': {
       readonly input: {
         // field: id of calls.call
-        readonly callID: string;
+        readonly callID: string & { readonly subjectType?: 'calls.call' };
       };
       readonly output: {
         readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped';
@@ -624,12 +624,12 @@ declare module '@heynixie/contract' {
     readonly 'calls.listen': {
       readonly input: {
         // field: id of calls.call
-        readonly callID: string;
+        readonly callID: string & { readonly subjectType?: 'calls.call' };
         readonly tabID: string;
       };
       readonly output: {
         // field: id of calls.call
-        readonly callID: string;
+        readonly callID: string & { readonly subjectType?: 'calls.call' };
       };
       readonly refusal:
         | {
@@ -645,7 +645,7 @@ declare module '@heynixie/contract' {
     readonly 'calls.read': {
       readonly input: {
         // field: id of calls.call
-        readonly callID?: string;
+        readonly callID?: string & { readonly subjectType?: 'calls.call' };
       };
       readonly output: {
         readonly isConnected: boolean;
@@ -664,7 +664,7 @@ declare module '@heynixie/contract' {
         };
         readonly call: {
           // field: id of calls.call
-          readonly callID: string;
+          readonly callID: string & { readonly subjectType?: 'calls.call' };
           readonly threadID: string;
           readonly state: 'ringing' | 'connecting' | 'live';
           readonly isHere: boolean;
@@ -689,7 +689,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of calls.call
-        readonly callID: string;
+        readonly callID: string & { readonly subjectType?: 'calls.call' };
         readonly threadID: string;
       };
       readonly refusal:
@@ -706,7 +706,7 @@ declare module '@heynixie/contract' {
     readonly 'code.forget': {
       readonly input: {
         // field: id of code.run
-        readonly run: string;
+        readonly run: string & { readonly subjectType?: 'code.run' };
       };
       readonly output: {
         readonly kind: 'forgotten';
@@ -721,10 +721,10 @@ declare module '@heynixie/contract' {
     // effects: code.read-sent
     readonly 'code.read-sent': {
       readonly input: {
-        readonly fileIDs: readonly string[];
+        readonly fileIDs: readonly (string & { readonly subjectType?: 'files.file' })[];
       };
       readonly output: {
-        readonly sent: readonly string[];
+        readonly sent: readonly (string & { readonly subjectType?: 'files.file' })[];
       };
       readonly refusal: never;
     };
@@ -742,10 +742,10 @@ declare module '@heynixie/contract' {
           readonly fileID?: string;
 
           // field: id of notebook.note
-          readonly noteID?: string;
+          readonly noteID?: string & { readonly subjectType?: 'notebook.note' };
 
           // field: id of web.page
-          readonly pageID?: string;
+          readonly pageID?: string & { readonly subjectType?: 'web.page' };
         }[];
         readonly skills?: readonly string[];
       };
@@ -753,7 +753,7 @@ declare module '@heynixie/contract' {
         readonly kind: 'ran';
 
         // field: id of code.run
-        readonly run: string;
+        readonly run: string & { readonly subjectType?: 'code.run' };
         readonly exitCode: number | null;
         readonly signal: string | null;
         readonly stdout: {
@@ -823,11 +823,11 @@ declare module '@heynixie/contract' {
     readonly 'coding.close': {
       readonly input: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
       };
       readonly output: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
       };
       readonly refusal:
         | {
@@ -898,11 +898,11 @@ declare module '@heynixie/contract' {
     readonly 'coding.forget': {
       readonly input: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
       };
       readonly output: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
       };
       readonly refusal:
         | {
@@ -945,7 +945,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly sessions: readonly {
           // field: id of coding.session
-          readonly codingID: string;
+          readonly codingID: string & { readonly subjectType?: 'coding.session' };
 
           // field: outside-text
           readonly name: string;
@@ -970,12 +970,12 @@ declare module '@heynixie/contract' {
     readonly 'coding.message': {
       readonly input: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
         readonly text: string;
       };
       readonly output: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
 
         // field: outside-text
         readonly messageID: string;
@@ -1017,12 +1017,12 @@ declare module '@heynixie/contract' {
     readonly 'coding.open': {
       readonly input: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
         readonly before?: number;
       };
       readonly output: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
 
         // field: outside-text
         readonly name: string;
@@ -1113,7 +1113,7 @@ declare module '@heynixie/contract' {
     readonly 'coding.read': {
       readonly input: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
         readonly prompt?: boolean;
         readonly turns?: number;
         readonly notes?: {
@@ -1220,11 +1220,11 @@ declare module '@heynixie/contract' {
     readonly 'coding.stop': {
       readonly input: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
       };
       readonly output: {
         // field: id of coding.session
-        readonly codingID: string;
+        readonly codingID: string & { readonly subjectType?: 'coding.session' };
         readonly state: 'ended' | 'let-go' | 'stopping';
       };
       readonly refusal:
@@ -1344,11 +1344,11 @@ declare module '@heynixie/contract' {
     readonly 'conversation.add-agent': {
       readonly input: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
 
         // field: id of conversation.thread
-        readonly threadID: string;
-        readonly share?: readonly string[];
+        readonly threadID: string & { readonly subjectType?: 'conversation.thread' };
+        readonly share?: readonly (string & { readonly subjectType?: 'conversation.message' })[];
       };
       readonly output: {
         readonly threadID: string;
@@ -1394,11 +1394,11 @@ declare module '@heynixie/contract' {
     readonly 'conversation.cancel-schedule': {
       readonly input: {
         // field: id of conversation.schedule
-        readonly scheduleID: string;
+        readonly scheduleID: string & { readonly subjectType?: 'conversation.schedule' };
       };
       readonly output: {
         // field: id of conversation.schedule
-        readonly scheduleID: string;
+        readonly scheduleID: string & { readonly subjectType?: 'conversation.schedule' };
       };
       readonly refusal: {
         readonly kind:
@@ -1419,7 +1419,7 @@ declare module '@heynixie/contract' {
         readonly model: string | null;
 
         // field: id of conversation.thread
-        readonly threadID: string;
+        readonly threadID: string & { readonly subjectType?: 'conversation.thread' };
         readonly agentID: string;
       };
       readonly output: {
@@ -1490,7 +1490,7 @@ declare module '@heynixie/contract' {
     readonly 'conversation.edit-schedule': {
       readonly input: {
         // field: id of conversation.schedule
-        readonly scheduleID: string;
+        readonly scheduleID: string & { readonly subjectType?: 'conversation.schedule' };
         readonly message?: string;
         readonly when?:
           | {
@@ -1537,7 +1537,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of conversation.schedule
-        readonly scheduleID: string;
+        readonly scheduleID: string & { readonly subjectType?: 'conversation.schedule' };
         readonly timing: string;
         readonly next: readonly number[];
       };
@@ -1583,10 +1583,12 @@ declare module '@heynixie/contract' {
     // effects: conversation.forget
     readonly 'conversation.forget': {
       readonly input: {
-        readonly messageID?: string;
+        readonly messageID?:
+          | (string & { readonly subjectType?: 'conversation.message' })
+          | (string & { readonly subjectType?: 'threads.message' });
 
         // field: id of kernel.action
-        readonly actionID?: string;
+        readonly actionID?: string & { readonly subjectType?: 'kernel.action' };
       };
       readonly output: {
         readonly kind: 'forgotten';
@@ -1696,7 +1698,7 @@ declare module '@heynixie/contract' {
               };
 
           // field: id of conversation.schedule
-          readonly scheduleID: string;
+          readonly scheduleID: string & { readonly subjectType?: 'conversation.schedule' };
           readonly timing: string;
           readonly nextAtMs: number | null;
           readonly state: 'scheduled' | 'held' | 'opened' | 'cancelled';
@@ -1842,10 +1844,10 @@ declare module '@heynixie/contract' {
     readonly 'conversation.read-removal-preview': {
       readonly input: {
         // field: id of conversation.membership
-        readonly membershipID: string;
+        readonly membershipID: string & { readonly subjectType?: 'conversation.membership' };
 
         // field: id of conversation.thread
-        readonly threadID: string;
+        readonly threadID: string & { readonly subjectType?: 'conversation.thread' };
       };
       readonly output: {
         readonly threadID: string;
@@ -1891,7 +1893,7 @@ declare module '@heynixie/contract' {
     readonly 'conversation.read-thread': {
       readonly input: {
         // field: id of conversation.thread
-        readonly threadID: string;
+        readonly threadID: string & { readonly subjectType?: 'conversation.thread' };
         readonly beforeMessageID?: string;
       };
       readonly output: {
@@ -1978,10 +1980,10 @@ declare module '@heynixie/contract' {
     readonly 'conversation.remove-agent': {
       readonly input: {
         // field: id of conversation.membership
-        readonly membershipID: string;
+        readonly membershipID: string & { readonly subjectType?: 'conversation.membership' };
 
         // field: id of conversation.thread
-        readonly threadID: string;
+        readonly threadID: string & { readonly subjectType?: 'conversation.thread' };
       };
       readonly output: {
         readonly threadID: string;
@@ -2083,11 +2085,11 @@ declare module '@heynixie/contract' {
             };
 
         // field: id of agents.agent
-        readonly agentID?: string;
+        readonly agentID?: string & { readonly subjectType?: 'agents.agent' };
       };
       readonly output: {
         // field: id of conversation.schedule
-        readonly scheduleID: string;
+        readonly scheduleID: string & { readonly subjectType?: 'conversation.schedule' };
         readonly timing: string;
         readonly next: readonly number[];
       };
@@ -2111,8 +2113,10 @@ declare module '@heynixie/contract' {
         readonly files?: readonly string[];
 
         // field: id of conversation.thread
-        readonly threadID: string;
-        readonly replyTo?: string;
+        readonly threadID: string & { readonly subjectType?: 'conversation.thread' };
+        readonly replyTo?:
+          | (string & { readonly subjectType?: 'conversation.message' })
+          | (string & { readonly subjectType?: 'threads.message' });
         readonly membershipVersion: number;
         readonly pasted?: readonly {
           readonly start: number;
@@ -2352,7 +2356,7 @@ declare module '@heynixie/contract' {
         readonly feature?: string;
 
         // field: id of files.file
-        readonly file?: string;
+        readonly file?: string & { readonly subjectType?: 'files.file' };
         readonly limit: number;
         readonly after?: number;
       };
@@ -2384,7 +2388,7 @@ declare module '@heynixie/contract' {
     readonly 'files.open': {
       readonly input: {
         // field: id of files.file
-        readonly file: string;
+        readonly file: string & { readonly subjectType?: 'files.file' };
       };
       readonly output: {
         readonly name: string;
@@ -2423,7 +2427,7 @@ declare module '@heynixie/contract' {
     readonly 'google.connect': {
       readonly input: {
         // field: id of google.account
-        readonly accountID?: string;
+        readonly accountID?: string & { readonly subjectType?: 'google.account' };
       };
       readonly output: {
         readonly authorizeURL: string;
@@ -2452,7 +2456,7 @@ declare module '@heynixie/contract' {
     readonly 'google.forget-account': {
       readonly input: {
         // field: id of google.account
-        readonly accountID: string;
+        readonly accountID: string & { readonly subjectType?: 'google.account' };
       };
       readonly output: null;
       readonly refusal: {
@@ -2467,7 +2471,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly accounts: readonly {
           // field: id of google.account
-          readonly accountID: string;
+          readonly accountID: string & { readonly subjectType?: 'google.account' };
 
           // field: outside-text
           readonly address: string;
@@ -2535,7 +2539,7 @@ declare module '@heynixie/contract' {
     readonly 'google.turn-off': {
       readonly input: {
         // field: id of google.account
-        readonly accountID: string;
+        readonly accountID: string & { readonly subjectType?: 'google.account' };
       };
       readonly output: null;
       readonly refusal: {
@@ -2548,7 +2552,7 @@ declare module '@heynixie/contract' {
     readonly 'google.turn-on': {
       readonly input: {
         // field: id of google.account
-        readonly accountID: string;
+        readonly accountID: string & { readonly subjectType?: 'google.account' };
       };
       readonly output: null;
       readonly refusal: {
@@ -2640,30 +2644,30 @@ declare module '@heynixie/contract' {
     readonly 'images.forget': {
       readonly input: {
         // field: id of images.image
-        readonly imageID: string;
+        readonly imageID: string & { readonly subjectType?: 'images.image' };
       };
       readonly output: {
         // field: id of images.image
-        readonly imageID: string;
+        readonly imageID: string & { readonly subjectType?: 'images.image' };
       };
       readonly refusal:
         | {
             readonly kind: 'no-image';
 
             // field: id of images.image
-            readonly imageID: string;
+            readonly imageID: string & { readonly subjectType?: 'images.image' };
           }
         | {
             readonly kind: 'forgotten';
 
             // field: id of images.image
-            readonly imageID: string;
+            readonly imageID: string & { readonly subjectType?: 'images.image' };
           }
         | {
             readonly kind: 'imported';
 
             // field: id of images.image
-            readonly imageID: string;
+            readonly imageID: string & { readonly subjectType?: 'images.image' };
           };
     };
 
@@ -2675,19 +2679,19 @@ declare module '@heynixie/contract' {
         readonly isForgotten?: boolean;
 
         // field: id of images.image
-        readonly fromImageID?: string;
+        readonly fromImageID?: string & { readonly subjectType?: 'images.image' };
         readonly limit?: number;
 
         // field: id of images.image
-        readonly after?: string;
+        readonly after?: string & { readonly subjectType?: 'images.image' };
       };
       readonly output: {
         readonly images: readonly {
           // field: id of images.image
-          readonly imageID: string;
+          readonly imageID: string & { readonly subjectType?: 'images.image' };
           readonly shortID: string;
           readonly fileID: string | null;
-          readonly fromImageID: string | null;
+          readonly fromImageID: (string & { readonly subjectType?: 'images.image' }) | null;
           readonly origin: 'drawn' | 'file' | 'photo';
           readonly size: string;
           readonly name: string | null;
@@ -2698,13 +2702,13 @@ declare module '@heynixie/contract' {
           // field: time
           readonly madeAtMs: number;
         }[];
-        readonly next: string | null;
+        readonly next: (string & { readonly subjectType?: 'images.image' }) | null;
       };
       readonly refusal: {
         readonly kind: 'no-image';
 
         // field: id of images.image
-        readonly imageID: string;
+        readonly imageID: string & { readonly subjectType?: 'images.image' };
       };
     };
 
@@ -2713,7 +2717,7 @@ declare module '@heynixie/contract' {
     readonly 'images.read': {
       readonly input: {
         // field: id of images.image
-        readonly imageID: string;
+        readonly imageID: string & { readonly subjectType?: 'images.image' };
         readonly region?: {
           readonly left: number;
           readonly top: number;
@@ -2723,9 +2727,9 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of images.image
-        readonly imageID: string;
+        readonly imageID: string & { readonly subjectType?: 'images.image' };
         readonly shortID: string;
-        readonly fromImageID: string | null;
+        readonly fromImageID: (string & { readonly subjectType?: 'images.image' }) | null;
         readonly origin: 'drawn' | 'file' | 'photo';
         readonly size: string;
         readonly name: string | null;
@@ -2750,14 +2754,14 @@ declare module '@heynixie/contract' {
             readonly kind: 'no-image';
 
             // field: id of images.image
-            readonly imageID: string;
+            readonly imageID: string & { readonly subjectType?: 'images.image' };
           }
         | {
             readonly kind: 'forgotten';
 
             // field: id of images.image
-            readonly imageID: string;
-            readonly fromImageID: string | null;
+            readonly imageID: string & { readonly subjectType?: 'images.image' };
+            readonly fromImageID: (string & { readonly subjectType?: 'images.image' }) | null;
           };
     };
 
@@ -2817,7 +2821,7 @@ declare module '@heynixie/contract' {
         readonly prompt: string;
 
         // field: id of agents.agent
-        readonly agentID?: string;
+        readonly agentID?: string & { readonly subjectType?: 'agents.agent' };
         readonly part?: string;
         readonly version: number | null;
         readonly body?: string;
@@ -2928,7 +2932,7 @@ declare module '@heynixie/contract' {
         readonly prompt: string;
 
         // field: id of agents.agent
-        readonly agentID?: string;
+        readonly agentID?: string & { readonly subjectType?: 'agents.agent' };
         readonly version?: number;
       };
       readonly output:
@@ -2979,10 +2983,10 @@ declare module '@heynixie/contract' {
     readonly 'instructions.render': {
       readonly input: {
         // field: id of agents.agent
-        readonly agentID: string;
+        readonly agentID: string & { readonly subjectType?: 'agents.agent' };
 
         // field: id of conversation.thread
-        readonly threadID?: string;
+        readonly threadID?: string & { readonly subjectType?: 'conversation.thread' };
         readonly draft?:
           | {
               readonly prompt: string;
@@ -3043,7 +3047,7 @@ declare module '@heynixie/contract' {
         readonly prompt: string;
 
         // field: id of agents.agent
-        readonly agentID?: string;
+        readonly agentID?: string & { readonly subjectType?: 'agents.agent' };
       };
       readonly output: {
         readonly versions: readonly {
@@ -3087,7 +3091,7 @@ declare module '@heynixie/contract' {
         readonly state?: 'open';
 
         // field: id of kernel.action
-        readonly actionID?: string;
+        readonly actionID?: string & { readonly subjectType?: 'kernel.action' };
 
         // field: subject
         readonly about?: {
@@ -4088,7 +4092,7 @@ declare module '@heynixie/contract' {
     readonly 'kernel.questions': {
       readonly input: {
         // field: id of kernel.question
-        readonly questionID?: string;
+        readonly questionID?: string & { readonly subjectType?: 'kernel.question' };
 
         // field: subject
         readonly cause?: {
@@ -4293,7 +4297,7 @@ declare module '@heynixie/contract' {
     readonly 'kernel.result': {
       readonly input: {
         // field: id of kernel.action
-        readonly actionID: string;
+        readonly actionID: string & { readonly subjectType?: 'kernel.action' };
       };
       readonly output: {
         readonly result:
@@ -4563,7 +4567,7 @@ declare module '@heynixie/contract' {
           readonly reason: string;
           readonly send?: {
             // field: id of kernel.action
-            readonly actionID: string;
+            readonly actionID: string & { readonly subjectType?: 'kernel.action' };
             readonly operation: string;
           };
           readonly untilRestart?: true;
@@ -4595,7 +4599,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of mail.mailbox
-        readonly mailboxID: string;
+        readonly mailboxID: string & { readonly subjectType?: 'mail.mailbox' };
       };
       readonly refusal: {
         readonly kind: 'other-mailbox';
@@ -4629,7 +4633,7 @@ declare module '@heynixie/contract' {
     readonly 'mail.forget': {
       readonly input: {
         // field: id of mail.mail
-        readonly mailID: string;
+        readonly mailID: string & { readonly subjectType?: 'mail.mail' };
       };
       readonly output: null;
       readonly refusal: {
@@ -4653,7 +4657,7 @@ declare module '@heynixie/contract' {
     readonly 'mail.list': {
       readonly input: {
         // field: id of mail.mail
-        readonly mailID?: string;
+        readonly mailID?: string & { readonly subjectType?: 'mail.mail' };
         readonly box?: 'received' | 'sent';
         readonly from?: string;
         readonly text?: string;
@@ -4661,15 +4665,15 @@ declare module '@heynixie/contract' {
         readonly limit?: number;
 
         // field: id of mail.mail
-        readonly before?: string;
+        readonly before?: string & { readonly subjectType?: 'mail.mail' };
       };
       readonly output: {
         readonly mails: readonly {
           // field: id of mail.mail
-          readonly mailID: string;
+          readonly mailID: string & { readonly subjectType?: 'mail.mail' };
 
           // field: id of mail.thread
-          readonly threadID: string;
+          readonly threadID: string & { readonly subjectType?: 'mail.thread' };
           readonly from: string | null;
           readonly to?: readonly string[];
           readonly subject: string | null;
@@ -4679,7 +4683,7 @@ declare module '@heynixie/contract' {
           readonly isUnread: boolean;
           readonly state?: 'queued' | 'sent' | 'failed' | 'unsure';
         }[];
-        readonly next: string | null;
+        readonly next: (string & { readonly subjectType?: 'mail.mail' }) | null;
       };
       readonly refusal: {
         readonly kind:
@@ -4703,7 +4707,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         // field: id of mail.mailbox
-        readonly mailboxID: string;
+        readonly mailboxID: string & { readonly subjectType?: 'mail.mailbox' };
         readonly address: string;
 
         // field: time
@@ -4840,7 +4844,7 @@ declare module '@heynixie/contract' {
           readonly isFolded: boolean;
           readonly gists: readonly {
             // field: id of memory.item
-            readonly itemID: string;
+            readonly itemID: string & { readonly subjectType?: 'memory.item' };
             readonly shortID: string;
             readonly gist: string;
           }[];
@@ -4849,7 +4853,7 @@ declare module '@heynixie/contract' {
             readonly count: number;
 
             // field: id of memory.item
-            readonly itemID: string;
+            readonly itemID: string & { readonly subjectType?: 'memory.item' };
           }[];
         }[];
         readonly indexLeftOut: {
@@ -4858,19 +4862,19 @@ declare module '@heynixie/contract' {
         };
         readonly news: readonly {
           // field: id of memory.item
-          readonly itemID: string;
+          readonly itemID: string & { readonly subjectType?: 'memory.item' };
           readonly shortID: string;
           readonly change: 'remembered' | 'edited' | 'retired' | 'restored' | 'ended' | 'forgotten';
           readonly wordsVersion: number | null;
           readonly text: string | null;
           readonly untilMs: number | null;
           readonly by: 'owner' | 'assistant' | 'end-time';
-          readonly threadID: string | null;
+          readonly threadID: (string & { readonly subjectType?: 'threads.thread' }) | null;
         }[];
         readonly seq: number;
         readonly triggered: readonly {
           // field: id of memory.item
-          readonly itemID: string;
+          readonly itemID: string & { readonly subjectType?: 'memory.item' };
           readonly shortID: string;
           readonly version: number;
           readonly wordsVersion: number;
@@ -4895,7 +4899,7 @@ declare module '@heynixie/contract' {
           // field: time
           readonly editedAtMs: number;
           readonly writtenBy: 'owner' | 'assistant';
-          readonly threadID: string | null;
+          readonly threadID: (string & { readonly subjectType?: 'threads.thread' }) | null;
           readonly model: string | null;
           readonly isApproved: boolean;
           readonly usage: string;
@@ -4958,7 +4962,7 @@ declare module '@heynixie/contract' {
                 readonly topic: string | null;
                 readonly untilMs: number | null;
                 readonly writtenBy: 'owner' | 'assistant' | null;
-                readonly threadID: string | null;
+                readonly threadID: (string & { readonly subjectType?: 'threads.thread' }) | null;
                 readonly model: string | null;
                 readonly sources: readonly {
                   // field: subject
@@ -4991,7 +4995,7 @@ declare module '@heynixie/contract' {
         }[];
         readonly related: readonly {
           // field: id of memory.item
-          readonly itemID: string;
+          readonly itemID: string & { readonly subjectType?: 'memory.item' };
           readonly shortID: string;
           readonly version: number;
           readonly wordsVersion: number;
@@ -5016,7 +5020,7 @@ declare module '@heynixie/contract' {
           // field: time
           readonly editedAtMs: number;
           readonly writtenBy: 'owner' | 'assistant';
-          readonly threadID: string | null;
+          readonly threadID: (string & { readonly subjectType?: 'threads.thread' }) | null;
           readonly model: string | null;
           readonly isApproved: boolean;
           readonly usage: string;
@@ -5079,7 +5083,7 @@ declare module '@heynixie/contract' {
                 readonly topic: string | null;
                 readonly untilMs: number | null;
                 readonly writtenBy: 'owner' | 'assistant' | null;
-                readonly threadID: string | null;
+                readonly threadID: (string & { readonly subjectType?: 'threads.thread' }) | null;
                 readonly model: string | null;
                 readonly sources: readonly {
                   // field: subject
@@ -5121,7 +5125,7 @@ declare module '@heynixie/contract' {
     readonly 'memory.edit': {
       readonly input: {
         // field: id of memory.item
-        readonly itemID: string;
+        readonly itemID: string & { readonly subjectType?: 'memory.item' };
         readonly version: number;
         readonly text?: string;
         readonly subject?: 'owner' | 'shared' | 'self';
@@ -5133,13 +5137,13 @@ declare module '@heynixie/contract' {
         readonly gist?: string;
         readonly topic?: string;
         readonly triggers?: readonly string[];
-        readonly mergedItemIDs?: readonly string[];
+        readonly mergedItemIDs?: readonly (string & { readonly subjectType?: 'memory.item' })[];
       };
       readonly output: {
         readonly kind: 'written';
 
         // field: id of memory.item
-        readonly itemID: string;
+        readonly itemID: string & { readonly subjectType?: 'memory.item' };
         readonly shortID: string;
         readonly version: number;
         readonly wordsVersion: number;
@@ -5162,7 +5166,7 @@ declare module '@heynixie/contract' {
           | 'topic-too-long'
           | 'stale-items';
         readonly message: string;
-        readonly items?: readonly string[];
+        readonly items?: readonly (string & { readonly subjectType?: 'memory.item' })[];
       };
     };
 
@@ -5172,7 +5176,7 @@ declare module '@heynixie/contract' {
       readonly input: {
         readonly items?: readonly {
           // field: id of memory.item
-          readonly itemID: string;
+          readonly itemID: string & { readonly subjectType?: 'memory.item' };
           readonly version: number;
           readonly state: 'active' | 'retired';
         }[];
@@ -5181,7 +5185,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly kind: 'forgotten';
-        readonly itemIDs: readonly string[];
+        readonly itemIDs: readonly (string & { readonly subjectType?: 'memory.item' })[];
         readonly left?: {
           readonly items: number;
 
@@ -5207,7 +5211,7 @@ declare module '@heynixie/contract' {
           | 'topic-too-long'
           | 'stale-items';
         readonly message: string;
-        readonly items?: readonly string[];
+        readonly items?: readonly (string & { readonly subjectType?: 'memory.item' })[];
       };
     };
 
@@ -5225,7 +5229,7 @@ declare module '@heynixie/contract' {
               readonly kind: 'item';
               readonly item: {
                 // field: id of memory.item
-                readonly itemID: string;
+                readonly itemID: string & { readonly subjectType?: 'memory.item' };
                 readonly shortID: string;
                 readonly version: number;
                 readonly wordsVersion: number;
@@ -5250,7 +5254,7 @@ declare module '@heynixie/contract' {
                 // field: time
                 readonly editedAtMs: number;
                 readonly writtenBy: 'owner' | 'assistant';
-                readonly threadID: string | null;
+                readonly threadID: (string & { readonly subjectType?: 'threads.thread' }) | null;
                 readonly model: string | null;
                 readonly isApproved: boolean;
                 readonly usage: string;
@@ -5313,7 +5317,9 @@ declare module '@heynixie/contract' {
                       readonly topic: string | null;
                       readonly untilMs: number | null;
                       readonly writtenBy: 'owner' | 'assistant' | null;
-                      readonly threadID: string | null;
+                      readonly threadID:
+                        | (string & { readonly subjectType?: 'threads.thread' })
+                        | null;
                       readonly model: string | null;
                       readonly sources: readonly {
                         // field: subject
@@ -5349,7 +5355,7 @@ declare module '@heynixie/contract' {
               readonly kind: 'damaged';
 
               // field: id of memory.item
-              readonly itemID: string;
+              readonly itemID: string & { readonly subjectType?: 'memory.item' };
               readonly shortID: string;
 
               // field: time
@@ -5364,7 +5370,7 @@ declare module '@heynixie/contract' {
               readonly kind: 'forgotten';
 
               // field: id of memory.item
-              readonly itemID: string;
+              readonly itemID: string & { readonly subjectType?: 'memory.item' };
               readonly shortID: string;
 
               // field: time
@@ -5390,7 +5396,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly items: readonly {
           // field: id of memory.item
-          readonly itemID: string;
+          readonly itemID: string & { readonly subjectType?: 'memory.item' };
           readonly shortID: string;
 
           // field: outside-text
@@ -5417,7 +5423,7 @@ declare module '@heynixie/contract' {
           readonly topic: string;
           readonly subject: 'owner' | 'shared' | 'self';
         };
-        readonly items?: readonly string[];
+        readonly items?: readonly (string & { readonly subjectType?: 'memory.item' })[];
         readonly to: {
           readonly topic: string;
           readonly subject: 'owner' | 'shared' | 'self';
@@ -5446,7 +5452,7 @@ declare module '@heynixie/contract' {
           | 'topic-too-long'
           | 'stale-items';
         readonly message: string;
-        readonly items?: readonly string[];
+        readonly items?: readonly (string & { readonly subjectType?: 'memory.item' })[];
       };
     };
 
@@ -5470,7 +5476,7 @@ declare module '@heynixie/contract' {
               readonly threadID: string | null;
 
               // field: id of memory.item
-              readonly itemID: string;
+              readonly itemID: string & { readonly subjectType?: 'memory.item' };
               readonly shortID: string;
               readonly change: 'remembered' | 'edited' | 'retired' | 'restored';
               readonly version: number;
@@ -5522,7 +5528,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly versions: readonly {
           // field: id of memory.item
-          readonly itemID: string;
+          readonly itemID: string & { readonly subjectType?: 'memory.item' };
           readonly shortID: string;
           readonly version: number;
           readonly text: string | null;
@@ -5537,7 +5543,7 @@ declare module '@heynixie/contract' {
     readonly 'memory.recall': {
       readonly input: {
         readonly query?: string;
-        readonly itemIDs?: readonly string[];
+        readonly itemIDs?: readonly (string & { readonly subjectType?: 'memory.item' })[];
         readonly topic?: string;
         readonly topics?: true;
         readonly subjects?: readonly ('owner' | 'shared' | 'self')[];
@@ -5551,7 +5557,7 @@ declare module '@heynixie/contract' {
             readonly kind: 'recalled';
             readonly items: readonly {
               // field: id of memory.item
-              readonly itemID: string;
+              readonly itemID: string & { readonly subjectType?: 'memory.item' };
               readonly shortID: string;
               readonly version: number;
               readonly wordsVersion: number;
@@ -5576,7 +5582,7 @@ declare module '@heynixie/contract' {
               // field: time
               readonly editedAtMs: number;
               readonly writtenBy: 'owner' | 'assistant';
-              readonly threadID: string | null;
+              readonly threadID: (string & { readonly subjectType?: 'threads.thread' }) | null;
               readonly model: string | null;
               readonly isApproved: boolean;
               readonly usage: string;
@@ -5639,7 +5645,9 @@ declare module '@heynixie/contract' {
                     readonly topic: string | null;
                     readonly untilMs: number | null;
                     readonly writtenBy: 'owner' | 'assistant' | null;
-                    readonly threadID: string | null;
+                    readonly threadID:
+                      | (string & { readonly subjectType?: 'threads.thread' })
+                      | null;
                     readonly model: string | null;
                     readonly sources: readonly {
                       // field: subject
@@ -5680,7 +5688,7 @@ declare module '@heynixie/contract' {
             readonly kind: 'topic';
             readonly lines: readonly {
               // field: id of memory.item
-              readonly itemID: string;
+              readonly itemID: string & { readonly subjectType?: 'memory.item' };
               readonly shortID: string;
 
               // field: outside-text
@@ -5727,7 +5735,7 @@ declare module '@heynixie/contract' {
         readonly kind: 'written';
 
         // field: id of memory.item
-        readonly itemID: string;
+        readonly itemID: string & { readonly subjectType?: 'memory.item' };
         readonly shortID: string;
         readonly version: number;
         readonly wordsVersion: number;
@@ -5750,7 +5758,7 @@ declare module '@heynixie/contract' {
           | 'topic-too-long'
           | 'stale-items';
         readonly message: string;
-        readonly items?: readonly string[];
+        readonly items?: readonly (string & { readonly subjectType?: 'memory.item' })[];
       };
     };
 
@@ -5759,14 +5767,14 @@ declare module '@heynixie/contract' {
     readonly 'memory.restore': {
       readonly input: {
         // field: id of memory.item
-        readonly itemID: string;
+        readonly itemID: string & { readonly subjectType?: 'memory.item' };
         readonly version: number;
       };
       readonly output: {
         readonly kind: 'written';
 
         // field: id of memory.item
-        readonly itemID: string;
+        readonly itemID: string & { readonly subjectType?: 'memory.item' };
         readonly shortID: string;
         readonly version: number;
         readonly wordsVersion: number;
@@ -5789,7 +5797,7 @@ declare module '@heynixie/contract' {
           | 'topic-too-long'
           | 'stale-items';
         readonly message: string;
-        readonly items?: readonly string[];
+        readonly items?: readonly (string & { readonly subjectType?: 'memory.item' })[];
       };
     };
 
@@ -5798,14 +5806,14 @@ declare module '@heynixie/contract' {
     readonly 'memory.retire': {
       readonly input: {
         // field: id of memory.item
-        readonly itemID: string;
+        readonly itemID: string & { readonly subjectType?: 'memory.item' };
         readonly version: number;
       };
       readonly output: {
         readonly kind: 'written';
 
         // field: id of memory.item
-        readonly itemID: string;
+        readonly itemID: string & { readonly subjectType?: 'memory.item' };
         readonly shortID: string;
         readonly version: number;
         readonly wordsVersion: number;
@@ -5828,7 +5836,7 @@ declare module '@heynixie/contract' {
           | 'topic-too-long'
           | 'stale-items';
         readonly message: string;
-        readonly items?: readonly string[];
+        readonly items?: readonly (string & { readonly subjectType?: 'memory.item' })[];
       };
     };
 
@@ -5842,7 +5850,7 @@ declare module '@heynixie/contract' {
         readonly kind: 'written';
 
         // field: id of memory.item
-        readonly itemID: string;
+        readonly itemID: string & { readonly subjectType?: 'memory.item' };
         readonly shortID: string;
         readonly version: number;
         readonly wordsVersion: number;
@@ -5865,7 +5873,7 @@ declare module '@heynixie/contract' {
           | 'topic-too-long'
           | 'stale-items';
         readonly message: string;
-        readonly items?: readonly string[];
+        readonly items?: readonly (string & { readonly subjectType?: 'memory.item' })[];
       };
     };
 
@@ -5979,7 +5987,7 @@ declare module '@heynixie/contract' {
     readonly 'models.inspect-reply': {
       readonly input: {
         // field: id of conversation.message
-        readonly messageID: string;
+        readonly messageID: string & { readonly subjectType?: 'conversation.message' };
       };
       readonly output: {
         readonly source: 'copy' | 'reconstructed' | 'unavailable';
@@ -6280,7 +6288,7 @@ declare module '@heynixie/contract' {
     readonly 'moments.edit': {
       readonly input: {
         // field: id of moments.moment
-        readonly momentID: string;
+        readonly momentID: string & { readonly subjectType?: 'moments.moment' };
         readonly version: number;
         readonly title?: string;
 
@@ -6334,7 +6342,7 @@ declare module '@heynixie/contract' {
         readonly to?: number;
 
         // field: id of threads.thread
-        readonly threadID?: string;
+        readonly threadID?: string & { readonly subjectType?: 'threads.thread' };
         readonly includeRetired?: boolean;
         readonly after?: string;
         readonly limit?: number;
@@ -6342,7 +6350,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly moments: readonly {
           // field: id of moments.moment
-          readonly momentID: string;
+          readonly momentID: string & { readonly subjectType?: 'moments.moment' };
           readonly title: string | null;
           readonly version: number;
           readonly state: 'active' | 'retired';
@@ -6351,7 +6359,7 @@ declare module '@heynixie/contract' {
           readonly keptAtMs: number;
 
           // field: id of threads.thread
-          readonly threadID: string;
+          readonly threadID: string & { readonly subjectType?: 'threads.thread' };
           readonly editedAtMs: number | null;
           readonly reflectionCount: number;
         }[];
@@ -6385,7 +6393,7 @@ declare module '@heynixie/contract' {
     readonly 'moments.forget': {
       readonly input: {
         // field: id of moments.moment
-        readonly momentID: string;
+        readonly momentID: string & { readonly subjectType?: 'moments.moment' };
         readonly version: number;
       };
       readonly output: Readonly<Record<string, never>>;
@@ -6416,7 +6424,7 @@ declare module '@heynixie/contract' {
     readonly 'moments.link': {
       readonly input: {
         // field: id of moments.moment
-        readonly momentID: string;
+        readonly momentID: string & { readonly subjectType?: 'moments.moment' };
 
         // field: subject
         readonly itemID: {
@@ -6452,7 +6460,7 @@ declare module '@heynixie/contract' {
     readonly 'moments.note': {
       readonly input: {
         // field: id of moments.moment
-        readonly momentID: string;
+        readonly momentID: string & { readonly subjectType?: 'moments.moment' };
         readonly version: number;
         readonly text: string;
       };
@@ -6486,20 +6494,20 @@ declare module '@heynixie/contract' {
     readonly 'moments.read': {
       readonly input: {
         // field: id of moments.moment
-        readonly momentID: string;
+        readonly momentID: string & { readonly subjectType?: 'moments.moment' };
         readonly include?: 'conversation' | 'all';
         readonly after?: string;
       };
       readonly output: {
         // field: id of moments.moment
-        readonly momentID: string;
+        readonly momentID: string & { readonly subjectType?: 'moments.moment' };
         readonly title: string;
         readonly isTitleYours: boolean;
         readonly version: number;
         readonly state: 'active' | 'retired';
 
         // field: id of threads.thread
-        readonly threadID: string;
+        readonly threadID: string & { readonly subjectType?: 'threads.thread' };
 
         // field: time
         readonly keptAtMs: number;
@@ -6548,7 +6556,7 @@ declare module '@heynixie/contract' {
         readonly entries: readonly (
           | {
               // field: id of threads.message
-              readonly messageID: string;
+              readonly messageID: string & { readonly subjectType?: 'threads.message' };
               readonly who: 'user' | 'assistant';
 
               // field: time
@@ -6564,12 +6572,12 @@ declare module '@heynixie/contract' {
             }
           | {
               // field: id of threads.message
-              readonly messageID: string;
+              readonly messageID: string & { readonly subjectType?: 'threads.message' };
               readonly who: 'assistant' | 'others';
               readonly sentBy:
                 | {
                     // field: id of threads.thread
-                    readonly thread: string;
+                    readonly thread: string & { readonly subjectType?: 'threads.thread' };
                   }
                 | {
                     readonly feature: string;
@@ -6587,7 +6595,7 @@ declare module '@heynixie/contract' {
               readonly isCut: boolean;
             }
           | {
-              readonly actionID: string | null;
+              readonly actionID: (string & { readonly subjectType?: 'kernel.action' }) | null;
               readonly name: string;
               readonly outcome: string | null;
 
@@ -6627,7 +6635,7 @@ declare module '@heynixie/contract' {
     readonly 'moments.remove-reflection': {
       readonly input: {
         // field: id of moments.moment
-        readonly momentID: string;
+        readonly momentID: string & { readonly subjectType?: 'moments.moment' };
         readonly version: number;
         readonly reflectionID: string;
       };
@@ -6661,7 +6669,7 @@ declare module '@heynixie/contract' {
     readonly 'moments.unlink': {
       readonly input: {
         // field: id of moments.moment
-        readonly momentID: string;
+        readonly momentID: string & { readonly subjectType?: 'moments.moment' };
 
         // field: subject
         readonly itemID: {
@@ -6705,7 +6713,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly notes: readonly {
           // field: id of notebook.note
-          readonly noteID: string;
+          readonly noteID: string & { readonly subjectType?: 'notebook.note' };
           readonly shortID: string;
           readonly version: number;
 
@@ -6733,7 +6741,7 @@ declare module '@heynixie/contract' {
     readonly 'notebook.forget': {
       readonly input: {
         // field: id of notebook.note
-        readonly noteID: string;
+        readonly noteID: string & { readonly subjectType?: 'notebook.note' };
         readonly version?: number;
       };
       readonly output: {
@@ -6762,7 +6770,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly notes: readonly {
           // field: id of notebook.note
-          readonly noteID: string;
+          readonly noteID: string & { readonly subjectType?: 'notebook.note' };
           readonly shortID: string;
           readonly version: number;
 
@@ -6792,7 +6800,7 @@ declare module '@heynixie/contract' {
           readonly isReasonDamaged?: true;
 
           // field: id of notebook.note
-          readonly fromNoteID: string;
+          readonly fromNoteID: string & { readonly subjectType?: 'notebook.note' };
           readonly title: string;
 
           // field: time
@@ -6815,7 +6823,7 @@ declare module '@heynixie/contract' {
     readonly 'notebook.read': {
       readonly input: {
         // field: id of notebook.note
-        readonly noteID: string;
+        readonly noteID: string & { readonly subjectType?: 'notebook.note' };
         readonly version?: number;
         readonly part?: number | 'all';
         readonly find?: string;
@@ -6825,7 +6833,7 @@ declare module '@heynixie/contract' {
         readonly kind: 'note';
 
         // field: id of notebook.note
-        readonly noteID: string;
+        readonly noteID: string & { readonly subjectType?: 'notebook.note' };
         readonly shortID: string;
         readonly version: number;
         readonly newestVersion: number;
@@ -6869,7 +6877,7 @@ declare module '@heynixie/contract' {
           readonly isReasonDamaged?: true;
 
           // field: id of notebook.note
-          readonly fromNoteID: string;
+          readonly fromNoteID: string & { readonly subjectType?: 'notebook.note' };
           readonly title: string | null;
           readonly isPrivate: boolean;
         }[];
@@ -6901,14 +6909,14 @@ declare module '@heynixie/contract' {
     readonly 'notebook.versions': {
       readonly input: {
         // field: id of notebook.note
-        readonly noteID: string;
+        readonly noteID: string & { readonly subjectType?: 'notebook.note' };
         readonly after?: number;
       };
       readonly output: {
         readonly kind: 'versions';
 
         // field: id of notebook.note
-        readonly noteID: string;
+        readonly noteID: string & { readonly subjectType?: 'notebook.note' };
         readonly isPrivate: boolean;
         readonly versions: readonly {
           readonly version: number;
@@ -6990,7 +6998,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of places.place
-        readonly placeID: string;
+        readonly placeID: string & { readonly subjectType?: 'places.place' };
         readonly isNew: boolean;
       };
       readonly refusal:
@@ -7010,7 +7018,7 @@ declare module '@heynixie/contract' {
             readonly kind: 'blocked';
 
             // field: id of places.place
-            readonly placeID: string;
+            readonly placeID: string & { readonly subjectType?: 'places.place' };
             readonly place?: string;
           }
         | {
@@ -7030,7 +7038,7 @@ declare module '@heynixie/contract' {
     readonly 'places.lift-block': {
       readonly input: {
         // field: id of places.place
-        readonly placeID: string;
+        readonly placeID: string & { readonly subjectType?: 'places.place' };
         readonly becomes: 'known' | 'removed';
       };
       readonly output: null;
@@ -7051,7 +7059,7 @@ declare module '@heynixie/contract' {
             readonly kind: 'blocked';
 
             // field: id of places.place
-            readonly placeID: string;
+            readonly placeID: string & { readonly subjectType?: 'places.place' };
             readonly place?: string;
           }
         | {
@@ -7078,11 +7086,11 @@ declare module '@heynixie/contract' {
         readonly limit?: number;
 
         // field: id of places.place
-        readonly after?: string;
+        readonly after?: string & { readonly subjectType?: 'places.place' };
       };
       readonly output: {
         readonly places: readonly {
-          readonly placeID: string | null;
+          readonly placeID: (string & { readonly subjectType?: 'places.place' }) | null;
           readonly place: string | null;
           readonly kind: 'site' | 'address' | 'mail-domain' | 'number';
           readonly level: 'known' | 'blocked' | 'yours';
@@ -7091,7 +7099,7 @@ declare module '@heynixie/contract' {
           readonly addedAtMs: number | null;
         }[];
         readonly total: number;
-        readonly nextAfter: string | null;
+        readonly nextAfter: (string & { readonly subjectType?: 'places.place' }) | null;
       };
       readonly refusal: {
         readonly kind: 'unknown-after';
@@ -7110,7 +7118,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly marked: readonly {
-          readonly placeID: string | null;
+          readonly placeID: (string & { readonly subjectType?: 'places.place' }) | null;
           readonly place: string;
           readonly isNew: boolean;
         }[];
@@ -7134,7 +7142,7 @@ declare module '@heynixie/contract' {
               readonly kind: 'blocked';
 
               // field: id of places.place
-              readonly placeID: string;
+              readonly placeID: string & { readonly subjectType?: 'places.place' };
               readonly place?: string;
             }
           | {
@@ -7156,7 +7164,7 @@ declare module '@heynixie/contract' {
     readonly 'places.remove': {
       readonly input: {
         // field: id of places.place
-        readonly placeID: string;
+        readonly placeID: string & { readonly subjectType?: 'places.place' };
       };
       readonly output: null;
       readonly refusal:
@@ -7176,7 +7184,7 @@ declare module '@heynixie/contract' {
             readonly kind: 'blocked';
 
             // field: id of places.place
-            readonly placeID: string;
+            readonly placeID: string & { readonly subjectType?: 'places.place' };
             readonly place?: string;
           }
         | {
@@ -7196,7 +7204,7 @@ declare module '@heynixie/contract' {
     readonly 'places.rename': {
       readonly input: {
         // field: id of places.place
-        readonly placeID: string;
+        readonly placeID: string & { readonly subjectType?: 'places.place' };
         readonly name: string | null;
       };
       readonly output: null;
@@ -7217,7 +7225,7 @@ declare module '@heynixie/contract' {
             readonly kind: 'blocked';
 
             // field: id of places.place
-            readonly placeID: string;
+            readonly placeID: string & { readonly subjectType?: 'places.place' };
             readonly place?: string;
           }
         | {
@@ -7282,11 +7290,11 @@ declare module '@heynixie/contract' {
     readonly 'reminders.cancel': {
       readonly input: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
       };
       readonly output: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
       };
       readonly refusal: {
         readonly kind: 'not-found' | 'delivered' | 'cancelled';
@@ -7299,7 +7307,7 @@ declare module '@heynixie/contract' {
     readonly 'reminders.edit': {
       readonly input: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
 
         // field: model-text
         readonly name?: string;
@@ -7351,7 +7359,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
         readonly timing: string;
         readonly next: readonly string[];
       };
@@ -7366,7 +7374,7 @@ declare module '@heynixie/contract' {
     readonly 'reminders.forget': {
       readonly input: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
       };
       readonly output: {
         readonly kind: 'forgotten';
@@ -7386,7 +7394,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly reminders: readonly {
           // field: id of reminders.reminder
-          readonly reminderID: string;
+          readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
 
           // field: model-text
           readonly name: string;
@@ -7397,7 +7405,7 @@ declare module '@heynixie/contract' {
           readonly state: 'scheduled' | 'held' | 'delivered';
 
           // field: id of conversation.thread
-          readonly threadID?: string;
+          readonly threadID?: string & { readonly subjectType?: 'conversation.thread' };
           readonly heldReason?: string;
           readonly nextAtMs: number | null;
           readonly cameAtMs: readonly number[];
@@ -7460,11 +7468,11 @@ declare module '@heynixie/contract' {
             };
 
         // field: id of conversation.thread
-        readonly threadID: string;
+        readonly threadID: string & { readonly subjectType?: 'conversation.thread' };
       };
       readonly output: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
         readonly timing: string;
         readonly next: readonly string[];
       };
@@ -7479,11 +7487,11 @@ declare module '@heynixie/contract' {
     readonly 'reminders.skip': {
       readonly input: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
       };
       readonly output: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
         readonly timing: string;
         readonly next: readonly string[];
         readonly skipped: string;
@@ -7499,14 +7507,14 @@ declare module '@heynixie/contract' {
     readonly 'reminders.snooze': {
       readonly input: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
 
         // field: time
         readonly untilMs: number;
       };
       readonly output: {
         // field: id of reminders.reminder
-        readonly reminderID: string;
+        readonly reminderID: string & { readonly subjectType?: 'reminders.reminder' };
         readonly timing: string;
         readonly next: readonly string[];
       };
@@ -8644,13 +8652,13 @@ declare module '@heynixie/contract' {
     readonly 'screens.add-instance': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID: string;
+        readonly widgetID: string & { readonly subjectType?: 'screens.widget' };
         readonly name: string;
         readonly inputs: Readonly<Record<string, unknown>>;
       };
       readonly output: {
         // field: id of screens.instance
-        readonly instanceID: string;
+        readonly instanceID: string & { readonly subjectType?: 'screens.instance' };
       };
       readonly refusal:
         | {
@@ -8719,7 +8727,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.edit-widget': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID: string;
+        readonly widgetID: string & { readonly subjectType?: 'screens.widget' };
         readonly revision: number;
         readonly changes: readonly (
           | {
@@ -8820,9 +8828,9 @@ declare module '@heynixie/contract' {
     readonly 'screens.forget-widget': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID: string;
+        readonly widgetID: string & { readonly subjectType?: 'screens.widget' };
         readonly name: string;
-        readonly instanceIDs: readonly string[];
+        readonly instanceIDs: readonly (string & { readonly subjectType?: 'screens.instance' })[];
       };
       readonly output: null;
       readonly refusal:
@@ -8844,7 +8852,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: readonly {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
 
         // field: outside-text
         readonly name: string;
@@ -8898,11 +8906,11 @@ declare module '@heynixie/contract' {
     readonly 'screens.list-layouts': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
       };
       readonly output: readonly {
         // field: id of screens.layout
-        readonly layoutID: string;
+        readonly layoutID: string & { readonly subjectType?: 'screens.layout' };
 
         // field: model-text
         readonly name: string;
@@ -8923,7 +8931,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: readonly {
         // field: id of screens.widget
-        readonly widgetID: string;
+        readonly widgetID: string & { readonly subjectType?: 'screens.widget' };
 
         // field: model-text
         readonly name: string;
@@ -8933,7 +8941,7 @@ declare module '@heynixie/contract' {
         readonly isRetired: boolean;
         readonly instances: readonly {
           // field: id of screens.instance
-          readonly instanceID: string;
+          readonly instanceID: string & { readonly subjectType?: 'screens.instance' };
 
           // field: model-text
           readonly name: string;
@@ -8941,7 +8949,7 @@ declare module '@heynixie/contract' {
           readonly isRetired: boolean;
           readonly placements: readonly {
             // field: id of screens.screen
-            readonly screenID: string;
+            readonly screenID: string & { readonly subjectType?: 'screens.screen' };
             readonly region: string;
             readonly layout: string | null;
           }[];
@@ -8955,9 +8963,9 @@ declare module '@heynixie/contract' {
     readonly 'screens.place': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
         readonly region: string;
-        readonly instanceID: string | null;
+        readonly instanceID: (string & { readonly subjectType?: 'screens.instance' }) | null;
         readonly minutes?: number;
         readonly atEnd?: 'blank' | 'previous';
       };
@@ -8990,7 +8998,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.preview': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
         readonly save?: boolean;
       };
       readonly output: {
@@ -9008,7 +9016,7 @@ declare module '@heynixie/contract' {
           // field: outside-text
           readonly message: string;
         }[];
-        readonly imageID: string | null;
+        readonly imageID: (string & { readonly subjectType?: 'images.image' }) | null;
       };
       readonly refusal:
         | {
@@ -9027,10 +9035,10 @@ declare module '@heynixie/contract' {
     readonly 'screens.preview-widget': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID?: string;
+        readonly widgetID?: string & { readonly subjectType?: 'screens.widget' };
 
         // field: id of screens.instance
-        readonly instanceID?: string;
+        readonly instanceID?: string & { readonly subjectType?: 'screens.instance' };
         readonly revision?: number;
         readonly inputs?: Readonly<Record<string, unknown>>;
         readonly width?: number;
@@ -9071,12 +9079,12 @@ declare module '@heynixie/contract' {
     readonly 'screens.publish-widget': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID: string;
+        readonly widgetID: string & { readonly subjectType?: 'screens.widget' };
         readonly revision: number;
       };
       readonly output: {
-        readonly instanceIDs: readonly string[];
-        readonly screenIDs: readonly string[];
+        readonly instanceIDs: readonly (string & { readonly subjectType?: 'screens.instance' })[];
+        readonly screenIDs: readonly (string & { readonly subjectType?: 'screens.screen' })[];
       };
       readonly refusal:
         | {
@@ -9107,11 +9115,11 @@ declare module '@heynixie/contract' {
     readonly 'screens.read': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
         readonly region: string;
       };
       readonly output: {
-        readonly instanceID: string | null;
+        readonly instanceID: (string & { readonly subjectType?: 'screens.instance' }) | null;
       };
       readonly refusal:
         | {
@@ -9128,13 +9136,13 @@ declare module '@heynixie/contract' {
     readonly 'screens.read-widget': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID?: string;
+        readonly widgetID?: string & { readonly subjectType?: 'screens.widget' };
         readonly revision?: number;
         readonly path?: string;
         readonly history?: true;
 
         // field: id of screens.instance
-        readonly instanceID?: string;
+        readonly instanceID?: string & { readonly subjectType?: 'screens.instance' };
       };
       readonly output:
         | {
@@ -9187,7 +9195,7 @@ declare module '@heynixie/contract' {
             readonly inputs: Readonly<Record<string, unknown>>;
             readonly pages: readonly {
               // field: id of screens.screen
-              readonly screenID: string;
+              readonly screenID: string & { readonly subjectType?: 'screens.screen' };
               readonly region: string;
 
               // field: time
@@ -9199,7 +9207,7 @@ declare module '@heynixie/contract' {
             }[];
             readonly errors: readonly {
               // field: id of screens.screen
-              readonly screenID: string;
+              readonly screenID: string & { readonly subjectType?: 'screens.screen' };
               readonly region: string;
 
               // field: time
@@ -9219,7 +9227,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.remove': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
       };
       readonly output: null;
       readonly refusal:
@@ -9236,7 +9244,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.remove-layout': {
       readonly input: {
         // field: id of screens.layout
-        readonly layoutID: string;
+        readonly layoutID: string & { readonly subjectType?: 'screens.layout' };
       };
       readonly output: null;
       readonly refusal: {
@@ -9249,10 +9257,10 @@ declare module '@heynixie/contract' {
     readonly 'screens.restore': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID?: string;
+        readonly widgetID?: string & { readonly subjectType?: 'screens.widget' };
 
         // field: id of screens.instance
-        readonly instanceID?: string;
+        readonly instanceID?: string & { readonly subjectType?: 'screens.instance' };
         readonly inputs?: Readonly<Record<string, unknown>>;
       };
       readonly output: null;
@@ -9281,10 +9289,10 @@ declare module '@heynixie/contract' {
     readonly 'screens.restore-layout': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
 
         // field: id of screens.layout
-        readonly layoutID: string;
+        readonly layoutID: string & { readonly subjectType?: 'screens.layout' };
       };
       readonly output: {
         readonly emptied: readonly string[];
@@ -9310,10 +9318,10 @@ declare module '@heynixie/contract' {
     readonly 'screens.retire': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID?: string;
+        readonly widgetID?: string & { readonly subjectType?: 'screens.widget' };
 
         // field: id of screens.instance
-        readonly instanceID?: string;
+        readonly instanceID?: string & { readonly subjectType?: 'screens.instance' };
       };
       readonly output: null;
       readonly refusal:
@@ -9331,12 +9339,12 @@ declare module '@heynixie/contract' {
     readonly 'screens.save-layout': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
         readonly name: string;
       };
       readonly output: {
         // field: id of screens.layout
-        readonly layoutID: string;
+        readonly layoutID: string & { readonly subjectType?: 'screens.layout' };
       };
       readonly refusal:
         | {
@@ -9352,7 +9360,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.send-to-page': {
       readonly input: {
         // field: id of screens.instance
-        readonly instanceID: string;
+        readonly instanceID: string & { readonly subjectType?: 'screens.instance' };
         readonly data: unknown;
       };
       readonly output: {
@@ -9368,7 +9376,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.set-idle': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
         readonly blocks: readonly (
           | {
               readonly markdown: string;
@@ -9396,7 +9404,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.set-inputs': {
       readonly input: {
         // field: id of screens.instance
-        readonly instanceID: string;
+        readonly instanceID: string & { readonly subjectType?: 'screens.instance' };
         readonly name?: string;
         readonly merge?: Readonly<Record<string, unknown>>;
         readonly replace?: Readonly<Record<string, unknown>>;
@@ -9430,7 +9438,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.set-layout': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
         readonly columns?: readonly string[];
         readonly rows?: readonly string[];
         readonly regions?: readonly {
@@ -9464,7 +9472,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.show': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
         readonly markdown?: string;
 
         // field: file
@@ -9493,7 +9501,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.switch': {
       readonly input: {
         // field: id of screens.screen
-        readonly screenID?: string;
+        readonly screenID?: string & { readonly subjectType?: 'screens.screen' };
         readonly isOn: boolean;
       };
       readonly output: {
@@ -9536,7 +9544,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         // field: id of screens.screen
-        readonly screenID: string;
+        readonly screenID: string & { readonly subjectType?: 'screens.screen' };
       };
       readonly refusal: never;
     };
@@ -9546,7 +9554,7 @@ declare module '@heynixie/contract' {
     readonly 'screens.write-widget': {
       readonly input: {
         // field: id of screens.widget
-        readonly widgetID?: string;
+        readonly widgetID?: string & { readonly subjectType?: 'screens.widget' };
         readonly revision?: number;
         readonly from?: number;
         readonly name?: string;
@@ -9574,7 +9582,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of screens.widget
-        readonly widgetID: string;
+        readonly widgetID: string & { readonly subjectType?: 'screens.widget' };
         readonly revision: number;
       };
       readonly refusal:
@@ -9624,7 +9632,7 @@ declare module '@heynixie/contract' {
     readonly 'scripts.result': {
       readonly input: {
         // field: id of scripts.script
-        readonly scriptID: string;
+        readonly scriptID: string & { readonly subjectType?: 'scripts.script' };
       };
       readonly output: {
         readonly state: 'running' | 'waits' | 'returned' | 'threw' | 'stopped';
@@ -9655,7 +9663,7 @@ declare module '@heynixie/contract' {
     readonly 'scripts.stop': {
       readonly input: {
         // field: id of scripts.script
-        readonly scriptID: string;
+        readonly scriptID: string & { readonly subjectType?: 'scripts.script' };
       };
       readonly output: {
         readonly state: 'returned' | 'threw' | 'stopped';
@@ -9782,7 +9790,7 @@ declare module '@heynixie/contract' {
     readonly 'skills.open': {
       readonly input: {
         // field: id of skills.skill
-        readonly skillID?: string;
+        readonly skillID?: string & { readonly subjectType?: 'skills.skill' };
         readonly version?: number;
         readonly name?: string;
       };
@@ -10056,10 +10064,10 @@ declare module '@heynixie/contract' {
       readonly output: readonly (
         | {
             // field: id of threads.wait
-            readonly triggerID: string;
+            readonly triggerID: string & { readonly subjectType?: 'threads.wait' };
 
             // field: id of conversation.thread
-            readonly threadID: string;
+            readonly threadID: string & { readonly subjectType?: 'conversation.thread' };
             readonly on: string;
             readonly match: unknown;
             readonly windowMinutes: number;
@@ -10073,7 +10081,7 @@ declare module '@heynixie/contract' {
           }
         | {
             // field: id of threads.wait
-            readonly triggerID: string;
+            readonly triggerID: string & { readonly subjectType?: 'threads.wait' };
             readonly threadID: null;
             readonly on: null;
             readonly match: null;
@@ -10088,10 +10096,12 @@ declare module '@heynixie/contract' {
     // effects: threads.read
     readonly 'threads.read': {
       readonly input: {
-        readonly threadID?: string;
+        readonly threadID?:
+          | (string & { readonly subjectType?: 'conversation.thread' })
+          | (string & { readonly subjectType?: 'threads.thread' });
 
         // field: id of agents.agent
-        readonly agentID?: string;
+        readonly agentID?: string & { readonly subjectType?: 'agents.agent' };
 
         // field: time
         readonly from?: number;
@@ -10104,12 +10114,16 @@ declare module '@heynixie/contract' {
         readonly newestFirst?: true;
         readonly after?: string;
         readonly limit?: number;
-        readonly messageID?: string;
+        readonly messageID?:
+          | (string & { readonly subjectType?: 'conversation.message' })
+          | (string & { readonly subjectType?: 'threads.message' });
       };
       readonly output: {
         readonly entries: readonly (
           | {
-              readonly messageID: string;
+              readonly messageID:
+                | (string & { readonly subjectType?: 'conversation.message' })
+                | (string & { readonly subjectType?: 'threads.message' });
               readonly who: 'user' | 'assistant';
 
               // field: time
@@ -10122,15 +10136,21 @@ declare module '@heynixie/contract' {
               }[];
               readonly fileIDs?: readonly string[];
               readonly isCut: boolean;
-              readonly threadID?: string;
+              readonly threadID?:
+                | (string & { readonly subjectType?: 'conversation.thread' })
+                | (string & { readonly subjectType?: 'threads.thread' });
             }
           | {
-              readonly messageID: string;
+              readonly messageID:
+                | (string & { readonly subjectType?: 'conversation.message' })
+                | (string & { readonly subjectType?: 'threads.message' });
               readonly who: 'assistant' | 'others';
               readonly sentBy: {
                 // field: id of agents.agent
-                readonly agentID: string;
-                readonly thread?: string;
+                readonly agentID: string & { readonly subjectType?: 'agents.agent' };
+                readonly thread?:
+                  | (string & { readonly subjectType?: 'conversation.thread' })
+                  | (string & { readonly subjectType?: 'threads.thread' });
               };
 
               // field: time
@@ -10143,13 +10163,19 @@ declare module '@heynixie/contract' {
               }[];
               readonly fileIDs?: readonly string[];
               readonly isCut: boolean;
-              readonly threadID?: string;
+              readonly threadID?:
+                | (string & { readonly subjectType?: 'conversation.thread' })
+                | (string & { readonly subjectType?: 'threads.thread' });
             }
           | {
-              readonly messageID: string;
+              readonly messageID:
+                | (string & { readonly subjectType?: 'conversation.message' })
+                | (string & { readonly subjectType?: 'threads.message' });
               readonly who: 'assistant' | 'others';
               readonly sentBy: {
-                readonly thread: string;
+                readonly thread:
+                  | (string & { readonly subjectType?: 'conversation.thread' })
+                  | (string & { readonly subjectType?: 'threads.thread' });
               };
 
               // field: time
@@ -10162,10 +10188,14 @@ declare module '@heynixie/contract' {
               }[];
               readonly fileIDs?: readonly string[];
               readonly isCut: boolean;
-              readonly threadID?: string;
+              readonly threadID?:
+                | (string & { readonly subjectType?: 'conversation.thread' })
+                | (string & { readonly subjectType?: 'threads.thread' });
             }
           | {
-              readonly messageID: string;
+              readonly messageID:
+                | (string & { readonly subjectType?: 'conversation.message' })
+                | (string & { readonly subjectType?: 'threads.message' });
               readonly who: 'assistant' | 'others';
               readonly sentBy:
                 | {
@@ -10185,15 +10215,19 @@ declare module '@heynixie/contract' {
               }[];
               readonly fileIDs?: readonly string[];
               readonly isCut: boolean;
-              readonly threadID?: string;
+              readonly threadID?:
+                | (string & { readonly subjectType?: 'conversation.thread' })
+                | (string & { readonly subjectType?: 'threads.thread' });
             }
           | {
               readonly kind: 'failed-turn';
-              readonly threadID: string;
+              readonly threadID:
+                | (string & { readonly subjectType?: 'conversation.thread' })
+                | (string & { readonly subjectType?: 'threads.thread' });
               readonly turnID: string;
 
               // field: id of agents.agent
-              readonly agentID: string;
+              readonly agentID: string & { readonly subjectType?: 'agents.agent' };
 
               // field: time
               readonly atMs: number;
@@ -10224,7 +10258,7 @@ declare module '@heynixie/contract' {
         readonly copiedAtMs: number;
         readonly threads: readonly {
           // field: id of threads.thread
-          readonly threadID: string;
+          readonly threadID: string & { readonly subjectType?: 'threads.thread' };
           readonly kind: string;
           readonly hasOpenRun: boolean;
           readonly hasOpenStep: boolean;
@@ -10239,7 +10273,7 @@ declare module '@heynixie/contract' {
     readonly 'threads.stop-wait': {
       readonly input: {
         // field: id of threads.wait
-        readonly triggerID: string;
+        readonly triggerID: string & { readonly subjectType?: 'threads.wait' };
       };
       readonly output: {
         readonly stopped: true;
@@ -10261,7 +10295,7 @@ declare module '@heynixie/contract' {
         };
 
         // field: id of conversation.thread
-        readonly threadID?: string;
+        readonly threadID?: string & { readonly subjectType?: 'conversation.thread' };
 
         // field: time
         readonly until?: number;
@@ -10269,7 +10303,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of threads.wait
-        readonly triggerID: string;
+        readonly triggerID: string & { readonly subjectType?: 'threads.wait' };
         readonly isNew: boolean;
         readonly recent: readonly {
           // field: time
@@ -10310,7 +10344,7 @@ declare module '@heynixie/contract' {
     readonly 'time.postpone': {
       readonly input: {
         // field: id of threads.wait
-        readonly triggerID: string;
+        readonly triggerID: string & { readonly subjectType?: 'threads.wait' };
 
         // field: time
         readonly until: number;
@@ -10335,7 +10369,7 @@ declare module '@heynixie/contract' {
     readonly 'time.skip': {
       readonly input: {
         // field: id of threads.wait
-        readonly triggerID: string;
+        readonly triggerID: string & { readonly subjectType?: 'threads.wait' };
       };
       readonly output: {
         // field: time
@@ -10363,11 +10397,11 @@ declare module '@heynixie/contract' {
         readonly code?: string;
 
         // field: id of vault.group
-        readonly groupID?: string;
+        readonly groupID?: string & { readonly subjectType?: 'vault.group' };
       };
       readonly output: {
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
         readonly warning?: string;
       };
       readonly refusal: {
@@ -10400,7 +10434,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         // field: id of vault.group
-        readonly groupID: string;
+        readonly groupID: string & { readonly subjectType?: 'vault.group' };
       };
       readonly refusal: {
         readonly kind:
@@ -10445,10 +10479,10 @@ declare module '@heynixie/contract' {
     readonly 'vault.add-site': {
       readonly input: {
         // field: id of computer.view
-        readonly viewID: string;
+        readonly viewID: string & { readonly subjectType?: 'computer.view' };
 
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
         readonly submit?: string;
       };
       readonly output: {
@@ -10481,10 +10515,10 @@ declare module '@heynixie/contract' {
     readonly 'vault.change-password': {
       readonly input: {
         // field: id of computer.view
-        readonly viewID: string;
+        readonly viewID: string & { readonly subjectType?: 'computer.view' };
 
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
         readonly submit: string;
         readonly passwordRules?: {
           readonly maxLength?: number;
@@ -10536,10 +10570,10 @@ declare module '@heynixie/contract' {
     readonly 'vault.edit': {
       readonly input: {
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
 
         // field: id of vault.group
-        readonly groupID?: string;
+        readonly groupID?: string & { readonly subjectType?: 'vault.group' };
         readonly password?: string;
       };
       readonly output: {
@@ -10572,7 +10606,7 @@ declare module '@heynixie/contract' {
     readonly 'vault.forget': {
       readonly input: {
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
       };
       readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
@@ -10602,7 +10636,7 @@ declare module '@heynixie/contract' {
     readonly 'vault.inspect': {
       readonly input: {
         // field: id of computer.view
-        readonly viewID: string;
+        readonly viewID: string & { readonly subjectType?: 'computer.view' };
         readonly kind: 'password' | 'card';
         readonly savePage?: boolean;
       };
@@ -10644,16 +10678,16 @@ declare module '@heynixie/contract' {
     readonly 'vault.list': {
       readonly input: {
         // field: id of vault.group
-        readonly groupID?: string;
+        readonly groupID?: string & { readonly subjectType?: 'vault.group' };
       };
       readonly output: {
         readonly accounts: readonly {
           // field: id of vault.entry
-          readonly entryID: string;
+          readonly entryID: string & { readonly subjectType?: 'vault.entry' };
           readonly label: string;
           readonly group: {
             // field: id of vault.group
-            readonly groupID: string;
+            readonly groupID: string & { readonly subjectType?: 'vault.group' };
             readonly name: string;
           };
           readonly sites: readonly string[];
@@ -10664,7 +10698,7 @@ declare module '@heynixie/contract' {
         }[];
         readonly groups: readonly {
           // field: id of vault.group
-          readonly groupID: string;
+          readonly groupID: string & { readonly subjectType?: 'vault.group' };
           readonly name: string;
         }[];
       };
@@ -10695,7 +10729,7 @@ declare module '@heynixie/contract' {
     readonly 'vault.lock': {
       readonly input: {
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
       };
       readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
@@ -10778,7 +10812,7 @@ declare module '@heynixie/contract' {
     readonly 'vault.remove-group': {
       readonly input: {
         // field: id of vault.group
-        readonly groupID: string;
+        readonly groupID: string & { readonly subjectType?: 'vault.group' };
       };
       readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
@@ -10824,7 +10858,7 @@ declare module '@heynixie/contract' {
     readonly 'vault.set-default-group': {
       readonly input: {
         // field: id of vault.group
-        readonly groupID: string;
+        readonly groupID: string & { readonly subjectType?: 'vault.group' };
       };
       readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
@@ -10872,10 +10906,10 @@ declare module '@heynixie/contract' {
     readonly 'vault.sign-in': {
       readonly input: {
         // field: id of computer.view
-        readonly viewID: string;
+        readonly viewID: string & { readonly subjectType?: 'computer.view' };
 
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
         readonly submit: string;
       };
       readonly output: {
@@ -10923,7 +10957,7 @@ declare module '@heynixie/contract' {
     readonly 'vault.sign-up': {
       readonly input: {
         // field: id of computer.view
-        readonly viewID: string;
+        readonly viewID: string & { readonly subjectType?: 'computer.view' };
         readonly submit: string;
         readonly label: string;
         readonly username: string;
@@ -10933,13 +10967,13 @@ declare module '@heynixie/contract' {
         };
 
         // field: id of vault.group
-        readonly groupID?: string;
+        readonly groupID?: string & { readonly subjectType?: 'vault.group' };
       };
       readonly output: {
         readonly status: 'signed-in' | 'next-step' | 'stayed';
 
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
         readonly isPending: boolean;
         readonly filled: readonly string[];
         readonly page: {
@@ -10984,7 +11018,7 @@ declare module '@heynixie/contract' {
     readonly 'vault.unlock': {
       readonly input: {
         // field: id of vault.entry
-        readonly entryID: string;
+        readonly entryID: string & { readonly subjectType?: 'vault.entry' };
       };
       readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
@@ -11014,7 +11048,7 @@ declare module '@heynixie/contract' {
     readonly 'wallet.forget': {
       readonly input: {
         // field: id of wallet.purchase
-        readonly purchaseID: string;
+        readonly purchaseID: string & { readonly subjectType?: 'wallet.purchase' };
       };
       readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
@@ -11039,7 +11073,7 @@ declare module '@heynixie/contract' {
     readonly 'wallet.mark-not-charged': {
       readonly input: {
         // field: id of wallet.purchase
-        readonly purchaseID: string;
+        readonly purchaseID: string & { readonly subjectType?: 'wallet.purchase' };
       };
       readonly output: Readonly<Record<string, never>>;
       readonly refusal: {
@@ -11066,14 +11100,14 @@ declare module '@heynixie/contract' {
         readonly limit?: number;
 
         // field: id of wallet.purchase
-        readonly before?: string;
+        readonly before?: string & { readonly subjectType?: 'wallet.purchase' };
         readonly month?: string;
       };
       readonly output: {
         readonly month: string;
         readonly purchases: readonly {
           // field: id of wallet.purchase
-          readonly purchaseID: string;
+          readonly purchaseID: string & { readonly subjectType?: 'wallet.purchase' };
 
           // field: time
           readonly atMs: number;
@@ -11087,13 +11121,13 @@ declare module '@heynixie/contract' {
         }[];
         readonly repeating: readonly {
           // field: id of wallet.purchase
-          readonly purchaseID: string;
+          readonly purchaseID: string & { readonly subjectType?: 'wallet.purchase' };
           readonly shop: string;
           readonly item: string | null;
           readonly repeats: 'monthly' | 'yearly' | null;
           readonly charged: string | null;
         }[];
-        readonly next: string | null;
+        readonly next: (string & { readonly subjectType?: 'wallet.purchase' }) | null;
         readonly page?: {
           readonly shops: readonly {
             readonly shop: string;
@@ -11104,7 +11138,7 @@ declare module '@heynixie/contract' {
           readonly unpriced: number;
           readonly details: readonly {
             // field: id of wallet.purchase
-            readonly purchaseID: string;
+            readonly purchaseID: string & { readonly subjectType?: 'wallet.purchase' };
             readonly pageTotal: string | null;
             readonly actionID: string;
             readonly threadID: string | null;
@@ -11116,10 +11150,10 @@ declare module '@heynixie/contract' {
           readonly spent: string;
 
           // field: id of vault.entry
-          readonly entryID: string;
+          readonly entryID: string & { readonly subjectType?: 'vault.entry' };
 
           // field: id of vault.group
-          readonly groupID: string;
+          readonly groupID: string & { readonly subjectType?: 'vault.group' };
         }[];
       };
       readonly refusal: never;

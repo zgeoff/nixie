@@ -91,7 +91,7 @@ function renderUnion(members: readonly string[]): string {
 
 function renderTyped(schema: Record<string, unknown>, type: unknown, depth: number): string {
   if (type === 'string') {
-    return 'string';
+    return renderText(schema);
   }
 
   if (type === 'number' || type === 'integer') {
@@ -120,6 +120,16 @@ function renderTyped(schema: Record<string, unknown>, type: unknown, depth: numb
   }
 
   return 'unknown';
+}
+
+// An ID says which subject it names, so the ID of one kind never fits a field that takes another. The
+// name is optional, so any other string still fits.
+function renderText(schema: Record<string, unknown>): string {
+  const subjectType = schema['subjectType'];
+
+  return schema['field'] === 'id' && typeof subjectType === 'string'
+    ? `(string & { readonly subjectType?: ${renderLiteral(subjectType)} })`
+    : 'string';
 }
 
 function isTopLevelUnion(text: string): boolean {

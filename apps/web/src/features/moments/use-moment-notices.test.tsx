@@ -51,7 +51,6 @@ test('it shows the moments that each agent of the thread kept, and no others', a
   }));
 
   const rendered = ctx.renderLines({
-    threadID: 'orchard',
     inboxIDs: ['larch-inbox', 'aspen-inbox'],
   });
 

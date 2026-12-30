@@ -26,8 +26,8 @@ function setupTest() {
 
         return (
           <>
-            <section aria-label={thread.threadID}>{notices.render(notices.notes)}</section>
-            <section aria-label={other.threadID}>{others.render(others.notes)}</section>
+            <section aria-label={thread.inboxIDs[0]}>{notices.render(notices.notes)}</section>
+            <section aria-label={other.inboxIDs[0]}>{others.render(others.notes)}</section>
           </>
         );
       };
@@ -43,14 +43,14 @@ test('it shows a saved skill in the conversation, and never in another thread', 
   ctx.stub.updateValue('skills.notices', [buildMockSkillNotice()]);
 
   const rendered = ctx.renderThreads(
-    { threadID: 'conversation', inboxIDs: ['conversation'] },
-    { threadID: 'orchard', inboxIDs: ['orchard-inbox'] },
+    { inboxIDs: ['conversation'] },
+    { inboxIDs: ['orchard-inbox'] },
   );
 
   const line = await rendered.findByRole('note');
 
   expect(rendered.getByRole('region', { name: 'conversation' })).toContainElement(line);
-  expect(rendered.getByRole('region', { name: 'orchard' })).toBeEmptyDOMElement();
+  expect(rendered.getByRole('region', { name: 'orchard-inbox' })).toBeEmptyDOMElement();
 });
 
 test('it shows the skills saved in one turn in the order they were saved', async () => {
@@ -63,8 +63,8 @@ test('it shows the skills saved in one turn in the order they were saved', async
   ]);
 
   const rendered = ctx.renderThreads(
-    { threadID: 'conversation', inboxIDs: ['conversation'] },
-    { threadID: 'orchard', inboxIDs: ['orchard-inbox'] },
+    { inboxIDs: ['conversation'] },
+    { inboxIDs: ['orchard-inbox'] },
   );
 
   const lines = await rendered.findAllByRole('note');

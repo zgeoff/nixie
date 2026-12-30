@@ -1,5 +1,5 @@
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
-import type { LiveEvent, OperationName, PageView, WireEvent } from '../types.ts';
+import type { InboxID, LiveEvent, OperationName, PageView, WireEvent } from '../types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
 import { ERASED_EVENT_KIND } from './constants.ts';
 import { createBurstGatherer } from './create-burst-gatherer.ts';
@@ -49,7 +49,7 @@ export interface LiveFeed {
   readonly addReader: (reader: LiveReader) => () => void;
 
   // tells nixie that the page shows the thread, until the returned function runs
-  readonly showThread: (threadID: string) => () => void;
+  readonly showThread: (threadID: InboxID) => () => void;
   readonly isAvailable: () => boolean;
   readonly subscribeToAvailability: (onChange: () => void) => () => void;
   readonly collectLateOperations: () => LateOperations;

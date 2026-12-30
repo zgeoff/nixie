@@ -1,12 +1,13 @@
 import type { ActionRecord } from '../../system/activity/types.ts';
 import { pickAskingThreadID } from '../../system/questions/pick-asking-thread-id.ts';
+import type { InboxID } from '../../system/types.ts';
 import type { PlaceNarrowing } from './types.ts';
 
 // Each block and each removal that the agents of these inboxes made, from nixie's record of its
 // actions. One whose words were forgotten has no place left to name.
 export function collectPlaceNarrowings(
   records: readonly ActionRecord[],
-  inboxIDs: readonly string[],
+  inboxIDs: readonly InboxID[],
 ): readonly PlaceNarrowing[] {
   return records.flatMap((record) => {
     const isRemoved = record.operation === 'places.remove';

@@ -1,5 +1,5 @@
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
-import type { WireEvent } from '../../system/types.ts';
+import type { InboxID, WireEvent } from '../../system/types.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
 import type { TurnTrouble } from './types.ts';
 
@@ -15,7 +15,7 @@ const endingKinds: ReadonlySet<string> = new Set([
 export function shouldReadTrouble(
   event: WireEvent,
   shown: TurnTrouble,
-  threadID = CONVERSATION_THREAD_ID,
+  threadID: InboxID = CONVERSATION_THREAD_ID,
 ): boolean {
   if (event.subject.id !== threadID) {
     return false;

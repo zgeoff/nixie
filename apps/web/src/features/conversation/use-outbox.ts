@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
+import type { InboxID } from '../../system/types.ts';
 import type { UnsentDraft, UnsentEntry, UnsentSender } from '../../system/unsent/types.ts';
 import { useUnsentMessages } from '../../system/unsent/use-unsent-messages.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
@@ -29,7 +30,7 @@ interface TurnInput {
 
 export function useOutbox(
   destination: Pick<UnsentDraft, 'about' | 'operation' | 'fields'> = original,
-  inboxID = CONVERSATION_THREAD_ID,
+  inboxID: InboxID | null = CONVERSATION_THREAD_ID,
 ): Outbox {
   const unsent = useUnsentMessages();
   const feed = useLiveFeed();

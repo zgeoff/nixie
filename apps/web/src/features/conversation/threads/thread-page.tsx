@@ -15,6 +15,7 @@ import { mergeMessages } from '../merge-messages.ts';
 import { OutboxContext } from '../outbox-context.ts';
 import { pickPostedMessageID } from '../pick-posted-message-id.ts';
 import { ThreadConversation } from '../thread-conversation.tsx';
+import type { ThreadID } from '../types.ts';
 import { useOutbox } from '../use-outbox.ts';
 import { ThreadParticipantControls } from './thread-participant-controls.tsx';
 import { toThreadMessage } from './to-thread-message.ts';
@@ -36,7 +37,7 @@ const heading = css({
 const noParticipants: readonly Participant[] = [];
 
 export interface ThreadPageProps {
-  readonly threadID: string;
+  readonly threadID: ThreadID;
   readonly linkedMessageID?: string | undefined;
 }
 
@@ -59,10 +60,10 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
   const read = useThreadHistory(threadID, onErased);
   const history = read.history;
   const thread = history.data?.pages[0]?.thread;
-  const participants = thread?.participants ?? noParticipants;
+  const participants: readonly Participant[] = thread?.participants ?? noParticipants;
   const [member] = participants;
   const membershipVersion = thread?.membershipVersion;
-  const inboxID = member?.inboxID ?? threadID;
+  const inboxID = member?.inboxID ?? (isOriginal ? CONVERSATION_THREAD_ID : null);
   const draft = useThreadDraft(threadID, membershipVersion);
   const draftMembershipVersion = draft.draftMembershipVersion;
   const currentFields = membershipVersion === undefined ? undefined : { membershipVersion };
