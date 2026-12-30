@@ -14,7 +14,6 @@ export interface StartFreshControlProps {
 
   // a turn runs or waits for its model
   readonly hasTurn: boolean;
-  readonly isOrdinary?: boolean | undefined;
 
   // reads the line that the press left, and settles once the read ends
   readonly onStarted: () => Promise<void>;
@@ -57,7 +56,7 @@ const button = css({
 export function StartFreshControl(props: StartFreshControlProps): ReactNode {
   const newest = props.messages.at(-1);
   const press = usePress('conversation.start-fresh', newest?.messageID);
-  const isCatchingUp = useConversationCatchingUp(props.isOrdinary);
+  const isCatchingUp = useConversationCatchingUp();
   const [pressedBelowID, setPressedBelowID] = useState<string>();
 
   const start = useMutation({

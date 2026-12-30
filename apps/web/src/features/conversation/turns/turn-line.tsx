@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../../styled-system/css';
-import { ReplyText } from '../../../system/text/reply-text.tsx';
 import { RuleLine } from '../rule-line.tsx';
 import type { Message } from '../types.ts';
 import { formatRenewal } from './format-renewal.ts';
@@ -19,7 +18,6 @@ export interface TurnLineProps {
 }
 
 const item = css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' });
-const cut = css({ color: 'textMuted' });
 
 // One line of a turn in the conversation's list.
 export function TurnLine(props: TurnLineProps): ReactNode {
@@ -32,14 +30,6 @@ export function TurnLine(props: TurnLineProps): ReactNode {
       <li className={item}>
         {entry.agentLabel === undefined ? null : <strong>{entry.agentLabel} </strong>}
         <ToolsLine entry={entry} threadID={props.threadID} />
-      </li>
-    ))
-    .with({ kind: 'cut' }, (entry) => (
-      <li aria-label="unfinished reply" className={cut}>
-        <strong className={css({ display: 'block', fontWeight: 'semibold' })}>
-          {entry.agentLabel ?? 'nixie'} · unfinished
-        </strong>
-        <ReplyText text={entry.text} />
       </li>
     ))
     .with({ kind: 'end' }, (entry) => (

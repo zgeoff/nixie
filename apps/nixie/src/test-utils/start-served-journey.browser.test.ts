@@ -2065,11 +2065,11 @@ test('it shows the pages a second distribution lists, and none that the session 
   const orchard = await page.waitForText('This browser has no page at this address.');
 
   expect({
-    bar: ['Garden', 'Shed', 'Weather', 'Orchard', 'Notebook'].filter((label) =>
+    bar: ['Threads', 'Garden', 'Shed', 'Weather', 'Orchard', 'Notebook'].filter((label) =>
       garden.includes(label),
     ),
     isOrchardShown: orchard.includes('Every tree'),
-  }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
+  }).toStrictEqual({ bar: ['Threads', 'Garden', 'Shed', 'Weather'], isOrchardShown: false });
 });
 
 test('it follows Chrome’s microphone permission for voice typing with no recording key', async () => {

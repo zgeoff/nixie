@@ -15,7 +15,6 @@ export interface ConversationListProps {
   readonly messages: readonly Message[];
   readonly threadID?: string | undefined;
   readonly agentLabel?: string | undefined;
-  readonly isOrdinary?: boolean | undefined;
 
   // the files the assistant sent, by the reply they stand under
   readonly filesAfter: ReadonlyMap<string, readonly Message[]>;
@@ -98,16 +97,10 @@ export function ConversationList(props: ConversationListProps): ReactNode {
         {renderLines(null)}
         {props.messages.map((message) => (
           <Fragment key={message.messageID}>
-            <MessageItem
-              actors={props.actors}
-              isOrdinary={props.isOrdinary}
-              message={message}
-              onForgotten={props.onForgotten}
-            />
+            <MessageItem actors={props.actors} message={message} onForgotten={props.onForgotten} />
             {(props.filesAfter.get(message.messageID) ?? []).map((sentFile) => (
               <MessageItem
                 actors={props.actors}
-                isOrdinary={props.isOrdinary}
                 key={sentFile.messageID}
                 message={sentFile}
                 onForgotten={props.onForgotten}

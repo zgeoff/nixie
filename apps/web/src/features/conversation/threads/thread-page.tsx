@@ -81,8 +81,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     inboxID,
   );
 
-  const isShown = outbox.isShown;
-
   const [previousPosts] = useState(
     () =>
       new Set(
@@ -91,14 +89,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         ),
       ),
   );
-
-  useEffect(() => {
-    isShown.current = true;
-
-    return () => {
-      isShown.current = false;
-    };
-  }, [isShown]);
 
   const names = new Map(
     (agents.agents ?? []).flatMap((agent) =>
@@ -111,7 +101,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
 
   const messages = mergeMessages(
     visibleMessages.map((message) => toThreadMessage(message, actors.youID, names)),
-    [],
     erased,
   );
 
@@ -216,7 +205,7 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
           (isOriginal && originalTurnID !== null
             ? { turnID: originalTurnID, text: '', calls: [] }
             : null),
-        endedTurns: live?.live.endedTurns ?? [],
+        endedTurnIDs: live?.live.endedTurnIDs ?? [],
         isLiveUnavailable,
         hasEarlier: hasNextPage,
         pageStarts: pages.flatMap((page) =>
@@ -257,7 +246,6 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
         )
       }
       inboxID={inboxID}
-      isOrdinary
       isSendDisabled={membershipVersion === undefined}
       members={participants}
       departedMembers={history.data?.pages[0]?.departedParticipants}
@@ -266,10 +254,10 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
       erasedMessageIDs={erased}
       linkedMessageID={linkedMessage?.messageID ?? linkedMessageID}
       onEarlierWanted={updateEarlierWanted}
+      draft={draft.draft}
+      onDraftChange={draft.updateDraft}
       outbox={{
         ...outbox,
-        draft: draft.draft,
-        updateDraft: draft.updateDraft,
         entries: [...oldEntries, ...entries],
         send: (clientActionID) => {
           if (oldActionIDs.has(clientActionID)) {

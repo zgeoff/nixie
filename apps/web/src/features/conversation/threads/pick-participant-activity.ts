@@ -23,8 +23,8 @@ export function pickParticipantActivity(input: ParticipantActivityInput) {
   }
 
   for (const preview of input.previews.values()) {
-    for (const turn of preview.live.endedTurns) {
-      ended.add(turn.turnID);
+    for (const turnID of preview.live.endedTurnIDs) {
+      ended.add(turnID);
     }
   }
 

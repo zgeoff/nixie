@@ -6,8 +6,7 @@ export interface OutboxProviderProps {
   readonly children: ReactNode;
 }
 
-// Holds the composer's draft above the router, so a move to another page keeps it. It lives in
-// memory for the signed-in session and goes on sign-out.
+// Holds the messages this device wrote for the conversation before it was a thread.
 export function OutboxProvider(props: OutboxProviderProps): ReactNode {
   const outbox = useOutbox();
 

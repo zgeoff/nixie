@@ -2,26 +2,24 @@ import { expect, test } from 'bun:test';
 import { mergeMessages } from './merge-messages.ts';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
 
-test('it lists the pages, then the caught-up messages, oldest first', () => {
+test('it lists the messages in the order read, oldest first', () => {
   const merged = mergeMessages(
     [
       buildMockMessage({ messageID: 'msg-1', text: 'Water the ferns?' }),
       buildMockMessage({ messageID: 'msg-2', text: 'Done.' }),
+      buildMockMessage({ messageID: 'msg-3', text: 'Thanks' }),
     ],
-    [buildMockMessage({ messageID: 'msg-3', text: 'Thanks' })],
     [],
   );
 
   expect(merged.map((message) => message.messageID)).toStrictEqual(['msg-1', 'msg-2', 'msg-3']);
 });
 
-test('it keeps one copy of a message that a page and a catch-up both hold, in its first place', () => {
+test('it keeps one copy of a message that two pages both hold, in its first place', () => {
   const merged = mergeMessages(
     [
       buildMockMessage({ messageID: 'msg-1', text: 'Water the ferns?' }),
       buildMockMessage({ messageID: 'msg-2', text: 'Done.' }),
-    ],
-    [
       {
         messageID: 'msg-1',
         atMs: 1_800_000_000_000,
@@ -45,7 +43,7 @@ test('it keeps one copy of a message that a page and a catch-up both hold, in it
   ]);
 });
 
-test('it shows a message as forgotten once any copy says so, though a caught-up copy still has its words', () => {
+test('it shows a message as forgotten once any copy says so, though a later copy still has its words', () => {
   const forgotten = {
     messageID: 'msg-1',
     atMs: 1_800_000_000_000,
@@ -54,8 +52,7 @@ test('it shows a message as forgotten once any copy says so, though a caught-up 
   } as const;
 
   const merged = mergeMessages(
-    [forgotten],
-    [buildMockMessage({ messageID: 'msg-1', text: 'The key is under the pot.' })],
+    [forgotten, buildMockMessage({ messageID: 'msg-1', text: 'The key is under the pot.' })],
     [],
   );
 
@@ -75,7 +72,6 @@ test('it shows a message nixie reported forgotten with no text, in its place', (
         text: 'Repot the basil',
       },
     ],
-    [],
     ['msg-1'],
   );
 
@@ -97,7 +93,6 @@ test('it clears a canonical reply as soon as its native source is erased', () =>
         sourceMessageID: 'inbox-reply',
       },
     ],
-    [],
     ['inbox-reply'],
   );
 

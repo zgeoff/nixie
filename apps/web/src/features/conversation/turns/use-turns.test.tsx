@@ -8,32 +8,35 @@ import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-e
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../../system/test-utils/build-stub-timer.ts';
-import { buildMockMessage } from '../test-utils/build-mock-message.ts';
+import { buildMockThreadMessage } from '../test-utils/build-mock-thread-message.ts';
+import { buildMockThreadRead } from '../test-utils/build-mock-thread-read.ts';
 import { buildMockTranscriptRecord } from '../test-utils/build-mock-transcript-record.ts';
 import { buildMockTurn } from '../test-utils/build-mock-turn.ts';
 import { renderConversation } from '../test-utils/render-conversation.tsx';
 
 function setupTest() {
   const startMs = 1_800_000_000_000;
-  const assistant = { kind: 'actor', actorID: 'actor-assistant' } as const;
+  const assistant = { kind: 'agent', agentID: 'agent-larch' } as const;
 
   // A question, words of the assistant, a tool, and the reply.
   const stub = buildStubNixie({
-    'conversation.read': [
-      buildMockMessage({ messageID: 'msg-1', atMs: startMs, text: 'How are the ferns?' }),
-      buildMockMessage({
-        messageID: 'msg-2',
-        atMs: startMs + 1000,
-        author: assistant,
-        text: 'Let me look.',
-      }),
-      buildMockMessage({
-        messageID: 'msg-3',
-        atMs: startMs + 3000,
-        author: assistant,
-        text: 'They are dry.',
-      }),
-    ],
+    'conversation.read-thread': buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage({ messageID: 'msg-1', atMs: startMs, text: 'How are the ferns?' }),
+        buildMockThreadMessage({
+          messageID: 'msg-2',
+          atMs: startMs + 1000,
+          author: assistant,
+          text: 'Let me look.',
+        }),
+        buildMockThreadMessage({
+          messageID: 'msg-3',
+          atMs: startMs + 3000,
+          author: assistant,
+          text: 'They are dry.',
+        }),
+      ],
+    }),
     'agent.turns': [
       buildMockTurn({
         startedAtMs: startMs + 10,
@@ -103,19 +106,27 @@ function setupTest() {
 
     // Answers with a full newest page, and with one message before it.
     updatePages: () => {
-      stub.updateValueByInput('conversation.read', (input) =>
-        isRecord(input) && input['newest'] === true
-          ? Array.from({ length: 100 }, (_, index) =>
-              buildMockMessage({ messageID: `new-${index}`, atMs: startMs + index }),
-            )
-          : [
-              buildMockMessage({
-                messageID: 'old-0',
-                atMs: startMs - 5000,
-                text: 'The first word',
-              }),
-            ],
-      );
+      stub.updateValueByInput('conversation.read-thread', (input) => {
+        const page =
+          isRecord(input) && 'beforeMessageID' in input
+            ? {
+                messages: [
+                  buildMockThreadMessage({
+                    messageID: 'old-0',
+                    atMs: startMs - 5000,
+                    text: 'The first word',
+                  }),
+                ],
+              }
+            : {
+                messages: Array.from({ length: 100 }, (_, index) =>
+                  buildMockThreadMessage({ messageID: `new-${index}`, atMs: startMs + index }),
+                ),
+                next: 'new-0',
+              };
+
+        return buildMockThreadRead(page);
+      });
     },
     readList: (list: HTMLElement) =>
       [...list.querySelectorAll(':scope > li')].map((item) =>
@@ -493,40 +504,6 @@ test('it shows a tool between the words around it on a page that opens after the
   ]);
 });
 
-test('it shows a file that a turn sent under the reply, though it came first', async () => {
-  const ctx = setupTest();
-
-  ctx.stub.updateValue('conversation.read', [
-    buildMockMessage({ messageID: 'msg-1', atMs: ctx.startMs, text: 'Show me the ferns.' }),
-    buildMockMessage({
-      messageID: 'msg-2',
-      atMs: ctx.startMs + 2500,
-      author: { kind: 'actor', actorID: 'actor-assistant' },
-      text: '',
-      files: ['file-1'],
-    }),
-    buildMockMessage({
-      messageID: 'msg-3',
-      atMs: ctx.startMs + 3000,
-      author: { kind: 'actor', actorID: 'actor-assistant' },
-      text: 'They are dry.',
-    }),
-  ]);
-
-  const page = renderConversation(ctx.stub, {
-    modules: [{ name: 'files', FileView: () => <p>fern.png</p> }],
-  });
-
-  await page.rendered.findByText('Test the soil of the ferns · 3.0s');
-
-  expect(ctx.readList(page.rendered.getByRole('list', { name: 'Conversation' }))).toStrictEqual([
-    expect.stringContaining('Show me the ferns.'),
-    'Test the soil of the ferns · 3.0s',
-    expect.stringContaining('They are dry.'),
-    expect.stringContaining('fern.png'),
-  ]);
-});
-
 test('it opens a tool in place to what it was given and what came back', async () => {
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);
@@ -647,56 +624,6 @@ test.each(['agent.tool-use-ended', 'agent.message', 'agent.context'])(
     expect(line).toBeVisible();
   },
 );
-
-test('it keeps the words of a cut reply on the page, marked as unfinished', async () => {
-  const ctx = setupTest();
-  const page = renderConversation(ctx.stub);
-
-  await page.rendered.findByText('They are dry.');
-
-  // nothing came since the first read
-  ctx.stub.updateValue('conversation.read', []);
-  page.open();
-  page.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' });
-  page.preview({ kind: 'text-delta', threadID: 'conversation', turnID: 'turn-2', text: 'And the' });
-
-  await page.rendered.findByText('And the');
-
-  ctx.stub.updateValue('agent.turns', [
-    buildMockTurn({
-      turnID: 'turn-2',
-      startedAtMs: ctx.startMs + 9000,
-      endedAtMs: ctx.startMs + 10_000,
-      outcome: 'interrupted',
-      replyID: null,
-    }),
-  ]);
-
-  page.preview({
-    kind: 'turn-ended',
-    threadID: 'conversation',
-    turnID: 'turn-2',
-    outcome: 'interrupted',
-  });
-
-  page.tell(
-    buildMockWireEvent({
-      eventKind: 'agent.turn-ended',
-      subject: { type: 'agent.thread', id: 'conversation' },
-    }),
-  );
-
-  await waitFor(() => {
-    ctx.timer.advance(1000);
-
-    expect(ctx.stub.calls.filter((call) => call.operation === 'agent.turns')).toHaveLength(3);
-  });
-
-  const cut = await page.rendered.findByRole('listitem', { name: 'unfinished reply' });
-
-  expect(cut).toHaveTextContent('nixie · unfinishedAnd the');
-  expect(page.rendered.getByText('You interrupted this turn.')).toBeVisible();
-});
 
 test('it shows transcript records only with the switch on, and keeps the switch on this device', async () => {
   const ctx = setupTest();

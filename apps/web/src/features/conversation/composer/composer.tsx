@@ -18,7 +18,6 @@ export interface ComposerProps {
   readonly onDraftChange: (change: (draft: Draft) => Draft) => void;
   readonly onSend: (message: ComposedMessage) => void;
   readonly isSendDisabled?: boolean | undefined;
-  readonly isOrdinary?: boolean | undefined;
   readonly sendLabel?: string;
 
   // set while a turn runs, which you may interrupt
@@ -86,7 +85,7 @@ const button = css({
 });
 
 export function Composer(props: ComposerProps): ReactNode {
-  const isCatchingUp = useConversationCatchingUp(props.isOrdinary);
+  const isCatchingUp = useConversationCatchingUp();
   const textBox = useRef<HTMLTextAreaElement>(null);
   const attachMenu = useRef<HTMLDetailsElement>(null);
   const pendingInput = usePendingInput(textBox);

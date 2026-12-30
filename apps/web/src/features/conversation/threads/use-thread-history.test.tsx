@@ -2,10 +2,11 @@ import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { isRecord } from '@zgeoff/std';
-import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
-import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
-import { buildMockMessage } from './test-utils/build-mock-message.ts';
-import { renderConversation } from './test-utils/render-conversation.tsx';
+import { buildMockWireEvent } from '../../../system/test-utils/build-mock-wire-event.ts';
+import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
+import { buildMockThreadMessage } from '../test-utils/build-mock-thread-message.ts';
+import { buildMockThreadRead } from '../test-utils/build-mock-thread-read.ts';
+import { renderConversation } from '../test-utils/render-conversation.tsx';
 
 function setupTest() {
   const messageCount = 250;
@@ -15,17 +16,19 @@ function setupTest() {
     const end = typeof before === 'string' ? Number(before.slice(4)) - 1 : messageCount;
     const start = Math.max(end - 100, 0);
 
-    return Array.from({ length: end - start }, (_, index) =>
-      buildMockMessage({
+    const messages = Array.from({ length: end - start }, (_, index) =>
+      buildMockThreadMessage({
         messageID: `msg-${start + index + 1}`,
         atMs: 1_800_000_000_000 + start + index,
         text: `Row ${start + index + 1}`,
       }),
     );
+
+    return buildMockThreadRead({ messages, next: start === 0 ? null : `msg-${start + 1}` });
   };
 
   const stub = buildStubNixie({
-    'conversation.read': [],
+    'conversation.read-thread': buildMockThreadRead(),
     'agent.transcript': [],
     'agent.turns': [],
     'kernel.actors': [],
@@ -34,7 +37,7 @@ function setupTest() {
 
   const listEarlierReads = () =>
     stub.calls
-      .filter((call) => call.operation === 'conversation.read')
+      .filter((call) => call.operation === 'conversation.read-thread')
       .map((call) => (isRecord(call.input) ? call.input['beforeMessageID'] : undefined))
       .filter((messageID) => messageID !== undefined);
 
@@ -43,16 +46,16 @@ function setupTest() {
     listEarlierReads,
     user: userEvent.setup(),
     answerPages: () => {
-      stub.release('conversation.read');
-      stub.updateValueByInput('conversation.read', pickPage);
+      stub.release('conversation.read-thread');
+      stub.updateValueByInput('conversation.read-thread', pickPage);
     },
 
     // Answers the newest page, and holds the page before it until the test settles the first gate.
     holdEarlierPage: () => {
       const gates: PromiseWithResolvers<void>[] = [];
 
-      stub.updateValueByInput('conversation.read', (input) => {
-        gates.push(stub.hold('conversation.read'));
+      stub.updateValueByInput('conversation.read-thread', (input) => {
+        gates.push(stub.hold('conversation.read-thread'));
 
         return pickPage(input);
       });
@@ -74,7 +77,7 @@ test('it says that no message is there yet, and where to write one', async () =>
 test('it lets you write while the conversation still loads', async () => {
   const ctx = setupTest();
 
-  ctx.stub.hold('conversation.read');
+  ctx.stub.hold('conversation.read-thread');
 
   const page = renderConversation(ctx.stub);
 
@@ -87,7 +90,7 @@ test('it lets you write while the conversation still loads', async () => {
 test('it loads the conversation on a press once it did not load', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateResult('conversation.read', { kind: 'invalid', issues: [] });
+  ctx.stub.updateResult('conversation.read-thread', { kind: 'invalid', issues: [] });
 
   const page = renderConversation(ctx.stub);
 
@@ -175,9 +178,9 @@ test('it says so when a link names a message that is not in the conversation', a
 
 test('it shows no words that you forgot on another page once you come back', async () => {
   const ctx = setupTest();
-  const said = buildMockMessage({ text: 'The key is under the blue pot.' });
+  const said = buildMockThreadMessage({ text: 'The key is under the blue pot.' });
 
-  ctx.stub.updateValue('conversation.read', [said]);
+  ctx.stub.updateValue('conversation.read-thread', buildMockThreadRead({ messages: [said] }));
 
   const page = renderConversation(ctx.stub);
 
@@ -187,11 +190,14 @@ test('it shows no words that you forgot on another page once you come back', asy
 
   await ctx.user.click(away);
 
-  ctx.stub.updateValue('conversation.read', [
-    { messageID: said.messageID, atMs: said.atMs, author: said.author, state: 'forgotten' },
-  ]);
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [{ ...said, text: null }],
+    }),
+  );
 
-  const gate = ctx.stub.hold('conversation.read');
+  const gate = ctx.stub.hold('conversation.read-thread');
 
   await ctx.user.click(away);
 
@@ -208,22 +214,29 @@ test('it shows no words that you forgot on another page once you come back', asy
 
 test('it keeps a sent message forgotten on return before the stream reports the forget', async () => {
   const ctx = setupTest();
-  const said = buildMockMessage({ text: 'Check the seedlings.' });
+  const said = buildMockThreadMessage({ text: 'Check the seedlings.' });
 
-  ctx.stub.updateValue('conversation.post', { messageID: said.messageID });
+  ctx.stub.updateValue('conversation.send', {
+    threadID: 'conversation',
+    messageID: said.messageID,
+    wakes: true,
+    wakeLimitReached: false,
+  });
+
   ctx.stub.updateValue('conversation.forget', { kind: 'forgotten' });
 
   const page = renderConversation(ctx.stub);
-  const away = page.rendered.getByRole('button', { name: 'Another page' });
 
   const box = await page.rendered.findByLabelText('Message');
+
+  const away = page.rendered.getByRole('button', { name: 'Another page' });
 
   await ctx.user.type(box, 'Check the seedlings.');
   await ctx.user.click(page.rendered.getByRole('button', { name: 'Send' }));
   await page.rendered.findByText('Sent');
   await ctx.user.click(away);
 
-  ctx.stub.updateValue('conversation.read', [said]);
+  ctx.stub.updateValue('conversation.read-thread', buildMockThreadRead({ messages: [said] }));
 
   await ctx.user.click(away);
 
@@ -237,7 +250,7 @@ test('it keeps a sent message forgotten on return before the stream reports the 
   await page.rendered.findByText('— forgotten');
   await ctx.user.click(away);
 
-  const gate = ctx.stub.hold('conversation.read');
+  const gate = ctx.stub.hold('conversation.read-thread');
 
   await ctx.user.click(away);
 
@@ -274,8 +287,22 @@ test('it shows the words of a reply as nixie writes them, and the reply in their
 
   page.open();
   page.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' });
-  page.preview({ kind: 'text-delta', threadID: 'conversation', turnID: 'turn-1', text: 'The ' });
-  page.preview({ kind: 'text-delta', threadID: 'conversation', turnID: 'turn-1', text: 'ferns' });
+
+  page.preview({
+    kind: 'text-delta',
+    threadID: 'conversation',
+    turnID: 'turn-1',
+    messageID: 'msg-1',
+    text: 'The ',
+  });
+
+  page.preview({
+    kind: 'text-delta',
+    threadID: 'conversation',
+    turnID: 'turn-1',
+    messageID: 'msg-1',
+    text: 'ferns',
+  });
 
   const writing = await page.rendered.findByRole('listitem', { name: 'nixie is writing' });
 
@@ -283,15 +310,19 @@ test('it shows the words of a reply as nixie writes them, and the reply in their
     expect(writing).toHaveTextContent(/^nixie\s?The ferns$/u);
   });
 
-  ctx.stub.updateValue('conversation.read', [
-    {
-      messageID: 'msg-1',
-      atMs: 1_800_000_000_000,
-      state: 'present',
-      author: { kind: 'sender', sender: 'assistant' },
-      text: 'The ferns are dry.',
-    },
-  ]);
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage({
+          messageID: 'msg-1',
+          atMs: 1_800_000_000_000,
+          author: { kind: 'agent', agentID: 'agent-larch' },
+          text: 'The ferns are dry.',
+        }),
+      ],
+    }),
+  );
 
   page.tell(
     buildMockWireEvent({
@@ -306,7 +337,7 @@ test('it shows the words of a reply as nixie writes them, and the reply in their
   expect(writing).not.toBeInTheDocument();
 });
 
-test.each(['before', 'after', 'on reconnect before'] as const)(
+test.each(['before', 'after'] as const)(
   'it keeps one reply without a spinner when the turn finishes %s the reply event and the read waits',
   async (order) => {
     const ctx = setupTest();
@@ -322,21 +353,21 @@ test.each(['before', 'after', 'on reconnect before'] as const)(
     await page.rendered.findByRole('progressbar', { name: 'nixie is working' });
     await page.rendered.findByText('The ferns are dry.');
 
-    const gate = ctx.stub.hold('conversation.read');
+    const gate = ctx.stub.hold('conversation.read-thread');
     const reply = { type: 'threads.message', id: 'msg-2' };
 
-    ctx.stub.updateValueByInput('conversation.read', (input) =>
-      isRecord(input) && input['forgotten'] === true
-        ? []
-        : [
-            {
-              messageID: reply.id,
-              atMs: 1_800_000_000_000,
-              state: 'present',
-              author: { kind: 'sender', sender: 'assistant' },
-              text: 'The ferns are dry.',
-            },
-          ],
+    ctx.stub.updateValue(
+      'conversation.read-thread',
+      buildMockThreadRead({
+        messages: [
+          buildMockThreadMessage({
+            messageID: reply.id,
+            atMs: 1_800_000_000_000,
+            author: { kind: 'agent', agentID: 'agent-larch' },
+            text: 'The ferns are dry.',
+          }),
+        ],
+      }),
     );
 
     const said = buildMockWireEvent({
@@ -348,9 +379,6 @@ test.each(['before', 'after', 'on reconnect before'] as const)(
     const finish = { kind: 'turn-ended', ...turn, outcome: 'finished' } as const;
 
     const steps = {
-      'on reconnect before': () => {
-        page.open();
-      },
       before: () => {
         page.preview(finish);
         page.tell(said);
@@ -368,20 +396,6 @@ test.each(['before', 'after', 'on reconnect before'] as const)(
     });
 
     expect(page.rendered.getAllByText('The ferns are dry.')).toHaveLength(1);
-
-    const reads = () =>
-      ctx.stub.calls.filter((call) => call.operation === 'conversation.read').length;
-
-    const before = reads();
-
-    page.open();
-
-    await waitFor(() => {
-      expect(reads()).toBeGreaterThan(before);
-    });
-
-    expect(page.rendered.getAllByText('The ferns are dry.')).toHaveLength(1);
-    expect(page.rendered.queryByRole('progressbar')).toBeNull();
 
     gate.resolve();
 
@@ -406,11 +420,19 @@ test('it keeps the final words when a tool reply arrives without a tool preview'
 
   await page.rendered.findByText('Checking.');
 
-  const gate = ctx.stub.hold('conversation.read');
+  const gate = ctx.stub.hold('conversation.read-thread');
 
-  ctx.stub.updateValue('conversation.read', [
-    buildMockMessage({ text: 'Checking.', author: { kind: 'actor', actorID: 'actor-assistant' } }),
-  ]);
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage({
+          text: 'Checking.',
+          author: { kind: 'agent', agentID: 'agent-larch' },
+        }),
+      ],
+    }),
+  );
 
   page.preview({ kind: 'text-delta', ...turn, messageID: 'msg-2', text: 'Watered.' });
 
@@ -452,9 +474,9 @@ test('it replaces both saved replies once when a new preview starts for the same
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);
   const turn = { threadID: 'conversation', turnID: 'turn-1' };
-  const author = { kind: 'actor', actorID: 'actor-assistant' } as const;
-  const tool = buildMockMessage({ messageID: 'msg-1', text: 'Checking.', author });
-  const final = buildMockMessage({ messageID: 'msg-2', text: 'Watered.', author });
+  const author = { kind: 'agent', agentID: 'agent-larch' } as const;
+  const tool = buildMockThreadMessage({ messageID: 'msg-1', text: 'Checking.', author });
+  const final = buildMockThreadMessage({ messageID: 'msg-2', text: 'Watered.', author });
 
   await page.rendered.findByText(/^No messages yet/u);
 
@@ -463,9 +485,12 @@ test('it replaces both saved replies once when a new preview starts for the same
 
   await page.rendered.findByText('Checking.');
 
-  const gate = ctx.stub.hold('conversation.read');
+  const gate = ctx.stub.hold('conversation.read-thread');
 
-  ctx.stub.updateValue('conversation.read', [tool, final]);
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({ messages: [tool, final] }),
+  );
 
   page.tell(
     buildMockWireEvent({
@@ -524,18 +549,22 @@ test('it replaces a finished preview when a catch-up read beats the save event',
 
   await page.rendered.findByText('Watered.');
 
-  const gate = ctx.stub.hold('conversation.read');
+  const gate = ctx.stub.hold('conversation.read-thread');
 
-  ctx.stub.updateValue('conversation.read', [
-    buildMockMessage({ text: 'Water the ferns.' }),
-    {
-      messageID: 'msg-2',
-      atMs: 1_800_000_000_001,
-      state: 'present',
-      author: { kind: 'sender', sender: 'assistant' },
-      text: 'Watered.',
-    },
-  ]);
+  ctx.stub.updateValue(
+    'conversation.read-thread',
+    buildMockThreadRead({
+      messages: [
+        buildMockThreadMessage({ text: 'Water the ferns.' }),
+        buildMockThreadMessage({
+          messageID: 'msg-2',
+          atMs: 1_800_000_000_001,
+          author: { kind: 'agent', agentID: 'agent-larch' },
+          text: 'Watered.',
+        }),
+      ],
+    }),
+  );
 
   page.tell(
     buildMockWireEvent({ eventKind: 'threads.delivered', clear: { threadID: turn.threadID } }),

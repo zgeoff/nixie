@@ -27,8 +27,6 @@ function setupTest() {
           actions: new Map(),
           records: [],
           showsRecords: false,
-          cutTexts: new Map(),
-          youID: 'actor-owner',
           ...input,
         }),
       ].map(([messageID, entries]) => [
@@ -143,36 +141,7 @@ test('it shows the tools of a turn that runs, with no totals yet', () => {
   expect(placed).toStrictEqual([['question', [{ tools: ['garden_dig'], hasTotals: false }]]]);
 });
 
-test('it ends a turn above the message that cut in, with the words that were cut off', () => {
-  const ctx = setupTest();
-  const cutIn = buildMockMessage({ messageID: 'cut-in', atMs: 3000 });
-
-  const placed = placeTurns({
-    messages: [ctx.question, cutIn],
-    turns: [
-      buildMockTurn({
-        startedAtMs: 1010,
-        endedAtMs: 3020,
-        outcome: 'interrupted',
-        replyID: null,
-      }),
-    ],
-    actions: new Map(),
-    records: [],
-    showsRecords: false,
-    cutTexts: new Map([['turn-1', 'The ferns need']]),
-    youID: 'actor-owner',
-  });
-
-  expect([...placed.keys()]).toStrictEqual(['question']);
-
-  expect(placed.get('question')?.slice(1)).toStrictEqual([
-    { key: 'turn-1/cut', atMs: 3020, kind: 'cut', text: 'The ferns need' },
-    { key: 'turn-1/end', atMs: 3020, kind: 'end', text: 'Your message cut in.' },
-  ]);
-});
-
-test('it says that you interrupted a turn, below a message that waited for its tool', () => {
+test('it says that a turn was interrupted, below a message that waited for its tool', () => {
   const ctx = setupTest();
   const waiting = buildMockMessage({ messageID: 'waiting', atMs: 3000 });
 
@@ -189,12 +158,10 @@ test('it says that you interrupted a turn, below a message that waited for its t
     actions: new Map(),
     records: [],
     showsRecords: false,
-    cutTexts: new Map(),
-    youID: 'actor-owner',
   });
 
   expect(placed.get('waiting')?.slice(1)).toStrictEqual([
-    { key: 'turn-1/end', atMs: 60_000, kind: 'end', text: 'You interrupted this turn.' },
+    { key: 'turn-1/end', atMs: 60_000, kind: 'end', text: 'This turn was interrupted.' },
   ]);
 });
 
@@ -301,7 +268,7 @@ test('it keeps what came before every message shown apart, for an earlier page t
   expect(placed).toStrictEqual([[null, [{ tools: [], hasTotals: true }]]]);
 });
 
-test('it names the agent whose committed post interrupted a draft in an ordinary thread', () => {
+test('it names the agent whose committed post interrupted a turn', () => {
   const ctx = setupTest();
 
   const peer = {
@@ -329,9 +296,6 @@ test('it names the agent whose committed post interrupted a draft in an ordinary
       }),
     ],
     showsRecords: false,
-    isOrdinary: true,
-    cutTexts: new Map([['cut-turn', 'A partial proposal']]),
-    youID: 'actor-owner',
   });
 
   expect(placed.get('question')?.slice(1)).toStrictEqual([

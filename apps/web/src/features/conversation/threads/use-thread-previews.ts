@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { pickWorkingLine } from '../../../system/live/pick-working-line.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
-import { applyConversationChange, emptyLiveConversation } from '../apply-conversation-change.ts';
-import type { LiveConversation } from '../apply-conversation-change.ts';
+import { applyTurnPreview, emptyLiveConversation } from '../apply-turn-preview.ts';
+import type { LiveConversation } from '../apply-turn-preview.ts';
 import { pickRetryWait } from '../pick-retry-wait.ts';
 import type { RetryWait } from '../types.ts';
 import type { Participant } from './types.ts';
@@ -43,7 +43,7 @@ export function useThreadPreviews(
         const previous = current.get(id) ?? emptyInbox;
 
         return new Map(current).set(id, {
-          live: applyConversationChange(previous.live, event, null),
+          live: applyTurnPreview(previous.live, event.preview),
           retryWait: pickRetryWait(previous.retryWait, event, id),
           line: pickWorkingLine(previous.line, event, id),
         });
