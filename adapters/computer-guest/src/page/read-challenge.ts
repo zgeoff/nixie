@@ -63,7 +63,7 @@ export async function readChallenge(
 
     const shown = await Promise.all(frames.map((frame) => readWithin(readFrameShown(frame))));
 
-    // a frame that is too busy to tell counts as shown, and one that closed meanwhile does not
+    // an open frame that can't be read counts as shown, so that no check goes unreported
     if (frames.some((frame, index) => shown[index] !== false && !frame.isDetached())) {
       return { kind: 'other' };
     }
