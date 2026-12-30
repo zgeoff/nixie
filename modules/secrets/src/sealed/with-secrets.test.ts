@@ -4,7 +4,7 @@ import type { ContactPlace } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { PutSites, SignIn } from '../service/attach-use.ts';
+import type { PutSites } from '../service/attach-use.ts';
 import { secrets } from '../service/secrets.ts';
 import { buildPlainNetwork } from '../test-utils/build-plain-network.ts';
 import type { Binding } from '../types.ts';
@@ -49,13 +49,6 @@ async function setupTest(change: Partial<Binding> = {}) {
     ...change,
   };
 
-  const signIn: SignIn = {
-    tokenURL: 'https://accounts.test/token',
-    revokeURL: 'https://accounts.test/revoke',
-    origins: ['https://accounts.test'],
-    clientID: 'nixie-garden',
-  };
-
   const service = secrets.create({ alsoKnown: new Set() });
   const web = withSecrets(network, service.unsealing);
   const PROVIDER = z.object({ provider: z.string() });
@@ -67,10 +60,24 @@ async function setupTest(change: Partial<Binding> = {}) {
     name: 'mail',
     subjects: {},
     migrations: [],
-    uses: { account: secrets.use({ type: 'account', sites }) },
+    uses: {
+      account: secrets.use({ type: 'account', sites }),
+      mailbox: secrets.use({
+        type: 'mailbox',
+        sites,
+        signIn: {
+          tokenURL: 'https://accounts.test/token',
+          revokeURL: 'https://accounts.test/revoke',
+          origins: ['https://accounts.test'],
+          clientID: 'nixie-garden',
+        },
+      }),
+    },
   });
 
   const account = kit.uses.account;
+  const mailbox = kit.uses.mailbox;
+  const pickHandle = (ref: string) => (ref.startsWith('mail/mailbox/') ? mailbox : account);
 
   const feature = kit.feature({
     operations: {
@@ -87,7 +94,7 @@ async function setupTest(change: Partial<Binding> = {}) {
         }),
         describe: () => ({ sentence: 'Sign in', fields: [] }),
         apply: async (tx) => {
-          const added = await account.put(tx, { value: 'refresh-leek-1', label: 'mail', signIn });
+          const added = await mailbox.put(tx, { value: 'refresh-leek-1', label: 'mail' });
 
           return done({ ref: added.ref });
         },
@@ -104,35 +111,9 @@ async function setupTest(change: Partial<Binding> = {}) {
         }),
         describe: () => ({ sentence: 'Leave the files site', fields: [] }),
         apply: async (tx, input) => {
-          await account.put(tx, {
+          await pickHandle(input.ref).put(tx, {
             ref: input.ref,
             sites: { ...sites, origins: ['https://mail.test'] },
-          });
-
-          return done(null);
-        },
-      }),
-      'mail.move': kit.operation({
-        description: 'Signs in at another provider from now on.',
-        input: REF,
-        output: z.null(),
-        impact: () => ({
-          changesData: true,
-          undoable: false,
-          widensAccess: true,
-          destinations: [],
-          contacts: ['https://moved.test'],
-        }),
-        describe: () => ({ sentence: 'Move the sign-in', fields: [] }),
-        apply: async (tx, input) => {
-          await account.put(tx, {
-            ref: input.ref,
-            signIn: {
-              ...signIn,
-              tokenURL: 'https://moved.test/token',
-              revokeURL: 'https://moved.test/revoke',
-              origins: ['https://moved.test'],
-            },
           });
 
           return done(null);
@@ -167,7 +148,10 @@ async function setupTest(change: Partial<Binding> = {}) {
             const texts: string[] = [];
 
             for (const url of intent.urls) {
-              const reply = await context.network.fetch(url, { secret: account.seal(intent.ref) });
+              const reply = await context.network.fetch(url, {
+                secret: pickHandle(intent.ref).seal(intent.ref),
+              });
+
               const text = await reply.text();
 
               texts.push(text);
@@ -217,6 +201,7 @@ async function setupTest(change: Partial<Binding> = {}) {
     answers,
     rules,
     account,
+    mailbox,
     put: async (given: PutSites = {}) => {
       const added = await host.host.writePorts((wired) =>
         account.put({ wired }, { value: 'key-parsnip-1', label: 'mail', ...given }),
@@ -422,13 +407,13 @@ test('it tells a provider that a grant ended through a network that the rules ju
   const ctx = await setupTest();
   const ref = await ctx.connect();
 
-  await ctx.host.writePorts((wired) => ctx.account.remove({ wired }, ref));
+  await ctx.host.writePorts((wired) => ctx.mailbox.remove({ wired }, ref));
 
   ctx.rules.ofReaches = 'deny';
 
   await ctx.runWorker('secrets.remove-secrets');
 
-  const list = await ctx.host.readPorts((wired) => ctx.account.list({ wired }));
+  const list = await ctx.host.readPorts((wired) => ctx.mailbox.list({ wired }));
 
   expect({ asked: ctx.asked, sent: ctx.sent, removed: list.removed }).toStrictEqual({
     asked: [
@@ -457,7 +442,7 @@ test('it renews for a request while a restored store waits for the user, and nev
   const pass = ctx.openPass([{ origin: 'https://mail.test', within: null }]);
 
   // A request that got past its own pass, such as a turn's to its model.
-  await ctx.web.fetch(pass.pass, 'https://mail.test/read', { secret: ctx.account.seal(ref) });
+  await ctx.web.fetch(pass.pass, 'https://mail.test/read', { secret: ctx.mailbox.seal(ref) });
 
   expect({ sentByWorker, sent: ctx.sent }).toStrictEqual({
     sentByWorker: [],
@@ -580,31 +565,6 @@ test('it lets a request go on to a site that stays when another is taken away', 
   });
 });
 
-test('it ends a renewal at the provider before when the sign-in moves to another', async () => {
-  const ctx = await setupTest();
-  const ref = await ctx.connect();
-
-  ctx.answers.set('https://accounts.test/token', () => new Promise(() => {}));
-
-  ctx.answers.set('https://moved.test/token', () =>
-    Response.json({ access_token: 'access-turnip-2', expires_in: 3600 }),
-  );
-
-  const changing = ctx.you.act('mail.change', { ref, urls: ['https://mail.test/first'] });
-
-  await waitForQuiet();
-
-  await ctx.you.act('mail.move', { ref });
-
-  const changed = await changing;
-  const again = await ctx.you.act('mail.change', { ref, urls: ['https://mail.test/second'] });
-
-  expect({ kinds: [changed.kind, again.kind], sent: ctx.sent }).toStrictEqual({
-    kinds: ['sent', 'done'],
-    sent: ['https://accounts.test/token', 'https://moved.test/token', 'https://mail.test/second'],
-  });
-});
-
 test('it renews a sign-in that no action replaced only where the rules allow it', async () => {
   const ctx = await setupTest();
   const ref = await ctx.connect();
@@ -621,7 +581,7 @@ test('it renews a sign-in that no action replaced only where the rules allow it'
   await ctx.you.act('mail.change', { ref, urls: ['https://mail.test/first'] });
 
   await ctx.host.writePorts((wired) =>
-    ctx.account.put({ wired }, { ref, value: 'refresh-leek-3' }),
+    ctx.mailbox.put({ wired }, { ref, value: 'refresh-leek-3' }),
   );
 
   ctx.rules.ofReaches = 'ask';
@@ -651,7 +611,7 @@ test('it renews a sign-in that a worker keeps under the action that asked for it
   invariant(asking.kind === 'done', 'the sign-in is kept');
 
   await ctx.host.writePorts((wired) =>
-    ctx.account.put({ wired }, { ref, value: 'refresh-leek-3', signedInBy: asking.actionID }),
+    ctx.mailbox.put({ wired }, { ref, value: 'refresh-leek-3', signedInBy: asking.actionID }),
   );
 
   ctx.rules.ofReaches = 'ask';

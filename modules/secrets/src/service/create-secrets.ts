@@ -135,11 +135,6 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   const readVersion = kit.readPort((tx, ref: SecretRef) => stored.readKeptVersion(tx, ref));
 
   const writeSites = kit.port(async (tx, ref: SecretRef, given: OwnSites) => {
-    // Before anything reads it, so an error can't repeat it.
-    if (given.signIn?.clientSecret !== undefined) {
-      scrub.add(given.signIn.clientSecret);
-    }
-
     const kept = await readOwnSites(tx, ref);
 
     const next = mergeOwnSites(kept, given);

@@ -4,6 +4,7 @@ import { createPassword } from '../made/create-password.ts';
 import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRef } from '../stored/types.ts';
+import type { Sites } from '../types.ts';
 import type { ChangedSecret, NewSecret, PutResult, PutSecret, PutTx } from './attach-use.ts';
 import type { createValueWrites } from './create-value-writes.ts';
 import { findSealRefusal } from './find-seal-refusal.ts';
@@ -43,17 +44,13 @@ export function createPuts(plan: PutsPlan): Puts {
     holder: Holder,
     tx: PutTx,
     ref: SecretRef,
-    given: OwnSites,
+    next: Sites,
   ): Promise<boolean> => {
-    if (given.sites === undefined || given.signIn !== undefined) {
-      return false;
-    }
-
     const kept = await plan.readSites(tx.wired, ref);
 
     const before = pickSites(kept, holder.options.sites);
 
-    return before !== null && isNarrower(given.sites, before);
+    return before !== null && isNarrower(next, before);
   };
 
   const readIsTooShort = async (
@@ -130,7 +127,7 @@ export function createPuts(plan: PutsPlan): Puts {
     }
 
     if (sites !== null && tx.action?.widensAccess !== true) {
-      const isAllowed = await readIsNarrower(holder, tx, ref, sites);
+      const isAllowed = await readIsNarrower(holder, tx, ref, sites.sites);
 
       if (!isAllowed) {
         throw new SecretRefusedError(
@@ -152,11 +149,11 @@ export function createPuts(plan: PutsPlan): Puts {
       await plan.writeSites(tx.wired, ref, sites);
     }
 
-    if (value !== undefined || sites?.signIn !== undefined) {
+    if (value !== undefined) {
       await noteSignIn(holder, tx, ref, asked.signedInBy);
     }
 
-    if (value !== undefined || sites?.sites !== undefined) {
+    if (value !== undefined || sites !== null) {
       await plan.readKeptIntoScrub(tx.wired, ref);
     }
 

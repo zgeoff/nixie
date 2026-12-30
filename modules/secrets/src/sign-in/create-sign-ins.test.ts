@@ -870,6 +870,32 @@ test('it gives a sign-in made again to the same account its old ref', async () =
   });
 });
 
+test('it ends a renewal under way when you sign in again', async () => {
+  const ctx = await setupTest();
+  const ref = await ctx.signInAs('fern', 'refresh-fern-1');
+  const begun = await ctx.connect({ replaces: ref });
+
+  ctx.provider.token = () => new Promise(() => {});
+
+  const reading = ctx.read(ref);
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  ctx.provider.token = () => Promise.resolve(buildAccountAnswer('fern', 'refresh-fern-2'));
+
+  await ctx.finish({ state: begun.state });
+
+  const first = await reading;
+  const again = await ctx.read(ref);
+
+  expect({ first, again }).toStrictEqual({
+    first: expect.stringContaining('refused: '),
+    again: expect.stringContaining('beds for Bearer '),
+  });
+});
+
 test('it still renews by the action that signed in again, whose record stays', async () => {
   const ctx = await setupTest();
   const ref = await ctx.signInAs('fern', 'refresh-fern-1');
