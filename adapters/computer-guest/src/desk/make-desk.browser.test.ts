@@ -346,19 +346,11 @@ test('it saves what a page keeps in shadow roots, each as part of the element th
 
   const html = reply.kind === 'file' ? Buffer.from(reply.base64, 'base64').toString('utf8') : '';
 
-  const held = [
-    '<sign-in><template shadowrootmode="open"><label>Card number</label>',
-    '<inner-part><template shadowrootmode="open"><p>Forgot it?</p>',
-    'Tools',
-    '4242',
-    'window.kept',
-  ].filter((words) => html.includes(words));
+  expect(html).toMatch(
+    /<sign-in><template shadowrootmode="open"><label>Card number<\/label><input[^>]*><inner-part><template shadowrootmode="open"><p>Forgot it\?<\/p><iframe[^>]*Tools[^>]*><\/iframe><\/template><\/inner-part><\/template><\/sign-in>/u,
+  );
 
-  expect(held).toStrictEqual([
-    '<sign-in><template shadowrootmode="open"><label>Card number</label>',
-    '<inner-part><template shadowrootmode="open"><p>Forgot it?</p>',
-    'Tools',
-  ]);
+  expect(html).not.toMatch(/4242|window\.kept/u);
 });
 
 test('it saves nothing of a page that the tab has left', async () => {
