@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { threadsModule } from '../../modules/index.ts';
 import { burstQuietMs } from '../../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
@@ -27,20 +28,17 @@ function setupTest() {
     streams,
     timer,
     updateSubject,
-    open: () =>
-      renderWithRouter(
-        <LiveProvider onRefused={() => {}}>
-          <MessageSource atMs={1000} threadID="orchard" />
-        </LiveProvider>,
-        {
-          modules: [threadsModule],
-          nixie: {
-            ...stub.nixie,
-            client: { ...stub.nixie.client, follow: streams.clientFollow },
-            startTimer: timer.startTimer,
-          },
+    countReads: () =>
+      stub.calls.filter((call) => call.operation === 'conversation.read-thread').length,
+    render: (page: ReactElement) =>
+      renderWithRouter(<LiveProvider onRefused={() => {}}>{page}</LiveProvider>, {
+        modules: [threadsModule],
+        nixie: {
+          ...stub.nixie,
+          client: { ...stub.nixie.client, follow: streams.clientFollow },
+          startTimer: timer.startTimer,
         },
-      ),
+      }),
   };
 }
 
@@ -51,26 +49,31 @@ test.each(['conversation.message', 'threads.message'])(
 
     ctx.updateSubject('Where I hid the spare key');
 
-    const rendered = ctx.open();
+    const rendered = ctx.render(<MessageSource atMs={1000} threadID="orchard" />);
 
     ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
 
     await rendered.findByRole('link', { name: 'Where I hid the spare key' });
 
-    ctx.updateSubject('Forgotten message');
+    ctx.updateSubject('Thread');
 
     ctx.streams.opened[0]?.push({
       kind: 'event',
-      event: buildMockWireEvent({ eventKind: 'events.erased', subject: { type, id: 'opening' } }),
+      event: buildMockWireEvent({
+        seq: 2,
+        eventKind: 'events.erased',
+        subject: { type, id: 'opening' },
+      }),
     });
 
     await waitFor(() => {
       ctx.timer.advance(burstQuietMs);
 
-      expect(rendered.getByRole('link', { name: 'Forgotten message' })).toHaveAttribute(
-        'href',
-        '/threads/orchard',
-      );
+      expect(ctx.countReads()).toBe(2);
     });
+
+    const link = await rendered.findByRole('link', { name: 'Thread' });
+
+    expect(link).toHaveAttribute('href', '/threads/orchard');
   },
 );
