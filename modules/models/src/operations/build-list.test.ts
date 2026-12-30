@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { startTestDistribution } from '@heynixie/test-distribution';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
+import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 
 test('it lists the model names the caller can choose for the selected agent', async () => {
   const ctx = await startTestDistribution((parts) => {
@@ -21,7 +22,7 @@ test('it lists the model names the caller can choose for the selected agent', as
       },
     });
 
-    return { features: [models.feature] as const };
+    return { features: [models.withInspection(EMPTY_MODEL_INSPECTION)] as const };
   });
 
   const choice = { provider: 'orchard', model: 'pear-1' };

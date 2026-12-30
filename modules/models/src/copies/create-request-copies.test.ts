@@ -8,6 +8,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
+import { EMPTY_MODEL_INSPECTION } from '../test-utils/empty-model-inspection.ts';
 import { createRequestCopies } from './create-request-copies.ts';
 
 async function setupTest(
@@ -65,13 +66,28 @@ async function setupTest(
       ],
     });
 
-    return { services: [secretsService, filing] as const, filing, models, garden };
+    const feature = models.withInspection({
+      ...EMPTY_MODEL_INSPECTION,
+      requests: {
+        ...EMPTY_MODEL_INSPECTION.requests,
+        readReport: (_wired, requestID) =>
+          Promise.resolve({
+            origin: { inboxID: 'bed', turnID: 'turn-1', requestID },
+            startedSeq: 1,
+            requests: [],
+          }),
+      },
+      readTurnAgent: () => Promise.resolve({ name: 'Garden assistant' }),
+      mayReadRequest: () => Promise.resolve(true),
+    });
+
+    return { services: [secretsService, filing] as const, filing, models, garden, feature };
   };
 
   let parts = createParts();
 
   let testHost = await startTestHost({
-    features: [parts.models.feature, parts.garden],
+    features: [parts.feature, parts.garden],
     services: parts.services,
     startMs: 1_000_000,
     workers: 'running',
@@ -154,7 +170,7 @@ async function setupTest(
     restart: async (rebuildCopies = false) => {
       parts = createParts();
 
-      const models = parts.models.feature;
+      const models = parts.feature;
 
       const feature = rebuildCopies
         ? {
@@ -174,7 +190,7 @@ async function setupTest(
     crash: async () => {
       parts = createParts();
 
-      testHost = await testHost.crash([parts.models.feature, parts.garden], parts.services);
+      testHost = await testHost.crash([parts.feature, parts.garden], parts.services);
 
       await waitForQuiet();
     },
