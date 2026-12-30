@@ -116,7 +116,7 @@ async function setupTest() {
     userID: 'owner',
     operationsFor: () => [],
     isKindNamed: () => true,
-    wakeLimit: { times: 20, tells: 'bed' },
+    wakeLimit: { times: 20 },
   });
 
   const small = {

@@ -192,7 +192,6 @@ export function createConversation(options: CreateConversationOptions) {
             subjects: wait.subjects,
           });
         },
-        readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
         onWaitStopped: (tx, wait) => writeQuietCleared(tx, wait),
       }),
       due: timers.use<ChatScope>({
@@ -361,23 +360,6 @@ export function createConversation(options: CreateConversationOptions) {
       subject: { type: WINDOW_SUBJECT_TYPE, id: quiet.waitID },
       clear: { timerKey, afterMs: quiet.afterMs },
     });
-  };
-
-  // The timer may only look, and the user may have written since it was set, so this counts again.
-  const readNextAtMs = async (tx: ReadTx<ChatScope>, wait: Wait): Promise<number | null> => {
-    const row = await readQuietRow(tx, wait.waitID);
-
-    if (row === undefined) {
-      return null;
-    }
-
-    const next = pickNextQuiet(quietMatch.parse(wait.match), {
-      afterMs: Math.max(row.after_ms, tx.nowMs),
-      lastMessageAtMs: await readLastMessageAtMs(tx),
-      zone: await options.readZone(tx.wired),
-    });
-
-    return next?.atMs ?? null;
   };
 
   const writeQuietCleared = async (

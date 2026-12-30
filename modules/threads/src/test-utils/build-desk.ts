@@ -3,9 +3,9 @@ import type { ActionResult, LateNotice, Scope, WiredTx, WriteTx } from '@heynixi
 import { pick } from '@zgeoff/std';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import { lateResult, runStopped, text, wakeLimitReached } from '../messages/own-types.ts';
+import { lateResult, text } from '../messages/own-types.ts';
 import { threads } from '../threads.ts';
-import type { Message, OverLimit, Step } from '../types.ts';
+import type { Message, Step } from '../types.ts';
 
 interface DeskCall {
   readonly id: string;
@@ -55,9 +55,6 @@ export interface DeskOptions {
 
   // Gets each message the desk takes, as it takes it.
   readonly onTaken?: (message: Message) => void;
-
-  // What the desk does for a thread about to step between runs.
-  readonly onWoken?: (tx: WriteTx<DeskScope>, threadID: string) => Promise<void>;
 }
 
 export type Desk = ReturnType<typeof buildDesk>;
@@ -124,7 +121,6 @@ export function buildDesk(options: DeskOptions) {
       work: threads.runners.use<DeskScope>({
         slots: 1,
         runStep: (step) => runDeskStep(step),
-        onWoken: (tx, threadID) => options.onWoken?.(tx, threadID) ?? Promise.resolve(),
       }),
     },
   });
@@ -367,14 +363,6 @@ function describe(message: Message): string {
     return `late ${message.value.key ?? 'of another thread'}: ${JSON.stringify(pickShown(message.value.result, message.value.later))}`;
   }
 
-  if (runStopped.is(message)) {
-    return 'run stopped';
-  }
-
-  if (wakeLimitReached.is(message)) {
-    return 'the wake limit';
-  }
-
   return note.is(message) && message.value !== null
     ? `note: ${message.value.words}`
     : `${message.type}: ${JSON.stringify(message.value)}`;
@@ -391,7 +379,7 @@ function describeSender(message: Message): string {
 }
 
 // The parts of a result that stay the same on every run of a test.
-function pickShown(result: ActionResult | OverLimit, later: LateNotice['later']): object {
+function pickShown(result: ActionResult, later: LateNotice['later']): object {
   return {
     kind: result.kind,
     ...(later === undefined ? {} : { isBack: later.isBack }),

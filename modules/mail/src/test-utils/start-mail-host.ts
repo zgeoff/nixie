@@ -121,7 +121,7 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
       ...changed,
     });
 
-    const chores = buildChores({ workOn: () => 'over' });
+    const chores = buildChores();
 
     const desk = buildDesk({
       model: (transcript) => {
@@ -144,9 +144,9 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
         actorID: ASSISTANT.id,
         userID: YOU.id,
         operationsFor: (kind) =>
-          kind === 'chores' ? ['chores.create', 'mail.arrived'] : ['mail.arrived', 'mail.send'],
+          kind === 'chores' ? ['mail.arrived'] : ['mail.arrived', 'mail.send'],
         isKindNamed: () => true,
-        wakeLimit: { times: 9, tells: 'home' },
+        wakeLimit: { times: 9 },
       }),
     ];
 
@@ -190,6 +190,9 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
   sleepers.sleep = (waitMs, signal) => started.clock.sleep(waitMs, signal);
 
   const running = { host: started };
+
+  // How many threads of their own wait for mail.
+  let waiting = 0;
   const delivered = { count: 0 };
 
   const act = (operation: string, input: unknown) =>
@@ -279,24 +282,34 @@ export async function startMailHost(changed: Partial<MailOptions> = {}) {
 
       return listed.map((one) => one.operation).filter((name) => name.startsWith('mail.'));
     },
-    waitForMail: async (match: object = {}) => {
-      const made = await act('chores.create', {
-        brief: 'Read the mail.',
-        when: { on: 'mail.arrived', match },
-      });
+
+    // Has a thread of its own wait for mail.
+    waitForMail: async (match: object = {}, windowMinutes = 1) => {
+      const chores = current.parts.chores;
+      const threadID = `chores/${String((waiting += 1))}`;
+
+      await running.host.write(chores.feature, (tx) =>
+        chores.work.open(tx.wired, { id: threadID, cause: [] }),
+      );
+
+      const set = await running.host.host
+        .capability(ASSISTANT, ['threads.wait'], {
+          cause: [{ type: 'threads.thread', id: threadID }],
+        })
+        .actByName('threads.wait', { when: { on: 'mail.arrived', match }, windowMinutes });
 
       await waitForQuiet();
 
-      return made;
+      return set;
     },
 
-    // What each chore heard after its brief.
+    // What the threads of the chores heard.
     readHeard: async () => {
       const heard = await running.host.read(current.parts.chores.feature, (tx) =>
         current.parts.chores.readHeard(tx),
       );
 
-      return heard.flatMap((words) => words.slice(1));
+      return heard.flat();
     },
     readCards: async () => {
       const questions = await running.host.capability().act('kernel.questions', { state: 'open' });

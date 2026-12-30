@@ -26,14 +26,12 @@ export function createRunnerUse<S extends Scope>(
       }),
     begin: (wired, threadID, run) =>
       attachment.getPorts().begin(wired, { feature: getFeature(), threadID, run }),
-    finish: (wired, threadID, after) =>
-      attachment.getPorts().finish(wired, { feature: getFeature(), threadID, leave: after.leave }),
-    stop: async (wired, threadID, after) => {
+    finish: (wired, threadID) =>
+      attachment.getPorts().finish(wired, { feature: getFeature(), threadID }),
+    stop: async (wired, threadID) => {
       const binding = attachment.getBinding();
 
-      const run = await attachment
-        .getPorts()
-        .stop(wired, { feature: binding.feature, threadID, leave: after.leave });
+      const run = await attachment.getPorts().finish(wired, { feature: binding.feature, threadID });
 
       // A run is the feature's own subject, so the stop goes through the feature's transaction, the
       // same one that took the run out of the thread's cause.
@@ -47,11 +45,6 @@ export function createRunnerUse<S extends Scope>(
       attachment.getPorts().interrupt(wired, getFeature(), threadID, interrupt),
     lookAgain: (wired, threadID) => attachment.getPorts().lookAgain(wired, threadID),
     readWaiting: (wired, threadID) => attachment.getPorts().readWaiting(wired, threadID),
-    countWaits: (wired, threadID) =>
-      attachment.getPorts().readWaitCount(wired, getFeature(), threadID),
-    stopEndlessWaits: (wired, threadID) =>
-      attachment.getPorts().stopEndlessWaits(wired, getFeature(), threadID),
-    readAllowed: (wired, threadID) => attachment.getPorts().readAllowed(wired, threadID),
     readRecord: (wired, threadID, query) =>
       attachment.getPorts().readRecord(wired, getFeature(), { threadID, query }),
     forgetMessage: (wired, threadID, messageID) =>

@@ -4,7 +4,7 @@ import type { ThreadsScope } from '../types.ts';
 import { pickLastingBreak } from './pick-lasting-break.ts';
 import type { WaitRow } from './types.ts';
 
-// Clears what broke a wait whose trigger is offered and whose match fits it, so its waiter hears of
+// Clears what broke a wait whose trigger is offered and whose match fits it, so its thread hears of
 // the next break, and returns the mark the wait holds after.
 export async function writeWaitMended(
   tx: WriteTx<ThreadsScope>,

@@ -578,7 +578,7 @@ test('it keeps a reminder to come, and tries again, when its thread has ended', 
     when: { at: Date.parse('2026-12-16T10:00:00Z') },
   });
 
-  await ctx.kernel.host.writePorts((wired) => bench.work.finish(wired, 'home', { leave: 'ended' }));
+  await ctx.kernel.host.writePorts((wired) => bench.work.finish(wired, 'home'));
   await ctx.advanceTo('2026-12-16T10:00:00Z');
 
   const listed = await ctx.owner.act('reminders.list', {});

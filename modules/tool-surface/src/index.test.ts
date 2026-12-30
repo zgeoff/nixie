@@ -91,7 +91,7 @@ async function setupTest() {
     userID: 'owner',
     operationsFor: () => Object.keys(garden.operations),
     isKindNamed: () => true,
-    wakeLimit: { times: 20, tells: 'bed' },
+    wakeLimit: { times: 20 },
   });
 
   const choice = { provider: 'greenhouse', model: 'greenhouse-1', effort: 'high' };

@@ -855,9 +855,9 @@ test('it fires once the conversation is quiet inside the window, counted from wh
 
   ctx.script({ text: 'Good night.' }, { text: 'Remember the beans.' });
 
-  await ctx.act('chores.create', {
-    brief: 'tidy up',
-    when: { on: 'conversation.quiet', match: { from: '01:00', to: '05:00', quietMinutes: 30 } },
+  await ctx.waitInChore({
+    on: 'conversation.quiet',
+    match: { from: '01:00', to: '05:00', quietMinutes: 30 },
   });
 
   const subject = await ctx.readQuietWindow();
@@ -883,10 +883,7 @@ test('it fires once the conversation is quiet inside the window, counted from wh
   await ctx.pass(3 * 3_600_000);
 
   const heard = [
-    [
-      'tidy up',
-      `conversation.wentQuiet {"lastMessageAtMs":${String(Date.parse('2027-03-03T00:50:00Z'))}}`,
-    ],
+    [`conversation.wentQuiet {"lastMessageAtMs":${String(Date.parse('2027-03-03T00:50:00Z'))}}`],
   ];
 
   expect({ before, after, later: await ctx.readChores() }).toStrictEqual({
@@ -901,9 +898,9 @@ test('it never fires on a night the user keeps writing, and fires on the next', 
 
   ctx.script({ text: 'Hello.' }, { text: 'Hello.' });
 
-  await ctx.act('chores.create', {
-    brief: 'tidy up',
-    when: { on: 'conversation.quiet', match: { from: '01:00', to: '02:00', quietMinutes: 45 } },
+  await ctx.waitInChore({
+    on: 'conversation.quiet',
+    match: { from: '01:00', to: '02:00', quietMinutes: 45 },
   });
 
   await ctx.pass(6 * 3_600_000 + 50 * 60_000);

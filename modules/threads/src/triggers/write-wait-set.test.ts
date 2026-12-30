@@ -12,18 +12,15 @@ import { buildPost } from '../test-utils/build-post.ts';
 import type { PostScope, PostedLetter } from '../test-utils/build-post.ts';
 import { buildScripts } from '../test-utils/build-scripts.ts';
 import { threads } from '../threads.ts';
-import type { BrokenWait } from '../types.ts';
 
 async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
-  const script: { workOn: () => 'over' | 'goes-on' } = { workOn: () => 'over' };
 
   const columns = new Map<string, string[]>([
     [
       'chores',
       [
-        'chores.create',
         'post.arrived',
         'post.rang',
         'post.send',
@@ -36,15 +33,8 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
     ],
   ]);
 
-  const broken: BrokenWait[] = [];
-
   const buildAll = () => ({
-    chores: buildChores({
-      workOn: () => script.workOn(),
-      onBroken: (wait) => {
-        broken.push(wait);
-      },
-    }),
+    chores: buildChores(),
     post: buildPost(),
     services: [
       threads.create({
@@ -52,7 +42,7 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
         userID: user.id,
         operationsFor: (kind) => columns.get(kind) ?? [],
         isKindNamed: () => true,
-        wakeLimit: { times: 9, tells: 'home' },
+        wakeLimit: { times: 9 },
       }),
       timers.create(),
     ] as const,
@@ -95,11 +85,6 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
 
   return {
     host,
-    broken,
-    readChoreWait: (key: string) =>
-      host.read(chores.feature, (tx) => chores.waits.read(tx.wired, key)),
-    script,
-    columns,
     act,
     actIn,
 
@@ -116,18 +101,49 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
 
       return z.object({ value }).parse(set).value;
     },
-    open: (threadID: string) =>
-      inChores((tx) => chores.work.open(tx.wired, { id: threadID, cause: [] })),
-    begin: (threadID: string, operations: readonly string[], onlyUses: readonly UseLimit[] = []) =>
+    open: (threadID: string, cause: readonly SubjectRef[] = []) =>
+      inChores((tx) => chores.work.open(tx.wired, { id: threadID, cause })),
+    begin: (threadID: string) =>
       inChores(async (tx) => {
         const run = tx.newSubject('chores.run');
 
-        await chores.work.begin(tx.wired, threadID, { run, operations, onlyUses });
+        await chores.work.begin(tx.wired, threadID, { run });
 
         return run;
       }),
-    finish: (threadID: string, leave: 'open' | 'ended') =>
-      inChores((tx) => chores.work.finish(tx.wired, threadID, { leave })),
+
+    // Narrows the thread as the run of an older store did.
+    writeNarrowedRun: (
+      threadID: string,
+      operations: readonly string[],
+      onlyUses: readonly UseLimit[] = [],
+    ) =>
+      host.write(built.services[0].owner, async (tx) => {
+        const run = { type: 'chores.run', id: `${threadID}/run` };
+
+        await tx.append({
+          kind: 'threads.run-began',
+          subject: { type: 'threads.thread', id: threadID },
+          clear: {
+            run,
+            operations: [...operations],
+            onlyUses: onlyUses.map((limit) => ({ type: limit.type, in: [...limit.in] })),
+          },
+        });
+
+        return run;
+      }),
+    createChore: () =>
+      inChores(async (tx) => {
+        const chore = tx.newSubject('chores.chore');
+
+        await tx.append({ kind: 'chores.created', subject: chore, payload: { brief: 'Sort.' } });
+
+        return chore;
+      }),
+    forgetChore: (choreID: string) =>
+      inChores((tx) => tx.forget({ type: 'chores.chore', id: choreID })),
+    finish: (threadID: string) => inChores((tx) => chores.work.finish(tx.wired, threadID)),
 
     // Starts a script for a thread, and gives the cause of what the script does.
     startScript: (scriptID: string, starterID: string, starterCause: readonly SubjectRef[]) =>
@@ -145,17 +161,9 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
         return [{ type: 'threads.thread', id: scriptID }, ...starterCause, run];
       }),
     stopScript: (scriptID: string) =>
-      host.write(scripts.feature, (tx) =>
-        scripts.work.stop(tx.wired, scriptID, { leave: 'ended' }),
-      ),
+      host.write(scripts.feature, (tx) => scripts.work.stop(tx.wired, scriptID)),
     stopRun: (runID: string) => inChores((tx) => tx.stopCause({ type: 'chores.run', id: runID })),
-    countWaits: (threadID: string) =>
-      host.read(chores.feature, (tx) => chores.work.countWaits(tx.wired, threadID)),
-    stopEndlessWaits: (threadID: string) =>
-      inChores((tx) => chores.work.stopEndlessWaits(tx.wired, threadID)),
     takeIn: (letter: PostedLetter) => inPost((tx) => post.takeIn(tx, letter)),
-    ring: (times: number) =>
-      host.host.writePorts((wired) => post.ring(wired, times, host.clock.now())),
     createBox: (box: string) => inPost((tx) => post.createBox(tx, box)),
     forgetBox: (box: string) => inPost((tx) => post.forgetBox(tx, box)),
     forgetLetters: () => inPost((tx) => post.forgetLetters(tx)),
@@ -232,10 +240,6 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
           return {
             act: (operation: string, input: unknown) =>
               back.host.capability().actByName(operation, input),
-            countWaits: (threadID: string) =>
-              back.host.read(back.chores.feature, (tx) =>
-                back.chores.work.countWaits(tx.wired, threadID),
-              ),
             takeIn: (letter: PostedLetter) =>
               back.host.write(back.post.feature, (tx) => back.post.takeIn(tx, letter)),
             readHeard: async () => {
@@ -249,13 +253,7 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
           restarted.capability().actByName(operation, input),
         runWaits: () => restarted.runWorker('threads.waits'),
         finish: (threadID: string) =>
-          restarted.write(next.chores.feature, (tx) =>
-            next.chores.work.finish(tx.wired, threadID, { leave: 'ended' }),
-          ),
-        countWaits: (threadID: string) =>
-          restarted.read(next.chores.feature, (tx) =>
-            next.chores.work.countWaits(tx.wired, threadID),
-          ),
+          restarted.write(next.chores.feature, (tx) => next.chores.work.finish(tx.wired, threadID)),
         readHeard: async () => {
           await restarted.runWorker('threads.chores-1');
 
@@ -307,25 +305,6 @@ test('it wakes a wait of 5 minutes for a letter of minute 3 that a poll finds af
   expect(heard).toStrictEqual([['post.arrived {"sender":"robin","subject":"beans"}']]);
 });
 
-test('it wakes a feature that waits for late news from before the end too', async () => {
-  const ctx = await setupTest();
-
-  await ctx.act('chores.create', {
-    brief: 'File it.',
-    when: { on: 'post.arrived', match: {} },
-    untilMs: 300_000,
-  });
-
-  ctx.host.clock.advance(1_200_000);
-
-  await ctx.runWaits();
-  await ctx.takeIn({ box: 'red', sender: 'robin', subject: 'beans', takenAtMs: 180_000 });
-
-  const heard = await ctx.readHeard();
-
-  expect(heard).toStrictEqual([['File it.', 'post.arrived {"sender":"robin","subject":"beans"}']]);
-});
-
 test('it hears late news for 7 days after the end, then tells the source that the wait is over', async () => {
   const ctx = await setupTest();
 
@@ -357,7 +336,7 @@ test('it hears late news for 7 days after the end, then tells the source that th
   });
 });
 
-test('it leaves a wait past its end out of the list, the count and what may be stopped', async () => {
+test('it leaves a wait past its end out of the list and what may be stopped', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
@@ -370,53 +349,14 @@ test('it leaves a wait past its end out of the list, the count and what may be s
   ctx.host.clock.advance(300_000);
 
   const waits = await ctx.listWaits();
-  const count = await ctx.countWaits('chores/a');
   const mayStop = await ctx.readMayStop(set.triggerID, true);
   const stopped = await ctx.act('threads.stop-wait', { triggerID: set.triggerID });
 
-  expect({ waits, count, mayStop, stopped: stopped.kind }).toStrictEqual({
+  expect({ waits, mayStop, stopped: stopped.kind }).toStrictEqual({
     waits: [],
-    count: 0,
     mayStop: false,
     stopped: 'refused',
   });
-});
-
-test('it keeps the updated match after both boxes are forgotten', async () => {
-  const ctx = await setupTest();
-
-  await ctx.createBox('red');
-  await ctx.createBox('blue');
-
-  const made = await ctx.act('chores.create', {
-    brief: 'File it.',
-    when: { on: 'post.arrived', match: { box: 'red' } },
-  });
-
-  const parsed = z.object({ value: z.object({ choreID: z.string() }) }).parse(made);
-  const choreID = parsed.value.choreID;
-
-  const forgottenRed = await ctx.forgetBox('red');
-
-  expect(forgottenRed).toStrictEqual({ erasedEvents: 1 });
-
-  const changed = await ctx.act('chores.change', {
-    choreID,
-    when: { on: 'post.arrived', match: { box: 'blue' } },
-  });
-
-  const forgottenBlue = await ctx.forgetBox('blue');
-
-  expect(forgottenBlue).toStrictEqual({ erasedEvents: 1 });
-
-  await ctx.runWaits();
-  await ctx.runWaits();
-
-  const replacement = await ctx.readChoreWait(choreID);
-
-  expect(changed.kind).toBe('done');
-  expect(replacement?.match).toStrictEqual({ box: 'blue' });
-  expect(ctx.broken).toStrictEqual([]);
 });
 
 test('it keeps each wait on a forgotten box, however it was set, and keeps their timers', async () => {
@@ -431,11 +371,6 @@ test('it keeps each wait on a forgotten box, however it was set, and keeps their
 
   await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'wren', key: 'sent-1' });
 
-  await ctx.act('chores.create', {
-    brief: 'File it.',
-    when: { on: 'post.arrived', match: { box: 'red' } },
-  });
-
   await ctx.actAs('chores/a', 'threads.wait', {
     when: { on: 'post.arrived', match: { box: 'blue' } },
   });
@@ -445,17 +380,11 @@ test('it keeps each wait on a forgotten box, however it was set, and keeps their
 
   expect(forgottenRed).toStrictEqual({ erasedEvents: 1 });
 
-  const count = await ctx.countWaits('chores/a');
-
   await ctx.runWaits();
 
   const after = await ctx.listTimers();
 
-  expect({ before: before.length, count, after: after.length }).toStrictEqual({
-    before: 4,
-    count: 3,
-    after: 4,
-  });
+  expect({ before: before.length, after }).toStrictEqual({ before: 3, after: before });
 });
 
 test('it leaves the waits of a thread standing when the run they were set in is stopped', async () => {
@@ -463,18 +392,19 @@ test('it leaves the waits of a thread standing when the run they were set in is 
 
   await ctx.open('chores/a');
 
-  const run = await ctx.begin('chores/a', ['threads.wait', 'post.send', 'post.arrived']);
+  const run = await ctx.begin('chores/a');
 
   const cause = [{ type: 'threads.thread', id: 'chores/a' }, run];
 
   await ctx.actIn(cause, 'threads.wait', { when: { on: 'post.arrived', match: { box: 'red' } } });
   await ctx.actIn(cause, 'post.send', { box: 'blue', to: 'wren', key: 'sent-1' });
-  await ctx.finish('chores/a', 'open');
   await ctx.stopRun(run.id);
+  await ctx.takeIn({ box: 'red', sender: 'robin', subject: 'beans', takenAtMs: 0 });
+  await ctx.takeIn({ box: 'blue', sender: 'wren', subject: 'yes', takenAtMs: 0 });
 
-  const count = await ctx.countWaits('chores/a');
+  const unread = await ctx.readUnread('chores/a');
 
-  expect(count).toBe(2);
+  expect(unread).toBe(2);
 });
 
 test('it wakes for each wait that a script set once the script is stopped', async () => {
@@ -482,12 +412,7 @@ test('it wakes for each wait that a script set once the script is stopped', asyn
 
   await ctx.open('chores/a');
 
-  const run = await ctx.begin('chores/a', [
-    'chores.create',
-    'threads.wait',
-    'post.send',
-    'post.arrived',
-  ]);
+  const run = await ctx.begin('chores/a');
 
   const starter = [{ type: 'threads.thread', id: 'chores/a' }, run];
 
@@ -495,7 +420,6 @@ test('it wakes for each wait that a script set once the script is stopped', asyn
 
   const when = { on: 'post.arrived', match: { box: 'red' } };
 
-  await ctx.actIn(cause, 'chores.create', { brief: 'File it.', when });
   await ctx.actIn(cause, 'threads.wait', { when });
   await ctx.actIn(cause, 'post.send', { box: 'blue', to: 'wren', key: 'sent-1' });
   await ctx.stopScript('script-1');
@@ -504,37 +428,12 @@ test('it wakes for each wait that a script set once the script is stopped', asyn
 
   const heard = await ctx.readHeard();
 
-  expect(heard).toIncludeSameMembers([
-    ['File it.', 'post.arrived {"sender":"robin","subject":"beans"}'],
+  expect(heard).toStrictEqual([
     [
       'post.arrived {"sender":"robin","subject":"beans"}',
       'post.arrived {"sender":"wren","subject":"yes"}',
     ],
   ]);
-});
-
-test("it hears nothing for a feature's own wait that a script set once the run that started the script is stopped", async () => {
-  const ctx = await setupTest();
-
-  await ctx.open('chores/a');
-
-  const run = await ctx.begin('chores/a', ['chores.create', 'threads.wait', 'post.arrived']);
-
-  const starter = [{ type: 'threads.thread', id: 'chores/a' }, run];
-
-  const cause = await ctx.startScript('script-1', 'chores/a', starter);
-
-  const when = { on: 'post.arrived', match: { box: 'red' } };
-
-  await ctx.actIn(cause, 'chores.create', { brief: 'File it.', when });
-  await ctx.actIn(cause, 'threads.wait', { when });
-  await ctx.finish('chores/a', 'open');
-  await ctx.stopRun(run.id);
-  await ctx.takeIn({ box: 'red', sender: 'robin', subject: 'beans', takenAtMs: 0 });
-
-  const heard = await ctx.readHeard();
-
-  expect(heard).toStrictEqual([['post.arrived {"sender":"robin","subject":"beans"}']]);
 });
 
 test('it hears the reply to a letter that a narrow run sent, in its own box alone, and steps for it once you resume nixie', async () => {
@@ -544,7 +443,7 @@ test('it hears the reply to a letter that a narrow run sent, in its own box alon
 
   await ctx.open('chores/a');
 
-  const run = await ctx.begin('chores/a', ['post.send'], onlyRed);
+  const run = await ctx.writeNarrowedRun('chores/a', ['post.send'], onlyRed);
 
   const cause = [{ type: 'threads.thread', id: 'chores/a' }, run];
 
@@ -606,87 +505,29 @@ test('it goes on hearing late replies until the end that the sender gave, and no
   expect(heard).toStrictEqual([['post.arrived {"sender":"wren","subject":"yes"}']]);
 });
 
-test('it counts the wait for a reply until the first one, and still wakes for the second', async () => {
+test('it hears each reply, and not only the first', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
   await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'wren', key: 'sent-1' });
-  await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'kit', key: 'sent-2' });
-
-  const before = await ctx.countWaits('chores/a');
-
   await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'yes', takenAtMs: 0 });
-
-  const after = await ctx.countWaits('chores/a');
-
   await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'or no', takenAtMs: 0 });
 
   const heard = await ctx.readHeard();
 
-  expect({ before, after, heard }).toStrictEqual({
-    before: 2,
-    after: 1,
-    heard: [
-      [
-        'post.arrived {"sender":"wren","subject":"yes"}',
-        'post.arrived {"sender":"wren","subject":"or no"}',
-      ],
+  expect(heard).toStrictEqual([
+    [
+      'post.arrived {"sender":"wren","subject":"yes"}',
+      'post.arrived {"sender":"wren","subject":"or no"}',
     ],
-  });
-});
-
-test('it goes on counting a wait that a thread set itself, after a letter came for it', async () => {
-  const ctx = await setupTest();
-
-  await ctx.open('chores/a');
-  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
-  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'yes', takenAtMs: 0 });
-
-  const count = await ctx.countWaits('chores/a');
-
-  expect(count).toBe(1);
-});
-
-test('it stops the waits of one thread that have no end, and tells their source', async () => {
-  const ctx = await setupTest();
-
-  await ctx.open('chores/a');
-  await ctx.open('chores/b');
-  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: { box: 'red' } } });
-  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: { box: 'blue' } } });
-
-  const ending = await ctx.setWait('chores/a', {
-    when: { on: 'post.arrived', match: { box: 'green' } },
-    until: 300_000,
-  });
-
-  const other = await ctx.setWait('chores/b', { when: { on: 'post.arrived', match: {} } });
-  const stopped = await ctx.stopEndlessWaits('chores/a');
-  const timerKeys = await ctx.listTimers();
-
-  expect({ stopped, timerKeys: timerKeys.toSorted() }).toStrictEqual({
-    stopped: 2,
-    timerKeys: [`post/${ending.triggerID}`, `post/${other.triggerID}`].toSorted(),
-  });
-});
-
-test('it leaves the wait for a reply whose letter is still on its way, which has no end yet', async () => {
-  const ctx = await setupTest();
-
-  await ctx.open('chores/a');
-  await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'wren', key: 'sent-1' });
-
-  const stopped = await ctx.stopEndlessWaits('chores/a');
-  const count = await ctx.countWaits('chores/a');
-
-  expect({ stopped, count }).toStrictEqual({ stopped: 0, count: 1 });
+  ]);
 });
 
 test('it sets no wait for an asker when you ask, or when the thread has ended', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
-  await ctx.finish('chores/a', 'ended');
+  await ctx.finish('chores/a');
 
   const byUser = await ctx.act('post.send', { box: 'red', to: 'wren', key: 'sent-1' });
 
@@ -840,7 +681,7 @@ test('it wakes another open thread that a wait names, while both may hear the tr
 
   await ctx.open('chores/a');
   await ctx.open('chores/b');
-  await ctx.begin('chores/b', ['threads.wait']);
+  await ctx.writeNarrowedRun('chores/b', ['threads.wait']);
 
   const input = { when: { on: 'post.arrived', match: {} } };
 
@@ -922,11 +763,6 @@ test('it keeps no part of a match in the clear, in any table', async () => {
 
   await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'kit', key: 'sent-1' });
 
-  await ctx.act('chores.create', {
-    brief: 'File it.',
-    when: { on: 'post.arrived', match: { sender: 'wren@seeds.example' } },
-  });
-
   const words = await ctx.readStoreText();
 
   expect({
@@ -935,17 +771,15 @@ test('it keeps no part of a match in the clear, in any table', async () => {
   }).toStrictEqual({ hasWaits: true, hasAddress: false });
 });
 
-test('it ends the waits of a thread that ends for good, and keeps those of one left open', async () => {
+test('it ends the waits of a thread that ends for good, and keeps those of another', async () => {
   const ctx = await setupTest();
 
   for (const threadID of ['chores/a', 'chores/b']) {
     await ctx.open(threadID);
     await ctx.actAs(threadID, 'threads.wait', { when: { on: 'post.arrived', match: {} } });
-    await ctx.begin(threadID, []);
   }
 
-  await ctx.finish('chores/a', 'ended');
-  await ctx.finish('chores/b', 'open');
+  await ctx.finish('chores/a');
 
   const waits = await ctx.listWaits();
   const left = await ctx.listTimers();
@@ -978,21 +812,6 @@ test('it stops a wait that any thread set, and keeps what the wait already deliv
   });
 });
 
-test('it neither lists nor stops a wait that a feature set for itself', async () => {
-  const ctx = await setupTest();
-
-  await ctx.act('chores.create', { brief: 'File it.', when: { on: 'post.arrived', match: {} } });
-
-  const [waitID = ''] = await ctx.listTimers();
-  const waits = await ctx.listWaits();
-
-  const stopped = await ctx.act('threads.stop-wait', {
-    triggerID: waitID.slice('post/'.length),
-  });
-
-  expect({ waits, stopped: stopped.kind }).toStrictEqual({ waits: [], stopped: 'refused' });
-});
-
 test.each([[true], [false]])(
   'it lets whoever may stop waits change a wait of a thread: %p',
   async (isHeld) => {
@@ -1006,44 +825,6 @@ test.each([[true], [false]])(
     expect(mayStop).toBe(isHeld);
   },
 );
-
-test('it counts no wait whose trigger the table withholds', async () => {
-  const ctx = await setupTest();
-
-  await ctx.open('chores/a');
-  await ctx.actAs('chores/a', 'threads.wait', { when: { on: 'post.arrived', match: {} } });
-  await ctx.actAs('chores/a', 'threads.wait', { when: { on: 'post.rang', match: {} } });
-
-  ctx.columns.set('chores', ['post.arrived', 'threads.wait']);
-
-  const count = await ctx.countWaits('chores/a');
-
-  expect(count).toBe(1);
-});
-
-test('it keeps a firing for a busy waiter, and writes nothing of it until the waiter is free', async () => {
-  const ctx = await setupTest();
-
-  ctx.script.workOn = () => 'goes-on';
-
-  await ctx.act('chores.create', { brief: 'Count.', when: { on: 'post.rang', match: {} } });
-
-  const first = await ctx.ring(1);
-  const busy = await ctx.ring(2);
-  const pickedWhileBusy = await ctx.host.readKindPayloads('chores.picked');
-
-  ctx.script.workOn = () => 'over';
-
-  await ctx.host.runWorker('threads.chores-1');
-
-  const again = await ctx.ring(2);
-  const picked = await ctx.host.readKindPayloads('chores.picked');
-
-  expect({
-    kinds: [first.kind, busy.kind, again.kind],
-    picked: [pickedWhileBusy.length, picked.length],
-  }).toStrictEqual({ kinds: ['fired', 'busy', 'fired'], picked: [1, 2] });
-});
 
 test('it tells the thread once when nothing has offered the trigger of its wait for an hour, and keeps the wait', async () => {
   const ctx = await setupTest();
@@ -1060,14 +841,12 @@ test('it tells the thread once when nothing has offered the trigger of its wait 
   await next.runWaits();
   await next.runWaits();
 
-  const count = await next.countWaits('chores/a');
   const heard = await next.readHeard();
   const waits = await ctx.listRows();
 
-  expect({ goneAtMs, lookAtMs, count, heard, waits }).toStrictEqual({
+  expect({ goneAtMs, lookAtMs, heard, waits }).toStrictEqual({
     goneAtMs: 3_600_000,
     lookAtMs: 3_600_000,
-    count: 0,
     heard: [
       [
         `threads.wait-broken {"waitID":"${set.triggerID}","on":"post.arrived","reason":"source-gone"}`,
@@ -1334,7 +1113,7 @@ test('it tells the source that a wait is over once the source is back, when the 
   expect({ before: before.length, after }).toStrictEqual({ before: 1, after: [] });
 });
 
-test('it leaves a wait that was stopped while its source was away out of the list, the count and what may be stopped, once the source is back', async () => {
+test('it leaves a wait that was stopped while its source was away out of the list and what may be stopped, once the source is back', async () => {
   const ctx = await setupTest();
 
   await ctx.open('chores/a');
@@ -1346,16 +1125,13 @@ test('it leaves a wait that was stopped while its source was away out of the lis
 
   const back = await away.restartWithPostUnchecked();
   const listed = await back.act('threads.list-waits', {});
-  const count = await back.countWaits('chores/a');
   const again = await back.act('threads.stop-wait', { triggerID: set.triggerID });
 
   expect({
     waits: listed,
-    count,
     again: again.kind,
   }).toStrictEqual({
     waits: { kind: 'done', value: [], actionID: expect.any(String), sources: [] },
-    count: 0,
     again: 'refused',
   });
 });
@@ -1422,21 +1198,15 @@ test('it writes nothing more for a wait that ended while its source is away, and
 
 test('it keeps the wait of a thread once what the thread works for is forgotten', async () => {
   const ctx = await setupTest();
+  const chore = await ctx.createChore();
 
-  const made = await ctx.act('chores.create', {
-    brief: 'Sort the letters.',
-    ongoing: true,
-    when: { on: 'post.rang', match: {} },
-  });
-
-  const choreID = z.object({ value: z.object({ choreID: z.string() }) }).parse(made).value.choreID;
-
-  await ctx.setWait(`chores/${choreID}`, { when: { on: 'post.arrived', match: {} } });
+  await ctx.open('chores/a', [chore]);
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
 
   const before = await ctx.listWaits();
-  const forgotten = await ctx.act('chores.forget', { choreID });
+  const forgotten = await ctx.forgetChore(chore.id);
 
-  expect(forgotten).toMatchObject({ kind: 'done', value: { erasedEvents: 1 } });
+  expect(forgotten).toStrictEqual({ erasedEvents: 1 });
 
   await ctx.runWaits();
 

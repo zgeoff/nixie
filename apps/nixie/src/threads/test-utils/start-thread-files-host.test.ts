@@ -231,29 +231,39 @@ test('it keeps an upload and a file made elsewhere once the message that brought
 
 test('it opens nothing for a firing whose file the source may not hand on, marks the wait, and lets the source go on', async () => {
   const ctx = await setupTest();
-  const picture = await ctx.paint('home');
+  const picture = await ctx.upload('robin.png');
 
   await ctx.setWait();
 
   const fired = await ctx.fire('parcel-1', picture);
-  const thread = await ctx.readThread('post/shelf');
-  const wait = await ctx.readWait();
+  const name = await ctx.readName('home', picture);
+  const transcript = await ctx.readHomeTranscript();
+  const waits = await ctx.readWaits();
 
-  expect({ fired, thread, wait: wait?.broken, broken: ctx.broken }).toStrictEqual({
+  expect({ fired, name, transcript, waits }).toStrictEqual({
     fired: 'committed',
-    thread: null,
-    wait: 'refused',
-    broken: [{ key: 'shelf', waitID: expect.any(String), reason: 'refused' }],
+    name: null,
+    transcript: [
+      expect.stringContaining(
+        `"waitID":"${String(waits[0]?.triggerID)}","on":"post.came","reason":"refused"`,
+      ),
+      'ok',
+    ],
+    waits: [{ triggerID: expect.any(String), broken: 'refused' }],
   });
 });
 
-test('it opens a file that the source saved to the thread its firing opens', async () => {
+test('it opens a file that the source saved to the thread that waits for it', async () => {
   const ctx = await setupTest();
 
   await ctx.setWait();
 
   const picture = await ctx.fireSaved('parcel-1');
-  const name = await ctx.readName('post/shelf', picture);
+  const name = await ctx.readName('home', picture);
+  const waits = await ctx.readWaits();
 
-  expect({ name, broken: ctx.broken }).toStrictEqual({ name: 'stamp.png', broken: [] });
+  expect({ name, waits }).toStrictEqual({
+    name: 'stamp.png',
+    waits: [{ triggerID: expect.any(String), broken: null }],
+  });
 });

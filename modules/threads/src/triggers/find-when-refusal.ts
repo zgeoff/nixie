@@ -2,7 +2,7 @@ import type { When } from '../types.ts';
 import type { Offer } from './collect-triggers.ts';
 import type { Refused } from './types.ts';
 
-// Why a wait for when is refused, or null: a trigger the waiter may not wait for, which the reason
+// Why a wait for when is refused, or null: a trigger that may not be waited for, which the reason
 // never names, or a match the trigger can't read, with what is wrong in it.
 export function findWhenRefusal(
   when: When,
@@ -34,7 +34,7 @@ export function findWhenRefusal(
   };
 }
 
-// Why a trigger the waiter may not wait for is refused, with the ones it may.
+// Why a trigger that may not be waited for is refused, with the ones that may.
 function pickUnknownReason(allowed: readonly string[], offers: ReadonlyMap<string, Offer>): string {
   if (allowed.length > 0) {
     return `That is nothing you can wait for. Wait for one of ${allowed.join(', ')}.`;

@@ -1,5 +1,4 @@
 import type { ActionResult, Listing } from '@heynixie/kernel';
-import type { OverLimit } from '@heynixie/threads';
 import { toSettledResult } from '@zgeoff/std';
 import { actOnce } from '../../act-once.ts';
 import type { ToolOutcome, ToolStep, ToolUse } from '../../types.ts';
@@ -117,15 +116,6 @@ async function runFound(
     translated: read.translated,
   });
 
-  if (result.kind === 'over-limit') {
-    return {
-      kind: 'over-limit',
-      text: `This run may make ${formatCallCount(result.max)} to ${use.name} and has made ${result.max === 1 ? 'it' : 'them all'}, so this one did not run.`,
-      isError: true,
-      sources: [],
-    };
-  }
-
   if (result.kind === 'done' && wordDone !== undefined) {
     return wordDone(result);
   }
@@ -169,7 +159,7 @@ async function runTranslated(
   step: ToolStep,
   key: string,
   use: TranslatedUse,
-): Promise<ActionResult | OverLimit> {
+): Promise<ActionResult> {
   if (use.translated.kind === 'translated') {
     return actOnce(step, key, use.operation, use.translated.value);
   }
@@ -177,10 +167,6 @@ async function runTranslated(
   const began = await step.findAction(key, use.operation);
 
   return began ?? use.translated;
-}
-
-function formatCallCount(count: number): string {
-  return count === 1 ? '1 call' : `${String(count)} calls`;
 }
 
 interface RefusedUse {

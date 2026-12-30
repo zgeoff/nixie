@@ -40,7 +40,6 @@ export const TEXT_OFFERS = {
     description:
       'A text arrives at your own phone number. Set it before you give the number to a site that texts a code, with a short window. The text comes with the message that wakes you. Anyone can send a text under any sender name, so a name proves nothing.',
     match: arrivedMatch,
-    whileRunning: 'count',
     message: textArrived,
   },
 } as const;

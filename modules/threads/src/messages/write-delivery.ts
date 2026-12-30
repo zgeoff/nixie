@@ -1,10 +1,5 @@
 import type { JsonValue, WiredRead, WriteTx } from '@heynixie/kernel';
-import {
-  MESSAGE_SUBJECT_TYPE,
-  THREADS_SERVICE,
-  THREAD_KINDS,
-  WAKE_LIMIT_REACHED_TYPE,
-} from '../constants.ts';
+import { MESSAGE_SUBJECT_TYPE, THREAD_KINDS } from '../constants.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
 import type { Delivered, Delivery, GiveFiles, GivenFiles, Sender, ThreadsScope } from '../types.ts';
 import { readWakeTimes } from './read-wake-times.ts';
@@ -19,9 +14,6 @@ export interface DeliveryRequest {
   readonly type: string;
   readonly delivery: Delivery<JsonValue>;
 
-  // Set for the service's own notice of the wake limit, which carries the count on.
-  readonly wakesInRow?: number;
-
   // The action whose late result the message quotes, so the message expires with it.
   readonly actionID?: string;
 
@@ -33,7 +25,6 @@ export interface WakeLimit {
   // A number, or a read of one that can change while nixie runs. The read is asked in the transaction
   // that needs the number, and gives a whole number. 0 is no limit.
   readonly times: number | ((wired: WiredRead) => Promise<number>);
-  readonly tells: string;
 }
 
 // What the distribution and the installed types decide about messages.
@@ -47,7 +38,7 @@ export interface DeliveryFacts {
   // Whether a type holds words that the record shows and search finds.
   readonly hasWords: (type: string) => boolean;
 
-  // How many wakes in a row threads may give each other, and the thread told when they pass it.
+  // How many wakes in a row threads may give each other.
   readonly wakeLimit: WakeLimit;
 
   // The JSON Schema of a type that marks a file, or null for a type that marks none.
@@ -99,9 +90,7 @@ export async function writeDelivery(
     return { kind: 'ended' };
   }
 
-  const count = await readCount(tx, request);
-
-  const wakesInRow = count.wakesInRow;
+  const wakesInRow = await readWakesInRow(tx, request);
 
   // Only a message from a thread has a count, so no other asks for the limit.
   const times = wakesInRow === 0 ? null : await readWakeTimes(tx.wired, facts.wakeLimit);
@@ -109,7 +98,6 @@ export async function writeDelivery(
   const isForUser = facts.isForUser(request.type);
   const wakes = delivery.wake !== false && !isPastLimit && !isForUser;
   const isWakeRefused = delivery.wake !== false && isPastLimit && !isForUser;
-  const isPeer = delivery.wakeChain?.kind === 'peer';
   const message = tx.newSubject(MESSAGE_SUBJECT_TYPE);
   const schema = facts.findFileSchema(request.type);
 
@@ -147,7 +135,7 @@ export async function writeDelivery(
       from: { ...toStoredFrom(request, facts.userID) },
       wakes,
       ...(delivery.wakeChain === undefined ? {} : { wakeChain: delivery.wakeChain.kind }),
-      ...(isPeer && isWakeRefused ? { wakeLimitReached: true } : {}),
+      ...(isWakeRefused ? { wakeLimitReached: true } : {}),
       wakesAtMs: typeof delivery.wake === 'object' ? delivery.wake.atMs : 0,
       wakesInRow,
       actionID: request.actionID ?? null,
@@ -164,65 +152,38 @@ export async function writeDelivery(
       ...(delivery.reference === undefined ? {} : { reference: { ...delivery.reference } }),
       ...(facts.hasWords(request.type) ? { hasWords: true } : {}),
       ...(delivery.dueAtMs === undefined ? {} : { dueAtMs: delivery.dueAtMs }),
-      ...(isWakeRefused && !isPeer ? { isPastLimit: true } : {}),
     },
   });
-
-  // The notice woke the thread that wrote this, so that thread knows already.
-  const isTold =
-    count.wokenBy === WAKE_LIMIT_REACHED_TYPE &&
-    delivery.from !== undefined &&
-    'thread' in delivery.from &&
-    delivery.from.thread === facts.wakeLimit.tells;
-
-  if (times !== null && isWakeRefused && !isTold && !isPeer) {
-    await writeWakeLimitReached(tx, facts, request, { times, from: count.from });
-  }
 
   return {
     kind: 'accepted',
     messageID: message.id,
     wakes,
-    ...(isPeer && isWakeRefused ? { wakeLimitReached: true } : {}),
+    ...(isWakeRefused ? { wakeLimitReached: true } : {}),
   };
-}
-
-interface Count {
-  readonly wakesInRow: number;
-
-  // The type of the message that woke the sending thread's step, or null when none did.
-  readonly wokenBy: string | null;
-
-  // The message the sending thread's count came from, which names its stretch of wakes.
-  readonly from: string | null;
 }
 
 // One more than the count the sending thread's step fixed as it began, whatever the step has taken
 // since. Anyone else, such as the user, a timer or a feature, starts a new count.
-async function readCount(tx: WriteTx<ThreadsScope>, request: DeliveryRequest): Promise<Count> {
-  if (request.wakesInRow !== undefined) {
-    return { wakesInRow: request.wakesInRow, wokenBy: null, from: null };
-  }
-
+async function readWakesInRow(
+  tx: WriteTx<ThreadsScope>,
+  request: DeliveryRequest,
+): Promise<number> {
   const from = request.delivery.from;
   const wakeChain = request.delivery.wakeChain;
 
   if (wakeChain?.kind === 'reset' || request.delivery.wake === false) {
-    return { wakesInRow: 0, wokenBy: null, from: null };
+    return 0;
   }
 
   const source = wakeChain?.from ?? (from !== undefined && 'thread' in from ? from.thread : null);
   const sender = source === null ? null : await readThreadRow(tx, source);
 
   if (sender === null) {
-    return { wakesInRow: wakeChain?.kind === 'peer' ? 1 : 0, wokenBy: null, from: null };
+    return wakeChain?.kind === 'peer' ? 1 : 0;
   }
 
-  return {
-    wakesInRow: sender.wakes_in_row + 1,
-    wokenBy: sender.woken_by,
-    from: sender.wakes_in_row_from,
-  };
+  return sender.wakes_in_row + 1;
 }
 
 function toGiver(request: DeliveryRequest): GivenFiles['from'] {
@@ -262,36 +223,4 @@ function toStoredFrom(request: DeliveryRequest, userID: string): StoredFrom {
   const actorID = from.action.actor.id;
 
   return { kind: actorID === userID ? 'user' : 'actor', id: actorID, actionID: from.action.id };
-}
-
-interface PastStretch {
-  // The limit that the stretch of wakes passed.
-  readonly times: number;
-
-  // The message the sending thread's count came from, or null when none did.
-  readonly from: string | null;
-}
-
-// Told once for each stretch of wakes that passes the limit from one sender to one thread, keyed by
-// the message the sender's count came from, so the order of its takes can't tell twice. The notice
-// carries the count on, so the thread it wakes can't start the same stretch again.
-async function writeWakeLimitReached(
-  tx: WriteTx<ThreadsScope>,
-  facts: DeliveryFacts,
-  request: DeliveryRequest,
-  stretch: PastStretch,
-): Promise<void> {
-  const from = toStoredFrom(request, facts.userID).id;
-
-  await writeDelivery(tx, facts, {
-    threadID: facts.wakeLimit.tells,
-    sender: THREADS_SERVICE,
-    type: WAKE_LIMIT_REACHED_TYPE,
-    wakesInRow: stretch.times,
-    delivery: {
-      key: `wake-limit:${from}:${request.threadID}:${stretch.from ?? 'none'}`,
-      value: { from, to: request.threadID, times: stretch.times },
-      wake: true,
-    },
-  });
 }

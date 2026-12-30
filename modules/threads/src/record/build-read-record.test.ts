@@ -49,7 +49,7 @@ async function setupTest() {
     userID: user.id,
     operationsFor: () => ['jobs.note', 'threads.read'],
     isKindNamed: () => true,
-    wakeLimit: { times: 4, tells: 'home' },
+    wakeLimit: { times: 4 },
     isRecordSearchable: true,
     scrubText: (text) =>
       [...secrets].reduce((left, secret) => left.replaceAll(secret, '[secret removed]'), text),
@@ -190,11 +190,21 @@ async function setupTest() {
     endJob: (id: string) =>
       inDesk(async (tx) => {
         await desk.begin(tx.wired, id, 'run-1');
-        await desk.work.finish(tx.wired, id, { leave: 'ended' });
+        await desk.work.finish(tx.wired, id);
       }),
-    beginHome: (operations: readonly string[]) =>
-      inDesk((tx) =>
-        desk.work.begin(tx.wired, 'home', { run: { type: 'desk.run', id: 'run-1' }, operations }),
+
+    // Narrows home as the run of an older store did.
+    writeNarrowedRun: (operations: readonly string[]) =>
+      host.write(service.owner, (tx) =>
+        tx.append({
+          kind: 'threads.run-began',
+          subject: { type: 'threads.thread', id: 'home' },
+          clear: {
+            run: { type: 'desk.run', id: 'run-1' },
+            operations: [...operations],
+            onlyUses: [],
+          },
+        }),
       ),
     readTranscript: () => host.read(desk.feature, (tx) => desk.readTranscript(tx, 'home')),
     encode: async () => {
@@ -856,7 +866,7 @@ test('it refuses threads.read to a run narrowed without it', async () => {
     calls: [{ id: 'call-1', operation: 'threads.read', input: {} }],
   };
 
-  await ctx.beginHome(['jobs.note']);
+  await ctx.writeNarrowedRun(['jobs.note']);
   await ctx.say('what did I say');
 
   const transcript = await ctx.readTranscript();

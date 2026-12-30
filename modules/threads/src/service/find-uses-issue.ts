@@ -5,13 +5,12 @@ import { hasUnclearFileMark } from '../messages/has-unclear-file-mark.ts';
 import { isRunnable, runnerKey } from '../runners/runner-key.ts';
 import { collectTriggers } from '../triggers/collect-triggers.ts';
 import { isOffering } from '../triggers/offer-key.ts';
-import { isWaiting } from '../triggers/wait-key.ts';
 import type { AnyMessageType } from '../types.ts';
 import { attachKey, pickAttachable } from './attach-key.ts';
 
 // Why the service refuses its uses, or null: a feature runs a kind of thread that the capabilities
 // table lacks, lists two runners, declares one name for two message types, or marks a file that
-// nothing can give or find, or its triggers or waits don't fit.
+// nothing can give or find, or its triggers don't fit.
 export function findUsesIssue(
   uses: readonly InstalledUse[],
   isKindNamed: (kind: string) => boolean,
@@ -58,7 +57,7 @@ export function findUsesIssue(
   return (
     findUnclearIssue(types) ??
     (ungivenTypes === null ? null : findFilesIssue(ungivenTypes)) ??
-    findTriggersIssue(uses, runners)
+    findTriggersIssue(uses)
   );
 }
 
@@ -83,22 +82,16 @@ function findFilesIssue(ungivenTypes: readonly string[]): string | null {
     : `the message type ${marking} marks a file, and the distribution passes no giveFiles; pass giveFiles to threads.create()`;
 }
 
-// A feature lists two offers or two waits, a trigger's message type is one its feature declares
-// nowhere, or a feature waits with no runner, whose kind of thread the wait hears by.
-function findTriggersIssue(
-  uses: readonly InstalledUse[],
-  runners: readonly string[],
-): string | null {
-  const offering = uses.filter((installed) => isOffering(installed.use));
-  const waiting = uses.filter((installed) => isWaiting(installed.use));
+// A feature lists two offers, or a trigger's message type is one its feature declares nowhere.
+function findTriggersIssue(uses: readonly InstalledUse[]): string | null {
+  const names = uses
+    .filter((installed) => isOffering(installed.use))
+    .map((installed) => installed.feature);
 
-  for (const list of [offering, waiting]) {
-    const names = list.map((installed) => installed.feature);
-    const repeated = names.find((name, index) => names.indexOf(name) !== index);
+  const repeated = names.find((name, index) => names.indexOf(name) !== index);
 
-    if (repeated !== undefined) {
-      return `${repeated} lists two ${list === offering ? 'offers of triggers' : 'uses of waits'}; list one`;
-    }
+  if (repeated !== undefined) {
+    return `${repeated} lists two offers of triggers; list one`;
   }
 
   for (const offer of collectTriggers(uses).offers.values()) {
@@ -107,9 +100,5 @@ function findTriggersIssue(
     }
   }
 
-  const runnerless = waiting.find((installed) => !runners.includes(installed.feature));
-
-  return runnerless === undefined
-    ? null
-    : `${runnerless.feature} waits for triggers and runs no threads; list a threads.runners.use() beside its waits, since a wait hears by its runner's kind of thread`;
+  return null;
 }

@@ -16,7 +16,7 @@ import { createRules, renderHeld } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { threads } from '@heynixie/threads';
-import type { PastedSpan, Recent } from '@heynixie/threads';
+import type { PastedSpan, Recent, When } from '@heynixie/threads';
 import { buildChores, buildPost, buildYard } from '@heynixie/threads/test-utils';
 import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
@@ -133,7 +133,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const devices = buildDevices();
     const market = buildMarket();
     const letters = buildPost();
-    const chores = buildChores({ workOn: () => 'over' });
+    const chores = buildChores();
 
     const yard = buildYard({
       dig: (bed) => Promise.resolve(`dug ${bed}`),
@@ -151,7 +151,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       userID: USER.id,
       operationsFor: (kind) => columns.get(kind) ?? WORK,
       isKindNamed: () => true,
-      wakeLimit: { times: (wired) => chat.readWakeLimit(wired), tells: 'conversation' },
+      wakeLimit: { times: (wired) => chat.readWakeLimit(wired) },
       isRecordSearchable: true,
       scrubText: (text) => text,
       giveFiles: filing.give,
@@ -463,7 +463,22 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       await waitForQuiet();
     },
 
-    // What each run of a chore heard, by run.
+    // Opens a thread of the chores, and has it wait.
+    waitInChore: async (when: When) => {
+      await testHost.write(parts.chores.feature, (tx) =>
+        parts.chores.work.open(tx.wired, { id: 'chores/a', cause: [] }),
+      );
+
+      const set = await testHost.host
+        .capability(ASSISTANT, ['threads.wait'], {
+          cause: [{ type: 'threads.thread', id: 'chores/a' }],
+        })
+        .actByName('threads.wait', { when });
+
+      invariant(set.kind === 'done', `the wait ended ${set.kind}`);
+    },
+
+    // What each thread of the chores heard.
     readChores: () => testHost.read(parts.chores.feature, (tx) => parts.chores.readHeard(tx)),
 
     // Opens a file as the user, by its short ID, and returns how many bytes it holds.

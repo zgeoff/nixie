@@ -81,15 +81,13 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'tasks.wait-broken': OLDER_STORES,
   'tasks.wait-set': OLDER_STORES,
   'tasks.woken': OLDER_STORES,
-  'threads.action-counted':
-    'no feature of the standard distribution limits how often a run may act',
-  'threads.action-settled':
-    'no feature of the standard distribution limits how often a run may act',
+  'threads.action-counted': OLDER_STORES,
+  'threads.action-settled': OLDER_STORES,
   'threads.dropped':
     'only a step that was cut off and repeats its action drops the late message of the result, and no part of the story cuts a step there',
   'threads.inbox-imported': THREAD_UPGRADE,
   'threads.wait-broken':
-    'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
+    'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs',
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
   'threads.wait-imported': THREAD_UPGRADE,

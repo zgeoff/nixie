@@ -99,7 +99,7 @@ export async function startGarden(options: GardenOptions = {}) {
       userID: 'owner',
       operationsFor: () => [...operations, ...(extra?.operations ?? [])],
       isKindNamed: () => true,
-      wakeLimit: { times: options.wakeLimit ?? 20, tells: 'bed' },
+      wakeLimit: { times: options.wakeLimit ?? 20 },
     });
 
     const running: AgentService = createAgentService<unknown>({
@@ -201,6 +201,7 @@ export async function startGarden(options: GardenOptions = {}) {
       ...garden,
       running,
       outbox: service.outbox,
+      threadsOwner: service.owner,
       features: [garden.feature, ...(extra?.features ?? [])],
       services: [
         service,

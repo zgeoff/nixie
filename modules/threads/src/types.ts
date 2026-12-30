@@ -7,7 +7,6 @@ import type {
   UseLimit,
   WiredRead,
   WiredTx,
-  WriteTx,
 } from '@heynixie/kernel';
 import type { z } from 'zod';
 import type { typeKey } from './messages/type-key.ts';
@@ -153,7 +152,7 @@ export interface Delivery<V> {
   readonly reference?: SubjectRef;
 
   // A peer's post continues the count from its source, or begins at one without a source.
-  // A reset starts a new count. Leave out the option for existing delivery behavior.
+  // A reset starts a new count. Left out, a message from another thread continues that thread's.
   readonly wakeChain?:
     | { readonly kind: 'peer'; readonly from?: string }
     | { readonly kind: 'reset' };
@@ -192,11 +191,6 @@ export type Delivered =
   | { readonly kind: 'unknown' }
   | FileRefusal;
 
-// Delivery status for the sender. A message the thread read stays present even if its words
-// are erased later. A user-only message stays present until erased. Forgotten means the
-// message was erased before a step read it. Unread means it still waits.
-export type DeliveredState = 'unread' | 'present' | 'forgotten';
-
 export type ThreadState = 'open' | 'ended';
 
 export interface ThreadView {
@@ -231,14 +225,6 @@ export interface Threads<Types extends MessageTypes> {
   ) => Promise<Delivered>;
   readonly readThread: (wired: WiredRead, threadID: string) => Promise<ThreadView | null>;
 
-  // What became of the feature's own messages on the thread, by the key each was delivered under. A
-  // key never delivered has no entry.
-  readonly readDelivered: (
-    wired: WiredRead,
-    threadID: string,
-    keys: readonly string[],
-  ) => Promise<ReadonlyMap<string, DeliveredState>>;
-
   // The open threads that may use at least one of the operations, by their column and their run. It
   // answers from the features as they stood before the commit it runs in, so a feature can tell each
   // thread that could use a tool in the commit that takes the tool away.
@@ -252,7 +238,7 @@ export interface Threads<Types extends MessageTypes> {
 // Running a thread.
 
 export type { ReservedReply } from './steps/reserve-reply.ts';
-export type { OverLimit, Step, StepEnd, StepTx } from './steps/types.ts';
+export type { Step, StepEnd, StepTx } from './steps/types.ts';
 
 export interface RunnerOptions<S extends Scope> {
   // How many of the feature's threads run at once.
@@ -265,11 +251,6 @@ export interface RunnerOptions<S extends Scope> {
   // Runs while the thread is open and a message wakes it, and again after a crash cut a step off.
   readonly runStep: (step: Step<S>) => Promise<StepEnd | void>;
 
-  // An open thread with no run is about to step, such as for a message that came after its last run
-  // finished. A feature whose work is counted by run begins one here. The step that tidies up after
-  // a stop runs without it, unless another message woke the thread too.
-  readonly onWoken?: (tx: WriteTx<S>, threadID: string) => Promise<void>;
-
   // The places a step's network goes to, read before each step. The rules judge each alone, by the
   // name <feature>.step, and one they ask about is refused unless its coveredBy stands in for the
   // user. Left out, the network reaches nothing.
@@ -281,7 +262,7 @@ export interface RunnerOptions<S extends Scope> {
   readonly runsWhileHeld?: true;
 
   // The threads have no column of their own in the capabilities table. Each step reads the column of
-  // the thread that started them, and their actions count toward the limits of its run.
+  // the thread that started them.
   readonly followsStarter?: true;
 }
 
@@ -299,16 +280,6 @@ export interface NewThread {
 export interface NewRun {
   // The runner feature's own subject, which is in the cause of each action while the run lasts.
   readonly run: SubjectRef;
-
-  // Narrows the run inside its kind's column, its triggers too. Left out, the run may do all the
-  // thread may.
-  readonly operations?: readonly string[];
-
-  // The only things of a type that the run may use, such as two of the user's skills.
-  readonly onlyUses?: readonly UseLimit[];
-
-  // How often the run may act, by operation. One left out has no limit.
-  readonly maxActions?: Readonly<Record<string, number>>;
 }
 
 // What a thread may do now: its kind's column, less what its run or its starter was not given, and
@@ -321,26 +292,20 @@ export interface Allowed {
   readonly onlyUses: readonly UseLimit[];
 }
 
-export interface Leave {
-  readonly leave: ThreadState;
-}
-
 // What the feature that runs threads does with its own.
 export interface OwnThreads {
   readonly open: (wired: WiredTx, thread: NewThread) => Promise<void>;
 
-  // Starts a stretch of work on an open thread. It never gives more than
-  // the kind's column or the starter's, and a thread has one run at a time.
+  // Starts a stretch of work on an open thread, which has one run at a time.
   readonly begin: (wired: WiredTx, threadID: string, run: NewRun) => Promise<void>;
 
-  // The work is over, and its run ends, which it returns. Its questions and requests stand, and
-  // their answers still arrive.
-  readonly finish: (wired: WiredTx, threadID: string, leave: Leave) => Promise<SubjectRef | null>;
+  // The work is over: the thread ends, and so does its run, which it returns. Its questions and
+  // requests stand, and their answers still arrive.
+  readonly finish: (wired: WiredTx, threadID: string) => Promise<SubjectRef | null>;
 
-  // Calls the run off, and returns it: its questions close and its unstarted sends drop. Only leave:
-  // 'open' gives one more step, with runStopped, so a feature that starts outside work can tidy up in
-  // that step and finish the thread then.
-  readonly stop: (wired: WiredTx, threadID: string, leave: Leave) => Promise<SubjectRef | null>;
+  // Calls the run off, ends the thread, and returns the run: its questions close and its unstarted
+  // sends drop.
+  readonly stop: (wired: WiredTx, threadID: string) => Promise<SubjectRef | null>;
 
   // Ends the turn and keeps the run. Returns false for another feature's thread.
   // Only an explicit stop asks to reject the thread's held approvals with a note.
@@ -357,19 +322,6 @@ export interface OwnThreads {
 
   // How many messages that wake the thread no step has taken yet. Work that would end asks first.
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
-
-  // How many waits one of the feature's threads still waits on. It counts those the thread set for
-  // itself while they can fire, and those an operation set for it, such as for a reply, until they have
-  // woken it once. It counts none that a feature set with waits of its own.
-  readonly countWaits: (wired: WiredRead, threadID: string) => Promise<number>;
-
-  // Stops the waits of one of the feature's threads that never end by themselves, and returns how many.
-  // One with an end stays, and so do one that comes once and one that an operation set for the thread.
-  readonly stopEndlessWaits: (wired: WiredTx, threadID: string) => Promise<number>;
-
-  // What any thread may do now, such as the one that asks to start another, or null for a thread
-  // nixie doesn't know.
-  readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
 
   // One page of what the user's own view shows of one of the feature's threads: what it heard, what
   // it said and what only the user sees, without what the service told the thread itself. A
@@ -388,11 +340,7 @@ export type {
   AskedRecent,
   AskedWait,
   AskerWait,
-  BrokenWait,
-  Fired,
-  FireResult,
   Firing,
-  NewWait,
   OfferedTriggers,
   OfferOptions,
   Recent,
@@ -404,12 +352,8 @@ export type {
   Trigger,
   TriggerListing,
   TriggerMap,
-  TriggersOf,
   Wait,
   WaitBreak,
-  Waits,
-  WaitUseOptions,
-  WaitView,
   When,
 } from './triggers/types.ts';
 

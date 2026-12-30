@@ -1,5 +1,4 @@
 import { AGENT_SUBJECT_TYPE } from '@heynixie/agents';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { createConversation } from '@heynixie/conversation';
 import { threads } from '@heynixie/threads';
 import type { ThreadsOptions } from '@heynixie/threads';
@@ -51,7 +50,7 @@ export function buildNixieThreads(wiring: ThreadWiring) {
       ...wiring.reach.forKind(CONTEXT_CALLER),
     ],
     isKindNamed: wiring.reach.isKindNamed,
-    wakeLimit: { times: wiring.readWakeLimit, tells: CONVERSATION_THREAD_ID },
+    wakeLimit: { times: wiring.readWakeLimit },
     waits: {
       windowMs: wiring.parts.wakes?.windowMs ?? WAKE_SETTINGS.windowMs,
       recentMs: 10 * 60_000,

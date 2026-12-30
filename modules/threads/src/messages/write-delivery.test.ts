@@ -35,7 +35,7 @@ async function setupTest(times = 4) {
       userID: user.id,
       operationsFor: () => [],
       isKindNamed: () => true,
-      wakeLimit: { times, tells: 'home' },
+      wakeLimit: { times },
       ...options,
     });
 
@@ -262,7 +262,7 @@ test('it asks to give the files of a type whose mark sits in a definition', asyn
         userID: 'user',
         operationsFor: () => [],
         isKindNamed: () => true,
-        wakeLimit: { times: 4, tells: 'home' },
+        wakeLimit: { times: 4 },
         giveFiles: (_wired, request) => {
           given.push(request.value);
 
@@ -321,7 +321,7 @@ test.each([{ text: 'look' }, { text: 'look', fileIDs: [] }])(
   },
 );
 
-test('it keeps the original no-wake receipt after erasure and sends no runner notice', async () => {
+test('it keeps the original no-wake receipt after erasure, and tells nobody', async () => {
   const ctx = await setupTest(1);
 
   await ctx.sendHome({
@@ -440,7 +440,7 @@ test('it reads an inbox reference from its source and loses the value when the s
     userID: 'user',
     operationsFor: () => [],
     isKindNamed: () => true,
-    wakeLimit: { times: 3, tells: 'garden' },
+    wakeLimit: { times: 3 },
     giveFiles: () => Promise.resolve(null),
   });
 

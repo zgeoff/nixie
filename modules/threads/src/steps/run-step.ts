@@ -16,8 +16,6 @@ import { readPast } from '../messages/read-past.ts';
 import { readUnread } from '../messages/read-unread.ts';
 import type { WakeLimit } from '../messages/write-delivery.ts';
 import { readIsRestoredSince } from '../restores/read-is-restored-since.ts';
-import { collectLimitedRuns, collectRunLimits } from '../runs/collect-run-limits.ts';
-import { writeActionCounted, writeActionSettled } from '../runs/write-action-counted.ts';
 import type { ThreadsOptions } from '../service/types.ts';
 import { collectThreadSubjects } from '../state/collect-thread-subjects.ts';
 import { readThreadRow } from '../state/read-thread-row.ts';
@@ -101,7 +99,6 @@ export async function runStep(
   }
 
   const run = pickRun(thread);
-  const limitedRuns = collectLimitedRuns(thread);
 
   // Set once the step finds its cause stopped, though the capability's signal may never hear of a
   // stop that came before it was made.
@@ -205,35 +202,16 @@ export async function runStep(
         throw new StepOverError(threadID);
       }
 
-      const once = `${threadID}/${key}`;
-      const limits = collectRunLimits(limitedRuns, operation);
-      const counting = { threadID, operation, once, limits };
-      let hasBegun = false;
-
-      if (limits.length > 0) {
-        const earlier = await capability.findAction(operation, once);
-
-        hasBegun = earlier !== null;
-
-        const over = await commit((tx) => writeActionCounted(tx, counting, earlier !== null));
-
-        if (over !== null) {
-          return over;
-        }
-      }
-
-      const result = await capability.actByName(operation, input, { once, ...options });
+      const result = await capability.actByName(operation, input, {
+        once: `${threadID}/${key}`,
+        ...options,
+      });
 
       if (result.kind === 'revoked') {
         isRevoked = true;
       }
 
       const isCalledOff = result.kind === 'stopped' && options.signal?.aborted === true;
-
-      // Whoever called it off may have ended the step already, and its place is settled all the same.
-      if (isCalledOff) {
-        await ctx.write((tx) => writeActionSettled(tx, counting, { result, hasBegun }));
-      }
 
       // Nothing to record: the host is going down, or the thread finished while this ran.
       const isStopped = result.kind === 'stopped' && !isCalledOff;
@@ -242,11 +220,7 @@ export async function runStep(
         throw new StepOverError(threadID);
       }
 
-      const hasHeard = await commit(async (tx) => {
-        await writeActionSettled(tx, counting, { result, hasBegun });
-
-        return writeHeard(tx, threadID, result);
-      });
+      const hasHeard = await commit((tx) => writeHeard(tx, threadID, result));
 
       hasTaken ||= hasHeard;
 
@@ -365,8 +339,7 @@ type SteppingThread =
   | { readonly kind: 'over'; readonly end: StepOutcome };
 
 // The thread as the step begins, or how the step ends at once, such as for no bound actor. Holds and
-// stops are read again here, so one that committed since the listing wins. A thread with no run lets
-// its feature begin one first.
+// stops are read again here, so one that committed since the listing wins.
 async function writeSteppingThread(
   deps: StepDeps,
   tx: WriteTx<ThreadsScope>,
@@ -378,30 +351,13 @@ async function writeSteppingThread(
     return { kind: 'over', end: 'ended' };
   }
 
-  const before = await readCauseScope(deps, tx, collectThreadSubjects(thread));
+  const scope = await readCauseScope(deps, tx, collectThreadSubjects(thread));
 
-  if (before === 'revoked' || (before === 'none' && thread.is_interrupted === 0)) {
-    return { kind: 'over', end: before === 'revoked' ? 'revoked' : 'ended' };
+  if (scope === 'revoked' || (scope === 'none' && thread.is_interrupted === 0)) {
+    return { kind: 'over', end: scope === 'revoked' ? 'revoked' : 'ended' };
   }
 
-  // A held thread steps only to end the turn that was interrupted, so it begins no run.
-  const stepping = before === 'none' ? thread : await writeWokenRun(deps, tx, thread);
-
-  if (stepping?.state !== 'open') {
-    return { kind: 'over', end: 'ended' };
-  }
-
-  // The feature may have begun a run and held or stopped it in the same transaction. The run it
-  // began stays, and the thread steps once that run is free.
-  if (stepping.run_id !== thread.run_id) {
-    const after = await readCauseScope(deps, tx, collectThreadSubjects(stepping));
-
-    if (after === 'revoked' || after === 'none') {
-      return { kind: 'over', end: after === 'revoked' ? 'revoked' : 'ended' };
-    }
-  }
-
-  const resolved = await resolveStepCapability(deps, tx, stepping);
+  const resolved = await resolveStepCapability(deps, tx, thread);
 
   if (resolved.kind !== 'ready') {
     return { kind: 'over', end: resolved.kind === 'held' ? 'unbound' : 'revoked' };
@@ -417,13 +373,13 @@ async function writeSteppingThread(
     return { kind: 'over', end: 'revoked' };
   }
 
-  if (granted === 'none' && stepping.is_interrupted === 0) {
+  if (granted === 'none' && thread.is_interrupted === 0) {
     return { kind: 'over', end: 'held' };
   }
 
-  await writeStepWoken(tx, stepping);
+  await writeStepWoken(tx, thread);
 
-  return { kind: 'open', thread: stepping, capability };
+  return { kind: 'open', thread, capability };
 }
 
 // What may start a step of the thread, or revoked once its cause was stopped.
@@ -439,50 +395,6 @@ async function readCauseScope(
   }
 
   return pickStepScope(state.held, deps.options.runsWhileHeld);
-}
-
-// The thread once its feature has had the chance to begin a run for what woke it, or null when the
-// feature left the thread no more.
-async function writeWokenRun(
-  deps: StepDeps,
-  tx: WriteTx<ThreadsScope>,
-  thread: ThreadRow,
-): Promise<ThreadRow | null> {
-  const onWoken = deps.options.onWoken;
-
-  if (thread.run_id !== null || onWoken === undefined) {
-    return thread;
-  }
-
-  const isOnlyTidying = await readIsOnlyTidying(tx, thread);
-
-  if (isOnlyTidying) {
-    return thread;
-  }
-
-  await deps.binding.runPort(tx.wired, (ftx) => onWoken(ftx, thread.thread_id));
-
-  return readThreadRow(tx, thread.thread_id);
-}
-
-// The step tidies up after a stop and nothing else woke it, so it begins no run. A message beside
-// the stop lets the feature decide. A step cut once it took runStopped runs again the same way.
-async function readIsOnlyTidying(tx: WriteTx<ThreadsScope>, thread: ThreadRow): Promise<boolean> {
-  const due = await tx.db
-    .selectFrom('threads_messages')
-    .select('type')
-    .where('thread_id', '=', thread.thread_id)
-    .where('state', '=', 'unread')
-    .where('wakes', '=', 1)
-    .where('wakes_at_ms', '<=', tx.nowMs)
-    .execute();
-
-  const wokenBy = [
-    ...(thread.woken_by === null ? [] : [thread.woken_by]),
-    ...due.map((message) => message.type),
-  ];
-
-  return wokenBy.length > 0 && wokenBy.every((type) => type === 'threads.runStopped');
 }
 
 function pickRun(thread: ThreadRow): SubjectRef | null {

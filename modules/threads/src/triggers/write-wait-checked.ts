@@ -1,12 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
-import {
-  ENDED_WAIT_KEPT_MS,
-  UNTOLD_UNTIL_MS,
-  WAIT_KINDS,
-  WAIT_SUBJECT_TYPE,
-} from '../constants.ts';
+import { ENDED_WAIT_KEPT_MS, WAIT_KINDS, WAIT_SUBJECT_TYPE } from '../constants.ts';
 import type { ThreadsScope } from '../types.ts';
-import { readStandingWait } from './read-standing-wait.ts';
 import { readWaitMatch } from './read-wait-match.ts';
 import type { TriggerDeps } from './types.ts';
 import { writeWaitBroken } from './write-wait-broken.ts';
@@ -35,13 +29,6 @@ export async function writeWaitChecked(
   const offer = deps.getKnown().offers.get(row.trigger_name);
 
   if (row.is_forgotten === 1) {
-    // A new wait can already stand under this key. The old source still needs to stop its timers.
-    if (row.owner === 'waiter' && (await readStandingWait(tx, row)) === null) {
-      const waiting = row.until_ms === UNTOLD_UNTIL_MS ? { ...row, until_ms: null } : row;
-
-      await writeWaitBroken(tx, deps, waiting, 'forgotten');
-    }
-
     await writeWaitStopped(tx, deps, row);
 
     return;

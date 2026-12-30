@@ -1,6 +1,5 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
-import { collectLimitedRuns } from '../runs/collect-run-limits.ts';
 import { collectWithheld } from '../runs/collect-withheld.ts';
 import { parseFollowed, pickAllowed, pickColumnKind } from '../runs/pick-allowed.ts';
 import type { OperationsFor } from '../runs/pick-allowed.ts';
@@ -77,7 +76,7 @@ export async function writeThreadOpened(
 }
 
 // What the thread copies of its starter once, so a later narrowing of the starter's run doesn't reach
-// it. A starter that follows another passes on that one's kind and limits beside its own.
+// it. A starter that follows another passes on that one's kind.
 function buildFollowed(starter: ThreadRow) {
   const followed = parseFollowed(starter);
 
@@ -87,10 +86,7 @@ function buildFollowed(starter: ThreadRow) {
   return {
     kind: pickColumnKind(starter),
     operations: pickNarrower(followed?.operations ?? null, own),
-    limits: collectLimitedRuns(starter).map((limited) => ({
-      run: { type: limited.run.type, id: limited.run.id },
-      maxActions: { ...limited.maxActions },
-    })),
+    limits: [],
   };
 }
 

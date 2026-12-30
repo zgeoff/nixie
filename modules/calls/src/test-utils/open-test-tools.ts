@@ -1,6 +1,5 @@
 import type { ToolListOptions, ToolOutcome, ToolStep, ToolSurface } from '@heynixie/agent';
 import type { ActionResult } from '@heynixie/kernel';
-import type { OverLimit } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 
@@ -61,6 +60,6 @@ export function openTestTools(step: ToolStep, options?: ToolListOptions): ToolSu
   };
 }
 
-function pickSources(result: ActionResult | OverLimit): ToolOutcome['sources'] {
+function pickSources(result: ActionResult): ToolOutcome['sources'] {
   return result.kind === 'done' ? (result.sources ?? []) : [];
 }

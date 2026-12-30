@@ -7,7 +7,7 @@ import type {
   serviceUseMark,
 } from '@heynixie/kernel';
 import type { Guest } from '@heynixie/sandbox';
-import type { OverLimit, PastedSpan, Step } from '@heynixie/threads';
+import type { PastedSpan, Step } from '@heynixie/threads';
 import type { ModelUsage } from './model-usage.ts';
 import type { DamagedFile } from './words/types.ts';
 
@@ -211,7 +211,7 @@ export interface ContextQuery {
 
   // Runs an operation the distribution lets a source run, for the thread and under its rules, so a
   // stopped run stops a source's reads too. The model never sees it as a tool.
-  readonly act: (operation: string, input: unknown) => Promise<ActionResult | OverLimit>;
+  readonly act: (operation: string, input: unknown) => Promise<ActionResult>;
 }
 
 export interface ContextBlock {
@@ -309,7 +309,7 @@ export interface ToolUse {
 
 export interface ToolOutcome {
   // The tool use's action result kind, or gated when the instruction gate stopped it.
-  readonly kind: ActionResult['kind'] | OverLimit['kind'] | 'gated' | 'interrupted';
+  readonly kind: ActionResult['kind'] | 'gated' | 'interrupted';
   readonly text: string;
   readonly isError: boolean;
 

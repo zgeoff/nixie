@@ -54,23 +54,6 @@ export async function writeWaitSet(
     await writeWaitStopped(tx, deps, standing);
   }
 
-  // Forgetting a wait hides it before the worker can end it. Retire it here
-  // so it can't warn the waiter later, even if this new wait has gone by then too.
-  if (draft.owner === 'waiter' && standing === null) {
-    const forgotten = await tx.db
-      .selectFrom('threads_waits')
-      .selectAll()
-      .where('owner', '=', draft.owner)
-      .where('feature', '=', draft.feature)
-      .where('key', '=', draft.key)
-      .where('is_forgotten', '=', 1)
-      .execute();
-
-    for (const row of forgotten) {
-      await writeWaitStopped(tx, deps, row);
-    }
-  }
-
   const subject =
     change.waitID === null
       ? tx.newSubject(WAIT_SUBJECT_TYPE)

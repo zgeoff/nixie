@@ -24,7 +24,7 @@ async function setupTest() {
       userID: 'owner',
       operationsFor: () => [],
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: 4 },
     });
 
     const rules = createRules({
