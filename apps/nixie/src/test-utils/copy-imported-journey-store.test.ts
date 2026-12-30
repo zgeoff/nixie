@@ -170,6 +170,48 @@ test('it opens a memory with a flag in its history as an ordinary active memory,
     })),
   );
 
+  const upgraded = await ctx.startDirect(imported, model);
+
+  await upgraded.stop();
+
+  const key = openRootKeyRing(imported.rootKeyPath);
+
+  invariant(key.kind === 'opened', 'the root key opened');
+
+  const store = await openInlineStore(imported.dataPath, { log: throwHookFailure });
+
+  try {
+    await store.withWriteTransaction(async (tx) => {
+      const flagged = await EVENTS_OWNER.toTables(tx)
+        .selectFrom('events_log')
+        .select(['subject_id', 'actor_id', 'at_ms', 'clear'])
+        .where('kind', '=', 'memory.item-flagged')
+        .executeTakeFirstOrThrow();
+
+      // Only a change that the assistant made on this install gives a notice, so the flag happens
+      // again as one.
+      await seedHistory(tx, { keyRing: key.keyRing, ids: systemIDs }, [
+        {
+          eventID: systemIDs.uuid(),
+          atMs: flagged.at_ms,
+          actorID: flagged.actor_id,
+          kind: 'memory.item-flagged',
+          subject: { type: 'memory.item', id: flagged.subject_id },
+          clear: {
+            ...z.record(z.string(), z.json()).parse(JSON.parse(flagged.clear)),
+            memory: { byOwner: false },
+          },
+          content: { kind: 'present', payload: {} },
+          isNative: true,
+        },
+      ]);
+    });
+
+    await seedStaleProjections(store);
+  } finally {
+    await store.close();
+  }
+
   const first = await ctx.startDirect(imported, model);
   const active = await first.you.act('memory.list', { state: 'active' });
   const notices = await first.you.act('memory.notices', {});
