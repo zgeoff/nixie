@@ -4517,7 +4517,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it, such as a limit, still stands.
+    // Resumes nixie after a pause or a restore, and runs each approval that waited for it. Name one subject to let the approved actions and sends that belong to it or use it go on while the rest stays paused. A hold that a feature set on it still stands.
     // effects: kernel.resume
     readonly 'kernel.resume': {
       readonly input: {
