@@ -105,6 +105,12 @@ test.each([
 test.each([
   { title: 'reCAPTCHA', path: '/recaptcha-widget', family: 'recaptcha_v2', siteKey: 'k' },
   { title: 'Turnstile', path: '/turnstile-widget', family: 'turnstile', siteKey: 't' },
+  {
+    title: 'Turnstile beside a button',
+    path: '/turnstile-beside-button',
+    family: 'turnstile',
+    siteKey: 't',
+  },
   { title: 'framed', path: '/own-frame-widget', family: 'recaptcha_v2', siteKey: 'k' },
 ])('it reports a $title widget with its family and sitekey', async (row) => {
   const ctx = await setupTest();
@@ -158,9 +164,8 @@ test('it answers a widget without calling what a button beside it sends', async 
 
   const after = readShownPage(reply);
 
-  expect({ before: page.challenge, after: after.challenge, text: after.text }).toStrictEqual({
-    before: { kind: 'widget', family: 'turnstile', siteKey: 't' },
-    after: null,
+  expect({ challenge: after.challenge, text: after.text }).toStrictEqual({
+    challenge: null,
     text: expect.stringContaining('waiting'),
   });
 });
