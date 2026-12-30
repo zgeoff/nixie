@@ -123,7 +123,7 @@ function renderCallers(
       agents.push({ words: `${renderValue(agent.name)}${retired}`, isKnown: true });
     } else if (caller !== undefined) {
       others.push(caller.words);
-    } else if (callers.workerIDs?.has(actorID)) {
+    } else if (callers.workerIDs?.has(actorID) === true) {
       const feature = actorID.slice(FEATURE_ACTOR_PREFIX.length);
 
       others.push(`nixie's own ${renderValue(feature)} work`);
