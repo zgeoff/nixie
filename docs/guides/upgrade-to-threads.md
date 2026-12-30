@@ -15,14 +15,14 @@ backup.
 1. Stop submitting new work from clients and scripts. Resolve pending approvals and let approved
    work finish on the old release. To stop a running script from your client, call `scripts.stop`
    with its `scriptID`.
-2. Wait until each task you care about has finished what it is doing. The upgrade wakes no agent, so
-   a task that is still working, or that has a message it has not read, stops there.
-3. If you cannot tell whether a send happened, keep it held while you check its destination. Follow
+2. If you cannot tell whether a send happened, keep it held while you check its destination. Follow
    [sends and lost replies](../architecture/policy/sends.md).
-4. On the old release, open **Tasks** in each browser with unsent task messages. Send the drafts you
+3. On the old release, open **Tasks** in each browser with unsent task messages. Send the drafts you
    still want to submit and settle any resulting approvals or scripts on that release. For drafts
    you want to post later, save their text and attachments separately before selecting **Discard**
    on the unsent messages.
+4. Wait until each task you care about has finished what it is doing. The upgrade wakes no agent, so
+   a task that is still working, or that has a message it has not read, stops there.
 5. Write down which tasks, reminders and triggers you expect to keep. Include the next times and
    destinations. Once you settle the pending work, select **Pause nixie**. Keep the settings of the
    release you have.
