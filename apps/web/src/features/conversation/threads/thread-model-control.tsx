@@ -19,6 +19,7 @@ interface ThreadModelControlProps {
 export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
   const participant = props.participant;
   const queryClient = useQueryClient();
+  const [isOpen, setOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const model = selected ?? participant.model ?? '';
   const override = model === '' ? null : model;
@@ -46,7 +47,11 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
   });
 
   return (
-    <details>
+    <details
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+      }}
+    >
       <summary className={pageStyles.link}>
         {props.name === undefined ? 'Change model' : `Change model for ${props.name}`}
       </summary>
@@ -60,7 +65,9 @@ export function ThreadModelControl(props: ThreadModelControlProps): ReactNode {
           }
         }}
       >
-        <ThreadModelPicker agentID={participant.agentID} model={model} onChange={setSelected} />
+        {isOpen ? (
+          <ThreadModelPicker agentID={participant.agentID} model={model} onChange={setSelected} />
+        ) : null}
         <button className={pageStyles.button} disabled={!canSave || change.isPending} type="submit">
           Use this model
         </button>

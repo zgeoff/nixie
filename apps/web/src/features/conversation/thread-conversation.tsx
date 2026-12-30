@@ -126,11 +126,8 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
 
   // The agents that take part come first, so the newest trouble shown is one of theirs.
   const historicalInboxes = useMemo(
-    () => [
-      ...(inboxIDs.length === 0 ? [inboxID] : inboxIDs),
-      ...(departedMembers ?? []).map((member) => member.inboxID),
-    ],
-    [departedMembers, inboxID, inboxIDs],
+    () => [...inboxIDs, ...(departedMembers ?? []).map((member) => member.inboxID)],
+    [departedMembers, inboxIDs],
   );
 
   const labels = new Map(

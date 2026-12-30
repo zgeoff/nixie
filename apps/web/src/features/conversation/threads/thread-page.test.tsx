@@ -741,6 +741,28 @@ test('it says that a thread already on the page did not load again, and loads it
   expect(alert).not.toBeInTheDocument();
 });
 
+test('it reads the transcript of an inbox only, and no models until you open a model control', async () => {
+  const ctx = setupTest();
+
+  await ctx.rendered.findByRole('heading', { name: 'Orchard layout' });
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('agent.transcript');
+  });
+
+  const readBefore = ctx.stub.calls.map((call) => call.operation);
+
+  await ctx.user.click(ctx.rendered.getByText('Change model'));
+  await ctx.rendered.findByRole('option', { name: 'deep' });
+
+  expect({
+    transcripts: ctx.stub.calls
+      .filter((call) => call.operation === 'agent.transcript')
+      .map((call) => pickField(call.input, 'threadID')),
+    hasModelsBefore: readBefore.includes('models.list'),
+  }).toStrictEqual({ transcripts: ['orchard-inbox'], hasModelsBefore: false });
+});
+
 test('it gives up a read of the thread that is still going when you leave the page', async () => {
   const ctx = setupTest();
 
@@ -1054,7 +1076,15 @@ test('it keeps an older failed turn in chat history after a silent turn', async 
       threadID: 'orchard',
       subject: 'Orchard layout',
       membershipVersion: 3,
-      participants: [],
+      participants: [
+        {
+          threadID: 'orchard',
+          inboxID: 'orchard-inbox',
+          agentID: 'agent-larch',
+          membershipID: 'orchard-member',
+          model: null,
+        },
+      ],
     },
     messages: [
       {
@@ -1667,7 +1697,9 @@ test('it clears the thread model when you choose the agent’s default', async (
 
   expect(save).toBeDisabled();
 
-  await ctx.user.selectOptions(ctx.rendered.getByLabelText('Model'), '');
+  const model = await ctx.rendered.findByLabelText('Model');
+
+  await ctx.user.selectOptions(model, '');
 
   expect(save).toBeEnabled();
 
