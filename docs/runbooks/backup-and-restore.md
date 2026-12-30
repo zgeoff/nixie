@@ -107,7 +107,7 @@ the backup file opens, move the destination copy aside and retry.
 1. Get the backup's folder back onto this machine, such as with
    `restic restore latest --target <empty_folder>`. Put your copy of the root key at
    `NIXIE_ROOT_KEY_PATH`.
-2. Stop nixie.
+2. Stop nixie, and close any other program that has the store open, such as a database browser.
 3. Run the restore without `--yes`, and read the warning it prints:
 
    ```bash
