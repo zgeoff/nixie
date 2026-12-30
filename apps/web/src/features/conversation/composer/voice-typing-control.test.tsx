@@ -89,6 +89,14 @@ test('it shows how to unblock the microphone when the user blocks the prompt', a
   );
 
   expect(rendered.getByRole('list')).toHaveTextContent(
+    /iPhone or iPad.*Safari.*Website Settings.*Microphone.*Allow/u,
+  );
+
+  expect(rendered.getByRole('list')).toHaveTextContent(
+    /Android.*Chrome.*Settings.*Site settings.*Microphone.*Allow/u,
+  );
+
+  expect(rendered.getByRole('list')).toHaveTextContent(
     'If access is still blocked, allow the microphone for your browser or app in your device settings.',
   );
 });
@@ -106,7 +114,9 @@ test('it shows how to unblock the microphone without asking when the site is alr
   await rendered.findByText('Voice typing blocked');
 
   expect(
-    rendered.getByText('Allow the microphone for this site in your browser or web app settings.'),
+    rendered.getByText('Allow the microphone for this site in your browser or web app settings.', {
+      exact: false,
+    }),
   ).toBeInTheDocument();
 
   expect(stub.readRequests()).toStrictEqual([]);

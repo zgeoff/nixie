@@ -40,7 +40,12 @@ export function VoiceTypingControl(): ReactNode {
           {access === 'blocked' ? 'Voice typing blocked' : 'Voice typing needs microphone access'}
         </summary>
         <ol className={steps}>
-          <li>Allow the microphone for this site in your browser or web app settings.</li>
+          <li>
+            Allow the microphone for this site in your browser or web app settings. On iPhone or
+            iPad, open the site in Safari, then open Website Settings from the page menu and set
+            Microphone to Allow. On Android, open Chrome’s Settings, then Site settings, then
+            Microphone. Select this site under Blocked and tap Allow.
+          </li>
           <li>
             If access is still blocked, allow the microphone for your browser or app in your device
             settings.
