@@ -75,3 +75,14 @@ test('it saves over your own save when the page has not read the item again', as
     ]);
   });
 });
+
+test('it opens an item that has a blank line in one of its phrases', () => {
+  const rendered = render(
+    <MemoryEditForm item={buildMockMemoryItem({ triggers: ['frost\n\nsnow'] })} />,
+    { nixie: buildStubNixie({}).nixie },
+  );
+
+  expect(rendered.getByLabelText('Phrases that bring it up, one on each line')).toHaveValue(
+    'frost\n\nsnow',
+  );
+});

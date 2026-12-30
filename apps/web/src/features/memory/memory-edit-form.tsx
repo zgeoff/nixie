@@ -72,6 +72,7 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
 
   // nixie can save other words than yours, such as a topic in the spelling that other items have.
   if (
+    props.item !== item &&
     props.item.version === item.version &&
     buildMemoryEdit(props.item, toMemoryDraft(item)) !== null
   ) {
@@ -87,6 +88,9 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         event.preventDefault();
 
         if (edit !== null) {
+          // the form shows the words as they go out, without spaces at their ends
+          setDraft(toMemoryDraft(applyMemoryEdit(item, edit, item.version)));
+
           save.mutate(edit);
         }
       }}

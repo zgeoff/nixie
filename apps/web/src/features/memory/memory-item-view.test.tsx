@@ -589,6 +589,7 @@ test('it keeps what you typed during your own save, and lets you save it next', 
 
   await user.clear(gist);
   await user.type(gist, 'fern');
+  await user.type(rendered.getByRole('textbox', { name: 'Topic' }), ' ');
   await user.click(rendered.getByRole('button', { name: 'Save' }));
   await user.type(gist, ' care');
 
