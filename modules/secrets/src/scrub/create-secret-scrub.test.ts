@@ -37,6 +37,21 @@ test('it scrubs the first and the last of 300 values', () => {
   );
 });
 
+test('it scrubs each form of an earlier value once 8 long tokens follow it', () => {
+  const scrub = createSecretScrub();
+
+  scrub.add('low&tide "at" dawn!9');
+  scrub.scrubText('rows of beans');
+
+  for (const index of Array.from({ length: 8 }, (_, at) => at)) {
+    scrub.add(`${String(index)}${'turnip-marrow'.repeat(150)}`);
+  }
+
+  expect(
+    scrub.scrubText(String.raw`?p=low%26tide%20%22at%22%20dawn!9 {"p":"low&tide \"at\" dawn!9"}`),
+  ).toBe('?p=[secret removed] {"p":"[secret removed]"}');
+});
+
 test('it leaves text alone before any value is added', () => {
   const scrub = createSecretScrub();
 

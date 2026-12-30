@@ -22,9 +22,9 @@ interface HeldForms {
 
 const NONE: ReadonlySet<string> = new Set();
 
-// One per host. Each use adds the value it reads, and the distribution passes every result and
-// reply through it. A value stays known after it rotates, so an old copy is still scrubbed. The
-// distribution's own secrets are read from alsoKnown at each scrub, so one it adds later counts too.
+// One per host. Each use adds the value it reads, and every result and reply passes through it. A
+// value stays known after it rotates, because an old copy may still work, until its owner removes it.
+// The distribution's own secrets are read from alsoKnown at each scrub, so one added later counts.
 export function createSecretScrub(alsoKnown: ReadonlySet<string> = NONE): SecretScrub {
   const values = new Map<string, KnownMark>();
 

@@ -10,10 +10,11 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
   const failing: string[] = [];
   const stored = { isForgotten: false, handleRenewed: () => {} };
   const clock = manualClock(0);
+  const scrub = createSecretScrub();
 
   const renewals = createTokenRenewals({
     clock,
-    scrub: createSecretScrub(),
+    scrub,
     requests: createRequestsInFlight(),
   });
 
@@ -22,6 +23,7 @@ function setupTest(answer: (signal: AbortSignal | null | undefined) => Promise<R
     failing,
     stored,
     clock,
+    scrub,
     read: (tokenURL: string) =>
       renewals.read('account', {
         tokenURL,
@@ -212,6 +214,48 @@ test('it refreshes a token at least every 7 days', async () => {
   await ctx.read('https://login.test/token');
 
   expect({ sentBefore, sentAfter: ctx.sent.length }).toStrictEqual({ sentBefore: 1, sentAfter: 2 });
+});
+
+test('it forgets a replaced token once its time has run out, and not before', async () => {
+  const answers = ['access-turnip-1', 'access-turnip-2', 'access-turnip-3'];
+
+  const ctx = setupTest(() =>
+    Promise.resolve(Response.json({ access_token: answers.shift(), expires_in: 3600 })),
+  );
+
+  await ctx.read('https://login.test/token');
+
+  ctx.clock.advance(55 * 60_000);
+
+  await ctx.read('https://login.test/token');
+
+  const before = ctx.scrub.scrubText('access-turnip-1 access-turnip-2');
+
+  ctx.clock.advance(55 * 60_000);
+
+  await ctx.read('https://login.test/token');
+
+  const after = ctx.scrub.scrubText('access-turnip-1 access-turnip-2 access-turnip-3');
+
+  expect({ before, after }).toStrictEqual({
+    before: '[secret removed] [secret removed]',
+    after: 'access-turnip-1 [secret removed] [secret removed]',
+  });
+});
+
+test('it goes on scrubbing a replaced token whose end the provider never gave', async () => {
+  const answers = ['access-turnip-1', 'access-turnip-2'];
+  const ctx = setupTest(() => Promise.resolve(Response.json({ access_token: answers.shift() })));
+
+  await ctx.read('https://login.test/token');
+
+  ctx.clock.advance(24 * 60 * 60_000);
+
+  await ctx.read('https://login.test/token');
+
+  expect(ctx.scrub.scrubText('access-turnip-1 access-turnip-2')).toBe(
+    '[secret removed] [secret removed]',
+  );
 });
 
 test('it hands out no token when a forget lands as the renewal is stored', async () => {

@@ -55,12 +55,13 @@ interface CountedTrouble extends SignInTrouble {
 // The failures in a row, and the time between two that count, after which a sign-in is failing.
 const FAILURES_TO_SAY = 3;
 const FAILURE_GAP_MS = 30_000;
+const DEFAULT_LASTS_SECONDS = 3600;
 const ENDED_TEXT = 'the account must be signed in again';
 
 const tokenReplySchema = z.object({
   access_token: z.string().min(1),
   refresh_token: z.string().min(1).optional(),
-  expires_in: z.number().positive().default(3600),
+  expires_in: z.number().positive().optional(),
 });
 
 // Renews each grant once however many requests wait for it. The short-lived token stays in memory,
@@ -72,6 +73,19 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
   // Which renewal is a sign-in's present one, because one that was left may still be ending.
   const runs = new Map<string, symbol>();
   const troubles = new Map<string, CountedTrouble>();
+
+  // When each short-lived token that the scrub knows ends, for those whose provider says so.
+  const endings = new Map<string, number>();
+
+  // An ended token opens nothing, and the scrub's patterns for a long one take most of a megabyte.
+  const dropEnded = (nowMs: number): void => {
+    for (const [value, endsAtMs] of endings) {
+      if (endsAtMs <= nowMs) {
+        endings.delete(value);
+        plan.scrub.remove(value);
+      }
+    }
+  };
 
   // It has a use of its own, so a request that gives up never cuts the renewal others wait for.
   const runRenewal = async (
@@ -125,9 +139,22 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
         });
       }
 
-      plan.scrub.add(tokens.data.access_token, { sameAs: stored.value });
-
+      const value = tokens.data.access_token;
       const next = tokens.data.refresh_token;
+      const lastsSeconds = tokens.data.expires_in;
+      const gotAtMs = plan.clock.now();
+      const endsAtMs = gotAtMs + (lastsSeconds ?? DEFAULT_LASTS_SECONDS) * 1000;
+
+      plan.scrub.add(value, { sameAs: stored.value });
+
+      // a provider may give one token as both, and the stored one stays known
+      if (lastsSeconds !== undefined && value !== stored.value && value !== next) {
+        endings.set(value, endsAtMs);
+      } else {
+        endings.delete(value);
+      }
+
+      dropEnded(gotAtMs);
 
       if (next === undefined || next === stored.value) {
         const isMarked = await grant.slot.mark(stored.version, { isUnsure: false, isEnded: false });
@@ -159,13 +186,7 @@ export function createTokenRenewals(plan: TokenRenewalPlan): TokenRenewals {
       // A removal that landed while the provider answered.
       use.signal.throwIfAborted();
 
-      const gotAtMs = plan.clock.now();
-
-      const token = {
-        value: tokens.data.access_token,
-        gotAtMs,
-        endsAtMs: gotAtMs + tokens.data.expires_in * 1000,
-      };
+      const token = { value, gotAtMs, endsAtMs };
 
       live.set(ref, token);
 
