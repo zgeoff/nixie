@@ -1,8 +1,10 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
+import type { Actor, ReadTx } from '@heynixie/kernel';
+import type { HeldQuery } from '@heynixie/versions';
 import { z } from 'zod';
 import { CHANGES_MOMENT, LINKED_KIND, MOMENT_TYPE, UNLINKED_KIND } from '../constants.ts';
 import { momentIDField } from '../inputs/constants.ts';
+import { readAsked } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { MomentLookup } from '../reads/read-changeable-moment.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
@@ -36,18 +38,31 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
     itemID: field.subject(parts.options.linksTo).describe(facts.itemText),
   });
 
-  const readLinkable = async (
-    tx: ReadTx<MomentScope>,
-    named: z.infer<typeof input>,
-  ): Promise<MomentLookup> => {
-    const found = await readChangeableMoment(tx, parts, { momentID: named.momentID });
+  type Named = z.infer<typeof input> & {
+    readonly actor: Pick<Actor, 'id'>;
+    readonly asker: HeldQuery;
+  };
+
+  const readLinkable = async (tx: ReadTx<MomentScope>, named: Named): Promise<MomentLookup> => {
+    const found = await readChangeableMoment(tx, parts, {
+      momentID: named.momentID,
+      asker: named.asker,
+    });
 
     if (found.kind === 'refused') {
       return found;
     }
 
-    if (change === 'link' && (await tx.readSubjectState(named.itemID)) !== 'present') {
-      return refuse({ kind: 'no-such-item' });
+    if (change === 'link') {
+      const isPresent = (await tx.readSubjectState(named.itemID)) === 'present';
+
+      const isHidden = isPresent
+        ? await parts.options.linked?.readIsHidden(tx.wired, named.actor, named.itemID)
+        : true;
+
+      if (isHidden === true) {
+        return refuse({ kind: 'no-such-item' });
+      }
     }
 
     const linked = await tx.db
@@ -68,7 +83,12 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (named, tx) => {
-      const found = await readLinkable(tx, named);
+      const asked = await readAsked(tx, parts.options, {
+        actor: tx.action.actor,
+        input: { ...named, actor: tx.action.actor },
+      });
+
+      const found = await readLinkable(tx, asked);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -83,7 +103,12 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
     },
     sources: () => [],
     apply: async (tx, named) => {
-      const found = await readLinkable(tx, named);
+      const asked = await readAsked(tx, parts.options, {
+        actor: tx.action.actor,
+        input: { ...named, actor: tx.action.actor },
+      });
+
+      const found = await readLinkable(tx, asked);
 
       if (found.kind === 'refused') {
         return found;

@@ -1,4 +1,4 @@
-import { versioned } from '@heynixie/versions';
+import { SYSTEM_FLAG, versioned } from '@heynixie/versions';
 import type { Versioned } from '@heynixie/versions';
 import { z } from 'zod';
 import type { MomentTables } from '../types.ts';
@@ -39,6 +39,7 @@ export function buildMomentItems() {
     type: 'moment',
     body: momentBodySchema,
     undo: false,
+    flags: [SYSTEM_FLAG],
   });
 }
 

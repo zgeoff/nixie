@@ -1,9 +1,11 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
+import type { HeldQuery } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { momentTarget } from '../inputs/constants.ts';
+import { readAsked } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import type { MomentLookup } from '../reads/read-changeable-moment.ts';
 import type { MomentParts, MomentScope } from '../types.ts';
@@ -37,7 +39,10 @@ const CHANGES = {
 export function buildChangeState(parts: MomentParts, change: keyof typeof CHANGES) {
   const facts = CHANGES[change];
 
-  const readMovable = async (tx: ReadTx<MomentScope>, input: StateInput): Promise<MomentLookup> => {
+  const readMovable = async (
+    tx: ReadTx<MomentScope>,
+    input: StateInput & { readonly asker: HeldQuery },
+  ): Promise<MomentLookup> => {
     const found = await readChangeableMoment(tx, parts, input);
 
     return found.kind === 'found' && found.moment.state !== facts.from
@@ -52,7 +57,8 @@ export function buildChangeState(parts: MomentParts, change: keyof typeof CHANGE
     refusal: momentRefusal,
     describeRefusal: describeMomentRefusal,
     check: async (input, tx) => {
-      const found = await readMovable(tx, input);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const found = await readMovable(tx, asked);
 
       return found.kind === 'refused' ? found : undefined;
     },
@@ -69,7 +75,8 @@ export function buildChangeState(parts: MomentParts, change: keyof typeof CHANGE
     },
     sources: () => [],
     apply: async (tx, input) => {
-      const found = await readMovable(tx, input);
+      const asked = await readAsked(tx, parts.options, { actor: tx.action.actor, input });
+      const found = await readMovable(tx, asked);
 
       if (found.kind === 'refused') {
         return found;

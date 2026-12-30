@@ -9,6 +9,7 @@ import { findMessageType, threads } from '@heynixie/threads';
 import type { OverLimit, RecordedMessage, Step } from '@heynixie/threads';
 import { buildBench } from '@heynixie/threads/test-utils';
 import type { BenchScope } from '@heynixie/threads/test-utils';
+import { buildAgentLookup } from '@heynixie/versions/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { createMoments } from '../create-moments.ts';
@@ -18,6 +19,7 @@ import { parseFound, parseKept, parseMomentPage } from './parse-moment-page.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+const JUNIPER: Actor = { id: 'juniper', label: 'Juniper' };
 
 type StepWork = (step: Step<BenchScope>) => Promise<unknown>;
 
@@ -45,6 +47,8 @@ const THREAD_OPERATIONS = [
   'moments.restore',
   'moments.find',
   'moments.read',
+  'moments.mark-system',
+  'moments.forget',
 ];
 
 interface KeepMore {
@@ -121,6 +125,11 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
 
     const moments = createMoments({
       conversationThreadID: 'home',
+      agents: buildAgentLookup({
+        userIDs: [USER.id],
+        originalID: ASSISTANT.id,
+        otherIDs: [JUNIPER.id],
+      }),
       linksTo: ['garden.plant'],
       ownerName: 'robin',
 
@@ -133,10 +142,11 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
           return Promise.resolve(described);
         },
         cutResult: (use) => use.result,
+        readIsHidden: () => Promise.resolve(false),
         readResult: (_wired, _action, use) => Promise.resolve(use.result),
         search: {
           encode: () => Promise.resolve({ kind: 'none', reason: 'no-encoder' }),
-          read: (_wired, query) =>
+          read: (_wired, _action, query) =>
             Promise.resolve([
               { subject: garden.toPlant('fern'), words: `A shady fern, found by ${query}` },
             ]),
@@ -176,7 +186,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
   const started = await startTestHost({
     features: [{ ...feature, projections }, first.bench.feature, first.garden.feature] as const,
     services: first.services,
-    actors: [USER, ASSISTANT],
+    actors: [USER, ASSISTANT, JUNIPER],
     policy,
     startMs: options.startMs ?? 0,
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
@@ -298,6 +308,15 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     you: (operation: string, input: unknown) =>
       current.host.capability().actByName(operation, input),
     actAs,
+    asJuniper: (operation: string, input: unknown) =>
+      current.host.host
+        .capability(JUNIPER, [
+          'moments.find',
+          'moments.read',
+          'moments.forget',
+          'moments.mark-system',
+        ])
+        .actByName(operation, input),
 
     // Keeps a stretch as the thread, and returns what it read back.
     keep: async (from: SubjectRef, to: SubjectRef, more: KeepMore = {}) => {
@@ -467,7 +486,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     plant: writePlant,
     readWeekLine: () =>
       current.host.read(current.parts.bench.feature, (tx) =>
-        current.parts.moments.readWeekLine(tx.wired),
+        current.parts.moments.readWeekLine(tx.wired, ASSISTANT),
       ),
 
     // The moments linked to each item, as an action that may use only these operations reads them.

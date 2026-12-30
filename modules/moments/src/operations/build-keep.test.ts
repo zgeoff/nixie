@@ -17,6 +17,8 @@ test('it keeps a stretch under a title, with what each tool returned, and counts
   expect(kept).toStrictEqual({ momentID: expect.any(String), version: 1, keptThisWeek: 1 });
 
   expect(page).toStrictEqual({
+    agentID: 'assistant',
+    isSystem: false,
     momentID: kept.momentID,
     title: 'The dry bed',
     isTitleYours: false,

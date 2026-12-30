@@ -1,6 +1,7 @@
 import type { AgentReads, ThreadToolUse } from '@heynixie/agent';
 import type {
   ActionOrigin,
+  Actor,
   FeatureKit,
   SubjectID,
   SubjectRef,
@@ -9,7 +10,7 @@ import type {
 } from '@heynixie/kernel';
 import type { QueryVector, SearchQueries } from '@heynixie/search';
 import type { Message, ReadRecord, Threads } from '@heynixie/threads';
-import type { VersionsTables } from '@heynixie/versions';
+import type { AgentLookup, VersionsTables } from '@heynixie/versions';
 import type { MOMENT_MESSAGE_TYPES } from './messages/moment-message-types.ts';
 import type { MomentItems } from './state/build-moment-items.ts';
 
@@ -52,11 +53,20 @@ interface LinkedItems {
     use: ToolUseResult,
   ) => Promise<string | null>;
 
-  // The best matches of a query that was encoded before the transaction, up to 10.
+  // Whether an item is out of this actor's reach, so a moment shows none of it.
+  readonly readIsHidden: (
+    wired: WiredRead,
+    actor: Pick<Actor, 'id'>,
+    item: SubjectRef,
+  ) => Promise<boolean>;
+
+  // The best matches of a query that was encoded before the transaction, up to 10, among the items
+  // that the action's actor may read.
   readonly search: {
     readonly encode: (query: string) => Promise<QueryVector>;
     readonly read: (
       wired: WiredRead,
+      action: ActionOrigin,
       query: string,
       encoded: QueryVector,
     ) => Promise<readonly LinkedItem[]>;
@@ -78,6 +88,9 @@ export type ReadLinksTo = WiredReadPort<
 
 export interface MomentOptions {
   readonly conversationThreadID: string;
+
+  // Who each caller is, and whose each moment is.
+  readonly agents: AgentLookup;
 
   // The types of subject that a moment may link to.
   readonly linksTo: readonly [SubjectType, ...SubjectType[]];

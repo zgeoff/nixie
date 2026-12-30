@@ -1,11 +1,14 @@
 import { done, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ApplyTx, ReadTx } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
+import { SYSTEM_FLAG, isSystemInput } from '@heynixie/versions';
+import type { HeldQuery } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { CHANGES_MOMENT, MOMENT_TYPE } from '../constants.ts';
 import { buildEdgeRef } from '../inputs/build-edge-ref.ts';
 import { titleField } from '../inputs/constants.ts';
+import { readAsker } from '../reads/read-asker.ts';
 import { readWeekCount } from '../reads/read-week-count.ts';
 import { buildMomentClear } from '../state/build-moment-clear.ts';
 import { readStretchCalls } from '../stretch/read-stretch-calls.ts';
@@ -52,7 +55,14 @@ export function buildKeep(parts: MomentParts) {
         return found;
       }
 
-      const kept = await writeMoment(tx, parts, found.stretch, input.title);
+      const asker = await readAsker(tx, parts.options, tx.action.actor);
+
+      const kept = await writeMoment(tx, parts, {
+        stretch: found.stretch,
+        title: input.title,
+        isSystem: input.isSystem === true,
+        asker,
+      });
 
       return done(kept);
     },
@@ -70,6 +80,7 @@ function buildKeepInput(reference: MomentParts['options']['messageReference']) {
       'The last message or tool use of the stretch, by its ID. It is the first one again, or comes after it.',
     ),
     title: titleField,
+    isSystem: isSystemInput.optional(),
   });
 }
 
@@ -88,17 +99,21 @@ function readKeepable(
     : resolveStretch(tx.wired, parts.options, { threadID, first: input.first, last: input.last });
 }
 
-async function writeMoment(
-  tx: ApplyTx<MomentScope, never>,
-  parts: MomentParts,
-  stretch: Extract<ResolvedStretch, { kind: 'stretch' }>['stretch'],
-  title: string,
-) {
+interface Keeping {
+  readonly stretch: Extract<ResolvedStretch, { kind: 'stretch' }>['stretch'];
+  readonly title: string;
+  readonly isSystem: boolean;
+  readonly asker: HeldQuery;
+}
+
+async function writeMoment(tx: ApplyTx<MomentScope, never>, parts: MomentParts, keeping: Keeping) {
+  const stretch = keeping.stretch;
+
   const calls = await readStretchCalls(tx.wired, parts.options, stretch);
   const messageCount = await countStretchMessages(tx.wired, parts.options, stretch);
 
   const body = {
-    title,
+    title: keeping.title,
     isTitleYours: false,
     note: null,
     reflections: [],
@@ -106,7 +121,10 @@ async function writeMoment(
     recordCount: messageCount + calls.length,
   };
 
-  const written = await parts.items.write(tx, body, buildMomentClear(body));
+  const written = await parts.items.write(tx, body, {
+    ...buildMomentClear(body),
+    ...(keeping.isSystem ? { flags: [SYSTEM_FLAG] } : {}),
+  });
 
   invariant(written.kind === 'applied', `the write of a moment ended ${written.kind}`);
 
@@ -114,7 +132,10 @@ async function writeMoment(
 
   await writeToolUses(tx, parts.options, written.item.item, calls);
 
-  const week = await readWeekCount(tx, parts.options.conversationThreadID);
+  const week = await readWeekCount(tx, parts, {
+    conversationThreadID: parts.options.conversationThreadID,
+    asker: keeping.asker,
+  });
 
   return { momentID, version: written.item.version, keptThisWeek: week.total };
 }

@@ -33,7 +33,7 @@ export function buildFindItems(parts: MomentParts) {
         return done({ items: [] });
       }
 
-      const items = await linked.search.read(tx.wired, input.query.trim(), encoded);
+      const items = await linked.search.read(tx.wired, tx.action, input.query.trim(), encoded);
 
       const itemID = field.subject(parts.options.linksTo);
 
