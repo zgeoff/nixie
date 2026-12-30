@@ -7,8 +7,8 @@ export const maxConditionListElements = 50;
 export const maxConditionCallArguments = 3;
 
 // The library evaluates synchronously, so no timer can stop it. These and the limits on the condition
-// bound the work instead: a loop body reads only its element, so the costliest condition over the
-// largest input takes tens of milliseconds.
+// bound the work instead, because a loop body reads only its element. The costliest condition found,
+// 56 calls of lowerAscii over the largest text, takes about 200 ms.
 export const maxInputListElements = 1000;
 export const maxInputStringUnits = 262_144;
 export const maxInputDepth = 32;
