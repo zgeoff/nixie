@@ -26,15 +26,17 @@ export function buildChatRetry(
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Try the conversation again', fields: [] }),
     apply: async (tx) => {
-      const isAgentGone = await chat.readIsAgentGone(tx.wired);
+      const inboxIDs = await chat.readTurnInboxIDs(tx.wired);
 
-      if (isAgentGone) {
+      const inboxID = pickRetryInboxID(inboxIDs);
+
+      if (inboxID === null) {
         return refuse({ kind: 'agent-left' } as const);
       }
 
       await chat.open(tx.wired);
 
-      await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'retried', {
+      await chat.deliver(tx.wired, inboxID, 'retried', {
         key: `retried/${tx.newID()}`,
         value: { ownerName: toSentenceStart(options.ownerName) },
 
@@ -45,4 +47,15 @@ export function buildChatRetry(
       return done({ kind: 'retrying' });
     },
   });
+}
+
+// The agent that the conversation began with, or the one agent left after it.
+function pickRetryInboxID(inboxIDs: readonly string[]): string | null {
+  if (inboxIDs.includes(CONVERSATION_THREAD_ID)) {
+    return CONVERSATION_THREAD_ID;
+  }
+
+  const [only] = inboxIDs;
+
+  return only !== undefined && inboxIDs.length === 1 ? only : null;
 }

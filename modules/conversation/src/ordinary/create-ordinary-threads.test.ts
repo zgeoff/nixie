@@ -1016,8 +1016,93 @@ test('it removes a retired agent from a thread whose agents are all retired', as
 test.each([
   { operation: 'conversation.post', input: { text: 'Are you there?' } },
   { operation: 'conversation.retry', input: {} },
+])(
+  'it refuses $operation once two agents replaced the original, and writes nothing',
+  async (row) => {
+    const ctx = await setupTest();
+
+    const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+    const original = await ctx.host.read(ctx.feature, (tx) =>
+      ctx.ordinary.readParticipation(tx.wired, threadID),
+    );
+
+    invariant(original !== null);
+
+    await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+    await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
+
+    await ctx.owner.act('conversation.remove-agent', {
+      threadID,
+      membershipID: field.id('conversation.membership').parse(original.membershipID),
+    });
+
+    const before = await ctx.readWritten();
+    const result = await ctx.owner.actByName(row.operation, row.input);
+    const after = await ctx.readWritten();
+
+    expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'agent-left' } });
+    expect(after).toStrictEqual(before);
+  },
+);
+
+test.each([
+  { operation: 'conversation.post', input: { text: 'Are you there?' } },
+  { operation: 'conversation.retry', input: {} },
   { operation: 'conversation.start-fresh', input: {} },
-])('it refuses $operation once the original agent left, and writes nothing', async (row) => {
+])('it refuses $operation once the original agent is retired, and writes nothing', async (row) => {
+  const ctx = await setupTest();
+
+  ctx.retired.add('first-agent');
+
+  const before = await ctx.readWritten();
+  const result = await ctx.owner.actByName(row.operation, row.input);
+  const after = await ctx.readWritten();
+
+  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'agent-left' } });
+  expect(after).toStrictEqual(before);
+});
+
+test('it starts every current agent fresh once the original left, and shows one line', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const original = await ctx.host.read(ctx.feature, (tx) =>
+    ctx.ordinary.readParticipation(tx.wired, threadID),
+  );
+
+  invariant(original !== null);
+
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'second-agent' });
+  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
+
+  await ctx.owner.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(original.membershipID),
+  });
+
+  const started = await ctx.owner.act('conversation.start-fresh', {});
+  const log = await ctx.host.readOpenedLog();
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
+
+  const page = pickDoneValue(read);
+
+  expect({
+    started: started.kind,
+    cleared: log
+      .filter((event) => event.envelope.kind === 'agent.cleared')
+      .map((event) => event.envelope.subject.id)
+      .toSorted(),
+    lines: page.messages.filter((message) => message.state === 'fresh-start').length,
+  }).toStrictEqual({
+    started: 'done',
+    cleared: page.thread.participants.map((participant) => participant.inboxID).toSorted(),
+    lines: 1,
+  });
+});
+
+test('it wakes the one agent left when you retry after the original left', async () => {
   const ctx = await setupTest();
 
   const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
@@ -1035,27 +1120,16 @@ test.each([
     membershipID: field.id('conversation.membership').parse(original.membershipID),
   });
 
-  const before = await ctx.readWritten();
-  const result = await ctx.owner.actByName(row.operation, row.input);
-  const after = await ctx.readWritten();
+  const retried = await ctx.owner.act('conversation.retry', {});
+  const log = await ctx.host.readOpenedLog();
+  const read = await ctx.owner.act('conversation.read-thread', { threadID });
 
-  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'agent-left' } });
-  expect(after).toStrictEqual(before);
-});
+  const [left] = pickDoneValue(read).thread.participants;
+  const asked = log.filter((event) => event.envelope.clear['type'] === 'conversation.retried');
 
-test.each([
-  { operation: 'conversation.post', input: { text: 'Are you there?' } },
-  { operation: 'conversation.retry', input: {} },
-  { operation: 'conversation.start-fresh', input: {} },
-])('it refuses $operation once the original agent is retired, and writes nothing', async (row) => {
-  const ctx = await setupTest();
+  expect(retried).toMatchObject({ kind: 'done' });
 
-  ctx.retired.add('first-agent');
-
-  const before = await ctx.readWritten();
-  const result = await ctx.owner.actByName(row.operation, row.input);
-  const after = await ctx.readWritten();
-
-  expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'agent-left' } });
-  expect(after).toStrictEqual(before);
+  expect(asked.map((event) => event.envelope)).toMatchObject([
+    { clear: { threadID: left?.inboxID, wakes: true } },
+  ]);
 });

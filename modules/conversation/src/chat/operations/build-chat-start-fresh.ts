@@ -21,14 +21,17 @@ export function buildChatStartFresh(kit: ChatKit, chat: ChatThread) {
     impact: () => ({ changesData: true, undoable: false, destinations: [], widensAccess: false }),
     describe: () => ({ sentence: 'Start the conversation fresh', fields: [] }),
     apply: async (tx) => {
-      const isAgentGone = await chat.readIsAgentGone(tx.wired);
+      const inboxIDs = await chat.readTurnInboxIDs(tx.wired);
 
-      if (isAgentGone) {
+      if (inboxIDs.length === 0) {
         return refuse({ kind: 'agent-left' } as const);
       }
 
       await chat.open(tx.wired);
-      await chat.startFresh(tx.wired);
+
+      for (const inboxID of inboxIDs) {
+        await chat.startFresh(tx.wired, inboxID);
+      }
 
       await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'startedFresh', {
         key: `started-fresh/${tx.newID()}`,
