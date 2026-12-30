@@ -90,6 +90,10 @@ export function applyTurnPreview(state: LiveConversation, preview: WirePreview):
         ended.outcome === 'finished' && state.turn?.turnID === ended.turnID
           ? keepReply(state, state.turn)
           : state.replies,
+      cutReplies:
+        ended.outcome === 'interrupted' && state.turn?.turnID === ended.turnID
+          ? keepCutReply(state)
+          : state.cutReplies,
       endedTurnIDs: [...state.endedTurnIDs, ended.turnID],
     }))
     .exhaustive();
@@ -107,14 +111,6 @@ function keepReply(state: LiveConversation, turn: TurnPreview): readonly ReplyPr
     : [...state.replies, { messageID: turn.messageID, text: turn.text }];
 }
 
-function keepCutReply(state: LiveConversation): readonly CutReply[] {
-  const turn = state.turn;
-
-  return turn?.messageID === undefined || turn.text.trim() === ''
-    ? state.cutReplies
-    : [...state.cutReplies, { turnID: turn.turnID, messageID: turn.messageID, text: turn.text }];
-}
-
 function clearText(turn: TurnPreview): TurnPreview {
   return { turnID: turn.turnID, calls: turn.calls, text: '' };
 }
@@ -127,4 +123,12 @@ function endCall(calls: readonly TurnCall[], ended: ToolUseEnded): readonly Turn
     : calls.map((call, position) =>
         position === index ? { name: ended.name, outcome: ended.outcome } : call,
       );
+}
+
+function keepCutReply(state: LiveConversation): readonly CutReply[] {
+  const turn = state.turn;
+
+  return turn?.messageID === undefined || turn.text.trim() === ''
+    ? state.cutReplies
+    : [...state.cutReplies, { turnID: turn.turnID, messageID: turn.messageID, text: turn.text }];
 }

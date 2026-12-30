@@ -27,6 +27,7 @@ function setupTest() {
           actions: new Map(),
           records: [],
           showsRecords: false,
+          cutTexts: new Map(),
           ...input,
         }),
       ].map(([messageID, entries]) => [
@@ -141,7 +142,7 @@ test('it shows the tools of a turn that runs, with no totals yet', () => {
   expect(placed).toStrictEqual([['question', [{ tools: ['garden_dig'], hasTotals: false }]]]);
 });
 
-test('it says that a turn was interrupted, below a message that waited for its tool', () => {
+test('it shows what an interrupted turn had written, then says that it was interrupted, below a message that waited for its tool', () => {
   const ctx = setupTest();
   const waiting = buildMockMessage({ messageID: 'waiting', atMs: 3000 });
 
@@ -158,9 +159,11 @@ test('it says that a turn was interrupted, below a message that waited for its t
     actions: new Map(),
     records: [],
     showsRecords: false,
+    cutTexts: new Map([['turn-1', 'The ferns need']]),
   });
 
   expect(placed.get('waiting')?.slice(1)).toStrictEqual([
+    { key: 'turn-1/cut', atMs: 60_000, kind: 'cut', text: 'The ferns need' },
     { key: 'turn-1/end', atMs: 60_000, kind: 'end', text: 'This turn was interrupted.' },
   ]);
 });
@@ -296,6 +299,7 @@ test('it names the agent whose committed post interrupted a turn', () => {
       }),
     ],
     showsRecords: false,
+    cutTexts: new Map(),
   });
 
   expect(placed.get('question')?.slice(1)).toStrictEqual([

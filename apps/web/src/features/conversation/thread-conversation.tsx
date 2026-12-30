@@ -216,6 +216,19 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   const interrupt = useInterrupt(turn?.turnID ?? pickWaitIdentity(retryWait), inboxID);
   const inboxPreviews = props.previews ?? new Map<string, InboxPreview>();
 
+  const hiddenPreviews = new Set([
+    ...(props.erasedMessageIDs ?? []),
+    ...conversation.messages.flatMap((message) =>
+      message.sourceMessageID === undefined
+        ? [message.messageID]
+        : [message.messageID, message.sourceMessageID],
+    ),
+  ]);
+
+  const cutReplies = [...inboxPreviews.values()]
+    .flatMap((preview) => preview.live.cutReplies)
+    .filter((reply) => !hiddenPreviews.has(reply.messageID));
+
   const turnPlacement = {
     messages: placed.messages,
     turns: turns.turns,
@@ -223,6 +236,7 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
     stops: turns.stops,
     records: records.records,
     showsRecords: transcript.isOn,
+    cutTexts: new Map(cutReplies.map((reply) => [reply.turnID, reply.text])),
   };
 
   const lines =
@@ -239,17 +253,6 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
         records,
       })
     : [];
-
-  const hiddenPreviews = new Set([
-    ...(props.erasedMessageIDs ?? []),
-    ...conversation.messages.flatMap((message) =>
-      message.sourceMessageID === undefined
-        ? [message.messageID]
-        : [message.messageID, message.sourceMessageID],
-    ),
-  ]);
-
-  const cutReplies = [...inboxPreviews.values()].flatMap((preview) => preview.live.cutReplies);
 
   const replies = [
     ...conversation.replies,

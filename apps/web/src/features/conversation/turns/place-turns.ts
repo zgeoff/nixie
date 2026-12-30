@@ -26,6 +26,9 @@ export interface PlaceTurnsInput {
   // words, and all of them show with the switch on.
   readonly records: readonly TranscriptRecord[];
   readonly showsRecords: boolean;
+
+  // the words of each reply that broke off while the page watched, by its turn's ID
+  readonly cutTexts: ReadonlyMap<string, string>;
 }
 
 // spot: the index of the message it stands after, or -1 for before them all
@@ -76,6 +79,7 @@ function placeTurn(turn: Turn, input: PlaceTurnsInput): readonly Placed[] {
   const end = next === -1 ? pickSpot(input, endedAtMs) : next - 1;
   const groups = collectGroups(turn, input, end);
   const isSilent = turn.outcome === 'finished' && turn.replyID === null;
+  const cutText = turn.outcome === 'interrupted' ? input.cutTexts.get(turn.turnID) : undefined;
   const cutInName = input.messages[cutIn]?.agentName;
 
   const endText =
@@ -114,6 +118,19 @@ function placeTurn(turn: Turn, input: PlaceTurnsInput): readonly Placed[] {
         totals: index === lines.length - 1 && !isRunning ? turn : null,
       },
     })),
+    ...(cutText === undefined
+      ? []
+      : [
+          {
+            spot: end,
+            entry: {
+              key: `${turn.turnID}/cut`,
+              atMs: endedAtMs,
+              kind: 'cut' as const,
+              text: cutText,
+            },
+          },
+        ]),
     ...(endText === null
       ? []
       : [

@@ -1042,6 +1042,97 @@ test('it keeps concurrent drafts separate when you interrupt one inbox', async (
   expect(ctx.rendered.getByRole('complementary', { name: 'Approval' })).toBeInTheDocument();
 });
 
+test.each([
+  {
+    title: 'one agent',
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        membershipID: 'orchard-member',
+        agentID: 'agent-larch',
+        model: 'clear',
+      },
+    ],
+    inboxID: 'orchard-inbox',
+    shown: 'Larch · unfinishedThe pears need thinning',
+  },
+  {
+    title: 'one of two agents',
+    participants: [
+      {
+        threadID: 'orchard',
+        inboxID: 'orchard-inbox',
+        membershipID: 'orchard-member',
+        agentID: 'agent-larch',
+        model: 'clear',
+      },
+      {
+        threadID: 'orchard',
+        inboxID: 'aspen-inbox',
+        membershipID: 'aspen-member',
+        agentID: 'agent-aspen',
+        model: null,
+      },
+    ],
+    inboxID: 'aspen-inbox',
+    shown: 'Aspen · unfinishedThe pears need thinning',
+  },
+])(
+  'it keeps the words of the reply of $title that you interrupted, marked unfinished',
+  async (row) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('conversation.read-thread', {
+      thread: {
+        threadID: 'orchard',
+        subject: 'Orchard layout',
+        membershipVersion: 3,
+        participants: row.participants,
+      },
+      messages: [],
+      next: null,
+    });
+
+    ctx.stub.updateValueByInput('agent.turns', (input) =>
+      pickField(input, 'threadID') === row.inboxID
+        ? [buildMockTurn({ outcome: 'interrupted', replyID: null })]
+        : [],
+    );
+
+    await ctx.rendered.findByText('This turn was interrupted.');
+
+    const [stream] = ctx.streams.opened;
+
+    stream?.push({ kind: 'opened', headSeq: 0, feedID: 'orchard-feed' });
+
+    stream?.push({
+      kind: 'preview',
+      preview: {
+        kind: 'text-delta',
+        threadID: row.inboxID,
+        turnID: 'turn-1',
+        messageID: 'inbox-reply',
+        text: 'The pears need thinning',
+      },
+    });
+
+    stream?.push({
+      kind: 'preview',
+      preview: {
+        kind: 'turn-ended',
+        threadID: row.inboxID,
+        turnID: 'turn-1',
+        outcome: 'interrupted',
+      },
+    });
+
+    const cut = await ctx.rendered.findByRole('listitem', { name: 'unfinished reply' });
+
+    expect(cut).toHaveTextContent(row.shown);
+  },
+);
+
 test('it interrupts the shown inbox and lets you keep talking while its approval waits', async () => {
   const ctx = setupTest();
 

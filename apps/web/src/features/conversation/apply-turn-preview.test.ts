@@ -54,7 +54,7 @@ test('it starts a preview from its text when the stream opened in the middle of 
   expect(state.turn).toStrictEqual({ turnID: 'turn-9', text: 'and so', calls: [] });
 });
 
-test('it ends an interrupted turn, and drops the words of the reply it was writing', () => {
+test('it ends an interrupted turn, and keeps the words of the reply it was writing', () => {
   const previews = [
     { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
     {
@@ -76,7 +76,7 @@ test('it ends an interrupted turn, and drops the words of the reply it was writi
     replies: [],
     turn: null,
     endedTurnIDs: ['turn-1'],
-    cutReplies: [],
+    cutReplies: [{ turnID: 'turn-1', messageID: 'unfinished', text: 'The ferns need' }],
   });
 });
 

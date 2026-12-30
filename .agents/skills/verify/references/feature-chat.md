@@ -16,13 +16,13 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   result. A text over 600 characters opens cut, with a button such as "Show all 4,812 characters".
   The line stays after a reload.
 - memories: when a turn was shown memories, its line counts them. Open the line to see the list.
-- cut-in: when you send a message while the assistant writes, that answer ends, and its words leave
-  the page. "This turn was interrupted." stands there, and the next turn answers. While a tool runs,
-  the message waits for the tool to finish.
+- cut-in: when you send a message while the assistant writes, that answer ends. Its words stay on
+  the open page marked as unfinished until you reload. "This turn was interrupted." stands below
+  them, and the next turn answers. While a tool runs, the message waits for the tool to finish.
 - interrupt: while a turn runs, the button "Interrupt" stands above "Send". A page that you open
-  partway through the turn shows it too. Press it, and the page shows "This turn was interrupted."
-  Your next message starts a turn. In a thread with several agents, each agent that works has a
-  button of its own, such as "Interrupt Wren".
+  partway through the turn shows it too. Press it. Below the words that the answer had so far, the
+  page shows "This turn was interrupted." Your next message starts a turn. In a thread with several
+  agents, each agent that works has a button of its own, such as "Interrupt Wren".
 - options: open "Options" at the top of a thread for its agents and their models, "Start fresh",
   "Show what the model was sent", "Show transcript records", "Pause", "Stop" and "Queued sends and
   timers". Press "Options" again to close it.

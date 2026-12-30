@@ -83,6 +83,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
   const renderLines = (messageID: string | null): ReactNode =>
     (props.lines.get(messageID) ?? []).map((entry) => (
       <TurnLine
+        agentLabel={props.agentLabel}
         entry={entry}
         key={entry.key}
         messages={props.messages}
