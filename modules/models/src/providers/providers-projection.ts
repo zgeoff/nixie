@@ -17,12 +17,11 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
     const parsed = parseProviderClear(event.kind, event.clear);
 
     const change = match(parsed)
-      .returnType<Partial<ProviderRow>>()
+      .returnType<Partial<ProviderRow> | null>()
       .with({ kind: PROVIDER_KINDS.connected }, (connected) => ({
         is_connected: 1,
         connected_seq: event.seq,
         action_id: connected.clear.actionID,
-        connected_by: connected.clear.by,
         last_day: connected.clear.lastDay ?? null,
         origin: connected.clear.origin ?? null,
         fingerprint: connected.clear.fingerprint,
@@ -32,8 +31,6 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
       .with({ kind: PROVIDER_KINDS.keyRefused }, (refused) => ({
         refused_at_ms: refused.clear.atMs,
       }))
-
-      // Who connected it stays, as in the rows that an earlier release built.
       .with({ kind: PROVIDER_KINDS.disconnected }, () => ({
         is_connected: 0,
         action_id: null,
@@ -43,7 +40,7 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
         refused_at_ms: null,
         account_event_id: null,
       }))
-      .with({ kind: PROVIDER_KINDS.keyTaken }, (taken) => ({ taken_digest: taken.clear.digest }))
+      .with({ kind: PROVIDER_KINDS.keyTaken }, () => null)
       .exhaustive();
 
     await writeRow(db, event, parsed.clear.provider, change);
@@ -55,7 +52,7 @@ async function writeRow(
   db: Transaction<ModelsTables>,
   event: EventEnvelope,
   provider: string,
-  change: Partial<ProviderRow>,
+  change: Partial<ProviderRow> | null,
 ): Promise<void> {
   await db
     .insertInto('models_providers')
@@ -65,15 +62,17 @@ async function writeRow(
       is_connected: 0,
       connected_seq: null,
       action_id: null,
-      connected_by: null,
       last_day: null,
       origin: null,
       fingerprint: null,
       refused_at_ms: null,
-      taken_digest: null,
       account_event_id: null,
       ...change,
     })
-    .onConflict((conflict) => conflict.column('provider').doUpdateSet(change))
+    .onConflict((conflict) => {
+      const target = conflict.column('provider');
+
+      return change === null ? target.doNothing() : target.doUpdateSet(change);
+    })
     .execute();
 }

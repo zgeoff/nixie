@@ -6,6 +6,7 @@ import type { NetworkPass } from '@heynixie/kernel';
 import { createNetworkPass, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
+import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
@@ -86,7 +87,13 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
       testHost.read(built.models.feature, (tx) =>
         tx.db
           .selectFrom('models_providers')
-          .select(['action_id', 'connected_by', 'fingerprint', 'origin', 'taken_digest'])
+          .select([
+            'action_id',
+            'fingerprint',
+            'origin',
+            sql`connected_by`.as('connected_by'),
+            sql`taken_digest`.as('taken_digest'),
+          ])
           .where('provider', '=', provider)
           .executeTakeFirstOrThrow(),
       ),
@@ -697,10 +704,10 @@ test('it uses the key an earlier release kept for a built-in provider after rebu
     afterRestart: { stale: 0 },
     connection: {
       action_id: null,
-      connected_by: 'deployment',
+      connected_by: null,
       fingerprint: '0a1b2c3d',
       origin: 'https://openai-key.test',
-      taken_digest: 'digest-1',
+      taken_digest: null,
     },
     sent: [
       { url: 'https://openai-key.test/v1', authorization: 'Bearer file-key' },
