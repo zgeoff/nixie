@@ -23,7 +23,7 @@ const FULL_RULE = {
   cause: ['threads.thread'],
   subjects: [{ type: 'conversation.thread', id: 'greenhouse' }],
   uses: [{ type: 'skills.skill', in: ['skl_seed'] }, { type: 'skills.skill' }],
-  actors: ['gardener'],
+  system: ['host'],
   checks: [
     { arg: 'title', op: 'eq', value: 'Seeds' },
     { arg: 'title', op: 'in', value: ['Seeds', 7, true] },
@@ -123,7 +123,7 @@ export const RULES_STORY: StoryPart = {
         draft: { body: { name: 'no links', ruling: 'deny', effects: ['notebook.link'] } },
         action: {
           operation: 'notebook.link',
-          actorID: 'gardener',
+          askedBy: 'host',
           input: {},
           impact: { changesData: true, undoable: true, widensAccess: false, destinations: [] },
         },

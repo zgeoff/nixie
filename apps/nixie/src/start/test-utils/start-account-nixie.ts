@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { SubjectID } from '@heynixie/kernel';
-import { ruleBodySchema } from '@heynixie/rules';
+import { ruleInputSchema } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
@@ -14,7 +14,7 @@ import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { startDesktopNixie } from './start-desktop-nixie.ts';
 
-const detail = z.object({ always: ruleBodySchema, alwaysWords: z.string() });
+const detail = z.object({ always: ruleInputSchema, alwaysWords: z.string() });
 const OFFERED = z.object({ reason: z.object({ detail }) });
 
 interface AskedFill {

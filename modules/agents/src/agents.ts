@@ -1,5 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { Policy } from '@heynixie/kernel';
+import type { Policy, SubjectRef } from '@heynixie/kernel';
 import { AGENT_SUBJECT_TYPE } from './constants.ts';
 import { pickAccountLimits } from './grant/pick-account-limits.ts';
 import { buildChooseDefault } from './operations/build-choose-default.ts';
@@ -11,7 +11,6 @@ import { buildRetire } from './operations/build-retire.ts';
 import type { AgentsParts } from './operations/types.ts';
 import { pickCreationRuling } from './policy/pick-creation-ruling.ts';
 import { readAccessRefusal } from './policy/read-access-refusal.ts';
-import { readCeiling } from './policy/read-ceiling.ts';
 import { createAgentDirectory } from './state/create-agent-directory.ts';
 import { createAgentVersions } from './state/create-agent-versions.ts';
 import { DEFAULT_MIGRATION } from './state/default-migration.ts';
@@ -44,11 +43,13 @@ export function agents(options: AgentsOptions) {
     migrations: [...versions.migrations, IDENTITY_MIGRATION, LIFETIME_MIGRATION, DEFAULT_MIGRATION],
   });
 
+  const readShortID = kit.policyPort((tx, subject: SubjectRef) => tx.readShortID(subject));
+
   const feature = kit.feature({
     about: 'list the agents, and ask for a new one.',
     operations: {
       'agents.choose-default': kit.operation(buildChooseDefault(parts)),
-      'agents.list': kit.operation(buildList(parts)),
+      'agents.list': kit.operation(buildList(parts, readShortID)),
       'agents.create': kit.operation(buildCreate(parts)),
       'agents.clone': kit.operation(buildClone(parts)),
       'agents.edit': kit.operation(buildEdit(parts)),
@@ -65,6 +66,7 @@ export function agents(options: AgentsOptions) {
   const directory: AgentDirectory = {
     findActor: held.findActor,
     listActors: held.listActors,
+    listAgents: held.listAgents,
   };
 
   return {
@@ -94,11 +96,6 @@ export function agents(options: AgentsOptions) {
 
         return pickCreationRuling(input, ruling, options);
       }),
-
-    // For the rules: the actor whose ask and deny rules also bind the named one.
-    readCeiling: kit.readPort((tx, actorID: string) =>
-      readCeiling(tx, options.originalActor, actorID),
-    ),
 
     // Records the original agent under the installed assistant, once. Call it at each start.
     registerOriginal: kit.port((tx): Promise<OriginalRegistration> =>

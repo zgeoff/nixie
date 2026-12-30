@@ -1,5 +1,6 @@
 import { match } from 'ts-pattern';
-import type { MatchFields, RuleCheck, RulingKind, UseNames } from '../types.ts';
+import { FEATURE_ACTOR_PREFIX } from '../callers/constants.ts';
+import type { Callers, MatchFields, RuleCheck, RulingKind, UseNames } from '../types.ts';
 import { formatZonedISO } from './format-zoned-iso.ts';
 import { renderAddress } from './render-address.ts';
 import { renderCodeSpan } from './render-code-span.ts';
@@ -14,7 +15,7 @@ export interface WordedRule extends MatchFields {
 
 // marked: with Markdown around the ruling and each value, as a model reads it. plain: with no marks, as
 // a card shows it.
-export type RuleWording = 'marked' | 'plain';
+type RuleWording = 'marked' | 'plain';
 
 type RenderValue = (text: string) => string;
 
@@ -23,20 +24,25 @@ const VALUES: Readonly<Record<RuleWording, RenderValue>> = {
   plain: renderPlainValue,
 };
 
+export interface RenderOptions {
+  // the zone whose wall clock a time reads on
+  readonly zone: string;
+  readonly wording: RuleWording;
+  readonly names: UseNames;
+  readonly callers: Callers;
+}
+
 // A rule as one sentence, such as "**Allow** `notebook.write` when it can be undone.", built on the
-// host so every client shows the same words. A time reads on the zone's wall clock. Where names has
-// the type of a thing, its ID reads as its name, or as unknown, so an ID never passes for a name.
-export function renderRuleWords(
-  rule: WordedRule,
-  zone: string,
-  wording: RuleWording = 'marked',
-  names: UseNames = new Map(),
-): string {
+// host so every client shows the same words. An ID reads as its name or as unknown, never as a name,
+// and a caller's name is found by the actor ID that the saved rule holds.
+export function renderRuleWords(rule: WordedRule, options: RenderOptions): string {
+  const zone = options.zone;
+  const wording = options.wording;
   const isAllow = rule.ruling === 'allow';
   const renderValue = VALUES[wording];
 
   const renderUsed = (type: string, id: string): string => {
-    const ofType = names.get(type);
+    const ofType = options.names.get(type);
 
     if (ofType === undefined) {
       return renderValue(id);
@@ -60,7 +66,13 @@ export function renderRuleWords(
       ? 'any action'
       : joinOr(rule.effects.map((effect) => renderValue(effect)));
 
-  const renderers = { renderValue, renderUsed };
+  const renderers = {
+    renderValue,
+    renderUsed,
+    renderCallers: (actorIDs: readonly string[]) =>
+      renderCallers(actorIDs, options.callers, renderValue),
+  };
+
   const phrases = collectPhrases({ ...rule, effects: undefined }, isAllow, renderers);
   const when = phrases.length === 0 ? '' : ` when ${joinAnd(phrases)}`;
 
@@ -91,11 +103,51 @@ function joinList(items: readonly string[], word: string): string {
   return items.length <= 1 ? last : `${items.slice(0, -1).join(', ')} ${word} ${last}`;
 }
 
+// Agents, and any actor that nothing knows, read as "the agent is". With any other caller, each is
+// named as where the action comes from.
+function renderCallers(
+  actorIDs: readonly string[],
+  callers: Callers,
+  renderValue: RenderValue,
+): string {
+  const agents: { words: string; isKnown: boolean }[] = [];
+  const others: string[] = [];
+
+  for (const actorID of actorIDs) {
+    const agent = callers.agents.find((one) => one.actorID === actorID);
+    const caller = callers.system.find((one) => one.actorID === actorID);
+
+    if (agent !== undefined) {
+      const retired = agent.state === 'retired' ? ' (retired)' : '';
+
+      agents.push({ words: `${renderValue(agent.name)}${retired}`, isKnown: true });
+    } else if (caller !== undefined) {
+      others.push(caller.words);
+    } else if (callers.workerIDs?.has(actorID) === true) {
+      const feature = actorID.slice(FEATURE_ACTOR_PREFIX.length);
+
+      others.push(`nixie's own ${renderValue(feature)} work`);
+    } else {
+      agents.push({ words: `the unknown ID ${renderValue(actorID)}`, isKnown: false });
+    }
+  }
+
+  if (others.length === 0) {
+    return `the agent is ${joinOr(agents.map((agent) => agent.words))}`;
+  }
+
+  // One clause, so no other condition of the rule reads as part of one side of the "or".
+  const named = agents.map((agent) => (agent.isKnown ? `the agent ${agent.words}` : agent.words));
+
+  return `it comes from ${joinOr([...named, ...others])}`;
+}
+
 interface Renderers {
   readonly renderValue: RenderValue;
 
   // for a thing that the action uses
   readonly renderUsed: (type: string, id: string) => string;
+  readonly renderCallers: (actorIDs: readonly string[]) => string;
 }
 
 function collectPhrases(
@@ -131,9 +183,7 @@ function collectPhrases(
           `its cause is ${joinOr(fields.subjects.map((subject) => renderValue(`${subject.type} ${subject.id}`)))}`,
         ]),
     ...(fields.uses === undefined ? [] : [renderUses(fields.uses, isAllow, renderers)]),
-    ...(fields.actors === undefined
-      ? []
-      : [`the actor is ${joinOr(fields.actors.map((actor) => renderValue(actor)))}`]),
+    ...(fields.actors === undefined ? [] : [renderers.renderCallers(fields.actors)]),
     ...renderChecks(fields.checks ?? [], renderValue),
   ];
 }

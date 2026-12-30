@@ -16,19 +16,20 @@ import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
 import { buildRuleBody } from './rule-form/build-rule-body.ts';
 import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
-import type { RuleBody } from './rule-form/types.ts';
+import type { RuleInput } from './rule-form/types.ts';
 import { RuleTester } from './rule-tester.tsx';
+import { useAgentChoices } from './use-agent-choices.ts';
 import { useBareSubjectType } from './use-bare-subject-type.ts';
 
 interface RuleChange {
-  readonly body: RuleBody;
+  readonly body: RuleInput;
   readonly base: number;
 }
 
 export interface OpenedRule {
   readonly rule: string;
   readonly version: number;
-  readonly body: RuleBody;
+  readonly body: RuleInput;
 }
 
 export interface RuleEditorProps {
@@ -53,9 +54,13 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
   const opened = props.opened;
   const queryClient = useQueryClient();
   const bareType = useBareSubjectType();
+  const choices = useAgentChoices();
 
+  // An edit opens once the agents have loaded, so the draft ticks those that the rule names.
   const [draft, setDraft] = useState(() =>
-    opened === null ? buildEmptyRuleDraft() : buildRuleDraft(opened.body, props.zone, bareType),
+    opened === null
+      ? buildEmptyRuleDraft()
+      : buildRuleDraft(opened.body, props.zone, bareType, choices.agents),
   );
 
   // the draft as you opened it or last saved it
@@ -99,6 +104,7 @@ export function RuleEditor(props: RuleEditorProps): ReactNode {
         </>
       )}
       <RuleForm
+        agents={choices.agents}
         draft={draft}
         isDisabled={save.isPending}
         label="Draft"

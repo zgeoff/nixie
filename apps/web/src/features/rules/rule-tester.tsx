@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { runRead } from '../../system/act/run-read.ts';
-import { useActors } from '../../system/actors/use-actors.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -12,11 +11,21 @@ import { buildTestInput } from './build-test-input.ts';
 import { formatTested } from './format-tested.ts';
 import type { BuiltRule } from './rule-form/build-rule-body.ts';
 import type { TestInput } from './types.ts';
+import { useAgentChoices } from './use-agent-choices.ts';
 
 interface TestRun {
   readonly input: TestInput;
   readonly key: string;
 }
+
+// Those that can ask and are no agent.
+const OTHER_CALLERS = [
+  ['you', 'You'],
+  ['host', "A command typed on nixie's own machine"],
+  ['sign-in', 'Sign-in'],
+  ['screen', 'A wall screen'],
+  ['reader', 'The reader'],
+] as const;
 
 export interface RuleTesterProps {
   // the rule that the draft replaces, or null for a new one
@@ -38,12 +47,12 @@ const box = css({
 // with the draft in place of the rule. The test runs no action and changes no rule.
 export function RuleTester(props: RuleTesterProps): ReactNode {
   const nixie = useNixieClient();
-  const actors = useActors();
+  const choices = useAgentChoices();
   const [problem, setProblem] = useState<string | null>(null);
 
   const [form, setForm] = useState<TestForm>({
     operation: '',
-    actorID: '',
+    askedBy: '',
     inputText: '',
     changesData: true,
     undoable: true,
@@ -53,15 +62,14 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
     usesText: '',
   });
 
-  const actorID =
-    form.actorID === '' ? ([...actors.labels.keys()][0] ?? actors.youID) : form.actorID;
+  const askedBy = form.askedBy === '' ? (choices.agents[0]?.id ?? 'you') : form.askedBy;
 
   const test = useMutation({
     mutationFn: (tested: TestRun) => runRead(nixie, 'rules.test', tested.input),
   });
 
   // A result counts only for the draft and the action it tested, so an edit since hides it.
-  const key = JSON.stringify({ draft: props.draft, form, actorID });
+  const key = JSON.stringify({ draft: props.draft, form, askedBy });
   const result = test.variables?.key === key ? test.data : undefined;
   const isOutdated = test.data !== undefined && result === undefined;
 
@@ -84,13 +92,18 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
         <select
           className={box}
           onChange={(event) => {
-            setForm({ ...form, actorID: event.target.value });
+            setForm({ ...form, askedBy: event.target.value });
           }}
-          value={actorID}
+          value={askedBy}
         >
-          {[...actors.labels].map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
+          {choices.agents.map((agent) => (
+            <option key={agent.agentID} value={agent.id}>
+              {agent.name}
+            </option>
+          ))}
+          {OTHER_CALLERS.map(([name, words]) => (
+            <option key={name} value={name}>
+              {words}
             </option>
           ))}
         </select>
@@ -178,7 +191,7 @@ export function RuleTester(props: RuleTesterProps): ReactNode {
             return;
           }
 
-          const built = buildTestInput(props.draft.body, props.rule, { ...form, actorID });
+          const built = buildTestInput(props.draft.body, props.rule, { ...form, askedBy });
 
           if (built.kind === 'invalid') {
             setProblem(built.message);

@@ -52,7 +52,7 @@ export interface NixieAssistantNeeds {
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<
     ReturnType<typeof createRules>,
-    'readLimitsNaming' | 'archiveScopedRules' | 'policy' | 'parseGrantPlaces' | 'collectWiderPlaces'
+    'archiveScopedRules' | 'policy' | 'parseGrantPlaces' | 'collectWiderPlaces'
   >;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 

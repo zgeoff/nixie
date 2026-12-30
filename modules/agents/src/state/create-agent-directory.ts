@@ -10,7 +10,7 @@ import {
 } from '../constants.ts';
 import { agentBodySchema } from '../schema/agent-body-schema.ts';
 import { identityClearSchema, replacedLifetimeSchema } from '../schema/identity-clear-schema.ts';
-import type { HeldDirectory, RegisteredActor } from '../types.ts';
+import type { DirectoryAgent, HeldDirectory, RegisteredActor } from '../types.ts';
 
 interface Held {
   readonly actorID: string;
@@ -148,6 +148,17 @@ export function createAgentDirectory(): HeldDirectory {
         : { state: 'retired', actor: registered.actor };
     },
     listActors: () => [...held.values()].map((entry) => toEntry(entry)),
+    listAgents: () =>
+      [...held].map(([agentID, entry]): DirectoryAgent => {
+        const registered = toEntry(entry);
+
+        return {
+          agentID,
+          actorID: entry.actorID,
+          name: registered.actor.label,
+          state: registered.state,
+        };
+      }),
     projection: {
       name: 'agent-directory',
       kinds: [WRITTEN_KIND, EDITED_KIND, RETIRED_KIND],

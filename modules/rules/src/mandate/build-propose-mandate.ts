@@ -2,11 +2,14 @@ import type { DescriptionField, Operation, ReadTx, WiredReadPort, WriteTx } from
 import { done, invalid, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { z } from 'zod';
+import { pickCallerRefusal } from '../callers/pick-caller-refusal.ts';
+import type { CallerRefusal } from '../callers/pick-caller-refusal.ts';
+import { toStoredRule } from '../callers/to-stored-rule.ts';
 import { checkCondition } from '../condition/check-condition.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
-import type { RuleBody, UseNames, WrittenRule } from '../types.ts';
+import type { Callers, RuleBody, UseNames, WrittenRule } from '../types.ts';
 import { collectConditionFields } from './collect-condition-fields.ts';
 import {
   MANDATE_READ_LIMIT,
@@ -30,6 +33,7 @@ export interface ProposeMandateDeps {
   readonly you: string;
   readonly readZone: WiredReadPort<[], string>;
   readonly readUseNames: WiredReadPort<[], UseNames>;
+  readonly readCallers: WiredReadPort<[], Callers>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
   readonly writeOpened: Mandates['writeOpened'];
 }
@@ -70,6 +74,14 @@ export function buildProposeMandate(
         return invalid('title', 'Give the mandate a title with more than spaces in it.');
       }
 
+      const callers = await deps.readCallers(tx.wired);
+
+      const unnamed = pickMandateRefusal(input, callers);
+
+      if (unnamed !== null) {
+        return { kind: 'refused', refusal: unnamed };
+      }
+
       const faults = collectConditionFaults(input.rules);
 
       if (faults.length > 0) {
@@ -95,11 +107,19 @@ export function buildProposeMandate(
       const names = await deps.readUseNames(tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
+
+      const callers = await deps.readCallers(tx.wired);
+
       const ends = end.kind === 'ends' ? formatCardTime(end.expiresAtMs, zone) : 'never';
 
       const worded = input.rules.map((rule) => ({
         rule,
-        words: renderRuleWords(rule, zone, 'plain', names),
+        words: renderRuleWords(toStoredBody(rule, callers), {
+          zone,
+          wording: 'plain',
+          names,
+          callers,
+        }),
       }));
 
       // The title is the proposer's words, so the rules open the card and the title keeps to its field.
@@ -142,6 +162,13 @@ export function buildProposeMandate(
       }
 
       const names = await deps.readUseNames(tx.wired);
+      const callers = await deps.readCallers(tx.wired);
+
+      const unnamed = pickMandateRefusal(input, callers);
+
+      if (unnamed !== null) {
+        return refuse(unnamed);
+      }
 
       const wordsZone = zone ?? 'UTC';
       const ruleIDs: string[] = [];
@@ -149,7 +176,10 @@ export function buildProposeMandate(
 
       for (const rule of input.rules) {
         // The title stays out of the rules, because a forget of the proposal leaves them in force.
-        const body: RuleBody = { ...rule, name: 'mandate rule', expiresAtMs: end.expiresAtMs };
+        const body: RuleBody = {
+          ...toStoredBody(rule, callers),
+          expiresAtMs: end.expiresAtMs,
+        };
 
         const written = await deps.writeRule(tx, body);
 
@@ -171,6 +201,7 @@ export function buildProposeMandate(
             zone: wordsZone,
             names,
             noteBy: tx.action.actor.id === deps.you ? 'you' : 'nixie',
+            callers,
           }),
         });
       }
@@ -185,6 +216,21 @@ export function buildProposeMandate(
       return done({ mandate, expiresAtMs: end.expiresAtMs, rules });
     },
   };
+}
+
+// Every name in the mandate's rules that no caller has, in one refusal.
+function pickMandateRefusal(input: MandateInput, callers: Callers): CallerRefusal | null {
+  const unknown = input.rules.map(
+    (rule) => toStoredRule({ ...rule, name: 'mandate rule' }, callers).unknown,
+  );
+
+  return pickCallerRefusal(
+    {
+      agents: [...new Set(unknown.flatMap((one) => one.agents))],
+      system: [...new Set(unknown.flatMap((one) => one.system))],
+    },
+    callers,
+  );
 }
 
 // One fault for each rule whose condition fails the check, named by the rule's place, from 1.
@@ -202,6 +248,11 @@ function collectConditionFaults(rules: MandateInput['rules']): readonly string[]
 
 function pickEnd(input: MandateInput, nowMs: number, zone: string | null): MandateEnd {
   return pickMandateEnd({ untilMs: input.until, nowMs, zone });
+}
+
+// A mandate's rule as it is saved, under the name each one takes.
+function toStoredBody(rule: MandateInput['rules'][number], callers: Callers): RuleBody {
+  return toStoredRule({ ...rule, name: 'mandate rule' }, callers).body;
 }
 
 // The end that the card showed, or null for a mandate that took no card.

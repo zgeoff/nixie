@@ -23,7 +23,6 @@ function setupTest() {
             operation: 'notebook.write',
             effects: ['notebook.write'],
             cause: [],
-            actor: 'assistant',
             args: {},
             contentArgs: new Set(),
             destinations: [],

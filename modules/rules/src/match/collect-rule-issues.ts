@@ -64,6 +64,12 @@ export function collectRuleIssues(body: RuleBody, installed: InstalledNames): re
         (frame) =>
           `it names the payment frame ${frame}, and ${pickNameFault(frame, 'a payment frame is https and a host, such as https://pay.example')}, so that name matches no frame`,
       ),
+    ...[...new Set(blocks.flatMap((fields) => fields.actors ?? []))]
+      .filter((actorID) => !installed.actorIDs.has(actorID))
+      .map(
+        (actorID) =>
+          `it names the unknown ID ${actorID}, which no agent or other caller has, so it matches no action`,
+      ),
   );
 
   if (body.condition !== undefined) {

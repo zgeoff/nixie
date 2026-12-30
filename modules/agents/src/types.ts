@@ -71,13 +71,6 @@ export interface AgentsOptions {
   // because it does that with no tool. Left out, the card says nothing of it.
   readonly keptAccess?: string;
 
-  // The words of each of the user's rules that holds the actor back by naming it, and so holds an
-  // added agent back too. The card for a new agent shows them. Left out, it shows none.
-  readonly readInheritedRules?: WiredReadPort<
-    [actor: Pick<Actor, 'id' | 'label'>],
-    readonly string[]
-  >;
-
   readonly readCloneTexts?: WiredReadPort<
     [agent: Extract<AgentRead, { kind: 'active' }>],
     Pick<AgentProfile, 'persona' | 'instructions'>
@@ -168,11 +161,20 @@ export type AgentDirectoryEntry =
   | { readonly state: 'retired'; readonly actor: Actor }
   | { readonly state: 'missing' };
 
-// The actors of the agents that the feature registered, filled from committed events and rebuilt by
+// One registered agent. name is a fixed label once the words that hold it are erased.
+export interface DirectoryAgent {
+  readonly agentID: string;
+  readonly actorID: string;
+  readonly name: string;
+  readonly state: 'active' | 'retired';
+}
+
+// The agents that the feature registered and their actors, filled from committed events and rebuilt by
 // replay at start, including the profile of the installed assistant.
 export interface AgentDirectory {
   readonly findActor: (actorID: string) => AgentDirectoryEntry;
   readonly listActors: () => readonly RegisteredActor[];
+  readonly listAgents: () => readonly DirectoryAgent[];
 }
 
 export interface HeldDirectory extends AgentDirectory {

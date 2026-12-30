@@ -424,6 +424,7 @@ declare module '@heynixie/contract' {
           readonly name: string | null;
           readonly state: 'active' | 'retired' | 'held';
           readonly isOriginal: boolean;
+          readonly shortID?: string;
           readonly model?: string | null;
           readonly memory?: boolean;
           readonly tools?: readonly string[];
@@ -7774,7 +7775,8 @@ declare module '@heynixie/contract' {
             readonly type: string;
             readonly in?: readonly string[];
           }[];
-          readonly actors?: readonly string[];
+          readonly agents?: readonly string[];
+          readonly system?: readonly string[];
           readonly checks?: readonly (
             | {
                 readonly arg: string;
@@ -7838,7 +7840,8 @@ declare module '@heynixie/contract' {
               readonly type: string;
               readonly in?: readonly string[];
             }[];
-            readonly actors?: readonly string[];
+            readonly agents?: readonly string[];
+            readonly system?: readonly string[];
             readonly checks?: readonly (
               | {
                   readonly arg: string;
@@ -7901,6 +7904,15 @@ declare module '@heynixie/contract' {
         | {
             readonly code: 'damaged';
             readonly detail: string;
+          }
+        | {
+            readonly code: 'unknown_caller';
+            readonly message: string;
+            readonly unknownIDs: readonly string[];
+            readonly agents: readonly {
+              readonly agentID: string;
+              readonly name: string;
+            }[];
           };
     };
 
@@ -7958,7 +7970,8 @@ declare module '@heynixie/contract' {
             readonly type: string;
             readonly in?: readonly string[];
           }[];
-          readonly actors?: readonly string[];
+          readonly agents?: readonly string[];
+          readonly system?: readonly string[];
           readonly checks?: readonly (
             | {
                 readonly arg: string;
@@ -8022,7 +8035,8 @@ declare module '@heynixie/contract' {
               readonly type: string;
               readonly in?: readonly string[];
             }[];
-            readonly actors?: readonly string[];
+            readonly agents?: readonly string[];
+            readonly system?: readonly string[];
             readonly checks?: readonly (
               | {
                   readonly arg: string;
@@ -8113,7 +8127,8 @@ declare module '@heynixie/contract' {
             readonly type: string;
             readonly in?: readonly string[];
           }[];
-          readonly actors?: readonly string[];
+          readonly agents?: readonly string[];
+          readonly system?: readonly string[];
           readonly checks?: readonly (
             | {
                 readonly arg: string;
@@ -8177,7 +8192,8 @@ declare module '@heynixie/contract' {
               readonly type: string;
               readonly in?: readonly string[];
             }[];
-            readonly actors?: readonly string[];
+            readonly agents?: readonly string[];
+            readonly system?: readonly string[];
             readonly checks?: readonly (
               | {
                   readonly arg: string;
@@ -8298,7 +8314,8 @@ declare module '@heynixie/contract' {
               readonly type: string;
               readonly in?: readonly string[];
             }[];
-            readonly actors?: readonly string[];
+            readonly agents?: readonly string[];
+            readonly system?: readonly string[];
             readonly checks?: readonly (
               | {
                   readonly arg: string;
@@ -8362,7 +8379,8 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly in?: readonly string[];
               }[];
-              readonly actors?: readonly string[];
+              readonly agents?: readonly string[];
+              readonly system?: readonly string[];
               readonly checks?: readonly (
                 | {
                     readonly arg: string;
@@ -8444,7 +8462,8 @@ declare module '@heynixie/contract' {
             readonly type: string;
             readonly in?: readonly string[];
           }[];
-          readonly actors?: readonly string[];
+          readonly agents?: readonly string[];
+          readonly system?: readonly string[];
           readonly checks?: readonly (
             | {
                 readonly arg: string;
@@ -8508,7 +8527,8 @@ declare module '@heynixie/contract' {
               readonly type: string;
               readonly in?: readonly string[];
             }[];
-            readonly actors?: readonly string[];
+            readonly agents?: readonly string[];
+            readonly system?: readonly string[];
             readonly checks?: readonly (
               | {
                   readonly arg: string;
@@ -8585,6 +8605,15 @@ declare module '@heynixie/contract' {
         | {
             readonly code: 'zone_unknown';
             readonly message: string;
+          }
+        | {
+            readonly code: 'unknown_caller';
+            readonly message: string;
+            readonly unknownIDs: readonly string[];
+            readonly agents: readonly {
+              readonly agentID: string;
+              readonly name: string;
+            }[];
           };
     };
 
@@ -8635,7 +8664,8 @@ declare module '@heynixie/contract' {
               readonly type: string;
               readonly in?: readonly string[];
             }[];
-            readonly actors?: readonly string[];
+            readonly agents?: readonly string[];
+            readonly system?: readonly string[];
             readonly checks?: readonly (
               | {
                   readonly arg: string;
@@ -8699,7 +8729,8 @@ declare module '@heynixie/contract' {
                 readonly type: string;
                 readonly in?: readonly string[];
               }[];
-              readonly actors?: readonly string[];
+              readonly agents?: readonly string[];
+              readonly system?: readonly string[];
               readonly checks?: readonly (
                 | {
                     readonly arg: string;
@@ -8746,7 +8777,7 @@ declare module '@heynixie/contract' {
         };
         readonly action: {
           readonly operation: string;
-          readonly actorID: string;
+          readonly askedBy: string;
           readonly input: Readonly<Record<string, unknown>>;
           readonly cause?: readonly {
             readonly type: string;
@@ -8808,9 +8839,19 @@ declare module '@heynixie/contract' {
         };
         readonly issues: readonly string[];
       };
-      readonly refusal: {
-        readonly code: 'missing';
-      };
+      readonly refusal:
+        | {
+            readonly code: 'missing';
+          }
+        | {
+            readonly code: 'unknown_caller';
+            readonly message: string;
+            readonly unknownIDs: readonly string[];
+            readonly agents: readonly {
+              readonly agentID: string;
+              readonly name: string;
+            }[];
+          };
     };
 
     // Makes one instance of a published widget, with inputs of its own, and returns its instanceID. Use it to show the same widget for two things, such as two ports. Put it on a screen with screens_place.

@@ -43,14 +43,10 @@ export function buildCostliestCondition(options: CostliestConditionOptions = {})
   const items = Array.from({ length: maxInputListElements + (options.extraItems ?? 0) }, () => 1);
   const base = buildMockConditionInput({ args: { items } });
 
-  // the effects, the cause types, the actor, the destinations and the key `items` share the budget
-  const otherUnits = [
-    ...base.effects,
-    ...base.cause,
-    base.actor,
-    ...base.destinations,
-    'items',
-  ].join('').length;
+  // the effects, the cause types, the destinations and the key `items` share the budget
+  const otherUnits = [...base.effects, ...base.cause, ...base.destinations, 'items'].join(
+    '',
+  ).length;
 
   const baseUnits = maxInputStringUnits - otherUnits;
 

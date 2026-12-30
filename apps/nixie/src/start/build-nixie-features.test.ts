@@ -16,6 +16,7 @@ import { createCheckoutSite } from '../computer/test-utils/create-checkout-site.
 import { startComputerJourney } from '../computer/test-utils/start-computer-journey.ts';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { readAgentID } from '../test-utils/read-agent-id.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { pickNixieSettings } from './pick-nixie-settings.ts';
@@ -320,7 +321,7 @@ test('it names the group of accounts in the words of a rule, on the card, in the
     draft: { body: written.body },
     action: {
       operation: 'vault.sign-in',
-      actorID: 'assistant',
+      askedBy: await readAgentID(accounts),
       input: {},
       impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
     },

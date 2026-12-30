@@ -1,6 +1,6 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { ruleBodySchema } from '../schema/rule-body-schema.ts';
+import { ruleBodySchema, ruleInputSchema } from '../schema/rule-body-schema.ts';
 
 export const SUGGEST_OPERATION = 'rules.suggest';
 export const ANSWER_KEPT_KIND = 'rules.answer-kept';
@@ -65,7 +65,7 @@ export const madeSuggestionSchema = z.object({
 
 export const suggestInputSchema = z.object({
   suggestionID: field.id('rules.suggestion'),
-  body: ruleBodySchema,
+  body: ruleInputSchema,
 
   // when you gave each approval
   approvals: z.array(field.time()),

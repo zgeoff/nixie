@@ -2,11 +2,12 @@ import { expect, test } from 'bun:test';
 import { SendRefusedError, defineFeature } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { createRules } from '@heynixie/rules';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
 import { buildNixieBaseRules } from '../rules/build-nixie-starter-rules.ts';
+import { buildSystemCallers } from '../rules/build-system-callers.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { TAP_LEVELS } from './constants.ts';
 import type { Actors, RuleSettings } from './types.ts';
@@ -37,6 +38,7 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
 
   const ruling = createRules({
     placeLists: places.lists,
+    callers: { listAgents: () => Promise.resolve([]), system: buildSystemCallers(actors) },
     consent: { ...consent, tapLevels: { ...TAP_LEVELS, ...addedTaps } },
     readZone: () => Promise.resolve('UTC'),
   });
@@ -134,7 +136,7 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
     block,
     mail: (to: string) => assistant.act('post.deliver', { text: 'Hello.', to }),
     denyBlocked: () => {
-      const rule = buildNixieBaseRules(actors).find((body) => body.name === 'deny-blocked');
+      const rule = buildNixieBaseRules().find((body) => body.name === 'deny-blocked');
 
       invariant(rule !== undefined, 'the base rules deny a blocked place');
 
@@ -166,7 +168,7 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
           body: {
             name: 'host approvals',
             ruling: 'allow',
-            actors: [actors.host.id],
+            system: ['host'],
             effects: ['kernel.questions', 'kernel.answer'],
           },
         },
@@ -200,9 +202,9 @@ async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-ti
     },
     runDue: () => testHost.runWorker('kernel.due'),
     post: (text: string) => assistant.act('post.deliver', { text }),
-    writeRule: (body: RuleBody) => you.act('rules.change', { kind: 'write', body }, { presence }),
-    writeRuleWithoutTap: (body: RuleBody) => you.act('rules.change', { kind: 'write', body }),
-    proposeRule: (body: RuleBody) => assistant.act('rules.change', { kind: 'write', body }),
+    writeRule: (body: RuleInput) => you.act('rules.change', { kind: 'write', body }, { presence }),
+    writeRuleWithoutTap: (body: RuleInput) => you.act('rules.change', { kind: 'write', body }),
+    proposeRule: (body: RuleInput) => assistant.act('rules.change', { kind: 'write', body }),
     readOpenQuestions: async () => {
       const questions = await you.act('kernel.questions', { state: 'open' });
 
@@ -308,7 +310,7 @@ test('it gives a question about a rule change 14 days to wait for an answer', as
 test('it takes a tap for a rule of yours that lets the assistant do more', async () => {
   const ctx = await setupTest();
 
-  const body: RuleBody = { name: 'posts', ruling: 'allow', effects: ['post.deliver'] };
+  const body: RuleInput = { name: 'posts', ruling: 'allow', effects: ['post.deliver'] };
 
   const refused = await ctx.writeRuleWithoutTap(body);
   const written = await ctx.writeRule(body);

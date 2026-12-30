@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ActionID, Feature, Service } from '@heynixie/kernel';
 import { defineFeature, done } from '@heynixie/kernel';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -33,7 +33,7 @@ function setupTest() {
   const deps = { clock: systemClock, ids: systemIDs, log: throwHookFailure };
 
   return {
-    writeRules: async (bodies: readonly RuleBody[], alwaysAsk: readonly string[]) => {
+    writeRules: async (bodies: readonly RuleInput[], alwaysAsk: readonly string[]) => {
       const written: unknown[] = [];
 
       const writing = makeStarterRules(
@@ -54,7 +54,7 @@ function setupTest() {
 
       return { failure, written };
     },
-    install: async (rules: readonly RuleBody[]) => {
+    install: async (rules: readonly RuleInput[]) => {
       const starterRules = await import('./build-nixie-starter-rules.ts');
 
       const shipped = spyOn(starterRules, 'buildNixieStarterRules').mockReturnValue(rules);
@@ -153,7 +153,7 @@ function setupTest() {
   };
 }
 
-test.each<{ title: string; body: RuleBody; message: string }>([
+test.each<{ title: string; body: RuleInput; message: string }>([
   {
     title: 'allows what lets nixie do more',
     body: { name: 'open gate', ruling: 'allow', impact: { widensAccess: true } },
@@ -177,7 +177,7 @@ test.each<{ title: string; body: RuleBody; message: string }>([
 
 test('it writes a starter rule that denies an effect that always asks', async () => {
   const ctx = setupTest();
-  const body: RuleBody = { name: 'no orders', ruling: 'deny', effects: ['shed.order'] };
+  const body: RuleInput = { name: 'no orders', ruling: 'deny', effects: ['shed.order'] };
 
   const wrote = await ctx.writeRules([body], ['shed.order']);
 
@@ -201,7 +201,7 @@ test('it refuses to install a nixie that ships a rule that lifts a question', as
 
 test('it ships no rule that lifts a question', async () => {
   const ctx = setupTest();
-  const shipped = buildNixieStarterRules(buildMockActors(), 'solver.example');
+  const shipped = buildNixieStarterRules('solver.example');
 
   const wrote = await ctx.writeRules(shipped, ALWAYS_ASK);
 
@@ -216,7 +216,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   const actors = buildMockActors();
 
   const named = new Set(
-    buildNixieStarterRules(actors, 'solver.example').flatMap((rule) =>
+    buildNixieStarterRules('solver.example').flatMap((rule) =>
       rule.ruling === 'allow' ? (rule.effects ?? []) : [],
     ),
   );

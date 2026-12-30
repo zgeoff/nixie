@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ruleBodySchema } from './rule-body-schema.ts';
+import { ruleInputSchema } from './rule-body-schema.ts';
 
 // Keep these event names for replay of grants approved before the threads upgrade.
 export const TASK_RULE_WRITTEN_KIND = 'rules.task-rule-written';
@@ -37,7 +37,7 @@ const listedRuleSchema = z.object({
   version: z.int(),
   state: ruleStateSchema,
   atMs: z.int(),
-  body: ruleBodySchema.nullable(),
+  body: ruleInputSchema.nullable(),
   issues: z.array(z.string()),
 
   // null when the rule can't be read
@@ -53,11 +53,21 @@ const ruleVersionSchema = z.object({
   version: z.int(),
   atMs: z.int(),
   actorID: z.string(),
-  body: ruleBodySchema.nullable(),
+  body: ruleInputSchema.nullable(),
 });
 
 export const historyOutputSchema = z.array(ruleVersionSchema);
 export const missingSchema = z.object({ code: z.literal('missing') });
+const namedAgentSchema = z.object({ agentID: z.string(), name: z.string() });
+
+export const unknownCallerSchema = z.object({
+  code: z.literal('unknown_caller'),
+  message: z.string(),
+  unknownIDs: z.array(z.string()),
+  agents: z.array(namedAgentSchema),
+});
+
+export const testRefusalSchema = z.discriminatedUnion('code', [missingSchema, unknownCallerSchema]);
 
 export const laterTimesSchema = z.object({
   afterMinutes: z.int().min(1),
@@ -73,12 +83,12 @@ const baseSchema = z.int().describe('The version of the rule that you read.');
 
 // A change as the code reads it, which holds exactly the fields that its kind takes.
 const ruleChangeSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('write'), body: ruleBodySchema }),
+  z.strictObject({ kind: z.literal('write'), body: ruleInputSchema }),
   z.strictObject({
     kind: z.literal('edit'),
     rule: ruleIDSchema,
     base: baseSchema,
-    body: ruleBodySchema,
+    body: ruleInputSchema,
   }),
   z.strictObject({ kind: z.literal('retire'), rule: ruleIDSchema, base: baseSchema }),
   z.strictObject({ kind: z.literal('restore'), rule: ruleIDSchema, base: baseSchema }),
@@ -99,7 +109,7 @@ export const changeInputSchema = z
     base: baseSchema
       .optional()
       .describe('The version of the rule that you read. Leave it out to write one.'),
-    body: ruleBodySchema
+    body: ruleInputSchema
       .optional()
       .describe(
         'The whole rule as it should be. To edit one, repeat what stays the same. Leave it out to retire or restore one.',
@@ -114,6 +124,7 @@ export const changeRefusalSchema = z.discriminatedUnion('code', [
   z.object({ code: z.literal('missing') }),
   z.object({ code: z.literal('unchanged') }),
   z.object({ code: z.literal('damaged'), detail: z.string() }),
+  unknownCallerSchema,
 ]);
 
 const placeSchema = z.object({ kind: z.string(), id: z.string() });
@@ -123,7 +134,7 @@ const draftSchema = z.object({
   rule: ruleIDSchema
     .optional()
     .describe('The rule the draft would replace; leave it out for a new rule.'),
-  body: ruleBodySchema,
+  body: ruleInputSchema,
 });
 
 const testedUseSchema = z.object({
@@ -163,7 +174,12 @@ export const causeSchema = z.array(subjectSchema);
 
 const testedActionSchema = z.object({
   operation: z.string(),
-  actorID: z.string(),
+  askedBy: z
+    .string()
+    .min(1)
+    .describe(
+      'Who runs the action: an agentID, a caller that system takes, such as host, or you for your user.',
+    ),
   input: z.record(z.string(), z.unknown()),
   cause: causeSchema.optional(),
   impact: testedImpactSchema,

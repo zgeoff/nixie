@@ -22,6 +22,7 @@ import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../../test-utils/create-test-stack.ts';
+import { readAgentID } from '../../test-utils/read-agent-id.ts';
 import { buildStandInNetwork } from '../../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
@@ -354,7 +355,7 @@ export async function startGoogleTestNixie(keepRequestCopies = false) {
         draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
         action: {
           operation: 'google.mail-send',
-          actorID: nixie.actors.assistant.id,
+          askedBy: await readAgentID(nixie),
           input: {},
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
           impact: {

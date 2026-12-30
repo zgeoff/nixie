@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
 import { startDeskHost } from '../test-utils/start-desk-host.ts';
-import type { RuleBody } from '../types.ts';
+import type { RuleInput } from '../types.ts';
 
 async function setupTest(options: Partial<RulesOptions> = {}) {
   const desk = await startDeskHost({
@@ -111,7 +111,7 @@ test('it suggests a rule for the first words of a command after three approvals 
 
   expect(suggested).toStrictEqual([
     [
-      'Rule: Allow desk.run when the actor is "the assistant" and command starts with "git status". The command can contact any site and reach anyone.',
+      'Rule: Allow desk.run when the agent is Aster and command starts with "git status". The command can contact any site and reach anyone.',
       'With any: folder',
       'Covers: 3 approvals: 3 March',
     ],
@@ -163,7 +163,7 @@ test('it gives the note that you type on the card of a suggestion as yours', asy
 
   invariant(card !== undefined, 'a rule was suggested');
 
-  const body: RuleBody = {
+  const body: RuleInput = {
     name: 'git by day',
     ruling: 'allow',
     effects: ['desk.run'],
@@ -260,7 +260,7 @@ test('it shows an argument that differs as any, and holds the rule to the others
 
   expect(suggested).toStrictEqual([
     [
-      'Rule: Allow desk.print when it reaches no place outside nixie, it costs at most $2, the actor is "the assistant", printer is hall and paper is left out.',
+      'Rule: Allow desk.print when it reaches no place outside nixie, it costs at most $2, the agent is Aster, printer is hall and paper is left out.',
       'With any: pages',
       'Covers: 3 approvals: 3 March',
     ],
@@ -438,7 +438,7 @@ test('it writes the rule as you changed it on the card', async () => {
 
   invariant(card !== undefined, 'a rule was suggested');
 
-  const body: RuleBody = {
+  const body: RuleInput = {
     name: 'status only',
     ruling: 'allow',
     effects: ['desk.run'],
@@ -667,7 +667,7 @@ test('it suggests a rule past an ask rule whose condition let each approval by',
   expect([kept.length, suggested.length]).toStrictEqual([3, 1]);
 });
 
-test.each<[string, Pick<RuleBody, 'ruling' | 'checks' | 'except' | 'condition'>]>([
+test.each<[string, Pick<RuleInput, 'ruling' | 'checks' | 'except' | 'condition'>]>([
   ['a deny whose condition reads it', { ruling: 'deny', condition: 'args.folder == "/etc"' }],
   ['an ask when it is left out', { ruling: 'ask', condition: '!has(args.folder)' }],
   ['an ask when no such name is given', { ruling: 'ask', condition: '!("folder" in args)' }],

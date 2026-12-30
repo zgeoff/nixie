@@ -2,6 +2,10 @@ import type { InvalidInput, Operation, ReadTx, WiredRead, WiredReadPort } from '
 import { done, invalid, parseImpactPlaces, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { z } from 'zod';
+import { findAskedActor } from '../callers/find-asked-actor.ts';
+import { pickCallerRefusal } from '../callers/pick-caller-refusal.ts';
+import type { CallerRefusal } from '../callers/pick-caller-refusal.ts';
+import { toStoredRule } from '../callers/to-stored-rule.ts';
 import type { RuleItems } from '../change/create-rule-items.ts';
 import { pickNoteWriter } from '../change/pick-note-writer.ts';
 import { READ_IMPACT } from '../constants.ts';
@@ -11,19 +15,18 @@ import { pickRuling } from '../match/pick-ruling.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { pickAlwaysAsk } from '../policy/pick-always-ask.ts';
 import { pickUnaskedRuling } from '../policy/pick-unasked-ruling.ts';
-import { readCeilingID } from '../policy/read-ceiling-id.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readContacts } from '../policy/read-contacts.ts';
 import { readPlaces } from '../policy/read-places.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import { toConditionInput } from '../policy/to-ruled-action.ts';
 import type { ConsentOptions, ListKeeper } from '../policy/types.ts';
-import { missingSchema, testInputSchema, testOutputSchema } from '../schema/constants.ts';
+import { testInputSchema, testOutputSchema, testRefusalSchema } from '../schema/constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readEffects } from '../tables/read-effects.ts';
 import { readListed } from '../tables/read-listed.ts';
 import { readNoteVersions } from '../tables/read-note-versions.ts';
-import type { InstalledNames, RuledAction, StoredRule, UseNames } from '../types.ts';
+import type { Callers, InstalledNames, RuledAction, StoredRule, UseNames } from '../types.ts';
 import { collectDraftRules } from './collect-draft-rules.ts';
 
 export interface TestRulesDeps {
@@ -32,9 +35,9 @@ export interface TestRulesDeps {
   readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readZone: WiredReadPort<[], string>;
   readonly readUseNames: WiredReadPort<[], UseNames>;
-  readonly readNames: (wired: WiredRead) => InstalledNames;
+  readonly readCallers: WiredReadPort<[], Callers>;
+  readonly readNames: (wired: WiredRead, callers: Callers) => InstalledNames;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
-  readonly readCeiling?: WiredReadPort<[actorID: string], string | null>;
 }
 
 type TestInput = z.output<typeof testInputSchema>;
@@ -49,7 +52,7 @@ export function buildTestRules(
   RulesScope,
   TestInput,
   z.output<typeof testOutputSchema>,
-  z.output<typeof missingSchema>
+  z.output<typeof testRefusalSchema>
 > {
   const consent = deps.consent;
   const placeLists = deps.placeLists;
@@ -59,23 +62,47 @@ export function buildTestRules(
       'Shows how the rules in force, and the rules with a draft in place, would decide one action, without running it or changing a rule. An action that always asks reads as asking whatever the rules allow.',
     input: testInputSchema,
     output: testOutputSchema,
-    refusal: missingSchema,
-    check: (input) => collectPlaceIssues(input.action.impact),
+    refusal: testRefusalSchema,
+    describeRefusal: (refusal) =>
+      refusal.code === 'missing' ? 'No rule has that short ID.' : refusal.message,
+    check: async (input, tx) => {
+      const callers = await deps.readCallers(tx.wired);
+
+      const unnamed = pickTestRefusal(input, consent.you, callers);
+
+      return unnamed === null
+        ? collectPlaceIssues(input.action.impact)
+        : { kind: 'refused', refusal: unnamed };
+    },
     impact: () => READ_IMPACT,
     describe: (input) => ({
       sentence: `Test a draft of the rule ${input.draft.body.name} on ${input.action.operation}`,
       fields: [],
     }),
     apply: async (tx, input) => {
+      const callers = await deps.readCallers(tx.wired);
+
+      const unnamed = pickTestRefusal(input, consent.you, callers);
+
+      if (unnamed !== null) {
+        return refuse(unnamed);
+      }
+
+      const actorID = findAskedActor(input.action.askedBy, consent.you, callers);
+
+      invariant(actorID !== null, 'the refusal holds each caller that nothing has');
+
+      const body = toStoredRule(input.draft.body, callers).body;
+
       const stored = await deps.readActiveRules(tx);
 
-      const names = deps.readNames(tx.wired);
-      const issues = collectRuleIssues(input.draft.body, names);
+      const names = deps.readNames(tx.wired, callers);
+      const issues = collectRuleIssues(body, names);
 
       // a draft reads as the rule that you would save
       const draft = {
         rule: input.draft.rule ?? null,
-        body: input.draft.body,
+        body,
       };
 
       const drafted = collectDraftRules(stored, draft, tx.nowMs);
@@ -94,7 +121,7 @@ export function buildTestRules(
 
       const action: RuledAction = {
         operation: input.action.operation,
-        actorID: input.action.actorID,
+        actorID,
         effects: tested.effects ?? effectsFor(input.action.operation),
         cause: input.action.cause ?? [],
         impact: {
@@ -114,7 +141,6 @@ export function buildTestRules(
 
       const condition = toConditionInput(action);
 
-      const ceilingID = await readCeilingID(deps.readCeiling, tx.wired, action.actorID);
       const zone = await readWordsZone(deps.readZone, tx.wired);
       const useNames = await deps.readUseNames(tx.wired);
 
@@ -122,7 +148,7 @@ export function buildTestRules(
         const ruled = pickUnaskedRuling(
           consent,
           action,
-          pickRuling(inForce, action, () => ({ condition }), ceilingID),
+          pickRuling(inForce, action, () => ({ condition })),
         );
 
         const always =
@@ -147,31 +173,38 @@ export function buildTestRules(
 
       // A new rule has no versions yet, and the words of a rule without a condition leave the note out.
       const versions =
-        draft.rule === null || draft.body.condition === undefined
+        draft.rule === null || body.condition === undefined
           ? []
           : await readNoteVersions(tx, drafted.draft.item, { you: consent.you, items: deps.items });
 
-      const note = draft.body.note;
+      const note = body.note;
       const isShipped = note !== undefined && deps.items.isShippedNote(note);
-
-      const noteBy = isShipped
-        ? 'nixie'
-        : pickNoteWriter([...versions, { writer: 'you', body: draft.body }]);
+      const noteBy = isShipped ? 'nixie' : pickNoteWriter([...versions, { writer: 'you', body }]);
 
       return done({
         current: toTested(decide(stored)),
         draft: {
           ...toTested(decide(drafted.rules)),
-          words: toRuleWords(draft.body, { zone, noteBy, names: useNames }),
+          words: toRuleWords(body, { zone, noteBy, names: useNames, callers }),
         },
         issues: [
           ...issues,
           ...collectUnknownEffects(input.action.impact, names),
-          ...(input.action.actorID === consent.you ? [OWN_ACTION_ISSUE] : []),
+          ...(actorID === consent.you ? [OWN_ACTION_ISSUE] : []),
         ],
       });
     },
   };
+}
+
+function pickTestRefusal(input: TestInput, you: string, callers: Callers): CallerRefusal | null {
+  const unknown = toStoredRule(input.draft.body, callers).unknown;
+  const isAsker = findAskedActor(input.action.askedBy, you, callers) !== null;
+
+  return pickCallerRefusal(
+    { ...unknown, agents: [...unknown.agents, ...(isAsker ? [] : [input.action.askedBy])] },
+    callers,
+  );
 }
 
 type TestedImpact = TestInput['action']['impact'];

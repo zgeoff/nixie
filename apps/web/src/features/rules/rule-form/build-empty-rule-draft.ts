@@ -4,6 +4,7 @@ export function buildEmptyRuleDraft(): RuleDraft {
   return {
     name: '',
     ruling: 'allow',
+    agents: [],
     effects: '',
     places: '',
     partOf: '',

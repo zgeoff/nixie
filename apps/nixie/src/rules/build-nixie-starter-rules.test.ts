@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { readAgentID } from '../test-utils/read-agent-id.ts';
 
 interface RulingRow {
   readonly operation: string;
@@ -71,7 +72,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
       return nixie.you.act('rules.change', { kind: 'retire', rule: rule.rule, base: rule.version });
     },
-    writeRule: (body: RuleBody) => nixie.you.act('rules.change', { kind: 'write', body }),
+    writeRule: (body: RuleInput) => nixie.you.act('rules.change', { kind: 'write', body }),
 
     // The fields of the card that waits.
     readCardFields: async () => {
@@ -172,7 +173,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     readNewestActivity: () => nixie.you.act('kernel.activity', { newestFirst: true }),
 
     // How the rules in force decide one action of the assistant's in the conversation.
-    testRuling: (
+    testRuling: async (
       row: Pick<RulingRow, 'operation' | 'effects' | 'contacts' | 'changesData' | 'undoable'> & {
         readonly destinations?: { kind: string; id: string }[];
         readonly price?: number | null;
@@ -182,7 +183,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
         action: {
           operation: row.operation,
-          actorID: nixie.actors.assistant.id,
+          askedBy: await readAgentID(nixie),
           input: {},
           cause,
           impact: {

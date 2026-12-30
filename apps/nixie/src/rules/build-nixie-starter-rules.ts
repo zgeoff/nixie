@@ -1,4 +1,4 @@
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import {
   HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
@@ -7,12 +7,11 @@ import {
   SIGN_IN_OPERATIONS,
   WALL_SCREEN_OPERATIONS,
 } from '../start/constants.ts';
-import type { Actors } from '../start/types.ts';
 
 // The generic rules every installation starts with, naming no person: what each allows runs unasked
 // from a fresh install on. Anything else asks because no rule allows it, so the user can allow it
 // from its card.
-export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
+export function buildNixieBaseRules(): readonly RuleInput[] {
   return [
     {
       name: 'allow-reads',
@@ -49,56 +48,56 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
     {
       name: 'allow-host-places',
       ruling: 'allow',
-      actors: [actors.host.id],
+      system: ['host'],
       effects: [...HOST_PLACE_OPERATIONS],
       note: "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine.",
     },
     {
       name: 'allow-sign-in',
       ruling: 'allow',
-      actors: [actors['sign-in'].id],
+      system: ['sign-in'],
       effects: [...SIGN_IN_OPERATIONS],
       note: 'Signing a device in never waits for a question nobody can answer yet.',
     },
     {
       name: 'allow-wall-screens',
       ruling: 'allow',
-      actors: [actors.screen.id],
+      system: ['screen'],
       effects: [...WALL_SCREEN_OPERATIONS],
       note: 'A wall screen never waits for a question that nobody is there to answer.',
     },
     {
       name: 'allow-host-codes',
       ruling: 'allow',
-      actors: [actors.host.id],
+      system: ['host'],
       effects: [...HOST_CODE_OPERATIONS],
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
     },
     {
       name: 'allow-host-passkey-removal',
       ruling: 'allow',
-      actors: [actors.host.id],
+      system: ['host'],
       effects: ['devices.revoke-passkey'],
       note: "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer.",
     },
     {
       name: 'allow-host-approvals',
       ruling: 'allow',
-      actors: [actors.host.id],
+      system: ['host'],
       effects: [...HOST_APPROVAL_ACTIONS],
       note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
     },
     {
       name: 'allow-host-memory',
       ruling: 'allow',
-      actors: [actors.host.id],
+      system: ['host'],
       effects: ['memory.forget'],
       note: "Forgetting a fact never asks on nixie's own machine, because you typed the command.",
     },
     {
       name: 'allow-log-export',
       ruling: 'allow',
-      actors: [actors.host.id],
+      system: ['host'],
       effects: ['log.export'],
       note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
     },
@@ -113,9 +112,9 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
 
 // The solver's host is the site that answers a page's
 // challenge. An installation without a solver has its rule too, so one set up later may be asked.
-export function buildNixieStarterRules(actors: Actors, solverHost: string): readonly RuleBody[] {
+export function buildNixieStarterRules(solverHost: string): readonly RuleInput[] {
   return [
-    ...buildNixieBaseRules(actors),
+    ...buildNixieBaseRules(),
     {
       name: 'allow-trigger-time-changes',
       ruling: 'allow',

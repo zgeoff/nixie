@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
 import { buildRuleBody } from './build-rule-body.ts';
 import { buildRuleDraft } from './build-rule-draft.ts';
-import type { RuleBody } from './types.ts';
+import type { RuleInput } from './types.ts';
 
-test.each<[string, RuleBody]>([
+test.each<[string, RuleInput]>([
   [
     'with every field that has an input',
     {
@@ -55,7 +55,7 @@ test.each<[string, RuleBody]>([
 ])(
   'it turns a rule %s into a draft and back to the same rule, with nothing in the JSON box',
   (_name, body) => {
-    const draft = buildRuleDraft(body, 'Australia/Sydney', 'tasks.task');
+    const draft = buildRuleDraft(body, 'Australia/Sydney', 'tasks.task', []);
     const back = buildRuleBody(draft, 'Australia/Sydney', 'tasks.task');
 
     expect({ rest: draft.rest, back }).toStrictEqual({ rest: '', back: { kind: 'built', body } });
@@ -75,16 +75,17 @@ test('it shows a thing of the implied type by its ID alone, unless the ID would 
     },
     'UTC',
     'tasks.task',
+    [],
   );
 
   expect(draft.partOf).toBe('task-1\ntasks.task seed order\ndesk.account acc-1');
 });
 
-test.each<[string, RuleBody, unknown]>([
+test.each<[string, RuleInput, unknown]>([
   [
     'a field of its own',
-    { name: 'a', ruling: 'ask', actors: ['host'], uses: [{ type: 'desk.account' }] },
-    { actors: ['host'], uses: [{ type: 'desk.account' }] },
+    { name: 'a', ruling: 'ask', system: ['host'], uses: [{ type: 'desk.account' }] },
+    { system: ['host'], uses: [{ type: 'desk.account' }] },
   ],
   [
     'a price with a lowest amount',
@@ -120,15 +121,28 @@ test.each<[string, RuleBody, unknown]>([
   ],
   [
     'an exception',
-    { name: 'a', ruling: 'ask', except: [{ actors: ['host'] }] },
-    { except: [{ actors: ['host'] }] },
+    { name: 'a', ruling: 'ask', except: [{ system: ['host'] }] },
+    { except: [{ system: ['host'] }] },
   ],
 ])('it keeps %s in the JSON box, and saves it as it was', (_name, body, rest) => {
-  const draft = buildRuleDraft(body, 'UTC', null);
+  const draft = buildRuleDraft(body, 'UTC', null, []);
   const shown: unknown = JSON.parse(draft.rest);
 
   expect({ rest: shown, back: buildRuleBody(draft, 'UTC', null) }).toStrictEqual({
     rest,
+    back: { kind: 'built', body },
+  });
+});
+
+test('it ticks each listed agent, and keeps one that is not listed in the JSON box', () => {
+  const body: RuleInput = { name: 'a', ruling: 'ask', agents: ['agn_4t9q', 'agn_7h2m'] };
+  const choices = [{ id: 'agn_4t9q', agentID: 'a-1', name: 'Aster' }];
+  const draft = buildRuleDraft(body, 'UTC', null, choices);
+  const shown: unknown = JSON.parse(draft.rest);
+
+  expect({ ticked: draft.agents, shown, back: buildRuleBody(draft, 'UTC', null) }).toStrictEqual({
+    ticked: ['agn_4t9q'],
+    shown: { agents: ['agn_7h2m'] },
     back: { kind: 'built', body },
   });
 });

@@ -1,7 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { findConditionError } from '../match/find-condition-error.ts';
 import { pickRuling } from '../match/pick-ruling.ts';
-import { readCeilingID } from '../policy/read-ceiling-id.ts';
 import { readConditionZone } from '../policy/read-condition-zone.ts';
 import { readPlaces } from '../policy/read-places.ts';
 import { toConditionInput } from '../policy/to-ruled-action.ts';
@@ -21,7 +20,7 @@ export interface DecidedAnswer {
 // allows it, or an ask or a deny outranks any allow. They decide it only when they do so whether or
 // not the action gave the arguments that the kept answer leaves out, and whatever those held.
 export async function readIsDecided(
-  deps: Pick<SuggestionDeps, 'placeLists' | 'readCeiling' | 'readZone'>,
+  deps: Pick<SuggestionDeps, 'placeLists' | 'readZone'>,
   tx: ReadTx<RulesScope>,
   rules: readonly StoredRule[],
   answered: DecidedAnswer,
@@ -61,10 +60,8 @@ export async function readIsDecided(
     .filter((rule) => rule.body?.checks?.some((check) => isUnknown(check.arg, unknown)) !== true)
     .map((rule) => buildOpenedRule(rule, unknown));
 
-  const ceilingID = await readCeilingID(deps.readCeiling, tx.wired, action.actorID);
-
   return [known, { ...known, ...given }].every((input) =>
-    isDecided(readable, { ...action, input }, ceilingID),
+    isDecided(readable, { ...action, input }),
   );
 }
 
@@ -122,11 +119,7 @@ function buildOpenedRule(rule: StoredRule, unknown: UnknownArguments): StoredRul
 // The code of the condition library for a value of no type it knows, such as a symbol.
 const UNKNOWN_ARGUMENT_CODE = 'unsupported_type';
 
-function isDecided(
-  rules: readonly StoredRule[],
-  action: RuledAction,
-  ceilingID: string | null,
-): boolean {
+function isDecided(rules: readonly StoredRule[], action: RuledAction): boolean {
   const context = { condition: toConditionInput(action) };
 
   const checkable = rules.filter(
@@ -135,5 +128,5 @@ function isDecided(
       findConditionError(rule.body, action, context)?.code !== UNKNOWN_ARGUMENT_CODE,
   );
 
-  return pickRuling(checkable, action, () => context, ceilingID).credits.length > 0;
+  return pickRuling(checkable, action, () => context).credits.length > 0;
 }

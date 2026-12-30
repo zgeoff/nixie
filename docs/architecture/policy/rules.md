@@ -33,6 +33,17 @@ must allow the whole list. A rule that asks before writing to the printer still 
 message. If the user blocks all mail except mail to the printer, that exception can't let the
 courier receive a copy.
 
+### Which agent a rule is for
+
+A rule names agents by the agent ID that the user and the agents already read in threads. The server
+refuses an ID that belongs to no agent. It saves any other ID as the ID of the actor the agent acts
+as, which is what an action carries. A caller that is no agent, such as a command typed on nixie's
+own machine, has a name of its own. A rule applies to exactly the callers it names, and a rule that
+names none applies to every caller.
+
+A saved actor matches nothing when no agent or other caller has it, and nixie shows that beside the
+rule.
+
 ### When the price is missing
 
 A rule that allows a purchase up to a price limit needs evidence that the price fits. A rule that

@@ -54,7 +54,7 @@ test('it sends the edited rule against the version you opened, with what the for
           name: 'seed orders',
           ruling: 'deny',
           effects: ['wallet.pay'],
-          except: [{ actors: ['actor-host'] }],
+          except: [{ system: ['host'] }],
         },
       },
     ],

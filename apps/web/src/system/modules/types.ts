@@ -97,6 +97,9 @@ export interface ModelRequestProps {
 
 export interface ThreadAgent {
   readonly agentID: string;
+
+  // the ID that a rule names the agent by
+  readonly shortID?: string;
   readonly name: string | null;
   readonly model?: string | null;
   readonly state: string;

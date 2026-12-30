@@ -146,3 +146,52 @@ test('it tests a new rule beside the rules in force', async () => {
     drafts: [expect.objectContaining({ draft: { body: { name: 'seeds', ruling: 'allow' } } })],
   });
 });
+
+test('it writes a rule for the agent you tick, by the ID a rule names it with', async () => {
+  const stub = buildStubNixie({
+    'rules.list': [],
+    'rules.change': { rule: 'rul_9m3x', version: 1 },
+  });
+
+  const user = userEvent.setup();
+
+  const rendered = renderWithRouter(<NewRulePage />, {
+    modules: [
+      {
+        name: 'garden',
+        readZone: () => Promise.resolve('Europe/London'),
+        useThreadAgents: () => ({
+          agents: [
+            {
+              agentID: 'agent-aster',
+              shortID: 'agn_4t9q',
+              name: 'Aster',
+              state: 'active',
+              isOriginal: true,
+            },
+          ],
+          isError: false,
+          refetch: () => {},
+        }),
+      },
+    ],
+    nixie: stub.nixie,
+  });
+
+  const nameBox = await rendered.findByLabelText('Name');
+
+  await user.type(nameBox, 'ask before notes');
+  await user.click(rendered.getByLabelText('Aster'));
+  await user.click(rendered.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    expect(
+      stub.calls.filter((call) => call.operation === 'rules.change').map((call) => call.input),
+    ).toStrictEqual([
+      {
+        kind: 'write',
+        body: { name: 'ask before notes', ruling: 'allow', agents: ['agn_4t9q'] },
+      },
+    ]);
+  });
+});

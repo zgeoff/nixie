@@ -1,4 +1,4 @@
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 
 // Starter notes that nixie shipped and then reworded or dropped before a rule's version named its
 // note's writer. The list is complete: a rule written since then names nixie, however a release
@@ -16,7 +16,7 @@ const PAST_NOTES: readonly string[] = [
 
 // Makes the check of whether nixie shipped a rule's note, in a starter rule.
 export function makeShippedNoteCheck(
-  starterRules: readonly Pick<RuleBody, 'note'>[],
+  starterRules: readonly Pick<RuleInput, 'note'>[],
 ): (note: string) => boolean {
   const notes = new Set([...PAST_NOTES, ...starterRules.map((rule) => rule.note)]);
 

@@ -33,7 +33,7 @@ async function setupTest() {
       ),
 
     // Whether the rule decides an approval of a shelf move whose price nobody knew.
-    readIsUnpricedDecided: (rule: Pick<RuleBody, 'ruling' | 'impact'>) =>
+    readIsUnpricedDecided: (rule: Pick<RuleBody, 'ruling' | 'impact' | 'actors'>) =>
       desk.testHost.read(desk.rules.feature, (tx) =>
         readIsDecided(
           { placeLists: {}, readZone: () => Promise.resolve('UTC') },
@@ -92,6 +92,19 @@ test.each<[string, Pick<RuleBody, 'ruling' | 'impact'>, boolean]>([
 
   expect(isDecided).toBe(result);
 });
+
+test.each([
+  ['the actor that acted', 'assistant', true],
+  ['another actor alone', 'tern', false],
+])(
+  'it reads whether a deny rule that names %s decides an action',
+  async (_title, actorID, result) => {
+    const ctx = await setupTest();
+    const isDecided = await ctx.readIsUnpricedDecided({ ruling: 'deny', actors: [actorID] });
+
+    expect(isDecided).toBe(result);
+  },
+);
 
 test('it counts a rule on an argument that the action left out', async () => {
   const ctx = await setupTest();

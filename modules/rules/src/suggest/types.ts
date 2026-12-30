@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { ConsentOptions, ListKeeper } from '../policy/types.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type {
+  Callers,
   NoteWriter,
   OperationArguments,
   RuleBody,
@@ -32,9 +33,9 @@ export interface SuggestionDeps {
   readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readZone: WiredReadPort<[], string>;
   readonly readUseNames: WiredReadPort<[], UseNames>;
+  readonly readCallers: WiredReadPort<[], Callers>;
   readonly readShownUses: WiredReadPort<[uses: readonly SubjectRef[]], readonly RuledUse[]>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
-  readonly readCeiling?: WiredReadPort<[actorID: string], string | null>;
 
   // noteBy is who wrote the note when that isn't whoever acts
   readonly writeRule: (

@@ -278,10 +278,22 @@ test('it keeps you signed in with the same user ID after an imported store resta
     },
   });
 
-  const hostID = '56226fd8-74d2-4113-9381-b35882d22e0e';
-  const signInID = '8e985bf0-3080-48c1-bd4a-f26ead6b5862';
-  const screenID = 'e24ce661-259a-4cbd-8b88-4399176821ef';
   const bodies = rules.value.map((rule) => rule.body);
+
+  // Sign-in's starter rule was saved by its actor ID, and still decides for sign-in.
+  const tested = await second.client(laptop.token).act('rules.test', {
+    draft: { body: { name: 'nothing', ruling: 'deny', effects: ['nothing.matches'] } },
+    action: {
+      operation: 'devices.enrol',
+      askedBy: 'sign-in',
+      input: {},
+      impact: { changesData: true, undoable: false, widensAccess: false, destinations: [] },
+    },
+  });
+
+  invariant(tested.kind === 'done', JSON.stringify(tested));
+
+  expect(tested.value.current.kind).toBe('allow');
 
   expect(bodies).toIncludeSameMembers([
     {
@@ -320,35 +332,35 @@ test('it keeps you signed in with the same user ID after an imported store resta
       name: 'allow-host-places',
       ruling: 'allow',
       effects: ['places.mark', 'places.remove'],
-      actors: [hostID],
+      system: ['host'],
       note: "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine.",
     },
     {
       name: 'allow-sign-in',
       ruling: 'allow',
       effects: ['devices.enrol'],
-      actors: [signInID],
+      system: ['sign-in'],
       note: 'Signing a device in never waits for a question nobody can answer yet.',
     },
     {
       name: 'allow-wall-screens',
       ruling: 'allow',
       effects: ['screens.view', 'screens.tap', 'screens.switch', 'devices.sign-out'],
-      actors: [screenID],
+      system: ['screen'],
       note: 'A wall screen never waits for a question that nobody is there to answer.',
     },
     {
       name: 'allow-host-codes',
       ruling: 'allow',
       effects: ['devices.issue-operator-code'],
-      actors: [hostID],
+      system: ['host'],
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
     },
     {
       name: 'allow-host-passkey-removal',
       ruling: 'allow',
       effects: ['devices.revoke-passkey'],
-      actors: [hostID],
+      system: ['host'],
       note: "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer.",
     },
     {
@@ -361,20 +373,20 @@ test('it keeps you signed in with the same user ID after an imported store resta
         'kernel.questions',
         'kernel.answer',
       ],
-      actors: [hostID],
+      system: ['host'],
       note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
     },
     {
       name: 'allow-host-memory',
       ruling: 'allow',
       effects: ['memory.forget'],
-      actors: [hostID],
+      system: ['host'],
       note: "Forgetting a fact never asks on nixie's own machine, because you typed the command.",
     },
     {
       name: 'allow-host-tasks',
       ruling: 'allow',
-      actors: [hostID],
+      system: ['host'],
       effects: ['agent.interrupt', 'tasks.stop'],
       note: "Interrupting or stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
     },
@@ -398,7 +410,7 @@ test('it keeps you signed in with the same user ID after an imported store resta
       name: 'allow-log-export',
       ruling: 'allow',
       effects: ['log.export'],
-      actors: [hostID],
+      system: ['host'],
       note: "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it.",
     },
     {

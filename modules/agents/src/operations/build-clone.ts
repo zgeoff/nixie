@@ -52,11 +52,6 @@ export function buildClone(
           ? await parts.options.accounts.list(tx.wired)
           : [];
 
-      const inherited = await parts.options.readInheritedRules?.(
-        tx.wired,
-        parts.options.originalActor,
-      );
-
       return {
         sentence: `Clone ${source?.body?.name ?? 'an agent'} as ${input.name}`,
 
@@ -66,7 +61,6 @@ export function buildClone(
             accounts: accounts?.map((account) => pickAccountName(account, known)),
           },
           parts.options,
-          inherited ?? [],
         ),
         basis: JSON.stringify(body),
         approveLabel: 'Clone',

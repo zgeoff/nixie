@@ -8,6 +8,7 @@ export type {
   AgentProfile,
   AgentRead,
   AgentsOptions,
+  DirectoryAgent,
   OriginalRegistration,
   PermittedTool,
   RegisteredActor,

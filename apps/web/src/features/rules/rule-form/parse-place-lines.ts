@@ -1,9 +1,9 @@
 import { collectGroups } from '../../../system/utils/collect-groups.ts';
 import { parseLines } from './parse-lines.ts';
 import { splitFirstWord } from './split-first-word.ts';
-import type { RuleBody } from './types.ts';
+import type { RuleInput } from './types.ts';
 
-type Destinations = NonNullable<RuleBody['impact']>['destinations'];
+type Destinations = NonNullable<RuleInput['impact']>['destinations'];
 
 type Place = Exclude<NonNullable<Destinations>, 'none'>[number];
 

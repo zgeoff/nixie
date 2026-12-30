@@ -223,7 +223,6 @@ test('it builds the view of a condition with a phrase for each part', () => {
   expect(checked).toStrictEqual({
     ok: true,
     capitals: [],
-    readsActor: false,
     view: {
       kind: 'all',
       parts: [
@@ -337,12 +336,22 @@ test('it accepts a timestamp method with no zone, which reads the configured zon
   expect(ctx.check('now.getHours() == 1')).toStrictEqual({
     ok: true,
     capitals: [],
-    readsActor: false,
     view: {
       kind: 'compare',
       subject: { kind: 'time', part: 'hour', zone: null },
       op: '==',
       value: 1,
     },
+  });
+});
+
+test('it refuses a condition that reads who acts, and says which field does that', () => {
+  const ctx = setupTest();
+
+  expect(ctx.check('actor == "assistant"')).toStrictEqual({
+    ok: false,
+    fault: 'condition_type',
+    detail:
+      "a condition can't read actor. Use agents to say which agents the rule is for, or system for a caller that is no agent",
   });
 });

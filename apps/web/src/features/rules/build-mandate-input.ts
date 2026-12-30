@@ -1,6 +1,6 @@
 import { parseLocalTime } from '../../system/questions/parse-local-time.ts';
 import { buildRuleBody } from './rule-form/build-rule-body.ts';
-import type { RuleBody, RuleDraft } from './rule-form/types.ts';
+import type { RuleDraft, RuleInput } from './rule-form/types.ts';
 import type { MandateInput } from './types.ts';
 
 export interface MandateDraft {
@@ -61,7 +61,7 @@ export function buildMandateInput(
 
 // Whether the rule says which actions it allows. A price, an end, a note or an exception alone still
 // leaves every kind of action in.
-function isNarrow(body: Omit<RuleBody, 'name'>): boolean {
+function isNarrow(body: Omit<RuleInput, 'name'>): boolean {
   const { price: _price, ...impact } = body.impact ?? {};
 
   return (

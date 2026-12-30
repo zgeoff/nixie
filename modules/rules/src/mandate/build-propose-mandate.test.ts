@@ -4,6 +4,7 @@ import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from '../create-rules.ts';
+import { buildMockCallerSource } from '../test-utils/build-mock-caller-source.ts';
 
 interface NotebookTables {
   readonly notebook_notes: { note_id: string };
@@ -28,6 +29,7 @@ async function setupTest() {
   const notebook = kit.feature({ operations: { 'notebook.write': write } });
 
   const rules = createRules({
+    callers: buildMockCallerSource(),
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
       you: 'owner',

@@ -19,6 +19,7 @@ import { RuleHistory } from './rule-history.tsx';
 import { RuleStateControls } from './rule-state-controls.tsx';
 import { RuleWordsText } from './rule-words-text.tsx';
 import type { ListedRule } from './types.ts';
+import { useAgentChoices } from './use-agent-choices.ts';
 import { useRuleName } from './use-rule-name.ts';
 
 export interface RulePageProps {
@@ -34,6 +35,7 @@ interface OpenedDraft extends OpenedRule {
 export function RulePage(props: RulePageProps): ReactNode {
   const nixie = useNixieClient();
   const zone = useNixieZone();
+  const choices = useAgentChoices();
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state: 'any' }));
   const [opened, setOpened] = useState<OpenedDraft | null>(null);
   const [isUnsaved, setUnsaved] = useState(false);
@@ -49,7 +51,13 @@ export function RulePage(props: RulePageProps): ReactNode {
     setOpened(null);
   }
 
-  if (opened === null && zone !== null && rule?.state === 'active' && rule.body !== null) {
+  if (
+    opened === null &&
+    zone !== null &&
+    choices.isSettled &&
+    rule?.state === 'active' &&
+    rule.body !== null
+  ) {
     setOpened({ rule: rule.rule, version: rule.version, body: rule.body, zone });
   }
 

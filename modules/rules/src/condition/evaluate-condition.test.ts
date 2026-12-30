@@ -540,7 +540,7 @@ test('it reads each name of the condition input from the action', () => {
 
   const cel =
     'operation == "tasks.create" && "notebook.read" in effects && "tasks.run" in cause && ' +
-    'actor == "assistant" && destinations[0] == "sam@school.example" && ' +
+    'destinations[0] == "sam@school.example" && ' +
     'now.getFullYear("UTC") == 2026';
 
   expect(ctx.evaluate(cel, call)).toStrictEqual({ kind: 'true' });
@@ -582,7 +582,7 @@ test('it reads a time method with no zone in the configured zone', () => {
   });
 });
 
-test.each(['now.getHours() >= 0 || actor == actor', 'now.getHours() >= 0 && false'])(
+test.each(['now.getHours() >= 0 || operation == operation', 'now.getHours() >= 0 && false'])(
   "it errors on %s when your zone can't be read, whatever the rest gives",
   (cel) => {
     const ctx = setupTest();

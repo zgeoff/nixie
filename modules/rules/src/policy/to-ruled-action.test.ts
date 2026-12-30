@@ -111,7 +111,6 @@ test('#toConditionInput gives a condition the cause types and the place IDs', ()
     operation: 'notebook.write',
     effects: ['notebook.write'],
     cause: ['tasks.run', 'tasks.task'],
-    actor: 'assistant',
     args: { title: 'groceries' },
     contentArgs: 'all',
     destinations: ['sam@school.example'],

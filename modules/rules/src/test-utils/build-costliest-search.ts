@@ -31,7 +31,6 @@ export function buildCostliestSearch(options: CostliestSearchOptions = {}): {
     base.operation,
     ...base.effects,
     ...base.cause.map((ref) => ref.type),
-    base.actorID,
     'text',
   ].join('').length;
 

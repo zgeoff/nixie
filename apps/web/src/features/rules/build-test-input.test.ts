@@ -5,7 +5,7 @@ test('it tests a draft that replaces a rule in force against the action the owne
   expect(
     buildTestInput({ name: 'water the ferns', ruling: 'allow' }, 'u3', {
       operation: ' garden.water ',
-      actorID: 'actor-assistant',
+      askedBy: 'agn_4t9q',
       inputText: '{"bed":"ferns"}',
       changesData: true,
       undoable: false,
@@ -20,7 +20,7 @@ test('it tests a draft that replaces a rule in force against the action the owne
       draft: { rule: 'u3', body: { name: 'water the ferns', ruling: 'allow' } },
       action: {
         operation: 'garden.water',
-        actorID: 'actor-assistant',
+        askedBy: 'agn_4t9q',
         input: { bed: 'ferns' },
         impact: {
           changesData: true,
@@ -40,7 +40,7 @@ test('it tests a new draft beside the rules in force, with no input and no desti
   expect(
     buildTestInput({ name: 'ask before pruning', ruling: 'ask' }, null, {
       operation: 'garden.prune',
-      actorID: 'actor-assistant',
+      askedBy: 'agn_4t9q',
       inputText: '',
       changesData: false,
       undoable: true,
@@ -55,7 +55,7 @@ test('it tests a new draft beside the rules in force, with no input and no desti
       draft: { body: { name: 'ask before pruning', ruling: 'ask' } },
       action: {
         operation: 'garden.prune',
-        actorID: 'actor-assistant',
+        askedBy: 'agn_4t9q',
         input: {},
         impact: { changesData: false, undoable: true, widensAccess: false, destinations: [] },
       },
@@ -80,7 +80,7 @@ test.each([
   expect(
     buildTestInput({ name: 'buy seeds', ruling: 'allow' }, null, {
       operation: 'wallet.pay',
-      actorID: 'actor-assistant',
+      askedBy: 'agn_4t9q',
       inputText: '',
       changesData: true,
       undoable: false,
@@ -96,7 +96,7 @@ test.each([
       draft: { body: { name: 'buy seeds', ruling: 'allow' } },
       action: {
         operation: 'wallet.pay',
-        actorID: 'actor-assistant',
+        askedBy: 'agn_4t9q',
         input: {},
         impact: {
           changesData: true,
@@ -133,7 +133,7 @@ test.each([
   expect(
     buildTestInput({ name: 'water the ferns', ruling: 'allow' }, null, {
       operation: 'garden.water',
-      actorID: 'actor-assistant',
+      askedBy: 'agn_4t9q',
       inputText: '',
       changesData: false,
       undoable: true,

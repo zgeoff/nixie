@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { PolicyInput, ReadTx, Ruling, SubjectRef } from '@heynixie/kernel';
+import { readCallers } from '../callers/read-callers.ts';
 import type { RulesOptions } from '../create-rules.ts';
 import { joinPlaceEntries } from '../grant/join-place-entries.ts';
 import { toPlaceEntry } from '../grant/to-place-entry.ts';
@@ -14,13 +15,17 @@ import { buildOfferedAsk } from './build-offered-ask.ts';
 import { collectRulesSince } from './collect-rules-since.ts';
 import { pickConsent } from './pick-consent.ts';
 import { readCardOffers } from './read-card-offers.ts';
-import { readCeilingID } from './read-ceiling-id.ts';
 import { readConditionZone } from './read-condition-zone.ts';
 import { readContacts } from './read-contacts.ts';
 import { readNamesByShortID } from './read-names-by-short-id.ts';
 import { readPlaces } from './read-places.ts';
 import { readUses } from './read-uses.ts';
 import { toConditionInput, toRuledAction } from './to-ruled-action.ts';
+
+// The options of the feature, with each starter rule as it is saved.
+type RulingOptions = Omit<RulesOptions, 'starterRules'> & {
+  readonly starterRules: readonly RuleBody[];
+};
 
 interface RulingTx extends Pick<ReadTx<RulesScope>, 'wired'> {
   readonly readShortID: (subject: SubjectRef) => Promise<string | null>;
@@ -30,13 +35,11 @@ export async function readPolicyRuling(
   tx: RulingTx,
   input: PolicyInput,
   stored: readonly ListedRule[],
-  options: RulesOptions,
+  options: RulingOptions,
 ): Promise<Ruling> {
+  const starterRules = options.starterRules;
   const consent = options.consent;
   const isRuled = input.actor.id !== consent.you;
-
-  const ceilingID = await readCeilingID(options.readCeiling, tx.wired, input.actor.id);
-
   const placeLists = options.placeLists ?? {};
   const hasCondition = stored.some((rule) => rule.body?.condition !== undefined);
 
@@ -59,6 +62,9 @@ export async function readPolicyRuling(
 
   const names = await readNamesByShortID(named ?? [], tx.readShortID);
 
+  // the asking actor alone, which is all an offered rule names
+  const callers = await readCallers(tx, options.callers, input.actor.id);
+
   const action = toRuledAction(input, zone, { places, contacts, uses });
   const condition = toConditionInput(action);
 
@@ -71,10 +77,9 @@ export async function readPolicyRuling(
     scopeEntries !== null &&
     !isPlacesMatch(scopeEntries, action.impact, true, { includePaymentFrames: true });
 
-  const starterRules = options.starterRules ?? [];
-
   const ruling = pickConsent(consent, {
     names,
+    callers,
     input,
     outsidePlaces,
     ruleRuling: (latestAfterSeq) => {
@@ -88,7 +93,7 @@ export async function readPolicyRuling(
           })
         : rules;
 
-      return pickRuling(applicable, action, () => ({ condition }), ceilingID);
+      return pickRuling(applicable, action, () => ({ condition }));
     },
     isOfferApplicable: (body) =>
       !outsidePlaces ||

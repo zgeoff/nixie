@@ -2,6 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { isNamed } from '../policy/is-named.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
+import type { Callers } from '../types.ts';
 import { buildSuggestedRule } from './build-suggested-rule.ts';
 import { canSuggestRule } from './can-suggest-rule.ts';
 import { DAY_MS, SUGGESTION_MADE_KIND } from './constants.ts';
@@ -22,6 +23,7 @@ export interface SuggestingFacts {
   readonly options: SuggestOptions;
   readonly groups: readonly DecidedGroup[];
   readonly suggestions: readonly StoredSuggestion[];
+  readonly callers: Callers;
 }
 
 const storedObject = z.record(z.string(), z.json());
@@ -73,7 +75,7 @@ export async function writeSuggestions(
         payload: storedObject.parse(made),
       });
 
-      written.push(toSuggestInput(subject.id, made));
+      written.push(toSuggestInput(subject.id, made, facts.callers));
     }
   }
 

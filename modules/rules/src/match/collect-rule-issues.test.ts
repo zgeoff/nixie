@@ -13,7 +13,12 @@ test.each([
 ])('it flags once a cause type that nothing has in %s', (_place, fields) => {
   const issues = collectRuleIssues(
     { name: 'no night jobs', ruling: 'deny', ...fields },
-    { effects: new Set(), placeLists: new Set(), causeTypes: new Set(['tasks.run']) },
+    {
+      effects: new Set(),
+      placeLists: new Set(),
+      causeTypes: new Set(['tasks.run']),
+      actorIDs: new Set(),
+    },
   );
 
   expect(issues).toStrictEqual([
@@ -31,10 +36,27 @@ test.each([
       effects: new Set(),
       placeLists: new Set(),
       causeTypes: new Set(['kernel.action', 'tasks.run']),
+      actorIDs: new Set(),
     },
   );
 
   expect(issues).toStrictEqual([]);
+});
+
+test('it flags a worker that no installed feature has', () => {
+  const issues = collectRuleIssues(
+    { name: 'no runs', ruling: 'deny', actors: ['system/mail', 'system/maill'] },
+    {
+      effects: new Set(),
+      placeLists: new Set(),
+      causeTypes: new Set(),
+      actorIDs: new Set(['system/mail']),
+    },
+  );
+
+  expect(issues).toStrictEqual([
+    'it names the unknown ID system/maill, which no agent or other caller has, so it matches no action',
+  ]);
 });
 
 test('it flags a host with a scheme, a port or a path, and never one that is an address', () => {
@@ -48,7 +70,7 @@ test('it flags a host with a scheme, a port or a path, and never one that is an 
         ],
       },
     },
-    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set(), actorIDs: new Set() },
   );
 
   expect(issues).toStrictEqual([
@@ -76,7 +98,12 @@ test('it flags an origin with a path or no scheme, and never a pattern, a list o
         ],
       },
     },
-    { effects: new Set(), placeLists: new Set(['@known']), causeTypes: new Set() },
+    {
+      effects: new Set(),
+      placeLists: new Set(['@known']),
+      causeTypes: new Set(),
+      actorIDs: new Set(),
+    },
   );
 
   expect(issues).toStrictEqual([
@@ -112,7 +139,7 @@ test('it flags each name that no host can have, and never a pattern or another w
         ],
       },
     },
-    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set(), actorIDs: new Set() },
   );
 
   expect(issues).toStrictEqual([
@@ -167,7 +194,7 @@ test('it flags a payment frame that is no origin, and never one in capitals or a
         ],
       },
     },
-    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set(), actorIDs: new Set() },
   );
 
   expect(issues).toStrictEqual([
@@ -202,7 +229,7 @@ test.each([
 ])('it flags once a capital in a part of an address in %s', (condition) => {
   const issues = collectRuleIssues(
     { name: 'no mail to Sam', ruling: 'deny', condition, note: 'never to Sam' },
-    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set(), actorIDs: new Set() },
   );
 
   expect(issues).toStrictEqual([
@@ -224,7 +251,7 @@ test.each([
 ])('it never flags the capitals of %s', (_name, condition) => {
   const issues = collectRuleIssues(
     { name: 'no mail to Sam', ruling: 'deny', condition, note: 'never to Sam' },
-    { effects: new Set(), placeLists: new Set(), causeTypes: new Set() },
+    { effects: new Set(), placeLists: new Set(), causeTypes: new Set(), actorIDs: new Set() },
   );
 
   expect(issues).toStrictEqual([]);

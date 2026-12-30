@@ -2,10 +2,12 @@ import type { PolicyInput, Presence, Ruling } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
+import { UNKNOWN_ACTOR_PREFIX } from '../callers/constants.ts';
+import { toShownRule } from '../callers/to-shown-rule.ts';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RulesRuling } from '../match/pick-ruling.ts';
 import { buildOffer } from '../propose/build-offer.ts';
-import type { OperationArguments, RuleBody, RuledUse, UseNames } from '../types.ts';
+import type { Callers, OperationArguments, RuleBody, RuledUse, UseNames } from '../types.ts';
 import { isDenyUnchecked } from './is-deny-unchecked.ts';
 import { isNamed } from './is-named.ts';
 import { pickAlwaysAsk } from './pick-always-ask.ts';
@@ -27,6 +29,9 @@ export interface ConsentFacts {
 
   // what the words of an offered rule call those things
   readonly names: UseNames;
+
+  // who the offered rule can name
+  readonly callers: Callers;
 }
 
 // The standard consent around the rules: your own action runs, with the tap that approving it would take.
@@ -238,8 +243,8 @@ function buildAsk(
 }
 
 // The question carries the hold for each client to word. When only a missing rule made it ask, it
-// also offers the rule that allows this action and nothing wider, in words that name the actor by
-// its label. No allow rule beats an ask rule, so a question an ask rule raised offers none.
+// also offers the rule that allows this action and nothing wider, for an actor that a rule can name.
+// No allow rule beats an ask rule, so a question an ask rule raised offers none.
 function buildRuledAsk(
   consent: ConsentOptions,
   facts: ConsentFacts,
@@ -258,24 +263,31 @@ function buildRuledAsk(
           contentArgs: input.contentArgs,
         });
 
-  // an offered rule never ends, so its words hold no time for a zone to read
   const offered =
     always?.kind === 'rule' && facts.isOfferApplicable?.(always.body) !== false
-      ? {
-          always: always.body,
-          alwaysWords: renderOfferWords(
-            renderRuleWords(
-              { ...always.body, actors: [input.actor.label] },
-              'UTC',
-              'marked',
-              facts.names,
-            ),
-            always.body,
-          ),
-        }
+      ? buildShownOffer(always.body, facts)
       : {};
 
   return withDetail(ask, { ...held, ...offered, ...pickErrors(ruled) });
+}
+
+// The offer as you would write it, or none for an actor that no rule can name. An offered rule never
+// ends, so its words hold no time for a zone to read.
+function buildShownOffer(body: RuleBody, facts: ConsentFacts) {
+  const shown = toShownRule(body, facts.callers);
+
+  if (shown.system?.some((name) => name.startsWith(UNKNOWN_ACTOR_PREFIX)) === true) {
+    return {};
+  }
+
+  const words = renderRuleWords(body, {
+    zone: 'UTC',
+    wording: 'marked',
+    names: facts.names,
+    callers: facts.callers,
+  });
+
+  return { always: shown, alwaysWords: renderOfferWords(words, body) };
 }
 
 // A rule that names the operation alone holds it to nothing, so the card says how far it reaches.

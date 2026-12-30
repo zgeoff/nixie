@@ -4,7 +4,7 @@ import type { HostActionAnswer } from '@heynixie/contract/host';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID } from '@heynixie/kernel';
 import type { LongHostAnswer } from '@heynixie/local-server';
-import type { RuleBody } from '@heynixie/rules';
+import type { RuleInput } from '@heynixie/rules';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { runHostAction } from '../host/run-host-action.ts';
@@ -81,12 +81,12 @@ function setupTest() {
         },
         runHostAction: (operation: string) =>
           runHostAction(nixie.hostCommands, { operation, input: {} }),
-        writeRule: async (body: RuleBody) => {
+        writeRule: async (body: RuleInput) => {
           const written = await nixie.you.act('rules.change', { kind: 'write', body });
 
           invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
         },
-        proposeRule: async (body: RuleBody) => {
+        proposeRule: async (body: RuleInput) => {
           const asked = await conversation.act('rules.change', { kind: 'write', body });
 
           invariant(asked.kind === 'asked', `the proposal ended ${asked.kind}`);

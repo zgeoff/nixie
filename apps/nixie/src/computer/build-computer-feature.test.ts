@@ -258,7 +258,7 @@ test.each([
       name: `always ${operation}`,
       ruling: 'allow',
       effects: ['computer.screen-act'],
-      actors: [ctx.nixie.actors.assistant.id],
+      agents: [expect.stringMatching(/^agn_/u)],
       uses: [{ type: 'computer.desktop', in: [expect.stringMatching(/^dsk_/u)] }],
       impact: {
         price: { atMost: 0 },

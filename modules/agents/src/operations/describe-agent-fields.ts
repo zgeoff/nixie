@@ -6,12 +6,8 @@ import type { AgentDraft } from './types.ts';
 type CardOptions = Pick<AgentsOptions, 'keptAccess' | 'keptOperations' | 'memoryOperations'>;
 
 // The settings a card shows, then all that the agent may do: with shared memory, every tool, or
-// each tool asked for on a line of its own, what it does with no tool, and each of the user's rules that holds it back.
-export function describeAgentFields(
-  draft: AgentDraft,
-  options: CardOptions,
-  inheritedRules: readonly string[],
-): DescriptionField[] {
+// each tool asked for on a line of its own, and what it does with no tool.
+export function describeAgentFields(draft: AgentDraft, options: CardOptions): DescriptionField[] {
   const words = [
     ['Persona', draft.persona],
     ['Instructions', draft.instructions],
@@ -24,15 +20,12 @@ export function describeAgentFields(
   const unasked =
     options.keptAccess === undefined ? [] : [{ label: 'With no tool', value: options.keptAccess }];
 
-  const limits = inheritedRules.map((value) => ({ label: 'Also bound by', value }));
-
   return [
     ...settings,
     { label: 'Shared memory', value: describeMemory(hasMemory, options) },
     ...describeTools(draft.tools, hasMemory),
     ...describeSelections(draft),
     ...unasked,
-    ...limits,
   ];
 }
 
