@@ -89,11 +89,7 @@ export function memory(options: MemoryOptions) {
 
     // The memory index as words, for a feature that opens a model's session outside a thread's
     // context. It records no use of any item.
-    readIndexText: kit.readPort(async (tx, canRecall: boolean) => {
-      const text = await readIndexText(tx, parts, canRecall);
-
-      return text === null ? null : options.scrubText(text);
-    }),
+    readIndexText: kit.readPort((tx, canRecall: boolean) => readIndexText(tx, parts, canRecall)),
 
     // An item's whole text, for a feature that shows its own link to it to the owner.
     describeItem: kit.readPort((tx, action: Pick<ActionOrigin, 'actor'>, item: SubjectRef) =>

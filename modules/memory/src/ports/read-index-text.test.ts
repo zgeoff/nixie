@@ -20,9 +20,9 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
 
   return {
     ...ctx,
-    remember: (text: string, gist: string) =>
+    remember: (text: string, gist: string, topic = ctx.labels.topic) =>
       readDoneValue(
-        ctx.owner.act('memory.remember', { ...ctx.labels, text, gist, subject: 'owner' }),
+        ctx.owner.act('memory.remember', { ...ctx.labels, topic, text, gist, subject: 'owner' }),
       ),
     readOpeningBlocks: () =>
       readContext(
@@ -91,6 +91,46 @@ test('it takes a secret out of the index', async () => {
   const text = await ctx.readIndexText();
 
   expect(text).toContain('shed code [secret removed]');
+});
+
+test.each([
+  {
+    name: 'would wrap across two lines',
+    secret: 'amber lantern mosaic pepper walnut',
+    gist: 'the code inside the old tool shed door is amber lantern mosaic pepper walnut',
+    topic: 'garden',
+  },
+  {
+    name: 'would be cut at the line width',
+    secret: 'sample-mint-lantern-orchard-pebble-willow-harbor-meadow-copper',
+    gist: 'sample-mint-lantern-orchard-pebble-willow-harbor-meadow-copper',
+    topic: 'allotment-greenhouse-potting-shed-keys',
+  },
+  {
+    name: 'holds a double space',
+    secret: 'amber  lantern',
+    gist: 'shed code amber  lantern',
+    topic: 'garden',
+  },
+  {
+    name: 'is in a topic name',
+    secret: 'amber  lantern',
+    gist: 'shed code',
+    topic: 'amber  lantern',
+  },
+])('it takes out a secret that $name, learned after the item was saved', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.remember('The shed code is written on the door', row.gist, row.topic);
+
+  ctx.writeSecret(row.secret);
+
+  const text = await ctx.readIndexText();
+  const blocks = await ctx.readOpeningBlocks();
+
+  expect([text, ...blocks.map((block) => block.text)]).toSatisfyAll(
+    (index: string) => index.includes('[secret removed]') && !index.includes('lantern'),
+  );
 });
 
 test.each([
