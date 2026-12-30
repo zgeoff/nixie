@@ -1,7 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
 import type { ThreadsScope } from '../types.ts';
 
-// Every open thread with a step running or a turn that has yet to end.
 export async function readWorkingThreadIDs(tx: ReadTx<ThreadsScope>): Promise<readonly string[]> {
   const rows = await tx.db
     .selectFrom('threads_threads')

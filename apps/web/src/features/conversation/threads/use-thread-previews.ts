@@ -5,7 +5,6 @@ import { applyReopening, applyTurnPreview, emptyLiveConversation } from '../appl
 import type { LiveConversation } from '../apply-turn-preview.ts';
 import { LiveTurnsContext } from '../live-turns-context.ts';
 import type { RetryWait } from '../types.ts';
-import type { Participant } from './types.ts';
 
 interface StreamedPreview {
   readonly live: LiveConversation;
@@ -18,15 +17,13 @@ export interface InboxPreview extends StreamedPreview {
 
 const emptyInbox: StreamedPreview = { live: emptyLiveConversation, line: null };
 
-export function useThreadPreviews(
-  participants: readonly Participant[],
-): ReadonlyMap<string, InboxPreview> {
+export function useThreadPreviews(inboxIDs: readonly string[]): ReadonlyMap<string, InboxPreview> {
   const feed = useLiveFeed();
   const liveTurns = use(LiveTurnsContext);
   const [previews, setPreviews] = useState<ReadonlyMap<string, StreamedPreview>>(new Map());
 
   useEffect(() => {
-    const ids = new Set(participants.map((participant) => participant.inboxID));
+    const ids = new Set(inboxIDs);
 
     setPreviews((current) => new Map([...current].filter(([id]) => ids.has(id))));
 
@@ -60,12 +57,11 @@ export function useThreadPreviews(
         });
       });
     });
-  }, [feed, participants]);
+  }, [feed, inboxIDs]);
 
   // The page may have opened after the stream told of the turn.
   return new Map(
-    participants.map((participant) => {
-      const id = participant.inboxID;
+    inboxIDs.map((id) => {
       const streamed = previews.get(id) ?? emptyInbox;
       const turnID = liveTurns.get(id)?.turnID ?? null;
       const opened = turnID === null ? null : { turnID, text: '', calls: [] };

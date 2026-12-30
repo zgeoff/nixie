@@ -694,6 +694,34 @@ test('it still says why any thread waits for its model once you come back to its
   expect(page.rendered.getByRole('button', { name: 'Interrupt' })).toBeVisible();
 });
 
+test('it says why the main conversation waits for its model while its messages load', async () => {
+  const stub = buildStubNixie({
+    'conversation.read-thread': buildMockThreadRead(),
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.hold('conversation.read-thread');
+
+  const page = renderConversation(stub);
+
+  await page.rendered.findByLabelText('Message');
+
+  page.open();
+  page.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' });
+
+  page.preview({
+    kind: 'model-wait',
+    threadID: 'conversation',
+    waitsFor: { kind: 'sandbox-host' },
+  });
+
+  const reason = await page.rendered.findByText(/the sandbox host .* isn’t ready/u);
+
+  expect(reason).toBeVisible();
+  expect(page.rendered.getByRole('button', { name: 'Interrupt' })).toBeVisible();
+});
+
 test('it shows Interrupt on a page that opens after the stream told of the turn', async () => {
   const streams = buildLiveStreams();
   const page = Promise.withResolvers<{ default: typeof ThreadPage }>();

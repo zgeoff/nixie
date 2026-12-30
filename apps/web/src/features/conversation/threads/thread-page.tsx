@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '../../../styled-system/css';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
@@ -101,8 +101,14 @@ export function ThreadPage(props: ThreadPageProps): ReactNode {
     erased,
   );
 
-  const previews = useThreadPreviews(participants);
-  const live = member === undefined ? undefined : previews.get(member.inboxID);
+  // The main conversation tells of its turn while its participants load.
+  const inboxIDs = useMemo(
+    () => (thread === undefined ? [inboxID] : participants.map((each) => each.inboxID)),
+    [inboxID, participants, thread],
+  );
+
+  const previews = useThreadPreviews(inboxIDs);
+  const live = previews.get(inboxID);
 
   const linkedMessage =
     linkedMessageID === undefined
