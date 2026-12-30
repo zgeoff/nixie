@@ -47,8 +47,9 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - from another thread: read who wrote the message and follow the link to its source thread.
 - crash: when nixie dies in the middle of a turn, it goes on with that turn once it runs again. An
   open page loses "Interrupt" when the turn ends, with no reload.
-- failed-turn: when the model gives no answer, a message after "nixie · conversation" says why, and
-  an alert with the button "Retry" stands above the composer.
+- failed-turn: when the model gives no answer, read why in the message after "nixie · conversation".
+  In the original conversation, while one agent takes part, press "Retry" in the alert above the
+  composer. Anywhere else, send a message to go on.
 - forget: each message and reply has a "Forget" button. When you press it, nixie says what text
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
   as "— forgotten". Open a tool to find its own "Forget" button, which erases the action's input and
@@ -81,7 +82,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 ## How a user reaches it
 
-- Open `/`, the "Conversation" link of the main navigation, type into "Message" and press "Send".
+- Open `/`, or press "Threads" in the main navigation and open the thread. Type into "Message" and
+  press "Send".
 
 ## How to drive it
 
@@ -125,6 +127,8 @@ bun verify model received --text 'Where did the heron go?'
 ```
 
 To see a failed turn, send a message with no reply queued. Then queue a reply, and press "Retry".
+With several agents, or in a thread other than the original conversation, send another message in
+place of "Retry".
 
 To cut in on an answer, hold a reply open, and queue the reply to the message that cuts in:
 

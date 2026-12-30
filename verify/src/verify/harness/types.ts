@@ -46,6 +46,9 @@ export interface FollowedEvent {
   // the thread it happened on, or null for an event of no thread
   readonly threadID: string | null;
 
+  // the inbox of the agent that joins the thread, or null for an event that names none
+  readonly inboxID: string | null;
+
   // the tool that a call names, or how the call or the turn ended
   readonly note: string | null;
 }
