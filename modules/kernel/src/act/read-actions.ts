@@ -16,15 +16,7 @@ export async function readActions(
 ): Promise<readonly OwnAction[]> {
   const rows = await ktx.db
     .selectFrom('kernel_actions')
-    .select([
-      'action_id',
-      'short_id',
-      'actor_id',
-      'asked_at_ms',
-      'state',
-      'started_event_id',
-      'input_event_id',
-    ])
+    .select(['action_id', 'actor_id', 'asked_at_ms', 'state', 'started_event_id', 'input_event_id'])
     .where('operation', '=', request.operation)
     .orderBy('asked_at_ms', 'desc')
     .orderBy(sql`rowid`, 'desc')
@@ -53,7 +45,6 @@ export async function readActions(
 
     return {
       id: toTagged<ActionID>(row.action_id),
-      shortID: row.short_id,
       questionShortID: questions.get(row.action_id)?.shortID ?? null,
       deadlineMs: questions.get(row.action_id)?.deadlineMs ?? null,
       actorID: row.actor_id,

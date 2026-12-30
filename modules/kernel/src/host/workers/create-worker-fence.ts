@@ -27,7 +27,6 @@ export function createWorkerFence(): WorkerFence {
         }
       }
     },
-    isHeld: () => state.held > 0,
     waitUntilFree: async () => {
       if (state.held === 0) {
         return;

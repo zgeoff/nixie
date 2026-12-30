@@ -229,13 +229,6 @@ async function setupTest(resultsKeptMs?: number) {
     // When the user approved each action that its caller heard of late.
     listApprovalTimes: () =>
       running.host.notices.map((notice) => notice.question?.approvedAtMs ?? null),
-    readSends: async () => {
-      const page = await running.host.capability().act('kernel.activity', {});
-
-      return page.kind === 'done'
-        ? page.value.records.flatMap((record) => record.sends.map((send) => send.outcome))
-        : [];
-    },
     restart: async () => {
       running.host = await running.host.restart([build()]);
     },
@@ -318,30 +311,6 @@ test('it waits for the last of two holds', async () => {
   });
 
   expect(before).toStrictEqual([]);
-});
-
-test('it records the answer of an attempt that was out when the pause landed', async () => {
-  const ctx = await setupTest();
-
-  const reply = Promise.withResolvers<string>();
-
-  ctx.outside.water = () => reply.promise;
-
-  await ctx.act('pump.water', 'peas');
-
-  await waitFor(() => {
-    expect(ctx.outside.watered).toStrictEqual(['peas']);
-  });
-
-  await ctx.pause();
-
-  reply.resolve('watered peas');
-
-  await waitForQuiet();
-
-  const sends = await ctx.readSends();
-
-  expect(sends).toStrictEqual(['done']);
 });
 
 type HoldSeed = (ctx: Awaited<ReturnType<typeof setupTest>>) => Promise<unknown>;

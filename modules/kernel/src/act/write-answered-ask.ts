@@ -5,7 +5,7 @@ import type { Answerer, KernelWriteTx } from '../kernel-parts.ts';
 import { buildQuestionReason } from '../questions/decisions/build-question-reason.ts';
 import { readRaisedText } from '../questions/read-raised-text.ts';
 import type { QuestionRow } from '../questions/types.ts';
-import type { ActionID, AnsweredAsk, PolicyFacts, QuestionID, RulingReason } from '../types.ts';
+import type { ActionID, AnsweredAsk, PolicyFacts, RulingReason } from '../types.ts';
 import { buildInputDigest } from './build-input-digest.ts';
 import { buildPolicyFacts } from './build-policy-facts.ts';
 import { describeError } from './describe-error.ts';
@@ -105,8 +105,6 @@ async function readAnsweredAsk(
   const reason = await readReason(deps, ktx, row);
 
   return {
-    questionID: toTagged<QuestionID>(row.question_id),
-    actionID,
     choice: given.choice,
     answeredBy: answered.answerer.actor,
     atMs: answered.heldAtMs ?? ktx.nowMs,

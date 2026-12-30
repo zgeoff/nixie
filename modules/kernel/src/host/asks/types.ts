@@ -94,9 +94,7 @@ export interface Question<Choice extends string = string> {
 export interface WaitingQuestion {
   readonly questionID: QuestionID;
   readonly shortID: string;
-  readonly actionID: ActionID;
   readonly operation: string;
-  readonly actorID: string;
   readonly cause: readonly SubjectRef[];
   readonly why: 'ruling' | 'send' | 'unknown-send';
 
@@ -111,7 +109,6 @@ export interface WaitingQuestion {
 
   // No event says that a question put off is back, so look again then.
   readonly laterUntilMs: number | null;
-  readonly expiresAtMs: number | null;
 }
 
 export interface Edit {
@@ -133,8 +130,6 @@ export interface UserEdit {
 
 // An approval or a rejection of a card that the rules raised, in the commit that takes it.
 export interface AnsweredAsk {
-  readonly questionID: QuestionID;
-  readonly actionID: ActionID;
   readonly choice: 'approve' | 'reject';
   readonly answeredBy: Actor;
 

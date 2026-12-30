@@ -2,6 +2,7 @@ import type { KitBindingDeps } from '../host/bind-kits.ts';
 import { buildWorkerLoops } from '../host/build-worker-loops.ts';
 import type { NamedService } from '../host/create-host.ts';
 import type { OpenedKernel } from '../host/open-kernel.ts';
+import { createWorkerFence } from '../host/workers/create-worker-fence.ts';
 import type { Feature, HostPlan } from '../types.ts';
 
 interface StartedHost {
@@ -25,7 +26,7 @@ export function makeRunWorker(
     { ...plan, features: [...owners, ...plan.features] },
     started.opened,
     started.deps,
-    { services: started.services },
+    { fence: createWorkerFence(), services: started.services },
   );
 
   return async (name, stopping = new AbortController().signal) => {

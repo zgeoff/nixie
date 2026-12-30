@@ -46,7 +46,7 @@ const started = await startInstalledHost(opened.store, {
 
 invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
 
-const ownerActor = started.host.actors.get('owner');
+const ownerActor = started.actors['owner'];
 
 invariant(ownerActor !== undefined, 'the host has no owner actor');
 

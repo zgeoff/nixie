@@ -55,12 +55,10 @@
 @heynixie/kernel Actor.id
 @heynixie/kernel Actor.label
 @heynixie/kernel AnsweredAsk
-@heynixie/kernel AnsweredAsk.actionID
 @heynixie/kernel AnsweredAsk.answeredBy
 @heynixie/kernel AnsweredAsk.asked
 @heynixie/kernel AnsweredAsk.atMs
 @heynixie/kernel AnsweredAsk.choice
-@heynixie/kernel AnsweredAsk.questionID
 @heynixie/kernel AnsweredAsk.reason
 @heynixie/kernel AnyScope
 @heynixie/kernel AnyScope.tables
@@ -244,7 +242,6 @@
 @heynixie/kernel HealthPort
 @heynixie/kernel HealthPort.readStatus
 @heynixie/kernel Host
-@heynixie/kernel Host.actors
 @heynixie/kernel Host.capability
 @heynixie/kernel Host.capability.cause
 @heynixie/kernel Host.capability.inspection
@@ -366,12 +363,9 @@
 @heynixie/kernel KernelPorts.readStatus.refusedPlaces.sinceMs
 @heynixie/kernel KernelPorts.readStatus.refusedPlaces.work
 @heynixie/kernel KernelPorts.readWaitingQuestions
-@heynixie/kernel KernelPorts.readWaitingQuestions.actionID
-@heynixie/kernel KernelPorts.readWaitingQuestions.actorID
 @heynixie/kernel KernelPorts.readWaitingQuestions.cause
 @heynixie/kernel KernelPorts.readWaitingQuestions.change
 @heynixie/kernel KernelPorts.readWaitingQuestions.detail
-@heynixie/kernel KernelPorts.readWaitingQuestions.expiresAtMs
 @heynixie/kernel KernelPorts.readWaitingQuestions.laterUntilMs
 @heynixie/kernel KernelPorts.readWaitingQuestions.operation
 @heynixie/kernel KernelPorts.readWaitingQuestions.questionID
@@ -748,7 +742,6 @@
 @heynixie/kernel OwnAction.input.kind
 @heynixie/kernel OwnAction.input.value
 @heynixie/kernel OwnAction.questionShortID
-@heynixie/kernel OwnAction.shortID
 @heynixie/kernel OwnAction.state
 @heynixie/kernel ParsedFile
 @heynixie/kernel ParsedFile.maxBytes
@@ -1385,6 +1378,7 @@
 @heynixie/kernel/test-utils readOutside.children
 @heynixie/kernel/test-utils readOutside.open
 @heynixie/kernel/test-utils startInstalledHost
+@heynixie/kernel/test-utils startInstalledHost.actors
 @heynixie/kernel/test-utils startInstalledHost.clock
 @heynixie/kernel/test-utils startInstalledHost.detail
 @heynixie/kernel/test-utils startInstalledHost.features

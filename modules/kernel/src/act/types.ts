@@ -4,7 +4,6 @@ import type { StoreHold } from '../holds/types.ts';
 import type { HoldChange } from '../holds/write-hold.ts';
 import type { FeatureTxScope, KernelContext, KernelParts } from '../kernel-parts.ts';
 import type { OpenQuestions, QuestionsAbout, WithdrawalSelection } from '../questions/types.ts';
-import type { KernelTables } from '../schema/kernel-tables.ts';
 import type { SendState } from '../sends/types.ts';
 import type { WiredRegistry } from '../transactions/create-wired-registry.ts';
 import type {
@@ -48,7 +47,6 @@ interface OwnActionsOptions {
 // secret field is a mark, and a forgotten input reads as erased.
 export interface OwnAction {
   readonly id: ActionID;
-  readonly shortID: string;
 
   // the short ID of the latest question the action raised, which its caller was given; null when
   // it raised none
@@ -206,14 +204,9 @@ export interface ActionFacts {
 }
 
 export interface ActionView {
-  readonly id: ActionID;
-  readonly shortID: string;
   readonly operation: string;
   readonly actor: Actor;
   readonly cause: readonly SubjectRef[];
-
-  // The key the caller acted under, or null when it gave none.
-  readonly once: string | null;
 
   // What the work that asked may use, so an approval is judged under the same limits.
   readonly onlyUses: readonly UseLimit[];
@@ -224,8 +217,6 @@ export interface ActionView {
   readonly askedAtMs: number;
   readonly startedSeq: number;
   readonly input: ActionInput;
-  readonly state: KernelTables['kernel_actions']['state'];
-  readonly value: unknown;
 }
 
 type ParsedInput =

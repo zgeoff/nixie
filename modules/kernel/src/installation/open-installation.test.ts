@@ -140,12 +140,19 @@ test('#openInstallation reads the actors that the installation made, the same on
   }
 
   const started = await ctx.startOrchard(installation);
+
+  invariant(started.kind === 'started');
+
+  const listed = await started.host
+    .capability(installation.actors.you, ['kernel.actors'])
+    .act('kernel.actors', {});
+
   const again = await openInstallation(ctx.store, { ...ctx.platform, roles: ctx.roles });
 
   expect({
     installation: { kind: installation.kind, id: installation.id, actors: installation.actors },
     again: again.kind === 'opened' && again.actors,
-    host: started.kind === 'started' && Object.fromEntries(started.host.actors),
+    listed: listed.kind === 'done' && listed.value,
   }).toStrictEqual({
     installation: {
       kind: 'opened',
@@ -156,7 +163,10 @@ test('#openInstallation reads the actors that the installation made, the same on
       },
     },
     again: installation.actors,
-    host: installation.actors,
+    listed: expect.toIncludeSameMembers([
+      { ...installation.actors.you, role: 'you' },
+      { ...installation.actors.assistant, role: 'assistant' },
+    ]),
   });
 });
 

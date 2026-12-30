@@ -689,7 +689,6 @@ test('#readOwnActions lists the newest actions of the operation first, up to the
   expect(listed).toStrictEqual([
     {
       id: expect.any(String),
-      shortID: expect.any(String),
       questionShortID: null,
       deadlineMs: null,
       actorID: expect.any(String),
@@ -699,7 +698,6 @@ test('#readOwnActions lists the newest actions of the operation first, up to the
     },
     {
       id: expect.any(String),
-      shortID: expect.any(String),
       questionShortID: null,
       deadlineMs: null,
       actorID: expect.any(String),
@@ -721,7 +719,6 @@ test('#readOwnActions gives an action that asked the short ID of the question it
   expect(listed).toStrictEqual([
     {
       id: asked.actionID,
-      shortID: expect.any(String),
       questionShortID: asked.shortID,
       deadlineMs: 7000,
       actorID: expect.any(String),
@@ -757,7 +754,6 @@ test('#readOwnActions preserves the redacted input after forgetting the bed', as
 
   expect(listed).toStrictEqual({
     id: expect.any(String),
-    shortID: expect.any(String),
     questionShortID: null,
     deadlineMs: null,
     actorID: expect.any(String),

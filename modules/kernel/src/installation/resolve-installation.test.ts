@@ -53,17 +53,17 @@ async function setupTest() {
       throw new Error(`the host did not start: ${JSON.stringify(started)}`);
     }
 
-    return started.host;
+    return started;
   };
 
-  const plantAsOwner = (host: Awaited<ReturnType<typeof startOrThrow>>, name: string) => {
-    const owner = host.actors.get('owner');
+  const plantAsOwner = (started: Awaited<ReturnType<typeof startOrThrow>>, name: string) => {
+    const owner = started.actors['owner'];
 
     if (owner === undefined) {
       throw new Error('the host has no owner');
     }
 
-    return host.capability(owner, ['orchard.plant']).act('orchard.plant', { name });
+    return started.host.capability(owner, ['orchard.plant']).act('orchard.plant', { name });
   };
 
   return {
@@ -78,8 +78,6 @@ async function setupTest() {
         roles,
         build: () => ({ plan: buildTestPlan({ features }) }),
       }),
-    readActors: (actors: ReadonlyMap<string, { id: string; label: string }>) =>
-      Object.fromEntries(actors),
 
     // A bad restore, which nothing in nixie does.
     seed: {
@@ -128,7 +126,7 @@ test('#start refuses a store that holds events but neither an installation nor a
   const installed = await ctx.startOrThrow({ owner: 'Owner' });
 
   await ctx.plantAsOwner(installed, 'quince');
-  await installed.stop({ graceMs: 0 });
+  await installed.host.stop({ graceMs: 0 });
   await ctx.seed.lostInstallation();
   await ctx.seed.lostActor('owner');
 
@@ -240,19 +238,19 @@ test('#start keeps the ID of a role the plan stops declaring, and gives it back 
 
   const first = await ctx.startOrThrow(both);
 
-  const before = ctx.readActors(first.actors);
+  const before = first.actors;
 
-  await first.stop({ graceMs: 0 });
+  await first.host.stop({ graceMs: 0 });
 
   const narrowed = await ctx.startOrThrow({ owner: 'Owner' });
 
-  const narrowedActors = ctx.readActors(narrowed.actors);
+  const narrowedActors = narrowed.actors;
 
-  await narrowed.stop({ graceMs: 0 });
+  await narrowed.host.stop({ graceMs: 0 });
 
   const widened = await ctx.startOrThrow(both);
 
-  expect({ narrowed: narrowedActors, widened: ctx.readActors(widened.actors) }).toStrictEqual({
+  expect({ narrowed: narrowedActors, widened: widened.actors }).toStrictEqual({
     narrowed: Object.fromEntries(Object.entries(before).filter(([role]) => role === 'owner')),
     widened: before,
   });
@@ -265,13 +263,13 @@ test('#start relabels a stored actor whose label the plan changed, and keeps its
 
   const first = await ctx.startOrThrow({ owner: 'Owner' });
 
-  const before = ctx.readActors(first.actors);
+  const before = first.actors;
 
-  await first.stop({ graceMs: 0 });
+  await first.host.stop({ graceMs: 0 });
 
   const started = await ctx.startOrThrow({ owner: 'Household owner' });
 
-  expect(ctx.readActors(started.actors)).toStrictEqual(
+  expect(started.actors).toStrictEqual(
     Object.fromEntries(
       Object.entries(before).map(([role, actor]) => [role, { ...actor, label: 'Household owner' }]),
     ),
@@ -312,7 +310,7 @@ test('#start refuses an installation whose log lost its key check, and closes th
   const installed = await ctx.startOrThrow({ owner: 'Owner' });
 
   await ctx.plantAsOwner(installed, 'quince');
-  await installed.stop({ graceMs: 0 });
+  await installed.host.stop({ graceMs: 0 });
   await ctx.seed.lostKeyCheck();
 
   const started = await ctx.start({ owner: 'Owner' });
@@ -335,14 +333,14 @@ test('#start opens a store whose lost actor belongs to a role the plan no longer
 
   const first = await ctx.startOrThrow({ owner: 'Owner', helper: 'Helper' });
 
-  const before = ctx.readActors(first.actors);
+  const before = first.actors;
 
-  await first.stop({ graceMs: 0 });
+  await first.host.stop({ graceMs: 0 });
   await ctx.seed.lostActor('helper');
 
   const started = await ctx.startOrThrow({ owner: 'Owner' });
 
-  expect(ctx.readActors(started.actors)).toStrictEqual(
+  expect(started.actors).toStrictEqual(
     Object.fromEntries(Object.entries(before).filter(([role]) => role === 'owner')),
   );
 });

@@ -100,7 +100,7 @@ async function setupTest() {
         await started.host.stop({ graceMs: 0 });
       });
 
-      const owner = started.host.actors.get('owner');
+      const owner = started.actors['owner'];
 
       invariant(owner !== undefined, 'the installation has an owner');
 
