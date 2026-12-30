@@ -1,13 +1,11 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
-import { SYSTEM_FLAG, pickMarkStep, requireReach } from '@heynixie/versions';
-import type { MarkStep, Reach } from '@heynixie/versions';
-import invariant from 'tiny-invariant';
+import type { Operation } from '@heynixie/kernel';
+import { readMarkStep, requireReach, writeMarks } from '@heynixie/versions';
+import type { MarkRequest, MarkStep, Reach } from '@heynixie/versions';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { markSystemInput } from '../../inputs/mark-system-input.ts';
 import type { MarkSystemInput } from '../../inputs/mark-system-input.ts';
-import { readHeldMemory } from '../../items/read-held-memory.ts';
 import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
@@ -40,7 +38,7 @@ export function buildMarkSystem(
     effects: listChangeEffects(EFFECT),
     check: async (input, tx) => {
       const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
-      const step = await readMarkStep(tx, parts, reach, input);
+      const step = await readMarkStep(tx, parts.items, toRequest(parts, reach, input));
 
       return step.kind === 'apply' ? undefined : refuse(toRefusal(step));
     },
@@ -64,24 +62,19 @@ export function buildMarkSystem(
     sources: () => [],
     apply: async (tx, input) => {
       const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
-      const step = await readMarkStep(tx, parts, reach, input);
+      const step = await readMarkStep(tx, parts.items, toRequest(parts, reach, input));
 
       if (step.kind !== 'apply') {
         return refuse(toRefusal(step));
       }
 
-      for (const item of step.items) {
-        const subject = { type: MEMORY_ITEM_TYPE, id: item.itemID } as const;
+      const marked = await writeMarks(tx, parts.items, {
+        items: step.items,
+        isSystem: input.isSystem,
+      });
 
-        const marked = await parts.items.flag(tx, subject, {
-          base: item.version,
-          name: SYSTEM_FLAG,
-          on: input.isSystem,
-        });
-
-        invariant(marked.kind === 'applied', 'the step checked each item it marks');
-
-        await tx.withdrawQuestions(subject);
+      for (const subject of marked) {
+        await tx.withdrawQuestions({ type: MEMORY_ITEM_TYPE, id: subject.id });
       }
 
       return done({ itemIDs: input.items.map((item) => toItemID(item.itemID)) });
@@ -89,28 +82,8 @@ export function buildMarkSystem(
   };
 }
 
-async function readMarkStep(
-  tx: ReadTx<MemoryScope>,
-  parts: MemoryParts,
-  reach: Reach,
-  input: MarkSystemInput,
-): Promise<MarkStep> {
-  const itemIDs = input.items.map((item) => item.itemID);
-
-  const held = await readHeldMemory(tx, parts, { reach, itemIDs });
-
-  const rows = await tx.db
-    .selectFrom('memory_item_items')
-    .select(['item_id', 'version'])
-    .where('item_id', 'in', itemIDs)
-    .where('is_forgotten', '=', 0)
-    .execute();
-
-  return pickMarkStep(input.items, {
-    held,
-    versions: new Map(rows.map((row) => [row.item_id, row.version])),
-    isSystem: input.isSystem,
-  });
+function toRequest(parts: MemoryParts, reach: Reach, input: MarkSystemInput): MarkRequest {
+  return { agents: parts.agents, reach, items: input.items, isSystem: input.isSystem };
 }
 
 function toRefusal(step: Exclude<MarkStep, { kind: 'apply' }>): MemoryRefusal {

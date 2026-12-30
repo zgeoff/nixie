@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { toItemID } from './items/to-item-id.ts';
 import { readDoneValue } from './test-utils/read-done.ts';
 import { startMemoryHost } from './test-utils/start-memory-host.ts';
 
@@ -120,10 +121,10 @@ test.each([
 
   const unknown = await ctx.assistant.act(name, {
     ...rest,
-    itemID: '00000000-0000-4000-8000-0000000000ff',
+    itemID: toItemID('00000000-0000-4000-8000-0000000000ff'),
   });
 
-  expect(hidden).toStrictEqual({ ...unknown, actionID: expect.any(String) });
+  expect({ ...hidden, actionID: '' }).toStrictEqual({ ...unknown, actionID: '' });
 });
 
 test('it answers a forget of an item out of reach as for an unknown ID', async () => {
@@ -180,16 +181,7 @@ test('it lets another agent edit a system item, and keeps it the maker own and s
   });
 });
 
-test.each([
-  [
-    'memory.forget',
-    (itemID: string) => ({ items: [{ itemID, version: 1, state: 'active' as const }] }),
-  ],
-  [
-    'memory.mark-system',
-    (itemID: string) => ({ items: [{ itemID, version: 1 }], isSystem: false }),
-  ],
-] as const)('it refuses %s of a system item another agent made', async (name, inputOf) => {
+test('it refuses to forget a system item another agent made', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
@@ -201,7 +193,29 @@ test.each([
     }),
   );
 
-  const refused = await ctx.assistant.act(name, inputOf(written.itemID));
+  const refused = await ctx.assistant.act('memory.forget', {
+    items: [{ itemID: written.itemID, version: 1, state: 'active' }],
+  });
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'not-own' } });
+});
+
+test('it refuses to make another agent item agent level', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.juniper.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Likes rain',
+      subject: 'owner',
+      isSystem: true,
+    }),
+  );
+
+  const refused = await ctx.assistant.act('memory.mark-system', {
+    items: [{ itemID: written.itemID, version: 1 }],
+    isSystem: false,
+  });
 
   expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'not-own' } });
 });

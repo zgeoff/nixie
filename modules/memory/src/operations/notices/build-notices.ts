@@ -2,7 +2,6 @@ import { done, field } from '@heynixie/kernel';
 import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import { heldItemFields, requireReach } from '@heynixie/versions';
 import type { HeldItem, ItemRead } from '@heynixie/versions';
-import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -69,15 +68,7 @@ export function buildNotices(
       const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
       const held = await readHeldMemory(tx, parts, { reach });
 
-      // The limit counts only the changes within reach.
-      let changes = tx.db
-        .selectFrom('memory_changes')
-        .where('made_by', '=', 'assistant')
-        .where(
-          'item_id',
-          'in',
-          sql`(select value from json_each(${JSON.stringify([...held.keys()])}))`,
-        );
+      let changes = tx.db.selectFrom('memory_changes').where('made_by', '=', 'assistant');
 
       if (input.threadID !== undefined) {
         changes = changes.where('thread_id', '=', input.threadID);
@@ -93,15 +84,19 @@ export function buildNotices(
         ])
         .groupBy('notice_id')
         .orderBy('seq', 'desc')
-        .limit(input.limit ?? DEFAULT_NOTICE_LIMIT)
         .execute();
+
+      // The limit counts only the changes within reach.
+      const within = rows
+        .filter((row) => held.has(row.item_id))
+        .slice(0, input.limit ?? DEFAULT_NOTICE_LIMIT);
 
       const reads = await parts.items.readMany(
         tx,
-        rows.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.item_id })),
+        within.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.item_id })),
       );
 
-      const moveIDs = rows.flatMap((row) => (row.move_id === null ? [] : [row.move_id]));
+      const moveIDs = within.flatMap((row) => (row.move_id === null ? [] : [row.move_id]));
 
       const labelRows = await readLabelRows(tx, parts, { reach });
 
@@ -113,7 +108,7 @@ export function buildNotices(
 
       const notices: Notice[] = [];
 
-      for (const [index, row] of rows.entries()) {
+      for (const [index, row] of within.entries()) {
         const notice =
           row.move_id === null
             ? await readItemNotice(tx, parts, tx.action, {
