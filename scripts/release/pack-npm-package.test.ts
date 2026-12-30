@@ -5,19 +5,52 @@ import { createTempDir } from '@zgeoff/testing/fs';
 import { $ } from 'bun';
 import { packNpmPackage } from './pack-npm-package.ts';
 
+function setupTest() {
+  const root = join(import.meta.dir, '../..');
+
+  return {
+    outputPath: createTempDir('nixie-pack').path,
+    expectPackagedDocuments: async (
+      extracted: string,
+      folder: string,
+      links: readonly string[],
+    ): Promise<void> => {
+      const readme = await Bun.file(join(extracted, 'README.md')).text();
+      const license = await Bun.file(join(extracted, 'LICENSE')).bytes();
+
+      const packedLinks = Array.from(
+        readme.matchAll(/href=["'](?<html>[^"']+)["']|\]\((?<markdown>[^)]+)\)/gu),
+        (link) => link.groups?.['html'] ?? link.groups?.['markdown'],
+      );
+
+      expect({
+        readme,
+        license,
+        relativeLinks: packedLinks.filter((link) => !link?.match(/^(?:[a-z][a-z0-9+.-]*:|#)/iu)),
+        missingLinks: links.filter((link) => !packedLinks.includes(link)),
+      }).toStrictEqual({
+        readme: await Bun.file(join(root, folder, 'README.md')).text(),
+        license: await Bun.file(join(root, 'LICENSE')).bytes(),
+        relativeLinks: [],
+        missingLinks: [],
+      });
+    },
+  };
+}
+
 test('it loads the Kubernetes component from the tarball with both Pulumi peers', async () => {
-  const outputPath = createTempDir('nixie-pack').path;
+  const ctx = setupTest();
 
   const tarball = await packNpmPackage({
     folder: 'deploy/pulumi-k8s',
     version: '1.2.3',
-    outputPath,
+    outputPath: ctx.outputPath,
   });
 
   const listed = await $`tar -tzf ${tarball}`.text();
   const types = await $`tar -xzOf ${tarball} package/dist/index.d.ts`.text();
 
-  expect(tarball).toBe(join(outputPath, 'heynixie-pulumi-k8s-1.2.3.tgz'));
+  expect(tarball).toBe(join(ctx.outputPath, 'heynixie-pulumi-k8s-1.2.3.tgz'));
   expect(listed.split('\n').filter((file) => /(?<!\.d)\.ts$|test/u.test(file))).toStrictEqual([]);
   expect(types).toInclude("from './create-nixie.js'");
 
@@ -28,6 +61,18 @@ test('it loads the Kubernetes component from the tarball with both Pulumi peers'
 
   await mkdir(component, { recursive: true });
   await $`tar -xzf ${tarball} --strip-components=1 -C ${component}`;
+
+  await ctx.expectPackagedDocuments(component, 'deploy/pulumi-k8s', [
+    'https://www.npmjs.com/package/@heynixie/pulumi-k8s',
+    'https://github.com/zgeoff/nixie/blob/main/LICENSE',
+    'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+    'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md',
+    'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#install',
+    'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#back-up',
+    'https://github.com/zgeoff/nixie/blob/main/deploy/pulumi-k8s/src/types.ts',
+    'https://github.com/zgeoff/nixie/releases',
+  ]);
+
   await symlink(join(dependencies, '@pulumi'), join(modules, '@pulumi'));
   await symlink(join(dependencies, 'tiny-invariant'), join(modules, 'tiny-invariant'));
 
@@ -69,63 +114,13 @@ test('it loads the Kubernetes component from the tarball with both Pulumi peers'
   });
 });
 
-test.each([
-  {
-    folder: 'deploy/pulumi-k8s',
-    links: [
-      'https://www.npmjs.com/package/@heynixie/pulumi-k8s',
-      'https://github.com/zgeoff/nixie/blob/main/LICENSE',
-      'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
-      'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md',
-      'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#install',
-      'https://github.com/zgeoff/nixie/blob/main/docs/guides/kubernetes.md#back-up',
-      'https://github.com/zgeoff/nixie/blob/main/deploy/pulumi-k8s/src/types.ts',
-      'https://github.com/zgeoff/nixie/releases',
-    ],
-  },
-  {
-    folder: 'libs/contract',
-    links: [
-      'https://www.npmjs.com/package/@heynixie/contract',
-      'https://github.com/zgeoff/nixie/blob/main/LICENSE',
-      'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
-      'https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md',
-    ],
-  },
-])('it packs the README of $folder with the published links and anchors', async (example) => {
-  const tarball = await packNpmPackage({
-    folder: example.folder,
-    version: '1.2.3',
-    outputPath: createTempDir('nixie-pack').path,
-  });
-
-  const packed = await $`tar -xzOf ${tarball} package/README.md`.text();
-
-  const written = await Bun.file(
-    join(import.meta.dir, '../..', example.folder, 'README.md'),
-  ).text();
-
-  const packedLinks: readonly (string | undefined)[] = Array.from(
-    packed.matchAll(/href=["'](?<html>[^"']+)["']|\]\((?<markdown>[^)]+)\)/gu),
-    (link) => link.groups?.['html'] ?? link.groups?.['markdown'],
-  );
-
-  expect({
-    readme: packed,
-    relativeLinks: packedLinks.filter((link) => !link?.match(/^(?:[a-z][a-z0-9+.-]*:|#)/iu)),
-    missingLinks: example.links.filter((link) => !packedLinks.includes(link)),
-  }).toStrictEqual({
-    readme: written,
-    relativeLinks: [],
-    missingLinks: [],
-  });
-});
-
 test('it packs the contract of the API, which needs nothing of the repository', async () => {
+  const ctx = setupTest();
+
   const tarball = await packNpmPackage({
     folder: 'libs/contract',
     version: '1.2.3',
-    outputPath: createTempDir('nixie-pack').path,
+    outputPath: ctx.outputPath,
   });
 
   const manifest: unknown = await $`tar -xzOf ${tarball} package/package.json`.json();
@@ -142,6 +137,13 @@ test('it packs the contract of the API, which needs nothing of the repository', 
 
   await mkdir(contract, { recursive: true });
   await $`tar -xzf ${tarball} --strip-components=1 -C ${contract}`;
+
+  await ctx.expectPackagedDocuments(contract, 'libs/contract', [
+    'https://www.npmjs.com/package/@heynixie/contract',
+    'https://github.com/zgeoff/nixie/blob/main/LICENSE',
+    'https://github.com/zgeoff/nixie/blob/main/docs/README.md',
+    'https://github.com/zgeoff/nixie/blob/main/docs/architecture/server/features.md',
+  ]);
 
   const dependencies = join(import.meta.dir, '../../libs/contract/node_modules');
 
