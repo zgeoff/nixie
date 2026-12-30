@@ -150,7 +150,7 @@ export type ThreadWorker =
       readonly kind: 'active';
       readonly actorID: string;
       readonly subject: SubjectRef;
-      readonly grant: SubjectRef | null;
+      readonly grant: SubjectRef;
       readonly membership?: SubjectRef;
       readonly operations?: readonly string[];
       readonly onlyUses?: readonly UseLimit[];

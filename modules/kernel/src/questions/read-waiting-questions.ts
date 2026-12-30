@@ -70,7 +70,7 @@ function isWithdrawn(
   cause: WaitingQuestion['cause'],
   withdrawnBy: Withdrawal,
 ): boolean {
-  if (withdrawnBy.stop !== null && isWithdrawnOnStop(row.reason, cause, withdrawnBy.stop)) {
+  if (isWithdrawnOnStop(row.reason, cause, withdrawnBy.stop)) {
     return true;
   }
 

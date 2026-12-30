@@ -37,9 +37,7 @@ export async function resolveStepCapability(
       }
     }
 
-    if (active.grant !== null) {
-      bound.push(active.grant);
-    }
+    bound.push(active.grant);
   }
 
   const run =

@@ -197,7 +197,7 @@ export function buildNixiePromptPorts(options: PromptPortsOptions) {
 
       const capability = makeCapability(agent.identity.actor, ceiling, [
         worker.subject,
-        ...(worker.grant === null ? [] : [worker.grant]),
+        worker.grant,
         ...(thread === null
           ? []
           : [

@@ -4,7 +4,6 @@ export type {
   AgentAccess,
   AgentDirectory,
   AgentDirectoryEntry,
-  AgentIdentity,
   AgentProfile,
   AgentRead,
   AgentsOptions,

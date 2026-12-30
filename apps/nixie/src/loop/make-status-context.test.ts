@@ -4,7 +4,7 @@ import { makeStatusContext } from './make-status-context.ts';
 
 function setupTest() {
   return {
-    readLines: async (opening: ContextQuery['opening'], model: string | null = 'orchard-large') => {
+    readLines: async (opening: ContextQuery['opening']) => {
       const readStatus = makeStatusContext({
         nowMs: () => Date.parse('2027-05-08T07:00:00Z'),
         ownerName: 'Robin',
@@ -19,7 +19,7 @@ function setupTest() {
           changed: [],
           givenItems: [],
           contextWindow: 100_000,
-          model,
+          model: 'orchard-large',
           opening,
           act: () => Promise.reject(new Error('the status lines read nothing')),
         },

@@ -9,7 +9,7 @@ export interface IdentityRow {
   readonly created_seq: number;
 
   readonly lifetime_id: string;
-  readonly lifetime_seq: number | null;
+  readonly lifetime_seq: number;
 }
 
 export type AgentsTables = VersionsTables<'agents', 'agent'> & {

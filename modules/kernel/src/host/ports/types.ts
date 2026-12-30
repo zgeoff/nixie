@@ -21,7 +21,7 @@ export interface ActionWork {
 export interface KernelReads {
   // Open questions, oldest first. Filter by the stop and subject change that would withdraw them.
   readonly readWaitingQuestions: WiredReadPort<
-    [withdrawnBy?: { readonly stop: SubjectRef | null; readonly change: SubjectRef }],
+    [withdrawnBy?: { readonly stop: SubjectRef; readonly change: SubjectRef }],
     readonly WaitingQuestion[]
   >;
 
