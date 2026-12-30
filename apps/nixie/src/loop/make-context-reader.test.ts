@@ -45,6 +45,14 @@ async function setupTest(
       return JSON.stringify(request?.messages);
     },
 
+    // Each request's messages, one line each.
+    readRequests: () =>
+      testHost.scripted.requests.map((request) =>
+        request.messages.map((message) => JSON.stringify(message)),
+      ),
+    countRequestsFor: (name: string) =>
+      testHost.scripted.requests.filter((request) => request.system.includes(name)).length,
+
     // The system prompt of the newest request.
     readSystem: () => testHost.scripted.requests.at(-1)?.system,
 
