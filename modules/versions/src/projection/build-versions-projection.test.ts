@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
+import { defineFeature } from '@heynixie/kernel';
+import { startTestHost } from '@heynixie/kernel/test-utils';
+import { z } from 'zod';
+import type { GardenTables } from '../test-utils/build-garden.ts';
 import { getApplied } from '../test-utils/get-applied.ts';
 import { stageGarden } from '../test-utils/stage-garden.ts';
+import { versioned } from '../versioned.ts';
 
 async function setupTest() {
   const garden = await stageGarden();
@@ -210,4 +215,100 @@ test('it keeps no body text in its tables', async () => {
   const stored = JSON.stringify(rows);
 
   expect([stored.includes('kiln'), stored.includes('verbena')]).toStrictEqual([false, false]);
+});
+
+test('it drops a flag that the item type does not declare from the history it rebuilds, erased events included', async () => {
+  const ctx = await stageGarden([
+    {
+      eventID: 'event-write',
+      atMs: 1000,
+      actorID: 'actor-gardener',
+      kind: 'garden.bed-written',
+      subject: { type: 'garden.bed', id: 'bed-herbs' },
+      clear: { versions: { change: 'write', version: 1, flags: ['watered', 'frosted'] } },
+      shortID: 'b7k2',
+      content: { kind: 'present', payload: { body: { name: 'herbs', plants: ['basil'] } } },
+    },
+    {
+      eventID: 'event-flag',
+      atMs: 2000,
+      actorID: 'actor-gardener',
+      kind: 'garden.bed-flagged',
+      subject: { type: 'garden.bed', id: 'bed-herbs' },
+      clear: { versions: { change: 'flag', version: 1, flag: 'frosted', on: true } },
+      content: { kind: 'present', payload: {} },
+    },
+    {
+      eventID: 'event-unflag-erased',
+      atMs: 3000,
+      actorID: 'actor-gardener',
+      kind: 'garden.bed-flagged',
+      subject: { type: 'garden.bed', id: 'bed-herbs' },
+      clear: { versions: { change: 'flag', version: 1, flag: 'frosted', on: false } },
+      content: { kind: 'erased', erasedAtMs: 4000 },
+    },
+  ]);
+
+  await ctx.start();
+
+  const [items, , changes, flags] = await ctx.readTables();
+
+  expect({
+    changedAtMs: items?.map((item) => item.changed_at_ms),
+    changes: changes?.map((change) => change.change_id),
+    flags,
+  }).toStrictEqual({
+    changedAtMs: [1000],
+    changes: ['event-write'],
+    flags: [{ item_id: 'bed-herbs', flag: 'watered' }],
+  });
+});
+
+test('it drops a flag that the item type does not declare as the change lands', async () => {
+  const writer = versioned<GardenTables>()({
+    owner: 'garden',
+    type: 'bed',
+    body: z.object({ name: z.string() }),
+    flags: ['frosted'],
+    undo: false,
+  });
+
+  const declared = versioned<GardenTables>()({
+    owner: 'garden',
+    type: 'bed',
+    body: z.object({ name: z.string() }),
+    undo: false,
+  });
+
+  const feature = defineFeature<GardenTables>()({
+    name: 'garden',
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
+    migrations: declared.migrations,
+  }).feature({ operations: {}, projections: [declared.projection] });
+
+  const testHost = await startTestHost({ features: [feature] });
+
+  const written = await testHost.write(feature, (tx) =>
+    writer.write(tx, { name: 'herbs' }, { flags: ['frosted'] }),
+  );
+
+  const item = getApplied(written).item.item;
+
+  await testHost.clock.advance(1000);
+
+  await testHost.write(feature, (tx) =>
+    writer.flag(tx, item, { base: 1, name: 'frosted', on: true }),
+  );
+
+  const rows = await testHost.read(feature, async (tx) => ({
+    items: await tx.db.selectFrom('garden_bed_items').select('changed_at_ms').execute(),
+    changes: await tx.db.selectFrom('garden_bed_changes').select('kind').execute(),
+    flags: await tx.db.selectFrom('garden_bed_flags').selectAll().execute(),
+  }));
+
+  expect(rows).toStrictEqual({
+    items: [{ changed_at_ms: 0 }],
+    changes: [{ kind: 'write' }],
+    flags: [],
+  });
 });

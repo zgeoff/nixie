@@ -96,7 +96,7 @@ function buildVersionedType<
   const core: VersionedCore<Owner, Type, Tables, Body, Flag> = {
     subjectType,
     migrations: [buildVersionsSchema(spec.type, names)],
-    projection: buildVersionsProjection<Tables>(spec.type, kinds, names),
+    projection: buildVersionsProjection<Tables>(spec.type, kinds, names, spec.flags ?? []),
     write: (tx, body, options = {}) => writeItem(toWriter(tx), context, { body, options }),
     edit: (tx, item, edit, options = {}) =>
       writeEdit(toWriter(tx), context, { item, edit, options }),
