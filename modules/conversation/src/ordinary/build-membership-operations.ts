@@ -430,7 +430,9 @@ async function readRemoval(
 
   const active = await readActiveParticipants(tx, threadID, deps.options.readAgentName);
 
-  if (active.every((one) => one.membershipID === participant.membershipID)) {
+  const [last, ...others] = active.length === 0 ? audience.participants : active;
+
+  if (others.length === 0 && last?.membershipID === participant.membershipID) {
     return refuse({ kind: 'last-participant' } as const);
   }
 

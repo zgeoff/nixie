@@ -992,6 +992,27 @@ test('it keeps the last agent that can take a turn beside a retired one, which c
   ]);
 });
 
+test('it removes a retired agent from a thread whose agents are all retired', async () => {
+  const ctx = await setupTest();
+
+  const threadID = schemas.threadIDInput.parse(CONVERSATION_THREAD_ID);
+
+  const added = await ctx.owner.act('conversation.add-agent', {
+    threadID,
+    agentID: 'second-agent',
+  });
+
+  ctx.retired.add('first-agent');
+  ctx.retired.add('second-agent');
+
+  const removal = await ctx.owner.act('conversation.remove-agent', {
+    threadID,
+    membershipID: field.id('conversation.membership').parse(pickDoneValue(added).membershipID),
+  });
+
+  expect(removal).toMatchObject({ kind: 'done', value: { joined: false } });
+});
+
 test.each([
   { operation: 'conversation.post', input: { text: 'Are you there?' } },
   { operation: 'conversation.retry', input: {} },
