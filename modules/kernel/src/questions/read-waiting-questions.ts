@@ -25,7 +25,7 @@ export async function readWaitingQuestions(
     .selectFrom('kernel_questions')
     .innerJoin('kernel_actions', 'kernel_actions.action_id', 'kernel_questions.action_id')
     .selectAll('kernel_questions')
-    .select(['kernel_actions.operation', 'kernel_actions.actor_id', 'kernel_actions.cause'])
+    .select(['kernel_actions.operation', 'kernel_actions.cause'])
     .where('kernel_questions.state', '=', 'open')
     .orderBy('kernel_questions.raised_at_ms')
     .orderBy(sql`kernel_questions.rowid`)
@@ -52,16 +52,13 @@ export async function readWaitingQuestions(
     waiting.push({
       questionID: QUESTION_SCHEMAS.questionID.parse(row.question_id),
       shortID: row.short_id,
-      actionID: QUESTION_SCHEMAS.actionID.parse(row.action_id),
       operation: row.operation,
-      actorID: row.actor_id,
       cause,
       why,
       sentence: description.kind === 'drawn' ? description.value.sentence : null,
       detail: why === 'ruling' ? pickDetail(row, raised) : null,
       raisedAtMs: row.raised_at_ms,
       laterUntilMs: row.later_until_ms,
-      expiresAtMs: row.expires_at_ms,
     });
   }
 

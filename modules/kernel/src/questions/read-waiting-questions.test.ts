@@ -87,21 +87,18 @@ test('it gives a held action with the detail of its ruling, and when it was put 
   const question = {
     questionID: asked.questionID,
     shortID: asked.shortID,
-    actionID: asked.actionID,
     operation: 'courier.mail',
-    actorID: 'owner',
     cause: [{ type: 'courier.note', id: 'run-1' }],
     why: 'ruling' as const,
     sentence: 'Mail fern@example.test',
     detail: { answerTakes: 'recent' },
     raisedAtMs: 0,
     laterUntilMs: null,
-    expiresAtMs: 60_000,
   };
 
   expect({ before, after }).toStrictEqual({
     before: [question],
-    after: [{ ...question, laterUntilMs: 30_000, expiresAtMs: expect.any(Number) }],
+    after: [{ ...question, laterUntilMs: 30_000 }],
   });
 });
 
@@ -127,16 +124,13 @@ test.each([
     expect(waiting).toStrictEqual({
       questionID: expect.any(String),
       shortID: expect.any(String),
-      actionID: expect.any(String),
       operation: 'courier.mail',
-      actorID: 'owner',
       cause: [{ type: 'courier.note', id: 'run-1' }],
       why,
       sentence,
       detail: null,
       raisedAtMs: expect.any(Number),
       laterUntilMs: null,
-      expiresAtMs: null,
     });
   },
 );
@@ -229,9 +223,9 @@ test('it gives questions raised in the same millisecond in the order they were r
 
   invariant(first.kind === 'asked' && second.kind === 'asked', 'both mails ask');
 
-  expect(waiting.map((question) => question.actionID)).toStrictEqual([
-    first.actionID,
-    second.actionID,
+  expect(waiting.map((question) => question.questionID)).toStrictEqual([
+    first.questionID,
+    second.questionID,
   ]);
 });
 

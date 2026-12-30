@@ -14,7 +14,6 @@ export type KernelSubjectType =
   | 'kernel.notice'
   | 'kernel.stop'
   | 'kernel.hold'
-  | 'kernel.tool-use'
   | 'kernel.worker';
 
 export interface KernelTables

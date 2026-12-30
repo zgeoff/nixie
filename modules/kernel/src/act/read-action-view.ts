@@ -1,4 +1,3 @@
-import { toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { KernelReadTx, KernelWriteTx } from '../kernel-parts.ts';
@@ -6,7 +5,6 @@ import type { ActionID } from '../types.ts';
 import { ACTION_SETTLED, ACTION_STARTED } from './constants.ts';
 import { parseActionClear } from './parse-action-clear.ts';
 import { readActionInput } from './read-action-input.ts';
-import { readActionResult } from './read-action-result.ts';
 import type { ActDeps, ActionView } from './types.ts';
 
 const SUBJECTS = z.array(z.object({ type: z.string(), id: z.string() }));
@@ -28,8 +26,6 @@ export async function readActionView(
     return null;
   }
 
-  const id = toTagged<ActionID>(row.action_id);
-
   const envelope = await deps.context.log.readEnvelope(ktx.tx, row.started_event_id);
 
   invariant(envelope !== null, 'an action keeps the envelope of its start');
@@ -44,21 +40,14 @@ export async function readActionView(
   const settled =
     reachEventID === null ? null : await deps.context.log.readEnvelope(ktx.tx, reachEventID);
 
-  const result = row.settled_event_id === null ? null : await readActionResult(deps, ktx, id);
-
   return {
-    id,
-    shortID: row.short_id,
     operation: row.operation,
     actor: read.actor ?? { id: row.actor_id, label: row.actor_id },
     cause: SUBJECTS.parse(JSON.parse(row.cause)),
-    once: row.once_key,
     onlyUses: parseActionClear(ACTION_STARTED, envelope.clear).onlyUses ?? [],
     reach: settled === null ? [] : (parseActionClear(ACTION_SETTLED, settled.clear).reach ?? []),
     askedAtMs: row.asked_at_ms,
     startedSeq: envelope.seq,
     input: read.input,
-    state: row.state,
-    value: result !== null && 'value' in result ? result.value : null,
   };
 }

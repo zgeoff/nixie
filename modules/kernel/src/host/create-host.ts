@@ -204,7 +204,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
       abandoned,
       errors: [
         ...grace,
-        ...sends.errors,
+        ...sends,
         ...services,
         ...(await closeStore(plan.store, fence, logStopFailure)),
       ],
@@ -223,7 +223,7 @@ export function createHost<Ops extends OperationMap>(parts: HostParts): CreatedH
 
     logStopFailure({ step: 'close' });
 
-    return { abandoned, errors: [...grace, ...sends.errors, ...services, HELD_STORE_ERROR] };
+    return { abandoned, errors: [...grace, ...sends, ...services, HELD_STORE_ERROR] };
   };
 
   const host: Host<Ops> = {
@@ -296,16 +296,11 @@ async function settleWithin<T>(
   return settled;
 }
 
-interface StoppedSends {
-  readonly settled: boolean;
-  readonly errors: readonly string[];
-}
-
 async function stopSendsWithin(
   stopSends: () => Promise<void>,
   parts: Pick<HostParts, 'plan' | 'stopTimeoutMs'>,
   logFailure: StopFailureLog,
-): Promise<StoppedSends> {
+): Promise<readonly string[]> {
   const state: { settled: boolean; errors: string[] } = { settled: false, errors: [] };
 
   const stopped = (async () => {
@@ -332,12 +327,12 @@ async function stopSendsWithin(
   });
 
   if (state.settled) {
-    return { settled: true, errors: state.errors };
+    return state.errors;
   }
 
   logFailure({ step: 'sends', timeoutMs: parts.stopTimeoutMs });
 
-  return { settled: false, errors: ['sends: a send attempt outlived the stop timeout'] };
+  return ['sends: a send attempt outlived the stop timeout'];
 }
 
 // Waits until no abandoned work holds the store, then scrubs and closes it.

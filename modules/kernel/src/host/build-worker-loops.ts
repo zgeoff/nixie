@@ -15,17 +15,9 @@ import { buildResultExpiryLoop } from './result-expiry/build-result-expiry-loop.
 import type { WorkerFence, WorkerLoop } from './start-worker-loops.ts';
 import { buildFeatureLoops } from './workers/build-feature-loops.ts';
 
-const OPEN_FENCE: WorkerFence = {
-  isClosed: () => false,
-  close: () => {},
-  hold: (work) => work(),
-  isHeld: () => false,
-  waitUntilFree: () => Promise.resolve(),
-};
-
 interface LoopOptions {
-  readonly fence?: WorkerFence;
-  readonly services?: readonly NamedService[];
+  readonly fence: WorkerFence;
+  readonly services: readonly NamedService[];
 }
 
 // The kernel's own loops, named kernel.due and, when results expire, kernel.result-expiry, then each
@@ -34,9 +26,9 @@ export function buildWorkerLoops(
   plan: HostPlan<readonly Feature[]>,
   opened: OpenedKernel,
   deps: KitBindingDeps,
-  options: LoopOptions = {},
+  options: LoopOptions,
 ): WorkerLoop[] {
-  const fence = options.fence ?? OPEN_FENCE;
+  const fence = options.fence;
   const causeTypes = collectCauseTypes(plan.features);
   const parts = { opened, deps, fence, causeTypes };
 
@@ -46,7 +38,7 @@ export function buildWorkerLoops(
       ? []
       : [buildResultExpiryLoop(opened.context, fence, opened.context.resultsKeptMs)]),
     ...plan.features.flatMap((feature) => buildFeatureLoops(feature, parts)),
-    ...(options.services ?? []).flatMap((service) =>
+    ...options.services.flatMap((service) =>
       buildFeatureLoops({ name: service.name, workers: service.running.workers ?? [] }, parts),
     ),
   ];

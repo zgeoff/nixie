@@ -39,7 +39,6 @@ export interface WorkerFailure {
 
 interface StoppedLoops {
   readonly abandoned: readonly string[];
-  readonly held: boolean;
 }
 
 export interface WorkerLoops {
@@ -48,7 +47,7 @@ export interface WorkerLoops {
 
   // Stops every loop and waits up to timeoutMs on the clock for the work still running. Then it
   // closes the fence, so no work starts another transaction, and waits up to timeoutMs more for the
-  // open transactions. Returns the workers still running, and whether one holds the store.
+  // open transactions. Returns the workers still running.
   readonly stop: (timeoutMs: number) => Promise<StoppedLoops>;
 }
 
@@ -58,7 +57,6 @@ export interface WorkerFence {
   readonly isClosed: () => boolean;
   readonly close: () => void;
   readonly hold: <T>(work: () => Promise<T>) => Promise<T>;
-  readonly isHeld: () => boolean;
   readonly waitUntilFree: () => Promise<void>;
 }
 
@@ -111,7 +109,7 @@ export function startWorkerLoops(loops: readonly WorkerLoop[], deps: WorkerLoops
         setImmediate(resolve);
       });
 
-      return { abandoned: [...running], held: deps.fence.isHeld() };
+      return { abandoned: [...running] };
     },
   };
 }

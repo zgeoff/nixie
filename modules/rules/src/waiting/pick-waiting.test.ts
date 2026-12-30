@@ -43,16 +43,13 @@ test.each<[string, Partial<Question>, Expected]>([
   const question: Question = {
     questionID: toTagged('q-1'),
     shortID: 'qst_1',
-    actionID: toTagged('a-1'),
     operation: 'garden.sow',
-    actorID: 'assistant',
     cause: [],
     why: 'ruling',
     sentence: 'Sow the beans',
     detail: { answerTakes: 'recent' },
     raisedAtMs: 100,
     laterUntilMs: null,
-    expiresAtMs: null,
     ...overrides,
   };
 
@@ -73,16 +70,13 @@ test('it says that a card needs an answer when its sentence cannot be read', () 
   const unread: Question = {
     questionID: toTagged('q-1'),
     shortID: 'qst_1',
-    actionID: toTagged('a-1'),
     operation: 'garden.sow',
-    actorID: 'assistant',
     cause: [],
     why: 'ruling',
     sentence: null,
     detail: null,
     raisedAtMs: 100,
     laterUntilMs: null,
-    expiresAtMs: null,
   };
 
   const waiting = pickWaiting({ nowMs: 500, questions: [unread], leavesOut: [] });
@@ -94,16 +88,13 @@ test('it gives the return that comes first', () => {
   const putOff: Question = {
     questionID: toTagged('q-1'),
     shortID: 'qst_1',
-    actionID: toTagged('a-1'),
     operation: 'garden.sow',
-    actorID: 'assistant',
     cause: [],
     why: 'ruling',
     sentence: 'Sow the beans',
     detail: null,
     raisedAtMs: 100,
     laterUntilMs: 900,
-    expiresAtMs: null,
   };
 
   const waiting = pickWaiting({

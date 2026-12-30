@@ -3,14 +3,12 @@ import { startTestBoard } from '../questions/test-utils/start-test-board.ts';
 
 test('it tells the distribution once of an approval, with what the rules judged', async () => {
   const ctx = await startTestBoard();
-  const actionID = await ctx.pin('beans');
 
+  await ctx.pin('beans');
   await ctx.approve();
 
   expect(ctx.outside.heard).toStrictEqual([
     {
-      questionID: expect.any(String),
-      actionID,
       choice: 'approve',
       answeredBy: { id: 'owner', label: 'Owner' },
       atMs: 1_000_000,
