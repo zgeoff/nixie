@@ -1238,6 +1238,74 @@ test('it gives the original agent what you saved before agents had their own, re
   });
 });
 
+test("it refuses to forget another agent's system memory without asking you first", async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+  const thread = { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] };
+
+  const remembered = await nixie.host
+    .capability(nixie.actors.assistant, ['memory.remember'], thread)
+    .act('memory.remember', {
+      text: 'The greenhouse key hangs by the back door',
+      gist: 'greenhouse key',
+      topic: 'Home',
+      subject: 'owner',
+      sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+      isSystem: true,
+    });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  const second = await ctx.createAgent({ tools: ['memory_forget'] });
+
+  const forgotten = await nixie.host
+    .capability(second.actor, ['memory.forget'], thread)
+    .act('memory.forget', {
+      items: [{ itemID: remembered.value.itemID, version: 1, state: 'active' }],
+    });
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  expect({ forgotten, open }).toMatchObject({
+    forgotten: { kind: 'refused', refusal: { kind: 'not-own' } },
+    open: { kind: 'done', value: [] },
+  });
+});
+
+test('it names each memory on the card that asks you before an agent forgets it', async () => {
+  const ctx = await setupTest();
+
+  const nixie = ctx.readRunning().nixie;
+
+  const assistant = nixie.host.capability(
+    nixie.actors.assistant,
+    ['memory.remember', 'memory.forget'],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
+
+  const remembered = await assistant.act('memory.remember', {
+    text: 'The greenhouse key hangs by the back door',
+    gist: 'greenhouse key',
+    topic: 'Home',
+    subject: 'owner',
+    sourceIDs: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+  });
+
+  invariant(remembered.kind === 'done', () => JSON.stringify(remembered));
+
+  await assistant.act('memory.forget', {
+    items: [{ itemID: remembered.value.itemID, version: 1, state: 'active' }],
+  });
+
+  const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+  expect(open).toMatchObject({
+    kind: 'done',
+    value: [{ description: { value: { fields: [{ label: 'Memory', value: 'greenhouse key' }] } } }],
+  });
+});
+
 test('it lets you read, mark and forget what a retired agent saved', async () => {
   const ctx = await setupTest();
 

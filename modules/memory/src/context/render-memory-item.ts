@@ -12,10 +12,6 @@ export interface MemoryView {
 
   // The user's configured name.
   readonly ownerName: string;
-
-  // The thread that reads the item, and the one the user talks in.
-  readonly threadID: string;
-  readonly conversationThreadID: string;
 }
 
 // One item as the assistant reads it: its words between two tags, then the line that says what it is,
@@ -51,19 +47,14 @@ function formatDays(
 }
 
 function pickWriterLabel(
-  item: Pick<RecalledItem, 'writtenBy' | 'threadID'>,
+  item: Pick<RecalledItem, 'writtenBy' | 'writerName'>,
   view: MemoryView,
 ): string {
   if (item.writtenBy === 'owner') {
     return `${view.ownerName} wrote it`;
   }
 
-  const isOwn =
-    item.threadID === null ||
-    item.threadID === view.threadID ||
-    item.threadID === view.conversationThreadID;
-
-  return isOwn ? 'you noted it' : 'a task noted it';
+  return `${item.writerName ?? 'you'} noted it`;
 }
 
 // The notes that argue with the item, such as " (disputed by 1 note · superseded by 2 notes)".

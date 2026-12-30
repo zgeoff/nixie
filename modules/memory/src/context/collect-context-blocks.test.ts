@@ -67,8 +67,6 @@ function setupTest() {
       needsNewsStart: true,
       includesNews: false,
       canRecall: true,
-      threadID: 'thread-1',
-      conversationThreadID: 'thread-1',
       formatDay: makeDayFormatter('Australia/Sydney', Date.parse('2027-05-10T00:00:00Z')),
       formatTime: String,
       newFence: () => {

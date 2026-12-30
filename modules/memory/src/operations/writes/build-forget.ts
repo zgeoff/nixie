@@ -1,18 +1,21 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
+import type { ApplyTx, DescriptionField, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
 import { requireReach } from '@heynixie/versions';
+import type { Reach } from '@heynixie/versions';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { forgetInput } from '../../inputs/forget-input.ts';
-import type { ForgetInput } from '../../inputs/forget-input.ts';
+import type { ForgetInput, ShownItem } from '../../inputs/forget-input.ts';
 import { readHeldMemory } from '../../items/read-held-memory.ts';
+import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { toItemID } from '../../items/to-item-id.ts';
-import type { MemoryScope } from '../../types.ts';
+import type { MemoryRefusal, MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
 import type { MemoryParts } from '../types.ts';
 import { memoryRefusal } from '../written-output.ts';
 import { collectStaleItems } from './collect-stale-items.ts';
 import type { HeldItem } from './collect-stale-items.ts';
+import { UNSEEN_ITEM } from './constants.ts';
 
 const forgottenOutput = z.object({
   kind: z.literal('forgotten'),
@@ -48,8 +51,21 @@ export function buildForget(
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
     impact: () => FORGETS_MEMORY,
-    describe: (input) => ({ sentence: formatSentence(input), fields: [] }),
+    describe: async (input, tx) => ({
+      sentence: formatSentence(input),
+      fields: 'all' in input ? [] : await readForgottenFields(tx, parts, input.items),
+    }),
     sources: () => [],
+    check: async (input, tx) => {
+      if ('all' in input) {
+        return;
+      }
+
+      const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
+      const refusal = await readForgetRefusal(tx, parts, { reach, items: input.items });
+
+      return refusal === null ? undefined : refuse(refusal);
+    },
     apply: async (tx, input) => {
       const reach = await requireReach(tx.wired, parts.agents, tx.action.actor);
 
@@ -83,35 +99,13 @@ export function buildForget(
         });
       }
 
-      const itemIDs = [...new Set(input.items.map((item) => item.itemID))];
+      const refusal = await readForgetRefusal(tx, parts, { reach, items: input.items });
 
-      const reachable = await readHeldMemory(tx, parts, { reach, itemIDs });
-      const rows = await readHeldItems(tx, itemIDs);
-
-      const held = new Map([...rows].filter(([id]) => reachable.has(id)));
-
-      const stale = collectStaleItems(input.items, held);
-
-      if (stale.length > 0) {
-        return refuse({
-          kind: 'stale-items',
-          message: `${stale.length} of these items changed since they were shown, so nothing was forgotten. Read them again.`,
-          items: stale.map((itemID) => toItemID(itemID)),
-        });
+      if (refusal !== null) {
+        return refuse(refusal);
       }
 
-      const others = itemIDs.filter((itemID) => reachable.get(itemID)?.isOwn !== true);
-
-      if (others.length > 0) {
-        return refuse({
-          kind: 'not-own',
-          message:
-            'Only the agent that made an item, or the user, can forget it, so nothing was forgotten.',
-          items: others.map((itemID) => toItemID(itemID)),
-        });
-      }
-
-      const forgotten = await writeForgets(tx, itemIDs);
+      const forgotten = await writeForgets(tx, listItemIDs(input.items));
 
       return done(forgotten);
     },
@@ -128,6 +122,72 @@ function formatSentence(input: ForgetInput): string {
   return input.items.length === 1
     ? 'Forget a memory item, for good'
     : `Forget ${input.items.length} memory items, for good`;
+}
+
+// A line of the card for each item, with its gist, so the log gains no copy of the whole words.
+async function readForgottenFields(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  items: readonly ShownItem[],
+): Promise<readonly DescriptionField[]> {
+  // Only the user reads a card.
+  const lookups = await readMemoryItems(tx, parts, listItemIDs(items), { kind: 'every' });
+
+  return lookups.map((lookup) => {
+    const body = lookup.kind === 'found' ? lookup.item.body : null;
+
+    if (body === null) {
+      return { label: 'Memory', value: UNSEEN_ITEM };
+    }
+
+    return { label: 'Memory', value: body.gist === '' ? body.text : body.gist };
+  });
+}
+
+function listItemIDs(items: readonly ShownItem[]): readonly string[] {
+  return [...new Set(items.map((item) => item.itemID))];
+}
+
+interface NamedItems {
+  readonly reach: Reach;
+  readonly items: readonly ShownItem[];
+}
+
+// Why the named items can't be forgotten, or null when each is current and the caller's to forget.
+async function readForgetRefusal(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  named: NamedItems,
+): Promise<MemoryRefusal | null> {
+  const itemIDs = listItemIDs(named.items);
+
+  const reachable = await readHeldMemory(tx, parts, { reach: named.reach, itemIDs });
+  const rows = await readHeldItems(tx, itemIDs);
+
+  const held = new Map([...rows].filter(([id]) => reachable.has(id)));
+
+  const stale = collectStaleItems(named.items, held);
+
+  if (stale.length > 0) {
+    return {
+      kind: 'stale-items',
+      message: `${stale.length} of these items changed since they were shown, so nothing was forgotten. Read them again.`,
+      items: stale.map((itemID) => toItemID(itemID)),
+    };
+  }
+
+  const others = itemIDs.filter((itemID) => reachable.get(itemID)?.isOwn !== true);
+
+  if (others.length > 0) {
+    return {
+      kind: 'not-own',
+      message:
+        'Only the agent that made an item, or the user, can forget it, so nothing was forgotten.',
+      items: others.map((itemID) => toItemID(itemID)),
+    };
+  }
+
+  return null;
 }
 
 async function readHeldItems(

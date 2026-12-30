@@ -1,5 +1,4 @@
 import type { AgentOptions, ContextSource } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Actor, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
 import { makeModelsContext } from '@heynixie/models';
@@ -53,7 +52,6 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
         'skills.write',
         'skills.edit',
       ],
-      conversationThreadID: CONVERSATION_THREAD_ID,
       nowMs: needs.nowMs,
       newID: needs.newID,
       ownerName: needs.ownerName,

@@ -35,7 +35,6 @@ function setupTest() {
 
   return {
     item,
-    otherThreadID: threadIDField.parse('task-1'),
     view: {
       formatDay: (atMs: number) => `day ${atMs}`,
       formatTime: String,
@@ -45,8 +44,6 @@ function setupTest() {
         return `f${fences}`;
       },
       ownerName: 'Robin',
-      threadID: 'thread-1',
-      conversationThreadID: 'thread-1',
     },
   };
 }
@@ -100,11 +97,11 @@ test('it says nothing of a count of none', () => {
   ]);
 });
 
-test('it says that a task noted an item that another thread wrote, and the days it was kept and edited', () => {
+test('it names the other agent that noted an item, and the days it was kept and edited', () => {
   const ctx = setupTest();
-  const item = { ...ctx.item, threadID: ctx.otherThreadID, editedAtMs: 2 };
+  const item = { ...ctx.item, writerName: 'Juniper', editedAtMs: 2 };
 
   expect(renderMemoryItem(item, ctx.view).at(1)).toBe(
-    '  mem_a v2 · day 1 · edited day 2 · a task noted it',
+    '  mem_a v2 · day 1 · edited day 2 · Juniper noted it',
   );
 });

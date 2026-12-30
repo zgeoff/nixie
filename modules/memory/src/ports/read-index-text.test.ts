@@ -12,7 +12,6 @@ async function setupTest(options: Pick<MemoryHostOptions, 'index'> = {}) {
     includesNews: () => false,
     canRecall: true,
     relatedAfter: [],
-    conversationThreadID: 'thread-1',
     nowMs: () => ctx.clock.now(),
     newID: () => 'fresh',
     ownerName: 'Robin',

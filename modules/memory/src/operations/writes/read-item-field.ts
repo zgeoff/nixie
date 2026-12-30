@@ -2,8 +2,7 @@ import type { DescriptionField, ReadTx } from '@heynixie/kernel';
 import { readMemoryItem } from '../../items/read-memory-item.ts';
 import type { MemoryScope } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
-
-const UNSEEN_ITEM = 'This item is gone, or its words cannot be read.';
+import { UNSEEN_ITEM } from './constants.ts';
 
 // The line of a card that shows which fact it is about.
 export async function readItemField(

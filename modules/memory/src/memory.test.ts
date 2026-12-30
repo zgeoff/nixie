@@ -399,6 +399,44 @@ test('it names the agent on a notice of its self-note, after an edit made the me
   ]);
 });
 
+test('it names the agent that wrote the words, to every agent but that one', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.juniper.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Likes rain',
+      subject: 'owner',
+      isSystem: true,
+    }),
+  );
+
+  const recall = { itemIDs: [written.itemID] };
+
+  const before = [
+    await readDoneValue(ctx.juniper.act('memory.recall', recall)),
+    await readDoneValue(ctx.assistant.act('memory.recall', recall)),
+  ];
+
+  await ctx.assistant.act('memory.edit', {
+    itemID: written.itemID,
+    version: 1,
+    text: 'Likes drizzle',
+  });
+
+  const after = [
+    await readDoneValue(ctx.juniper.act('memory.recall', recall)),
+    await readDoneValue(ctx.assistant.act('memory.recall', recall)),
+  ];
+
+  const unnamed = expect.not.objectContaining({ writerName: expect.anything() });
+
+  expect({ before, after }).toMatchObject({
+    before: [{ items: [unnamed] }, { items: [{ writerName: 'Juniper' }] }],
+    after: [{ items: [{ writerName: expect.any(String) }] }, { items: [unnamed] }],
+  });
+});
+
 test('it opens a session index with only what its agent can find', async () => {
   const ctx = await setupTest();
 

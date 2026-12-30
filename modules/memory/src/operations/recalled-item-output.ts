@@ -100,6 +100,9 @@ export const recalledItemOutput = z.object({
 
   // who wrote the words, on which thread and with which model
   writtenBy,
+
+  // the name of the agent that wrote the words, when that isn't you
+  writerName: z.string().exactOptional(),
   threadID: field.id('threads.thread').nullable(),
   model: z.string().nullable(),
 

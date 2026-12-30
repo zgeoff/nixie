@@ -19,8 +19,6 @@ export interface MemoryContextOptions {
   // The operations whose changes are worth a look for related items.
   readonly relatedAfter: readonly string[];
 
-  // The thread that the user talks in.
-  readonly conversationThreadID: string;
   readonly nowMs: () => number;
 
   // The user's configured name.
@@ -75,8 +73,6 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
       includesNews,
       needsNewsStart,
       canRecall: options.canRecall,
-      threadID: query.threadID,
-      conversationThreadID: options.conversationThreadID,
       formatDay: makeDayFormatter(query.zone, nowMs),
       formatTime: (atMs: number) => formatMessageTime(atMs, query.zone, nowMs),
       newFence,

@@ -4865,6 +4865,7 @@ declare module '@heynixie/contract' {
           // field: time
           readonly editedAtMs: number;
           readonly writtenBy: 'owner' | 'assistant';
+          readonly writerName?: string;
           readonly threadID: string | null;
           readonly model: string | null;
           readonly isApproved: boolean;
@@ -4989,6 +4990,7 @@ declare module '@heynixie/contract' {
           // field: time
           readonly editedAtMs: number;
           readonly writtenBy: 'owner' | 'assistant';
+          readonly writerName?: string;
           readonly threadID: string | null;
           readonly model: string | null;
           readonly isApproved: boolean;
@@ -5233,6 +5235,7 @@ declare module '@heynixie/contract' {
                 // field: time
                 readonly editedAtMs: number;
                 readonly writtenBy: 'owner' | 'assistant';
+                readonly writerName?: string;
                 readonly threadID: string | null;
                 readonly model: string | null;
                 readonly isApproved: boolean;
@@ -5395,6 +5398,7 @@ declare module '@heynixie/contract' {
           readonly usage: string;
           readonly agentID: string;
           readonly isSystem: boolean;
+          readonly about?: string;
         }[];
         readonly total: number;
         readonly sinceMs: number | null;
@@ -5520,6 +5524,7 @@ declare module '@heynixie/contract' {
               readonly state: 'active' | 'retired';
               readonly agentID: string;
               readonly isSystem: boolean;
+              readonly about?: string;
               readonly undo: 'available' | 'undone' | 'changed-since';
             }
           | {
@@ -5563,6 +5568,7 @@ declare module '@heynixie/contract' {
           readonly score: number | null;
           readonly agentID: string;
           readonly isSystem: boolean;
+          readonly about?: string;
         }[];
       };
       readonly refusal: never;
@@ -5620,6 +5626,7 @@ declare module '@heynixie/contract' {
               // field: time
               readonly editedAtMs: number;
               readonly writtenBy: 'owner' | 'assistant';
+              readonly writerName?: string;
               readonly threadID: string | null;
               readonly model: string | null;
               readonly isApproved: boolean;
