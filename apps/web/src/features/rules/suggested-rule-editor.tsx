@@ -2,6 +2,7 @@ import { isRecord } from '@zgeoff/std';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { RuleEditorProps } from '../../system/modules/types.ts';
+import { isOfferedRule } from '../../system/questions/is-offered-rule.ts';
 import { isSameValue } from '../../system/utils/is-same-value.ts';
 import { buildRuleBody } from './rule-form/build-rule-body.ts';
 import { buildRuleDraft } from './rule-form/build-rule-draft.ts';
@@ -25,9 +26,15 @@ function SuggestedRuleForm(props: RuleEditorProps & Pick<AgentChoices, 'agents'>
   const bareType = useBareSubjectType();
 
   const [draft, setDraft] = useState(() => {
-    const held = props.draft?.form;
+    const held = props.draft;
 
-    return isRuleDraft(held) ? held : buildRuleDraft(props.rule, zone, bareType, props.agents);
+    if (held?.kind === 'invalid' && isRuleDraft(held.form)) {
+      return held.form;
+    }
+
+    const rule = held?.kind === 'built' && isOfferedRule(held.value) ? held.value : props.rule;
+
+    return buildRuleDraft(rule, zone, bareType, props.agents);
   });
 
   const built = buildRuleBody(draft, zone, bareType);
@@ -48,10 +55,7 @@ function SuggestedRuleForm(props: RuleEditorProps & Pick<AgentChoices, 'agents'>
             props.onDraft({ ...changed, form: next });
           } else {
             const isSame = isSameValue(changed.body, props.rule);
-
-            const draftNow = isSame
-              ? null
-              : { kind: 'built' as const, value: changed.body, form: next };
+            const draftNow = isSame ? null : { kind: 'built' as const, value: changed.body };
 
             props.onDraft(draftNow);
           }

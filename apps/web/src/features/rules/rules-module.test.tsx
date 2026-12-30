@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import type { WebModule } from '../../system/modules/types.ts';
 import type { CardOutcome } from '../../system/questions/pick-question-cards.ts';
 import { QuestionCard } from '../../system/questions/question-card.tsx';
 import type { Question } from '../../system/questions/types.ts';
@@ -34,7 +35,7 @@ function setupTest() {
       ),
 
     // A card that folds to one line, with a rule that nixie suggests.
-    renderFoldingSuggestion: () => {
+    renderFoldingSuggestion: (others: readonly WebModule<string>[] = []) => {
       const question = buildMockQuestion({
         operation: 'rules.suggest',
         choices: [{ choice: 'approve', label: 'Add the rule', takesEdits: true }],
@@ -73,7 +74,7 @@ function setupTest() {
         );
       };
 
-      return render(<FoldingCard />, { modules: [rulesModule], nixie: stub.nixie });
+      return render(<FoldingCard />, { modules: [rulesModule, ...others], nixie: stub.nixie });
     },
 
     readAnswers: () =>
@@ -334,7 +335,24 @@ test('it still shows your edit of a suggested rule after you fold the card and o
   await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
 
-  await expect(rendered.findByLabelText('Name')).resolves.toHaveValue('water early');
+  const reopened = await rendered.findByLabelText('Name');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add the rule' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  expect(reopened).toHaveValue('water early');
+
+  expect(ctx.readAnswers()).toStrictEqual([
+    {
+      questionID: 'question-1',
+      choice: 'approve',
+      seenDescriptionVersion: 'version-1',
+      edits: [{ path: ['body'], value: { name: 'water early', ruling: 'allow' } }],
+    },
+  ]);
 });
 
 test('it still says what is wrong with your edit of a suggested rule after you fold the card and open it again', async () => {
@@ -360,5 +378,39 @@ test('it still says what is wrong with your edit of a suggested rule after you f
   expect({
     name: reopened.getAttribute('value'),
     said: rendered.getByRole('alert').textContent,
-  }).toStrictEqual({ name: '', said: 'Give the rule a name.' });
+    isSendable: rendered.getByRole('button', { name: 'Add the rule' }).matches(':enabled'),
+  }).toStrictEqual({ name: '', said: 'Give the rule a name.', isSendable: false });
+});
+
+test('it shows the agent of your edited rule as an ID when the agent retired while the card was folded', async () => {
+  const ctx = setupTest();
+  const aster = { agentID: 'agent-aster', shortID: 'agn_4t9q', name: 'Aster', isOriginal: true };
+  const agents = [{ ...aster, state: 'active' }];
+
+  ctx.updateValue('kernel.result', {
+    input: {
+      kind: 'present',
+      value: { body: { name: 'water', ruling: 'allow', agents: ['agn_4t9q'] } },
+    },
+    result: { kind: 'asked', actionID: 'action-1', questionID: 'question-1', shortID: 'q1' },
+  });
+
+  const rendered = ctx.renderFoldingSuggestion([
+    { name: 'agents', useThreadAgents: () => ({ agents, isError: false, refetch: () => {} }) },
+  ]);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+  const name = await rendered.findByLabelText('Name');
+
+  await ctx.user.type(name, ' early');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
+
+  agents.splice(0, 1, { ...aster, state: 'retired' });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add a rule' }));
+
+  const rest = await rendered.findByLabelText(/^Everything else/u);
+
+  expect(rest).toHaveValue('{\n  "agents": [\n    "agn_4t9q"\n  ]\n}');
 });

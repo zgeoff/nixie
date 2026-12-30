@@ -1252,7 +1252,24 @@ test('it still shows the JSON you wrote after you fold the card and open it agai
   await ctx.user.click(rendered.getByRole('button', { name: 'Plant the bed' }));
   await ctx.user.click(rendered.getByRole('button', { name: 'Plant the bed' }));
 
-  await expect(rendered.findByLabelText('Bed, as JSON')).resolves.toHaveValue('{ "row": 2 }');
+  const reopened = await rendered.findByLabelText('Bed, as JSON');
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Plant' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  expect(reopened).toHaveValue('{\n  "row": 2\n}');
+
+  expect(ctx.readAnswers()).toStrictEqual([
+    {
+      questionID: 'question-1',
+      choice: 'approve',
+      seenDescriptionVersion: 'version-1',
+      edits: [{ path: ['bed'], value: { row: 2 } }],
+    },
+  ]);
 });
 
 test('it names the browser in which you answered a card that left the list', async () => {

@@ -5,11 +5,10 @@ import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { isSameValue } from '../utils/is-same-value.ts';
-import { pickField } from '../utils/pick-field.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { useNixieZone } from '../utils/use-nixie-zone.ts';
 import type { SchemaDraft } from './collect-edits.ts';
-import type { OfferedRule } from './find-rule-offer.ts';
+import { isOfferedRule } from './is-offered-rule.ts';
 import { pickPath } from './pick-path.ts';
 import { useRuleCardParts } from './use-rule-card-parts.ts';
 
@@ -58,7 +57,7 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
     return <p role="alert">nixie no longer holds this, so it can't be changed.</p>;
   }
 
-  return parts !== null && props.isRule && isRule(value) ? (
+  return parts !== null && props.isRule && isOfferedRule(value) ? (
     <parts.RuleEditor
       draft={props.draft}
       isReadOnly={props.isReadOnly}
@@ -70,12 +69,6 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
   ) : (
     <JSONValueForm value={value} {...props} />
   );
-}
-
-const RULINGS: ReadonlySet<unknown> = new Set(['allow', 'ask', 'deny']);
-
-function isRule(value: unknown): value is OfferedRule {
-  return typeof pickField(value, 'name') === 'string' && RULINGS.has(pickField(value, 'ruling'));
 }
 
 interface JSONValueFormProps extends SchemaFieldEditorProps {
@@ -94,10 +87,7 @@ const box = css({
 });
 
 function JSONValueForm(props: JSONValueFormProps): ReactNode {
-  const [text, setText] = useState(() =>
-    typeof props.draft?.form === 'string' ? props.draft.form : JSON.stringify(props.value, null, 2),
-  );
-
+  const [text, setText] = useState(() => pickStartText(props.draft, props.value));
   const draft = parseJSON(text);
 
   return (
@@ -108,7 +98,7 @@ function JSONValueForm(props: JSONValueFormProps): ReactNode {
         onChange={(event) => {
           const next = parseJSON(event.target.value);
           const isSame = next.kind === 'built' && isSameValue(next.value, props.value);
-          const draftNow = isSame ? null : { ...next, form: event.target.value };
+          const draftNow = isSame ? null : next;
 
           setText(event.target.value);
 
@@ -124,12 +114,22 @@ function JSONValueForm(props: JSONValueFormProps): ReactNode {
   );
 }
 
+function pickStartText(draft: SchemaDraft | null, own: unknown): string {
+  if (draft?.kind === 'invalid' && typeof draft.form === 'string') {
+    return draft.form;
+  }
+
+  const value = draft?.kind === 'built' ? draft.value : own;
+
+  return JSON.stringify(value, null, 2);
+}
+
 function parseJSON(text: string): SchemaDraft {
   try {
     const value: unknown = JSON.parse(text);
 
     return { kind: 'built', value };
   } catch {
-    return { kind: 'invalid', message: 'This is not valid JSON.' };
+    return { kind: 'invalid', message: 'This is not valid JSON.', form: text };
   }
 }
