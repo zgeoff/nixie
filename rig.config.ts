@@ -16,7 +16,10 @@ if (totalmem() >= 4 * 1024 ** 3) {
 
 export default defineRig({
   lanes: {
-    unit: { memory },
+    // A unit test may start a whole nixie in its own process. Such tests grew their process by 104 to
+    // 210 MiB on CI, and twice the 100M default failed one by chance. Measured locally, that test's
+    // heap after a full collection grew under 35 MiB.
+    unit: { memory, testMemory: '150M' },
     e2e: { memory },
     browser: { memory },
     docker: { memory },
