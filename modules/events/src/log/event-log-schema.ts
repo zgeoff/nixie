@@ -116,4 +116,14 @@ export const EVENT_LOG_SCHEMA: readonly Migration[] = [
       await sql`DROP TABLE events_last_forget`.execute(db);
     },
   },
+  {
+    name: 'record-event-migrations',
+    up: async (db) => {
+      await sql`CREATE TABLE events_migrations (
+        owner TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (owner, position)) STRICT`.execute(db);
+    },
+  },
 ];

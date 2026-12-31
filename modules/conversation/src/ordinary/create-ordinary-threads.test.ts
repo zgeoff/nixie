@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { field } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
@@ -32,54 +33,64 @@ async function setupTest() {
 
   const retired = new Set<string>();
 
-  const built = createTestConversation({
-    ownerID: 'owner',
-    assistantID: assistant.id,
-    ordinary: {
-      userID: 'owner',
-      originalAgentID: 'first-agent',
-      readAgentID: (_wired, actorID) => Promise.resolve(actors.get(actorID) ?? null),
-      readAgentName: (_wired, agentID) => {
-        const name = retired.has(agentID) ? null : `The ${agentID}`;
+  const createParts = () => {
+    const conversation = createTestConversation({
+      ownerID: 'owner',
+      assistantID: assistant.id,
+      ordinary: {
+        userID: 'owner',
+        originalAgentID: 'first-agent',
+        readAgentID: (_wired, actorID) => Promise.resolve(actors.get(actorID) ?? null),
+        readAgentName: (_wired, agentID) => {
+          const name = retired.has(agentID) ? null : `The ${agentID}`;
 
-        return Promise.resolve(name);
+          return Promise.resolve(name);
+        },
+        resolveAgent: (_wired, choice) => {
+          const agent =
+            choice.model === 'not-available' ? null : { agentID: choice.agentID ?? 'second-agent' };
+
+          return Promise.resolve(agent);
+        },
+        scrubText: (text) => text.replaceAll('sample-credential', '[redacted]'),
+        giveWithoutRecipients: (_wired, delivery) => {
+          const fileID = delivery.message.words.fileIDs?.find(
+            (id) => id === files.missingWithoutRecipients,
+          );
+
+          const refusal = fileID === undefined ? null : ({ kind: 'no-file', fileID } as const);
+
+          return Promise.resolve(refusal);
+        },
+        stopMembershipTriggers: (_wired, participant) => {
+          stopped.push(participant);
+
+          return Promise.resolve([]);
+        },
+        readMembershipTriggers: () => Promise.resolve([]),
       },
-      resolveAgent: (_wired, choice) => {
-        const agent =
-          choice.model === 'not-available' ? null : { agentID: choice.agentID ?? 'second-agent' };
+      giveFiles: () => Promise.resolve(files.refusal),
+      wakeLimit: { times: 1 },
+    });
 
-        return Promise.resolve(agent);
+    const searching = search.create({
+      openKeywordIndex: buildFakeKeywordIndex,
+      encoder: {
+        id: 'test',
+        open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })),
       },
-      scrubText: (text) => text.replaceAll('sample-credential', '[redacted]'),
-      giveWithoutRecipients: (_wired, delivery) => {
-        const fileID = delivery.message.words.fileIDs?.find(
-          (id) => id === files.missingWithoutRecipients,
-        );
+      report: () => {},
+    });
 
-        const refusal = fileID === undefined ? null : ({ kind: 'no-file', fileID } as const);
+    return { conversation, services: [...conversation.services, searching] };
+  };
 
-        return Promise.resolve(refusal);
-      },
-      stopMembershipTriggers: (_wired, participant) => {
-        stopped.push(participant);
-
-        return Promise.resolve([]);
-      },
-      readMembershipTriggers: () => Promise.resolve([]),
-    },
-    giveFiles: () => Promise.resolve(files.refusal),
-    wakeLimit: { times: 1 },
-  });
-
-  const searching = search.create({
-    openKeywordIndex: buildFakeKeywordIndex,
-    encoder: { id: 'test', open: () => Promise.resolve(buildFakeEncoderSession({ meanings: {} })) },
-    report: () => {},
-  });
+  const parts = createParts();
+  const built = parts.conversation;
 
   const host = await startTestHost({
     features: built.features,
-    services: [...built.services, searching],
+    services: parts.services,
     actors: [{ id: 'owner', label: 'Owner' }, assistant, guest],
     policy: (_wired, input) =>
       Promise.resolve({
@@ -141,6 +152,15 @@ async function setupTest() {
       return events
         .map((event) => event.envelope.kind)
         .filter((kind) => !kind.startsWith('kernel.'));
+    },
+
+    // The host that a restart gives once it has rebuilt every projection from the log.
+    restartRebuilt: async () => {
+      const next = createParts();
+
+      await seedStaleProjections(host.store);
+
+      return host.restart(next.conversation.features, next.services);
     },
     reopen: () => host.write(feature, (tx) => built.open(tx.wired)),
     files,
@@ -249,6 +269,22 @@ test('it reads a native conversation post after forgetting its text and attachme
   expect([messages, items]).toMatchObject([[marker], [marker]]);
   expect(messages[0]).not.toHaveProperty('fileIDs');
   expect(items[0]).not.toHaveProperty('fileIDs');
+});
+
+test('it still shows where a forgotten opening message was after its projection is rebuilt', async () => {
+  const ctx = await setupTest();
+  const opening = await ctx.open('Prune the quince.');
+
+  const query = { threadID: schemas.threadIDInput.parse(opening.threadID) };
+
+  await ctx.owner.act('conversation.forget', { messageID: opening.messageID });
+
+  const before = await ctx.owner.act('conversation.read-thread', query);
+  const restarted = await ctx.restartRebuilt();
+  const after = await restarted.capability().act('conversation.read-thread', query);
+
+  expect(pickDoneValue(before).messages).toHaveLength(1);
+  expect(pickDoneValue(after)).toStrictEqual(pickDoneValue(before));
 });
 
 test('it names peer posts delivered to the request inbox after the request began', async () => {

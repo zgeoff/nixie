@@ -180,3 +180,4 @@ to the architecture at the time of the decision. For current behaviour, use the
 - [No bridge packages or shared contract libs between features](decisions/0077-no-bridge-packages.md)
 - [A restored store starts held](decisions/0079-a-restored-store-starts-held.md)
 - [nixie takes no copy of the store before an upgrade](decisions/0083-nixie-takes-no-copy-before-an-upgrade.md)
+- [Old events are migrated](decisions/0085-old-events-are-migrated.md)

@@ -75,8 +75,7 @@ Neither the missing text nor the date of the rebuild can decide which messages r
 
 An upgrade can change how the server interprets old events without changing the database layout. The
 server tracks which version of a projection produced each view. It can rebuild an older view from
-the log, but won't let older software take over a newer view. Rebuilding also requires the new
-software to understand events written by earlier versions.
+the log, but won't let older software take over a newer view.
 
 If the server can't remove an erased event from a saved view, it tries to rebuild the view. It marks
 any gaps for another attempt. Even a feature left out of the current installation can catch up when
@@ -86,6 +85,25 @@ For a view kept only in memory, such as the word index, the server has another o
 fails during a forget, it clears the view and leaves it empty until restart. A search can miss a
 match in the meantime, but it won't find the erased text in a stale index. If the store itself
 fails, the forget can still fail.
+
+## Event migrations
+
+What happened never changes, but the way an event stores it can. Say a release starts to store a
+message's time under another name. An event migration in that release rewrites each old event to the
+new shape when the server starts, so the rest of the code reads one shape. The migration changes the
+event's clear fields and its payload, and leaves the user's words, the envelope's other fields and
+the attachments alone.
+
+The server seals the rewritten payload under the event's own key, so forgetting the event later
+still destroys its words. A forgotten event stays forgotten, and only its clear fields change.
+
+Each feature migrates only its own events. The server keeps a record of the migrations that ran, so
+each one runs once, and a store restored from an older backup catches up. Events of a feature that
+is left out stay as they are until the feature returns.
+
+The server then rebuilds every view of a rewritten kind from the whole log, in the same transaction.
+If it can't read an event, it refuses to start, names the event and keeps none of the changes.
+Skipping the event would leave the old shape behind, where no code can read it.
 
 ## What the root key protects
 

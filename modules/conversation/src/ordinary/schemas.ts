@@ -38,8 +38,8 @@ const messageMetadata = z.object({
   recipientMembershipIDs: z.array(z.string()),
   turnID: z.string().nullable(),
   sourceMessageID: z.string().nullable(),
-  sourceInboxID: z.string().nullable().default(null),
-  sourceActionID: z.string().nullable().default(null),
+  sourceInboxID: z.string().nullable(),
+  sourceActionID: z.string().nullable(),
 });
 
 const historySource = z.object({
