@@ -95,9 +95,19 @@ test('it keeps the identifier and formats of a dated model', async () => {
 
   const models = await createOpenAIImages().listModels(api.context);
 
-  invariant(Array.isArray(models), 'the provider listed its models');
-
-  expect(models[0]).toMatchObject({ model, resolutions: { '2K': 0.12 } });
+  expect(models).toStrictEqual([
+    {
+      model,
+      name: model,
+      description: 'Detailed compositions and precise edits',
+      generate: true,
+      edit: true,
+      maxReferences: 4,
+      aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16', '4:3', '3:4'],
+      resolutions: { '1K': 0.06, '2K': 0.12 },
+      dollars: { '1024x1024': 0.06, '1536x1024': 0.05, '1024x1536': 0.05 },
+    },
+  ]);
 });
 
 test('it gives the status in place of the models when the list is refused', async () => {
@@ -106,4 +116,24 @@ test('it gives the status in place of the models when the list is refused', asyn
   const models = await createOpenAIImages().listModels(api.context);
 
   expect(models).toStrictEqual({ status: 403 });
+});
+
+test('it closes the body of a model list that is refused', async () => {
+  const api = startStandInAPI(() => Response.json({ data: [] }));
+  const cancelled: boolean[] = [];
+
+  const body = new ReadableStream({
+    cancel: () => {
+      cancelled.push(true);
+    },
+  });
+
+  const network = {
+    ...api.context.network,
+    fetch: () => Promise.resolve(new Response(body, { status: 403 })),
+  };
+
+  await createOpenAIImages().listModels({ ...api.context, network });
+
+  expect(cancelled).toStrictEqual([true]);
 });

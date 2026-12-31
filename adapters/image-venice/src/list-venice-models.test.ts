@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import invariant from 'tiny-invariant';
 import { listVeniceModels } from './list-venice-models.ts';
 import { startStandInAPI } from './test-utils/start-stand-in-api.ts';
 
@@ -28,18 +27,22 @@ test('it discovers a new editor with a base image surcharge and per-tier prices 
 
   const models = await listVeniceModels(api.context);
 
-  invariant(Array.isArray(models), 'the provider listed its models');
+  expect(models).toStrictEqual([
+    {
+      model: 'ink-edit',
+      name: 'ink-edit',
+      description: '',
+      generate: false,
+      edit: true,
+      maxReferences: 2,
+      aspectRatios: ['19.5:9', '1:1'],
+      canvas: false,
+      resolutions: { '1K': 0.05, '2K': expect.closeTo(0.1) },
+      dollars: { '1024x1024': 0.05, '1536x1024': 0.05, '1024x1536': 0.05 },
+      extraReference: 0.01,
+    },
+  ]);
 
-  expect(models[0]).toMatchObject({
-    model: 'ink-edit',
-    aspectRatios: ['19.5:9', '1:1'],
-    edit: true,
-    generate: false,
-    maxReferences: 2,
-    extraReference: 0.01,
-  });
-
-  expect(models[0]?.resolutions['2K']).toBeCloseTo(0.1);
   expect(api.requests[0]?.headers.has('authorization')).toBe(true);
 });
 
@@ -69,15 +72,46 @@ test('it keeps unpriced models and bundled rates and leaves out the background r
 
   const models = await listVeniceModels(api.context);
 
-  invariant(Array.isArray(models), 'the provider listed its models');
-
-  expect(models.map((item) => [item.model, item.dollars['1024x1024']])).toStrictEqual([
-    ['ink', null],
-    ['z-image-turbo', 0.01],
-    ['ink-edit', 0.05],
+  expect(models).toStrictEqual([
+    {
+      model: 'ink',
+      name: 'ink',
+      description: '',
+      generate: true,
+      edit: false,
+      maxReferences: 0,
+      aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16', '4:3', '3:4'],
+      canvas: true,
+      resolutions: {},
+      dollars: { '1024x1024': null, '1536x1024': null, '1024x1536': null },
+    },
+    {
+      model: 'z-image-turbo',
+      name: 'Z-Image Turbo',
+      description: 'Fast photography and bilingual lettering',
+      generate: true,
+      edit: false,
+      maxReferences: 0,
+      aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16', '4:3', '3:4'],
+      canvas: true,
+      resolutions: {},
+      dollars: { '1024x1024': 0.01, '1536x1024': 0.01, '1024x1536': 0.01 },
+    },
+    {
+      model: 'ink-edit',
+      name: 'ink-edit',
+      description: '',
+      generate: false,
+      edit: true,
+      maxReferences: 2,
+      aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16', '4:3', '3:4'],
+      canvas: true,
+      resolutions: {},
+      dollars: { '1024x1024': 0.05, '1536x1024': 0.05, '1024x1536': 0.05 },
+      includedReferences: 1,
+      extraReference: 0.01,
+    },
   ]);
-
-  expect(models[2]?.includedReferences).toBe(1);
 });
 
 test('it gives the status in place of the models when the list is refused', async () => {
@@ -86,4 +120,24 @@ test('it gives the status in place of the models when the list is refused', asyn
   const models = await listVeniceModels(api.context);
 
   expect(models).toStrictEqual({ status: 401 });
+});
+
+test('it closes the body of a model list that is refused', async () => {
+  const api = startStandInAPI(() => Response.json({ data: [] }));
+  const cancelled: boolean[] = [];
+
+  const body = new ReadableStream({
+    cancel: () => {
+      cancelled.push(true);
+    },
+  });
+
+  const network = {
+    ...api.context.network,
+    fetch: () => Promise.resolve(new Response(body, { status: 403 })),
+  };
+
+  await listVeniceModels({ ...api.context, network });
+
+  expect(cancelled).toStrictEqual([true]);
 });

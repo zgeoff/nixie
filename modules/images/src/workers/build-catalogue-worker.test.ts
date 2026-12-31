@@ -163,8 +163,24 @@ test('it saves the models of a key that was connected before the release named t
 
   const saved = await ctx.you('images.read-settings', {});
 
-  expect(ctx.readValue(saved)).toMatchObject({
-    providers: [{ models: [entry] }, { id: 'second' }],
+  expect(ctx.readValue(saved)).toStrictEqual({
+    defaultProfile: 'main',
+    profiles: {
+      main: {
+        provider: 'main',
+        model: 'model-a',
+        dollars: { '1024x1024': 0.04, '1536x1024': 0.06, '1024x1536': 0.06 },
+      },
+      second: {
+        provider: 'second',
+        model: 'model-b',
+        dollars: { '1024x1024': 0.04, '1536x1024': 0.06, '1024x1536': 0.06 },
+      },
+    },
+    providers: [
+      { id: 'main', name: 'Main Pictures', isConnected: true, models: [entry] },
+      { id: 'second', name: 'Second Pictures', isConnected: true },
+    ],
   });
 });
 
@@ -184,7 +200,13 @@ test('it logs that a model list was refused for where the key may go', async () 
 
   expect(ctx.logged).toContainEqual([
     'images.catalogue_failed',
-    { feature: 'images', provider: 'main', error: 'SecretRefusedError', code: 'OUTSIDE_SITES' },
+    {
+      feature: 'images',
+      provider: 'main',
+      error: 'SecretRefusedError',
+      code: 'OUTSIDE_SITES',
+      hint: 'connect the key again',
+    },
     'warn',
   ]);
 });

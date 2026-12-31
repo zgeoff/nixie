@@ -45,6 +45,9 @@ export function createOpenAIImages() {
       });
 
       if (!response.ok) {
+        // An unread body keeps the request in flight.
+        await response.body?.cancel();
+
         return { status: response.status };
       }
 

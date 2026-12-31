@@ -79,9 +79,29 @@ test('it follows every page and keeps the supported Flash image models', async (
 
   const models = await createGeminiImages().listModels(api.context);
 
-  expect(models).toMatchObject([
-    { model: 'gemini-3.1-flash-image' },
-    { model: 'gemini-3.1-flash-lite-image' },
+  expect(models).toStrictEqual([
+    {
+      model: 'gemini-3.1-flash-image',
+      name: 'Nano Banana 2',
+      description: 'Illustration and editing',
+      generate: true,
+      edit: true,
+      maxReferences: 4,
+      aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+      resolutions: { '1K': 0.07, '2K': 0.11, '4K': 0.16 },
+      dollars: { '1024x1024': 0.07, '1536x1024': 0.07, '1024x1536': 0.07 },
+    },
+    {
+      model: 'gemini-3.1-flash-lite-image',
+      name: 'Nano Banana 2 Lite',
+      description: 'Simple illustrations',
+      generate: true,
+      edit: true,
+      maxReferences: 4,
+      aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+      resolutions: { '1K': 0.04 },
+      dollars: { '1024x1024': 0.04, '1536x1024': 0.04, '1024x1536': 0.04 },
+    },
   ]);
 });
 
@@ -91,4 +111,24 @@ test('it gives the status in place of the models when the list is refused', asyn
   const models = await createGeminiImages().listModels(api.context);
 
   expect(models).toStrictEqual({ status: 403 });
+});
+
+test('it closes the body of a model list that is refused', async () => {
+  const api = startStandInAPI(() => Response.json({ data: [] }));
+  const cancelled: boolean[] = [];
+
+  const body = new ReadableStream({
+    cancel: () => {
+      cancelled.push(true);
+    },
+  });
+
+  const network = {
+    ...api.context.network,
+    fetch: () => Promise.resolve(new Response(body, { status: 403 })),
+  };
+
+  await createGeminiImages().listModels({ ...api.context, network });
+
+  expect(cancelled).toStrictEqual([true]);
 });

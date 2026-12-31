@@ -60,9 +60,15 @@ async function refreshCatalogue(
       secret: parts.keys.seal(connection.ref),
     });
   } catch (error) {
+    const fields = toErrorFields(error);
+
     context.log(
       'images.catalogue_failed',
-      { provider: provider.id, ...toErrorFields(error) },
+      {
+        provider: provider.id,
+        ...fields,
+        ...(fields.code === 'OUTSIDE_SITES' ? { hint: 'connect the key again' } : {}),
+      },
       'warn',
     );
 
