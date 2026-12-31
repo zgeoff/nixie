@@ -162,7 +162,7 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
       name: 'Shuttle times',
       note: reminder,
       state: 'scheduled',
-      timing: 'every day at 09:15 (UTC)',
+      timing: 'every day at 09:15 (always UTC)',
       threadID,
       nextAtMs: Date.parse('2027-03-01T09:15:00Z'),
       cameAtMs: [],
