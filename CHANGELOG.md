@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.212.1](https://github.com/zgeoff/nixie/compare/v0.212.0...v0.212.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** update glob to fix advisories ([#3093](https://github.com/zgeoff/nixie/issues/3093)) ([dfc7c20](https://github.com/zgeoff/nixie/commit/dfc7c20088651136df32e9334d4bd8e250f158e9))
+
 ## [0.212.0](https://github.com/zgeoff/nixie/compare/v0.211.0...v0.212.0) (2026-12-31)
 
 
