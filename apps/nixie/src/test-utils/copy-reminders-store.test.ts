@@ -128,9 +128,9 @@ test('it keeps the old reminder tables and their recorded migrations', async () 
 
   const states = readTableRows(files.dataPath, 'reminders_items').map((row) => row['state']);
 
-  expect({ revisions: revisions.length, states: states.toSorted() }).toStrictEqual({
+  expect({ revisions: revisions.length, states }).toStrictEqual({
     revisions: 4,
-    states: ['cancelled', 'cancelled', 'cancelled', 'delivered'],
+    states: expect.toIncludeSameMembers(['cancelled', 'cancelled', 'cancelled', 'delivered']),
   });
 });
 

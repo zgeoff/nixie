@@ -17,5 +17,5 @@ test('it cancels each waiting reminder of a saved store and leaves the delivered
 
   const states = readTableRows(files.dataPath, 'reminders_items').map((row) => row['state']);
 
-  expect(states.toSorted()).toStrictEqual(['cancelled', 'cancelled', 'cancelled', 'delivered']);
+  expect(states).toIncludeSameMembers(['cancelled', 'cancelled', 'cancelled', 'delivered']);
 });
