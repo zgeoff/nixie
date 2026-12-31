@@ -1010,7 +1010,7 @@ test('it logs the class of an error that a call did not refuse with, and nothing
   const signedIn = await ctx.signIn('code-1');
 
   // Refused, because the code is used already.
-  await ctx
+  const refused = await ctx
     .buildClient(null)
     .session.enrol({
       clientActionID: 'enrol-again',
@@ -1026,7 +1026,12 @@ test('it logs the class of an error that a call did not refuse with, and nothing
     .act({ operation: 'example.write', input: { text: 'hi' } })
     .catch((error: unknown) => error);
 
-  expect({ status: readErrorStatus(failure), lines: ctx.lines }).toStrictEqual({
+  expect({
+    refused,
+    status: readErrorStatus(failure),
+    lines: ctx.lines,
+  }).toStrictEqual({
+    refused: expect.objectContaining({ code: 'ENROLMENT_CODE_INVALID' }),
     status: 500,
     lines: [{ event: 'web.request_failed', error: 'RangeError' }],
   });
