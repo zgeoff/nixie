@@ -1,9 +1,9 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
-import type { WebModule } from '../../system/modules/types.ts';
+import type { ReadAct, WebModule } from '../../system/modules/types.ts';
 import { TriggersPage } from './triggers-page.tsx';
 
-export const triggersModule: WebModule<'triggers'> = {
+export const triggersModule: WebModule<'triggers' | 'threads'> = {
   name: 'triggers',
   nav: [{ label: 'Triggers', to: '/triggers' }],
   needs: ['threads.list-waits'],
@@ -23,4 +23,21 @@ export const triggersModule: WebModule<'triggers'> = {
       operations: ['threads.list-waits'],
     },
   ],
+  agentRetirement: {
+    operation: 'threads.list-waits',
+    label: 'Triggers to stop',
+    read: readAgentTriggers,
+  },
 };
+
+// The triggers that wake this agent alone, which its retirement stops. A whole thread's trigger
+// stands.
+async function readAgentTriggers(read: ReadAct, agentID: string) {
+  const triggers = await read('threads.list-waits', {});
+
+  return triggers.flatMap((trigger) =>
+    trigger.on !== null && trigger.agentID === agentID
+      ? [{ id: trigger.triggerID, text: trigger.note ?? trigger.waitsFor ?? trigger.on }]
+      : [],
+  );
+}

@@ -62,6 +62,7 @@ import {
   screensModule,
   textsModule,
   threadsModule,
+  triggersModule,
 } from './index.ts';
 
 test.each([
@@ -1011,7 +1012,7 @@ test('it reads only the newest turns once after a burst during a read', async ()
   });
 });
 
-test('it previews pending approvals and scheduled threads when you retire an agent', async () => {
+test('it previews pending approvals, scheduled threads and triggers when you retire an agent', async () => {
   const stub = buildStubNixie({});
   const user = userEvent.setup();
 
@@ -1052,6 +1053,60 @@ test('it previews pending approvals and scheduled threads when you retire an age
     next: null,
   });
 
+  stub.updateValue('threads.list-waits', [
+    {
+      triggerID: 'trigger-own',
+      threadID: 'conversation',
+      on: 'time.at',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Turn the compost.',
+      agentID: 'agent-two',
+      setBy: 'Robin',
+      waitsFor: 'the kiln time',
+      nextAt: null,
+    },
+    {
+      triggerID: 'trigger-thread',
+      threadID: 'conversation',
+      on: 'time.at',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Water the beans.',
+      agentID: null,
+      setBy: 'Robin',
+      waitsFor: 'the kiln time',
+      nextAt: null,
+    },
+    {
+      triggerID: 'trigger-other',
+      threadID: 'conversation',
+      on: 'time.at',
+      match: {},
+      windowMinutes: 0,
+      until: null,
+      setAtMs: 0,
+      lastWakeAtMs: null,
+      canFire: true,
+      broken: null,
+      note: 'Sand the edges.',
+      agentID: 'agent-one',
+      setBy: 'Robin',
+      waitsFor: 'the kiln time',
+      nextAt: null,
+    },
+  ]);
+
   stub.updateValueByInput('agents.retire', () => {
     stub.updateValue('agents.list', {
       agents: [{ ...agent, state: 'retired' }],
@@ -1063,7 +1118,7 @@ test('it previews pending approvals and scheduled threads when you retire an age
 
   const rendered = renderWithRouter(<AgentsPage />, {
     nixie: stub.nixie,
-    modules: [remindersModule, scheduledThreadsModule],
+    modules: [remindersModule, scheduledThreadsModule, triggersModule],
   });
 
   const retire = await rendered.findByRole('button', { name: 'Retire Plover' });
@@ -1080,6 +1135,9 @@ test('it previews pending approvals and scheduled threads when you retire an age
 
   await confirmation.findByText('Check the drying trays.');
 
+  const triggers = await confirmation.findByRole('list', { name: 'Triggers to stop' });
+
+  expect(triggers.textContent).toBe('Turn the compost.');
   expect(confirmation.queryByRole('list', { name: 'Reminders to cancel' })).toBeNull();
 
   await user.click(confirmation.getByRole('button', { name: 'Retire agent' }));
