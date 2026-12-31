@@ -15,7 +15,11 @@ const filters: readonly { readonly kind: FileKind | undefined; readonly label: s
 ];
 
 const pressed = css({
-  '& button[aria-pressed=true]': { fontWeight: 'semibold', borderColor: 'text' },
+  '& button[aria-pressed=true]': {
+    backgroundColor: 'sky',
+    color: 'onBright',
+    boxShadow: '0 3px {colors.lipSky}',
+  },
 });
 
 // Lists every file, the images alone, or the rest.

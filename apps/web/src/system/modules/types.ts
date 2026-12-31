@@ -48,6 +48,8 @@ export interface NavEntry {
   readonly exact?: boolean;
 }
 
+export type NavArea = 'Yap' | 'Gossip' | 'Brain' | 'Stuff' | 'Friends' | 'Tinker';
+
 // A note a module places in a thread's timeline by time, such as a change made during a turn.
 export interface TimelineNote {
   readonly key: string;
@@ -254,6 +256,10 @@ interface CardOfferCheck<Feature extends string> {
 // operations as its own. A list of modules is of WebModule<string>.
 export interface WebModule<Feature extends string> {
   readonly name: Feature;
+  readonly area?: NavArea;
+  readonly group?: string;
+  readonly Sidebar?: ComponentType;
+  readonly Glance?: ComponentType;
   readonly nav?: readonly NavEntry[];
 
   // Left out of the bar and the routes when the session holds none of these operations.

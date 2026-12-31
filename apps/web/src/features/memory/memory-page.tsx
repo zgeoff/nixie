@@ -3,13 +3,14 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { toWhoseInput } from '../../system/owners/to-whose-input.ts';
 import { WhoseFilter } from '../../system/owners/whose-filter.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { UNUSED_DAYS } from './constants.ts';
+import { MEMORY_VIEWS, UNUSED_DAYS } from './constants.ts';
 import { ForgetEverything } from './forget-everything.tsx';
 import { ForgottenItemsContext } from './forgotten-items-context.ts';
 import { formatSearchMode } from './format-search-mode.ts';
@@ -26,6 +27,22 @@ export interface MemoryPageProps {
   readonly search: MemorySearch;
   readonly onSearch: (search: MemorySearch) => void;
 }
+
+const filters = css({
+  alignItems: 'center',
+  backgroundColor: 'canvas',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '3',
+  paddingBlock: '2',
+  position: 'sticky',
+  top: '0',
+  zIndex: '1',
+  '& form': { flex: '1 1 17rem', minWidth: '0' },
+  '& label': { maxWidth: '100%' },
+  '& select': { minWidth: '0' },
+  '@media (max-height: 35rem)': { position: 'static' },
+});
 
 // What nixie remembers. Search finds active items only, as memory's own search does, and the lists
 // below it hold the rest.
@@ -52,24 +69,26 @@ export function MemoryPage(props: MemoryPageProps): ReactNode {
             }}
           />
         )}
-        <MemorySearchForm
-          key={search.query ?? ''}
-          onSearch={(query) => {
-            props.onSearch({
-              ...(query === '' ? {} : { query }),
-              ...(search.whose === undefined ? {} : { whose: search.whose }),
-            });
-          }}
-          query={search.query ?? ''}
-        />
-        <WhoseFilter
-          onChange={(whose) => {
-            const { item: _item, whose: _whose, ...remaining } = search;
+        <div className={filters}>
+          <MemorySearchForm
+            key={search.query ?? ''}
+            onSearch={(query) => {
+              props.onSearch({
+                ...(query === '' ? {} : { query }),
+                ...(search.whose === undefined ? {} : { whose: search.whose }),
+              });
+            }}
+            query={search.query ?? ''}
+          />
+          <WhoseFilter
+            onChange={(whose) => {
+              const { item: _item, whose: _whose, ...remaining } = search;
 
-            props.onSearch({ ...remaining, ...(whose === undefined ? {} : { whose }) });
-          }}
-          whose={search.whose}
-        />
+              props.onSearch({ ...remaining, ...(whose === undefined ? {} : { whose }) });
+            }}
+            whose={search.whose}
+          />
+        </div>
         <MemoryViews whose={search.whose} />
         <MemoryShown search={search} />
         <MemoryExport />
@@ -106,7 +125,7 @@ function MemorySearchForm(props: MemorySearchFormProps): ReactNode {
         onChange={(event) => {
           setQuery(event.target.value);
         }}
-        placeholder="Words to find"
+        placeholder="Search active memories"
         value={query}
       />
       <button className={pageStyles.button} type="submit">
@@ -116,13 +135,17 @@ function MemorySearchForm(props: MemorySearchFormProps): ReactNode {
   );
 }
 
-const views = [
-  { view: 'self', label: "nixie's self-notes" },
-  { view: 'ending', label: 'Ending soon' },
-  { view: 'unused', label: 'Unused' },
-  { view: 'retired', label: 'Retired' },
-  { view: 'forgotten', label: 'Forgotten' },
-] as const satisfies readonly { readonly view: MemoryView; readonly label: string }[];
+const tab = css({
+  borderRadius: 'full',
+  color: 'textMuted',
+  flexShrink: '0',
+  fontFamily: 'name',
+  fontWeight: 'semibold',
+  paddingBlock: '2',
+  paddingInline: '3',
+  _hover: { color: 'text' },
+  '&[aria-current=page]': { backgroundColor: 'slip', color: 'text' },
+});
 
 interface MemoryViewsProps {
   readonly whose: string | undefined;
@@ -133,16 +156,11 @@ function MemoryViews(props: MemoryViewsProps): ReactNode {
 
   return (
     <nav aria-label="Lists" className={pageStyles.actions}>
-      <Link className={pageStyles.link} search={kept} to="/memory">
+      <Link activeOptions={{ exact: true }} className={tab} search={kept} to="/memory">
         Overview
       </Link>
-      {views.map((one) => (
-        <Link
-          className={pageStyles.link}
-          key={one.view}
-          search={{ view: one.view, ...kept }}
-          to="/memory"
-        >
+      {MEMORY_VIEWS.map((one) => (
+        <Link className={tab} key={one.view} search={{ view: one.view, ...kept }} to="/memory">
           {one.label}
         </Link>
       ))}
@@ -190,7 +208,14 @@ function MemoryShown(props: MemoryShownProps): ReactNode {
   }
 
   return (
-    <>
+    <div
+      className={css({
+        display: 'grid',
+        alignItems: 'start',
+        gap: '6',
+        gridTemplateColumns: { base: 'minmax(0, 1fr)', lg: 'minmax(0, 2fr) minmax(0, 1fr)' },
+      })}
+    >
       <MemoryList
         empty="Nothing is new in the last 7 days."
         key={shown.whose ?? ''}
@@ -199,7 +224,7 @@ function MemoryShown(props: MemoryShownProps): ReactNode {
         title="New this week"
       />
       <MemoryTopics whose={shown.whose} />
-    </>
+    </div>
   );
 }
 
@@ -264,6 +289,14 @@ function MemoryViewList(props: MemoryViewListProps): ReactNode {
   };
 
   return match(props.view)
+    .with('active', (state) => (
+      <MemoryList
+        empty="No active memories."
+        search={search}
+        source={{ kind: 'state', state }}
+        title="All active memories"
+      />
+    ))
     .with('self', () => (
       <MemoryList
         empty="nixie noted nothing about itself."

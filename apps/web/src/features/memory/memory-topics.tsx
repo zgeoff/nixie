@@ -11,7 +11,28 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { useMemoryReadGate } from './use-memory-read-gate.ts';
 
 const firstPage: string | null = null;
-const topicList = css({ display: 'flex', flexWrap: 'wrap', gap: '3', listStyleType: 'none' });
+
+const topicList = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '2',
+  listStyleType: 'none',
+  '& li': {
+    backgroundColor: 'surface',
+    borderRadius: 'xl',
+    paddingBlock: '2',
+    paddingInline: '3',
+    position: 'relative',
+    maxWidth: 'full',
+    _hover: { backgroundColor: 'slip' },
+  },
+});
+
+const topicLink = css({
+  fontFamily: 'name',
+  fontWeight: 'semibold',
+  _after: { content: '""', position: 'absolute', inset: '0' },
+});
 
 export interface MemoryTopicsProps {
   readonly whose: string | undefined;
@@ -55,7 +76,7 @@ export function MemoryTopics(props: MemoryTopicsProps): ReactNode {
         {topics.map((topic) => (
           <li key={`${topic.subject}/${topic.topic}`}>
             <Link
-              className={pageStyles.link}
+              className={topicLink}
               search={{
                 topic: topic.topic,
                 subject: topic.subject,

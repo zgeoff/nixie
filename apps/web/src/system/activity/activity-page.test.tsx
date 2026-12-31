@@ -158,6 +158,93 @@ test('it adds older actions below when you ask for more, until none are left', a
   });
 });
 
+test('it filters all loaded pages by who acted and keeps paging when the first page has no match', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.actors', [
+    { id: 'actor-weaver', role: 'assistant', label: 'Weaver' },
+  ]);
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({ id: 'action-new', actorID: 'actor-you', operation: 'ferry.check' }),
+    ],
+    nextAfterSeq: 3,
+    nextBeforeSeq: 2,
+    hasMore: true,
+    isStoppedEarly: false,
+  });
+
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
+
+  await rendered.findByText(/ferry.check/u);
+
+  const weaver = await rendered.findByRole('option', { name: 'Weaver' });
+
+  const filter = rendered.getByRole('combobox', { name: 'Who' });
+
+  await ctx.user.selectOptions(filter, weaver);
+
+  expect(rendered.queryByRole('listitem')).toBeNull();
+  expect(rendered.getByText('No matches in the activity loaded so far.')).toBeVisible();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({ id: 'action-old', actorID: 'actor-weaver', operation: 'ferry.book' }),
+    ],
+    nextAfterSeq: 2,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Load more' }));
+  await rendered.findByText(/ferry.book/u);
+
+  expect(rendered.getAllByRole('listitem')).toHaveLength(1);
+
+  await ctx.user.selectOptions(filter, 'Everyone');
+
+  expect(rendered.getAllByRole('listitem')).toHaveLength(2);
+});
+
+test('it searches unfinished actions on the server and pages past an empty scan', async () => {
+  const ctx = setupTest();
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });
+
+  await rendered.findByText(/Run a program/u);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Still open' }));
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [],
+    nextAfterSeq: 5,
+    nextBeforeSeq: 4,
+    hasMore: true,
+    isStoppedEarly: true,
+  });
+
+  await ctx.user.type(
+    rendered.getByRole('searchbox', { name: 'Search activity' }),
+    '  ferry  {Enter}',
+  );
+
+  const more = await rendered.findByRole('button', { name: 'Load more' });
+
+  expect(rendered.queryByText('Nothing has happened yet.')).toBeNull();
+
+  await ctx.user.click(more);
+
+  expect(
+    ctx.stub.calls.findLast((call) => call.operation === 'kernel.activity')?.input,
+  ).toStrictEqual({
+    newestFirst: true,
+    limit: 200,
+    state: 'open',
+    query: 'ferry',
+    beforeSeq: 4,
+  });
+});
+
 test('it tells a screen reader whether a row is open', async () => {
   const ctx = setupTest();
   const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.stub.nixie });

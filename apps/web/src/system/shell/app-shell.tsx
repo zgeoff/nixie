@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
@@ -14,18 +14,63 @@ import { RetryNotice } from '../session/retry-notice.tsx';
 import { describeLostMessages } from '../unsent/describe-lost-messages.ts';
 import { useUnsentMessages } from '../unsent/use-unsent-messages.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { AgentButton, AgentWindow, useAgentWindow } from './agent-window.tsx';
+import { AreaTabs } from './area-tabs.tsx';
+import { buildNavigation } from './build-navigation.ts';
 import { CatchUpNotice } from './catch-up-notice.tsx';
 import { PauseBanner } from './pause-banner.tsx';
 import { PauseControl } from './pause-control.tsx';
-import { pickNavEntries } from './pick-nav-entries.ts';
+import { pickPause } from './pick-pause.ts';
+import { PhoneLinks, SectionLinks } from './section-links.tsx';
 import { ThemePicker } from './theme-picker.tsx';
 import { useFirstStatus } from './use-first-status.ts';
 
-const shell = css({ display: 'flex', flexDirection: 'column', minHeight: '100dvh' });
+const shell = css({
+  display: 'flex',
+  flexDirection: 'column',
+  height: '100dvh',
+  overflow: 'auto',
+  color: 'text',
+  backgroundColor: 'canvas',
+});
 
 // A page that fills the window, such as the conversation, takes all of this room and no more, however
 // many rows stand above it.
-const page = css({ flexGrow: '1', position: 'relative' });
+const page = css({
+  flex: '1',
+  minHeight: '0',
+  minWidth: '0',
+  overflow: 'auto',
+  position: 'relative',
+  scrollbarWidth: 'thin',
+});
+
+const body = css({ display: 'flex', flex: '1', minWidth: '0', minHeight: '12rem' });
+const content = css({ display: 'flex', flexDirection: 'column', minWidth: '0', flex: '1' });
+
+const desktop = css({
+  display: { base: 'none', md: 'block' },
+  width: 'clamp(14rem,22vw,19rem)',
+  padding: { base: '3', lg: '5' },
+  flexShrink: '0',
+  overflowY: 'auto',
+});
+
+const logo = css({
+  fontFamily: 'name',
+  fontSize: { base: '2xl', lg: '3xl' },
+  lineHeight: '1',
+  fontWeight: 'bold',
+  letterSpacing: '-0.04em',
+  textShadow: '2px 3px 0 {colors.pink}',
+  marginInlineEnd: { md: '2', lg: '6' },
+  color: 'text',
+});
+
+const bottom = css({
+  height: { base: 'calc(3.75rem + env(safe-area-inset-bottom))', md: '0' },
+  flexShrink: '0',
+});
 
 // It draws no box, so what is in it sticks to the window for the length of the whole page.
 const over = css({ display: 'contents' });
@@ -33,13 +78,13 @@ const over = css({ display: 'contents' });
 const bar = css({
   alignItems: 'center',
   backgroundColor: 'canvas',
-  borderBottomWidth: '1px',
+  paddingBlock: '1',
   display: 'flex',
   flexShrink: '0',
   gap: '2',
   height: 'appBar',
-  justifyContent: 'flex-end',
-  paddingInline: '4',
+  justifyContent: 'space-between',
+  paddingInline: { base: '3', lg: '6' },
   position: 'sticky',
   top: '0',
   zIndex: '10',
@@ -56,19 +101,22 @@ const barNav = css({
 });
 
 // On a phone these stand in the menu, so the page below keeps the room.
-const barActions = css({ display: { base: 'none', md: 'flex' }, flexShrink: '0', gap: '2' });
+const barActions = css({ display: { base: 'none', xl: 'flex' }, flexShrink: '0', gap: '2' });
 
 const drawerActions = css({
   alignItems: 'flex-start',
-  display: { base: 'flex', md: 'none' },
+  display: { base: 'flex', xl: 'none' },
   flexWrap: 'wrap',
   gap: '2',
 });
 
 const menuButton = css({
-  borderColor: 'borderStrong',
-  borderRadius: 'md',
-  borderWidth: '1px',
+  backgroundColor: 'surface',
+  borderRadius: 'full',
+  fontFamily: 'name',
+  fontWeight: 'semibold',
+  minHeight: '9',
+  _hover: { backgroundColor: 'slip' },
   cursor: 'pointer',
   flexShrink: '0',
   _disabled: { cursor: 'default', opacity: 0.5 },
@@ -146,7 +194,17 @@ export interface AppShellProps {
 }
 
 export function AppShell(props: AppShellProps): ReactNode {
-  const entries = pickNavEntries(useWebModules());
+  const modules = useWebModules();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const nav = buildNavigation(modules, pathname);
+  const areas = nav.areas;
+  const current = nav.current;
+  const entries = nav.entries;
+  const agentWindow = useAgentWindow(current?.label === 'Yap');
+  const hasWindow = areas.length > 0 && modules.some((module) => module.Glance !== undefined);
+  const threadsRef = useRef<HTMLDialogElement>(null);
+  const yap = areas.find((section) => section.label === 'Yap');
+  const [showThreads, setShowThreads] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -183,19 +241,62 @@ export function AppShell(props: AppShellProps): ReactNode {
   return (
     <div className={shell}>
       <header className={bar}>
-        <nav aria-label="Main" className={barNav}>
-          {entries.map((entry) => (
-            <Link
-              activeOptions={{ exact: entry.exact === true }}
-              className={navLink}
-              key={entry.to}
-              to={entry.to}
+        {yap ? (
+          <button
+            className={css({
+              display: { base: 'block', md: 'none' },
+              padding: '2',
+              cursor: 'pointer',
+            })}
+            type="button"
+            aria-label="Browse threads"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setShowThreads(true);
+              threadsRef.current?.showModal();
+            }}
+          >
+            <svg
+              aria-hidden="true"
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
             >
-              {entry.label}
-            </Link>
-          ))}
-        </nav>
+              <path d="M3 6h18M3 12h13M3 18h18" />
+            </svg>
+          </button>
+        ) : null}
+        <Link className={logo} to="/" aria-label="nixie home">
+          nixie
+        </Link>
+        {areas.length > 0 ? (
+          <AreaTabs areas={areas} active={current?.label} />
+        ) : (
+          <nav aria-label="Main" className={barNav}>
+            {entries.map((entry) => (
+              <Link
+                activeOptions={{ exact: entry.exact === true }}
+                className={navLink}
+                key={entry.to}
+                to={entry.to}
+              >
+                {entry.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+        {hasWindow && !agentWindow.visible ? (
+          <AgentButton onOpen={() => agentWindow.setVisible(true)} />
+        ) : null}
         <CatchUpNotice />
+        {holds === undefined ? null : (
+          <div className={css({ display: { base: 'none', md: 'block' }, flexShrink: '0' })}>
+            <PauseControl holds={holds} className={menuButton} />
+          </div>
+        )}
         <div className={barActions}>
           <LockNow className={menuButton} />
           <button
@@ -273,7 +374,7 @@ export function AppShell(props: AppShellProps): ReactNode {
         </dialog>
       </header>
       <div>
-        <PauseBanner />
+        {holds !== undefined && pickPause(holds) !== null ? <PauseBanner /> : null}
         <ModuleNotices />
         <FailureNotice />
         <RetryNotice />
@@ -313,9 +414,48 @@ export function AppShell(props: AppShellProps): ReactNode {
       <div className={over} inert={signOut.isPending}>
         {isStatusSettled ? props.popup : null}
       </div>
-      <div className={page} inert={signOut.isPending}>
-        {isStatusSettled ? props.children : null}
+      {yap ? (
+        <dialog
+          className={drawer}
+          aria-label="Browse threads"
+          ref={threadsRef}
+          onClose={() => setShowThreads(false)}
+          onClick={(event) => {
+            if (
+              event.target === event.currentTarget ||
+              (event.target instanceof Element && event.target.closest('a'))
+            ) {
+              threadsRef.current?.close();
+            }
+          }}
+        >
+          <div className={panel}>
+            <button
+              type="button"
+              className={closeButton}
+              onClick={() => threadsRef.current?.close()}
+            >
+              Close
+            </button>
+            {showThreads && isStatusSettled ? <SectionLinks section={yap} /> : null}
+          </div>
+        </dialog>
+      ) : null}
+      <div className={body} inert={signOut.isPending}>
+        {current && isStatusSettled ? (
+          <aside className={desktop}>
+            <SectionLinks section={current} />
+          </aside>
+        ) : null}
+        <div className={content}>
+          {current && pathname !== '/tinker' ? <PhoneLinks section={current} /> : null}
+          <div className={page}>{isStatusSettled ? props.children : null}</div>
+        </div>
+        {hasWindow && agentWindow.visible && isStatusSettled ? (
+          <AgentWindow {...agentWindow} />
+        ) : null}
       </div>
+      {areas.length > 0 ? <div className={bottom} /> : null}
     </div>
   );
 }

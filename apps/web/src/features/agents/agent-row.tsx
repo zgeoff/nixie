@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
+import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { AgentAction } from './agent-action.tsx';
 import { CloneAgent } from './clone-agent.tsx';
@@ -22,6 +23,48 @@ interface AgentRowProps {
   readonly availableTools: readonly string[];
 }
 
+const rosterRow = css({
+  alignItems: 'center',
+  borderBottomWidth: '1px',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '4',
+  justifyContent: 'space-between',
+  paddingBlock: '5',
+});
+
+const initial = css({
+  alignItems: 'center',
+  backgroundColor: 'slip',
+  borderRadius: '2xl',
+  display: 'flex',
+  flexShrink: '0',
+  fontFamily: 'name',
+  fontSize: 'xl',
+  fontWeight: 'semibold',
+  height: '12',
+  justifyContent: 'center',
+  width: '12',
+  _before: { content: 'attr(data-initial)' },
+});
+
+const actions = css({
+  alignItems: 'center',
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '2',
+});
+
+const secondaryAction = css({
+  borderRadius: 'full',
+  color: 'textMuted',
+  fontFamily: 'name',
+  fontWeight: 'semibold',
+  paddingBlock: '2',
+  paddingInline: '3',
+  _hover: { backgroundColor: 'slip', color: 'text' },
+});
+
 export function AgentRow(props: AgentRowProps): ReactNode {
   const [open, setOpen] = useState<AgentControl | null>(null);
   const agent = props.agent;
@@ -29,25 +72,36 @@ export function AgentRow(props: AgentRowProps): ReactNode {
   const isDefault = agent.agentID === props.defaultAgentID;
   const controls = pickControls(agent, isDefault);
   const shown = open !== null && controls.includes(open) ? open : null;
+  const settings = pickSettings(agent);
 
   const close = (): void => {
     setOpen(null);
   };
 
   return (
-    <li aria-label={name} className={pageStyles.row}>
-      <div className={pageStyles.actions}>
-        <span>{name}</span>
-        {isDefault ? <span className={pageStyles.muted}>Default</span> : null}
-        {agent.state === 'retired' ? <span className={pageStyles.muted}>Retired</span> : null}
-        {agent.state === 'held' ? <span className={pageStyles.muted}>Unavailable</span> : null}
+    <li aria-label={name} className={rosterRow}>
+      <div className={css({ alignItems: 'center', display: 'flex', gap: '4', minWidth: '0' })}>
+        <span aria-hidden="true" className={initial} data-initial={[...name][0]} />
+        <div className={css({ minWidth: '0' })}>
+          <div className={actions}>
+            <h2 className={css({ fontSize: 'xl' })}>{name}</h2>
+            {isDefault ? (
+              <span className={css({ color: 'link', fontSize: 'sm' })}>Default</span>
+            ) : null}
+            {agent.state === 'retired' ? <span className={pageStyles.muted}>Retired</span> : null}
+            {agent.state === 'held' ? <span className={pageStyles.muted}>Unavailable</span> : null}
+          </div>
+          {settings === null ? null : (
+            <p className={pageStyles.muted}>{formatAgentSummary(settings)}</p>
+          )}
+        </div>
       </div>
       {shown === null ? (
-        <div className={pageStyles.actions}>
+        <div className={actions}>
           {controls.map((control) => (
             <button
               aria-label={`${labels[control]} ${name}`}
-              className={pageStyles.button}
+              className={control === 'edit' ? pageStyles.button : secondaryAction}
               key={control}
               onClick={() => {
                 setOpen(control);
@@ -87,6 +141,16 @@ function pickSettings(agent: ListedAgent): AgentSettings | null {
   return memory === undefined || model === undefined || tools === undefined
     ? null
     : { ...agent, memory, model, tools };
+}
+
+function formatAgentSummary(settings: AgentSettings): string {
+  const count = settings.tools.length;
+
+  const tools = settings.usesDefaultTools
+    ? 'All tools'
+    : `${String(count)} ${count === 1 ? 'tool' : 'tools'}`;
+
+  return `${settings.model ?? 'Usual model'} · ${tools} · Auto memory ${settings.memory ? 'on' : 'off'}`;
 }
 
 interface AgentControlFormProps {

@@ -50,6 +50,8 @@ export type RetryWait =
 
 // What the stream told of an inbox's open turn.
 export interface LiveTurn {
+  readonly workingLine?: string | null;
+
   // null when the stream told of its wait alone
   readonly turnID: string | null;
 

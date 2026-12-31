@@ -11,10 +11,14 @@ import { buildThreadPath } from './build-thread-path.ts';
 import { describeOrdinaryThread } from './describe-ordinary-thread.ts';
 import { NewThreadPage } from './new-thread-page.tsx';
 import { ThreadPage } from './thread-page.tsx';
+import { ThreadSidebar } from './thread-sidebar.tsx';
 import { ThreadsPage } from './threads-page.tsx';
+import { WorkingThreads } from './working-threads.tsx';
 
 export const threadsModule: WebModule<'conversation' | 'threads'> = {
   name: 'threads',
+  Sidebar: ThreadSidebar,
+  Glance: WorkingThreads,
   nav: [{ label: 'Threads', to: '/threads' }],
   needs: ['conversation.list'],
   routes: (root: AnyRoute) => [

@@ -1,6 +1,7 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
+import { ComputerGlance } from './computer-glance.tsx';
 import { ComputerProvider } from './computer-provider.tsx';
 import { HandOverNotice } from './hand-over-notice.tsx';
 
@@ -17,5 +18,6 @@ export const computerModule: WebModule<'computer'> = {
   ],
   watches: [{ eventKindPrefix: 'computer.', operations: ['computer.read'] }],
   Provider: ComputerProvider,
+  Glance: ComputerGlance,
   Notice: HandOverNotice,
 };

@@ -21,7 +21,8 @@ you can open each tool it used, and forget the action's input and result.
 
 ## How a user reaches it
 
-- Open "Activity" in the main navigation, or press "See Activity." on an answered card.
+- Press "Gossip" in the main navigation, or press "See Activity." on an answered card. Choose "Still
+  open" to find pending actions. Use "Who" to filter the actions you have loaded.
 - For the forget and the working line, stay on the conversation while a turn works. The working line
   also needs a model for "Small requests" on `/models`.
 
@@ -51,7 +52,7 @@ action's `subject_id` in the query below. Open `/activity?action=<subject_id>` a
 action's input and result are gone.
 
 ```wringer
-bun verify browser goto /activity
+bun verify browser click --role link --name Gossip
 bun verify browser snapshot --until-text 'notebook.write'
 bun verify db query "select seq, subject_id, kind, erased, payload is null as is_empty from events_log where subject_type = 'kernel.action' order by seq desc limit 12"
 ```

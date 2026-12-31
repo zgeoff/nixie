@@ -45,6 +45,31 @@ test('it starts with a single default agent and opens creation on demand', async
   expect(rendered.getByRole('form', { name: 'Add an agent' })).toBeInTheDocument();
 });
 
+test('it shows the model, tool choices and automatic memory setting before you edit', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('agents.list', {
+    agents: [
+      {
+        agentID: 'agent-sky',
+        name: 'Kite',
+        state: 'active',
+        isOriginal: false,
+        memory: false,
+        model: 'Breeze',
+        tools: ['calendar_list', 'calendar_read'],
+      },
+    ],
+    defaultAgentID: null,
+  });
+
+  const rendered = renderWithRouter(<AgentsPage />, { nixie: ctx.stub.nixie });
+
+  const row = await rendered.findByRole('listitem', { name: 'Kite' });
+
+  expect(row).toHaveTextContent('Breeze · 2 tools · Auto memory off');
+});
+
 test('it sends the requested persona, instructions, model, memory and tools when adding an agent', async () => {
   const ctx = setupTest();
 

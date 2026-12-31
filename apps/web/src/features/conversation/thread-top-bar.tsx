@@ -3,14 +3,13 @@ import { css } from '../../styled-system/css';
 
 const bar = css({
   alignItems: 'center',
-  borderBottomWidth: '1px',
   display: 'flex',
   flexShrink: '0',
   gap: '3',
   justifyContent: 'flex-end',
   marginInline: 'auto',
   maxWidth: '3xl',
-  minHeight: '12',
+  minHeight: '14',
   paddingInline: '4',
   position: 'relative',
   width: 'full',
@@ -19,16 +18,18 @@ const bar = css({
 
 // Lies over the messages, so the conversation keeps its room while the options are open.
 const panel = css({
-  backgroundColor: 'canvas',
-  borderBottomWidth: '1px',
+  backgroundColor: 'surface',
+  borderRadius: '2xl',
+  borderWidth: '1px',
+  boxShadow: 'md',
   display: 'flex',
   flexDirection: 'column',
   gap: '2',
-  insetInline: '0',
+  insetInline: '3',
   maxHeight: '60dvh',
   overflowY: 'auto',
   overscrollBehavior: 'contain',
-  paddingBlock: '3',
+  paddingBlock: '4',
   position: 'absolute',
   top: '100%',
   zIndex: '4',
@@ -36,8 +37,13 @@ const panel = css({
 
 const summary = css({
   alignContent: 'center',
-  color: 'link',
+  borderRadius: 'full',
+  color: 'text',
   cursor: 'pointer',
+  fontFamily: 'name',
+  paddingBlock: '2',
+  paddingInline: '3',
+  _hover: { backgroundColor: 'slip' },
   whiteSpace: 'nowrap',
 });
 

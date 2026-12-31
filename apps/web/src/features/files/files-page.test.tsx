@@ -1,6 +1,7 @@
 import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
 import { resolveObjectURL } from 'node:buffer';
 import type { OpenedFile, OutputOf } from '@heynixie/contract';
+import { act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -15,6 +16,7 @@ import { registerStubIntersectionObserver } from '../../system/test-utils/regist
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { filesModule } from './files-module.tsx';
 import { FilesPage } from './files-page.tsx';
+import { RecentFiles } from './recent-files.tsx';
 import type { FileKind } from './types.ts';
 
 type FileFacts = OutputOf<'files.list'>['files'][number];
@@ -68,6 +70,20 @@ function setupTest() {
 
   return {
     ...stub,
+    renderRecent: () =>
+      renderWithRouter(
+        <LiveProvider onRefused={() => {}}>
+          <RecentFiles />
+        </LiveProvider>,
+        {
+          nixie: {
+            ...stub.nixie,
+            startTimer: timer.startTimer,
+            client: { ...stub.nixie.client, follow: streams.clientFollow },
+          },
+          modules: [filesModule],
+        },
+      ),
     view,
     timer,
     openFile,
@@ -818,6 +834,29 @@ test('it takes only the selected tile away at once, and reads the list once for 
     readsBeforeBurst: 0,
     reads: 1,
   });
+});
+
+test('it removes a forgotten file from the agent window before the next read returns', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('files.list', {
+    files: [ctx.buildFile('plan'), ctx.buildFile('costs')],
+    next: null,
+  });
+
+  const rendered = ctx.renderRecent();
+
+  await rendered.findByRole('button', { name: 'plan.csv' });
+
+  act(() => {
+    ctx.pushErases(1, 'plan');
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByText('plan.csv')).toBeNull();
+  });
+
+  expect(rendered.getByText('costs.csv')).toBeInTheDocument();
 });
 
 test('it removes a remotely erased tile and keeps its sibling when the next list fails', async () => {

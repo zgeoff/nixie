@@ -66,8 +66,7 @@ const switchRow = css({
 });
 
 const composerBar = css({
-  borderTopWidth: '1px',
-  paddingBlock: '3',
+  paddingBlock: { base: '3', md: '5' },
   '& > form': { marginInline: 'auto', maxWidth: '3xl', paddingInline: '4', width: 'full' },
 });
 
@@ -512,6 +511,8 @@ export function ThreadConversation(props: ThreadConversationProps): ReactNode {
   return (
     <ThreadRequestInspection
       agentLabel={props.agentLabel}
+      actions={turns.actions}
+      showsRecords={transcript.isOn}
       inboxes={turns.inboxes}
       labels={labels}
       messages={conversation.messages}

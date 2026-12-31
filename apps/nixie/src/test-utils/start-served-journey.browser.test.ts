@@ -782,7 +782,8 @@ test('it keeps the forget button of a note in place when the history loads', asy
   await page.waitForText('Pause nixie');
   await page.holdReplies('notebook.versions');
   await page.watchButton('Forget this note');
-  await page.view.click('a[href="/notebook"]');
+  await page.view.click('header nav a[href="/files"]');
+  await page.view.click('aside nav a[href="/notebook"]');
   await page.view.click('ul[aria-label="Notes"] a');
   await page.waitForText('Forget this note');
   await page.waitForPaint();
@@ -925,10 +926,12 @@ test('it scrolls a show that is longer than a phone to its last line, below the 
     const isBelowAtFirst = last.getBoundingClientRect().bottom > innerHeight;
     show.scrollTop = show.scrollHeight;
     const main = document.querySelector('main').getBoundingClientRect();
+    const tabs = document.querySelector('header nav[aria-label=Main]').getBoundingClientRect();
     return {
       isBelowAtFirst,
-      isLastInView: last.getBoundingClientRect().bottom <= innerHeight,
-      endsAtWindow: Math.round(main.bottom) === innerHeight,
+      isLastInView: last.getBoundingClientRect().bottom <= tabs.top,
+      endsAtTabs: Math.round(main.bottom) === Math.round(tabs.top),
+      tabsAtBottom: Math.round(tabs.bottom) === innerHeight,
       isBelowBar: main.top > 0,
     };
   })()`);
@@ -936,7 +939,8 @@ test('it scrolls a show that is longer than a phone to its last line, below the 
   expect(shown).toStrictEqual({
     isBelowAtFirst: true,
     isLastInView: true,
-    endsAtWindow: true,
+    endsAtTabs: true,
+    tabsAtBottom: true,
     isBelowBar: true,
   });
 });
@@ -963,6 +967,50 @@ test('it leaves full screen for the conversation when you close the screen', asy
   );
 
   expect(left).toStrictEqual(['/', true]);
+});
+
+test('it keeps all six areas within reach on a phone and finds a setting without scrolling sideways', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.view.cdp('Emulation.setDeviceMetricsOverride', {
+    width: 360,
+    height: 760,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+
+  await page.signIn();
+
+  const tabs = 'header nav[aria-label=Main]';
+
+  await page.waitForSelector(`${tabs} a[href="/tinker"]`);
+
+  const visible: unknown = await page.view
+    .evaluate(`[...document.querySelectorAll('header nav[aria-label=Main] a')]
+    .filter(link => link.getBoundingClientRect().right <= innerWidth && link.offsetHeight > 0)
+    .map(link => link.textContent)`);
+
+  await page.view.click(`${tabs} a[href="/tinker"]`);
+
+  const search = 'input[aria-label="Find a setting or service"]';
+
+  await page.waitForSelector(search);
+  await page.view.click(search);
+  await page.view.cdp('Input.insertText', { text: 'passkey' });
+  await page.waitForSelector('main a[href="/passkeys"]');
+  await page.waitForPaint();
+
+  const matches: unknown = await page.view.evaluate(
+    `[...document.querySelectorAll('main a')].map(link => link.pathname)`,
+  );
+
+  expect({ visible, matches }).toStrictEqual({
+    visible: ['Yap', 'Gossip', 'Brain', 'Stuff', 'Friends', 'Tinker'],
+    matches: ['/passkeys'],
+  });
 });
 
 test('it opens the menu over a phone, and gives the focus back on Escape, a tap beside it or a link', async () => {
@@ -1396,13 +1444,19 @@ test('it forgets the selected file and keeps the message that delivered it', asy
 
   const listed = await page.waitForText('No files yet.');
 
-  await page.view.click('a[href="/threads"]');
+  await page.view.click('button[aria-label="Menu"]');
+  await page.view.click('dialog[aria-label="Menu"] a[href="/threads"]');
   await page.waitForSelector('main a[href="/"]');
   await page.view.click('main a[href="/"]');
   await page.waitForText('I sent you the plan.');
 
-  // the line of the turn's tools comes with what places the file
-  const conversation = await page.waitForText('Send a file into the conversation');
+  const conversation = await page.waitForText('The sowing plan');
+
+  const reply = '[aria-label="Conversation"] button[aria-haspopup="dialog"][aria-label^="How "]';
+
+  await page.waitForSelector(reply);
+  await page.view.click(reply);
+  await page.waitForText('Send a file into the conversation');
 
   expect(asked).toInclude(
     'Forget this file for good? nixie erases its name and its bytes. Other records and past conversations stay.',
@@ -1458,14 +1512,20 @@ test('it forgets an action from the conversation and keeps the program’s files
   const kept = z.object({ fileID: z.string() });
   const files = z.tuple([kept]);
   const ran = z.object({ stdout: kept, files }).parse(result.value.result.value);
+  const reply = '[aria-label="Conversation"] button[aria-haspopup="dialog"][aria-label^="How "]';
 
-  await page.view.click('[aria-label="Conversation"] summary');
+  await page.waitForSelector(reply);
+  await page.view.click(reply);
+  await page.waitForSelector('dialog[open] [aria-label="Tools"]');
   await page.clickButton('Run a bash program in a sandbox with no network → done');
   await page.waitForText('exitCode');
 
-  await page.view.evaluate(
-    `[...document.querySelector('section[aria-label=Result]').parentElement.querySelectorAll(':scope > button')].find((button) => button.textContent === 'Forget').setAttribute('data-forget-action', '')`,
-  );
+  await page.view.evaluate(`(() => {
+    const result = document.querySelector('dialog[open] section[aria-label=Result]');
+    const forget = [...result.parentElement.querySelectorAll(':scope > button')].find((button) => button.textContent === 'Forget');
+    forget.setAttribute('data-forget-action', '');
+    forget.scrollIntoView({ block: 'nearest' });
+  })()`);
 
   await page.view.click('[data-forget-action]');
   await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
@@ -2973,11 +3033,13 @@ test('it expires a minimized tab after 90 seconds and counts it again on return'
   await waitForWatchers(1);
 
   // a move inside the page keeps its feed, and shows no thread
-  await first.view.click('a[href="/approvals"]');
+  await first.view.click('button[aria-label="Menu"]');
+  await first.view.click('dialog[aria-label="Menu"] a[href="/approvals"]');
 
   await waitForWatchers(0);
 
-  await first.view.click('a[href="/threads"]');
+  await first.view.click('button[aria-label="Menu"]');
+  await first.view.click('dialog[aria-label="Menu"] a[href="/threads"]');
   await first.waitForSelector('main a[href="/"]');
   await first.view.click('main a[href="/"]');
 

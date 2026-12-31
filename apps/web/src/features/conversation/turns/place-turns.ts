@@ -1,6 +1,7 @@
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import { pickField } from '../../../system/utils/pick-field.ts';
 import type { Message, TranscriptRecord } from '../types.ts';
+import { collectPlacedTools } from './collect-placed-tools.ts';
 import { formatTurnEnd } from './format-turn-end.ts';
 import { pickSummaryText } from './pick-summary-text.ts';
 import type { PlacedTool, Turn, TurnEntry } from './types.ts';
@@ -183,21 +184,15 @@ interface ToolGroup {
 // The turn's tools, folded where no message stands between them. A tool that began no action stands
 // beside the one before it.
 function collectGroups(turn: Turn, input: PlaceTurnsInput, end: number): readonly ToolGroup[] {
-  const records = turn.tools.map((tool) =>
-    tool.actionID === null ? null : (input.actions.get(tool.actionID) ?? null),
-  );
-
+  const tools = collectPlacedTools(turn, input.actions);
   const groups: ToolGroup[] = [];
-  let atMs = records.find((record) => record !== null)?.atMs ?? turn.startedAtMs;
+  let atMs = tools.find((item) => item.record !== null)?.record?.atMs ?? turn.startedAtMs;
 
-  for (const [index, tool] of turn.tools.entries()) {
-    const record = records[index] ?? null;
-
-    atMs = record?.atMs ?? atMs;
+  for (const placed of tools) {
+    atMs = placed.record?.atMs ?? atMs;
 
     const spot = Math.min(pickSpot(input, atMs), end);
     const last = groups.at(-1);
-    const placed = { name: tool.name, outcome: tool.outcome, actionID: tool.actionID, record };
 
     if (last?.spot === spot) {
       last.tools.push(placed);

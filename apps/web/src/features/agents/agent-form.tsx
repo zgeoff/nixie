@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { css } from '../../styled-system/css';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import type { Press } from '../../system/act/types.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
@@ -38,7 +39,16 @@ export function AgentForm(props: AgentFormProps): ReactNode {
   return (
     <form
       aria-label={props.label}
-      className={pageStyles.stack}
+      className={css({
+        backgroundColor: 'surface',
+        borderRadius: '2xl',
+        display: 'grid',
+        gap: '5',
+        padding: { base: '4', md: '6' },
+        width: 'full',
+        '& fieldset': { gap: '3' },
+        '& input:not([type=checkbox]), & textarea, & select': { backgroundColor: 'canvas' },
+      })}
       onSubmit={(event) => {
         event.preventDefault();
 
@@ -47,6 +57,7 @@ export function AgentForm(props: AgentFormProps): ReactNode {
         }
       }}
     >
+      <h2 className={pageStyles.subheading}>{props.label}</h2>
       <fieldset className={pageStyles.stack} disabled={saving.isPending || saving.waitsForApproval}>
         <AgentFields
           agentID={props.agentID}

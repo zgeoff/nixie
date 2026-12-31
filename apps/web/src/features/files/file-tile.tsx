@@ -32,16 +32,17 @@ export interface FileTileProps {
 }
 
 const tile = css({
-  borderColor: 'border',
-  borderWidth: '1px',
+  backgroundColor: 'surface',
+  borderRadius: '2xl',
   display: 'flex',
   flexDirection: 'column',
-  gap: '1',
+  gap: '2',
   minWidth: '0',
-  padding: '2',
+  padding: '4',
+  '& > div:last-child': { marginTop: 'auto', paddingTop: '2' },
 });
 
-const nameLine = css({ fontWeight: 'semibold' });
+const nameLine = css({ fontFamily: 'name', fontSize: 'lg', fontWeight: 'semibold' });
 
 // One file of the list. Its bytes load only once you open or download it.
 export function FileTile(props: FileTileProps): ReactNode {

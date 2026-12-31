@@ -25,7 +25,53 @@ export interface MessageItemProps {
   readonly onForgotten: (messageID: string) => void;
 }
 
-const speaker = css({ display: 'block', fontWeight: 'semibold' });
+const speaker = css({
+  color: 'textMuted',
+  display: 'block',
+  fontFamily: 'name',
+  fontSize: 'sm',
+  fontWeight: 'semibold',
+  marginBottom: '1',
+});
+
+const reply = css({
+  fontSize: { base: 'md', md: 'lg' },
+  lineHeight: '1.6',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+});
+
+const yours = css({
+  alignSelf: 'flex-end',
+  marginBlockStart: '1',
+  marginInlineStart: 'auto',
+  maxWidth: '90%',
+  minWidth: '0',
+  overflowWrap: 'anywhere',
+  '& > button': { marginInlineStart: 'auto' },
+});
+
+const bubble = css({
+  backgroundColor: 'slip',
+  borderRadius: '20px',
+  display: 'block',
+  fontSize: { base: 'md', md: '17px' },
+  lineHeight: '1.5',
+  paddingBlock: '3',
+  paddingInline: '4',
+  position: 'relative',
+  whiteSpace: 'pre-wrap',
+  _before: {
+    borderColor: 'borderStrong',
+    borderRadius: 'inherit',
+    borderWidth: '1px',
+    content: '""',
+    inset: '-4px 4px 4px -4px',
+    pointerEvents: 'none',
+    position: 'absolute',
+  },
+});
+
 const muted = css({ color: 'textMuted' });
 const plainText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
@@ -48,8 +94,10 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   }
 
   return (
-    <li id={toMessageAnchor(message.messageID)}>
-      <strong className={speaker}>{formatSpeaker(message, props.actors)}</strong>{' '}
+    <li className={isYours ? yours : reply} id={toMessageAnchor(message.messageID)}>
+      <strong className={isYours ? css({ srOnly: true }) : speaker}>
+        {formatSpeaker(message, props.actors)}
+      </strong>{' '}
       {sourceThreadID === undefined ? null : (
         <MessageSource atMs={message.atMs} threadID={sourceThreadID} />
       )}
@@ -93,7 +141,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
             isModels && !isCaption ? (
               <ReplyText text={text} />
             ) : (
-              <span className={plainText}>{text}</span>
+              <span className={isYours && text !== '' ? bubble : plainText}>{text}</span>
             );
 
           return (

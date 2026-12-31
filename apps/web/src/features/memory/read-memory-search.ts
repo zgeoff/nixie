@@ -1,7 +1,8 @@
 import { isOneOf } from '@zgeoff/std';
+import { MEMORY_VIEWS } from './constants.ts';
 import type { MemorySearch } from './types.ts';
 
-const views = ['self', 'ending', 'unused', 'retired', 'forgotten'] as const;
+const views = MEMORY_VIEWS.map((entry) => entry.view);
 const subjects = ['owner', 'shared', 'self'] as const;
 
 // The memory page's search from the address bar: the words, the list or the topic it shows, and the

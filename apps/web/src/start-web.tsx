@@ -1,3 +1,10 @@
+/* oxlint-disable import/no-unassigned-import -- load the typefaces only in the client, outside the screen drawing bundle */
+import '@fontsource/dm-sans/400.css';
+import '@fontsource/dm-sans/500.css';
+import '@fontsource/dm-sans/700.css';
+import '@fontsource/gabarito/600.css';
+import '@fontsource/gabarito/700.css';
+/* oxlint-enable import/no-unassigned-import */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import invariant from 'tiny-invariant';

@@ -44,6 +44,7 @@ export function useMemoryPages(source: MemoryListSource, whose: string | undefin
     isPending: pages.isPending,
     error: pages.error,
     rows: (pages.data?.pages ?? []).flatMap((page) => page.rows),
+    total: pages.data?.pages[0]?.total ?? null,
     sinceMs: pages.data?.pages[0]?.sinceMs ?? null,
     hasMore: pages.hasNextPage,
     isLoadingMore: pages.isFetchingNextPage,
@@ -55,6 +56,7 @@ export function useMemoryPages(source: MemoryListSource, whose: string | undefin
 
 interface RowPage {
   readonly rows: readonly MemoryRow[];
+  readonly total?: number;
   readonly after: string | null;
 
   // when the counts of the unused list start
@@ -76,6 +78,7 @@ function readRowPage(nixie: NixieClient, read: RowRead, cursor: string | null): 
 
       return {
         rows: page.items.map((listed) => toMemoryRow(listed)),
+        total: page.total,
         after: page.after,
       };
     })
@@ -98,6 +101,7 @@ function readRowPage(nixie: NixieClient, read: RowRead, cursor: string | null): 
         })),
         after: page.after,
         sinceMs: page.sinceMs,
+        total: page.total,
       };
     })
     .with({ kind: 'self' }, async () => {
@@ -130,6 +134,7 @@ function toRecalledPage(page: OutputOf<'memory.recall'>): RowPage {
       after: recalled.after,
     }))
     .with({ kind: 'topic' }, (opened) => ({
+      total: opened.total,
       rows: opened.lines.map((line) => ({
         itemID: line.itemID,
         shortID: line.shortID,

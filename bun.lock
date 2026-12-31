@@ -459,6 +459,8 @@
       "name": "@heynixie/web",
       "version": "0.0.0",
       "dependencies": {
+        "@fontsource/dm-sans": "catalog:",
+        "@fontsource/gabarito": "catalog:",
         "@heynixie/contract": "workspace:*",
         "@heynixie/screen-page": "workspace:*",
         "@novnc/novnc": "catalog:",
@@ -1482,6 +1484,8 @@
     "@babel/core": "8.1.9",
     "@cfworker/json-schema": "4.1.9",
     "@earendil-works/pi-ai": "1.11.0",
+    "@fontsource/dm-sans": "5.3.1",
+    "@fontsource/gabarito": "5.3.1",
     "@huggingface/tokenizers": "0.2.0",
     "@impz/client": "9.0.0-rc.9",
     "@impz/testing": "9.0.0-rc.9",
@@ -1713,6 +1717,10 @@
     "@eslint/object-schema": ["@eslint/object-schema@3.0.5", "", {}, "sha512-vqTaUEgxzm+YDSdElad6PiRoX4t8VGDjCtt05zn4nU810UIx/uNEV7/lZJ6KwFThKZOzOxzXy48da+No7HZaMw=="],
 
     "@eslint/plugin-kit": ["@eslint/plugin-kit@0.7.3", "", { "dependencies": { "@eslint/core": "^1.2.1", "levn": "^0.4.1" } }, "sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q=="],
+
+    "@fontsource/dm-sans": ["@fontsource/dm-sans@5.3.1", "", {}, "sha512-qe5M3z4+aqz7XsfqUCCNnLDnjb1K/NbejQMdgtEECgT2skQLzFpStZrJFPkNRUoNhZaejt6xba57uA+FRyEzJg=="],
+
+    "@fontsource/gabarito": ["@fontsource/gabarito@5.3.1", "", {}, "sha512-W5S9d3eus/4yEyMyR0LIbcgTlSSAC09UmLNQoMntZL48c88l+elu+hFqirD/CnGXSBKkqcGTTbLGTakdaOK4mQ=="],
 
     "@google/genai": ["@google/genai@3.6.1", "", { "dependencies": { "google-auth-library": "^10.3.0", "p-retry": "^4.6.2", "protobufjs": "^7.6.5", "ws": "^8.21.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.25.2" }, "optionalPeers": ["@modelcontextprotocol/sdk"] }, "sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg=="],
 

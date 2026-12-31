@@ -15,9 +15,15 @@ export interface MessageForgetControlProps {
 
 const control = css({
   color: 'textMuted',
-  display: 'block',
+  cursor: 'pointer',
+  display: 'inline-block',
   fontSize: 'sm',
   marginTop: '1',
+  marginInlineStart: '2',
+  _hover: { textDecoration: 'underline' },
+  '@media (hover: hover) and (pointer: fine)': {
+    'li:not(:hover, :focus-within) > &': { opacity: '0' },
+  },
   _disabled: { cursor: 'default', opacity: 0.5 },
 });
 

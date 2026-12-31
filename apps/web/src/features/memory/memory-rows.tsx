@@ -23,8 +23,39 @@ export interface MemoryRowsProps {
   readonly empty: string;
 }
 
-const line = css({ alignItems: 'flex-start', display: 'flex', gap: '3' });
-const words = css({ display: 'grid', gap: '1', minWidth: '0' });
+const line = css({
+  alignItems: 'flex-start',
+  display: 'flex',
+  gap: '3',
+  '& input': { accentColor: 'link', flexShrink: '0', marginTop: '1', width: '5', height: '5' },
+  '& :is(a, input)': { scrollMarginBlock: '8rem' },
+});
+
+const words = css({ display: 'grid', gap: '1', minWidth: '0', flex: '1' });
+
+const itemLink = css({
+  fontSize: 'lg',
+  fontWeight: 'semibold',
+  fontFamily: 'name',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '2',
+  _hover: { color: 'link' },
+  _after: { content: '"›"', color: 'textMuted', flexShrink: '0' },
+});
+
+const selection = css({
+  bottom: '2',
+  position: 'sticky',
+  backgroundColor: 'surface',
+  borderRadius: '2xl',
+  borderWidth: '1px',
+  padding: '3',
+  maxHeight: '35dvh',
+  overflowY: 'auto',
+  scrollbarWidth: 'thin',
+});
 
 // A list of items. Each opens on its own, and you tick several to change them at once.
 export function MemoryRows(props: MemoryRowsProps): ReactNode {
@@ -45,19 +76,6 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
   return (
     <>
       {visible.length === 0 ? <p className={pageStyles.muted}>{props.empty}</p> : null}
-      {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it.
-          A ticked item that leaves the list closes nothing, so what a change left stays in view. */}
-      {tickedIDs.size === 0 ? null : (
-        <MemoryBulkActions
-          key={[...tickedIDs].join(' ')}
-          onDone={(change) => {
-            setTickedIDs(new Set());
-            setForgot(change === 'forget');
-          }}
-          rows={ticked}
-        />
-      )}
-      {didForget && tickedIDs.size === 0 ? <AfterForgetLines /> : null}
       <ul aria-label={props.label} className={pageStyles.list}>
         {visible.map((row) => (
           <li aria-label={row.shortID} className={pageStyles.row} key={row.itemID}>
@@ -86,7 +104,7 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
                   <span>{row.title}</span>
                 ) : (
                   <Link
-                    className={pageStyles.link}
+                    className={itemLink}
                     search={{ ...props.search, item: row.itemID }}
                     to="/memory"
                   >
@@ -101,6 +119,21 @@ export function MemoryRows(props: MemoryRowsProps): ReactNode {
           </li>
         ))}
       </ul>
+      {/* A tick or an untick closes an open confirmation, which speaks of the items ticked before it.
+          A ticked item that leaves the list closes nothing, so what a change left stays in view. */}
+      {tickedIDs.size === 0 ? null : (
+        <div className={selection}>
+          <MemoryBulkActions
+            key={[...tickedIDs].join(' ')}
+            onDone={(change) => {
+              setTickedIDs(new Set());
+              setForgot(change === 'forget');
+            }}
+            rows={ticked}
+          />
+        </div>
+      )}
+      {didForget && tickedIDs.size === 0 ? <AfterForgetLines /> : null}
     </>
   );
 }

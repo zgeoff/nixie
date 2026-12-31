@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
-import { Fragment } from 'react';
+import { Fragment, use } from 'react';
 import { css } from '../../styled-system/css';
 import type { Actors } from '../../system/actors/use-actors.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import type { InboxID } from '../../system/types.ts';
 import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { UnsentItem } from '../../system/unsent/unsent-item.tsx';
+import { InspectionContext } from './inspector/inspection-context.ts';
 import { MessageItem } from './message-item.tsx';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
 import { TurnLine } from './turns/turn-line.tsx';
@@ -53,8 +54,8 @@ const column = {
 const list = {
   display: 'flex',
   flexDirection: 'column',
-  gap: '3',
-  paddingBlock: '4',
+  gap: { base: '4', md: '6' },
+  paddingBlock: '5',
 } as const;
 
 const spinner = css({
@@ -73,6 +74,8 @@ const spinner = css({
 const preview = css({ color: 'textMuted' });
 
 export function ConversationList(props: ConversationListProps): ReactNode {
+  const inspection = use(InspectionContext);
+
   const shown = new Set(props.messages.map((message) => message.messageID));
 
   const unshown = props.entries.filter((entry) => {
@@ -82,16 +85,21 @@ export function ConversationList(props: ConversationListProps): ReactNode {
   });
 
   const renderLines = (messageID: string | null): ReactNode =>
-    (props.lines.get(messageID) ?? []).map((entry) => (
-      <TurnLine
-        agentLabel={props.agentLabel}
-        entry={entry}
-        key={entry.key}
-        messages={props.messages}
-        threadID={entry.inboxID ?? props.threadID}
-        youID={props.actors.youID}
-      />
-    ));
+    (props.lines.get(messageID) ?? []).map((entry) =>
+      entry.kind === 'tools' &&
+      entry.totals !== null &&
+      entry.totals.tools.length === entry.tools.length &&
+      inspection?.foldedTurns.has(entry.totals.turnID) === true ? null : (
+        <TurnLine
+          agentLabel={props.agentLabel}
+          entry={entry}
+          key={entry.key}
+          messages={props.messages}
+          threadID={entry.inboxID ?? props.threadID}
+          youID={props.actors.youID}
+        />
+      ),
+    );
 
   return (
     <>

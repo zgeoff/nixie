@@ -24,7 +24,9 @@ import { FINISH_PATH } from '../sign-in/constants.ts';
 import { FinishSignInPage } from '../sign-in/finish-sign-in-page.tsx';
 import { AppShell } from './app-shell.tsx';
 import { BrokenPage } from './broken-page.tsx';
+import { buildNavigation } from './build-navigation.ts';
 import { MissingPage } from './missing-page.tsx';
+import { TinkerPage } from './tinker-page.tsx';
 
 export interface RouterContext {
   // ends the session on nixie; rejects when nixie did not confirm it
@@ -81,6 +83,9 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
   );
 
   const routeTree = rootRoute.addChildren([
+    ...(buildNavigation(modules, '/tinker').current === undefined
+      ? []
+      : [createRoute({ getParentRoute: () => rootRoute, path: '/tinker', component: TinkerPage })]),
     questionsRoute,
     questionRoute,
     activityRoute,
