@@ -19,7 +19,11 @@ test('it bundles the nixie command, its SQLite worker and its sandbox programs, 
 });
 
 test.each([
-  { name: 'nixie command', file: 'main.js', message: 'an act with no key came back diverged' },
+  {
+    name: 'nixie command',
+    file: 'main.js',
+    message: 'a lookup that compares no input came back diverged',
+  },
   {
     name: 'model guest',
     file: 'model-guest.js',
