@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { parseKept } from '../test-utils/parse-moment-page.ts';
 import { startMomentHost } from '../test-utils/start-moment-host.ts';
 
 function setupTest() {
@@ -42,19 +41,6 @@ test('it lets every agent read a moment that its keeper marks system, but not fo
     { kind: 'refused', refusal: { kind: 'not-own' } },
     { kind: 'refused', refusal: { kind: 'not-own' } },
   ]);
-});
-
-test('it tells the conversation of no forget of a moment its agent could not read', async () => {
-  const ctx = await setupTest();
-  const said = await ctx.post('Water at dusk.', 'plan');
-  const kept = await ctx.keepAsJuniper(said);
-
-  const momentID = parseKept(kept).momentID;
-
-  const forgotten = await ctx.you('moments.forget', { momentID, version: 1 });
-  const told = await ctx.readTold();
-
-  expect([forgotten.kind, told]).toStrictEqual(['done', []]);
 });
 
 test.each(['a linked plant', 'a plant never linked'])(

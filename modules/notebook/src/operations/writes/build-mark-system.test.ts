@@ -229,22 +229,3 @@ test('it refuses to forget a system note another agent made', async () => {
 
   expect(refused).toStrictEqual({ kind: 'not-own' });
 });
-
-test.each([
-  ['the thread heard of nothing when its agent could not read the note', false, false],
-  ['the thread heard of a system note', true, true],
-])('it forgets a note so that %s', async (_name, isSystem, isHeard) => {
-  const ctx = await setupTest();
-
-  const written = await ctx.asJuniper('notebook.write', {
-    title: 'Beds',
-    body: 'Sow beans.',
-    isSystem,
-  });
-
-  await ctx.asOwner('notebook.forget', { noteID: written.noteID });
-
-  const payloads = await ctx.readThreadPayloads();
-
-  expect(JSON.stringify(payloads).includes(written.shortID)).toBe(isHeard);
-});

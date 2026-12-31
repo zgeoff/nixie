@@ -26,7 +26,7 @@ const failed = threads.messages.type({
   value: z.object({ text: z.string(), turnID: z.string() }),
 });
 
-// The user forgot a message. ownerName is their name at the start of a sentence.
+// Nothing sends this. Installed stores hold it, from when a forget told the agent.
 const forgotten = threads.messages.type({
   isForThread: true,
   pickShownAs: () => 'events',

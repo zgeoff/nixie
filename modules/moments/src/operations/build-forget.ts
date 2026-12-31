@@ -1,15 +1,13 @@
-import { toSentenceStart } from '@heynixie/agent';
 import { done, refuse } from '@heynixie/kernel';
-import type { ApplyTx, ReadTx } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
 import type { HeldQuery } from '@heynixie/versions';
 import { z } from 'zod';
 import { ERASES_MOMENT, MOMENT_TYPE, TOOL_USE_TYPE } from '../constants.ts';
 import { momentTarget } from '../inputs/constants.ts';
-import { MOMENT_MESSAGE_TYPES } from '../messages/moment-message-types.ts';
-import { readAsked, readAsker } from '../reads/read-asker.ts';
+import { readAsked } from '../reads/read-asker.ts';
 import { readChangeableMoment } from '../reads/read-changeable-moment.ts';
 import { readHeldMoments } from '../reads/read-held-moments.ts';
-import type { MomentID, MomentParts, MomentScope } from '../types.ts';
+import type { MomentParts, MomentScope } from '../types.ts';
 import { describeMomentRefusal, momentRefusal } from './moment-refusal.ts';
 import type { MomentRefusal } from './moment-refusal.ts';
 import { readShownTitle } from './read-shown-title.ts';
@@ -71,17 +69,7 @@ export function buildForget(parts: MomentParts) {
         await tx.forget({ type: TOOL_USE_TYPE, id: use.subject_id });
       }
 
-      // the conversation hears of it only if its agent could read the moment
-      const heard = await readAsker(tx, parts.options, parts.options.threadActor);
-      const heardMoments = await readHeldMoments(tx, parts, heard, [input.momentID]);
-
-      const isHeard = heardMoments.has(input.momentID);
-
       await tx.forget({ type: MOMENT_TYPE, id: input.momentID });
-
-      if (isHeard) {
-        await tellConversation(tx, parts, input.momentID);
-      }
 
       return done({});
     },
@@ -106,23 +94,4 @@ async function readForgetRefusal(
   const isOthers = input.asker.reach.kind === 'agent' && held.get(input.momentID)?.isOwn !== true;
 
   return isOthers ? { kind: 'not-own' } : null;
-}
-
-// The conversation keeps the notice without the moment’s words.
-async function tellConversation(
-  tx: ApplyTx<MomentScope, never>,
-  parts: MomentParts,
-  momentID: MomentID,
-): Promise<void> {
-  const options = parts.options;
-
-  await parts.messages.deliver(tx.wired, options.conversationThreadID, 'forgotten', {
-    key: `forgotten/${momentID}`,
-    value: MOMENT_MESSAGE_TYPES.forgotten.value.parse({
-      momentID,
-      ownerName: toSentenceStart(options.ownerName),
-    }),
-
-    wake: false,
-  });
 }

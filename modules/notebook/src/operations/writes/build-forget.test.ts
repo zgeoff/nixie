@@ -104,29 +104,11 @@ test('it keeps a link from another note as gone, and drops the links of the note
   });
 });
 
-test('it tells the assistant that the user forgot a note, by its short ID alone', async () => {
+test('it tells the assistant nothing when you forget a note', async () => {
   const ctx = await setupTest();
   const before = await ctx.readThreadPayloads();
 
   await ctx.asOwner('notebook.forget', { noteID: ctx.note.noteID });
-
-  const after = await ctx.readThreadPayloads();
-
-  const told = after.slice(before.length).join('\n');
-
-  expect({
-    shortID: told.includes(ctx.note.shortID),
-    owner: told.includes('Robin'),
-    title: told.includes('Beds'),
-    noteID: told.includes(ctx.note.noteID),
-  }).toStrictEqual({ shortID: true, owner: true, title: false, noteID: false });
-});
-
-test('it tells the assistant nothing when the assistant forgets a note', async () => {
-  const ctx = await setupTest();
-  const before = await ctx.readThreadPayloads();
-
-  await ctx.asAssistant('notebook.forget', { noteID: ctx.note.noteID });
 
   const after = await ctx.readThreadPayloads();
 

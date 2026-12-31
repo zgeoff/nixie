@@ -2,6 +2,8 @@ import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 
+// Nothing sends either of these. Installed stores hold them.
+//
 // Another task kept a moment.
 const kept = threads.messages.type({
   isForThread: true,
@@ -24,5 +26,5 @@ const forgotten = threads.messages.type({
   formatWords: (shown) => `${shown.ownerName} forgot moment ${shown.momentID}`,
 });
 
-// What the conversation is told, by the name each is delivered under.
+// What the conversation was told, by the name each was delivered under.
 export const MOMENT_MESSAGE_TYPES = { kept, forgotten } as const;

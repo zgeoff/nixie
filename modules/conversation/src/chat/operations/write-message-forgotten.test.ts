@@ -27,7 +27,7 @@ test('it forgets a message for the assistant, with no line that names you', asyn
   expect(texts).toStrictEqual(['forgotten', 'Noted.', 'Forget the gate code.', 'Gone.']);
 });
 
-test('it tells the assistant in one line that you forgot a message', async () => {
+test('it tells the assistant nothing when you forget a message', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Noted.' });
@@ -42,5 +42,5 @@ test('it tells the assistant in one line that you forgot a message', async () =>
   await ctx.post('Thanks.');
   await ctx.settle();
 
-  expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toMatch(/Robin forgot message msg_\w+/u);
+  expect(JSON.stringify(ctx.requests.at(-1)?.messages)).not.toContain('forgot');
 });

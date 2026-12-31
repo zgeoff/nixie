@@ -8,7 +8,6 @@ import { NOTE_SUBJECT_TYPE } from '../../constants.ts';
 import { forgetInput } from '../../inputs/forget-input.ts';
 import type { ForgetInput } from '../../inputs/forget-input.ts';
 import { readAsker } from '../../reads/read-asker.ts';
-import { readNoteRow } from '../../reads/read-note-row.ts';
 import { readNote } from '../../reads/read-note.ts';
 import type { CurrentNote } from '../../reads/read-note.ts';
 import { readShownLinks } from '../../reads/read-shown-links.ts';
@@ -96,16 +95,7 @@ export function buildForget(
         return refuse(refusal ?? { kind: 'not-found' });
       }
 
-      // the thread hears of it only if its agent could read the note
-      const heard = await readAsker(tx, parts, parts.threadActor);
-
-      const isHeard = (await readNoteRow(tx, note.row.noteID, heard)) !== null;
-
       await tx.forget({ type: NOTE_SUBJECT_TYPE, id: note.row.noteID });
-
-      if (parts.isOwner(tx.action.actor) && isHeard) {
-        await parts.writeForgottenNews(tx, { noteID: note.row.noteID, shortID: note.row.shortID });
-      }
 
       return done({
         kind: 'forgotten',

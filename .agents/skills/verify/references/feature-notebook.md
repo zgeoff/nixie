@@ -27,8 +27,7 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   every agent's notes, one agent's or the system ones. With one agent, the page shows neither the
   names nor the combobox.
 - forget: the user presses "Forget this note", reads what goes and what stays, and presses "Forget
-  for good" or "Keep". The assistant hears of a forgotten note in its next turn, if it could read
-  the note.
+  for good" or "Keep". nixie tells the assistant nothing of it.
 - forget-asked: the assistant asks to forget a note, and the user presses "Forget note" or "Reject"
   on the card in "Approvals".
 
@@ -94,9 +93,6 @@ bun verify browser snapshot --until-text 'Forget for good'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'The note is forgotten.'
 ```
-
-Queue a reply and send a message. Check that nixie told the model about the forgotten note with
-`bun verify model received --text 'forgot note <short ID>'`.
 
 To have the assistant ask to forget a note, choose a note that still exists. Use the short ID from
 its single `notebook_write` call to queue the request. Send a message. Then

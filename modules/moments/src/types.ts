@@ -9,9 +9,8 @@ import type {
   WiredReadPort,
 } from '@heynixie/kernel';
 import type { QueryVector, SearchQueries } from '@heynixie/search';
-import type { Message, ReadRecord, Threads } from '@heynixie/threads';
+import type { Message, ReadRecord } from '@heynixie/threads';
 import type { AgentLookup, VersionsTables } from '@heynixie/versions';
-import type { MOMENT_MESSAGE_TYPES } from './messages/moment-message-types.ts';
 import type { MomentItems } from './state/build-moment-items.ts';
 
 type SubjectType = `${string}.${string}`;
@@ -87,20 +86,11 @@ export type ReadLinksTo = WiredReadPort<
 >;
 
 export interface MomentOptions {
-  readonly conversationThreadID: string;
-
-  // The actor of the agent that works on the conversation, which hears only of its own moments and the
-  // system ones.
-  readonly threadActor: Pick<Actor, 'id'>;
-
   // Who each caller is, and whose each moment is.
   readonly agents: AgentLookup;
 
   // The types of subject that a moment may link to.
   readonly linksTo: readonly [SubjectType, ...SubjectType[]];
-
-  // The user's configured name.
-  readonly ownerName: string;
 
   // The words of what a moment links to, and a search of it. null in an app that has none of it,
   // which then has no links.
@@ -175,7 +165,6 @@ export interface MomentParts {
   readonly kit: MomentKit;
   readonly items: MomentItems;
   readonly search: SearchQueries;
-  readonly messages: Threads<typeof MOMENT_MESSAGE_TYPES>;
   readonly options: MomentOptions;
 }
 

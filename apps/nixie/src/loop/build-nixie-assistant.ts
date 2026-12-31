@@ -228,9 +228,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const keeping = buildNixieNotebook({
     isOwner,
     agents: agentLookup,
-    threadActor: actors.assistant,
     readIsHidden,
-    ownerName,
     describeRecord,
     readIsRetired: (wired, action, subject): Promise<boolean> =>
       remembering.readIsRetired(wired, action, subject),
@@ -266,9 +264,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const momentKeeping = buildNixieMoments({
-    ownerName,
     agents: agentLookup,
-    threadActor: actors.assistant,
     readRecord: threading.readRecord,
     ordinary: chatting.ordinary,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
