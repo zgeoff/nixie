@@ -10430,10 +10430,7 @@ declare module '@heynixie/contract' {
         // field: time
         readonly nowMs: number;
       };
-      readonly refusal: {
-        readonly code: 'unknown-zone';
-        readonly zone: string;
-      };
+      readonly refusal: never;
     };
 
     // Moves the next time of a trigger that repeats to a later time, and returns the next 3 times. Use it when {{ owner.name }} says "later" to something that repeats. The times after it stay as they are. To drop the next time instead, use triggers_skip. It refuses a trigger for one time, and one that has stopped.

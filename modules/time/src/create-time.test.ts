@@ -901,22 +901,6 @@ test('#time.now is offered with its description and a closed empty input', async
   });
 });
 
-test('#time.now refuses and names the zone when the zone setting stops being an IANA zone', async () => {
-  const ctx = await setupTest('2027-06-01T00:00Z');
-
-  ctx.place.zone = 'Mars/Olympus';
-
-  const result = await ctx.act('time.now', {});
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { code: 'unknown-zone', zone: 'Mars/Olympus' },
-    sentence:
-      'The time zone setting is Mars/Olympus, which is not an IANA zone, such as Australia/Sydney.',
-  });
-});
-
 test.each([
   { on: 'time.at', match: { at: Date.parse('2027-06-01T09:00Z') } },
   {
