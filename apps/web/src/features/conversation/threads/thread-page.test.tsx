@@ -94,12 +94,14 @@ function setupTest(
       membershipID: 'aspen-member',
       membershipVersion: 4,
       joined: false,
+      stoppedTriggers: [],
     },
     'conversation.read-removal-preview': {
       threadID: 'orchard',
       membershipID: 'aspen-member',
       agentID: 'agent-aspen',
       pendingActions: 1,
+      stoppedTriggers: [],
     },
   });
 
@@ -898,6 +900,7 @@ test('it shows changed pending work before removing the displayed membership', a
     membershipID: 'aspen-member',
     agentID: 'agent-aspen',
     pendingActions: 2,
+    stoppedTriggers: [],
   });
 
   await ctx.user.click(within(confirm).getByRole('button', { name: 'Remove Aspen' }));

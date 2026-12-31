@@ -1058,7 +1058,7 @@ test('it previews pending approvals and scheduled threads when you retire an age
       defaultAgentID: null,
     });
 
-    return { agentID: 'agent-two' };
+    return { agentID: 'agent-two', stoppedTriggers: [] };
   });
 
   const rendered = renderWithRouter(<AgentsPage />, {
