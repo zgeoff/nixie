@@ -22,20 +22,22 @@ async function setupTest() {
   onTestFinished(() => barn.stop());
 
   const time = { nowMs: 5000 };
-  const inventory: { listKeptFiles?: NonNullable<BackupRequest['listKeptFiles']> } = {};
+
+  const inventory: { listKeptFiles: BackupRequest['listKeptFiles'] } = {
+    listKeptFiles: () => Promise.resolve([]),
+  };
 
   return {
     folder,
     barn,
     inventory,
     time,
-    write: (filesDir: string | null, rootKeyPath: string, to = 'saved') =>
+    write: (filesDir: string, to = 'saved') =>
       writeBackup(barn.store, {
         ...inventory,
         folder: join(folder, to),
         dataPath,
         filesDir,
-        rootKeyPath,
         clock: { now: () => time.nowMs, sleep: () => Promise.resolve() },
         ids: {
           uuid: () => crypto.randomUUID(),
@@ -49,13 +51,11 @@ test('it refuses an incomplete snapshot when the live file is forgotten after co
   const ctx = await setupTest();
 
   const files = join(ctx.folder, 'files');
-  const rootKeyPath = join(ctx.folder, 'root.key');
 
   const saved = await ctx.barn.capability.act('barn.note', { note: 'sealed file' });
 
   invariant(saved.kind === 'done');
   mkdirSync(files);
-  writeFileSync(rootKeyPath, 'a key');
   writeFileSync(join(files, saved.value), 'sealed bytes');
 
   ctx.inventory.listKeptFiles = async (copy) => {
@@ -78,7 +78,7 @@ test('it refuses an incomplete snapshot when the live file is forgotten after co
     return rows.map((row) => ({ name: row.subject_id, sealedBytes: 12 }));
   };
 
-  const answer = await ctx.write(files, rootKeyPath);
+  const answer = await ctx.write(files);
 
   expect({
     answer,
@@ -104,41 +104,17 @@ test('it leaves no copy of the keys when another program takes the folder name m
     return Promise.resolve([]);
   };
 
-  const [ended] = await Promise.allSettled([ctx.write(null, join(ctx.folder, 'root.key'))]);
+  const files = join(ctx.folder, 'files');
+
+  mkdirSync(files);
+
+  const [ended] = await Promise.allSettled([ctx.write(files)]);
 
   expect({
     status: ended.status,
     isPartial: existsSync(join(ctx.folder, 'saved.partial')),
     saved: readdirSync(join(ctx.folder, 'saved')),
   }).toStrictEqual({ status: 'rejected', isPartial: false, saved: ['seeds'] });
-});
-
-test('it refuses a backup with files once the root key file is gone from under a running host', async () => {
-  const ctx = await setupTest();
-
-  const files = join(ctx.folder, 'files');
-
-  mkdirSync(files);
-
-  const answer = await ctx.write(files, join(ctx.folder, 'moved.key'));
-
-  expect({ answer, isWritten: existsSync(join(ctx.folder, 'saved')) }).toStrictEqual({
-    answer: {
-      kind: 'refused',
-      reason: 'no-root-key',
-      detail: expect.stringContaining('moved.key, where no file is'),
-    },
-    isWritten: false,
-  });
-});
-
-test('it never looks for the root key when the files live in the store', async () => {
-  const ctx = await setupTest();
-
-  // A name longer than any file system takes, which a look would throw at.
-  const answer = await ctx.write(null, join(ctx.folder, 'k'.repeat(5000)));
-
-  expect(answer).toStrictEqual({ kind: 'written', copyID: expect.any(String), copyMs: 0 });
 });
 
 test.each([
@@ -149,13 +125,11 @@ test.each([
   const ctx = await setupTest();
 
   const files = join(ctx.folder, 'files');
-  const rootKeyPath = join(ctx.folder, 'root.key');
 
   mkdirSync(join(files, 'older'), { recursive: true });
   symlinkSync(files, join(ctx.folder, 'linked'));
-  writeFileSync(rootKeyPath, 'a key');
 
-  const answer = await ctx.write(files, rootKeyPath, to);
+  const answer = await ctx.write(files, to);
 
   expect({ answer, made: readdirSync(files, { recursive: true }) }).toStrictEqual({
     answer: {
@@ -171,59 +145,26 @@ test('it writes a backup beside the files folder, under a name that starts with 
   const ctx = await setupTest();
 
   const files = join(ctx.folder, 'files');
-  const rootKeyPath = join(ctx.folder, 'root.key');
 
   mkdirSync(files);
-  writeFileSync(rootKeyPath, 'a key');
 
-  ctx.inventory.listKeptFiles = () => Promise.resolve([]);
-
-  const answer = await ctx.write(files, rootKeyPath, 'files-saved');
+  const answer = await ctx.write(files, 'files-saved');
 
   expect(answer).toStrictEqual({ kind: 'written', copyID: expect.any(String), copyMs: 0 });
-});
-
-test('it refuses a folder backup without an inventory before making a copy', async () => {
-  const ctx = await setupTest();
-
-  const files = join(ctx.folder, 'files');
-  const rootKeyPath = join(ctx.folder, 'root.key');
-
-  mkdirSync(files);
-  writeFileSync(rootKeyPath, new Uint8Array(32));
-  writeFileSync(join(files, 'beans'), 'sealed bytes');
-
-  const answer = await ctx.write(files, rootKeyPath);
-
-  expect({
-    answer,
-    isWritten: existsSync(join(ctx.folder, 'saved')),
-    isPartial: existsSync(join(ctx.folder, 'saved.partial')),
-  }).toStrictEqual({
-    answer: {
-      kind: 'refused',
-      reason: 'files-missing',
-      detail: expect.stringContaining('inventory'),
-    },
-    isWritten: false,
-    isPartial: false,
-  });
 });
 
 test('it copies only the files kept by the snapshot and leaves a completed upload in place', async () => {
   const ctx = await setupTest();
 
   const files = join(ctx.folder, 'files');
-  const rootKeyPath = join(ctx.folder, 'root.key');
 
   mkdirSync(files);
-  writeFileSync(rootKeyPath, 'a key');
   writeFileSync(join(files, 'beans'), 'sealed bytes');
   writeFileSync(join(files, 'draft'), 'a completed upload');
 
   ctx.inventory.listKeptFiles = () => Promise.resolve([{ name: 'beans', sealedBytes: 12 }]);
 
-  await ctx.write(files, rootKeyPath);
+  await ctx.write(files);
 
   expect({
     backup: readdirSync(join(ctx.folder, 'saved', 'files')),
@@ -235,10 +176,8 @@ test('it measures the backup through the attachment stage', async () => {
   const ctx = await setupTest();
 
   const files = join(ctx.folder, 'files');
-  const rootKeyPath = join(ctx.folder, 'root.key');
 
   mkdirSync(files);
-  writeFileSync(rootKeyPath, 'a key');
   writeFileSync(join(files, 'beans'), 'sealed bytes');
 
   ctx.inventory.listKeptFiles = () => {
@@ -247,7 +186,7 @@ test('it measures the backup through the attachment stage', async () => {
     return Promise.resolve([{ name: 'beans', sealedBytes: 12 }]);
   };
 
-  const answer = await ctx.write(files, rootKeyPath);
+  const answer = await ctx.write(files);
 
   expect(answer).toStrictEqual({ kind: 'written', copyID: expect.any(String), copyMs: 2500 });
 });

@@ -74,7 +74,9 @@ backs up a nixie on this machine. For the commands in containers, see
 
    Keep `--group-by host`, because each backup has a folder name of its own, and restic otherwise
    keeps every one. When restic can't send a backup, the script stops and leaves the folder in
-   `<backups_folder>`. Send or delete it yourself.
+   `<backups_folder>`. Send or delete it yourself. When nixie or this machine stops during a backup,
+   a folder whose name ends in `.partial` can stay there with a copy of your keys. Delete it once no
+   backup is running.
 
 3. Run the script from your scheduler, as the user that nixie runs as:
 
@@ -310,5 +312,7 @@ want an older copy to bring the item back, delete that copy:
 3. Delete unwanted copies from your storage, and any versions your storage provider retained.
    Include manual backups, restored folders, exports, copies on other disks and the repositories of
    the [old backup job](#upgrade-from-a-release-with-the-backup-job).
-4. Delete any `<data_path>.schema-*` folder and any `<data_path>.damaged-*` file beside the store.
+4. Delete each `.partial` folder that a stopped backup left where you write your backups, because it
+   can hold your keys.
+5. Delete any `<data_path>.schema-*` folder and any `<data_path>.damaged-*` file beside the store.
    Each can hold a copy of the store with its keys, and nixie neither reads nor removes it.

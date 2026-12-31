@@ -117,7 +117,7 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
         folder: join(folder, 'saved'),
         dataPath: files.dataPath,
         filesDir: null,
-        rootKeyPath: files.rootKeyPath,
+        listKeptFiles: () => Promise.resolve([]),
       });
 
       await opened.store.close();
@@ -128,6 +128,7 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
         dataPath: files.dataPath,
         filesDir: null,
         rootKeyPath: files.rootKeyPath,
+        listKeptFiles: () => Promise.resolve([]),
         isConfirmed: true,
         warn: () => {},
       });

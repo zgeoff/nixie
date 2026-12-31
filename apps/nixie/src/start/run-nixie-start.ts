@@ -15,7 +15,6 @@ import {
   createStoreCheck,
   openInstalledStore,
   openNodeFolder,
-  readFoldersIssue,
   readOutage,
   startHeartbeat,
   writeBackup,
@@ -51,15 +50,7 @@ export async function runNixieStart(
   deps: NixieStartDeps,
 ): Promise<number> {
   // Before the socket, which opens beside the data file and would refuse a missing folder first.
-  const issue =
-    checkDataFile(settings.dataPath) ??
-    readFoldersIssue({
-      filesDir: settings.filesDir,
-      dataPath: settings.dataPath,
-      rootKeyPath: settings.rootKeyPath,
-      requestCopiesDir: settings.requestCopies?.folder ?? null,
-      sources: [],
-    });
+  const issue = checkDataFile(settings.dataPath);
 
   if (issue !== null) {
     logRefusal(deps.log, issue);
@@ -390,7 +381,6 @@ async function runUntilStopped(
       folder,
       dataPath: settings.dataPath,
       filesDir: settings.filesDir,
-      rootKeyPath: settings.rootKeyPath,
       listKeptFiles: listKeptInFolder,
       clock: deps.clock,
       ids: deps.ids,

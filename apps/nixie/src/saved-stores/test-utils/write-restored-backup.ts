@@ -13,6 +13,7 @@ export async function writeRestoredBackup(place: BackupPlace): Promise<void> {
     dataPath: place.dataPath,
     filesDir: null,
     rootKeyPath: null,
+    listKeptFiles: () => Promise.resolve([]),
     isConfirmed: true,
     print: (line) => {
       lines.push(line);

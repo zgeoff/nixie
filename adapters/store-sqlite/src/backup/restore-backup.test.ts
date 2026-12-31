@@ -6,7 +6,6 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -97,7 +96,6 @@ function setupTest() {
         folder: join(folder, to),
         dataPath: source,
         filesDir,
-        rootKeyPath: join(folder, 'root.key'),
         listKeptFiles: () => Promise.resolve(kept),
         clock,
         ids,
@@ -112,6 +110,7 @@ function setupTest() {
     dataPath,
     filesDir,
     rootKeyPath: join(folder, 'root.key'),
+    listKeptFiles: () => Promise.resolve([]),
     isConfirmed: true,
     warn: (line) => {
       lines.push(line);
@@ -153,15 +152,9 @@ function setupTest() {
       from: string,
       openLock: typeof openWriterLock = openWriterLock,
       filesDir: string | null = null,
-      listKeptFiles?: BackupRestoreRequest['listKeptFiles'],
+      listKeptFiles: BackupRestoreRequest['listKeptFiles'] = () => Promise.resolve([]),
     ) =>
-      restore(
-        {
-          ...buildRequest(from, filesDir),
-          ...(listKeptFiles === undefined ? {} : { listKeptFiles }),
-        },
-        { ...RESTORE_STEPS, openLock },
-      ),
+      restore({ ...buildRequest(from, filesDir), listKeptFiles }, { ...RESTORE_STEPS, openLock }),
 
     // Restores with some steps in place of the real ones.
     restoreWith: (from: string, steps: Partial<RestoreSteps>) =>
@@ -1416,33 +1409,6 @@ test.each([
   });
 });
 
-test('it refuses a folder restore without an inventory before changing the store or files', async () => {
-  const ctx = setupTest();
-  const destination = ctx.writeFilesFolder('kept-files', { pending: 'a completed upload' });
-
-  await ctx.writeBackupThenForget();
-
-  ctx.writeFilesFolder('saved/files', { beans: 'a picture' });
-
-  const before = ctx.readDataFile();
-
-  const ended = await restoreBackup(ctx.buildRequest('saved', destination));
-
-  expect({
-    ended,
-    databaseKept: ctx.readDataFile().equals(before),
-    destination: ctx.readTexts('kept-files'),
-  }).toStrictEqual({
-    ended: {
-      kind: 'refused',
-      reason: 'files-missing',
-      detail: expect.stringContaining('inventory'),
-    },
-    databaseKept: true,
-    destination: { pending: 'a completed upload' },
-  });
-});
-
 test('it restores only the files kept by the snapshot and preserves other files at the destination', async () => {
   const ctx = setupTest();
   const destination = ctx.writeFilesFolder('kept-files', { pending: 'a completed upload' });
@@ -2133,23 +2099,6 @@ test('it says why a file of the backup cannot be read, and calls it no damage', 
     line: expect.stringMatching(
       /^refused backup-unreadable: the keys\.db in .*saved can't be read: EACCES: permission denied, /u,
     ),
-    leftovers: [],
-  });
-});
-
-test('it refuses when the files folder holds the root key, before it warns or changes anything', async () => {
-  const ctx = setupTest();
-  const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
-
-  linkSync(join(ctx.dataPath, '..', 'root.key'), join(filesDir, 'spare.key'));
-
-  await ctx.writeBackupThenForget();
-
-  const ended = await ctx.restore('saved', openWriterLock, filesDir);
-
-  expect({ ended, lines: ctx.lines, leftovers: ctx.readLeftovers() }).toStrictEqual({
-    ended: 'refused',
-    lines: [expect.stringMatching(/^refused root-key-in-folder: NIXIE_FILES_DIR is /u)],
     leftovers: [],
   });
 });

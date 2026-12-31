@@ -3,7 +3,6 @@ import { basename, dirname, isAbsolute, join } from 'node:path';
 import type { BackupAnswer } from '@heynixie/contract/host';
 import type { Clock, IDSource } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
-import invariant from 'tiny-invariant';
 import type { KeptFile } from '../files-folder/count-missing-files.ts';
 import { countMissingInFolder } from '../files-folder/count-missing-in-folder.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
@@ -11,7 +10,6 @@ import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { copyStore } from './copy-store.ts';
 import { isInside } from './is-inside.ts';
 import { readCopiedStore } from './read-copied-store.ts';
-import { readFileIdentity } from './read-file-identity.ts';
 import { readStoreNames } from './read-store-names.ts';
 import { resolveRealPath } from './resolve-real-path.ts';
 import { writeFilesCopy } from './write-files-copy.ts';
@@ -26,12 +24,8 @@ export interface BackupRequest {
   // The folder the files' bytes live in, or null when they live in the store.
   readonly filesDir: string | null;
 
-  // The root key file that start reads, which the files' copy leaves out. A backup with files refuses
-  // without one.
-  readonly rootKeyPath: string | null;
-
-  // Required when filesDir is set.
-  readonly listKeptFiles?: (store: Store) => Promise<readonly KeptFile[]>;
+  // The files whose bytes live in the folder, by the store it reads.
+  readonly listKeptFiles: (store: Store) => Promise<readonly KeptFile[]>;
 }
 
 // Copies the store with its keys in a file apart.
@@ -98,37 +92,6 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
     };
   }
 
-  if (request.filesDir !== null && request.rootKeyPath === null) {
-    return {
-      kind: 'refused',
-      reason: 'no-root-key-path',
-      detail: `NIXIE_ROOT_KEY_PATH is unset, so the backup can't tell the root key from the files in ${request.filesDir}; set it to the root key file nixie start reads, then back up again`,
-    };
-  }
-
-  const rootKey =
-    request.filesDir === null || request.rootKeyPath === null
-      ? null
-      : await readFileIdentity(request.rootKeyPath);
-
-  if (request.filesDir !== null && rootKey === null) {
-    return {
-      kind: 'refused',
-      reason: 'no-root-key',
-      detail: `NIXIE_ROOT_KEY_PATH names ${String(request.rootKeyPath)}, where no file is, so the backup can't tell the root key from the files in ${request.filesDir}; set it to the root key file nixie start reads, then back up again`,
-    };
-  }
-
-  const listKeptFiles = request.listKeptFiles;
-
-  if (request.filesDir !== null && listKeptFiles === undefined) {
-    return {
-      kind: 'refused',
-      reason: 'files-missing',
-      detail: 'a folder backup needs a file inventory from the distribution',
-    };
-  }
-
   // The backup is whole only once every file that the copied store names is in it, so the store's copy
   // goes into the .partial folder that the rename names last.
   const copyFolder = `${realFolder}.partial`;
@@ -145,12 +108,9 @@ export async function writeBackup(store: Store, request: BackupRequest): Promise
   try {
     // The copy, because a transaction on the live store takes the write lock, which another program
     // may hold. After it, so each file the copied store names was in the folder before it began.
-    const kept =
-      listKeptFiles === undefined
-        ? []
-        : await readCopiedStore(join(copyFolder, COPY_FILES.data), listKeptFiles);
+    const kept = await readCopiedStore(join(copyFolder, COPY_FILES.data), request.listKeptFiles);
 
-    refusal = await writeKeptFiles(copyFolder, request.filesDir, kept, rootKey);
+    refusal = await writeKeptFiles(copyFolder, request.filesDir, kept);
 
     if (refusal === null) {
       renameSync(copyFolder, realFolder);
@@ -180,7 +140,6 @@ async function writeKeptFiles(
   copyFolder: string,
   filesDir: string | null,
   kept: readonly KeptFile[],
-  rootKey: Awaited<ReturnType<typeof readFileIdentity>>,
 ): Promise<string | null> {
   if (filesDir === null) {
     return kept.length === 0
@@ -188,11 +147,9 @@ async function writeKeptFiles(
       : `nixie keeps ${String(kept.length)} files in a folder, and NIXIE_FILES_DIR is unset; set NIXIE_FILES_DIR to the folder nixie start keeps its files in, then back up again`;
   }
 
-  invariant(rootKey !== null, 'a backup with files refuses with no root key');
-
   const copiedFiles = join(copyFolder, BACKUP_FILES_FOLDER);
 
-  await writeFilesCopy(filesDir, copiedFiles, kept, rootKey);
+  await writeFilesCopy(filesDir, copiedFiles, kept);
 
   const counted = await countMissingInFolder({
     filesDir: copiedFiles,

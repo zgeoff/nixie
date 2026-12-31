@@ -1,5 +1,4 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
@@ -11,10 +10,7 @@ import { startBarnHost } from './start-barn-host.ts';
 async function setupTest() {
   const folder = createTempDir('seed-lost-copy-key').path;
   const dataPath = join(folder, 'nixie.db');
-  const rootKeyPath = join(folder, 'root.key');
   const saved = join(folder, 'saved');
-
-  writeFileSync(rootKeyPath, 'a key');
 
   const barn = await startBarnHost({
     path: dataPath,
@@ -33,7 +29,7 @@ async function setupTest() {
         folder: saved,
         dataPath,
         filesDir: null,
-        rootKeyPath,
+        listKeptFiles: () => Promise.resolve([]),
         clock: { now: () => 5000, sleep: () => Promise.resolve() },
         ids: {
           uuid: () => crypto.randomUUID(),

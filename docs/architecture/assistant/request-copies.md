@@ -59,7 +59,7 @@ takes longer. It checks again when the user downloads a copy because the user mi
 copies on another device while the file was opening. The download bypasses the ordinary record of an
 action's result, which would otherwise keep the same words again.
 
-nixie keeps the files outside the folders it [backs up](../platform/backups.md). An
+A [backup](../platform/backups.md) leaves out the files. An
 [export of the log](../../runbooks/export-the-log.md) leaves out the keys.
 
 nixie removes the oldest copies as they reach the limits on age or space. A restored server waits

@@ -19,7 +19,7 @@ export async function writeStoryBackup(store: Store, place: BackupPlace): Promis
     ...place,
     ids: systemIDs,
     filesDir: null,
-    rootKeyPath: null,
+    listKeptFiles: () => Promise.resolve([]),
   });
 
   invariant(written.kind === 'written', () => `not backed up: ${JSON.stringify(written)}`);

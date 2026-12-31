@@ -53,8 +53,7 @@ export async function writeRestoredStore(work: RestoreWork): Promise<RestoredBac
     return damaged;
   }
 
-  const listKept = request.listKeptFiles;
-  const kept = listKept === undefined ? [] : await readCopiedStore(files.backupData, listKept);
+  const kept = await readCopiedStore(files.backupData, request.listKeptFiles);
 
   const counted = await countMissingInFolder({
     filesDir: files.filesCopy?.from ?? null,

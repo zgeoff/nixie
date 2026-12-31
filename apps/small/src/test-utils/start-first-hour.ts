@@ -227,7 +227,7 @@ export async function startFirstHour(startMs: number) {
           folder: saved,
           dataPath: files.dataPath,
           filesDir: null,
-          rootKeyPath: files.rootKeyPath,
+          listKeptFiles: () => Promise.resolve([]),
         });
 
         await opened.store.close();
@@ -240,6 +240,7 @@ export async function startFirstHour(startMs: number) {
           dataPath: files.dataPath,
           filesDir: null,
           rootKeyPath: files.rootKeyPath,
+          listKeptFiles: () => Promise.resolve([]),
           isConfirmed: true,
           warn: () => {},
         });

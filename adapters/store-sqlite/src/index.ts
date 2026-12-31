@@ -1,11 +1,4 @@
 export { createStageCleanup } from './backup/create-stage-cleanup.ts';
-
-export {
-  readFoldersIssue,
-  type FoldersIssue,
-  type GuardedFolders,
-} from './backup/read-folders-issue.ts';
-
 export { restoreBackup } from './backup/restore-backup.ts';
 export type { BackupRestoreRequest, RestoredBackup } from './backup/types.ts';
 export { writeBackup, type BackupRequest } from './backup/write-backup.ts';
