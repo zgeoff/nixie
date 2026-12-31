@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.213.0](https://github.com/zgeoff/nixie/compare/v0.212.1...v0.213.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **threads:** let a trigger carry a note and wake a thread ([#3097](https://github.com/zgeoff/nixie/issues/3097))
+
+### Features
+
+* **threads:** let a trigger carry a note and wake a thread ([#3097](https://github.com/zgeoff/nixie/issues/3097)) ([99cf167](https://github.com/zgeoff/nixie/commit/99cf167f7c1b3450102a0317de154b301e3b0554))
+
 ## [0.212.1](https://github.com/zgeoff/nixie/compare/v0.212.0...v0.212.1) (2026-12-31)
 
 
