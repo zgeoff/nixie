@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.211.0](https://github.com/zgeoff/nixie/compare/v0.210.1...v0.211.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **web:** support current evergreen browsers alone ([#3087](https://github.com/zgeoff/nixie/issues/3087))
+* **time:** drop a refusal that time.now never gives ([#3078](https://github.com/zgeoff/nixie/issues/3078))
+* **backup:** the host's backup call no longer refuses with no-root-key-path or no-root-key.
+
+### Features
+
+* **backup:** carry on past missing attachments and list them ([#3068](https://github.com/zgeoff/nixie/issues/3068)) ([d105c9b](https://github.com/zgeoff/nixie/commit/d105c9b31d146db87d7bfb6758cd3588182eb986))
+* **restore:** restore over a store that is damaged ([#3010](https://github.com/zgeoff/nixie/issues/3010)) ([7542cd9](https://github.com/zgeoff/nixie/commit/7542cd9db92fcb3e1e4a5f017876c53b5ca430f3))
+
+
+### Bug Fixes
+
+* **coding:** take a closed session off the list ([#3073](https://github.com/zgeoff/nixie/issues/3073)) ([e538db0](https://github.com/zgeoff/nixie/commit/e538db0c6760d95403f495ac321ee39b46c446b2))
+* **computer-guest:** keep shadow roots in a saved page ([#3075](https://github.com/zgeoff/nixie/issues/3075)) ([61f28f5](https://github.com/zgeoff/nixie/commit/61f28f54258251f9114eaaa1adda6ab1d022e31c))
+* **conversation:** end the open turns of an agent you retire ([#3084](https://github.com/zgeoff/nixie/issues/3084)) ([a538476](https://github.com/zgeoff/nixie/commit/a538476234fda07989ae5f14a61c6e481a877a6f))
+* **deps:** override glob past its moderate advisory ([a59e4d9](https://github.com/zgeoff/nixie/commit/a59e4d91c190369db5ca8f9c28c1cefce0625f09))
+* **web:** name the thread that an approval came from ([#3077](https://github.com/zgeoff/nixie/issues/3077)) ([d8a4404](https://github.com/zgeoff/nixie/commit/d8a44043f46a34d04b6a617a157ba1c12625e0e2))
+
+
+### Code Refactoring
+
+* **backup:** drop checks for files that no backup copies ([#3011](https://github.com/zgeoff/nixie/issues/3011)) ([0da7323](https://github.com/zgeoff/nixie/commit/0da7323b82166cc1d2a66eeab9a3706bae565348))
+* **time:** drop a refusal that time.now never gives ([#3078](https://github.com/zgeoff/nixie/issues/3078)) ([b859711](https://github.com/zgeoff/nixie/commit/b8597117a149ca21d2750c08cad002dfefef3017))
+* **web:** support current evergreen browsers alone ([#3087](https://github.com/zgeoff/nixie/issues/3087)) ([932f0da](https://github.com/zgeoff/nixie/commit/932f0da7bf17efebcc6fbe1bb4ac1a9e6580cfd9))
+
 ## [0.210.1](https://github.com/zgeoff/nixie/compare/v0.210.0...v0.210.1) (2026-12-30)
 
 
