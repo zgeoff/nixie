@@ -12,7 +12,9 @@ flowchart LR
     Post[Message or reminder] --> History[Thread history]
     History --> First[First agent's inbox]
     History --> Second[Second agent's inbox]
-    Trigger[Matching event] --> First
+    Trigger[Trigger fires] --> First
+    Trigger --> Second
+    Trigger -->|Note| History
     First --> Turn[Agent turn]
     Turn -->|Reply| History
 ```
@@ -28,15 +30,14 @@ inbox hears about it once, at the earliest time either allows. Other news can ar
 agent starts work and join the same wake-up.
 
 A trigger belongs to a thread, and by default wakes every agent there. nixie reads who is there when
-the trigger fires, so an agent that joined later hears it, and it stands when its setter leaves or
-is retired. nixie skips an agent that may not use the events, such as one without the mail account.
-The thread holds the trigger, so it carries none of its setter's limits. A trigger that names one
-agent keeps those limits and wakes that agent alone. nixie stops it when the agent leaves or is
-retired, and lists it in the result.
+the trigger fires, so an agent that joined later hears it. The trigger stands when its setter leaves
+or is retired. nixie skips an agent that may not use the events, such as one without the mail
+account. The thread holds the trigger, so it carries none of its setter's limits. A trigger that
+names one agent keeps those limits and wakes that agent alone. nixie stops it when the agent leaves
+or is retired.
 
 A trigger can carry a note. When it fires, nixie posts one message to the thread with the note and
-who set it, and wakes the agents with the news in the same step. A trigger sends no notice to a
-phone.
+who set it, and wakes the agents with the news in the same step.
 
 ## Who gets the next step
 

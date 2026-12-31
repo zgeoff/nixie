@@ -78,5 +78,5 @@ The wait follows the [rules of any trigger](threads.md#which-news-wakes-the-thre
 it wakes every agent in its thread. A message to any agent in the main conversation breaks the
 silence.
 
-The heartbeat, which wakes an idle conversation, belongs to the main conversation in the same way.
-Every agent there gets one after its own last turn there has been over for the set time.
+The heartbeat, which wakes an idle conversation, belongs to the main conversation. Every agent there
+gets one after its own last turn there has been over for the set time.

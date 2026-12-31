@@ -15,7 +15,7 @@ tables are in order, from what you see each day to what runs underneath.
 | Scheduled thread | A schedule for opening a fresh thread with an agent and a first message.                                                                                                 |
 | Thread           | A line of work where you and participating agents can post messages. See [threads, triggers and timers](architecture/assistant/threads.md).                              |
 | Transcript       | What the model reads as the history of a thread. nixie opens a new one after a summary or a fresh start. See [the conversation](architecture/assistant/conversation.md). |
-| Trigger          | An event an agent waits for in a thread, such as a matching email.                                                                                                       |
+| Trigger          | An event or a time that wakes the agents of a thread, such as a matching email.                                                                                          |
 | Turn             | One stretch of an agent's work in a thread. The agent can use tools, post a reply or end silently.                                                                       |
 
 ## What happens to your messages
