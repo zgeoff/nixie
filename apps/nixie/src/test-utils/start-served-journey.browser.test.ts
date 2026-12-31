@@ -2439,7 +2439,9 @@ test('it shows the recorded reply author, peer origin and wake limit on the orig
   await page.signIn();
   await page.waitForText('The path by the pond is clear.');
   await page.waitForText('No agent woke for the post.');
-  await page.waitForText('Tide path survey');
+
+  // The sidebar can already show the subject while the message still waits for its source.
+  await page.waitForSelector(`main li a[href="/threads/${sourceID}"]`);
 
   const source = await page.view.evaluate(`(() => {
     const row = [...document.querySelectorAll('main li')].find((item) =>

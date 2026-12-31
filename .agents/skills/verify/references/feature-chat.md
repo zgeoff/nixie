@@ -12,8 +12,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
   assistant".
 - tool-calls: while the agent works, open a line of tools in the conversation. After a reply, press
   the blocks below it to see how the agent answered. Open a tool to read its input and result. For
-  text over 600 characters, press the button such as "Show all 4,812 characters". Reload and open
-  the same reply again.
+  text over 600 characters, press "Show all" with the character count. Reload and open the same
+  reply again.
 - memories: when a turn was shown memories, its line counts them. Open the line to see the list.
 - cut-in: when you send a message while the assistant writes, that answer ends. The words it had
   stay under a name that ends in "· unfinished", until you reload or leave the page. "This turn was
@@ -84,8 +84,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 
 - Press "Yap" for the original conversation. On a phone, press "Browse threads" to see the list.
   Choose a recent thread or press "All threads". Type into "Message" and press "Send".
-- Pin a thread and reload. Check that you can reopen it under "Pinned" in the same browser. Unpin it
-  and check that you can still find it by subject.
+- Pin a thread and reload in the same browser. Reopen it under "Pinned", then unpin it and find it
+  by subject.
 
 ## How to drive it
 
