@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { findValueShape } from './find-value-shape.ts';
 
 test('it finds the noun and the parts of a secret’s own sites before those of its feature', () => {
-  const shape = findValueShape(
+  const shape: unknown = findValueShape(
     {
       kind: 'own',
       sites: {
@@ -18,7 +18,7 @@ test('it finds the noun and the parts of a secret’s own sites before those of 
     },
   );
 
-  expect<unknown>(shape).toStrictEqual({
+  expect(shape).toStrictEqual({
     kind: 'typed',
     noun: 'gate pass',
     parts: { serial: { hide: 'as-text' } },
