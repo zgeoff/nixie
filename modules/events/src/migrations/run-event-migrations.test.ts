@@ -9,6 +9,14 @@ import { NOTES_OWNER, buildNotesProjection } from '../test-utils/build-notes-pro
 import type { EventMigration, OwnedProjections } from '../types.ts';
 
 async function setupTest() {
+  let drawn = 0;
+
+  const drawID = () => {
+    drawn += 1;
+
+    return `id-${String(drawn)}`;
+  };
+
   const store = await createTestStore([EVENTS_OWNER, NOTES_OWNER, KEYED_OWNER]);
 
   const notes = buildOwnedProjections(NOTES_OWNER, [buildNotesProjection(1)]);
@@ -31,7 +39,7 @@ async function setupTest() {
   ) => {
     const log = openEventLog({
       keyRing: openLocalKeyRing(new Uint8Array(32).fill(1)),
-      ids: { uuid: () => crypto.randomUUID() },
+      ids: { uuid: drawID },
       projections,
       inMemory: [],
       migrations: [{ owner: 'notes', migrations }],

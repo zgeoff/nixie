@@ -82,8 +82,14 @@ async function setupTest() {
   return {
     store,
     log,
-    startOn,
-    start: (migrations: readonly EventMigration[] | null) => startOn(store, migrations),
+    attempt: (migrations: readonly EventMigration[] | null) => startOn(store, migrations),
+
+    // Fails the test when the start refuses.
+    start: async (migrations: readonly EventMigration[], on: Store = store) => {
+      const started = await startOn(on, migrations);
+
+      invariant(started.kind === 'started', () => JSON.stringify(started));
+    },
 
     plant: (
       eventID: string,
@@ -269,7 +275,7 @@ test('it leaves the events of a feature that is left out, and migrates them when
 
   await ctx.plant('fig', { time: 7 });
 
-  const without = await ctx.start(null);
+  const without = await ctx.attempt(null);
   const [left] = await ctx.readEvents();
 
   await ctx.start([ctx.rename]);
@@ -291,7 +297,7 @@ test('it refuses a start whose up throws part way, names the event, and leaves e
 
   const before = await ctx.readEvents();
 
-  const refused = await ctx.start([
+  const refused = await ctx.attempt([
     ctx.rename,
     {
       name: 'split-due-at',
@@ -308,7 +314,7 @@ test('it refuses a start whose up throws part way, names the event, and leaves e
 
   // The refusal rolled back the record of the first migration too, so this start runs it.
   const events = await ctx.readEvents();
-  const started = await ctx.start([ctx.rename]);
+  const started = await ctx.attempt([ctx.rename]);
 
   expect({ refused, events, started }).toStrictEqual({
     refused: {
@@ -323,17 +329,35 @@ test('it refuses a start whose up throws part way, names the event, and leaves e
 });
 
 test.each([
-  { gives: 'null for a present event', next: { clear: {}, payload: null } },
-  { gives: 'a payload that is no JSON', next: { clear: {}, payload: { dueAt: undefined } } },
-  { gives: 'a clear that is no JSON object', next: { clear: [], payload: {} } },
+  {
+    gives: 'null for a present event',
+    next: { clear: {}, payload: null },
+    why: 'its up must return a JSON object as the payload, or null for an erased event',
+  },
+  {
+    gives: 'a payload that is no JSON',
+    next: { clear: {}, payload: { dueAt: undefined } },
+    why: 'its up must return a JSON object as the payload, or null for an erased event',
+  },
+  {
+    gives: 'a clear that is no JSON object',
+    next: { clear: [], payload: {} },
+    why: 'its up returned a clear that is no JSON object',
+  },
 ])('it refuses a start whose up gives $gives', async (row) => {
   const ctx = await setupTest();
 
   await ctx.plant('fig', { time: 7 });
 
-  const refused = await ctx.start([{ name: 'spoil', kinds: ['plot.planted'], up: () => row.next }]);
+  const refused = await ctx.attempt([
+    { name: 'spoil', kinds: ['plot.planted'], up: () => row.next },
+  ]);
 
-  expect(refused).toMatchObject({ kind: 'refused', reason: 'migrate' });
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    reason: 'migrate',
+    detail: `the event migration plot.spoil stopped at event fig: ${row.why}. Every event is as it was`,
+  });
 });
 
 test('it refuses a start whose up gives an erased event words', async () => {
@@ -342,7 +366,7 @@ test('it refuses a start whose up gives an erased event words', async () => {
   await ctx.plant('fig', { time: 7 });
   await ctx.forget('fig');
 
-  const refused = await ctx.start([
+  const refused = await ctx.attempt([
     {
       name: 'invent',
       kinds: ['plot.planted'],
@@ -350,7 +374,12 @@ test('it refuses a start whose up gives an erased event words', async () => {
     },
   ]);
 
-  expect(refused).toMatchObject({ kind: 'refused', reason: 'migrate' });
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    reason: 'migrate',
+    detail:
+      'the event migration plot.invent stopped at event fig: its up must return a JSON object as the payload, or null for an erased event. Every event is as it was',
+  });
 });
 
 test('it refuses a start on an event that does not open, and names it', async () => {
@@ -360,7 +389,7 @@ test('it refuses a start on an event that does not open, and names it', async ()
 
   await seedDamagedPayload(ctx.store, 'fig');
 
-  const refused = await ctx.start([ctx.rename]);
+  const refused = await ctx.attempt([ctx.rename]);
 
   expect(refused).toStrictEqual({
     kind: 'refused',
@@ -377,7 +406,7 @@ test('it refuses a start whose rebuild fails after a migration, without the word
 
   const before = await ctx.readEvents();
 
-  const refused = await ctx.start([
+  const refused = await ctx.attempt([
     {
       name: 'spread-blight',
       kinds: ['plot.planted'],
@@ -404,7 +433,7 @@ test('it refuses a start whose rebuild meets a damaged event of another kind, an
 
   await seedDamagedPayload(ctx.store, 'rain');
 
-  const refused = await ctx.start([ctx.rename]);
+  const refused = await ctx.attempt([ctx.rename]);
 
   expect(refused).toStrictEqual({
     kind: 'refused',
@@ -419,7 +448,7 @@ test('it refuses a store that holds an event migration this older release does n
   await ctx.plant('fig', { time: 7 });
   await ctx.start([ctx.rename]);
 
-  const refused = await ctx.start([]);
+  const refused = await ctx.attempt([]);
 
   expect(refused).toStrictEqual({
     kind: 'refused',
@@ -449,7 +478,7 @@ test('it runs the migrations that a restored older backup lacks, in list order',
     up: (event) => ({ ...event, payload: event.payload && { plan: event.payload } }),
   } satisfies EventMigration;
 
-  await ctx.startOn(backup, [ctx.rename, nest, wrap]);
+  await ctx.start([ctx.rename, nest, wrap], backup);
 
   const [event] = await ctx.readEventsOf(backup);
 
