@@ -1,9 +1,6 @@
 // oxlint-disable new-cap -- oRPC names a procedure's typed errors by their upper-case codes
-import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { TransportImplementer } from '../create-transport-implementer.ts';
-import { pickServedType } from '../files/pick-served-type.ts';
-import { servedFileSchema } from '../files/served-file-schema.ts';
 import { readClose } from '../sessions/read-close.ts';
 import type { SignInErrors, SignedIn } from '../sessions/require-signed-in.ts';
 import { toSessionCaller } from '../sessions/to-session-caller.ts';
@@ -15,8 +12,7 @@ import { writeAction } from './write-action.ts';
 import type { ActScope } from './write-action.ts';
 import { writeTappedAction } from './write-tapped-action.ts';
 
-// list, act, find and download over the caller's own capability. Adding an operation changes
-// none of them.
+// list, act and find over the caller's own capability. Adding an operation changes none of them.
 export function createOperationProcedures(
   implementer: TransportImplementer,
   ports: HTTPTransportOptions,
@@ -84,39 +80,9 @@ export function createOperationProcedures(
 
       return found;
     }),
-
-    download: implementer.download.handler(async (options) => {
-      const errors = options.errors;
-      const scope = openScope(options.context.openFor(options.input.operation), errors);
-      const listing = scope.capability.findListing(options.input.operation);
-
-      if (listing === null || !isFileOutput(listing.output)) {
-        throw errors.NOT_A_FILE();
-      }
-
-      const result = await writeAction(scope, options.input, options.signal);
-
-      invariant(result.kind !== 'diverged', 'an act with no key came back diverged');
-
-      if (result.kind !== 'done') {
-        throw errors.NOT_DONE({ data: result });
-      }
-
-      const file = servedFileSchema.parse(result.value);
-
-      options.context.resHeaders?.set('x-content-type-options', 'nosniff');
-
-      return new File([Uint8Array.fromBase64(file.base64)], file.name, {
-        type: pickServedType(file.mediaType),
-      });
-    }),
   };
 }
 
 function toCaller(signedIn: SignedIn): Caller {
   return signedIn.kind === 'reader' ? signedIn : toSessionCaller(signedIn.session);
-}
-
-function isFileOutput(schema: Readonly<Record<string, unknown>>): boolean {
-  return isRecord(schema) && schema['type'] === 'object' && schema['field'] === 'file';
 }

@@ -51,7 +51,6 @@ export function createTransportImplementer(signIn: SessionPort) {
     // What a reader's token may call too.
     list: caller.operations.list,
     act: caller.operations.act,
-    download: caller.operations.download,
 
     // Everything else, for a live and open session.
     forSession: bare.use((options) => {

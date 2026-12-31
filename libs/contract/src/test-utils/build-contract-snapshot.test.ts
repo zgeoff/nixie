@@ -19,7 +19,7 @@ test('it snapshots each procedure by its dotted path, with its input, output and
   const read = oc
     .errors({
       NOT_FOUND: { data: z.object({ noteID: z.string() }) },
-      NOT_DONE: {},
+      STOPPED: {},
       SHELF_CLOSED: {},
     })
     .input(z.object({ noteID: z.string() }))
@@ -47,7 +47,7 @@ test('it snapshots each procedure by its dotted path, with its input, output and
         },
       ],
       errors: {
-        NOT_DONE: { status: 409, data: null },
+        STOPPED: { status: 503, data: null },
         SHELF_CLOSED: { status: 500, data: null },
         NOT_FOUND: {
           status: 404,
