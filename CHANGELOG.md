@@ -3,6 +3,14 @@
 ## [0.212.1](https://github.com/zgeoff/nixie/compare/v0.212.0...v0.212.1) (2026-12-31)
 
 
+### ⚠ BREAKING CHANGES
+
+* **nixie:** a store that still holds tasks must start once on 0.211.0 before it moves to this release, because later releases can't turn tasks into threads and don't show them.
+
+### Code Refactoring
+
+* **nixie:** remove the conversion from tasks to threads ([#3091](https://github.com/zgeoff/nixie/issues/3091)) ([f4c2769](https://github.com/zgeoff/nixie/commit/f4c276930ee5b9ae44d6167feb6c6fdc35a4136f))
+
 ### Bug Fixes
 
 * **deps:** update glob to fix advisories ([#3093](https://github.com/zgeoff/nixie/issues/3093)) ([dfc7c20](https://github.com/zgeoff/nixie/commit/dfc7c20088651136df32e9334d4bd8e250f158e9))
