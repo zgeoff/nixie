@@ -1801,6 +1801,50 @@ test.each([
   });
 });
 
+test('it moves a damaged store aside and lists the attachment that the backup lacks', async () => {
+  const ctx = setupTest();
+
+  const source = ctx.writeFilesFolder('source-files', {
+    beans: 'a picture',
+    rain: 'a recording',
+  });
+
+  const destination = ctx.writeFilesFolder('kept-files', {});
+
+  const kept = [
+    { name: 'beans', sealedBytes: 9, mediaType: 'image/png', uploadedAtMs: 1000 },
+    { name: 'rain', sealedBytes: 11, mediaType: 'audio/wav', uploadedAtMs: 2000 },
+  ];
+
+  await ctx.writeBackupThenForget();
+  await ctx.backup('incomplete', ctx.dataPath, source, kept);
+
+  ctx.removeFile(join('incomplete', 'files', 'beans'));
+
+  writeFileSync(ctx.dataPath, 'these bytes are not a database file, only plain text');
+
+  const ended = await restoreBackup({
+    ...ctx.buildRequest('incomplete', destination),
+    listKeptFiles: () => Promise.resolve(kept),
+  });
+
+  expect({
+    ended,
+    aside: readFileSync(`${ctx.dataPath}.damaged-5000`, 'utf8'),
+    destination: ctx.readTexts('kept-files'),
+  }).toStrictEqual({
+    ended: {
+      kind: 'restored',
+      files: {
+        kept: 2,
+        missing: [{ fileID: 'beans', mediaType: 'image/png', uploadedAtMs: 1000 }],
+      },
+    },
+    aside: 'these bytes are not a database file, only plain text',
+    destination: { rain: 'a recording' },
+  });
+});
+
 test('it leaves a damaged store in place when the backup is refused', async () => {
   const ctx = setupTest();
 
