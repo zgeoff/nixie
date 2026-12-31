@@ -560,6 +560,19 @@ test.each([
   },
 );
 
+test('it takes a repeat that comes each minute, with no minimum gap', async () => {
+  const ctx = await setupTest('2027-06-01T00:00Z');
+
+  const set = await ctx.setWait({
+    on: 'time.repeats',
+    match: { schedule: { repeat: { frequency: 'minutely' } } },
+  });
+
+  const waits = await ctx.listWaits();
+
+  expect({ kind: set.kind, waits: waits.length }).toStrictEqual({ kind: 'done', waits: 1 });
+});
+
 test('it refuses a schedule it cannot read, in the words of the timers', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 
