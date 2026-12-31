@@ -2747,7 +2747,7 @@ test('it fires an agent trigger after restart in the inbox that set it', async (
   }).toStrictEqual({
     input: expect.arrayContaining([expect.stringContaining('Open the field notes.')]),
     contextFailed: false,
-    fields: ['until', 'when', 'windowMinutes'],
+    fields: ['agentID', 'note', 'until', 'when', 'windowMinutes'],
   });
 });
 

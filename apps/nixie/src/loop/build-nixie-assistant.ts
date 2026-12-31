@@ -45,7 +45,7 @@ import { buildNixieThreads } from './build-nixie-threads.ts';
 import { buildNixieTimedInput } from './build-nixie-timed-input.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
 import { collectNixieOperations } from './collect-nixie-operations.ts';
-import { CONVERSATION_TRIGGERS, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
+import { SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeReadCallOpening } from './make-read-call-opening.ts';
 import { readSpecialThreadName } from './read-special-thread-name.ts';
@@ -70,11 +70,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     scrubText: needs.secretsService.scrubText,
     stopMembershipTriggers: (wired, participant) =>
       threading.stopTriggersForInbox(wired, participant.inboxID),
-    handOnTriggers: (wired, participant, heir) =>
-      threading.handOnTriggers(wired, participant.inboxID, {
-        inboxID: heir.inboxID,
-        triggers: CONVERSATION_TRIGGERS,
-      }),
+    readMembershipTriggers: (wired, participant) =>
+      threading.readInboxTriggers(wired, participant.inboxID),
   });
 
   const legacy = createLegacyTasks(
@@ -85,6 +82,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const timed = buildNixieTimedInput(
     ordinary,
     (): ReturnType<typeof createConversation>['ordinary'] => chatting.ordinary,
+    {
+      ownerName,
+      originalActorID: actors.assistant.id,
+      isUser: (actorID): boolean => actorID === actors.owner.id || actorID === actors.host.id,
+      readRegistry: (): ReturnType<typeof buildNixieAgents> => registry,
+      listColumn: reach.forKind,
+    },
   );
 
   const inboxes = buildNixieThreads({
@@ -334,27 +338,52 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readWaitingQuestions: needs.readWaitingQuestions,
     readRetirementWork: async (wired, agentID) => {
       const schedules = await chatting.readSchedulesForAgent(wired, agentID);
+      const memberships = await chatting.ordinary?.readAgentMemberships(wired, agentID);
 
-      return schedules.map((item) => ({
-        id: item.scheduleID,
-        label: 'Scheduled thread to cancel',
-        text: item.message,
-      }));
+      const triggers: { id: string; label: string; text: string }[] = [];
+
+      for (const membership of memberships ?? []) {
+        for (const trigger of await threading.readInboxTriggers(wired, membership.inboxID)) {
+          triggers.push({
+            id: trigger.triggerID,
+            label: 'Trigger to stop',
+            text: trigger.note ?? trigger.triggerID,
+          });
+        }
+      }
+
+      return [
+        ...schedules.map((item) => ({
+          id: item.scheduleID,
+          label: 'Scheduled thread to cancel',
+          text: item.message,
+        })),
+        ...triggers,
+      ];
     },
     onRetire: async (wired, agentID) => {
       await needs.onRetireAgent(wired, agentID);
       await chatting.cancelSchedulesForAgent(wired, agentID);
 
-      const heirs = await chatting.ordinary?.readHeirs(wired, agentID);
+      const memberships = await chatting.ordinary?.readAgentMemberships(wired, agentID);
 
-      for (const left of heirs ?? []) {
-        await threading.handOnTriggers(wired, left.inboxID, {
-          inboxID: left.heirInboxID,
-          triggers: CONVERSATION_TRIGGERS,
-        });
+      const stopped: { triggerID: string; threadID: string; note: string | null }[] = [];
+
+      for (const membership of memberships ?? []) {
+        const ended = await threading.stopTriggersForInbox(wired, membership.inboxID);
+
+        for (const trigger of ended) {
+          stopped.push({
+            triggerID: trigger.triggerID,
+            threadID: membership.threadID,
+            note: trigger.note,
+          });
+        }
       }
 
       await chatting.stopTurnsForAgent(wired, agentID);
+
+      return stopped;
     },
     readCloneTexts: (wired, source) =>
       instructing.readAgentTexts(wired, {

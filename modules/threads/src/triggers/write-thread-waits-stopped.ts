@@ -1,14 +1,18 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { ThreadsScope } from '../types.ts';
-import type { TriggerDeps } from './types.ts';
+import { readInboxWaits } from './read-inbox-waits.ts';
+import type { StoppedTrigger, TriggerDeps } from './types.ts';
 import { writeWaitStopped } from './write-wait-stopped.ts';
 
-// Ends each wait that wakes a thread that ended for good. What a wait already delivered stays.
+// Ends each wait that wakes a thread that ended for good, and returns those that the list showed.
+// What a wait already delivered stays.
 export async function writeThreadWaitsStopped(
   tx: WriteTx<ThreadsScope>,
   deps: Pick<TriggerDeps, 'getKnown'>,
   threadID: string,
-): Promise<void> {
+): Promise<readonly StoppedTrigger[]> {
+  const listed = await readInboxWaits(tx, threadID);
+
   const rows = await tx.db
     .selectFrom('threads_waits')
     .selectAll()
@@ -19,4 +23,6 @@ export async function writeThreadWaitsStopped(
   for (const row of rows) {
     await writeWaitStopped(tx, deps, row);
   }
+
+  return listed;
 }

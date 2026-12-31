@@ -534,12 +534,6 @@ test.each([
     'That time has already passed. Pick a time in the future. It is 2027-06-01T02:00:00+02:00 now.',
   ],
   [
-    'a schedule with less than 5 minutes between two times',
-    'time.repeats',
-    { schedule: { repeat: { frequency: 'daily', at: ['09:00', '09:04'] } } },
-    'Times must come at least 5 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
-  ],
-  [
     'a schedule that never comes',
     'time.repeats',
     {

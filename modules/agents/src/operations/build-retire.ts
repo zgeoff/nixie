@@ -18,7 +18,7 @@ export function buildRetire(
     toolName: 'agents_retire',
     description: [
       'Retires an agent and returns its agentID. Use it when an agent should stop working permanently.',
-      'Its open actions stop and its name stays on what it did.',
+      'Its open actions stop, the triggers that wake it alone stop and are returned, and its name stays on what it did.',
     ].join(' '),
     input: agentInputSchema,
     output: retireOutputSchema,
@@ -82,9 +82,12 @@ export function buildRetire(
       // In the same transaction, so no capability of the agent outlives its retirement.
       await tx.stopCause(plan.lifetime);
       await tx.withdrawQuestions(subject);
-      await parts.options.onRetire?.(tx.wired, input.agentID);
 
-      return done(retireOutputSchema.parse({ agentID: input.agentID }));
+      const stopped = await parts.options.onRetire?.(tx.wired, input.agentID);
+
+      return done(
+        retireOutputSchema.parse({ agentID: input.agentID, stoppedTriggers: stopped ?? [] }),
+      );
     },
   };
 }

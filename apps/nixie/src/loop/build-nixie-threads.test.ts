@@ -348,19 +348,21 @@ test('it stops a departing agent’s trigger across restart and rejoin while a p
   const agentID = field.id('agents.agent').parse(joined.guest.agentID);
   const nextMinute = Math.ceil(ctx.clock.now() / 60_000) * 60_000 + 60_000;
 
-  const triggers = [nextMinute, nextMinute + 180_000].map((atMs) => ({
-    name: 'triggers_set',
-    input: {
-      when: { on: 'time.at', match: { at: new Date(atMs).toISOString().slice(0, 16) } },
-    },
-  }));
+  const buildTriggers = (named: string) =>
+    [nextMinute, nextMinute + 180_000].map((atMs) => ({
+      name: 'triggers_set',
+      input: {
+        when: { on: 'time.at', match: { at: new Date(atMs).toISOString().slice(0, 16) } },
+        agentID: named,
+      },
+    }));
 
   ctx.scripted.push(
-    { when: ctx.isOriginal, toolUses: triggers.slice(1) },
+    { when: ctx.isOriginal, toolUses: buildTriggers(ctx.original.agentID).slice(1) },
     { ...ctx.silent, when: ctx.isOriginal },
     {
       when: ctx.isGuest,
-      toolUses: triggers,
+      toolUses: buildTriggers(joined.guest.agentID),
     },
     { ...ctx.silent, when: ctx.isGuest },
   );

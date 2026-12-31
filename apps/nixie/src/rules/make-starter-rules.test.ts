@@ -253,6 +253,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'coding.choose': { codingID: 'coding-1' },
     'coding.message': { codingID: 'coding-1', text: 'How far are you?' },
     'coding.stop': { codingID: 'coding-1' },
+    'threads.stop-wait': { triggerID: 'trigger-1' },
     'time.skip': { triggerID: 'trigger-1' },
     'time.postpone': { triggerID: 'trigger-1', until: 4_000_000_000_000 },
     'skills.write': { name: 'garden', files: [{ path: 'SKILL.md', text: 'Water at six.' }] },

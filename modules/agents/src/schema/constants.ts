@@ -137,7 +137,21 @@ export const agentInputSchema = z.strictObject({
 
 export type AgentInput = z.infer<typeof agentInputSchema>;
 
-export const retireOutputSchema = z.strictObject({ agentID: agentIDSchema });
+const stoppedTriggerSchema = z.strictObject({
+  triggerID: z.string(),
+  threadID: z.string(),
+  note: z.string().nullable(),
+});
+
+const stoppedTriggersSchema = z.array(stoppedTriggerSchema);
+
+export const retireOutputSchema = z.strictObject({
+  agentID: agentIDSchema,
+
+  // The triggers that woke the agent alone, which stopped with it.
+  stoppedTriggers: stoppedTriggersSchema,
+});
+
 export const listInputSchema = z.strictObject({});
 const stateSchema = z.enum(['active', 'retired', 'held']);
 

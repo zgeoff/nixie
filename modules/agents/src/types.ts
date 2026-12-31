@@ -82,8 +82,15 @@ export interface AgentsOptions {
 
   readonly readRetirementWork?: WiredReadPort<[agentID: string], readonly RetirementItem[]>;
 
-  // Runs with the retirement so other features can cancel the agent's scheduled work atomically.
-  readonly onRetire?: WiredPort<[agentID: string], void>;
+  // Runs with the retirement so other features can cancel the agent's scheduled work atomically, and
+  // returns the triggers it stopped.
+  readonly onRetire?: WiredPort<[agentID: string], readonly StoppedTrigger[]>;
+}
+
+interface StoppedTrigger {
+  readonly triggerID: string;
+  readonly threadID: string;
+  readonly note: string | null;
 }
 
 interface RetirementItem {

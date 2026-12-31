@@ -1,6 +1,7 @@
 import type { ModelThreads } from '@heynixie/agent';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { ApplyTx, NoIntent, ReadTx } from '@heynixie/kernel';
+import type { StoppedTrigger } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -41,10 +42,19 @@ const added = z.object({
   membershipVersion: z.number(),
 });
 
-const removed = added.omit({ agentID: true }).extend({ joined: z.literal(false) });
+const stoppedTriggers = z.array(
+  z.object({
+    triggerID: field.id('threads.wait'),
+    threadID: z.string(),
+    note: z.string().nullable(),
+  }),
+);
+
+const removed = added.omit({ agentID: true }).extend({ joined: z.literal(false), stoppedTriggers });
 
 const removalPreview = added.omit({ membershipVersion: true }).extend({
   pendingActions: z.number(),
+  stoppedTriggers,
 });
 
 const refusal = z.discriminatedUnion('kind', [
@@ -92,13 +102,13 @@ export function buildMembershipOperations(kit: ChatKit, deps: Dependencies) {
     'conversation.remove-agent-from-thread': kit.operation({
       toolName: 'threads_remove_agent',
       description:
-        'Removes a participant from a thread and stops its work there. Use the membership ID from the current participant list. At least one participant must stay.',
+        'Removes a participant from a thread and stops its work there. The triggers that wake it alone stop too, and are returned. Use the membership ID from the current participant list. At least one participant must stay.',
       input: removal,
       output: removed,
       refusal,
       describeRefusal,
       impact: buildRemovalImpact,
-      describe: (input, tx) => readRemovalDescription(tx, input),
+      describe: (input, tx) => readRemovalDescription(tx, input, deps.options),
       apply: (tx, input) => writeRemoval(tx, input, deps, false),
     }),
     'conversation.add-agent': kit.operation({
@@ -118,7 +128,7 @@ export function buildMembershipOperations(kit: ChatKit, deps: Dependencies) {
       refusal,
       describeRefusal,
       impact: buildRemovalImpact,
-      describe: (input, tx) => readRemovalDescription(tx, input),
+      describe: (input, tx) => readRemovalDescription(tx, input, deps.options),
       apply: (tx, input) => writeRemoval(tx, input, deps, true),
     }),
     'conversation.read-removal-preview': kit.operation({
@@ -141,7 +151,7 @@ export function buildMembershipOperations(kit: ChatKit, deps: Dependencies) {
           return target;
         }
 
-        const preview = await readRemovalPreview(tx, target.value.participant);
+        const preview = await readRemovalPreview(tx, target.value.participant, deps.options);
 
         return done(preview);
       },
@@ -251,20 +261,11 @@ async function writeAddition(
     messages.set(message.messageID, { ...message, words: message.words });
   }
 
-  const active = await readActiveParticipants(tx, threadID, deps.options.readAgentName);
-
   const participant = await writeMembershipOpened(
     tx,
     { threadID, agentID: agent.agentID, model: null },
     deps.chat.open,
   );
-
-  // With every other agent retired, nobody was there to take their triggers.
-  if (active.length === 0) {
-    for (const retired of audience.participants) {
-      await deps.options.handOnTriggers(tx.wired, retired, participant);
-    }
-  }
 
   for (const message of [...messages.values()].toSorted((left, right) => left.seq - right.seq)) {
     const canonical = await tx.db
@@ -341,7 +342,11 @@ function buildRemovalImpact(input: Removal) {
   };
 }
 
-async function readRemovalDescription(tx: ReadTx<ChatScope>, input: Removal) {
+async function readRemovalDescription(
+  tx: ReadTx<ChatScope>,
+  input: Removal,
+  options: OrdinaryOptions,
+) {
   const participant = await tx.db
     .selectFrom('conversation_participants')
     .select([
@@ -364,28 +369,42 @@ async function readRemovalDescription(tx: ReadTx<ChatScope>, input: Removal) {
     return { sentence, fields: [], approveLabel: 'Remove agent' };
   }
 
-  const preview = await readRemovalPreview(tx, participant);
+  const preview = await readRemovalPreview(tx, participant, options);
 
   return {
     sentence,
     fields: [
       { label: 'Agent', value: participant.agentID },
       { label: 'Pending actions', value: String(preview.pendingActions) },
+      ...preview.stoppedTriggers.map((trigger) => ({
+        label: 'Trigger to stop',
+        value: trigger.note ?? trigger.triggerID,
+      })),
     ],
     approveLabel: 'Remove agent',
     basis: JSON.stringify(preview),
   };
 }
 
-async function readRemovalPreview(tx: ReadTx<ChatScope>, participant: Participant) {
+async function readRemovalPreview(
+  tx: ReadTx<ChatScope>,
+  participant: Participant,
+  options: OrdinaryOptions,
+) {
   const counts = await tx.readOpenActionCounts('conversation.membership');
+  const stopped = await options.readMembershipTriggers(tx.wired, participant);
 
   return {
     threadID: participant.threadID,
     membershipID: participant.membershipID,
     agentID: participant.agentID,
     pendingActions: counts.get(participant.membershipID) ?? 0,
+    stoppedTriggers: toStoppedTriggers(stopped, participant.threadID),
   };
+}
+
+function toStoppedTriggers(stopped: readonly StoppedTrigger[], threadID: string) {
+  return stoppedTriggers.parse(stopped.map((trigger) => ({ ...trigger, threadID })));
 }
 
 async function writeRemoval(
@@ -406,8 +425,9 @@ async function writeRemoval(
 
   await tx.append({ kind: ORDINARY_KINDS.membershipClosed, subject, clear: { threadID } });
   await tx.stopCause(subject);
-  await deps.options.handOnTriggers(tx.wired, participant, target.value.heir);
-  await deps.options.stopMembershipTriggers(tx.wired, participant);
+
+  const stopped = await deps.options.stopMembershipTriggers(tx.wired, participant);
+
   await deps.chat.stopTurn(tx.wired, participant.inboxID);
 
   return done({
@@ -415,6 +435,7 @@ async function writeRemoval(
     membershipID: participant.membershipID,
     membershipVersion: target.value.audience.membershipVersion + 1,
     joined: false as const,
+    stoppedTriggers: toStoppedTriggers(stopped, threadID),
   });
 }
 
@@ -446,11 +467,5 @@ async function readRemoval(
     return refuse({ kind: 'last-participant' } as const);
   }
 
-  const heir = [...active, ...audience.participants].find(
-    (one) => one.membershipID !== participant.membershipID,
-  );
-
-  invariant(heir !== undefined, 'another participant stays');
-
-  return done({ threadID, audience, participant, heir });
+  return done({ threadID, audience, participant });
 }

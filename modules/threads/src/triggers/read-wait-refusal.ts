@@ -11,11 +11,16 @@ import type { Refused, TriggerDeps, WaitDraft } from './types.ts';
 // feature that offers the trigger, then for its window or its end.
 export async function readWaitRefusal(
   tx: ReadTx<ThreadsScope>,
-  deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor'>,
+  deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor' | 'targets'>,
   draft: WaitDraft,
 ): Promise<Refused | null> {
   const offers = deps.getKnown().offers;
-  const allowed = pickWaitTriggers(draft.grant, deps.operationsFor, (name) => offers.has(name));
+
+  const allowed =
+    draft.isHeldToColumn === false
+      ? [...offers.keys()]
+      : pickWaitTriggers(draft.grant, deps.operationsFor, (name) => offers.has(name));
+
   const unfit = findWhenRefusal(draft.when, allowed, offers);
 
   if (unfit !== null) {
@@ -30,7 +35,9 @@ export async function readWaitRefusal(
       ? pickExpiresAtMs({ offers }, draft.when)
       : null;
 
-  return refused ?? findTimingRefusal(draft, { nowMs: tx.nowMs, comesAtMs });
+  const timed = refused ?? findTimingRefusal(draft, { nowMs: tx.nowMs, comesAtMs });
+
+  return timed ?? readHearerRefusal(tx, deps, draft);
 }
 
 // What the feature that offers the trigger has against the wait, asked as that feature.
@@ -53,4 +60,37 @@ async function readSourceRefusal(
   );
 
   return reason === null ? null : { kind: 'refused', path: 'match', reason };
+}
+
+// Refuses the trigger of a whole thread that no agent there could hear. A wait that a feature sets
+// stands anyway, since an agent that joins later may hear it.
+async function readHearerRefusal(
+  tx: ReadTx<ThreadsScope>,
+  deps: Pick<TriggerDeps, 'getKnown' | 'targets'>,
+  draft: WaitDraft,
+): Promise<Refused | null> {
+  const needs = deps.getKnown().offers.get(draft.when.on)?.trigger.needs;
+
+  if (
+    needs === undefined ||
+    draft.owner !== 'thread' ||
+    draft.target === undefined ||
+    draft.target.agentID !== null
+  ) {
+    return null;
+  }
+
+  const hearers = await deps.targets?.readHearers(tx.wired, {
+    threadID: draft.target.id,
+    needs,
+    uses: [],
+  });
+
+  return hearers?.length === 0
+    ? {
+        kind: 'refused',
+        path: 'threadID',
+        reason: `No agent in this thread could hear this trigger, because none of them may use ${needs}.`,
+      }
+    : null;
 }

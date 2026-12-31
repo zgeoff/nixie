@@ -11,6 +11,7 @@ import type {
   ShortIDs,
   SubjectRef,
   UntypedCapability,
+  WiredPort,
   WiredRead,
   WiredTx,
 } from '@heynixie/kernel';
@@ -19,7 +20,6 @@ import type { createModels } from '@heynixie/models';
 import type { createRules } from '@heynixie/rules';
 import type { SandboxHost } from '@heynixie/sandboxes';
 import type { SecretsService } from '@heynixie/secrets';
-import type { buildNixieAgents } from '../agents/build-nixie-agents.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 
@@ -77,7 +77,7 @@ export interface NixieAssistantNeeds {
 
   // Each card that waits for the user.
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
-  readonly onRetireAgent: Parameters<typeof buildNixieAgents>[1]['onRetire'];
+  readonly onRetireAgent: WiredPort<[agentID: string], void>;
 
   readonly notifyDue: (wired: WiredTx, name: string, threadID: string) => Promise<unknown>;
 

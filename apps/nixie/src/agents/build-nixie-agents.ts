@@ -1,7 +1,7 @@
 import type { AgentSurface } from '@heynixie/agent';
 import { agents } from '@heynixie/agents';
 import type { AgentsOptions } from '@heynixie/agents';
-import type { Feature, KernelPorts, WiredPort } from '@heynixie/kernel';
+import type { Feature, KernelPorts } from '@heynixie/kernel';
 import type { skills } from '@heynixie/skills';
 import {
   AGENT_KEPT_ACCESS,
@@ -35,7 +35,7 @@ interface NixieAgentsNeeds extends Pick<
   readonly lapseDays: number;
 
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
-  readonly onRetire: WiredPort<[agentID: string], void>;
+  readonly onRetire: NonNullable<AgentsOptions['onRetire']>;
   readonly readCloneTexts: NonNullable<AgentsOptions['readCloneTexts']>;
 }
 

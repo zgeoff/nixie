@@ -583,6 +583,11 @@ test('it keeps the wait for the same match, whatever the order of its fields, wi
         lastWakeAtMs: 0,
         canFire: true,
         broken: null,
+        note: null,
+        agentID: null,
+        setBy: 'the assistant',
+        waitsFor: null,
+        nextAt: null,
       },
     ],
   });
@@ -1213,4 +1218,39 @@ test('it keeps the wait of a thread once what the thread works for is forgotten'
   const after = await ctx.listWaits();
 
   expect({ before, after }).toStrictEqual({ before: [expect.anything()], after: before });
+});
+
+test('it keeps two notes on the same news as two triggers', async () => {
+  const ctx = await setupTest();
+
+  const when = { on: 'post.arrived', match: {} };
+
+  await ctx.open('chores/a');
+
+  const first = await ctx.setWait('chores/a', { when, note: 'Water the beans.' });
+  const second = await ctx.setWait('chores/a', { when, note: 'Sand the edges.' });
+  const repeated = await ctx.setWait('chores/a', { when, note: 'Water the beans.' });
+
+  expect({
+    isSame: [first.triggerID === second.triggerID, first.triggerID === repeated.triggerID],
+    isNew: [first.isNew, second.isNew, repeated.isNew],
+  }).toStrictEqual({ isSame: [false, true], isNew: [true, true, false] });
+});
+
+test('it tells a thread on its own the note once beside the news', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+
+  await ctx.setWait('chores/a', {
+    when: { on: 'post.arrived', match: {} },
+    note: 'Water the beans.',
+  });
+
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'beans', takenAtMs: 0 });
+
+  const heard = await ctx.readHeard();
+
+  expect(JSON.stringify(heard).match(/Water the beans\./gu)).toStrictEqual(['Water the beans.']);
+  expect(JSON.stringify(heard)).toContain('set by the assistant');
 });

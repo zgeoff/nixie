@@ -12,9 +12,6 @@ export const RESULT_QUOTE_TYPES: ReadonlySet<string> = new Set([
 export const IDLE_WAKE_SENTENCE =
   'A heartbeat gives you a turn of your own. You can use it however you like, including ending it silently.';
 
-// The triggers that belong to a conversation. Each wakes every agent in it, whichever one set it.
-export const CONVERSATION_TRIGGERS: readonly string[] = ['conversation.quiet'];
-
 // The operations that the model has from the start of a transcript, as tools and as functions of a
 // script. It finds the rest with a search, or with a script's help.
 export const STARTS_LOADED = [
@@ -32,7 +29,9 @@ export const STARTS_LOADED = [
   'reminders.list',
   'reminders.set',
   'skills.read',
+  'threads.list-waits',
   'threads.read',
+  'threads.wait',
   'time.now',
   'web.fetch',
   'web.search',

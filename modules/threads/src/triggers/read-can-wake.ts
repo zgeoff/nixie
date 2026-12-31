@@ -1,15 +1,16 @@
 import type { ReadTx } from '@heynixie/kernel';
 import { SUBJECT_LIST } from '../state/thread-schemas.ts';
 import type { ThreadsScope } from '../types.ts';
-import { canWaitFire } from './can-wait-fire.ts';
+import { canWaitListen, isThreadWait } from './can-wait-listen.ts';
+import { readWaitHearers } from './read-wait-hearers.ts';
 import type { TriggerDeps, WaitRow } from './types.ts';
 
-// Whether a wait that stands can still wake its thread: its trigger is offered and allowed, nobody
-// stopped what it was set in, and nothing broke it for good. A thread that refused one firing may
-// take the next.
+// Whether a wait that stands can still wake somebody: its trigger is offered and allowed, nobody
+// stopped what it was set in, nothing broke it for good, and for the trigger of a whole thread, an
+// agent there could hear it. A thread that refused one firing may take the next.
 export async function readCanWake(
-  tx: Pick<ReadTx<ThreadsScope>, 'readCauseState'>,
-  deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor'>,
+  tx: Pick<ReadTx<ThreadsScope>, 'readCauseState' | 'wired'>,
+  deps: Pick<TriggerDeps, 'getKnown' | 'operationsFor' | 'targets'>,
   row: WaitRow,
 ): Promise<boolean> {
   const comesOnce = deps.getKnown().offers.get(row.trigger_name)?.trigger.comesOnce === true;
@@ -20,5 +21,15 @@ export async function readCanWake(
 
   const state = await tx.readCauseState(SUBJECT_LIST.parse(JSON.parse(row.cause)));
 
-  return state.stopped === null && canWaitFire(deps, row);
+  if (state.stopped !== null || !canWaitListen(deps, row)) {
+    return false;
+  }
+
+  if (!isThreadWait(row)) {
+    return true;
+  }
+
+  const hearers = await readWaitHearers(tx, deps, row, []);
+
+  return hearers.length > 0;
 }

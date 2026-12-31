@@ -1,5 +1,4 @@
 import type { ToolOutcome, ToolSpec, ToolStep, ToolSurface, ToolUse } from '../types.ts';
-import { hasTriggerField } from '../words/schema/has-trigger-field.ts';
 import { createWordingFaults } from './create-wording-faults.ts';
 import { hideOperations } from './hide-operations.ts';
 import { listOthersOperations } from './list-others-operations.ts';
@@ -18,7 +17,6 @@ import type {
   AgentSurface,
   OfferingParts,
   OpenedSurfaces,
-  StartsLoaded,
   SurfaceHost,
   SurfaceOptions,
   SurfaceStep,
@@ -40,14 +38,6 @@ export function openSurfaces(
   if (missing.length > 0) {
     throw new Error(
       `a surface keeps ${missing.join(', ')} to itself, which no feature brings: correct the surface's operations`,
-    );
-  }
-
-  const triggered = collectTriggered(host, options.startsLoaded);
-
-  if (triggered.length > 0) {
-    throw new Error(
-      `startsLoaded names ${triggered.join(', ')}, which takes a trigger, so its form changes as triggers come and go: take it out of startsLoaded`,
     );
   }
 
@@ -92,15 +82,6 @@ export function openSurfaces(
       return listOptions?.list === 'fixed' ? foldCatalogs(tools) : tools;
     },
   };
-}
-
-function collectTriggered(
-  host: Pick<WordsHost, 'findListing'>,
-  startsLoaded: StartsLoaded,
-): readonly string[] {
-  return startsLoaded === 'all'
-    ? []
-    : startsLoaded.filter((operation) => hasTriggerField(host.findListing(operation)?.input ?? {}));
 }
 
 function joinTools(joined: readonly ToolSurface[]): ToolSurface {

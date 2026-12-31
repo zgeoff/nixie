@@ -123,6 +123,13 @@ export function buildNixieStarterRules(solverHost: string): readonly RuleInput[]
       note: 'Skipping or postponing a trigger occurrence never asks.',
     },
     {
+      name: 'allow-trigger-stops',
+      ruling: 'allow',
+      effects: ['threads.stop-wait'],
+      impact: { destinations: 'none' },
+      note: "Stopping a trigger never asks, though it can't be undone.",
+    },
+    {
       name: 'allow-coding-starts',
       ruling: 'allow',
       effects: ['coding.start'],

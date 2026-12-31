@@ -1,3 +1,4 @@
+import type { TriggerNote } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import type { ChatKit } from '../chat/types.ts';
 import { CONVERSATION_THREAD_ID } from '../constants.ts';
@@ -5,6 +6,7 @@ import { readActiveParticipants } from './read-active-participants.ts';
 import { readReceipt } from './read-receipt.ts';
 import type { DeliverOrdinary, OrdinaryOptions } from './types.ts';
 import { writeMessage } from './write-message.ts';
+import { writeTriggerNote } from './write-trigger-note.ts';
 
 interface DueNote {
   readonly threadID: string;
@@ -53,6 +55,9 @@ export function wireTimedDeliveries(
         deliver,
       );
     }),
+    writeTriggerNote: kit.port((tx, note: TriggerNote) =>
+      writeTriggerNote(tx, note, deliver, readAgentName),
+    ),
     writeDueNote: kit.port(async (tx, input: DueNote) => {
       const key = `reminder/${input.key}`;
 

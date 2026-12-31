@@ -1,6 +1,7 @@
 import type { WiredTx } from '@heynixie/kernel';
 import type { Threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import type { createInboxMessageTypes } from './create-inbox-message-types.ts';
 import type { OrdinaryDelivered, OrdinaryDelivery, OrdinaryOptions } from './types.ts';
 
@@ -37,13 +38,18 @@ export async function writeInboxDeliveries(
   const delivery = {
     key: message.messageID,
     reference: post.reference ?? ({ type: 'conversation.message', id: message.messageID } as const),
-    wake: post.wake !== false,
+    wake: pickWake(post),
     ...(post.wake === false ? {} : { wakeChain }),
     ...from,
     ...(post.dueAtMs === undefined ? {} : { dueAtMs: post.dueAtMs }),
   };
 
-  const kind = message.author.kind === 'reminder' ? 'inbox-reminder' : 'inbox-user';
+  // A feature's own post, such as a trigger's note, is never read as the user's words.
+  const kind = match(message.author.kind)
+    .with('reminder', () => 'inbox-reminder' as const)
+    .with('feature', () => 'inbox-trigger' as const)
+    .with('user', 'agent', () => 'inbox-user' as const)
+    .exhaustive();
 
   for (const recipient of post.recipients) {
     const result =
@@ -76,4 +82,12 @@ export async function writeInboxDeliveries(
   }
 
   return { kind: 'accepted', wokenInboxIDs, wakeLimitReached };
+}
+
+function pickWake(post: OrdinaryDelivery) {
+  if (post.wake === false) {
+    return false;
+  }
+
+  return post.wakeAtMs === undefined ? true : { atMs: post.wakeAtMs };
 }

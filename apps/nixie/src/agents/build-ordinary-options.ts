@@ -14,7 +14,7 @@ interface OrdinaryWiring {
   readonly files: FilesService;
   readonly scrubText: OrdinaryOptions['scrubText'];
   readonly stopMembershipTriggers: NonNullable<OrdinaryOptions['stopMembershipTriggers']>;
-  readonly handOnTriggers: OrdinaryOptions['handOnTriggers'];
+  readonly readMembershipTriggers: OrdinaryOptions['readMembershipTriggers'];
 }
 
 export function buildOrdinaryOptions(wiring: OrdinaryWiring): OrdinaryOptions {
@@ -88,7 +88,7 @@ export function buildOrdinaryOptions(wiring: OrdinaryWiring): OrdinaryOptions {
     },
     scrubText: wiring.scrubText,
     stopMembershipTriggers: wiring.stopMembershipTriggers,
-    handOnTriggers: wiring.handOnTriggers,
+    readMembershipTriggers: wiring.readMembershipTriggers,
     slots: 2,
     userSlots: 1,
   };

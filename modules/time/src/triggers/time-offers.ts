@@ -9,7 +9,7 @@ export const atMatch = z.strictObject({ at: field.time().describe('When it comes
 export const repeatsMatch = z.strictObject({
   schedule: scheduleSchema.describe(
     'A repeat, such as { "repeat": { "frequency": "daily", "at": ["09:00"] } } for every day at ' +
-      '09:00. Times come at least 5 minutes apart.',
+      '09:00.',
   ),
 });
 
@@ -31,11 +31,13 @@ export const TIME_OFFERS = {
     description: 'One time comes, such as 09:00 on a day you name.',
     match: atMatch,
     comesOnce: true,
+    hasDefaultWindow: false,
     message: came,
   },
   repeats: {
     description: 'A time comes again and again, such as 09:00 each weekday.',
     match: repeatsMatch,
+    hasDefaultWindow: false,
     message: came,
   },
 } as const;

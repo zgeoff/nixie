@@ -414,7 +414,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Retires an agent and returns its agentID. Use it when an agent should stop working permanently. Its open actions stop and its name stays on what it did.
+    // Retires an agent and returns its agentID. Use it when an agent should stop working permanently. Its open actions stop, the triggers that wake it alone stop and are returned, and its name stays on what it did.
     // effects: agents.retire
     readonly 'agents.retire': {
       readonly input: {
@@ -424,6 +424,11 @@ declare module '@heynixie/contract' {
       readonly output: {
         // field: id of agents.agent
         readonly agentID: string;
+        readonly stoppedTriggers: readonly {
+          readonly triggerID: string;
+          readonly threadID: string;
+          readonly note: string | null;
+        }[];
       };
       readonly refusal:
         | {
@@ -1817,6 +1822,12 @@ declare module '@heynixie/contract' {
         readonly agentID: string;
         readonly membershipID: string;
         readonly pendingActions: number;
+        readonly stoppedTriggers: readonly {
+          // field: id of threads.wait
+          readonly triggerID: string;
+          readonly threadID: string;
+          readonly note: string | null;
+        }[];
       };
       readonly refusal:
         | {
@@ -1953,6 +1964,12 @@ declare module '@heynixie/contract' {
         readonly membershipID: string;
         readonly membershipVersion: number;
         readonly joined: false;
+        readonly stoppedTriggers: readonly {
+          // field: id of threads.wait
+          readonly triggerID: string;
+          readonly threadID: string;
+          readonly note: string | null;
+        }[];
       };
       readonly refusal:
         | {
@@ -10180,7 +10197,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists the triggers that are set, each with its triggerID, the thread it wakes, what it waits for, when it ends and when it last woke the thread. Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off. Read broken for a broken trigger or heldReason for a start that the upgrade could not carry over.
+    // Lists the triggers that are set, each with its triggerID, its thread, the one agent it wakes or null for every agent there, what it waits for, its note, who set it, when it ends and when it last woke somebody. Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off. Read broken for a broken trigger or heldReason for a start that the upgrade could not carry over.
     // effects: threads.list-waits
     readonly 'threads.list-waits': {
       readonly input: Readonly<Record<string, never>>;
@@ -10201,6 +10218,11 @@ declare module '@heynixie/contract' {
             readonly lastWakeAtMs: number | null;
             readonly canFire: boolean;
             readonly broken: 'match' | 'source-gone' | 'refused' | 'missed' | null;
+            readonly note: string | null;
+            readonly agentID: string | null;
+            readonly setBy: string;
+            readonly waitsFor: string | null;
+            readonly nextAt: number | null;
           }
         | {
             // field: id of threads.wait
@@ -10365,7 +10387,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Ends a trigger, whoever set it, so it wakes no thread again. Use it once you no longer need to hear, such as after a code has come. What the trigger already delivered stays, and still wakes the thread.
+    // Ends a trigger, whoever set it, so it wakes nobody again. Use it once you no longer need to hear, such as after a code has come. What the trigger already delivered stays, and still wakes the thread.
     // effects: threads.stop-wait
     readonly 'threads.stop-wait': {
       readonly input: {
@@ -10381,7 +10403,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Sets a trigger, which wakes a thread with a message each time something happens, and returns its triggerID. Use it when you need to hear of something later, such as a time that repeats or a reply you expect. When you no longer need it, end it with triggers_stop. Set the trigger before you do what brings the news, because it delivers nothing from before it; recent lists what it just missed, newest first. Asking for the same thing again changes the end and the window of the trigger that stands, and isNew is then false.
+    // Sets a trigger on a thread, which wakes it with a message each time something happens, and returns its triggerID. Use it when you need to hear of something later, such as a time that repeats or a reply you expect. When you no longer need it, end it with triggers_stop. Set the trigger before you do what brings the news, because it delivers nothing from before it; recent lists what it just missed, newest first. Asking for the same thing with the same note again changes the end and the window of the trigger that stands, and isNew is then false. To change what a trigger waits for or its note, stop it and set another. A trigger sends no notice to a phone.
     // effects: threads.wait
     readonly 'threads.wait': {
       readonly input: {
@@ -10390,6 +10412,7 @@ declare module '@heynixie/contract' {
           readonly on: string;
           readonly match: unknown;
         };
+        readonly note?: string;
 
         // field: id of conversation.thread
         readonly threadID?: string;
@@ -10397,6 +10420,9 @@ declare module '@heynixie/contract' {
         // field: time
         readonly until?: number;
         readonly windowMinutes?: number;
+
+        // field: id of agents.agent
+        readonly agentID?: string;
       };
       readonly output: {
         // field: id of threads.wait

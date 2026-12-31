@@ -60,12 +60,12 @@ async function setupTest() {
 
         return Promise.resolve(refusal);
       },
-      handOnTriggers: () => Promise.resolve(),
       stopMembershipTriggers: (_wired, participant) => {
         stopped.push(participant);
 
-        return Promise.resolve();
+        return Promise.resolve([]);
       },
+      readMembershipTriggers: () => Promise.resolve([]),
     },
     giveFiles: () => Promise.resolve(files.refusal),
     wakeLimit: { times: 1 },
@@ -530,9 +530,16 @@ test('it previews pending actions and withdraws only the departing membership re
     ...input,
     agentID: 'second-agent',
     pendingActions: 1,
+    stoppedTriggers: [],
   });
 
-  expect(pickDoneValue(removed)).toStrictEqual({ ...input, membershipVersion: 3, joined: false });
+  expect(pickDoneValue(removed)).toStrictEqual({
+    ...input,
+    membershipVersion: 3,
+    joined: false,
+    stoppedTriggers: [],
+  });
+
   expect(ctx.stopped).toStrictEqual([guest]);
 
   const questionsResult = await ctx.owner.act('kernel.questions', { state: 'open' });
@@ -1008,41 +1015,6 @@ test('it wakes nobody for a due reminder that only a retired agent could read', 
 
   expect(receipt).toMatchObject({ wakes: false });
   expect(deliveries).toStrictEqual([]);
-});
-
-test('it delivers an event to the one agent left that is not retired', async () => {
-  const ctx = await setupTest();
-  const opening = await ctx.open('Sort the seed tins');
-
-  const threadID = schemas.threadIDInput.parse(opening.threadID);
-
-  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'third-agent' });
-  await ctx.owner.act('conversation.add-agent', { threadID, agentID: 'fourth-agent' });
-
-  const read = await ctx.owner.act('conversation.read-thread', { threadID });
-
-  const members = new Map(
-    pickDoneValue(read).thread.participants.map((member) => [member.agentID, member]),
-  );
-
-  await ctx.owner.act('conversation.remove-agent', {
-    threadID,
-    membershipID: field
-      .id('conversation.membership')
-      .parse(members.get('second-agent')?.membershipID),
-  });
-
-  ctx.retired.add('fourth-agent');
-
-  const inboxID = await ctx.host.read(ctx.feature, (tx) =>
-    ctx.ordinary.readTriggerInbox(tx.wired, threadID),
-  );
-
-  const expected = members.get('third-agent')?.inboxID;
-
-  invariant(expected !== undefined);
-
-  expect(inboxID).toBe(expected);
 });
 
 test('it keeps the last agent that can take a turn beside a retired one, which can go', async () => {

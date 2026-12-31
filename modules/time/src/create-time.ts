@@ -1,5 +1,5 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { WriteTx } from '@heynixie/kernel';
+import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { NewlySetWait, StoppedWait, Wait } from '@heynixie/threads';
 import { formatTiming, timers } from '@heynixie/timers';
@@ -39,12 +39,25 @@ export function createTime(options: CreateTimeOptions) {
           }),
         pickExpiresAtMs: (asked) => (asked.name === 'at' ? asked.match.at : null),
         readMatchWords: (_tx, asked, zone) => Promise.resolve(formatTiming(asked.match, zone)),
+        readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
         onWaitSet: (tx, wait) =>
           wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait),
         onWaitStopped: (tx, wait) => writeTimerCleared(tx, wait),
       }),
     },
   });
+
+  const readNextAtMs = async (tx: ReadTx<TimeScope>, wait: Wait): Promise<number | null> => {
+    const row = await readTimerRow(tx, wait.waitID);
+
+    if (row === undefined) {
+      return null;
+    }
+
+    const [next] = await kit.uses.due.readNext(tx.wired, row.timer_key, 1);
+
+    return next ?? null;
+  };
 
   // A timer's key never comes back once it fired, so each time a wait asks for has a key of its own.
   const writeAtArmed = async (tx: WriteTx<TimeScope>, wait: NewlySetWait): Promise<void> => {

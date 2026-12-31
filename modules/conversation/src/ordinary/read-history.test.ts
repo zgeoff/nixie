@@ -25,8 +25,8 @@ async function setupTest() {
       resolveAgent: () => Promise.resolve({ agentID: 'first-agent' }),
       scrubText: (text) => text,
       giveWithoutRecipients: () => Promise.resolve(null),
-      stopMembershipTriggers: () => Promise.resolve(),
-      handOnTriggers: () => Promise.resolve(),
+      stopMembershipTriggers: () => Promise.resolve([]),
+      readMembershipTriggers: () => Promise.resolve([]),
     },
   });
 

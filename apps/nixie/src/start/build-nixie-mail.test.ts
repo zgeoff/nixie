@@ -386,7 +386,7 @@ test("it wakes the conversation with a mail as outside text, though the mail cop
 
 test('it sends outside mail news to the agent bound to the thread when the client set the trigger', async () => {
   const ctx = await setupTest();
-  const added = await ctx.you.act('agents.create', { name: 'Kestrel', tools: [] });
+  const added = await ctx.you.act('agents.create', { name: 'Kestrel', tools: ['mail_read'] });
 
   invariant(added.kind === 'done', JSON.stringify(added));
 

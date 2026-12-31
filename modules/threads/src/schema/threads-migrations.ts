@@ -243,4 +243,13 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       await sql`ALTER TABLE threads_waits ADD COLUMN imported_brief_id TEXT`.execute(db);
     },
   },
+  {
+    // The projection's new version fills them at the next start.
+    name: 'keep-trigger-targets',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_waits ADD COLUMN target_id TEXT`.execute(db);
+      await sql`ALTER TABLE threads_waits ADD COLUMN agent_id TEXT`.execute(db);
+      await sql`ALTER TABLE threads_waits ADD COLUMN set_by TEXT`.execute(db);
+    },
+  },
 ];

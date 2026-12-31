@@ -32,6 +32,13 @@ export interface Trigger<Match = unknown, V = unknown> {
   // It comes once for each wait, such as one time. Left out, it may come again.
   readonly comesOnce?: true;
 
+  // The operation that reads the same news, such as one that opens a message. Left out for news that
+  // holds nothing private, such as a time.
+  readonly needs?: string;
+
+  // false for a trigger that wakes at each of its news unless a window is asked for.
+  readonly hasDefaultWindow?: false;
+
   // The type of the message a firing delivers, which a threads.messages.use() of the same feature
   // declares.
   readonly message: MessageType<V>;
@@ -126,6 +133,11 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
   readMatchWords?(tx: ReadTx<S>, asked: AskedWait<Offers>, zone: string): Promise<string | null>;
 
+  // The next time the wait fires, or null when nothing can tell, such as for news that arrives from
+  // outside. Asked for a wait that stands.
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
+  readNextAtMs?(tx: ReadTx<S>, wait: Wait): Promise<number | null>;
+
   // Somebody waits from now on, or asks for something else under the same wait. Runs in the
   // setter's commit, as the feature, such as to set a timer for the wait. Setting a wait again with
   // the same match calls it only for a wait that was broken.
@@ -197,7 +209,7 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
   // thread's column and the action's onlyUses.
   readonly setWaitForAsker: <Name extends keyof Offers & string>(
     wired: WiredTx,
-    action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
+    action: Pick<ActionOrigin, 'cause' | 'onlyUses'> & Partial<Pick<ActionOrigin, 'actor'>>,
     wait: AskerWait<Name>,
   ) => Promise<SetWaitForAsker>;
 
@@ -244,7 +256,7 @@ export type SetWait =
   // do. path is the field of the wait, or of its when.
   | {
       readonly kind: 'refused';
-      readonly path: 'on' | 'match' | 'windowMs' | 'untilMs';
+      readonly path: 'on' | 'match' | 'windowMs' | 'untilMs' | 'threadID' | 'agentID';
       readonly reason: string;
     };
 
@@ -261,8 +273,21 @@ export interface OwnedKey {
 
 // A wait as whoever sets it asks for it, before anything is kept.
 export interface WaitDraft extends OwnedKey {
-  // The thread that hears it.
-  readonly threadID: string;
+  // The one thread that hears it, or null for the trigger of a whole thread of several agents, which
+  // finds its hearers when it fires.
+  readonly threadID: string | null;
+
+  // The shared thread it belongs to, and the one agent it names there, or null for all. Left out where
+  // the distribution has no shared threads.
+  readonly target?: { readonly id: string; readonly agentID: string | null };
+  readonly note?: string;
+
+  // The actor that set it.
+  readonly setBy?: string;
+
+  // Whether the column of the grant's kind decides which trigger may be set. false when no thread
+  // asks and none is woken yet.
+  readonly isHeldToColumn?: false;
   readonly when: When;
   readonly grant: WaitGrant;
   readonly cause: readonly SubjectRef[];
@@ -287,6 +312,12 @@ export type WordRecent = (
   recent: Recent,
   threadID: string,
 ) => Promise<string | null>;
+
+// A trigger that ended because the thread it woke did.
+export interface StoppedTrigger {
+  readonly triggerID: string;
+  readonly note: string | null;
+}
 
 export interface BrokenNotice {
   readonly waitID: string;
@@ -314,9 +345,57 @@ export interface TriggerDeps {
   readonly wordRecent?: WordRecent;
 }
 
-interface ClientTriggerTarget {
+// Where a trigger goes. A thread is a shared thread of several agents, an agent is one of them there,
+// and an inbox is a thread on its own.
+export type Target =
+  | { readonly kind: 'thread'; readonly threadID: string }
+  | {
+      readonly kind: 'agent';
+      readonly threadID: string;
+      readonly agentID: string;
+      readonly inboxID: string;
+    }
+  | { readonly kind: 'inbox'; readonly inboxID: string };
+
+export interface AskedTarget {
+  // The thread and agent that the caller named.
+  readonly threadID: string | undefined;
+  readonly agentID: string | undefined;
+
+  // The thread that asks, or null when none does, and the cause and actor of what it does.
+  readonly callerID: string | null;
+  readonly cause: readonly SubjectRef[];
+  readonly actorID: string;
+
+  // Whether a feature asks, to wake whoever asked it to act.
+  readonly isForAsker: boolean;
+}
+
+export type ResolvedTarget =
+  | { readonly kind: 'found'; readonly target: Target }
+  | { readonly kind: 'refused'; readonly path: 'threadID' | 'agentID'; readonly reason: string };
+
+export interface HearerQuery {
   readonly threadID: string;
-  readonly action: ActionOrigin;
+  readonly needs: string | undefined;
+
+  // What the news used, such as one account.
+  readonly uses: readonly SubjectRef[];
+}
+
+export interface TriggerNote {
+  readonly threadID: string;
+  readonly key: string;
+  readonly note: string;
+
+  // The name of whoever set the trigger.
+  readonly setBy: string;
+
+  // That the trigger came, with no private news.
+  readonly words: string;
+  readonly hearers: readonly string[];
+  readonly wake: true | { readonly atMs: number };
+  readonly dueAtMs?: number;
 }
 
 interface ImportedTriggerBrief {
@@ -325,26 +404,28 @@ interface ImportedTriggerBrief {
   readonly briefID: string;
 }
 
-interface FiringWait {
-  readonly on: string;
-  readonly inboxID: string;
-}
-
 export interface TriggerTargets {
   readonly readHeldLegacyStarts?: (
     wired: WiredRead,
   ) => Promise<readonly { readonly waitID: string; readonly reason: string }[]>;
   readonly writeImportedBrief?: (wired: WiredTx, input: ImportedTriggerBrief) => Promise<void>;
   readonly threadSubjectType: `${string}.${string}`;
-  readonly readClientInbox: (
-    wired: WiredRead,
-    request: ClientTriggerTarget,
-  ) => Promise<
-    | { readonly kind: 'found'; readonly inboxID: string }
-    | { readonly kind: 'refused'; readonly reason: string }
-  >;
-  readonly readPublicThreadID: (wired: WiredRead, inboxID: string) => Promise<string | null>;
+  readonly agentSubjectType: `${string}.${string}`;
 
-  // Every inbox that a firing of the wait reaches. Left out, the wait's own alone.
-  readonly readHearers?: (wired: WiredRead, wait: FiringWait) => Promise<readonly string[]>;
+  // Resolves what was named and the caller to a target, or says who is in the thread.
+  readonly resolveTarget: (wired: WiredRead, asked: AskedTarget) => Promise<ResolvedTarget>;
+
+  // The inboxes of a shared thread that a firing wakes now: those that hold `needs` and may use
+  // `uses`.
+  readonly readHearers: (wired: WiredRead, query: HearerQuery) => Promise<readonly string[]>;
+
+  // Posts the one message that carries the note, and delivers it to the hearers.
+  readonly writeNote: (wired: WiredTx, note: TriggerNote) => Promise<void>;
+
+  // The shared thread and agent of an inbox, or null for a thread on its own.
+  readonly readInboxPlace: (
+    wired: WiredRead,
+    inboxID: string,
+  ) => Promise<{ readonly threadID: string; readonly agentID: string } | null>;
+  readonly readSetterName: (wired: WiredRead, actorID: string) => Promise<string>;
 }
