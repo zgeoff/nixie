@@ -29,7 +29,6 @@ export type {
   BegunSignIn,
   ChangedSignIn,
   FailedSignIn,
-  FinishSignIn,
   FinishedSignIn,
   SignInBrowsers,
   SignInFailure,

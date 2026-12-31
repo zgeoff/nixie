@@ -1,1 +1,1 @@
-export { createStandInService, type StandInService } from './create-stand-in-service.ts';
+export { createStandInService } from './create-stand-in-service.ts';

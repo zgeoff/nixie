@@ -1394,7 +1394,6 @@
 @heynixie/kernel/test-utils startInstalledHost.stopTimeoutMs
 @heynixie/kernel/test-utils startManualHost
 @heynixie/kernel/test-utils startManualHost.detail
-@heynixie/kernel/test-utils startManualHost.failWorker
 @heynixie/kernel/test-utils startManualHost.host
 @heynixie/kernel/test-utils startManualHost.kind
 @heynixie/kernel/test-utils startManualHost.reason

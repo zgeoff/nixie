@@ -12,12 +12,12 @@ interface StartedHost {
 }
 
 // Makes the function that does one round of a worker's work on a host whose loops never started, and
-// returns the next due time the work gave, or null when it gave none. As in a running host, the round
-// ends early once stopping aborts, and one that worked ends the worker's failure.
+// returns the next due time the work gave, or null when it gave none. As in a running host, a round
+// that worked ends the worker's failure.
 export function makeRunWorker(
   plan: HostPlan<readonly Feature[]>,
   started: StartedHost,
-): (name: string, stopping?: AbortSignal) => Promise<number | null> {
+): (name: string) => Promise<number | null> {
   const owners = (plan.services ?? []).flatMap((service) =>
     service.owner === undefined ? [] : [service.owner],
   );
@@ -29,17 +29,16 @@ export function makeRunWorker(
     { fence: createWorkerFence(), services: started.services },
   );
 
-  return async (name, stopping = new AbortController().signal) => {
+  return async (name) => {
     const loop = loops.find((candidate) => candidate.name === name);
 
     if (loop === undefined) {
       throw new Error(`no worker is named ${name}; workers are named <feature>.<worker>`);
     }
 
-    const ended = await loop.work(started.deps.clock.now(), {
-      closing: stopping,
-      signal: stopping,
-    });
+    const signal = new AbortController().signal;
+
+    const ended = await loop.work(started.deps.clock.now(), { closing: signal, signal });
 
     // A round that a hold kept from running, or that failed at something, leaves the worker's
     // failure as it was.
