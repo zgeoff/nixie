@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.216.1](https://github.com/zgeoff/nixie/compare/v0.216.0...v0.216.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **secrets:** let a release update the paths a saved key goes to ([#3110](https://github.com/zgeoff/nixie/issues/3110)) ([93840b5](https://github.com/zgeoff/nixie/commit/93840b53ba7e0b36f2b31e4dc5d45221666ea5f5))
+
 ## [0.216.0](https://github.com/zgeoff/nixie/compare/v0.215.0...v0.216.0) (2026-12-31)
 
 
