@@ -30,12 +30,13 @@ const dialog = css({
   maxHeight: { base: '72dvh', md: 'calc(100dvh - 2rem)' },
   maxWidth: '100vw',
   overflowWrap: 'anywhere',
-  width: { base: 'full', md: '25rem' },
+  width: { base: 'full', md: '25rem', xl: 'calc(var(--agent-panel-width, 26rem) - 1rem)' },
   '&[open]': { display: 'flex' },
   '&::backdrop': { backgroundColor: 'rgb(0 0 0 / 0.25)' },
 });
 
 const bar = css({
+  '& button': { flexShrink: '0', whiteSpace: 'nowrap' },
   alignItems: 'center',
   backgroundColor: 'surface',
   display: 'flex',

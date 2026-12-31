@@ -138,7 +138,7 @@ export function ThreadSidebar(): ReactNode {
           </button>
           <input
             aria-label="Find a thread"
-            placeholder="Find a thread"
+            placeholder="Search"
             type="search"
             value={draft}
             onChange={(event) => {

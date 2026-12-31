@@ -1519,6 +1519,20 @@ test('it forgets an action from the conversation and keeps the program’s files
   await page.waitForSelector(reply);
   await page.view.click(reply);
   await page.waitForSelector('dialog[open] [aria-label="Tools"]');
+
+  const layout: unknown = await page.view.evaluate(`(() => {
+    const panel = document.querySelector('dialog[open]');
+    const thread = document.querySelector('ol[aria-label="Conversation"]');
+    const label = document.createRange();
+    label.selectNodeContents(panel.querySelector('button[aria-label="Close reply details"]'));
+    return {
+      beside: panel.getBoundingClientRect().left >= thread.getBoundingClientRect().right,
+      closeLines: label.getClientRects().length,
+    };
+  })()`);
+
+  expect(layout).toStrictEqual({ beside: true, closeLines: 1 });
+
   await page.clickButton('Run a bash program in a sandbox with no network → done');
   await page.waitForText('exitCode');
 

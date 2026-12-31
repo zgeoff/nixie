@@ -26,6 +26,7 @@ import { ThemePicker } from './theme-picker.tsx';
 import { useFirstStatus } from './use-first-status.ts';
 
 const shell = css({
+  '--agent-panel-width': 'min(25vw, 26rem)',
   display: 'flex',
   flexDirection: 'column',
   height: '100dvh',

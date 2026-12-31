@@ -128,7 +128,7 @@ export function AgentWindow(props: ReturnType<typeof useAgentWindow>): ReactNode
       <aside
         aria-label="What nixie is doing"
         className={css({
-          width: '18rem',
+          width: 'var(--agent-panel-width)',
           display: 'flex',
           flexDirection: 'column',
           paddingRight: '5',
