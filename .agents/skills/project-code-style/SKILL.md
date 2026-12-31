@@ -55,7 +55,7 @@ and description out of these rules.
   kind, such as `tasks` in `tasks_create` and `tasks_list`. Use the singular for an area that is one
   thing, such as `memory`, `notebook` or `log`.
 - Give the same kind of field the same name in every tool. End the name of a field that takes an ID
-  in `ID`, after the thing it names, such as `reminderID`.
+  in `ID`, after the thing it names, such as `noteID`.
 - Leave `Ms` out of the name the assistant reads for a time, such as `dueAt`, because the assistant
   writes a date there and never milliseconds.
 - Leave nixie's internal words, such as "kernel", out of each name and text the assistant reads. The

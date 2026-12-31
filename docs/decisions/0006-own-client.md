@@ -9,7 +9,7 @@
 
 Use nixie's web client for conversation, approvals and optional voice calls. You can install the
 same client as an app. If you enable web push, notices include the questions on waiting cards, the
-names of due reminders and messages from the assistant.
+messages from the assistant.
 
 See the
 [web client architecture](https://github.com/zgeoff/nixie/blob/47e72bf4796e05205413875a752b34d55bcced77/docs/architecture/channels/web-client.md).

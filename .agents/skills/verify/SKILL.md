@@ -126,7 +126,7 @@ These hold for every feature, so keep them here and out of each map. The help ma
   An erased event keeps its row and loses its payload, which held the text.
 - Have the assistant read a note. Forget the note, then check that the transcript still contains
   what the assistant read. A later model request can repeat those words.
-- Forget a reminder after it fires. Check that its delivered message stays and the schedule stops.
+- Stop a repeating trigger after it fires. Check that its posted note stays and the schedule stops.
 - Open a file in two tabs. Forget it in one. Check that the other drops the preview and name,
   including when it reconnects. Check the original file separately from messages that mention it.
 - Click an entry or one of several buttons with the same name by its ref, from the last

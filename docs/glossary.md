@@ -11,7 +11,6 @@ tables are in order, from what you see each day to what runs underneath.
 | Assistant        | The part of nixie that you talk with. A [model](guides/models.md) decides what it says and which tools it uses.                                                          |
 | Conversation     | The one line of messages between you and the assistant, on nixie's first page.                                                                                           |
 | Recording        | A sound file, such as a voice memo or a song, that you attach to a message. See [Recordings](guides/recordings.md).                                                      |
-| Reminder         | A note that nixie posts in an existing thread when it comes due.                                                                                                         |
 | Scheduled thread | A schedule for opening a fresh thread with an agent and a first message.                                                                                                 |
 | Thread           | A line of work where you and participating agents can post messages. See [threads, triggers and timers](architecture/assistant/threads.md).                              |
 | Transcript       | What the model reads as the history of a thread. nixie opens a new one after a summary or a fresh start. See [the conversation](architecture/assistant/conversation.md). |
@@ -105,7 +104,7 @@ as a saved model request, can remain.
 | Capability   | What lets an actor run a set of operations. See [Features and operations](architecture/server/features.md).                                                                                                         |
 | Distribution | A choice of features, how they work together and the policy they follow. See the [layers](architecture/server/features.md#layers).                                                                                  |
 | Event        | A record of one change to what nixie knows. See [The event log](architecture/platform/event-log.md).                                                                                                                |
-| Feature      | One part of what nixie does, such as reminders, that a distribution can leave out. See the [layers](architecture/server/features.md#layers).                                                                        |
+| Feature      | One part of what nixie does, such as mail, that a distribution can leave out. See the [layers](architecture/server/features.md#layers).                                                                             |
 | Impact       | What an operation says it would do before it runs: the data it changes, the places it reaches, and whether you can undo it. Your rules match on it. See [Features and operations](architecture/server/features.md). |
 | Kernel       | The part that checks, runs and records every action. See the [layers](architecture/server/features.md#layers).                                                                                                      |
 | Operation    | One kind of work, such as sending mail. See [Features and operations](architecture/server/features.md).                                                                                                             |

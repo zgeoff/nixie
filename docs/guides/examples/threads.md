@@ -5,16 +5,16 @@ the details to fit. Check **Approvals** if nixie needs permission.
 
 ## Check for changes in the same thread
 
-Send this in a new thread. Each reminder brings the request back to that thread, where the earlier
-checks are available.
+Send this in a new thread. Each time the trigger fires, its note comes back to that thread, where
+the earlier checks are available.
 
 ```text
-Check the public timetable for the island ferry. Then set a reminder in this thread for every
-Monday at 08:00 to compare the timetable with the last check. Post any changes here.
+Check the public timetable for the island ferry. Then set a trigger in this thread for every
+Monday at 08:00, with a note to compare the timetable with the last check. Post any changes here.
 ```
 
-Open **Reminders** to check the next time and the destination thread. Press **Cancel** to stop it,
-or ask an agent to edit a reminder that's still due.
+Open **Triggers** to check the next time and the thread. Press **Stop** to end it, or ask an agent
+to stop it and set another.
 
 ## Open a fresh thread each week
 

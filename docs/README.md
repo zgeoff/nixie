@@ -88,7 +88,7 @@ to a reply. To install nixie, choose [Compose](guides/compose.md) or
 - [Connect a coding service](guides/coding-service.md) to run coding sessions on your own machines.
 - [Connect a tool server](guides/tool-servers.md) to use another program's tools over MCP.
 - [Bring in a skill](guides/bring-in-a-skill.md) after checking its folder.
-- [Have nixie reflect on your moments](guides/reflect-on-moments.md) with a nightly reminder in a
+- [Have nixie reflect on your moments](guides/reflect-on-moments.md) with a nightly trigger in a
   thread.
 
 ### Examples to copy

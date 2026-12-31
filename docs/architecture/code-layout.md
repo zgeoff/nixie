@@ -233,11 +233,10 @@ Run each check from the repo root. CI runs every one of them on each pull reques
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
 - a string that is another package's operation, event kind or subject type, such as
-  `'reminders.reminder'`, or the start of its event kinds, such as `'reminders.'`, in product code
-  whose `package.json` doesn't list that package under `dependencies`. The rule,
-  `nixie/declared-names`, reads the names from the code of the packages under `modules/`. A name
-  inside a longer text passes, and so does a feature's bare name, such as `'reminders'`, so check
-  for that in review.
+  `'notebook.note'`, or the start of its event kinds, such as `'notebook.'`, in product code whose
+  `package.json` doesn't list that package under `dependencies`. The rule, `nixie/declared-names`,
+  reads the names from the code of the packages under `modules/`. A name inside a longer text
+  passes, and so does a feature's bare name, such as `'notebook'`, so check for that in review.
 
 The web client is one package, so for `nixie/declared-names` each folder under
 `apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its

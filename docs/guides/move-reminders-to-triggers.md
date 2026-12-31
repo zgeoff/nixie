@@ -1,37 +1,44 @@
 # Move reminders to triggers
 
 A trigger with a note does the job of a reminder. It posts its note in its [thread](threads.md) and
-wakes the agents there. Send one message to have an agent move your waiting reminders.
+wakes the agents there. Release 0.213.0 has both, and later releases have no reminders. While a
+reminder still waits, a later release refuses to start. Move your waiting reminders on release
+0.213.0, then upgrade.
 
-A trigger sends no notice to your phone. Choose the reminders that have to reach your phone, and
-name them in the message so that the agent leaves them alone.
+A trigger sends no notice to your phone. For a note that has to reach your phone, have the agent
+send you a notice with `notifications_send` when the trigger fires.
 
-1. Open **Reminders** and note each reminder that still waits, with its thread and its next time.
-   Note which repeats you skipped or put off, and which reminders you want to keep.
-2. Open **Agents** and check that the agent has the tools `reminders_list`, `reminders_cancel`,
+1. Start release 0.213.0, with the [Compose](compose.md#upgrade) or
+   [Kubernetes](kubernetes.md#upgrade) upgrade steps. If a later release refused to start, start
+   release 0.213.0 again.
+2. Open **Reminders** and note each reminder that still waits, with its thread and its next time.
+   Note which repeats you skipped or put off, and which reminders have to reach your phone.
+3. Open **Agents** and check that the agent has the tools `reminders_list`, `reminders_cancel`,
    `triggers_list`, `triggers_set`, `triggers_stop`, `triggers_skip` and `triggers_postpone`. Add
    any that are missing.
-3. Send the agent this message, with the reminders you want to keep in place of
-   `<reminders to keep>`. Write "none" to move them all.
+4. Send the agent this message, with the reminders that have to reach your phone in place of
+   `<reminders for my phone>`. Write "none" if there are none.
 
    ```text
-   Move my reminders to triggers. Leave these reminders as they are: <reminders to keep>. List the
-   reminders and the triggers. For each other reminder that still waits, set a trigger with the same
-   time or schedule, on the same thread, with the reminder's name and note as the trigger's note. If
-   a repeat's timing says "always" before a zone, name that zone in the trigger's schedule.
-   Otherwise leave the schedule's zone out, so that it follows me when I travel. If a repeat's next
-   time was skipped or put off, skip or put off the trigger's next time in the same way. Once a
-   trigger is set, cancel its reminder. Then set each trigger that waits for a quiet conversation
-   again, on the same thread, and stop the old one. Tell me each reminder you moved, the trigger
-   that replaced it, and anything you couldn't move.
+   Move my reminders to triggers. List the reminders and the triggers. For each reminder that still
+   waits, set a trigger with the same time or schedule, on the same thread, with the reminder's name
+   and note as the trigger's note. These reminders have to reach my phone: <reminders for my phone>.
+   In the note of each of their triggers, also say to send me a notice with notifications_send. If a
+   repeat's timing says "always" before a zone, name that zone in the trigger's schedule. Otherwise
+   leave the schedule's zone out, so that it follows me when I travel. If a repeat's next time was
+   skipped or put off, skip or put off the trigger's next time in the same way. Once a trigger is
+   set, cancel its reminder. Then set each trigger that waits for a quiet conversation again, on the
+   same thread, and stop the old one. Tell me each reminder you moved, the trigger that replaced it,
+   and anything you couldn't move.
    ```
 
-   If you installed nixie before this release, nixie can ask you before the agent stops a trigger.
-   Approve those cards.
+   If you installed nixie before release 0.213.0, nixie can ask you before the agent stops a
+   trigger. Approve those cards.
 
-4. Open **Triggers**. Compare each trigger's thread, note and next time with your notes. Expect: a
+5. Open **Triggers**. Compare each trigger's thread, note and next time with your notes. Expect: a
    trigger for each reminder you moved, with the same next time.
-5. Open **Reminders**. Expect: only the reminders you chose to keep still wait.
+6. Open **Reminders**. Expect: no reminder still waits.
+7. Upgrade to the newest release.
 
-A trigger that was set before this release wakes only the agent that set it. Set it again to have it
-wake every agent in its thread.
+A trigger that was set before release 0.213.0 wakes only the agent that set it. Set it again to have
+it wake every agent in its thread.

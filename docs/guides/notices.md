@@ -1,9 +1,9 @@
 # Get notices on your phone and computer
 
 When you leave nixie, you get one notice with a question for each card that needs your answer. Even
-while you have nixie open, you can get a reminder by name, a message from the assistant or a notice
-that nixie is calling. Ordinary replies in the conversation don't trigger notices. Your phone shows
-the text on the lock screen unless you turn off notification previews.
+while you have nixie open, you can get a message from the assistant or a notice that nixie is
+calling. Ordinary replies in the conversation don't trigger notices. Your phone shows the text on
+the lock screen unless you turn off notification previews.
 
 Turn notices on in each browser where you want them. nixie makes its own keys for them, so you need
 no account.
@@ -26,8 +26,8 @@ Safari sends notices only to a web app on the Home Screen, from iOS and iPadOS 1
 
 ## Set quiet hours
 
-On the "Notices" page, fill in "From" and "Until", and press "Save". Reminders and messages the
-assistant hasn't marked urgent arrive when quiet hours end. Urgent messages and
+On the "Notices" page, fill in "From" and "Until", and press "Save". Messages the assistant hasn't
+marked urgent arrive when quiet hours end. Urgent messages and
 [rings](voice-calls.md#let-the-assistant-ring-you) can still reach you.
 
 ## When no notice comes

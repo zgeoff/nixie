@@ -5,7 +5,7 @@ when you say when to stop and what to tell you. The names, addresses and numbers
 the line under a heading links to a guide, follow that guide's steps before you send the examples
 there.
 
-## Memory, reminders and notes
+## Memory, triggers and notes
 
 ```text
 I'm allergic to penicillin. Keep that in mind for good.
@@ -14,7 +14,7 @@ I'm allergic to penicillin. Keep that in mind for good.
 The assistant saves this as a fact. See the fact on the "Memory" page.
 
 ```text
-Remind me every Thursday at 19:30 to put the bins out.
+Tell me every Thursday at 19:30 to put the bins out.
 ```
 
 ```text

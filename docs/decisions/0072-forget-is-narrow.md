@@ -11,8 +11,7 @@ When you forget an item, nixie erases it from the live installation. When you re
 assistant stops using it and you can restore it.
 
 An item includes its versions, private files, search entries and embeddings. The feature stops the
-item's own work. Forgetting a reminder cancels its schedule. A message it delivered yesterday stays
-in the conversation.
+item's own work.
 
 If you leave a feature out, reinstall it before you forget an item it owns. Only that feature knows
 how to finish its work, such as revoking a sign-in.

@@ -1,21 +1,20 @@
 # Features and operations
 
-A feature is a part of nixie that an installation can leave out, such as mail or reminders. An
-operation is something a feature lets a caller do, such as set a reminder. The user and the
-assistant can ask for the same operation and get different answers about whether they're allowed to
-do it.
+A feature is a part of nixie that an installation can leave out, such as mail or the notebook. An
+operation is something a feature lets a caller do, such as set a trigger. The user and the assistant
+can ask for the same operation and get different answers about whether they're allowed to do it.
 
 ```mermaid
 flowchart LR
-    User[User] -->|Set a reminder| Kernel[Kernel]
-    Assistant[Assistant] -->|Set a reminder| Kernel
-    Kernel -->|Check the request| Reminders[Reminders]
+    User[User] -->|Set a trigger| Kernel[Kernel]
+    Assistant[Assistant] -->|Set a trigger| Kernel
+    Kernel -->|Check the request| Threads[Threads]
     Kernel -->|Ask for a ruling| Policy[Policy]
-    Kernel -->|If allowed| Save[Save reminder and schedule]
+    Kernel -->|If allowed| Save[Save trigger and schedule]
     Save -->|When due| Conversation[Conversation]
 ```
 
-A request to set a reminder for Friday is one [action](../policy/actions.md). The kernel is the part
+A request to set a trigger for Friday is one [action](../policy/actions.md). The kernel is the part
 of the server that checks and records actions. It can hold a request open while the user answers a
 [question](../policy/cards-and-answers.md).
 
@@ -26,14 +25,14 @@ standard distribution uses the [user's rules](../policy/rules.md) to decide when
 feature made that choice for itself, the user could have to set the same limit separately for mail
 and texts.
 
-The feature knows what its actions mean. Reminders can tell whether the user can undo a
-cancellation. Mail knows which addresses will receive a message. Each feature gives the kernel
-enough information to judge the action before it happens. An adapter handles the details of talking
-to a particular outside service, such as a mail provider.
+The feature knows what its actions mean. The notebook can tell whether the user can undo a change.
+Mail knows which addresses will receive a message. Each feature gives the kernel enough information
+to judge the action before it happens. An adapter handles the details of talking to a particular
+outside service, such as a mail provider.
 
-Shared services take care of work that means the same thing across features. For example, reminders
-and scheduled threads both need to know when [a local time comes due](../assistant/times.md). The
-clock can tell them when Friday starts.
+Shared services take care of work that means the same thing across features. For example, time
+triggers and scheduled threads both need to know when
+[a local time comes due](../assistant/times.md). The clock can tell them when Friday starts.
 
 ## Operations
 
@@ -65,18 +64,17 @@ When a feature supplies both an impact assessment and a card description, the ke
 assessment first. It passes the same parsed input object to both.
 
 The user can quote a short ID from one [thread](../assistant/threads.md) in another. Each kind of
-item has a distinct prefix across the installation, so a reminder and a message can't share an ID.
+item has a distinct prefix across the installation, so a note and a message can't share an ID.
 
 ## Wiring between features
 
-When a reminder comes due, the reminders feature has a message to deliver. The distribution supplies
-a way to post it in the destination thread. That narrow connection is called a port. Reminders can
-use it without gaining the ability to read the conversation or start other work on the user's
-behalf.
+The rules need to know whether an address is the assistant's own, and only the mail feature knows.
+The distribution supplies a way to ask it. That narrow connection is called a port. The rules can
+use it without gaining the ability to read mail.
 
-For example, marking the reminder as delivered and putting its message on the thread have to succeed
-together. Otherwise a crash could leave a reminder that looks complete with no post in the thread.
-The two features can share that one change while keeping separate
+Some work has to change two parts together. When a trigger for a time fires, nixie has to spend the
+timer and put the note on the thread in one change. Otherwise a crash could leave a spent timer with
+no post in the thread. The two parts share that one change while keeping separate
 [histories](../platform/event-log.md).
 
 ## Configuration

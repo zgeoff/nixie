@@ -55,12 +55,12 @@ another message and check the output in `bun verify model input`.
 bun verify action script-reply --tool-calls '{"calls":[{"name":"execute","input":{"code":"return nixie.code.run({ language: \"bash\", program: \"echo $((6 * 7)) herons\" })"}}]}' --text 'I ran the script.'
 ```
 
-Set a reminder as the [reminders map](feature-reminders.md) describes. Queue the `execute` call
-below to test destructuring `reminders` from `nixie`. Send a new message. Look for the reminder in
-the script result in `bun verify model input`.
+Set a trigger as the [triggers map](feature-triggers.md) describes. Queue the `execute` call below
+to test destructuring `triggers` from `nixie`. Send a new message. Look for the trigger in the
+script result in `bun verify model input`.
 
 ```wringer
-bun verify action script-reply --tool-calls '{"calls":[{"name":"execute","input":{"code":"const { reminders } = nixie; return await reminders.list()"}}]}' --text 'I checked the reminders.'
+bun verify action script-reply --tool-calls '{"calls":[{"name":"execute","input":{"code":"const { triggers } = nixie; return await triggers.list()"}}]}' --text 'I checked the triggers.'
 ```
 
 To check that the model sees a picture, queue the image of the [files map](feature-files.md) without

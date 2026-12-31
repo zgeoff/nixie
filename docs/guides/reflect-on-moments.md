@@ -6,17 +6,18 @@ agent to reflect on moments each night.
 1. Open a thread with an agent that has the moments tools. Send this message.
 
    ```text
-   Set a reminder in this thread for every day at 04:00. When it arrives, find the oldest three
-   active moments without a reflection. Read each moment and the nearby messages in its thread,
-   then add one reflection to each. Tell me here which moments you reflected on.
+   Set a trigger in this thread for every day at 04:00, and write these instructions in its note:
+   find the oldest three active moments without a reflection, read each moment and the nearby
+   messages in its thread, add one reflection to each, and tell me here which moments you
+   reflected on.
    ```
 
-   Open **Reminders** to check the destination thread and the next time.
+   Open **Triggers** to check the thread and the next time.
 
-2. After the reminder arrives and the agent has worked on it, open **Moments** and select a moment
-   with a new reflection. Check the model and date beside it.
+2. After the trigger fires and the agent has worked on it, open **Moments** and select a moment with
+   a new reflection. Check the model and date beside it.
 
-Ask an agent to edit the reminder, or press **Cancel** in **Reminders** to stop it. To remove one
-reflection, select **Remove this reflection** beside it.
+Press **Stop** in **Triggers** to end it, or ask an agent to set it again with a new time. To remove
+one reflection, select **Remove this reflection** beside it.
 
 Ask the assistant to correct a reflection in place, even if a different model wrote it.

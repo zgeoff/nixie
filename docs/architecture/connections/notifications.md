@@ -2,8 +2,7 @@
 
 Two questions can arrive while the user is away, and one can expire before the phone lights up. Just
 before sending a notice, nixie checks which cards still need an answer and includes each card's
-question. The assistant can send a separate message. When a reminder comes due, nixie sends its
-name.
+question. The assistant can send a separate message.
 
 ```mermaid
 flowchart LR
@@ -13,7 +12,7 @@ flowchart LR
     Later --> Waiting
     Decide -->|Tell the user| Notice[Notice]
     Ring[Incoming call] --> Push[Push per browser]
-    Message[Message or due reminder] --> Push
+    Message[Message] --> Push
     Notice --> Push
     Push --> Service[Browser push service]
 ```
@@ -46,13 +45,13 @@ screen or has just left it, nixie holds the first notice and any further alerts.
 an existing notice silently. An urgent card can trigger an alert during quiet hours, but the alert
 still waits for a live call to end.
 
-The user gets messages and reminders even during calls or with a page open. Quiet hours delay
-reminders and ordinary messages. The assistant can mark a message urgent to send it straight away.
+The user gets messages even during calls or with a page open. Quiet hours delay ordinary messages.
+The assistant can mark a message urgent to send it straight away.
 
 If a browser's push service says it's busy and took nothing, nixie can try again. For each browser,
 nixie remembers how many of the three tries remain, even across a restart. Waiting for quiet hours
-to end uses no attempt for a message or reminder. If the service might already have taken the
-notice, nixie stops so the user doesn't get it twice.
+to end uses no attempt for a message. If the service might already have taken the notice, nixie
+stops so the user doesn't get it twice.
 
 The server checks each browser separately. nixie tries only once to notify a browser of an incoming
 call. A ring carries a link back to nixie and can arrive while a page is open or during quiet hours.
