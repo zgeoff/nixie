@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.215.0](https://github.com/zgeoff/nixie/compare/v0.214.0...v0.215.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **events:** migrate stored events to one shape at start ([#3103](https://github.com/zgeoff/nixie/issues/3103))
+
+### Features
+
+* **events:** migrate stored events to one shape at start ([#3103](https://github.com/zgeoff/nixie/issues/3103)) ([23c618d](https://github.com/zgeoff/nixie/commit/23c618d2f75f24da8fb91701ea38ff056cead2f6))
+
 ## [0.214.0](https://github.com/zgeoff/nixie/compare/v0.213.0...v0.214.0) (2026-12-31)
 
 
