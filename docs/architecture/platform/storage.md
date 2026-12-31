@@ -58,8 +58,9 @@ refuses to start. It can't tell whether the database still holds the information
 expects.
 
 A [distribution](../server/features.md) can leave a feature out entirely. Its recorded migrations
-stay in the store for when the feature returns. The server commits migrations in stages before it
-rebuilds projections. A failed upgrade can leave earlier stages committed. See the
+stay in the store for when the feature returns. The server commits table migrations in stages. One
+last transaction then runs the [event migrations](event-log.md#event-migrations) and rebuilds
+projections. A failed upgrade can leave earlier stages committed. See the
 [upgrade runbook](../../runbooks/backup-and-restore.md#go-back-after-an-upgrade).
 
 ## Scrubbing after a forget

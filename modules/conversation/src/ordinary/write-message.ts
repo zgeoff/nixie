@@ -134,6 +134,8 @@ export async function writeMessage(
         replyTo: subject.id,
         turnID: null,
         sourceMessageID: null,
+        sourceInboxID: null,
+        sourceActionID: null,
         recipientMembershipIDs: [],
       },
       payload: {

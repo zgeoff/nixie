@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.214.0](https://github.com/zgeoff/nixie/compare/v0.213.0...v0.214.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **nixie:** the reminders feature, its operations, its tools and its page are gone.
+
+### Features
+
+* **nixie:** remove reminders ([#3101](https://github.com/zgeoff/nixie/issues/3101)) ([7455d1e](https://github.com/zgeoff/nixie/commit/7455d1efcbf53d5889c3903cb8065f194b2eb5d5))
+
 ## [0.213.0](https://github.com/zgeoff/nixie/compare/v0.212.1...v0.213.0) (2026-12-31)
 
 

@@ -28,6 +28,8 @@ import { readPresent } from './log/read-present.ts';
 import { readQuotes } from './log/read-quotes.ts';
 import { readSubjectState } from './log/read-subject-state.ts';
 import { writeEventRecord } from './log/write-event-record.ts';
+import { readEventMigrationPlan } from './migrations/read-event-migration-plan.ts';
+import { runEventMigrations } from './migrations/run-event-migrations.ts';
 import { applyToProjections } from './projections/apply-to-projections.ts';
 import { createForgetPass } from './projections/create-forget-pass.ts';
 import type { ForgetPass, ForgetPassDeps } from './projections/create-forget-pass.ts';
@@ -46,6 +48,7 @@ import type {
   KeyRing,
   MarkedProjection,
   MemoryProjection,
+  OwnedEventMigrations,
   OwnedProjections,
   PayloadRead,
   StoppedProjection,
@@ -63,6 +66,9 @@ export interface EventLogOptions {
   readonly projections: readonly OwnedProjections[];
   readonly inMemory: readonly MemoryProjection[];
 
+  // Each owner's event migrations, in the order they run.
+  readonly migrations?: readonly OwnedEventMigrations[];
+
   // Runs once for each projection in memory that throws, inside the commit hook that fed it, so it
   // only changes memory and never throws.
   readonly onProjectionStopped?: (stopped: StoppedProjection) => void;
@@ -79,6 +85,7 @@ export function openEventLog(options: EventLogOptions): EventLog {
   const keyRing = options.keyRing;
   const ids = options.ids;
   const projections = options.projections.flatMap((owned) => owned.projections);
+  const migrations = options.migrations ?? [];
   const onMarked = options.onProjectionMarked ?? (() => {});
 
   const memory = createMemoryFeed(options.inMemory, keyRing, {
@@ -431,6 +438,18 @@ export function openEventLog(options: EventLogOptions): EventLog {
     },
 
     readProjectionVersions: (tx) => readProjectionVersions(tx, projections),
+
+    readMigrationRefusal: async (tx) => {
+      const plan = await readEventMigrationPlan(tx, migrations);
+
+      return plan.kind === 'refused' ? plan : null;
+    },
+
+    runEventMigrations: async (tx) => {
+      await refuseUnboundKeyRing(tx, 'migrate events');
+
+      return runEventMigrations(tx, { keyRing, projections, migrations });
+    },
 
     syncProjections: async (tx) => {
       await refuseUnboundKeyRing(tx, 'sync projections');

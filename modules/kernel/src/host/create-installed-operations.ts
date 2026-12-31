@@ -162,6 +162,7 @@ function findFeatureIssue(
   const extra = [
     ...Object.keys(feature.subjects),
     ...feature[kitKey].migrations,
+    ...feature[kitKey].eventMigrations,
     ...feature.workers,
     ...feature.projections,
     ...feature.inMemory,

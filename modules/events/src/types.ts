@@ -190,6 +190,45 @@ export interface MemoryProjection {
   readonly clear: () => void;
 }
 
+export interface EventContent {
+  readonly clear: JsonObject;
+
+  // Null for an event whose words are erased.
+  readonly payload: JsonObject | null;
+}
+
+// Rewrites the stored events of its kinds to today's shape, once per store, at start.
+export interface EventMigration {
+  // Unique within its owner and never reused. The store records it by its place in the list.
+  readonly name: string;
+
+  // Only its owner's own kinds.
+  readonly kinds: readonly string[];
+
+  // Changes the shape and never the user's words. Pure: no store, clock, ID or randomness. Some events
+  // may have today's shape already. Give null back for a null payload. The log refuses a clear or any
+  // other payload that is no JSON object.
+  readonly up: (event: EventContent) => { readonly clear: object; readonly payload: object | null };
+}
+
+export interface OwnedEventMigrations {
+  readonly owner: string;
+  readonly migrations: readonly EventMigration[];
+}
+
+// newer: a later release ran one that this release doesn't have. invalid: a list breaks a rule.
+// failed: a migration stopped at an event. detail holds none of an event's content.
+export interface EventMigrationRefusal {
+  readonly kind: 'refused';
+  readonly reason: 'newer' | 'invalid' | 'failed';
+  readonly detail: string;
+}
+
+// applied holds each one that ran, as its owner and its name.
+export type EventMigrationResult =
+  | { readonly kind: 'migrated'; readonly applied: readonly string[] }
+  | EventMigrationRefusal;
+
 // Wraps each event's data key under a root key the host holds. Every call is synchronous, so
 // sealing never awaits anything but the log's own queries.
 export interface KeyRing {
@@ -357,6 +396,14 @@ export interface EventLog {
   // was never recorded counts as the same, because no release built rows for it.
   readProjectionVersions: (tx: ReadTransaction) => Promise<ProjectionVersions>;
 
+  // Why the event migrations can't run on this store, or null when they can. Changes nothing.
+  readMigrationRefusal: (tx: ReadTransaction) => Promise<EventMigrationRefusal | null>;
+
+  // Runs each event migration that the store hasn't recorded, and drops the record of each projection
+  // that lists a migrated kind. Sync in the same transaction, which then rebuilds those whole. A
+  // refusal has changed nothing.
+  runEventMigrations: (tx: WriteTransaction) => Promise<EventMigrationResult>;
+
   // Resets and replays, in one savepoint each, every table projection whose recorded version is
   // missing or differs, and records its version. One that is only marked also skips each event it
   // can't open, read or forget, and stays marked while it skips any.
@@ -435,6 +482,7 @@ export interface EventsTables {
   };
   events_derived: { event_id: string; name: string; producer: string; content: Uint8Array };
   events_short_ids: { short_id: string; subject_type: string; subject_id: string };
+  events_migrations: { owner: string; position: number; name: string };
   events_projections: {
     owner: string;
     name: string;

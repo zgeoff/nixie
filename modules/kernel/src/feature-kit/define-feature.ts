@@ -1,4 +1,4 @@
-import type { Migration } from '../core-tier/types.ts';
+import type { EventMigration, Migration } from '../core-tier/types.ts';
 import type {
   FeatureKit,
   KitBinding,
@@ -15,6 +15,9 @@ export interface FeatureDefinition<Name extends string, Subjects extends Subject
   readonly name: Name;
   readonly subjects: Subjects;
   readonly migrations: readonly Migration[];
+
+  // Each rewrites the feature's stored events to today's shape. Add one only at the end.
+  readonly eventMigrations?: readonly EventMigration[];
 
   // The services it uses, each under the name its code reads it by from kit.uses.
   readonly uses?: Uses;
@@ -56,6 +59,7 @@ function buildKit<S extends Scope, Uses extends NamedUses<S>>(
     name: definition.name,
     subjects: definition.subjects,
     migrations: definition.migrations,
+    eventMigrations: definition.eventMigrations ?? [],
     recordsUse,
     bind: (next) => {
       if (binding !== null) {
