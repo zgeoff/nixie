@@ -172,6 +172,8 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'time_now',
       'tool_call',
       'tool_search',
+      'triggers_list',
+      'triggers_set',
       'web_fetch',
     ],
   });
