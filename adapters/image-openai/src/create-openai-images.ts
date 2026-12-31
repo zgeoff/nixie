@@ -45,7 +45,7 @@ export function createOpenAIImages() {
       });
 
       if (!response.ok) {
-        return [];
+        return { status: response.status };
       }
 
       const body: unknown = await response.json();

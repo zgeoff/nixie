@@ -1,12 +1,13 @@
 import { files } from '@heynixie/files';
 import { createOutsideStorage, encodeTestPicture } from '@heynixie/files/test-utils';
-import type { ActionResult, Actor, Clock, Policy } from '@heynixie/kernel';
+import type { ActionResult, Actor, Clock, Log, Policy } from '@heynixie/kernel';
 import {
   buildSubjectsService,
   createTestPassNetwork,
   startTestHost,
 } from '@heynixie/kernel/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
+import type { Sites } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createImages } from '../create-images.ts';
@@ -64,6 +65,9 @@ export async function startImagesHost(
     readonly connect?: readonly string[];
     readonly models?: ImageProvider['models'];
     readonly listModels?: NonNullable<ImageProvider['listModels']>;
+
+    // Where main's key may go, in the release that the host starts on.
+    readonly keySites?: Sites;
   } = {},
 ) {
   const main = createScriptedProvider('main', 'Main Pictures');
@@ -73,6 +77,11 @@ export async function startImagesHost(
 
   const codeFiles = new Set<string>();
 
+  // Each line that nixie logged, in order.
+  const logged: Parameters<Log>[] = [];
+
+  // Where main's key may go, in the release that the host runs now.
+  const release = { keySites: options.keySites ?? main.provider.keySites };
   const keysSent: (string | null)[] = [];
 
   // Runs at each request, before the provider answers, so a test can fail one or act in between.
@@ -99,6 +108,7 @@ export async function startImagesHost(
       providers: [
         {
           ...main.provider,
+          keySites: release.keySites,
           ...(options.models === undefined ? {} : { models: options.models }),
           ...(options.listModels === undefined ? {} : { listModels: options.listModels }),
         },
@@ -139,6 +149,9 @@ export async function startImagesHost(
       features: first.features,
       services: first.services,
       actors: [USER, ASSISTANT],
+      log: (...line) => {
+        logged.push(line);
+      },
       ...(options.policy === undefined ? {} : { policy: options.policy }),
       network: withSecrets(
         {
@@ -221,6 +234,7 @@ export async function startImagesHost(
     spending,
     outside,
     network,
+    logged,
 
     // The authorization header of each request that left, in order.
     keysSent,
@@ -288,7 +302,10 @@ export async function startImagesHost(
         seenDescriptionVersion: card.description.version,
       }),
     refreshModels: () => running.host.runWorker('images.catalogues'),
-    restart: async () => {
+
+    // Starts again, as a new release does when it names other sites for main's key.
+    restart: async (next: { readonly keySites?: Sites } = {}) => {
+      release.keySites = next.keySites ?? release.keySites;
       current.parts = createParts();
 
       running.host = await running.host.restart(current.parts.features, current.parts.services);

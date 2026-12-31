@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
-import { isBoundSite } from '../binding/is-bound-site.ts';
 import type { Binding, Placement } from '../types.ts';
+import { findReachRefusal } from './find-reach-refusal.ts';
 
 export interface OutgoingRequest {
   readonly url: URL;
@@ -12,33 +12,12 @@ export interface OutgoingRequest {
 // never sent, so the secret reaches no place the binding leaves out.
 export function findBindingRefusal(binding: Binding, request: OutgoingRequest): string | null {
   const url = request.url;
-  const target = `${url.origin}${url.pathname}`;
 
   if (url.username !== '' || url.password !== '') {
     return 'the bound fetch refused a request whose URL holds a user name or password';
   }
 
-  if (!isBoundSite(binding, url) || !isUnderPaths(url.pathname, binding.paths)) {
-    return `the bound fetch refused a request to ${target}, outside the binding's origins and paths`;
-  }
-
-  if (!binding.methods.some((method) => method === request.method)) {
-    return `the bound fetch refused a ${request.method} request to ${target}, a method the binding leaves out`;
-  }
-
-  return findPlacementRefusal(binding.placement, request);
-}
-
-function isUnderPaths(pathname: string, paths: readonly string[] | undefined): boolean {
-  if (paths === undefined) {
-    return true;
-  }
-
-  return paths.some((path) => {
-    const base = path.replace(/\/+$/u, '');
-
-    return base === '' || pathname === base || pathname.startsWith(`${base}/`);
-  });
+  return findReachRefusal(binding, request) ?? findPlacementRefusal(binding.placement, request);
 }
 
 // Headers that carry an identity of their own, which only the bound fetch may set. A host header

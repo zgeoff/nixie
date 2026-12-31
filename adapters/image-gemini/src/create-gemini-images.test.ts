@@ -79,8 +79,16 @@ test('it follows every page and keeps the supported Flash image models', async (
 
   const models = await createGeminiImages().listModels(api.context);
 
-  expect(models.map((item) => item.model)).toStrictEqual([
-    'gemini-3.1-flash-image',
-    'gemini-3.1-flash-lite-image',
+  expect(models).toMatchObject([
+    { model: 'gemini-3.1-flash-image' },
+    { model: 'gemini-3.1-flash-lite-image' },
   ]);
+});
+
+test('it gives the status in place of the models when the list is refused', async () => {
+  const api = startStandInAPI(() => Response.json({ error: 'no' }, { status: 403 }));
+
+  const models = await createGeminiImages().listModels(api.context);
+
+  expect(models).toStrictEqual({ status: 403 });
 });

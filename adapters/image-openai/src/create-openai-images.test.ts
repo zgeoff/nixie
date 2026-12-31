@@ -95,5 +95,15 @@ test('it keeps the identifier and formats of a dated model', async () => {
 
   const models = await createOpenAIImages().listModels(api.context);
 
+  invariant(Array.isArray(models), 'the provider listed its models');
+
   expect(models[0]).toMatchObject({ model, resolutions: { '2K': 0.12 } });
+});
+
+test('it gives the status in place of the models when the list is refused', async () => {
+  const api = startStandInAPI(() => Response.json({ error: 'no' }, { status: 403 }));
+
+  const models = await createOpenAIImages().listModels(api.context);
+
+  expect(models).toStrictEqual({ status: 403 });
 });

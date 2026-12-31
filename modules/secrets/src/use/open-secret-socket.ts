@@ -38,7 +38,7 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<N
     const picked = plan.pickBinding(outgoing);
 
     if (picked.kind === 'refused') {
-      throw new SecretRefusedError(picked.why);
+      throw new SecretRefusedError(picked.why, { code: picked.code });
     }
 
     const read = await plan.source.read(plan.request.signal);

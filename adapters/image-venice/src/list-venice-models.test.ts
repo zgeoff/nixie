@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { listVeniceModels } from './list-venice-models.ts';
 import { startStandInAPI } from './test-utils/start-stand-in-api.ts';
 
@@ -26,6 +27,8 @@ test('it discovers a new editor with a base image surcharge and per-tier prices 
   );
 
   const models = await listVeniceModels(api.context);
+
+  invariant(Array.isArray(models), 'the provider listed its models');
 
   expect(models[0]).toMatchObject({
     model: 'ink-edit',
@@ -66,6 +69,8 @@ test('it keeps unpriced models and bundled rates and leaves out the background r
 
   const models = await listVeniceModels(api.context);
 
+  invariant(Array.isArray(models), 'the provider listed its models');
+
   expect(models.map((item) => [item.model, item.dollars['1024x1024']])).toStrictEqual([
     ['ink', null],
     ['z-image-turbo', 0.01],
@@ -73,4 +78,12 @@ test('it keeps unpriced models and bundled rates and leaves out the background r
   ]);
 
   expect(models[2]?.includedReferences).toBe(1);
+});
+
+test('it gives the status in place of the models when the list is refused', async () => {
+  const api = startStandInAPI(() => Response.json({ error: 'no' }, { status: 401 }));
+
+  const models = await listVeniceModels(api.context);
+
+  expect(models).toStrictEqual({ status: 401 });
 });

@@ -121,3 +121,36 @@ test('it ignores an old catalogue response when the key changed during the reque
 
   expect(JSON.stringify(ctx.readValue(settings))).not.toContain('Before');
 });
+
+test('it logs that a model list was refused for where the key may go', async () => {
+  const ctx = await startImagesHost({
+    listModels: async (context) => {
+      await context.network.fetch('https://main.example/models', {
+        secret: context.secret,
+        signal: context.signal,
+      });
+
+      return [];
+    },
+  });
+
+  await ctx.refreshModels();
+
+  expect(ctx.logged).toContainEqual([
+    'images.catalogue_failed',
+    { feature: 'images', provider: 'main', error: 'SecretRefusedError', code: 'OUTSIDE_SITES' },
+    'warn',
+  ]);
+});
+
+test('it logs the status of a model list that the provider refused', async () => {
+  const ctx = await startImagesHost({ listModels: () => Promise.resolve({ status: 403 }) });
+
+  await ctx.refreshModels();
+
+  expect(ctx.logged).toContainEqual([
+    'images.catalogue_failed',
+    { feature: 'images', provider: 'main', status: 403 },
+    'warn',
+  ]);
+});

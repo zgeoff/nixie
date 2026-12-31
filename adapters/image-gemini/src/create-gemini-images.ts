@@ -90,7 +90,7 @@ export function createGeminiImages() {
         });
 
         if (!response.ok) {
-          return [];
+          return { status: response.status };
         }
 
         const body: unknown = await response.json();
