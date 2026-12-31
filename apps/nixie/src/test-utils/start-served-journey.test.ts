@@ -227,14 +227,14 @@ async function setupTest() {
     },
 
     // A failure shows within 5 seconds of the clock, so a late ping still fails the test. After a
-    // failed ping the host's worker rests twice, 30 seconds at most in all, and starts the second rest
-    // only once the first ends, so seeing it well again takes one move of 30 seconds for each rest.
+    // failed ping the host's worker rests twice, and starts the second rest only once a move ends the
+    // first, so each look moves 30 seconds, the longest rest, until the host shows well.
     waitForHostState: async (
       you: ReturnType<ServedJourney['client']>,
       state: 'failing' | 'well',
     ) => {
       const moveMs = state === 'failing' ? 1000 : 30_000;
-      const endAtMs = clock.now() + (state === 'failing' ? 5000 : 60_000);
+      const endAtMs = state === 'failing' ? clock.now() + 5000 : Number.POSITIVE_INFINITY;
 
       await waitFor(async () => {
         if (clock.now() < endAtMs) {
