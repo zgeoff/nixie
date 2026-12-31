@@ -10,6 +10,9 @@ export interface SecretRefusedOptions {
 
   // not-allowed when left out
   readonly why?: SecretRefusal;
+
+  // for a request that the secret's sites don't reach, which a log may name
+  readonly code?: 'OUTSIDE_SITES' | undefined;
 }
 
 // A use of a secret refused before anything left, or after a 401 that did nothing. A use that ends
@@ -18,10 +21,13 @@ export interface SecretRefusedOptions {
 export class SecretRefusedError extends SendRefusedError {
   readonly why: SecretRefusal;
 
+  readonly code: 'OUTSIDE_SITES' | undefined;
+
   constructor(reason: string, options: SecretRefusedOptions = {}) {
     super(reason, { changed: 'nothing', canClear: options.canClear ?? false });
 
     this.name = 'SecretRefusedError';
     this.why = options.why ?? 'not-allowed';
+    this.code = options.code;
   }
 }

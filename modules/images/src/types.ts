@@ -85,7 +85,11 @@ interface ImageModel {
 
 export interface ImageProvider {
   readonly models?: readonly ImageModel[];
-  readonly listModels?: (context: DrawContext) => Promise<readonly unknown[]>;
+
+  // Gives the status of the reply in place of the list when the provider refuses the request.
+  readonly listModels?: (
+    context: DrawContext,
+  ) => Promise<readonly unknown[] | { readonly status: number }>;
   readonly id: string;
   readonly name: string;
 

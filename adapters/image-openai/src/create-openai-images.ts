@@ -1,3 +1,4 @@
+import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { parseOpenAIReply } from './parse-openai-reply.ts';
 import type { DrawRequest, ImageProvider } from './types.ts';
@@ -45,7 +46,10 @@ export function createOpenAIImages() {
       });
 
       if (!response.ok) {
-        return [];
+        // An unread body keeps the request in flight. A close that fails must not hide the status.
+        await toSettledResult(Promise.resolve(response.body?.cancel()));
+
+        return { status: response.status };
       }
 
       const body: unknown = await response.json();

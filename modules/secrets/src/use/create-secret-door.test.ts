@@ -249,6 +249,7 @@ test.each([
     read: (ctx: ReturnType<typeof setupTest>) => ctx.readReply('https://elsewhere.test/v1'),
     expected: new SecretRefusedError(
       "the bound fetch refused a request to https://elsewhere.test/v1, outside the binding's origins and paths",
+      { code: 'OUTSIDE_SITES' },
     ),
     sends: 0,
   },
@@ -257,6 +258,7 @@ test.each([
     read: (ctx: ReturnType<typeof setupTest>) => ctx.readReply('http://model.test/v1'),
     expected: new SecretRefusedError(
       "the bound fetch refused a request to http://model.test/v1, outside the binding's origins and paths",
+      { code: 'OUTSIDE_SITES' },
     ),
     sends: 0,
   },
@@ -308,6 +310,7 @@ test.each([
       ctx.connectTo('wss://elsewhere.test/live', new Error('connected')),
     expected: new SecretRefusedError(
       "the bound fetch refused a request to https://elsewhere.test/live, outside the binding's origins and paths",
+      { code: 'OUTSIDE_SITES' },
     ),
     sends: 0,
   },

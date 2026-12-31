@@ -1,4 +1,5 @@
 import type { Worker, WorkerContext } from '@heynixie/kernel';
+import { toErrorFields } from '@heynixie/logger';
 import { IMAGE_KINDS } from '../constants.ts';
 import { imageModel } from '../draw/constants.ts';
 import { readConnected } from '../draw/read-connected.ts';
@@ -50,21 +51,41 @@ async function refreshCatalogue(
     return;
   }
 
-  let entries: readonly unknown[];
+  let listed: Awaited<ReturnType<NonNullable<ImageProvider['listModels']>>>;
 
   try {
-    entries = await provider.listModels({
+    listed = await provider.listModels({
       network: context.network,
       signal: context.signal,
       secret: parts.keys.seal(connection.ref),
     });
-  } catch {
-    context.log('images.catalogue_failed', { provider: provider.id }, 'warn');
+  } catch (error) {
+    const fields = toErrorFields(error);
+
+    context.log(
+      'images.catalogue_failed',
+      {
+        provider: provider.id,
+        ...fields,
+        ...(fields.code === 'OUTSIDE_SITES' ? { hint: 'connect the key again' } : {}),
+      },
+      'warn',
+    );
 
     return;
   }
 
-  const result = imageModel.array().min(1).max(500).safeParse(entries);
+  if ('status' in listed) {
+    context.log(
+      'images.catalogue_failed',
+      { provider: provider.id, status: listed.status },
+      'warn',
+    );
+
+    return;
+  }
+
+  const result = imageModel.array().min(1).max(500).safeParse(listed);
 
   if (!result.success) {
     context.log('images.invalid_catalogue', { provider: provider.id }, 'warn');

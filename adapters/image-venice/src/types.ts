@@ -46,7 +46,9 @@ export interface ImageProvider {
   readonly host: string;
   readonly keySites: Sites;
   readonly models: readonly unknown[];
-  readonly listModels?: (context: DrawContext) => Promise<readonly unknown[]>;
+  readonly listModels?: (
+    context: DrawContext,
+  ) => Promise<readonly unknown[] | { readonly status: number }>;
   readonly takes: { readonly source: boolean; readonly references: boolean };
 
   // Makes one request, and throws what the network throws.

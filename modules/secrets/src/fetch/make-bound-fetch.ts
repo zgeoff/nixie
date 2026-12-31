@@ -37,7 +37,7 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
       const picked = plan.pickBinding(outgoing);
 
       if (picked.kind === 'refused') {
-        throw new SecretRefusedError(picked.why);
+        throw new SecretRefusedError(picked.why, { code: picked.code });
       }
 
       const body = await readRequestBody(request, request.signal);

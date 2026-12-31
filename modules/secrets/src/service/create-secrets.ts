@@ -1,5 +1,6 @@
 import { checkAttempt, defineFeature } from '@heynixie/kernel';
 import type { ReadTx, SealedSecret } from '@heynixie/kernel';
+import { parseSites } from '../binding/parse-sites.ts';
 import { createSealedReads } from '../key-holder/create-sealed-reads.ts';
 import { makeTextScanner } from '../scan/make-text-scanner.ts';
 import { createSecretScrub } from '../scrub/create-secret-scrub.ts';
@@ -100,7 +101,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   };
 
   const findShapeOf = (ref: string, own: SitesRead | undefined): ValueShape | undefined =>
-    findValueShape(own, holders.get(toHolderPrefix(ref))?.sites);
+    findValueShape(own, holders.get(toHolderPrefix(ref)));
 
   // Adds the kept value as a start would, once a put's sites are written. New sites may give the
   // value parts, which are scrubbed each on its own too.
@@ -146,7 +147,9 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const door = getRunning().door;
 
       if (given.signIn === undefined) {
-        door.cutRequests(ref, next.sites ?? null);
+        const holder = holders.get(toHolderPrefix(ref));
+
+        door.cutRequests(ref, pickSites({ kind: 'own', ...next }, holder));
       } else {
         door.cut(ref);
       }
@@ -172,7 +175,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
   const readClient = kit.readPort(async (tx, ref: string): Promise<ClientRead> => {
     const own = await readOwnSites(tx, parseSecretRef(ref));
 
-    const sites = pickSites(own, holders.get(toHolderPrefix(ref))?.sites);
+    const sites = pickSites(own, holders.get(toHolderPrefix(ref)));
 
     const read = await stored.readValue(tx, parseSecretRef(ref));
 
@@ -294,7 +297,7 @@ export function createSecrets(options: SecretsOptions): SecretsService {
 
         return {
           kept: kept.map((head): KeptSecret => {
-            const sites = head.isKeyPair ? null : pickSites(all.sites.get(head.ref), own.sites);
+            const sites = head.isKeyPair ? null : pickSites(all.sites.get(head.ref), own);
 
             return {
               ref: head.ref,
@@ -474,14 +477,15 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       const releases = uses.map((installed) => {
         const use = readAttachable(installed)[attachUse];
         const prefix = `${installed.feature}/${use.options.type}/`;
+        const declared = parseReleaseSites(use.options);
 
-        holders.set(prefix, use.options);
+        holders.set(prefix, declared);
 
         if (use.hooks !== undefined) {
           hooks.set(prefix, use.hooks);
         }
 
-        return use.attach(buildHandle(prefix, use.options));
+        return use.attach(buildHandle(prefix, declared));
       });
 
       // After every holder is known, so a secret with no sites of its own takes its holder's.
@@ -505,4 +509,11 @@ export function createSecrets(options: SecretsOptions): SecretsService {
       };
     },
   };
+}
+
+// Throws at the start for a release's sites that a put would refuse, before any request goes by them.
+function parseReleaseSites(given: SecretOptions): SecretOptions {
+  const releaseSites = given.releaseSites?.map((sites) => parseSites(sites));
+
+  return releaseSites === undefined ? given : { ...given, releaseSites };
 }

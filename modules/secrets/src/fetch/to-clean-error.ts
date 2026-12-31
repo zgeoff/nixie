@@ -18,7 +18,7 @@ export function toCleanError(error: unknown, forms: readonly ValueForm[]): Error
   if (error instanceof SendRefusedError) {
     return new SecretRefusedError(scrubText(error.message, forms), {
       canClear: error.canClear,
-      ...(error instanceof SecretRefusedError ? { why: error.why } : {}),
+      ...(error instanceof SecretRefusedError ? { why: error.why, code: error.code } : {}),
     });
   }
 

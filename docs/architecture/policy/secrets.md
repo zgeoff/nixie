@@ -28,6 +28,12 @@ allow only a request to submit a form at a particular address. The service uses 
 check the request and to place the value. The caller can't change the recipient after the check or
 use a password meant for typing as an API credential.
 
+A release can change the paths and methods that an API key is used for when the hosts and the way
+nixie sends the key stay the same. This covers only keys whose sites the release alone decides, such
+as an image provider's. A release never changes a site that the user entered. The binding saved with
+the key [doesn't change](../../decisions/0086-a-release-updates-where-a-key-goes.md), so a release
+can't use the key at another host until the user connects it again.
+
 Over plain HTTP, nixie sends a credential only within the private network specified for the contact
 or to an address on this machine that the deployment allows.
 

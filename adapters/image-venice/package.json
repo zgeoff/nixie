@@ -10,6 +10,7 @@
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
     "@heynixie/secrets": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
