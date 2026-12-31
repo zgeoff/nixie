@@ -44,12 +44,12 @@ const USAGE = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 100, out
 async function writeLong(nixie: StoryNixie): Promise<void> {
   await nixie.act('conversation.post', { text: 'List every bean.' });
 
-  nixie.queueAnswers({ text: 'Broad, runner.', usage: { ...USAGE, inputTokens: 145_000 } });
+  nixie.queueAnswers({ text: 'Broad, runner.', usage: { ...USAGE, inputTokens: 72_000 } });
 
   await nixie.runWorker(CONVERSATION);
   await nixie.act('conversation.post', { text: 'And every pea.' });
 
-  nixie.queueAnswers({ text: 'Sugar snap.', usage: { ...USAGE, inputTokens: 170_000 } });
+  nixie.queueAnswers({ text: 'Sugar snap.', usage: { ...USAGE, inputTokens: 85_000 } });
 
   await nixie.runWorker(CONVERSATION);
   await nixie.act('conversation.post', { text: 'And every leek.' });

@@ -1,34 +1,44 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SAVED_FILES } from './constants.ts';
+import { constants, zstdCompressSync } from 'node:zlib';
+import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
+import { SAVED_FILES, STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
 import type { WrittenStory } from './write-story.ts';
 
-// Saves each story's store in a new folder, compressed, beside what its reads returned, under the
-// name of its part. The new folder appears only once every file is whole, so a save that failed
-// can run again.
+// The window reaches over a whole store and the install before it.
+const PACKING = {
+  [constants.ZSTD_c_compressionLevel]: 9,
+  [constants.ZSTD_c_windowLog]: 23,
+};
+
+// Saves each story's store in a new folder, beside what its reads returned, under the name of its
+// part. Every part starts on a copy of one install, so the folder keeps the install once, and each
+// store is packed against it.
 export async function writeSavedStore(
   folder: string,
   stories: readonly Pick<WrittenStory, 'name' | 'dataPath' | 'saved'>[],
-  pendingShapes?: string,
 ): Promise<void> {
-  const partial = `${folder}.partial`;
+  const install = await readInstalledStore(STORY_START_MS, STORY_ROOT_KEY);
 
-  await rm(partial, { recursive: true, force: true });
-  await mkdir(partial);
+  await mkdir(folder);
+
+  await writeFile(
+    join(folder, SAVED_FILES.install),
+    zstdCompressSync(install.data, { params: PACKING }),
+  );
 
   for (const story of stories) {
+    const own = join(folder, story.name);
+
     const data = await readFile(story.dataPath);
 
-    const own = join(partial, story.name);
-
     await mkdir(own);
-    await writeFile(join(own, SAVED_FILES.store), Bun.gzipSync(data, { level: 9 }));
+
+    await writeFile(
+      join(own, SAVED_FILES.store),
+      zstdCompressSync(data, { params: PACKING, dictionary: install.data }),
+    );
+
     await writeFile(join(own, SAVED_FILES.reads), `${JSON.stringify(story.saved, null, 2)}\n`);
   }
-
-  if (pendingShapes !== undefined) {
-    await writeFile(join(partial, SAVED_FILES.pendingShapes), pendingShapes);
-  }
-
-  await rename(partial, folder);
 }

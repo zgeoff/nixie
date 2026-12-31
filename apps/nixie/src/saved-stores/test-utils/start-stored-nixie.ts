@@ -31,6 +31,7 @@ import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/build-test-nixie.ts';
 import type { NixieRuntime } from '../../types.ts';
+import { addToolSearch } from './add-tool-search.ts';
 import { answerStoryMail } from './answer-story-mail.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
@@ -375,9 +376,11 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       );
     },
     queueAnswers: (...answers) => {
-      queued.count += answers.length;
+      const given = answers.flatMap((answer) => addToolSearch(answer));
 
-      scripted.push(...answers);
+      queued.count += given.length;
+
+      scripted.push(...given);
     },
     readLastSeen: () => JSON.stringify(scripted.requests.at(-1)?.messages.at(-1) ?? null),
     findAnswersIssue: () =>

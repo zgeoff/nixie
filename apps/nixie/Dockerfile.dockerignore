@@ -17,4 +17,5 @@
 **/*.tsbuildinfo
 **/.env
 **/.env.*
+apps/nixie/saved-stores
 apps/nixie/src/test-utils/fixtures/imported

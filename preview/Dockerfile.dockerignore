@@ -23,5 +23,6 @@
 **/e2e
 **/.env
 **/.env.*
+apps/nixie/saved-stores
 apps/nixie/src/test-utils/fixtures/imported
 apps/nixie/src/test-utils/fixtures/converted

@@ -13,14 +13,14 @@ async function setupTest() {
   return { folder };
 }
 
-test("it lists each part's store in each whole save, and leaves out a save that was cut", async () => {
+test("it lists each part's store in each save, and leaves out the install and shapes.txt", async () => {
   const ctx = await setupTest();
 
   await mkdir(join(ctx.folder, '0002', 'reminders'), { recursive: true });
   await mkdir(join(ctx.folder, '0001', 'reminders'), { recursive: true });
   await mkdir(join(ctx.folder, '0001', 'models'));
-  await mkdir(join(ctx.folder, '0003.partial', 'models'), { recursive: true });
-  await writeFile(join(ctx.folder, '0002', SAVED_FILES.pendingShapes), 'shape\n');
+  await writeFile(join(ctx.folder, '0002', SAVED_FILES.install), 'install');
+  await writeFile(join(ctx.folder, SAVED_FILES.shapes), 'shape\n');
 
   const stores = listSavedStores(ctx.folder);
 

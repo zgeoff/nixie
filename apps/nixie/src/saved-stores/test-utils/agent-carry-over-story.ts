@@ -18,10 +18,6 @@ const USAGE = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 100, out
 
 // A search loads a tool, which the next transcript carries on.
 async function writeLoaded(nixie: StoryNixie): Promise<void> {
-  await nixie.act('models.choose', {
-    conversation: { provider: 'shed', model: 'orchard-small' },
-  });
-
   await nixie.act('conversation.post', { text: 'Can you save it all somewhere safe?' });
 
   nixie.queueAnswers(
@@ -35,10 +31,6 @@ async function writeLoaded(nixie: StoryNixie): Promise<void> {
   nixie.queueAnswers({ text: 'The user asked about backups.', usage: USAGE }, { text: 'Yes.' });
 
   await nixie.runWorker(CONVERSATION);
-
-  await nixie.act('models.choose', {
-    conversation: { provider: 'home', model: 'orchard-large' },
-  });
 }
 
 const opening = z.object({ threadID: z.string() });

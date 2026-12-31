@@ -6,6 +6,10 @@ const CONVERSATION = 'threads.conversation-1';
 export const SPENDING_STORY: StoryPart = {
   feature: 'spending',
   write: async (nixie) => {
+    await nixie.act('models.choose', {
+      conversation: { provider: 'home', model: 'orchard-large' },
+    });
+
     await nixie.act('conversation.post', { text: 'What did the seeds cost?' });
 
     nixie.queueAnswers({ text: 'Four dollars.' });

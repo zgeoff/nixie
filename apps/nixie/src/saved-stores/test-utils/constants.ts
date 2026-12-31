@@ -7,8 +7,8 @@ export const SAVED_STORES_FOLDER = join(import.meta.dir, '../../../saved-stores'
 
 export const SAVED_FILES = {
   shapes: 'shapes.txt',
-  pendingShapes: '.shapes.partial',
-  store: 'store.db.gz',
+  install: 'install.db.zst',
+  store: 'store.db.zst',
   reads: 'reads.json',
 } as const;
 

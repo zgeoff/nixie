@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { zstdDecompressSync } from 'node:zlib';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -34,13 +35,18 @@ export async function readSavedStoreIssues(
   const logIssues: string[] = [];
 
   try {
+    const install = await readFile(join(dirname(folder), SAVED_FILES.install));
     const packed = await readFile(join(folder, SAVED_FILES.store));
     const text = await readFile(join(folder, SAVED_FILES.reads), 'utf8');
 
     const saved = savedReads.parse(JSON.parse(text));
     const dataPath = join(copy, 'nixie.db');
 
-    await writeFile(dataPath, Bun.gunzipSync(packed), { mode: 0o600 });
+    await writeFile(
+      dataPath,
+      zstdDecompressSync(packed, { dictionary: zstdDecompressSync(install) }),
+      { mode: 0o600 },
+    );
 
     const clock = manualClock(saved.atMs);
 

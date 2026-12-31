@@ -1,22 +1,23 @@
-import { match } from 'ts-pattern';
 import { SAVED_STORES_FOLDER } from './constants.ts';
 import { STORY_PARTS } from './story-parts.ts';
 import { writeNextStore } from './write-next-store.ts';
 
-// Runs the story for bun run stores:save. Pass --first only when the user asks for store 0001.
-const step = await writeNextStore({
-  folder: SAVED_STORES_FOLDER,
-  parts: STORY_PARTS,
-  isFirst: Bun.argv.includes('--first'),
-});
+// Runs the story for bun run stores:save, which names the parts whose stores to save, if any.
+const saved = Bun.argv.slice(2);
+const names = STORY_PARTS.map((part) => part.name ?? part.feature);
+const unknown = saved.filter((name) => !names.includes(name));
 
-const report = match(step)
-  .with({ kind: 'rewrite' }, () => 'wrote shapes.txt; no store is kept yet, so none was saved')
-  .with(
-    { kind: 'save' },
-    (saved) => `wrote shapes.txt and saved store ${saved.store}: ${saved.parts.join(', ')}`,
-  )
-  .with({ kind: 'nothing' }, () => 'shapes.txt already holds every shape the story writes')
-  .exhaustive();
+if (unknown.length > 0) {
+  throw new Error(
+    `The story has no part named ${unknown.join(', ')}. Its parts are: ${names.join(', ')}`,
+  );
+}
+
+const store = await writeNextStore({ folder: SAVED_STORES_FOLDER, parts: STORY_PARTS, saved });
+
+const report =
+  store === null
+    ? 'wrote shapes.txt'
+    : `wrote shapes.txt and saved store ${store}: ${saved.join(', ')}`;
 
 await Bun.write(Bun.stdout, `${report}\n`);
