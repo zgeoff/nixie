@@ -1,6 +1,5 @@
 import { expect, test } from 'bun:test';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
-import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import { sortQuestions } from './sort-questions.ts';
 
 function setupTest() {
@@ -14,8 +13,6 @@ function setupTest() {
 }
 
 test('it lists what always asks, then routine questions by task, then those put off, each oldest first', () => {
-  hideBrowserMethod(Array.prototype, 'toSorted');
-
   const ctx = setupTest();
   const shed = [{ type: 'tasks.task', id: 'shed' }];
   const beds = [{ type: 'tasks.task', id: 'beds' }];

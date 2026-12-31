@@ -1,7 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { ShownThread, TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
-import { sortValues } from '../../system/utils/sort-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MemoryNotice } from './memory-notice.tsx';
 
@@ -18,10 +17,9 @@ export function useMemoryNotes(thread: ShownThread): TimelineNotes {
     ),
   });
 
-  const listed = sortValues(
-    reads.flatMap((read) => read.data?.notices ?? []),
-    (first, second) => second.seq - first.seq,
-  );
+  const listed = reads
+    .flatMap((read) => read.data?.notices ?? [])
+    .toSorted((first, second) => second.seq - first.seq);
 
   return {
     notes: listed.map((notice) => ({ key: notice.noticeID, atMs: notice.atMs })),

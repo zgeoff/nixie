@@ -1,4 +1,3 @@
-import { sortValues } from '../../system/utils/sort-values.ts';
 import type { SkillFile } from './types.ts';
 
 export interface FileChange {
@@ -19,7 +18,7 @@ export function collectFileChanges(
   const old = new Map(before.map((file) => [file.path, file.text]));
   const next = new Map(after.map((file) => [file.path, file.text]));
 
-  const paths = sortValues([...new Set([...old.keys(), ...next.keys()])], (left, right) => {
+  const paths = [...new Set([...old.keys(), ...next.keys()])].toSorted((left, right) => {
     if (left === 'SKILL.md' || right === 'SKILL.md') {
       return left === 'SKILL.md' ? -1 : 1;
     }

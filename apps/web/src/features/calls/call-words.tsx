@@ -5,7 +5,6 @@ import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { reverseValues } from '../../system/utils/reverse-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export interface CallWordsProps {
@@ -42,7 +41,7 @@ export function CallWords(props: CallWordsProps): ReactNode {
     .filter((entry) => 'messageID' in entry)
     .filter((entry) => entry.text !== null);
 
-  const lines = isNewestFirst ? reverseValues(loaded) : loaded;
+  const lines = isNewestFirst ? loaded.toReversed() : loaded;
 
   const more = words.hasNextPage ? (
     <button

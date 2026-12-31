@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
-import { hideBrowserMethod } from '../../system/test-utils/hide-browser-method.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
 import type { VaultEntry } from './types.ts';
@@ -653,10 +652,7 @@ test.each([
   expect(ids[2]).not.toBe(ids[0]);
 });
 
-test('it adds an account with its site origin and clears the form on browsers without newer URL and promise APIs', async () => {
-  hideBrowserMethod(URL, 'parse');
-  hideBrowserMethod(Promise, 'withResolvers');
-
+test('it adds an account with the origin of its site, and empties the form', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('vault.add', { entryID: 'entry-1' });

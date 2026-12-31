@@ -1,5 +1,4 @@
 import { CONVERSATION_THREAD_ID } from '../../../system/timeline/constants.ts';
-import { sortValues } from '../../../system/utils/sort-values.ts';
 import { placeTurns } from './place-turns.ts';
 import type { PlaceTurnsInput } from './place-turns.ts';
 import type { TurnEntry } from './types.ts';
@@ -34,7 +33,7 @@ export function placeInboxTurns(
   return new Map(
     [...lines].map(([messageID, entries]) => [
       messageID,
-      sortValues(entries, (first, second) => first.atMs - second.atMs),
+      entries.toSorted((first, second) => first.atMs - second.atMs),
     ]),
   );
 }

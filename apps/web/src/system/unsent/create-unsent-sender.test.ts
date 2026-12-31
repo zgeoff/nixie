@@ -1,12 +1,10 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { ORPCError } from '@orpc/client';
-import { waitFor as waitForBrowser } from '@testing-library/react';
 import { waitFor } from '@zgeoff/testing';
 import { buildStubDevice } from '../test-utils/build-stub-device.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
-import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import { buildMessageSend } from './build-message-send.ts';
 import { createUnsentSender } from './create-unsent-sender.ts';
 import { createUnsentStore } from './create-unsent-store.ts';
@@ -663,8 +661,6 @@ test('it keeps the files of an unsent message across a reload, and sends them wi
 
   ctx.stub.hold('files.upload').reject(new TypeError('Failed to fetch'));
 
-  hideBrowserMethod(Promise, 'withResolvers');
-
   page.add({
     operation: 'conversation.post',
     about: null,
@@ -672,7 +668,7 @@ test('it keeps the files of an unsent message across a reload, and sends them wi
     files: [new File(['a leaf'], 'leaf.png', { type: 'image/png' })],
   });
 
-  await waitForBrowser(() => {
+  await waitFor(() => {
     expect(page.list()[0]?.message.failures).toBe(1);
   });
 
@@ -681,14 +677,14 @@ test('it keeps the files of an unsent message across a reload, and sends them wi
   ctx.openPage();
   ctx.timer.advance(2000);
 
-  await waitForBrowser(() => {
+  await waitFor(() => {
     expect({ posted: ctx.readPosted(), uploads: ctx.stub.uploads }).toStrictEqual({
       posted: [{ text: 'What is this?', files: ['file-1'], writtenAtMs: 1_800_000_000_000 }],
       uploads: ['leaf.png'],
     });
   });
 
-  await waitForBrowser(() => {
+  await waitFor(() => {
     expect(ctx.device.files.size).toBe(0);
   });
 });

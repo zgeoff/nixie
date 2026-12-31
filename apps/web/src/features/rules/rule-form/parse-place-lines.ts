@@ -1,4 +1,3 @@
-import { collectGroups } from '../../../system/utils/collect-groups.ts';
 import { parseLines } from './parse-lines.ts';
 import { splitFirstWord } from './split-first-word.ts';
 import type { RuleInput } from './types.ts';
@@ -24,7 +23,7 @@ export function parsePlaceLines(text: string): Destinations {
 
   const any = new Set(places.filter((place) => place.rest === '').map((place) => place.first));
 
-  const listed = collectGroups(
+  const listed = Map.groupBy(
     places.filter((place) => place.rest !== ''),
     (place) => place.first,
   );

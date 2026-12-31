@@ -1,5 +1,3 @@
-import { sortValues } from '../../../../system/utils/sort-values.ts';
-
 interface Observation {
   readonly detected: boolean;
 
@@ -37,10 +35,7 @@ const NOTHING: Observation = { detected: false, gain: 1, claim: false };
 
 // Tells speech from the noise of a room, whose levels before the call it starts from.
 export function createInterruptDetector(room: readonly number[]): InterruptDetector {
-  const sorted = sortValues(
-    room.filter((level) => level > 0),
-    (first, second) => first - second,
-  );
+  const sorted = room.filter((level) => level > 0).toSorted((first, second) => first - second);
 
   const heard: Heard = {
     floor: Math.max(QUIETEST, sorted[Math.floor(sorted.length / 2)] ?? 0),

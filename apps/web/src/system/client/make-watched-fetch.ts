@@ -52,38 +52,23 @@ async function sendWithinIdlePeriod(
   init: RequestInit,
   watch: HeaderWatch,
 ): Promise<Response> {
-  // One signal of our own carries both the caller's abort and the timeout. The listener stays after
-  // the response arrives, because the caller's abort still has to stop the body.
   const link = new AbortController();
 
-  const callerSignal = init.signal;
+  // The caller's abort still has to stop the body after the response arrives.
+  const signal = init.signal ? AbortSignal.any([init.signal, link.signal]) : link.signal;
+  const stalled = Promise.withResolvers<never>();
 
-  const forwardAbort = (): void => {
-    link.abort(callerSignal?.reason);
-  };
+  const stopTimer = watch.startTimer(() => {
+    const reason = new Error(`the event stream sent no response for ${watch.idleMs} ms`);
 
-  if (callerSignal?.aborted === true) {
-    forwardAbort();
-  } else {
-    callerSignal?.addEventListener('abort', forwardAbort, { once: true });
-  }
-
-  let stopTimer: (() => void) | undefined;
-
-  const stalled = new Promise<never>((_resolve, reject) => {
-    stopTimer = watch.startTimer(() => {
-      const reason = new Error(`the event stream sent no response for ${watch.idleMs} ms`);
-
-      link.abort(reason);
-
-      reject(reason);
-    }, watch.idleMs);
-  });
+    link.abort(reason);
+    stalled.reject(reason);
+  }, watch.idleMs);
 
   try {
-    return await Promise.race([send(url, { ...init, signal: link.signal }), stalled]);
+    return await Promise.race([send(url, { ...init, signal }), stalled.promise]);
   } finally {
-    stopTimer?.();
+    stopTimer();
   }
 }
 

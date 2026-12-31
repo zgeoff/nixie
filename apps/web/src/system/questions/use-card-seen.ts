@@ -17,7 +17,7 @@ export function useCardSeen(questionID: string, isOpen: boolean): RefObject<HTML
   useEffect(() => {
     const element = ref.current;
 
-    if (!isOpen || element === null || typeof IntersectionObserver === 'undefined') {
+    if (!isOpen || element === null) {
       return () => {};
     }
 

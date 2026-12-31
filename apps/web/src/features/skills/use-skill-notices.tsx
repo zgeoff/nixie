@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { ShownThread, TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
-import { reverseValues } from '../../system/utils/reverse-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { SkillNotice } from './skill-notice.tsx';
 
@@ -20,7 +19,7 @@ export function useSkillNotices(thread: ShownThread): TimelineNotes {
   });
 
   // nixie answers the newest first, and the timeline shows them in the order they were saved.
-  const listed = isShown ? reverseValues(notices.data ?? []) : [];
+  const listed = isShown ? (notices.data ?? []).toReversed() : [];
 
   return {
     notes: listed.map((notice) => ({ key: notice.changeID, atMs: notice.atMs })),

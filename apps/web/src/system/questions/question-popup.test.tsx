@@ -7,7 +7,6 @@ import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
-import { hideBrowserMethod } from '../test-utils/hide-browser-method.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { StubThreadPage } from '../test-utils/stub-thread-page.tsx';
 import { pickField } from '../utils/pick-field.ts';
@@ -90,8 +89,6 @@ function setupTest() {
 }
 
 test('it shows the newest card of the thread whole, and counts the others that wait in it', async () => {
-  hideBrowserMethod(Map, 'groupBy');
-
   const ctx = setupTest();
   const cause = [{ type: 'threads.thread', id: 'thread-1' }];
 

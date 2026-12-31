@@ -7,7 +7,6 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { reverseValues } from '../../system/utils/reverse-values.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 export interface RuleHistoryProps {
@@ -29,7 +28,7 @@ export function RuleHistory(props: RuleHistoryProps): ReactNode {
         <p role="alert">The history did not load. {describeRequestError(history.error)}</p>
       ) : null}
       <ol className={pageStyles.list}>
-        {reverseValues(history.data ?? []).map((version) => (
+        {(history.data ?? []).toReversed().map((version) => (
           <li className={pageStyles.row} key={version.version}>
             <span className={pageStyles.muted}>
               Version {version.version} by{' '}
