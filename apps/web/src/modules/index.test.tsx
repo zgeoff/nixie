@@ -54,6 +54,7 @@ import {
   filesModule,
   imagesModule,
   instructionsModule,
+  mailModule,
   placesModule,
   recordingsModule,
   remindersModule,
@@ -64,6 +65,20 @@ import {
   threadsModule,
   triggersModule,
 } from './index.ts';
+
+test.each([
+  'conversation.membership-opened',
+  'conversation.membership-closed',
+  'agents.agent-edited',
+  'mail.disconnected',
+  'texts.disconnected',
+])('it lists the triggers again on %s, which can change whether one can fire', (eventKind) => {
+  const watches = [threadsModule, agentsModule, mailModule, textsModule].flatMap<LiveWatch>(
+    (module) => module.watches ?? [],
+  );
+
+  expect(collectWatchedOperations(watches, eventKind)).toContain('threads.list-waits');
+});
 
 test.each([
   { subject: 'computer.desktop', reads: [] },

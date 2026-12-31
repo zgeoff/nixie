@@ -15,7 +15,12 @@ export const mailModule: WebModule<'mail'> = {
     createRoute({ getParentRoute: () => root, path: '/mailbox', component: MailboxPage }),
   ],
   watches: [
-    { eventKindPrefix: 'mail.', operations: ['mail.list', 'mail.read-mailbox'] },
+    {
+      eventKindPrefix: 'mail.',
+
+      // the connected mailbox is what a trigger for mail uses
+      operations: ['mail.list', 'mail.read-mailbox', 'threads.list-waits'],
+    },
 
     // a forget erases a mail with no event of its own
     { eventKindPrefix: 'events.erased', subjectPrefixes: ['mail.'], operations: ['mail.list'] },

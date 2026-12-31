@@ -12,8 +12,11 @@ export const textsModule: WebModule<'texts'> = {
     createRoute({ getParentRoute: () => root, path: '/texts', component: TextsPage }),
   ],
   watches: [
-    { eventKindPrefix: 'texts.connected', operations: ['texts.read-number'] },
-    { eventKindPrefix: 'texts.disconnected', operations: ['texts.read-number'] },
+    { eventKindPrefix: 'texts.connected', operations: ['texts.read-number', 'threads.list-waits'] },
+    {
+      eventKindPrefix: 'texts.disconnected',
+      operations: ['texts.read-number', 'threads.list-waits'],
+    },
   ],
 
   // The assistant alone opens a text, so no page can say whose it is.
