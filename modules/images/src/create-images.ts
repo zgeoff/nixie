@@ -52,7 +52,13 @@ export function createImages(options: ImagesOptions) {
       connection: { shortIDPrefix: 'imc', forget: 'never' },
     },
     migrations: [...settings.migrations, ...IMAGES_MIGRATIONS],
-    uses: { files: files.use(), keys: secrets.use({ type: 'provider-key' }) },
+    uses: {
+      files: files.use(),
+      keys: secrets.use({
+        type: 'provider-key',
+        releaseSites: options.providers.map((provider) => provider.keySites),
+      }),
+    },
   });
 
   const isPhoto = makeIsPhoto(kit, kit.uses.files, options);

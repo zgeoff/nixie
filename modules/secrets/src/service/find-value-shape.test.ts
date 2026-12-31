@@ -10,7 +10,12 @@ test('it finds the noun and the parts of a secret’s own sites before those of 
         placement: { kind: 'typed', noun: 'gate pass', parts: { serial: { hide: 'as-text' } } },
       },
     },
-    { approvedByAction: true, placement: { kind: 'typed', parts: { pin: { hide: 'never' } } } },
+    {
+      sites: {
+        approvedByAction: true,
+        placement: { kind: 'typed', parts: { pin: { hide: 'never' } } },
+      },
+    },
   );
 
   expect(shape).toMatchObject({ noun: 'gate pass', parts: { serial: { hide: 'as-text' } } });
@@ -18,8 +23,10 @@ test('it finds the noun and the parts of a secret’s own sites before those of 
 
 test('it finds the parts of its feature’s sites for a secret with none of its own', () => {
   const shape = findValueShape(undefined, {
-    approvedByAction: true,
-    placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
+    sites: {
+      approvedByAction: true,
+      placement: { kind: 'typed', parts: { pin: { hide: 'as-lone-digits' } } },
+    },
   });
 
   expect(shape?.parts).toStrictEqual({ pin: { hide: 'as-lone-digits' } });
@@ -27,9 +34,7 @@ test('it finds the parts of its feature’s sites for a secret with none of its 
 
 test('it finds no parts for a password', () => {
   const shape = findValueShape(undefined, {
-    origins: ['https://shop.test'],
-    methods: [],
-    placement: { kind: 'typed' },
+    sites: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
   });
 
   expect(shape?.parts).toBe(undefined);
@@ -37,9 +42,11 @@ test('it finds no parts for a password', () => {
 
 test('it finds nothing for a secret that no page takes', () => {
   const shape = findValueShape(undefined, {
-    origins: ['https://shop.test'],
-    methods: ['GET'],
-    placement: { kind: 'header', header: 'x-key' },
+    sites: {
+      origins: ['https://shop.test'],
+      methods: ['GET'],
+      placement: { kind: 'header', header: 'x-key' },
+    },
   });
 
   expect(shape).toBe(undefined);
@@ -48,7 +55,7 @@ test('it finds nothing for a secret that no page takes', () => {
 test('it finds parts with no names for a secret whose sites are lost', () => {
   const shape = findValueShape(
     { kind: 'lost' },
-    { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
+    { sites: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } } },
   );
 
   expect(shape).toStrictEqual({ parts: {} });

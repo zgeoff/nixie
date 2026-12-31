@@ -122,6 +122,52 @@ test('it ignores an old catalogue response when the key changed during the reque
   expect(JSON.stringify(ctx.readValue(settings))).not.toContain('Before');
 });
 
+test('it saves the models of a key that was connected before the release named their path', async () => {
+  const entry = {
+    model: 'model-a',
+    name: 'Ink',
+    description: 'Ink',
+    edit: false,
+    generate: true,
+    maxReferences: 0,
+    dollars: { '1024x1024': 0.1, '1536x1024': 0.1, '1024x1536': 0.1 },
+  };
+
+  const ctx = await startImagesHost({
+    keySites: {
+      origins: ['https://main.example'],
+      paths: ['/draw'],
+      methods: ['POST'],
+      placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+    },
+    listModels: async (context) => {
+      const response = await context.network.fetch('https://main.example/models', {
+        secret: context.secret,
+        signal: context.signal,
+      });
+
+      return response.ok ? [entry] : { status: response.status };
+    },
+  });
+
+  await ctx.restart({
+    keySites: {
+      origins: ['https://main.example'],
+      paths: ['/draw', '/models'],
+      methods: ['POST', 'GET'],
+      placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+    },
+  });
+
+  await ctx.refreshModels();
+
+  const saved = await ctx.you('images.read-settings', {});
+
+  expect(ctx.readValue(saved)).toMatchObject({
+    providers: [{ models: [entry] }, { id: 'second' }],
+  });
+});
+
 test('it logs that a model list was refused for where the key may go', async () => {
   const ctx = await startImagesHost({
     listModels: async (context) => {

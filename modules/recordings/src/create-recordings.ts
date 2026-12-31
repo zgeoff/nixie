@@ -32,7 +32,10 @@ export function createRecordings(options: RecordingsOptions) {
       settings: { shortIDPrefix: 'rcs', forget: 'never' },
     },
     migrations: [...settings.migrations, { name: 'create-listener', up: createListenerTable }],
-    uses: { files: files.use(), keys: secrets.use({ type: 'listener-key' }) },
+    uses: {
+      files: files.use(),
+      keys: secrets.use({ type: 'listener-key', releaseSites: [listener.keySites] }),
+    },
   });
 
   const keys = kit.uses.keys;

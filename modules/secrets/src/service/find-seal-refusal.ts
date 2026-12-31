@@ -7,9 +7,9 @@ import { pickSites } from './pick-sites.ts';
 // action at a time, so nixie could never send it in a request, or renew it.
 export function findSealRefusal(
   own: SitesRead,
-  options: Pick<SecretOptions, 'signIn' | 'sites'> | undefined,
+  options: Pick<SecretOptions, 'releaseSites' | 'signIn' | 'sites'> | undefined,
 ): string | null {
-  const sites = pickSites(own, options?.sites);
+  const sites = pickSites(own, options);
   const signIn = (own.kind === 'own' ? own.signIn : undefined) ?? options?.signIn;
 
   if (sites === null || !isTyped(sites)) {

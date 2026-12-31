@@ -90,7 +90,7 @@ export function createCalls(options: CallsOptions) {
       }),
       messages: threads.messages.use(CALL_MESSAGE_TYPES),
       asks: agent.asks.use<CallsScope>(),
-      keys: secrets.use({ type: 'speech-key' }),
+      keys: secrets.use({ type: 'speech-key', releaseSites: [speech.keySites] }),
     },
   });
 

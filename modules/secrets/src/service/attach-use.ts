@@ -50,6 +50,11 @@ export interface SecretOptions {
   // For each secret that put gives none of its own.
   readonly sites?: Sites;
 
+  // Where this release sends the secrets that were put with sites. A kept secret goes by the entry that
+  // names the same hosts and the same placement as its own sites, so a release can change its paths
+  // and methods. A secret that no entry matches keeps its own.
+  readonly releaseSites?: readonly Sites[];
+
   // For each secret that you didn't sign in to in the browser.
   readonly signIn?: DefaultSignIn;
 

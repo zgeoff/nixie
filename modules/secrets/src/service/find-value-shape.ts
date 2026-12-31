@@ -1,5 +1,6 @@
 import { findTypedPlacement } from '../parts/find-typed-placement.ts';
-import type { Sites, ValueShape } from '../types.ts';
+import type { ValueShape } from '../types.ts';
+import type { SecretOptions } from './attach-use.ts';
 import type { SitesRead } from './own-sites.ts';
 import { pickSites } from './pick-sites.ts';
 
@@ -8,7 +9,7 @@ import { pickSites } from './pick-sites.ts';
 // have no names.
 export function findValueShape(
   own: SitesRead | undefined,
-  fallback: Sites | undefined,
+  options: Pick<SecretOptions, 'releaseSites' | 'sites'> | undefined,
 ): ValueShape | undefined {
-  return own?.kind === 'lost' ? { parts: {} } : findTypedPlacement(pickSites(own, fallback));
+  return own?.kind === 'lost' ? { parts: {} } : findTypedPlacement(pickSites(own, options));
 }

@@ -7,6 +7,7 @@ import type { ClientSource, GrantAsked, OAuthGrant, SecretUse } from '../use/typ
 import type { SecretOptions } from './attach-use.ts';
 import type { SitesRead } from './own-sites.ts';
 import { pickReach } from './pick-reach.ts';
+import { pickSites } from './pick-sites.ts';
 import { toDefaultSignIn } from './to-default-sign-in.ts';
 
 // What a sealed secret stands for. The options are its feature's, for what the secret has none of
@@ -31,13 +32,13 @@ interface KeptParts extends Pick<OAuthGrant, 'noteFailing' | 'readIsShared' | 's
 // Where a secret may go, by its own sites or else its feature's, and how its sign-in is renewed.
 export function toSecretUse(target: SealedFor, kept: KeptParts): SecretUse {
   const own = kept.own;
-  const sites = (own.kind === 'own' ? own.sites : undefined) ?? target.options.sites;
+  const sites = pickSites(own, target.options);
   const ownSignIn = own.kind === 'own' ? own.signIn : undefined;
 
   const signIn =
     ownSignIn === undefined ? target.options.signIn : toDefaultSignIn(ownSignIn, kept.client);
 
-  if (own.kind === 'lost' || sites === undefined) {
+  if (sites === null) {
     throw new SecretRefusedError("nixie can't tell where this secret may go, so it goes nowhere");
   }
 

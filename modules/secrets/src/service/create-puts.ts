@@ -4,7 +4,6 @@ import { createPassword } from '../made/create-password.ts';
 import { isTooShortToScrub } from '../scrub/is-too-short-to-scrub.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRef } from '../stored/types.ts';
-import type { Sites } from '../types.ts';
 import type { ChangedSecret, NewSecret, PutResult, PutSecret, PutTx } from './attach-use.ts';
 import type { createValueWrites } from './create-value-writes.ts';
 import { findSealRefusal } from './find-seal-refusal.ts';
@@ -39,18 +38,19 @@ interface Puts {
 
 // Keeps or changes one secret of its holder, with where it may go, in the holder's transaction.
 export function createPuts(plan: PutsPlan): Puts {
-  // Whether the new sites only take some of the present ones away.
+  // Whether the secret goes nowhere after the put that it doesn't go now.
   const readIsNarrower = async (
     holder: Holder,
     tx: PutTx,
     ref: SecretRef,
-    next: Sites,
+    given: OwnSites,
   ): Promise<boolean> => {
     const kept = await plan.readSites(tx.wired, ref);
 
-    const before = pickSites(kept, holder.options.sites);
+    const before = pickSites(kept, holder.options);
+    const after = pickSites({ kind: 'own', ...mergeOwnSites(kept, given) }, holder.options);
 
-    return before !== null && isNarrower(next, before);
+    return before !== null && after !== null && isNarrower(after, before);
   };
 
   const readIsTooShort = async (
@@ -127,7 +127,7 @@ export function createPuts(plan: PutsPlan): Puts {
     }
 
     if (sites !== null && tx.action?.widensAccess !== true) {
-      const isAllowed = await readIsNarrower(holder, tx, ref, sites.sites);
+      const isAllowed = await readIsNarrower(holder, tx, ref, sites);
 
       if (!isAllowed) {
         throw new SecretRefusedError(
