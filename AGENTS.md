@@ -125,8 +125,6 @@ Boundaries:
   migration only at the end of the list. Never change a released migration: the store records each
   migration's checksum and refuses to open on a change, and `breaking-change.yml` fails a pull
   request that edits one without a `!` in its title.
-- When you change the format of a stored event, keep the code that reads it accepting the old
-  format, because an installed nixie still holds events in it.
 - After you add a migration, run `bun run schema:revisions` and commit the changed
   `apps/nixie/src/schema/revisions.txt`. Its test fails until the file lists every migration the
   distribution applies.
