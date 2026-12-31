@@ -67,7 +67,7 @@ export function createNixieInstallation(
       ids: parts.ids,
       roles: NIXIE_ROLES,
       build: (actors) => {
-        const nixie = buildNixie(actors, { ...parts, threadUpgrade: 'mark' });
+        const nixie = buildNixie(actors, parts);
 
         held.nixie = nixie;
 

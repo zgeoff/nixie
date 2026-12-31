@@ -2,7 +2,6 @@ import type { UnwrittenKinds } from './types.ts';
 
 const ENDED_SIGN_IN = 'nixie drops the words of a sign-in in your browser as it ends';
 const OLDER_STORES = 'only an older store holds this event, because nixie no longer writes it';
-const THREAD_UPGRADE = 'nixie writes this during conversion of an old installation';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -11,8 +10,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agents.agent-flagged': 'no operation or worker flags an agent profile',
   'agents.agent-restored': 'no operation or worker restores an agent profile',
   'code.run-imported': OLDER_STORES,
-  'conversation.history-imported': THREAD_UPGRADE,
-  'conversation.history-referenced': THREAD_UPGRADE,
+  'conversation.history-imported': OLDER_STORES,
+  'conversation.history-referenced': OLDER_STORES,
   'conversation.schedule-held':
     'only a schedule whose agent is unavailable when it comes due writes it, and retiring an agent cancels its schedules',
   'files.opened': OLDER_STORES,
@@ -44,10 +43,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'the push service in the story accepts each message at once, so no retry falls in quiet hours',
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
-  'reminders.destination-imported': THREAD_UPGRADE,
+  'reminders.destination-imported': OLDER_STORES,
   'reminders.held':
     'only a reminder whose thread is unavailable when it comes due writes it, and no operation removes a thread',
-  'rules.rule-archived': THREAD_UPGRADE,
+  'rules.rule-archived': OLDER_STORES,
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation or worker flags a widget',
@@ -55,39 +54,17 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation or worker flags a skill',
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
-  'tasks.ask-closed': OLDER_STORES,
-  'tasks.asked': OLDER_STORES,
-  'tasks.changed': OLDER_STORES,
-  'tasks.created': OLDER_STORES,
-  'tasks.ended': OLDER_STORES,
-  'tasks.ending': OLDER_STORES,
-  'tasks.message-kept': OLDER_STORES,
-  'tasks.metered': OLDER_STORES,
-  'tasks.model-taken': OLDER_STORES,
-  'tasks.replied': OLDER_STORES,
-  'tasks.reported': OLDER_STORES,
-  'tasks.run-ended': OLDER_STORES,
-  'tasks.run-opened': OLDER_STORES,
-  'tasks.settings-changed': OLDER_STORES,
-  'tasks.skipped': OLDER_STORES,
-  'tasks.tool-gone': OLDER_STORES,
-  'tasks.transcript-erased': OLDER_STORES,
-  'tasks.transcript-queued': OLDER_STORES,
-  'tasks.undone': OLDER_STORES,
-  'tasks.wait-broken': OLDER_STORES,
-  'tasks.wait-set': OLDER_STORES,
-  'tasks.woken': OLDER_STORES,
   'threads.action-counted': OLDER_STORES,
   'threads.action-settled': OLDER_STORES,
   'threads.dropped':
     'only a step that was cut off and repeats its action drops the late message of the result, and no part of the story cuts a step there',
-  'threads.inbox-imported': THREAD_UPGRADE,
+  'threads.inbox-imported': OLDER_STORES,
   'threads.wait-broken':
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs',
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
-  'threads.wait-imported': THREAD_UPGRADE,
-  'timers.deferred': THREAD_UPGRADE,
+  'threads.wait-imported': OLDER_STORES,
+  'timers.deferred': OLDER_STORES,
   'timers.failed':
     'only a time whose feature throws, or whose commit fails, writes it, and nothing a user or the model does makes one of the standard distribution do so',
 };

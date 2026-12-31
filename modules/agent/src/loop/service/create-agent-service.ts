@@ -11,10 +11,8 @@ import { ASK_WORK } from '../asks/constants.ts';
 import { createAsker } from '../asks/create-asker.ts';
 import { buildLoopFeature } from '../build-loop-feature.ts';
 import { DEFAULT_LOOP_SETTINGS, LOOP_KINDS, NO_MODEL_WAIT } from '../constants.ts';
-import { readNewestOpening } from '../state/read-newest-opening.ts';
 import { readRecordsSince } from '../state/read-records-since.ts';
 import { removeGuests } from '../state/remove-guests.ts';
-import { removeTranscript } from '../state/remove-transcript.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { pickCurrentTranscript } from '../turn/pick-current-transcript.ts';
 import { pickRetry } from '../turn/pick-retry.ts';
@@ -79,7 +77,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
   type Reads = Pick<
     AgentService,
-    'eraseTranscript' | 'openTools' | 'readOpenTurnID' | 'readRetry' | 'wordForUser' | 'wordMessage'
+    'openTools' | 'readOpenTurnID' | 'readRetry' | 'wordForUser' | 'wordMessage'
   > & {
     readonly readTurnsReport: () => Promise<PartReport>;
   };
@@ -125,11 +123,6 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
       invariant(held.reads !== null, 'the agent has not started');
 
       return held.reads.wordMessage(wired, recent, threadID);
-    },
-    eraseTranscript: (wired, feature, threadID) => {
-      invariant(held.reads !== null, 'the agent has not started');
-
-      return held.reads.eraseTranscript(wired, feature, threadID);
     },
     ...createAgentReads(loop, options.scrubber.scrubText),
     access: 'feature-code',
@@ -202,25 +195,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
         return worded.text;
       };
 
-      const eraseTranscript: AgentService['eraseTranscript'] = async (wired, feature, threadID) => {
-        const ended = await loop.readPort(wired, (tx) => readNewestOpening(tx, threadID));
-        const erased = await loop.runPort(wired, (tx) => removeTranscript(tx, guest, threadID));
-
-        if (ended !== null) {
-          await hooks.tellOpened(wired, {
-            feature,
-            threadID,
-            opened: null,
-            endedID: ended.eventID,
-          });
-        }
-
-        return erased;
-      };
-
       held.reads = {
-        eraseTranscript,
-
         // Without what only the model's context reads, as in a turn.
         openTools: (step, listOptions) =>
           surface.forStep(hideOperations(step, listContextOperations()), listOptions),

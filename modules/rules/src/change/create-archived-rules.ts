@@ -1,6 +1,5 @@
-import type { MemoryProjection, PolicyInput, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { MemoryProjection, PolicyInput, ReadTx } from '@heynixie/kernel';
 import type { ItemRead } from '@heynixie/versions';
-import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { RulesScope } from '../schema/rules-tables.ts';
 import type { ListedRule, RuleBody } from '../types.ts';
@@ -16,10 +15,6 @@ const archive = z.object({
 });
 
 interface ArchivePorts {
-  readonly retire: (
-    tx: WriteTx<RulesScope>,
-    rule: ListedRule,
-  ) => Promise<{ readonly kind: string }>;
   readonly readVersion: (
     tx: ReadTx<RulesScope>,
     ruleID: string,
@@ -46,32 +41,6 @@ export function createArchivedRules(ports: ArchivePorts) {
 
   return {
     projection,
-    writeRetired: async (tx: WriteTx<RulesScope>, rules: readonly ListedRule[], scope: string) => {
-      for (const rule of rules) {
-        if (rule.body === null || !isScopedTo(rule.body, scope)) {
-          continue;
-        }
-
-        const retired = await ports.retire(tx, rule);
-
-        invariant(
-          retired.kind === 'applied',
-          'retire the exact version archived in this transaction',
-        );
-
-        await tx.append({
-          kind: archivedKind,
-          subject: { type: 'rules.rule', id: rule.item.id },
-          clear: {
-            version: rule.version,
-            changedSeq: rule.changedSeq,
-            atMs: rule.atMs,
-            scope,
-            shortID: rule.shortID,
-          },
-        });
-      }
-    },
     readForAttempts: async (
       tx: ReadTx<RulesScope>,
       input: PolicyInput,
@@ -114,21 +83,6 @@ export function createArchivedRules(ports: ArchivePorts) {
       return held;
     },
   };
-}
-
-function isScopedTo(body: RuleBody, scope: string): boolean {
-  return (
-    hasOnlyScope(body.cause, scope) ||
-    hasOnlyScope(
-      body.subjects?.map((subject) => subject.type),
-      scope,
-    ) ||
-    hasOnlyScope(body.effects, scope)
-  );
-}
-
-function hasOnlyScope(names: readonly string[] | undefined, scope: string): boolean {
-  return names !== undefined && names.length > 0 && names.every((name) => hasScope(name, scope));
 }
 
 function hasScope(name: string, scope: string): boolean {

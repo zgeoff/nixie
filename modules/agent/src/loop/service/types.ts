@@ -1,6 +1,5 @@
 import type {
   FeatureNetwork,
-  ForgetResult,
   HealthCheck,
   InstalledUse,
   Reach,
@@ -145,8 +144,7 @@ export interface LoopServiceOptions<Profile> {
   // conversation. It tells of any other thread's while its turn still tries again.
   readonly watchedThreadID: string;
 
-  // Hears of each transcript that a thread opens, and of one that was erased, in the transaction that
-  // does it. When it throws, its own writes are undone and the record is kept.
+  // Hears of each transcript that a thread opens, in the transaction that does it. When it throws, its own writes are undone and the record is kept.
   readonly onTranscriptOpened?: (wired: WiredTx, opened: OpenedTranscript) => Promise<void>;
 
   // What the deployment sets of how a turn works. Each one left out has its usual value.
@@ -197,11 +195,6 @@ export interface AgentOptions<Profile>
 
 export interface AgentService extends Service<typeof AGENT_SERVICE, LoopFeature>, AgentReads {
   readonly owner: LoopFeature;
-  readonly eraseTranscript: (
-    wired: WiredTx,
-    feature: string,
-    threadID: string,
-  ) => Promise<ForgetResult>;
 
   // Not ready once a turn of the conversation gives up, or at the first credential a provider refuses,
   // until the model answers again or the thread's agent is gone.

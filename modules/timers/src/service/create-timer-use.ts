@@ -3,12 +3,10 @@ import type { Scope, ServiceUse, WiredRead, WiredTx, WriteTx } from '@heynixie/k
 import type {
   CancelTimer,
   Due,
-  ImportedTiming,
   NextTime,
   PostponeRefusal,
   PostponeResult,
   RepeatDraft,
-  SavedTiming,
   SetTimer,
   SkipResult,
   TimerDraft,
@@ -19,8 +17,6 @@ import type { Attachable } from './attach-key.ts';
 
 // A feature's own times. Each key is the feature's own: another feature's same key is another timer.
 export interface FeatureTimers {
-  readonly readUpgradeTiming: (wired: WiredRead, key: string) => Promise<SavedTiming | null>;
-  readonly importTiming: (wired: WiredTx, draft: Omit<ImportedTiming, 'topic'>) => Promise<void>;
   readonly at: (wired: WiredTx, timer: Omit<TimerDraft, 'topic'>) => Promise<SetTimer>;
   readonly cancel: (wired: WiredTx, key: string) => Promise<CancelTimer>;
   readonly repeat: (wired: WiredTx, repeat: Omit<RepeatDraft, 'topic'>) => Promise<NextTime>;
@@ -78,13 +74,6 @@ export function createTimerUse<S extends Scope>(options: TimerUseOptions<S>): Ti
 
   return {
     service: TIMERS_SERVICE,
-    readUpgradeTiming: (wired, key) => getInstalled().ports.readUpgradeTiming(wired, toKey(key)),
-    importTiming: (wired, draft) =>
-      getInstalled().ports.importTiming(wired, {
-        ...draft,
-        key: toKey(draft.key),
-        topic: getInstalled().topic,
-      }),
     at: (wired, draft) =>
       getInstalled().ports.at(wired, {
         ...draft,

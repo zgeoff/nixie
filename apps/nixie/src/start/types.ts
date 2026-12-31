@@ -287,8 +287,6 @@ export interface NixiePlanOptions {
 export type NixieMemorySettings = Pick<MemoryOptions, 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
-  readonly threadUpgrade?: 'convert' | 'mark' | 'none';
-
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to
   // be listed need.
   readonly network?: Network;

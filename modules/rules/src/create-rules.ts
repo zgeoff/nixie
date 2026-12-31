@@ -155,7 +155,6 @@ export function createRules(options: RulesOptions) {
   const items = createRuleItems(core, options.isShippedNote ?? (() => false));
 
   const archived = createArchivedRules({
-    retire: (tx, rule) => core.retire(tx, rule.item, rule.version),
     readVersion: (tx, id, version) => core.read(tx, { type: 'rules.rule', id }, version),
   });
 
@@ -473,11 +472,6 @@ export function createRules(options: RulesOptions) {
         kinds: new Set(['address', 'host', 'origin', 'payment-frame']),
       }),
     collectWiderPlaces,
-    archiveScopedRules: kit.port(async (tx, scope: string) => {
-      const active = await readStoredRules(tx, 'active');
-
-      await archived.writeRetired(tx, active, scope);
-    }),
 
     // Each card that waits for you, in the shape that notifications read.
     waiting: {

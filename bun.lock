@@ -1257,12 +1257,8 @@
         "@heynixie/settings": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "kysely": "catalog:",
-        "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
-      },
-      "devDependencies": {
-        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/texts": {

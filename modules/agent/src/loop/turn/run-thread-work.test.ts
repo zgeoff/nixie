@@ -2606,30 +2606,6 @@ test('it keeps the end of a request when the hook that prices it throws', async 
   expect(log).toStrictEqual(['said: Hello.', 'turn finished']);
 });
 
-test("it erases every record of a thread's transcript", async () => {
-  const ctx = await setupTest();
-
-  await ctx.openPlot('photos');
-
-  ctx.script({ text: 'Sorted the beach photos.' });
-
-  await ctx.sayTo('photos', 'Sort the photos from the beach trip.');
-  await ctx.settle();
-  await ctx.eraseTranscript('photos');
-
-  const records = await ctx.readRecords('photos');
-
-  expect(records.map((record) => [record.kind, record.erased])).toStrictEqual([
-    ['news', true],
-    ['input', true],
-    ['opened', true],
-    ['context', true],
-    ['request-started', true],
-    ['message', true],
-    ['turn-ended', true],
-  ]);
-});
-
 test('it warns a thread before compaction', async () => {
   const ctx = await setupTest({ contextWindow: 1000 });
 

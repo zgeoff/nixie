@@ -8,27 +8,20 @@ import type {
   WiredPort,
   WiredRead,
   WiredReadPort,
-  WiredTx,
 } from '@heynixie/kernel';
 import type { THREADS_SERVICE } from '../constants.ts';
-import type { readDeliveriesForUpgrade } from '../messages/read-deliveries-for-upgrade.ts';
 import type { WakeLimit } from '../messages/write-delivery.ts';
 import type { ReadRecordOperation } from '../record/build-read-record.ts';
 import type { OrdinaryRecordLookup, ReadRecord, RecordedMessage } from '../record/types.ts';
 import type { ReadRestoredOperation } from '../restores/build-read-restored.ts';
-import type { ImportedInbox } from '../thread/write-imported-inbox.ts';
 import type { ListWaitsOperation } from '../triggers/operations/build-list-waits.ts';
 import type { StopWaitOperation } from '../triggers/operations/build-stop-wait.ts';
 import type { WaitOperation } from '../triggers/operations/build-wait.ts';
-import type { readWaitsForUpgrade } from '../triggers/read-waits-for-upgrade.ts';
 import type { TriggerTargets, WaitDefaults, WordRecent } from '../triggers/types.ts';
-import type { writeImportedWait } from '../triggers/write-imported-wait.ts';
 import type { WaitHeir } from '../triggers/write-waits-handed-on.ts';
 import type { AnyMessageType, GiveFiles, ThreadsScope, TriggerListing } from '../types.ts';
 
 export interface ThreadsOptions {
-  readonly prepare?: (wired: WiredTx) => Promise<void>;
-
   readonly actorID: string;
   readonly resolveWorker?: WiredReadPort<
     [inboxID: string, cause: readonly SubjectRef[]],
@@ -112,19 +105,6 @@ export interface ThreadsService<Ops extends ThreadsOperations = ThreadsOperation
   readonly readRecordedMessage: WiredReadPort<[messageID: string], RecordedMessage | null>;
 
   readonly readCause: WiredReadPort<[threadID: string], readonly SubjectRef[]>;
-  readonly importInbox: (wired: WiredTx, input: ImportedInbox) => Promise<void>;
-  readonly importWait: (
-    wired: WiredTx,
-    input: Parameters<typeof writeImportedWait>[1],
-  ) => Promise<void>;
-  readonly readUpgradeWaits: WiredReadPort<
-    [waitIDs: readonly string[]],
-    Awaited<ReturnType<typeof readWaitsForUpgrade>>
-  >;
-  readonly readUpgradeDeliveries: WiredReadPort<
-    [query: Parameters<typeof readDeliveriesForUpgrade>[1]],
-    Awaited<ReturnType<typeof readDeliveriesForUpgrade>>
-  >;
 
   // Whether the user typed the whole text in one part of one of their newest 50 messages on the
   // action's last thread. Words they pasted, or that a runner heard, never count.

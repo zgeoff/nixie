@@ -1,5 +1,4 @@
 import type { JsonObject, NewEvent, SubjectRef, WiredPort, WiredReadPort } from '@heynixie/kernel';
-import type { readTimingForUpgrade } from './repeats/read-timing-for-upgrade.ts';
 import type { PassReason } from './schedule/pick-due-fire.ts';
 import type { RepeatSchedule } from './schedule/types.ts';
 
@@ -27,8 +26,6 @@ export type CancelTimer = { readonly kind: 'cancelled' } | { readonly kind: 'not
 // The service's own ports, run in the caller's transaction. Before the key fires, the same key
 // replaces the pending timer. After it fires, nothing changes.
 export interface Timers {
-  readonly readUpgradeTiming: WiredReadPort<[key: string], SavedTiming | null>;
-  readonly importTiming: WiredPort<[draft: ImportedTiming], void>;
   readonly at: WiredPort<[timer: TimerDraft], SetTimer>;
   readonly cancel: WiredPort<[key: string], CancelTimer>;
 
@@ -50,13 +47,6 @@ export interface Timers {
 
   // The next times of a repeat, the soonest first, or the one time of a timer that doesn't repeat.
   readonly readNext: WiredReadPort<[key: string, count: number], readonly number[]>;
-}
-
-export type SavedTiming = NonNullable<Awaited<ReturnType<typeof readTimingForUpgrade>>>;
-
-export interface ImportedTiming extends Omit<TimerDraft, 'dueAtMs'> {
-  readonly previousKey: string;
-  readonly timing: SavedTiming;
 }
 
 export interface RepeatDraft {

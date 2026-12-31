@@ -280,24 +280,3 @@ test('it refuses a generic forget that would bypass transcript cleanup', async (
     refusal: { code: 'never-forgotten', endedBy: 'agent' },
   });
 });
-
-test('it gives up the sandbox of each transcript when the transcript is erased', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ text: 'One.' }, { text: 'Two.' });
-
-  await ctx.say('Hi.');
-  await ctx.settle();
-  await ctx.startFresh();
-  await ctx.say('Hi.');
-  await ctx.settle();
-
-  ctx.guests.log.length = 0;
-
-  await ctx.eraseTranscript('bed');
-
-  expect(ctx.guests.log).toStrictEqual([
-    'remove bed',
-    `remove ${String(ctx.requests[1]?.cacheKey)}`,
-  ]);
-});
