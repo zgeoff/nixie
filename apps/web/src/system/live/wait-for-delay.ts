@@ -10,16 +10,20 @@ export async function waitForDelay(
     return;
   }
 
-  await new Promise<void>((resolve) => {
-    const stop = startTimer(resolve, milliseconds);
+  const waited = Promise.withResolvers<void>();
 
-    signal.addEventListener(
-      'abort',
-      () => {
-        stop();
-        resolve();
-      },
-      { once: true },
-    );
-  });
+  const stop = startTimer(() => {
+    signal.removeEventListener('abort', cancel);
+    waited.resolve();
+  }, milliseconds);
+
+  const cancel = (): void => {
+    stop();
+
+    waited.resolve();
+  };
+
+  signal.addEventListener('abort', cancel, { once: true });
+
+  await waited.promise;
 }
