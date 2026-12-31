@@ -34,6 +34,7 @@ export interface CutReply extends ReplyPreview {
 }
 
 export interface TurnPreview {
+  // the reply being written, absent until the first words of one
   readonly messageID?: string;
   readonly turnID: string;
   readonly text: string;

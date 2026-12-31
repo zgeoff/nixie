@@ -53,7 +53,6 @@ export const MCP_STORY: StoryPart = {
     await nixie.act('mcp.disconnect', { server: 'pond' });
   },
   reads: [{ operation: 'mcp.list-servers', input: {} }],
-  dataKeys: ['payload.tools.inputSchema.**', 'payload.tools.outputSchema.**'],
 };
 
 interface StoryBrowser {

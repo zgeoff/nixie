@@ -3,8 +3,7 @@ import type { CodingService } from '@heynixie/coding';
 import { openUserPage } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
-import { openEventLog, openLocalKeyRing } from '@heynixie/events';
-import type { EventLog } from '@heynixie/events';
+import { openLocalKeyRing } from '@heynixie/events';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { createStoreStorage } from '@heynixie/files';
 import { checkNetworkPass, openInstallation } from '@heynixie/kernel';
@@ -90,8 +89,7 @@ export type StoredNixie =
       // Resolves once the log holds each change in what fails, which nixie writes on its own.
       readonly finishWrites: () => Promise<void>;
 
-      // A second log on the same store, which opens every event.
-      readonly source: { readonly store: Store; readonly log: EventLog };
+      readonly store: Store;
       readonly stop: () => Promise<void>;
     }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
@@ -146,7 +144,6 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     }
   }
 
-  const log = openEventLog({ keyRing, ids: systemIDs, projections: [], inMemory: [] });
   const scripted = buildScriptedProvider();
   const queued = { count: 0 };
 
@@ -390,7 +387,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       // The store writes in order, so this one lands after those that nixie began.
       await host.writePorts(() => Promise.resolve());
     },
-    source: { store, log },
+    store,
     stop,
   };
 }

@@ -31,5 +31,3 @@ Thumbs.db
 
 # turbo cache and logs
 .turbo
-
-/apps/nixie/saved-stores/.shapes.lock

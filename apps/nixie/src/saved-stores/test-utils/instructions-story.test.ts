@@ -54,7 +54,7 @@ test.each([
   'it reports a saved store of $story.feature whose index reads $field by a new name alone',
   async (row) => {
     const ctx = await setupTest();
-    const written = await writeStory(join(ctx.folder, 'story'), row.story, new Map());
+    const written = await writeStory(join(ctx.folder, 'story'), row.story);
 
     await writeSavedStore(join(ctx.folder, '0001'), [written]);
 

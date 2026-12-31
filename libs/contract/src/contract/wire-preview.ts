@@ -21,7 +21,7 @@ export const wirePreview = z.discriminatedUnion('kind', [
     kind: z.literal('text-delta'),
     threadID,
     turnID,
-    messageID: z.string().exactOptional(),
+    messageID: z.string(),
     text: z.string(),
   }),
   z.object({ kind: z.literal('tool-use'), threadID, turnID, name: z.string() }),

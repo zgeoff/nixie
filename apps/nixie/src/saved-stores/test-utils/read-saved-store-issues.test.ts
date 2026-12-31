@@ -5,8 +5,7 @@ import { join } from 'node:path';
 import { parseStored } from '@heynixie/kernel';
 import type { Feature, JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
-import { SAVED_FILES, SAVED_STORES_FOLDER, STORY_MARK } from './constants.ts';
-import { listSavedStores } from './list-saved-stores.ts';
+import { SAVED_FILES, STORY_MARK } from './constants.ts';
 import { readSavedStoreIssues } from './read-saved-store-issues.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { writeSavedStore } from './write-saved-store.ts';
@@ -17,7 +16,7 @@ async function setupTest() {
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
 
-  const story = await writeStory(join(folder, 'story'), REMINDERS_STORY, new Map());
+  const story = await writeStory(join(folder, 'story'), REMINDERS_STORY);
 
   await writeSavedStore(join(folder, '0001'), [story]);
 
@@ -46,15 +45,6 @@ async function setupTest() {
         ),
   };
 }
-
-test.each(listSavedStores(SAVED_STORES_FOLDER))(
-  'it finds nothing wrong with the saved store %s of the repo',
-  async (name) => {
-    const issues = await readSavedStoreIssues(join(SAVED_STORES_FOLDER, name));
-
-    expect(issues).toStrictEqual([]);
-  },
-);
 
 test('it finds nothing wrong with a store that the same code saved', async () => {
   const ctx = await setupTest();

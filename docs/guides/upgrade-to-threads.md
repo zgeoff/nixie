@@ -1,8 +1,8 @@
 # Upgrade from tasks to threads
 
 If your installation has a **Tasks** page, start release 0.211.0 on it once before you move to a
-later release. Later releases can't turn tasks into threads. If a store still holds tasks, they open
-it but don't show the tasks.
+later release. Release 0.212.0 can still turn tasks into threads, but 0.212.1 and later releases
+can't. If a store still holds tasks, those releases open it but don't show the tasks.
 
 Finish or cancel pending approvals and running scripts on the release you have before you upgrade.
 The upgrade removes task calls from the client API and agent tools. Prepare replacements in your

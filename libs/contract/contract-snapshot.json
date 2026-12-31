@@ -190,7 +190,7 @@
                           "type": "string"
                         }
                       },
-                      "required": ["kind", "threadID", "turnID", "text"],
+                      "required": ["kind", "threadID", "turnID", "messageID", "text"],
                       "additionalProperties": false
                     },
                     {

@@ -69,7 +69,6 @@ export const INSTRUCTIONS_STORY: StoryPart = {
     { operation: 'instructions.versions', input: { prompt: 'persona' } },
     { operation: 'instructions.versions', input: { prompt: 'shared' } },
   ],
-  dataKeys: ['payload.body.parts'],
 };
 
 const subjectRef = z.object({ type: z.string(), id: z.string() });

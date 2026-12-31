@@ -10,7 +10,7 @@ import { writeStory } from './write-story.ts';
 const folder = await mkdtemp(join(tmpdir(), 'nixie-story-warm-'));
 
 try {
-  await writeStory(join(folder, 'story'), AGENT_STORY, new Map());
+  await writeStory(join(folder, 'story'), AGENT_STORY);
 } finally {
   await rm(folder, { recursive: true, force: true });
 }

@@ -9,7 +9,6 @@ import type { WrittenStory } from './write-story.ts';
 export async function writeSavedStore(
   folder: string,
   stories: readonly Pick<WrittenStory, 'name' | 'dataPath' | 'saved'>[],
-  pendingShapes?: string,
 ): Promise<void> {
   const partial = `${folder}.partial`;
 
@@ -24,10 +23,6 @@ export async function writeSavedStore(
     await mkdir(own);
     await writeFile(join(own, SAVED_FILES.store), Bun.gzipSync(data, { level: 9 }));
     await writeFile(join(own, SAVED_FILES.reads), `${JSON.stringify(story.saved, null, 2)}\n`);
-  }
-
-  if (pendingShapes !== undefined) {
-    await writeFile(join(partial, SAVED_FILES.pendingShapes), pendingShapes);
   }
 
   await rename(partial, folder);

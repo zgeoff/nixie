@@ -45,12 +45,13 @@ test('it starts a preview from its text when the stream opened in the middle of 
     kind: 'text-delta',
     threadID: 'conversation',
     turnID: 'turn-9',
+    messageID: 'msg-1',
     text: 'and so',
   });
 
   expect(state).toStrictEqual({
     ...emptyLiveConversation,
-    turn: { turnID: 'turn-9', text: 'and so' },
+    turn: { turnID: 'turn-9', messageID: 'msg-1', text: 'and so' },
   });
 });
 
@@ -131,20 +132,6 @@ test('it drops failed words before the next attempt streams in the same turn', (
   );
 
   expect(state.replies.map((reply) => reply.text)).toStrictEqual(['Final']);
-});
-
-test('it drops a finished preview from an older producer without an ID', () => {
-  const turn = { turnID: 'turn-1', threadID: 'conversation' };
-
-  const writing = applyTurnPreview(emptyLiveConversation, {
-    kind: 'text-delta',
-    ...turn,
-    text: 'Checking.',
-  });
-
-  const finished = applyTurnPreview(writing, { kind: 'turn-ended', ...turn, outcome: 'finished' });
-
-  expect(finished.replies).toStrictEqual([]);
 });
 
 test.each([

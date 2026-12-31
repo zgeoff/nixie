@@ -672,6 +672,37 @@ test('it keeps a skip and the open card when a wait that broke is asked for agai
   });
 });
 
+test('it closes the open card when a broken wait asked for again starts on another day', async () => {
+  const ctx = await setupTest('2027-06-01T20:00Z');
+
+  // It is 2 June in Tokyo, where the schedule starts, and still 1 June in Los Angeles.
+  ctx.place.zone = 'Asia/Tokyo';
+
+  const match = { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } };
+
+  const waitID = await ctx.create('time.repeats', match);
+  const held = await ctx.hold('time.skip', { triggerID: waitID });
+
+  await ctx.restart({ hasTime: false });
+  await ctx.runWaits();
+
+  ctx.waitTo('2027-06-01T21:00Z');
+
+  await ctx.runWaits();
+  await ctx.restart({ hasTime: true });
+
+  ctx.place.zone = 'America/Los_Angeles';
+
+  const againID = await ctx.create('time.repeats', match);
+  const cards = await ctx.countOpenCards();
+
+  expect({ held: held.kind, isSame: againID === waitID, cards }).toStrictEqual({
+    held: 'asked',
+    isSame: true,
+    cards: 0,
+  });
+});
+
 test('#time.skip closes its card once the time it would drop has come', async () => {
   const ctx = await setupTest('2027-06-01T00:00Z');
 

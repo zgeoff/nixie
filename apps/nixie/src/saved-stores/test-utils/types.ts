@@ -21,11 +21,6 @@ export interface StoryPart {
   // The address that a browser opens nixie at, for a part that adds a passkey or signs in to a site.
   // The other parts serve no browser, so none of their changes takes a tap.
   readonly origin?: string;
-
-  // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. A path in the
-  // input of one of its operations starts with input, such as 'input.byFile'. End a path in .** when
-  // the whole value is data, such as the JSON Schema of a tool.
-  readonly dataKeys?: readonly string[];
 }
 
 type StorySpeech = ReturnType<typeof createGrokStandIn>;
@@ -148,9 +143,6 @@ export interface SavedReads {
   readonly origin?: string | undefined;
   readonly reads: readonly SavedRead[];
 }
-
-// Kinds that the story doesn't write, each with its reason.
-export type UnwrittenKinds = Readonly<Record<string, string>>;
 
 // Swaps features of the plan, for a test of what a changed feature does to a saved store.
 export type ChangeFeatures = (features: readonly Feature[]) => readonly Feature[];

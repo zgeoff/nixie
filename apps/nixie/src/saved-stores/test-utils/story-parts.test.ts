@@ -16,7 +16,7 @@ async function setupTest() {
 
 test('it saves a read of what an action returned, which fails once nixie cannot read it', async () => {
   const ctx = await setupTest();
-  const story = await writeStory(join(ctx.folder, 'story'), KERNEL_STORY, new Map());
+  const story = await writeStory(join(ctx.folder, 'story'), KERNEL_STORY);
 
   const result = expect.objectContaining({ kind: 'done' });
 
@@ -29,7 +29,7 @@ test('it saves a read of what an action returned, which fails once nixie cannot 
 
 test('it saves a list that says a secret is short, which it no longer says once nixie cannot read the value', async () => {
   const ctx = await setupTest();
-  const story = await writeStory(join(ctx.folder, 'story'), SECRETS_STORY, new Map());
+  const story = await writeStory(join(ctx.folder, 'story'), SECRETS_STORY);
 
   const short = expect.objectContaining({ isTooShortToScrub: true });
 

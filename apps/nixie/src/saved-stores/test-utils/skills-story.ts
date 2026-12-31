@@ -80,7 +80,6 @@ export const SKILLS_STORY: StoryPart = {
     { operation: 'skills.read', input: { name: 'pruning' } },
     { operation: 'skills.read', input: { name: 'surprise-party' } },
   ],
-  dataKeys: ['payload.body.files'],
 };
 
 // Holds the story's mark itself, because a skill's file must start with its front matter.

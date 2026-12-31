@@ -28,7 +28,7 @@ export interface ConversationListProps {
   readonly lines: ReadonlyMap<string | null, readonly TurnEntry[]>;
   readonly previews: readonly {
     readonly text: string;
-    readonly messageID?: string;
+    readonly messageID: string;
     readonly key?: string;
     readonly agentLabel?: string;
   }[];
@@ -121,13 +121,13 @@ export function ConversationList(props: ConversationListProps): ReactNode {
           />
         ))}
         {props.previews
-          .filter((reply) => reply.messageID === undefined || !shown.has(reply.messageID))
+          .filter((reply) => !shown.has(reply.messageID))
           .map((reply) => {
             const label = reply.agentLabel ?? props.agentLabel ?? 'nixie';
 
             return (
               <li
-                key={reply.key ?? reply.messageID ?? 'current'}
+                key={reply.key ?? reply.messageID}
                 aria-label={`${label} is writing`}
                 className={preview}
               >

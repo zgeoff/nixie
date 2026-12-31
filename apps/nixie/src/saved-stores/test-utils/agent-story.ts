@@ -13,13 +13,6 @@ export const AGENT_STORY: StoryPart = {
     await writeCut(nixie);
   },
   reads: [{ operation: 'agent.transcript', input: { threadID: 'conversation' } }],
-  dataKeys: [
-    // What a tool takes, and what the model gave it, are the tool's own.
-    'payload.tools.inputSchema.**',
-    'payload.loads.inputSchema.**',
-    'payload.message.content.input.**',
-    'payload.input.**',
-  ],
 };
 
 const CONVERSATION = 'threads.conversation-1';

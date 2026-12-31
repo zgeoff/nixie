@@ -46,5 +46,4 @@ export const IMAGES_STORY: StoryPart = {
     { operation: 'images.read-settings', input: {} },
     { operation: 'spending.list-charges', input: { tool: 'images.draw', period: 'day' } },
   ],
-  dataKeys: ['payload.values.profiles', 'input.profiles'],
 };

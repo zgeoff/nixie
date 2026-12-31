@@ -69,8 +69,8 @@ export async function createStoryPushWaiter(
 
 const MAX_ACTIVITY = 200;
 
-// Every request goes into the saved store. Its recorded shapes cover newest-first reads
-// with a limit, so expand the page until it includes the boundary.
+// Each read takes the newest actions up to a limit, so expand the page until it includes the
+// boundary.
 async function readThroughAction(
   nixie: StoryReader,
   initial: number,

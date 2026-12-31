@@ -7,9 +7,6 @@ import type { StoryNixie, StoryPart } from './types.ts';
 // and that the user marked as never charged, one the assistant marked paid, and one whose item the user forgot.
 export const WALLET_STORY: StoryPart = {
   feature: 'wallet',
-
-  // the code of each currency
-  dataKeys: ['clear.dollars'],
   write: async (nixie) => {
     await nixie.act('vault.add', {
       kind: 'card',

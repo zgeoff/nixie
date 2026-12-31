@@ -25,7 +25,6 @@ import {
   STORY_STUCK_CHECKOUT,
 } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
-import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
 import type { SavedRead, SavedReads, StoryPart, StoryRead } from './types.ts';
 import { writeRestoredBackup } from './write-restored-backup.ts';
@@ -40,21 +39,13 @@ export interface WrittenStory {
   readonly dataPath: string;
   readonly saved: SavedReads;
 
-  // The line of shapes.txt for each shape that the story wrote.
-  readonly lines: readonly string[];
-
   // Every line that nixie logs after its install, those of the lowest level too.
   readonly logged: readonly string[];
 }
 
 // Copies a new install of nixie into a new folder and writes the part's events there. Then acts the
-// part's reads, and stops nixie, so the data file holds the whole store. dataKeys holds each
-// feature's paths, because a part also writes events of the features that its own works with.
-export async function writeStory(
-  folder: string,
-  part: StoryPart,
-  dataKeys: ReadonlyMap<string, readonly string[]>,
-): Promise<WrittenStory> {
+// part's reads, and stops nixie, so the data file holds the whole store.
+export async function writeStory(folder: string, part: StoryPart): Promise<WrittenStory> {
   const clock = manualClock(STORY_START_MS);
   const partName = part.name ?? part.feature;
 
@@ -137,7 +128,6 @@ export async function writeStory(
 
   const added: StoryRead[] = [];
   const reads: SavedRead[] = [];
-  let lines: readonly string[] = [];
 
   try {
     await part.write(
@@ -180,7 +170,7 @@ export async function writeStory(
         mailbox,
         restoreBackup: async () => {
           await finishRunning();
-          await writeStoryBackup(nixie.source.store, place);
+          await writeStoryBackup(nixie.store, place);
           await stop();
           await writeRestoredBackup(place);
           await rm(place.folder, { recursive: true });
@@ -197,8 +187,6 @@ export async function writeStory(
 
       reads.push({ ...read, output });
     }
-
-    lines = await readEventShapes(nixie.source, dataKeys);
   } finally {
     await stop();
   }
@@ -212,5 +200,5 @@ export async function writeStory(
     reads,
   };
 
-  return { name: partName, dataPath, saved, lines, logged };
+  return { name: partName, dataPath, saved, logged };
 }
