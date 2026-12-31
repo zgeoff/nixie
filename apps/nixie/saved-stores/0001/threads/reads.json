@@ -1,0 +1,96 @@
+{
+  "atMs": 1772445600001,
+  "reads": [
+    {
+      "operation": "threads.read",
+      "input": {
+        "threadID": "conversation"
+      },
+      "output": {
+        "entries": [
+          {
+            "messageID": "35285ff9-8df7-41be-83fb-04cabce20b1c",
+            "who": "user",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 Look after the three beds today. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "d43d51bb-dfff-4297-9cf4-9ea71d85154c",
+            "who": "assistant",
+            "sentBy": {
+              "agentID": "d6b1dd56-17c7-44f5-a940-7ac538fc5123"
+            },
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 I asked you about each bed. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "93ee35d6-e1c6-4d65-aceb-9bb6ede5d21e",
+            "who": "assistant",
+            "sentBy": {
+              "agentID": "d6b1dd56-17c7-44f5-a940-7ac538fc5123"
+            },
+            "atMs": 1772442000001,
+            "text": "marrowfat-9417 I heard your answers. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "4f02b74d-0a81-4bec-94b7-027812db71f9",
+            "who": "user",
+            "atMs": 1772442000001,
+            "text": "marrowfat-9417 List every tomato there is. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "a03c2112-0814-4221-88fc-28eae6762ec4",
+            "who": "user",
+            "atMs": 1772442000001,
+            "text": "marrowfat-9417 And the peppers? marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "28b3ca4d-caef-405d-b5dd-98680f443538",
+            "who": "assistant",
+            "sentBy": {
+              "agentID": "d6b1dd56-17c7-44f5-a940-7ac538fc5123"
+            },
+            "atMs": 1772445600001,
+            "text": "marrowfat-9417 Sow the peppers in March. marrowfat-9417",
+            "isCut": false
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "threads.read",
+      "input": {
+        "threadID": "conversation",
+        "query": "peppers"
+      },
+      "output": {
+        "entries": [
+          {
+            "messageID": "28b3ca4d-caef-405d-b5dd-98680f443538",
+            "who": "assistant",
+            "sentBy": {
+              "agentID": "d6b1dd56-17c7-44f5-a940-7ac538fc5123"
+            },
+            "atMs": 1772445600001,
+            "text": "marrowfat-9417 Sow the peppers in March. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "a03c2112-0814-4221-88fc-28eae6762ec4",
+            "who": "user",
+            "atMs": 1772442000001,
+            "text": "marrowfat-9417 And the peppers? marrowfat-9417",
+            "isCut": false
+          }
+        ],
+        "next": null
+      }
+    }
+  ]
+}

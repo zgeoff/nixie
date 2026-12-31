@@ -1,0 +1,1178 @@
+{
+  "atMs": 1772445600000,
+  "reads": [
+    {
+      "operation": "memory.recall",
+      "input": {
+        "includeRetired": true,
+        "includeHistory": true
+      },
+      "output": {
+        "kind": "recalled",
+        "items": [
+          {
+            "itemID": "3f72ee57-e3f1-4798-862c-6c28e298b9da",
+            "shortID": "mem_otfk",
+            "version": 1,
+            "wordsVersion": 1,
+            "state": "retired",
+            "subject": "owner",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "provenance": "untrusted",
+            "text": "marrowfat-9417 The gate sticks this week marrowfat-9417",
+            "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+            "topic": "Farm",
+            "triggers": [],
+            "untilMs": 1772445600000,
+            "createdAtMs": 1772442000000,
+            "editedAtMs": 1772442000000,
+            "writtenBy": "assistant",
+            "threadID": "conversation",
+            "model": null,
+            "isApproved": false,
+            "usage": "never came up",
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              }
+            ],
+            "history": [
+              {
+                "version": 1,
+                "isRemoved": false,
+                "atMs": 1772442000000,
+                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "text": "marrowfat-9417 The gate sticks this week marrowfat-9417",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                "topic": "Farm",
+                "untilMs": 1772445600000,
+                "writtenBy": "assistant",
+                "threadID": "conversation",
+                "model": null,
+                "sources": [
+                  {
+                    "source": {
+                      "type": "threads.thread",
+                      "id": "conversation"
+                    },
+                    "isForgotten": false,
+                    "words": "the conversation"
+                  }
+                ],
+                "replacedBy": null
+              }
+            ],
+            "stateChanges": [
+              {
+                "kind": "lapsed",
+                "version": 1,
+                "atMs": 1772445600000,
+                "actorID": "system/memory"
+              }
+            ]
+          },
+          {
+            "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
+            "shortID": "mem_q6tj",
+            "version": 1,
+            "wordsVersion": 1,
+            "state": "active",
+            "subject": "shared",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "provenance": "untrusted",
+            "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
+            "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+            "topic": "Farm",
+            "triggers": [],
+            "untilMs": null,
+            "createdAtMs": 1772442000000,
+            "editedAtMs": 1772442000000,
+            "writtenBy": "assistant",
+            "threadID": "conversation",
+            "model": null,
+            "isApproved": false,
+            "usage": "never came up",
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              }
+            ],
+            "history": [
+              {
+                "version": 1,
+                "isRemoved": false,
+                "atMs": 1772442000000,
+                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                "topic": "Farm",
+                "untilMs": null,
+                "writtenBy": "assistant",
+                "threadID": "conversation",
+                "model": null,
+                "sources": [
+                  {
+                    "source": {
+                      "type": "threads.thread",
+                      "id": "conversation"
+                    },
+                    "isForgotten": false,
+                    "words": "the conversation"
+                  }
+                ],
+                "replacedBy": null
+              }
+            ],
+            "stateChanges": []
+          },
+          {
+            "itemID": "c9544b76-14ab-4777-8a1d-002fd66bbc92",
+            "shortID": "mem_tfls",
+            "version": 2,
+            "wordsVersion": 1,
+            "state": "active",
+            "subject": "self",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "provenance": "untrusted",
+            "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
+            "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+            "topic": "Shed",
+            "triggers": [],
+            "untilMs": null,
+            "createdAtMs": 1772442000000,
+            "editedAtMs": 1772442000000,
+            "writtenBy": "assistant",
+            "threadID": "conversation",
+            "model": null,
+            "isApproved": false,
+            "usage": "never came up",
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              }
+            ],
+            "history": [
+              {
+                "version": 1,
+                "isRemoved": false,
+                "atMs": 1772442000000,
+                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                "topic": "Farm",
+                "untilMs": null,
+                "writtenBy": "assistant",
+                "threadID": "conversation",
+                "model": null,
+                "sources": [
+                  {
+                    "source": {
+                      "type": "threads.thread",
+                      "id": "conversation"
+                    },
+                    "isForgotten": false,
+                    "words": "the conversation"
+                  }
+                ],
+                "replacedBy": 2
+              },
+              {
+                "version": 2,
+                "isRemoved": false,
+                "atMs": 1772442000000,
+                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                "topic": "Shed",
+                "untilMs": null,
+                "writtenBy": "assistant",
+                "threadID": "conversation",
+                "model": null,
+                "sources": [
+                  {
+                    "source": {
+                      "type": "threads.thread",
+                      "id": "conversation"
+                    },
+                    "isForgotten": false,
+                    "words": "the conversation"
+                  }
+                ],
+                "replacedBy": null
+              }
+            ],
+            "stateChanges": [
+              {
+                "kind": "retired",
+                "version": 2,
+                "atMs": 1772442000000,
+                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+              },
+              {
+                "kind": "restored",
+                "version": 2,
+                "atMs": 1772442000000,
+                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+              }
+            ]
+          },
+          {
+            "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
+            "shortID": "mem_44ku",
+            "version": 1,
+            "wordsVersion": 1,
+            "state": "active",
+            "subject": "shared",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": true,
+            "provenance": "untrusted",
+            "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
+            "gist": "marrowfat-9417 the pump in winter marrowfat-9417",
+            "topic": "Farm/Pump",
+            "triggers": ["marrowfat-9417 first frost marrowfat-9417"],
+            "untilMs": 1804845600000,
+            "createdAtMs": 1772442000000,
+            "editedAtMs": 1772442000000,
+            "writtenBy": "assistant",
+            "threadID": "conversation",
+            "model": null,
+            "isApproved": false,
+            "usage": "never came up",
+            "sources": [
+              {
+                "source": {
+                  "type": "memory.item",
+                  "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                },
+                "isForgotten": false,
+                "words": "marrowfat-9417 a note about the farm marrowfat-9417"
+              }
+            ],
+            "history": [
+              {
+                "version": 1,
+                "isRemoved": false,
+                "atMs": 1772442000000,
+                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
+                "gist": "marrowfat-9417 the pump in winter marrowfat-9417",
+                "topic": "Farm/Pump",
+                "untilMs": 1804845600000,
+                "writtenBy": "assistant",
+                "threadID": "conversation",
+                "model": null,
+                "sources": [
+                  {
+                    "source": {
+                      "type": "memory.item",
+                      "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                    },
+                    "isForgotten": false,
+                    "words": "marrowfat-9417 a note about the farm marrowfat-9417"
+                  }
+                ],
+                "replacedBy": null
+              }
+            ],
+            "stateChanges": []
+          },
+          {
+            "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
+            "shortID": "mem_y12c",
+            "version": 3,
+            "wordsVersion": 3,
+            "state": "active",
+            "subject": "owner",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "provenance": "untrusted",
+            "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
+            "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+            "topic": "Farm",
+            "triggers": ["well"],
+            "untilMs": 1804845600000,
+            "createdAtMs": 1772442000000,
+            "editedAtMs": 1772442000000,
+            "writtenBy": "owner",
+            "threadID": null,
+            "model": null,
+            "isApproved": false,
+            "usage": "never came up",
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              },
+              {
+                "source": {
+                  "type": "memory.item",
+                  "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                },
+                "isForgotten": false,
+                "words": "marrowfat-9417 the pump in winter marrowfat-9417"
+              }
+            ],
+            "history": [
+              {
+                "version": 1,
+                "isRemoved": false,
+                "atMs": 1772442000000,
+                "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                "text": "marrowfat-9417 The well freezes in January marrowfat-9417",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                "topic": "Farm",
+                "untilMs": null,
+                "writtenBy": "assistant",
+                "threadID": "conversation",
+                "model": null,
+                "sources": [
+                  {
+                    "source": {
+                      "type": "threads.thread",
+                      "id": "conversation"
+                    },
+                    "isForgotten": false,
+                    "words": "the conversation"
+                  }
+                ],
+                "replacedBy": 2
+              },
+              {
+                "version": 2,
+                "isRemoved": false,
+                "atMs": 1772442000000,
+                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                "topic": "Farm",
+                "untilMs": null,
+                "writtenBy": "owner",
+                "threadID": null,
+                "model": null,
+                "sources": [
+                  {
+                    "source": {
+                      "type": "threads.thread",
+                      "id": "conversation"
+                    },
+                    "isForgotten": false,
+                    "words": "the conversation"
+                  }
+                ],
+                "replacedBy": 3
+              },
+              {
+                "version": 3,
+                "isRemoved": false,
+                "atMs": 1772442000000,
+                "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                "topic": "Farm",
+                "untilMs": 1804845600000,
+                "writtenBy": "owner",
+                "threadID": null,
+                "model": null,
+                "sources": [
+                  {
+                    "source": {
+                      "type": "threads.thread",
+                      "id": "conversation"
+                    },
+                    "isForgotten": false,
+                    "words": "the conversation"
+                  },
+                  {
+                    "source": {
+                      "type": "memory.item",
+                      "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                    },
+                    "isForgotten": false,
+                    "words": "marrowfat-9417 the pump in winter marrowfat-9417"
+                  }
+                ],
+                "replacedBy": null
+              }
+            ],
+            "stateChanges": []
+          }
+        ],
+        "missing": [],
+        "after": null
+      }
+    },
+    {
+      "operation": "memory.recall",
+      "input": {
+        "query": "well"
+      },
+      "output": {
+        "kind": "recalled",
+        "items": [
+          {
+            "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
+            "shortID": "mem_y12c",
+            "version": 3,
+            "wordsVersion": 3,
+            "state": "active",
+            "subject": "owner",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "provenance": "untrusted",
+            "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
+            "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+            "topic": "Farm",
+            "triggers": ["well"],
+            "untilMs": 1804845600000,
+            "createdAtMs": 1772442000000,
+            "editedAtMs": 1772442000000,
+            "writtenBy": "owner",
+            "threadID": null,
+            "model": null,
+            "isApproved": false,
+            "usage": "never came up",
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              },
+              {
+                "source": {
+                  "type": "memory.item",
+                  "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                },
+                "isForgotten": false,
+                "words": "marrowfat-9417 the pump in winter marrowfat-9417"
+              }
+            ],
+            "search": {
+              "score": 1.527111127869159
+            }
+          }
+        ],
+        "missing": [],
+        "searchMode": "keyword",
+        "after": null
+      }
+    },
+    {
+      "operation": "memory.recall",
+      "input": {
+        "topics": true
+      },
+      "output": {
+        "kind": "topics",
+        "topics": [
+          {
+            "topic": "Farm",
+            "subject": "owner",
+            "count": 1
+          },
+          {
+            "topic": "Farm",
+            "subject": "shared",
+            "count": 1
+          },
+          {
+            "topic": "Farm/Pump",
+            "subject": "shared",
+            "count": 1
+          },
+          {
+            "topic": "Shed",
+            "subject": "self",
+            "count": 1
+          }
+        ],
+        "total": 4,
+        "after": null
+      }
+    },
+    {
+      "operation": "memory.recall",
+      "input": {
+        "topic": "farm"
+      },
+      "output": {
+        "kind": "topic",
+        "lines": [
+          {
+            "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
+            "shortID": "mem_y12c",
+            "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+            "topic": "Farm",
+            "subject": "owner",
+            "version": 3,
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false
+          },
+          {
+            "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
+            "shortID": "mem_q6tj",
+            "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+            "topic": "Farm",
+            "subject": "shared",
+            "version": 1,
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false
+          },
+          {
+            "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
+            "shortID": "mem_44ku",
+            "gist": "marrowfat-9417 the pump in winter marrowfat-9417",
+            "topic": "Farm/Pump",
+            "subject": "shared",
+            "version": 1,
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": true
+          }
+        ],
+        "total": 3,
+        "after": null
+      }
+    },
+    {
+      "operation": "memory.list",
+      "input": {
+        "state": "active",
+        "includeHistory": true
+      },
+      "output": {
+        "items": [
+          {
+            "kind": "item",
+            "item": {
+              "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
+              "shortID": "mem_q6tj",
+              "version": 1,
+              "wordsVersion": 1,
+              "state": "active",
+              "subject": "shared",
+              "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+              "isSystem": false,
+              "provenance": "untrusted",
+              "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
+              "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+              "topic": "Farm",
+              "triggers": [],
+              "untilMs": null,
+              "createdAtMs": 1772442000000,
+              "editedAtMs": 1772442000000,
+              "writtenBy": "assistant",
+              "threadID": "conversation",
+              "model": null,
+              "isApproved": false,
+              "usage": "never came up",
+              "sources": [
+                {
+                  "source": {
+                    "type": "threads.thread",
+                    "id": "conversation"
+                  },
+                  "isForgotten": false,
+                  "words": "the conversation"
+                }
+              ],
+              "history": [
+                {
+                  "version": 1,
+                  "isRemoved": false,
+                  "atMs": 1772442000000,
+                  "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                  "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
+                  "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                  "topic": "Farm",
+                  "untilMs": null,
+                  "writtenBy": "assistant",
+                  "threadID": "conversation",
+                  "model": null,
+                  "sources": [
+                    {
+                      "source": {
+                        "type": "threads.thread",
+                        "id": "conversation"
+                      },
+                      "isForgotten": false,
+                      "words": "the conversation"
+                    }
+                  ],
+                  "replacedBy": null
+                }
+              ],
+              "stateChanges": []
+            }
+          },
+          {
+            "kind": "item",
+            "item": {
+              "itemID": "c9544b76-14ab-4777-8a1d-002fd66bbc92",
+              "shortID": "mem_tfls",
+              "version": 2,
+              "wordsVersion": 1,
+              "state": "active",
+              "subject": "self",
+              "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+              "isSystem": false,
+              "provenance": "untrusted",
+              "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
+              "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+              "topic": "Shed",
+              "triggers": [],
+              "untilMs": null,
+              "createdAtMs": 1772442000000,
+              "editedAtMs": 1772442000000,
+              "writtenBy": "assistant",
+              "threadID": "conversation",
+              "model": null,
+              "isApproved": false,
+              "usage": "never came up",
+              "sources": [
+                {
+                  "source": {
+                    "type": "threads.thread",
+                    "id": "conversation"
+                  },
+                  "isForgotten": false,
+                  "words": "the conversation"
+                }
+              ],
+              "history": [
+                {
+                  "version": 1,
+                  "isRemoved": false,
+                  "atMs": 1772442000000,
+                  "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                  "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
+                  "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                  "topic": "Farm",
+                  "untilMs": null,
+                  "writtenBy": "assistant",
+                  "threadID": "conversation",
+                  "model": null,
+                  "sources": [
+                    {
+                      "source": {
+                        "type": "threads.thread",
+                        "id": "conversation"
+                      },
+                      "isForgotten": false,
+                      "words": "the conversation"
+                    }
+                  ],
+                  "replacedBy": 2
+                },
+                {
+                  "version": 2,
+                  "isRemoved": false,
+                  "atMs": 1772442000000,
+                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                  "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
+                  "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                  "topic": "Shed",
+                  "untilMs": null,
+                  "writtenBy": "assistant",
+                  "threadID": "conversation",
+                  "model": null,
+                  "sources": [
+                    {
+                      "source": {
+                        "type": "threads.thread",
+                        "id": "conversation"
+                      },
+                      "isForgotten": false,
+                      "words": "the conversation"
+                    }
+                  ],
+                  "replacedBy": null
+                }
+              ],
+              "stateChanges": [
+                {
+                  "kind": "retired",
+                  "version": 2,
+                  "atMs": 1772442000000,
+                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+                },
+                {
+                  "kind": "restored",
+                  "version": 2,
+                  "atMs": 1772442000000,
+                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+                }
+              ]
+            }
+          },
+          {
+            "kind": "item",
+            "item": {
+              "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
+              "shortID": "mem_44ku",
+              "version": 1,
+              "wordsVersion": 1,
+              "state": "active",
+              "subject": "shared",
+              "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+              "isSystem": true,
+              "provenance": "untrusted",
+              "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
+              "gist": "marrowfat-9417 the pump in winter marrowfat-9417",
+              "topic": "Farm/Pump",
+              "triggers": ["marrowfat-9417 first frost marrowfat-9417"],
+              "untilMs": 1804845600000,
+              "createdAtMs": 1772442000000,
+              "editedAtMs": 1772442000000,
+              "writtenBy": "assistant",
+              "threadID": "conversation",
+              "model": null,
+              "isApproved": false,
+              "usage": "never came up",
+              "sources": [
+                {
+                  "source": {
+                    "type": "memory.item",
+                    "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                  },
+                  "isForgotten": false,
+                  "words": "marrowfat-9417 a note about the farm marrowfat-9417"
+                }
+              ],
+              "history": [
+                {
+                  "version": 1,
+                  "isRemoved": false,
+                  "atMs": 1772442000000,
+                  "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                  "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
+                  "gist": "marrowfat-9417 the pump in winter marrowfat-9417",
+                  "topic": "Farm/Pump",
+                  "untilMs": 1804845600000,
+                  "writtenBy": "assistant",
+                  "threadID": "conversation",
+                  "model": null,
+                  "sources": [
+                    {
+                      "source": {
+                        "type": "memory.item",
+                        "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                      },
+                      "isForgotten": false,
+                      "words": "marrowfat-9417 a note about the farm marrowfat-9417"
+                    }
+                  ],
+                  "replacedBy": null
+                }
+              ],
+              "stateChanges": []
+            }
+          },
+          {
+            "kind": "item",
+            "item": {
+              "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
+              "shortID": "mem_y12c",
+              "version": 3,
+              "wordsVersion": 3,
+              "state": "active",
+              "subject": "owner",
+              "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+              "isSystem": false,
+              "provenance": "untrusted",
+              "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
+              "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+              "topic": "Farm",
+              "triggers": ["well"],
+              "untilMs": 1804845600000,
+              "createdAtMs": 1772442000000,
+              "editedAtMs": 1772442000000,
+              "writtenBy": "owner",
+              "threadID": null,
+              "model": null,
+              "isApproved": false,
+              "usage": "never came up",
+              "sources": [
+                {
+                  "source": {
+                    "type": "threads.thread",
+                    "id": "conversation"
+                  },
+                  "isForgotten": false,
+                  "words": "the conversation"
+                },
+                {
+                  "source": {
+                    "type": "memory.item",
+                    "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                  },
+                  "isForgotten": false,
+                  "words": "marrowfat-9417 the pump in winter marrowfat-9417"
+                }
+              ],
+              "history": [
+                {
+                  "version": 1,
+                  "isRemoved": false,
+                  "atMs": 1772442000000,
+                  "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+                  "text": "marrowfat-9417 The well freezes in January marrowfat-9417",
+                  "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                  "topic": "Farm",
+                  "untilMs": null,
+                  "writtenBy": "assistant",
+                  "threadID": "conversation",
+                  "model": null,
+                  "sources": [
+                    {
+                      "source": {
+                        "type": "threads.thread",
+                        "id": "conversation"
+                      },
+                      "isForgotten": false,
+                      "words": "the conversation"
+                    }
+                  ],
+                  "replacedBy": 2
+                },
+                {
+                  "version": 2,
+                  "isRemoved": false,
+                  "atMs": 1772442000000,
+                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                  "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
+                  "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                  "topic": "Farm",
+                  "untilMs": null,
+                  "writtenBy": "owner",
+                  "threadID": null,
+                  "model": null,
+                  "sources": [
+                    {
+                      "source": {
+                        "type": "threads.thread",
+                        "id": "conversation"
+                      },
+                      "isForgotten": false,
+                      "words": "the conversation"
+                    }
+                  ],
+                  "replacedBy": 3
+                },
+                {
+                  "version": 3,
+                  "isRemoved": false,
+                  "atMs": 1772442000000,
+                  "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+                  "text": "marrowfat-9417 The well freezes by December marrowfat-9417",
+                  "gist": "marrowfat-9417 a note about the farm marrowfat-9417",
+                  "topic": "Farm",
+                  "untilMs": 1804845600000,
+                  "writtenBy": "owner",
+                  "threadID": null,
+                  "model": null,
+                  "sources": [
+                    {
+                      "source": {
+                        "type": "threads.thread",
+                        "id": "conversation"
+                      },
+                      "isForgotten": false,
+                      "words": "the conversation"
+                    },
+                    {
+                      "source": {
+                        "type": "memory.item",
+                        "id": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c"
+                      },
+                      "isForgotten": false,
+                      "words": "marrowfat-9417 the pump in winter marrowfat-9417"
+                    }
+                  ],
+                  "replacedBy": null
+                }
+              ],
+              "stateChanges": []
+            }
+          }
+        ],
+        "total": 4,
+        "after": null
+      }
+    },
+    {
+      "operation": "memory.list",
+      "input": {
+        "state": "forgotten"
+      },
+      "output": {
+        "items": [
+          {
+            "kind": "forgotten",
+            "itemID": "282f8d4d-ab3b-4b8d-b70d-bc149e294f14",
+            "shortID": "mem_kvet",
+            "createdAtMs": 1772442000000,
+            "changedAtMs": 1772442000000,
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false
+          }
+        ],
+        "total": 1,
+        "after": null
+      }
+    },
+    {
+      "operation": "memory.list-unused",
+      "input": {
+        "days": 1
+      },
+      "output": {
+        "items": [],
+        "total": 0,
+        "sinceMs": null,
+        "after": null
+      }
+    },
+    {
+      "operation": "memory.notices",
+      "input": {},
+      "output": {
+        "kind": "notices",
+        "notices": [
+          {
+            "noticeID": "058e8b1a-358f-48fe-a209-f3d0a408444f",
+            "seq": 290,
+            "atMs": 1772442000000,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "threadID": "conversation",
+            "itemID": "3f72ee57-e3f1-4798-862c-6c28e298b9da",
+            "shortID": "mem_otfk",
+            "change": "remembered",
+            "version": 1,
+            "text": "marrowfat-9417 The gate sticks this week marrowfat-9417",
+            "untilMs": 1772445600000,
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              }
+            ],
+            "state": "retired",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "undo": "changed-since"
+          },
+          {
+            "noticeID": "34e116c6-d4de-4522-aafb-46d97e2d62a6",
+            "seq": 272,
+            "atMs": 1772442000000,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "threadID": "conversation",
+            "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
+            "shortID": "mem_q6tj",
+            "change": "remembered",
+            "version": 1,
+            "text": "marrowfat-9417 The kettle whistles marrowfat-9417",
+            "untilMs": null,
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              }
+            ],
+            "state": "active",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "undo": "available"
+          },
+          {
+            "noticeID": "d2b03bfd-64be-4d48-9831-dbb32e089646",
+            "seq": 242,
+            "atMs": 1772442000000,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "threadID": "conversation",
+            "itemID": "c9544b76-14ab-4777-8a1d-002fd66bbc92",
+            "shortID": "mem_tfls",
+            "change": "remembered",
+            "version": 1,
+            "text": "marrowfat-9417 I like the smell of the shed marrowfat-9417",
+            "untilMs": null,
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              }
+            ],
+            "state": "active",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "undo": "changed-since"
+          },
+          {
+            "noticeID": "9823a633-8156-45b0-8ca3-bd9bb177ffb5",
+            "seq": 224,
+            "atMs": 1772442000000,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "threadID": "conversation",
+            "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
+            "shortID": "mem_44ku",
+            "change": "remembered",
+            "version": 1,
+            "text": "marrowfat-9417 Wrap the pump before the first frost marrowfat-9417",
+            "untilMs": 1804845600000,
+            "sources": [
+              {
+                "source": {
+                  "type": "memory.item",
+                  "id": "49712148-c2ad-4602-8fba-8b5412d0ec6e"
+                },
+                "isForgotten": false,
+                "words": "marrowfat-9417 a note about the farm marrowfat-9417"
+              }
+            ],
+            "state": "active",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": true,
+            "undo": "changed-since"
+          },
+          {
+            "noticeID": "e4f51af1-d500-45e5-85a8-753f2917b329",
+            "seq": 218,
+            "atMs": 1772442000000,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "threadID": "conversation",
+            "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
+            "shortID": "mem_y12c",
+            "change": "remembered",
+            "version": 1,
+            "text": "marrowfat-9417 The well freezes in January marrowfat-9417",
+            "untilMs": null,
+            "sources": [
+              {
+                "source": {
+                  "type": "threads.thread",
+                  "id": "conversation"
+                },
+                "isForgotten": false,
+                "words": "the conversation"
+              }
+            ],
+            "state": "active",
+            "agentID": "06ab9c25-da06-4398-925b-0adb17617795",
+            "isSystem": false,
+            "undo": "changed-since"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "memory.context",
+      "input": {
+        "threadID": "thread-1",
+        "opens": true,
+        "text": "Is the well safe after the marrowfat-9417 first frost marrowfat-9417?",
+        "given": []
+      },
+      "output": {
+        "index": [
+          {
+            "subject": "owner",
+            "topic": "Farm",
+            "count": 1,
+            "isFolded": false,
+            "gists": [
+              {
+                "itemID": "49712148-c2ad-4602-8fba-8b5412d0ec6e",
+                "shortID": "mem_y12c",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417"
+              }
+            ]
+          },
+          {
+            "subject": "shared",
+            "topic": "Farm",
+            "count": 1,
+            "isFolded": false,
+            "gists": [
+              {
+                "itemID": "d69ff801-8285-41c2-a95f-87b7a0a18352",
+                "shortID": "mem_q6tj",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417"
+              }
+            ]
+          },
+          {
+            "subject": "shared",
+            "topic": "Farm/Pump",
+            "count": 1,
+            "isFolded": false,
+            "gists": [
+              {
+                "itemID": "be04989a-d9ef-4caa-bead-3da3cdf9cf7c",
+                "shortID": "mem_44ku",
+                "gist": "marrowfat-9417 the pump in winter marrowfat-9417"
+              }
+            ]
+          },
+          {
+            "subject": "self",
+            "topic": "Shed",
+            "count": 1,
+            "isFolded": false,
+            "gists": [
+              {
+                "itemID": "c9544b76-14ab-4777-8a1d-002fd66bbc92",
+                "shortID": "mem_tfls",
+                "gist": "marrowfat-9417 a note about the farm marrowfat-9417"
+              }
+            ]
+          }
+        ],
+        "indexLeftOut": {
+          "topics": 0,
+          "items": 0
+        },
+        "news": [],
+        "seq": 293,
+        "triggered": [],
+        "related": [],
+        "searchMode": "keyword"
+      }
+    }
+  ]
+}

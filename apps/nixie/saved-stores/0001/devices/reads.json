@@ -1,0 +1,58 @@
+{
+  "atMs": 1775124300000,
+  "origin": "https://nixie.example",
+  "reads": [
+    {
+      "operation": "devices.list",
+      "input": {},
+      "output": [
+        {
+          "sessionID": "5307edc4-76f1-41bd-9f16-78cdf5e58c63",
+          "sessionKind": "app",
+          "deviceName": "marrowfat-9417 Cold frame tablet marrowfat-9417",
+          "createdAtMs": 1775120400000,
+          "lastUsedAtMs": 1775124300000,
+          "isThisOne": false,
+          "issuedOn": null,
+          "lock": "open"
+        }
+      ]
+    },
+    {
+      "operation": "devices.list-passkeys",
+      "input": {},
+      "output": [
+        {
+          "passkeyID": "33879626-b76d-4754-8d86-ff26684ce73f",
+          "label": "marrowfat-9417 Cold frame tablet marrowfat-9417",
+          "isSynced": false,
+          "allowedBy": "host-code",
+          "addedAtMs": 1775120400000,
+          "lastUsedAtMs": 1775120400000,
+          "endedAtMs": null,
+          "neededFor": []
+        },
+        {
+          "passkeyID": "509a2904-57fe-4947-9824-32ac3a995d53",
+          "label": "marrowfat-9417 Cold frame tablet marrowfat-9417",
+          "isSynced": false,
+          "allowedBy": "host-code",
+          "addedAtMs": 1775120400000,
+          "lastUsedAtMs": 1775120400000,
+          "endedAtMs": 1775120400000,
+          "neededFor": []
+        },
+        {
+          "passkeyID": "dde749ba-84ef-45f5-9506-f82ea4a920bf",
+          "label": "marrowfat-9417 Cold frame tablet marrowfat-9417",
+          "isSynced": false,
+          "allowedBy": "passkey",
+          "addedAtMs": 1775120400000,
+          "lastUsedAtMs": null,
+          "endedAtMs": 1775120400000,
+          "neededFor": []
+        }
+      ]
+    }
+  ]
+}

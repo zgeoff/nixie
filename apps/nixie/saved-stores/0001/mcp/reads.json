@@ -1,0 +1,81 @@
+{
+  "atMs": 1773144000000,
+  "origin": "https://nixie.example",
+  "reads": [
+    {
+      "operation": "mcp.list-servers",
+      "input": {},
+      "output": {
+        "servers": [
+          {
+            "name": "orchard",
+            "about": null,
+            "url": "https://trees.orchard.test/mcp",
+            "within": null,
+            "access": "signed-in",
+            "signIn": {
+              "clientID": "nixie-orchard",
+              "scopes": ["trees.read"],
+              "isEnded": false
+            },
+            "trouble": null,
+            "isUnhealthy": false,
+            "tools": [
+              {
+                "name": "count-trees",
+                "isReadOnly": true
+              }
+            ],
+            "leftOut": [],
+            "gone": ["prune", "water the roses"]
+          },
+          {
+            "name": "meadow",
+            "about": null,
+            "url": "https://meadow.orchard.test/mcp",
+            "within": null,
+            "access": "needs-sign-in",
+            "signIn": {
+              "clientID": "nixie-meadow",
+              "scopes": ["trees.read"],
+              "isEnded": true
+            },
+            "trouble": null,
+            "isUnhealthy": false,
+            "tools": [
+              {
+                "name": "prune",
+                "isReadOnly": false
+              }
+            ],
+            "leftOut": [],
+            "gone": []
+          },
+          {
+            "name": "marsh",
+            "about": null,
+            "url": "https://marsh.orchard.test/mcp",
+            "within": null,
+            "access": "signed-in",
+            "signIn": {
+              "clientID": "nixie-marsh",
+              "scopes": ["trees.read"],
+              "isEnded": false
+            },
+            "trouble": null,
+            "isUnhealthy": false,
+            "tools": [
+              {
+                "name": "count-trees",
+                "isReadOnly": true
+              }
+            ],
+            "leftOut": [],
+            "gone": []
+          }
+        ],
+        "returnURL": "https://nixie.example/sign-in/return"
+      }
+    }
+  ]
+}

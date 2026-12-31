@@ -1,0 +1,349 @@
+{
+  "atMs": 1777626000000,
+  "reads": [
+    {
+      "operation": "notebook.list",
+      "input": {
+        "include": "all"
+      },
+      "output": {
+        "notes": [
+          {
+            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "isSystem": false,
+            "noteID": "a7877caa-0953-4b3a-994b-13076f9dbedc",
+            "shortID": "nte_zt6h",
+            "version": 2,
+            "editedAtMs": 1772442000000,
+            "isPrivate": false,
+            "isRetired": true,
+            "linkedFromCount": 0,
+            "title": "marrowfat-9417 Rain butt marrowfat-9417",
+            "tags": [],
+            "isChecklist": false
+          },
+          {
+            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "isSystem": false,
+            "noteID": "69f64357-e102-453e-a3c7-dfb065ac30ac",
+            "shortID": "nte_3jby",
+            "version": 2,
+            "editedAtMs": 1772442000000,
+            "isPrivate": false,
+            "isRetired": false,
+            "linkedFromCount": 1,
+            "title": "marrowfat-9417 Last frost marrowfat-9417",
+            "tags": [],
+            "isChecklist": false
+          },
+          {
+            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "isSystem": false,
+            "noteID": "5b800187-6fef-495f-8a51-0699e9ead89f",
+            "shortID": "nte_bhal",
+            "version": 1,
+            "editedAtMs": 1772442000000,
+            "isPrivate": true,
+            "isRetired": false,
+            "linkedFromCount": 0,
+            "title": "marrowfat-9417 Surprise party marrowfat-9417",
+            "tags": ["party"],
+            "isChecklist": false
+          },
+          {
+            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "isSystem": true,
+            "noteID": "4d61830d-b694-4975-8bf4-f8f1b00d0526",
+            "shortID": "nte_qiuq",
+            "version": 2,
+            "editedAtMs": 1772442000000,
+            "isPrivate": false,
+            "isRetired": false,
+            "linkedFromCount": 0,
+            "title": "marrowfat-9417 Spring jobs marrowfat-9417",
+            "tags": [],
+            "isChecklist": true
+          },
+          {
+            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "isSystem": false,
+            "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
+            "shortID": "nte_tfia",
+            "version": 3,
+            "editedAtMs": 1772442000000,
+            "isPrivate": false,
+            "isRetired": false,
+            "linkedFromCount": 1,
+            "title": "marrowfat-9417 Bed plan marrowfat-9417",
+            "tags": [],
+            "isChecklist": false
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "notebook.find",
+      "input": {
+        "query": "beans"
+      },
+      "output": {
+        "notes": [
+          {
+            "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+            "isSystem": false,
+            "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
+            "shortID": "nte_tfia",
+            "version": 3,
+            "editedAtMs": 1772442000000,
+            "isPrivate": false,
+            "isRetired": false,
+            "linkedFromCount": 1,
+            "title": "marrowfat-9417 Bed plan marrowfat-9417",
+            "tags": [],
+            "isChecklist": false,
+            "match": "marrowfat-9417 Beans along the north fence. marrowfat-9417marrowfat-94…",
+            "score": 1.0276362324703356
+          }
+        ],
+        "next": null,
+        "searchedBy": "words",
+        "isMeaningPartial": false
+      }
+    },
+    {
+      "operation": "notebook.list-broken-links",
+      "input": {},
+      "output": {
+        "links": [
+          {
+            "type": "related",
+            "item": null,
+            "reason": "marrowfat-9417 The trowel is for the party. marrowfat-9417",
+            "fromNoteID": "5b800187-6fef-495f-8a51-0699e9ead89f",
+            "title": "marrowfat-9417 Surprise party marrowfat-9417",
+            "editedAtMs": 1772442000000,
+            "isPrivate": true,
+            "to": {
+              "type": "notebook.note",
+              "id": "110676c0-5533-4886-bb2e-d487d8ee9223"
+            }
+          },
+          {
+            "type": "cites",
+            "item": null,
+            "reason": null,
+            "fromNoteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
+            "title": "marrowfat-9417 Bed plan marrowfat-9417",
+            "editedAtMs": 1772442000000,
+            "isPrivate": false,
+            "to": {
+              "type": "notebook.note",
+              "id": "110676c0-5533-4886-bb2e-d487d8ee9223"
+            }
+          }
+        ],
+        "total": 2
+      }
+    },
+    {
+      "operation": "notebook.read",
+      "input": {
+        "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453"
+      },
+      "output": {
+        "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+        "isSystem": false,
+        "kind": "note",
+        "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
+        "shortID": "nte_tfia",
+        "version": 3,
+        "newestVersion": 3,
+        "versionCount": 3,
+        "versionAtMs": 1772442000000,
+        "title": "marrowfat-9417 Bed plan marrowfat-9417",
+        "tags": [],
+        "isPrivate": false,
+        "isRetired": false,
+        "isChecklist": false,
+        "checkedCount": 0,
+        "body": "marrowfat-9417 Beans along the north fence. marrowfat-9417marrowfat-9417  Peas in autumn. marrowfat-9417",
+        "part": 1,
+        "parts": 1,
+        "links": [
+          {
+            "type": "cites",
+            "item": null,
+            "reason": "marrowfat-9417 The beans want a warm week. marrowfat-9417",
+            "to": {
+              "type": "notebook.note",
+              "id": "69f64357-e102-453e-a3c7-dfb065ac30ac"
+            },
+            "title": "marrowfat-9417 Last frost marrowfat-9417",
+            "isGone": false,
+            "isPrivate": false
+          },
+          {
+            "type": "cites",
+            "item": null,
+            "reason": null,
+            "to": {
+              "type": "notebook.note",
+              "id": "110676c0-5533-4886-bb2e-d487d8ee9223"
+            },
+            "title": null,
+            "isGone": true,
+            "isPrivate": false
+          }
+        ],
+        "linkCount": 2,
+        "linkedFrom": [
+          {
+            "type": "part-of",
+            "item": 1,
+            "reason": null,
+            "fromNoteID": "4d61830d-b694-4975-8bf4-f8f1b00d0526",
+            "title": "marrowfat-9417 Spring jobs marrowfat-9417",
+            "isPrivate": false
+          }
+        ],
+        "linkedFromCount": 1,
+        "retireAtMs": null,
+        "retiredAtMs": null,
+        "readAtMs": 1772442000000
+      }
+    },
+    {
+      "operation": "notebook.read",
+      "input": {
+        "noteID": "4d61830d-b694-4975-8bf4-f8f1b00d0526"
+      },
+      "output": {
+        "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+        "isSystem": true,
+        "kind": "note",
+        "noteID": "4d61830d-b694-4975-8bf4-f8f1b00d0526",
+        "shortID": "nte_qiuq",
+        "version": 2,
+        "newestVersion": 2,
+        "versionCount": 2,
+        "versionAtMs": 1772442000000,
+        "title": "marrowfat-9417 Spring jobs marrowfat-9417",
+        "tags": [],
+        "isPrivate": false,
+        "isRetired": false,
+        "isChecklist": true,
+        "checkedCount": 1,
+        "body": "## Soil\n- [ ] 1. marrowfat-9417 Lime the soil marrowfat-9417",
+        "part": 1,
+        "parts": 1,
+        "links": [
+          {
+            "type": "part-of",
+            "item": 1,
+            "reason": null,
+            "to": {
+              "type": "notebook.note",
+              "id": "2b41da4a-af3a-45cb-b920-07412c2c1453"
+            },
+            "title": "marrowfat-9417 Bed plan marrowfat-9417",
+            "isGone": false,
+            "isPrivate": false
+          }
+        ],
+        "linkCount": 1,
+        "linkedFrom": [],
+        "linkedFromCount": 0,
+        "retireAtMs": null,
+        "retiredAtMs": null,
+        "readAtMs": null
+      }
+    },
+    {
+      "operation": "notebook.read",
+      "input": {
+        "noteID": "5b800187-6fef-495f-8a51-0699e9ead89f"
+      },
+      "output": {
+        "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+        "isSystem": false,
+        "kind": "note",
+        "noteID": "5b800187-6fef-495f-8a51-0699e9ead89f",
+        "shortID": "nte_bhal",
+        "version": 1,
+        "newestVersion": 1,
+        "versionCount": 1,
+        "versionAtMs": 1772442000000,
+        "title": "marrowfat-9417 Surprise party marrowfat-9417",
+        "tags": ["party"],
+        "isPrivate": true,
+        "isRetired": false,
+        "isChecklist": false,
+        "checkedCount": 0,
+        "body": "marrowfat-9417 In the orchard. marrowfat-9417",
+        "part": 1,
+        "parts": 1,
+        "links": [
+          {
+            "type": "related",
+            "item": null,
+            "reason": "marrowfat-9417 The trowel is for the party. marrowfat-9417",
+            "to": {
+              "type": "notebook.note",
+              "id": "110676c0-5533-4886-bb2e-d487d8ee9223"
+            },
+            "title": null,
+            "isGone": true,
+            "isPrivate": false
+          }
+        ],
+        "linkCount": 1,
+        "linkedFrom": [],
+        "linkedFromCount": 0,
+        "retireAtMs": null,
+        "retiredAtMs": null,
+        "readAtMs": null
+      }
+    },
+    {
+      "operation": "notebook.versions",
+      "input": {
+        "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453"
+      },
+      "output": {
+        "agentID": "69cd27d6-675d-4af7-b404-fd8fd2c7204c",
+        "isSystem": false,
+        "kind": "versions",
+        "noteID": "2b41da4a-af3a-45cb-b920-07412c2c1453",
+        "isPrivate": false,
+        "versions": [
+          {
+            "version": 3,
+            "atMs": 1772442000000,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "writer": "the conversation",
+            "model": null,
+            "characters": 104
+          },
+          {
+            "version": 2,
+            "atMs": 1772442000000,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "writer": "the conversation",
+            "model": null,
+            "characters": 58
+          },
+          {
+            "version": 1,
+            "atMs": 1772442000000,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "writer": "the conversation",
+            "model": null,
+            "characters": 57
+          }
+        ],
+        "next": null
+      }
+    }
+  ]
+}

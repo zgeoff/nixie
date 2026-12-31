@@ -1,0 +1,59 @@
+{
+  "atMs": 1772445600000,
+  "reads": [
+    {
+      "operation": "places.list",
+      "input": {},
+      "output": {
+        "places": [
+          {
+            "placeID": "019d3ea2-c477-4bf3-9654-794eb88ed669",
+            "place": "seeds.example",
+            "kind": "site",
+            "level": "known",
+            "name": "marrowfat-9417 The seed shop marrowfat-9417",
+            "addedAtMs": 1772442000000
+          },
+          {
+            "placeID": "c9028a64-6224-431d-86d7-48f506fd2d1c",
+            "place": "@weeds.example",
+            "kind": "mail-domain",
+            "level": "blocked",
+            "name": null,
+            "addedAtMs": 1772445600000
+          },
+          {
+            "placeID": "7658df01-5205-4d66-9c23-5d6ea08c1ae7",
+            "place": "+447700900123",
+            "kind": "number",
+            "level": "known",
+            "name": null,
+            "addedAtMs": 1772445600000
+          }
+        ],
+        "total": 3,
+        "nextAfter": null
+      }
+    },
+    {
+      "operation": "places.list",
+      "input": {
+        "covers": "www.seeds.example"
+      },
+      "output": {
+        "places": [
+          {
+            "placeID": "019d3ea2-c477-4bf3-9654-794eb88ed669",
+            "place": "seeds.example",
+            "kind": "site",
+            "level": "known",
+            "name": "marrowfat-9417 The seed shop marrowfat-9417",
+            "addedAtMs": 1772442000000
+          }
+        ],
+        "total": 1,
+        "nextAfter": null
+      }
+    }
+  ]
+}

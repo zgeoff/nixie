@@ -1,0 +1,482 @@
+{
+  "atMs": 1772622000000,
+  "reads": [
+    {
+      "operation": "reminders.list",
+      "input": {},
+      "output": {
+        "reminders": [
+          {
+            "reminderID": "3bc66a48-1cc5-4e03-b2fa-4f0ec26c0dcd",
+            "name": "Garden",
+            "note": "marrowfat-9417 Order the seed potatoes marrowfat-9417",
+            "timing": "once on Sat 14 Mar 2026 at 21:00 (UTC)",
+            "state": "scheduled",
+            "threadID": "conversation",
+            "nextAtMs": 1773522000000,
+            "cameAtMs": []
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "conversation.list-schedules",
+      "input": {},
+      "output": {
+        "items": [
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 List spare pots. marrowfat-9417",
+            "when": {
+              "at": 1772622000000
+            },
+            "scheduleID": "7416a181-a27b-42da-ae6c-753ea3d68064",
+            "timing": "once on Wed 4 Mar 2026 at 11:00 (UTC)",
+            "nextAtMs": null,
+            "state": "cancelled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Count the unlabelled seed packets and trays. marrowfat-9417",
+            "when": {
+              "at": 1772622000000
+            },
+            "scheduleID": "d6a01d98-93e6-4ab6-96fc-26b09e669b12",
+            "timing": "once on Wed 4 Mar 2026 at 11:00 (UTC)",
+            "nextAtMs": null,
+            "state": "opened",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Order the seeds\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "yearly",
+                  "byMonthDay": [15],
+                  "byMonth": [1],
+                  "at": ["10:00"]
+                },
+                "zone": "owner",
+                "catchUp": "once"
+              }
+            },
+            "scheduleID": "964913e6-6427-4d6e-b8f4-b04a9cd00b89",
+            "timing": "every year, on day 15, in January at 10:00 (UTC)",
+            "nextAtMs": 1800007200000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Clean the pots\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "monthly",
+                  "byDay": [
+                    {
+                      "day": "sat",
+                      "nth": 1
+                    }
+                  ],
+                  "at": ["10:00"]
+                },
+                "zone": "owner",
+                "catchUp": "once"
+              }
+            },
+            "scheduleID": "16ca2431-eb2a-46c8-8de8-d37bc5582ee9",
+            "timing": "every month, on the first Saturday at 10:00 (UTC)",
+            "nextAtMs": 1772877600000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Turn the compost\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "weekly",
+                  "byDay": ["mon", "thu"],
+                  "at": ["08:00"],
+                  "starts": "2026-03-09"
+                },
+                "zone": "owner",
+                "catchUp": "once"
+              }
+            },
+            "scheduleID": "21720d7f-4362-42ef-91ff-4ee352fbc6ba",
+            "timing": "every Monday and Thursday at 08:00 from Mon 9 Mar 2026 (UTC)",
+            "nextAtMs": 1773043200000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Check the shed\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "hourly"
+                },
+                "zone": "owner",
+                "catchUp": "once"
+              }
+            },
+            "scheduleID": "4f8aeddd-9566-49c8-aa9a-26598a8af678",
+            "timing": "every hour (UTC)",
+            "nextAtMs": 1772625600000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Open the vents\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "hourly",
+                  "interval": 2,
+                  "starts": "2026-03-02"
+                },
+                "hours": {
+                  "from": "09:00",
+                  "until": "17:00"
+                },
+                "zone": "Europe/Lisbon",
+                "catchUp": "skip"
+              }
+            },
+            "scheduleID": "8f537925-98ca-400a-b38d-555b4b3a261e",
+            "timing": "every 2 hours between 09:00 and 17:00 from Mon 2 Mar 2026 (Europe/Lisbon), skipping missed times",
+            "nextAtMs": 1772625600000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Count the pots. marrowfat-9417",
+            "when": {
+              "at": 1772452800000
+            },
+            "scheduleID": "33d07c81-e8b1-4914-aa1b-121962886af8",
+            "timing": "once on Mon 2 Mar 2026 at 12:00 (UTC)",
+            "nextAtMs": null,
+            "state": "cancelled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Check the greenhouse roof. marrowfat-9417",
+            "when": {
+              "at": 1772449200000
+            },
+            "scheduleID": "00c91848-1799-4153-b800-c66fdbdc848a",
+            "timing": "once on Mon 2 Mar 2026 at 11:00 (UTC)",
+            "nextAtMs": null,
+            "state": "opened",
+            "reason": null
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "conversation.list-schedules",
+      "input": {},
+      "output": {
+        "items": [
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 List spare pots. marrowfat-9417",
+            "when": {
+              "at": 1772622000000
+            },
+            "scheduleID": "7416a181-a27b-42da-ae6c-753ea3d68064",
+            "timing": "once on Wed 4 Mar 2026 at 11:00 (UTC)",
+            "nextAtMs": null,
+            "state": "cancelled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Count the unlabelled seed packets and trays. marrowfat-9417",
+            "when": {
+              "at": 1772622000000
+            },
+            "scheduleID": "d6a01d98-93e6-4ab6-96fc-26b09e669b12",
+            "timing": "once on Wed 4 Mar 2026 at 11:00 (UTC)",
+            "nextAtMs": null,
+            "state": "opened",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Order the seeds\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "yearly",
+                  "byMonthDay": [15],
+                  "byMonth": [1],
+                  "at": ["10:00"]
+                },
+                "zone": "owner",
+                "catchUp": "once"
+              }
+            },
+            "scheduleID": "964913e6-6427-4d6e-b8f4-b04a9cd00b89",
+            "timing": "every year, on day 15, in January at 10:00 (UTC)",
+            "nextAtMs": 1800007200000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Clean the pots\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "monthly",
+                  "byDay": [
+                    {
+                      "day": "sat",
+                      "nth": 1
+                    }
+                  ],
+                  "at": ["10:00"]
+                },
+                "zone": "owner",
+                "catchUp": "once"
+              }
+            },
+            "scheduleID": "16ca2431-eb2a-46c8-8de8-d37bc5582ee9",
+            "timing": "every month, on the first Saturday at 10:00 (UTC)",
+            "nextAtMs": 1772877600000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Turn the compost\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "weekly",
+                  "byDay": ["mon", "thu"],
+                  "at": ["08:00"],
+                  "starts": "2026-03-09"
+                },
+                "zone": "owner",
+                "catchUp": "once"
+              }
+            },
+            "scheduleID": "21720d7f-4362-42ef-91ff-4ee352fbc6ba",
+            "timing": "every Monday and Thursday at 08:00 from Mon 9 Mar 2026 (UTC)",
+            "nextAtMs": 1773043200000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Check the shed\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "hourly"
+                },
+                "zone": "owner",
+                "catchUp": "once"
+              }
+            },
+            "scheduleID": "4f8aeddd-9566-49c8-aa9a-26598a8af678",
+            "timing": "every hour (UTC)",
+            "nextAtMs": 1772625600000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Open the vents\nSay how it went. marrowfat-9417",
+            "when": {
+              "schedule": {
+                "repeat": {
+                  "frequency": "hourly",
+                  "interval": 2,
+                  "starts": "2026-03-02"
+                },
+                "hours": {
+                  "from": "09:00",
+                  "until": "17:00"
+                },
+                "zone": "Europe/Lisbon",
+                "catchUp": "skip"
+              }
+            },
+            "scheduleID": "8f537925-98ca-400a-b38d-555b4b3a261e",
+            "timing": "every 2 hours between 09:00 and 17:00 from Mon 2 Mar 2026 (Europe/Lisbon), skipping missed times",
+            "nextAtMs": 1772625600000,
+            "state": "scheduled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Count the pots. marrowfat-9417",
+            "when": {
+              "at": 1772452800000
+            },
+            "scheduleID": "33d07c81-e8b1-4914-aa1b-121962886af8",
+            "timing": "once on Mon 2 Mar 2026 at 12:00 (UTC)",
+            "nextAtMs": null,
+            "state": "cancelled",
+            "reason": null
+          },
+          {
+            "agentID": "d4741b50-ace8-47a3-b7cd-6221f75dc88f",
+            "author": {
+              "kind": "user"
+            },
+            "setBy": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "message": "marrowfat-9417 Check the greenhouse roof. marrowfat-9417",
+            "when": {
+              "at": 1772449200000
+            },
+            "scheduleID": "00c91848-1799-4153-b800-c66fdbdc848a",
+            "timing": "once on Mon 2 Mar 2026 at 11:00 (UTC)",
+            "nextAtMs": null,
+            "state": "opened",
+            "reason": null
+          }
+        ],
+        "next": null
+      }
+    }
+  ]
+}

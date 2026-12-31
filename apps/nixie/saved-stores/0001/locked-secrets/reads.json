@@ -1,0 +1,105 @@
+{
+  "atMs": 1772442000000,
+  "origin": "https://nixie.example",
+  "reads": [
+    {
+      "operation": "shed.list",
+      "input": {},
+      "output": {
+        "kept": [
+          {
+            "ref": "vault/entry/385cf4b2-962f-4aca-999c-45f0c4c9336f",
+            "label": "marrowfat-9417 Gate",
+            "sites": {
+              "origins": ["https://tools.orchard.test"],
+              "methods": [],
+              "placement": {
+                "kind": "typed"
+              }
+            },
+            "isEnded": false,
+            "isTooShortToScrub": null,
+            "fingerprint": null,
+            "keyID": "58960643-7259-49bf-8531-c8c2ace318c4"
+          },
+          {
+            "ref": "vault/entry/fbf508ed-d719-4536-8a71-da5748bf782c",
+            "label": "marrowfat-9417 Gift card",
+            "sites": {
+              "origins": ["https://tools.orchard.test"],
+              "methods": [],
+              "placement": {
+                "kind": "typed",
+                "parts": {
+                  "number": {
+                    "hide": "as-text"
+                  },
+                  "pin": {
+                    "hide": "as-lone-digits"
+                  }
+                }
+              }
+            },
+            "isEnded": false,
+            "isTooShortToScrub": null,
+            "fingerprint": null,
+            "keyID": "e48dd8dd-9262-45a2-9164-cfd19b7184a8"
+          }
+        ],
+        "removed": []
+      }
+    },
+    {
+      "operation": "devices.list-passkeys",
+      "input": {},
+      "output": [
+        {
+          "passkeyID": "62d0b97d-962f-4aac-bc7d-ec016ade9bf6",
+          "label": "marrowfat-9417 Greenhouse laptop marrowfat-9417",
+          "isSynced": false,
+          "allowedBy": "host-code",
+          "addedAtMs": 1772442000000,
+          "lastUsedAtMs": 1772442000000,
+          "endedAtMs": null,
+          "neededFor": []
+        },
+        {
+          "passkeyID": "759ef3dc-45b8-4141-a0bf-041b2bb28e4d",
+          "label": "marrowfat-9417 Greenhouse laptop marrowfat-9417",
+          "isSynced": false,
+          "allowedBy": "passkey",
+          "addedAtMs": 1772442000000,
+          "lastUsedAtMs": null,
+          "endedAtMs": null,
+          "neededFor": []
+        }
+      ]
+    },
+    {
+      "operation": "vault.read-lock",
+      "input": {},
+      "output": {
+        "lock": {
+          "salt": "0MCGgFkVd4YIwu2FfNq0X0gDf9qtHYOIvrAH3Zz3UEE",
+          "publicKey": "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA1P6JPbY5x94WNaxRsv8_lGtawkgq2uQ05wBnSVRfOk6KGRfXAx-n2Lwx7gBkD58OmrSJQmvtXbbIfknDsvJJ7lqUBsmZGQeJyNyPSmg80JrvP5qOGQ4qJdvDw3YUAwklmutsPDuSz2se4EiF6AP711h8ukh6HJ4hx1CguWADELv4WJSFo-GIDXo_0uIl7eQr5Jg8rDMXF4SH7ZIpC4i3a77w4phq2dbx7dHLhAWRzA0bUq32KZcBNVMG8SabXE-vEgBgF7Iz6O8-m5ikYkXmhB-QNJ2AiIOnVIrmqrN1r0dR3YCiwEtmorz_2dFXHYPEcuLdDogIFoLV0CAINGXbSVAHQ2wz_Sf9ayVv60_kMT6zZVnQ8rddoYsrISu6BlDZRpaKyp_1tNR3M9B3KPbyzEgzU9aY-c9co7Lvon6DyX9TtOrmx9phArFIA03R9Sh9m_7eojLiAy7kJxBhYHMfG_uqyV2Oj23HsiF9dgBHQWhOmPPS0L1UAQCm8JeBu8EpAgMBAAE",
+          "publicKeyDigest": "vcmYTT9qmiOydkntcNTYAjw4iQrkdpPfLdWwnA-id9I",
+          "copies": [
+            {
+              "passkeyID": "62d0b97d-962f-4aac-bc7d-ec016ade9bf6",
+              "copy": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+            },
+            {
+              "passkeyID": "759ef3dc-45b8-4141-a0bf-041b2bb28e4d",
+              "copy": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+            }
+          ],
+          "recoveryCopy": "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+          "recoveryVersion": 2,
+          "locked": 2
+        },
+        "isSetUp": true,
+        "locked": 2
+      }
+    }
+  ]
+}

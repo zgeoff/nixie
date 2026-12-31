@@ -1,0 +1,53 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "images.list",
+      "input": {},
+      "output": {
+        "images": [
+          {
+            "imageID": "fcb77754-e183-4626-862c-cf80804b77d9",
+            "shortID": "img_gatr",
+            "fileID": null,
+            "fromImageID": null,
+            "origin": "file",
+            "size": "12x8",
+            "name": null,
+            "prompt": null,
+            "isPinned": false,
+            "isForgotten": true,
+            "madeAtMs": 1772442000000
+          },
+          {
+            "imageID": "9d3bc8e7-dfe0-4f70-a711-4d530502497a",
+            "shortID": "img_h0kc",
+            "fileID": "73426e77-5a7a-408a-9fcd-429bd2061202",
+            "fromImageID": null,
+            "origin": "file",
+            "size": "12x8",
+            "name": null,
+            "prompt": null,
+            "isPinned": false,
+            "isForgotten": false,
+            "madeAtMs": 1772442000000
+          },
+          {
+            "imageID": "e55658b8-3f22-4fbc-ba30-854bf669463a",
+            "shortID": "img_g2ad",
+            "fileID": "1818ae29-b057-4779-88a5-2fd04a592c15",
+            "fromImageID": null,
+            "origin": "drawn",
+            "size": "12x8",
+            "name": "marrowfat-9417 the heron",
+            "prompt": "marrowfat-9417 A heron in a pond",
+            "isPinned": false,
+            "isForgotten": false,
+            "madeAtMs": 1772442000000
+          }
+        ],
+        "next": null
+      }
+    }
+  ]
+}

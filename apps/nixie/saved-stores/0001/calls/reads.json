@@ -1,0 +1,57 @@
+{
+  "atMs": 1772442000000,
+  "origin": "https://nixie.example",
+  "reads": [
+    {
+      "operation": "calls.read",
+      "input": {},
+      "output": {
+        "isConnected": true,
+        "service": "Grok Voice",
+        "company": "xAI",
+        "origin": "https://api.grok.com",
+        "voices": [
+          "eve",
+          "altair",
+          "ara",
+          "atlas",
+          "aurora",
+          "carina",
+          "castor",
+          "celeste",
+          "cosmo",
+          "helios",
+          "helix",
+          "iris",
+          "kepler",
+          "leo",
+          "liora",
+          "lumen",
+          "luna",
+          "lux",
+          "naksh",
+          "orion",
+          "perseus",
+          "rex",
+          "rigel",
+          "sal",
+          "sirius",
+          "ursa",
+          "zagan",
+          "zenith"
+        ],
+        "defaultModel": "grok-voice-3.0",
+        "settings": {
+          "model": "grok-voice-3.0",
+          "voice": "luna",
+          "dollarsPerMinute": 0.05,
+          "doNotDisturb": false,
+          "ringSeconds": 60,
+          "reconnectLine": "I dropped out for a second."
+        },
+        "call": null,
+        "asked": null
+      }
+    }
+  ]
+}

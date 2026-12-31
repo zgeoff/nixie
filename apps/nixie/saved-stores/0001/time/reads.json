@@ -1,0 +1,63 @@
+{
+  "atMs": 1772625600000,
+  "reads": [
+    {
+      "operation": "threads.list-waits",
+      "input": {},
+      "output": [
+        {
+          "triggerID": "1d2540f5-ddf3-4ba6-8fb9-2779264b2906",
+          "threadID": "conversation",
+          "on": "time.at",
+          "match": {
+            "at": 1773882000000
+          },
+          "windowMinutes": 15,
+          "until": null,
+          "setAtMs": 1772452800000,
+          "lastWakeAtMs": null,
+          "canFire": true,
+          "broken": null
+        },
+        {
+          "triggerID": "660989c2-717b-4109-bf10-b21e9d95c272",
+          "threadID": "conversation",
+          "on": "time.repeats",
+          "match": {
+            "schedule": {
+              "repeat": {
+                "frequency": "daily",
+                "at": ["19:00"]
+              }
+            }
+          },
+          "windowMinutes": 15,
+          "until": null,
+          "setAtMs": 1772452800000,
+          "lastWakeAtMs": null,
+          "canFire": true,
+          "broken": null
+        },
+        {
+          "triggerID": "70515fc4-bf25-484a-8afb-efc734e2f2d3",
+          "threadID": "conversation",
+          "on": "time.repeats",
+          "match": {
+            "schedule": {
+              "repeat": {
+                "frequency": "daily",
+                "at": ["20:00"]
+              }
+            }
+          },
+          "windowMinutes": 15,
+          "until": null,
+          "setAtMs": 1772452800000,
+          "lastWakeAtMs": 1772625600000,
+          "canFire": true,
+          "broken": null
+        }
+      ]
+    }
+  ]
+}

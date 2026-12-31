@@ -42,7 +42,7 @@ test.each(WARM_STORY_PARTS.map((part) => [part.name ?? part.feature, part] as co
   },
 );
 
-test("it acts a read that a part added with an ID the store gave, after the part's own reads", async () => {
+test('it saves the named fields of an answer, or all of it, and acts a read that a part added last', async () => {
   const ctx = await setupTest();
 
   const part: StoryPart = {
@@ -58,13 +58,17 @@ test("it acts a read that a part added with an ID the store gave, after the part
         input: { noteID: z.object({ noteID: z.string() }).parse(written).noteID },
       });
     },
-    reads: [{ operation: 'reminders.list', input: {} }],
+    reads: [
+      { operation: 'reminders.list', input: {} },
+      { operation: 'reminders.list', input: {}, fields: ['next'] },
+    ],
   };
 
   const story = await writeStory(ctx.story, part, new Map());
 
   expect(story.saved.reads).toStrictEqual([
     { operation: 'reminders.list', input: {}, output: { reminders: [], next: null } },
+    { operation: 'reminders.list', input: {}, output: { next: null } },
     {
       operation: 'notebook.read',
       input: { noteID: expect.any(String) },

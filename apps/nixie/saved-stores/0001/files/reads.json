@@ -1,0 +1,49 @@
+{
+  "atMs": 1772449200000,
+  "reads": [
+    {
+      "operation": "files.list",
+      "input": {
+        "limit": 100
+      },
+      "output": {
+        "files": [
+          {
+            "file": "ae062aed-0963-4487-96da-f58b774d9113",
+            "name": "marrowfat-9417-plan.txt",
+            "mediaType": "text/plain",
+            "bytes": 32,
+            "durationMs": null,
+            "savedAtMs": 1772442000000,
+            "feature": "shed",
+            "threadID": null,
+            "madeWith": null
+          },
+          {
+            "file": "dcddbc36-762c-4762-97a0-528984155d03",
+            "name": "marrowfat-9417-seeds.csv",
+            "mediaType": "text/csv",
+            "bytes": 22,
+            "durationMs": null,
+            "savedAtMs": 1772442000000,
+            "feature": "shed",
+            "threadID": null,
+            "madeWith": null
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "files.list",
+      "input": {
+        "kind": "image",
+        "limit": 100
+      },
+      "output": {
+        "files": [],
+        "next": null
+      }
+    }
+  ]
+}

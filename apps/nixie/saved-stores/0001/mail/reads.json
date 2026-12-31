@@ -1,0 +1,27 @@
+{
+  "atMs": 1772442002000,
+  "reads": [
+    {
+      "operation": "mail.list",
+      "input": {},
+      "output": {
+        "mails": [
+          {
+            "mailID": "4f24fc00-b721-4bbd-b969-a1dfe23bad92",
+            "threadID": "3f986684-00d8-4f08-91ed-8b2daaf5ee6f",
+            "from": "sam@example.org",
+            "subject": "marrowfat-9417 Saturday",
+            "atMs": 1772442001000,
+            "isUnread": false
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "mail.read-mailbox",
+      "input": {},
+      "output": null
+    }
+  ]
+}

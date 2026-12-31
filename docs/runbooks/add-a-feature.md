@@ -34,40 +34,42 @@ check that request too. See [which tools the model can use](../architecture/assi
 1. In `apps/nixie/src/saved-stores/test-utils/`, add a story to `STORY_PARTS` that exercises the
    operations and workers that write events. Name the operations that read them.
 2. For a kind of event the story can't write, give the reason in `UNWRITTEN_KINDS`.
-3. Run `bun run stores:save` to run the whole story and record one line per shape in `shapes.txt`.
-   The command records shapes only from events that still have their payloads.
-4. Look in `apps/nixie/saved-stores/` for numbered folders, such as `0001`. Review the diff there as
-   the matching section below says, then commit it with the feature.
+3. Run `bun run stores:save`. It runs the whole story and rewrites `shapes.txt` in
+   `apps/nixie/saved-stores/` with one line for each shape the story writes now. It reads shapes
+   only from events that still have their payloads.
+4. Review the diff of `shapes.txt` as the next section says, then commit it with the feature.
 
-### Before the first saved store
+### Review the lines that go
 
-With no numbered folder, the command rewrites `shapes.txt` with only the shapes the story writes now
-and saves no store. Save store `0001` only when the user asks for it, never as part of adding a
-feature.
-
-Review each removed line, because the tests catch only some of them. A test fails when the last line
-of a kind goes while a projection or a worker still names that kind, unless `UNWRITTEN_KINDS` gives
-a reason. No test fails when another line of the kind remains, or when no projection or worker names
-the kind. Find out why the line went:
+Find out why each removed line went, because the tests catch only some of them:
 
 - **The story no longer reaches that case.** Restore that part of the story and run the command
   again.
 - **You changed the event.** Compare the removed line with the added line of the same kind, and
-  check that they differ only as you intended. An installed nixie can still hold the old shape, and
-  no saved store tests it. Check that the projections and workers that read the event still accept
-  it.
+  check that they differ only as you intended. An installed nixie can still hold the old shape, so
+  [save a store](#save-a-store) that holds it, and keep the projections and workers able to read it.
 - **You removed the event or one of its cases.** Check that nixie can still open and rebuild a store
-  that holds the old events. If you meant to remove the last line of a kind that a projection or a
-  worker still names, give the reason in `UNWRITTEN_KINDS`. Give no reason for a kind that neither
-  names, because the test rejects it.
+  that holds the old events. If the last line of a kind goes while a projection or a worker still
+  names that kind, give the reason in `UNWRITTEN_KINDS`. Give no reason for a kind that neither
+  names. A test fails in both cases until you do.
 
-### After the first saved store
+### Save a store
 
-Once a numbered folder exists, the command only adds. When the story writes a new shape, expect
-added lines in `shapes.txt` and one new numbered folder, which holds the store of each story part
-that wrote a new shape. Otherwise, expect no changes. Restore any line or saved store that the diff
-shows as removed.
+Each numbered folder in `apps/nixie/saved-stores/`, such as `0001`, holds a store for each story
+part that was saved, and the answers that its reads gave. `read-saved-store-issues.test.ts` opens
+each store with the current code, rebuilds every projection and compares the answers.
 
-Use the saved-store test to check that the current code can reopen each numbered store, rebuild its
-projections and return the recorded answers. The test covers the event histories and reads saved in
-those stores.
+Save a store before you change the shape of an event that a release has written, unless a saved
+store already holds that shape. `0001` holds every shape that was in `shapes.txt` when it was saved.
+
+1. Check out the code without your change.
+2. Run `bun run stores:save <part>...` with the name of each story part that writes the event, such
+   as `bun run stores:save reminders`. Expect: a new numbered folder that holds the stores of those
+   parts alone.
+3. Commit the folder, then make your change. Expect: the saved-store test passes.
+
+Never change or remove a numbered folder that is on `main`, because it is the only copy of the
+shapes it holds. The repo is public, so write only invented text in the story.
+
+When an answer changes because you meant to change what an operation returns, edit the expected
+answer in that store's `reads.json`.

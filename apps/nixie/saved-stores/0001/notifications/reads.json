@@ -1,0 +1,15 @@
+{
+  "atMs": 1772449290000,
+  "origin": "https://nixie.example",
+  "reads": [
+    {
+      "operation": "notifications.read",
+      "input": {},
+      "output": {
+        "publicKey": "BFyCdgIGth_WFfFBhQyRYG0D5Dj2HNx6nUrZz6KnyoGGbfHgJR7S61adtV9cRKf_pxwfunk8MuP2BywSNK_h068",
+        "isOn": false,
+        "quietHours": null
+      }
+    }
+  ]
+}

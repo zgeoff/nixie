@@ -1,0 +1,36 @@
+{
+  "atMs": 1773133200000,
+  "origin": "https://nixie.example",
+  "reads": [
+    {
+      "operation": "google.list-accounts",
+      "input": {},
+      "output": {
+        "accounts": [
+          {
+            "accountID": "7ebdbf75-ce8d-4a06-a85e-fe1a1aa6cf3e",
+            "address": "marrowfat-9417@orchard.test",
+            "isOn": true,
+            "state": "working",
+            "why": null,
+            "brokenSinceMs": null,
+            "lastWorkedAtMs": 1772442000000,
+            "endsAtMs": null,
+            "shortID": "gac_3htu",
+            "permissions": {
+              "gmail": "granted",
+              "calendar": "granted",
+              "calendar-list": "granted",
+              "drive": "granted"
+            }
+          }
+        ],
+        "forgotten": [
+          {
+            "googleAnswer": "confirmed"
+          }
+        ]
+      }
+    }
+  ]
+}

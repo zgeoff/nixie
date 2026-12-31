@@ -1,0 +1,87 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "images.list",
+      "input": {},
+      "output": {
+        "images": [
+          {
+            "imageID": "961a5012-eca6-4076-9c53-e16214b68533",
+            "shortID": "img_qts4",
+            "fileID": "65fa8573-8c26-4ebe-a6a4-62b91edd689b",
+            "fromImageID": "7ce55837-c3c7-4c67-bb26-a0928e7b7624",
+            "origin": "drawn",
+            "size": "12x8",
+            "name": null,
+            "prompt": "marrowfat-9417 The same heron asleep",
+            "isPinned": false,
+            "isForgotten": false,
+            "madeAtMs": 1772442000000
+          },
+          {
+            "imageID": "7ce55837-c3c7-4c67-bb26-a0928e7b7624",
+            "shortID": "img_bye0",
+            "fileID": "35c60ccc-dd70-43de-856f-6a1ea480ef0f",
+            "fromImageID": null,
+            "origin": "drawn",
+            "size": "12x8",
+            "name": null,
+            "prompt": "marrowfat-9417 A heron in a pond",
+            "isPinned": false,
+            "isForgotten": false,
+            "madeAtMs": 1772442000000
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "images.read-settings",
+      "input": {},
+      "output": {
+        "defaultProfile": "orchard",
+        "profiles": {
+          "orchard": {
+            "provider": "openai",
+            "model": "gpt-image-2.6-flare"
+          },
+          "meadow": {
+            "provider": "gemini",
+            "model": "meadow-paint"
+          }
+        }
+      }
+    },
+    {
+      "operation": "spending.list-charges",
+      "input": {
+        "tool": "images.draw",
+        "period": "day"
+      },
+      "output": {
+        "charges": [
+          {
+            "key": "2952dccc-3db6-4f70-bb01-d50f447cd32c",
+            "dollars": 0.0305,
+            "atMs": 1772442000000,
+            "isCredited": false
+          },
+          {
+            "key": "a0e64504-8921-41a4-9056-494665607e39",
+            "dollars": null,
+            "atMs": 1772442000000,
+            "isCredited": false
+          },
+          {
+            "key": "d6e0c5dc-7317-4723-8008-517d5dba608f",
+            "dollars": 0.05,
+            "atMs": 1772442000000,
+            "isCredited": true
+          }
+        ],
+        "isCut": false
+      }
+    }
+  ]
+}

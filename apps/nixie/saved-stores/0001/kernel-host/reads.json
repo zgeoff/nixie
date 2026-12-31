@@ -1,0 +1,3094 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "kernel.questions",
+      "input": {},
+      "output": [
+        {
+          "id": "1ed6cd39-8193-416a-9099-86feb3fb1518",
+          "shortID": "qst_y664",
+          "actionID": "f0c661ad-e4fb-4838-8e07-e0501d21f9c1",
+          "operation": "reminders.set",
+          "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+          "cause": [
+            {
+              "type": "agents.agent",
+              "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+            },
+            {
+              "type": "threads.thread",
+              "id": "conversation"
+            },
+            {
+              "type": "conversation.membership",
+              "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+            },
+            {
+              "type": "conversation.thread",
+              "id": "conversation"
+            },
+            {
+              "type": "agents.lifetime",
+              "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+            }
+          ],
+          "reason": {
+            "kind": "ruling",
+            "reason": {
+              "text": "the rule ask-first asks before reminders.set",
+              "credits": [
+                {
+                  "item": {
+                    "type": "rules.rule",
+                    "id": "8ddd1d64-1720-4f97-8e3f-39941eb0db57"
+                  },
+                  "version": 1
+                }
+              ],
+              "detail": {
+                "answerTakes": "none",
+                "held": {
+                  "by": "ask-rule",
+                  "rule": "ask-first",
+                  "effects": ["reminders.set"]
+                }
+              }
+            },
+            "sendID": null
+          },
+          "choices": [
+            {
+              "choice": "approve",
+              "label": "Approve",
+              "takesEdits": true
+            },
+            {
+              "choice": "reject",
+              "label": "Reject"
+            },
+            {
+              "choice": "later",
+              "label": "Ask me later"
+            }
+          ],
+          "description": {
+            "kind": "drawn",
+            "value": {
+              "sentence": "Set a reminder",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "Garden",
+                  "edit": {
+                    "path": ["name"],
+                    "kind": "text"
+                  }
+                },
+                {
+                  "label": "Note",
+                  "value": "marrowfat-9417 Lift the dahlias marrowfat-9417",
+                  "edit": {
+                    "path": ["note"],
+                    "kind": "text"
+                  }
+                },
+                {
+                  "label": "When",
+                  "value": "once on Fri 6 Mar 2026 at 13:00 (UTC)",
+                  "edit": {
+                    "path": ["when", "at"],
+                    "kind": "time"
+                  }
+                },
+                {
+                  "label": "Thread",
+                  "value": "conversation"
+                }
+              ]
+            },
+            "version": "43181854bd80f7e4c7ec3a0c6976397db58f5796293e342b9105ffa3d793e401"
+          },
+          "raisedAtMs": 1772442000000,
+          "askedAtMs": 1772442000000,
+          "expiry": {
+            "atMs": 1772701200000,
+            "source": "policy"
+          },
+          "laterUntilMs": null,
+          "state": {
+            "kind": "open"
+          }
+        }
+      ]
+    },
+    {
+      "operation": "kernel.activity",
+      "input": {
+        "limit": 200
+      },
+      "output": {
+        "records": [
+          {
+            "id": "e84c53de-7b27-4741-8835-8117da407bf2",
+            "shortID": "act_tprt",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow any action when it changes no data.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-reads\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Reading never asks, inside nixie or outside it."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "b72788f2-3585-4601-970c-1f5374cef90b",
+            "shortID": "act_ge0h",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow any action when it can be undone and it reaches no place outside nixie.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-undoable-changes\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "A change that stays inside nixie and can be undone never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "6e02e181-2983-4f06-b851-bd9e80b5d71e",
+            "shortID": "act_4b6j",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow reminders.cancel, reminders.skip or reminders.snooze when it reaches no place outside nixie.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-reminder-cancel\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "351b68b8-ab77-4b3b-90ca-51b0bf2b6e1b"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "351b68b8-ab77-4b3b-90ca-51b0bf2b6e1b"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "6168f95d-3e88-4673-a66b-65e10994bf1e",
+            "shortID": "act_9ie8",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Deny any action when a place it reaches is host @blocked, repository-host @blocked, address @blocked or phone-number @blocked.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"deny-blocked\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "nixie never reaches a place you blocked. Without this rule, a block does nothing."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "5a7c6c55-61f3-4af5-92c7-1f7570488816"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "5a7c6c55-61f3-4af5-92c7-1f7570488816"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "fb82ff12-e1e0-44dd-8c10-4d2bf57f5c82",
+            "shortID": "act_ml5a",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow places.mark or places.remove when it comes from a command typed on nixie's own machine.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-host-places\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "2685a678-9a2b-45bc-b68c-b5631e781f72"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "2685a678-9a2b-45bc-b68c-b5631e781f72"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "fe1484c4-90ea-45da-91fa-a7523ae3d058",
+            "shortID": "act_803x",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow devices.enrol when it comes from sign-in.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-sign-in\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Signing a device in never waits for a question nobody can answer yet."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "2901d80f-cbc3-4431-a5fa-a5af0df53d99"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "2901d80f-cbc3-4431-a5fa-a5af0df53d99"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "9abe1c63-5bec-4695-97fc-cacebf2f73ca",
+            "shortID": "act_815a",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow screens.view, screens.tap, screens.switch or devices.sign-out when it comes from a wall screen.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-wall-screens\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "A wall screen never waits for a question that nobody is there to answer."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "63bd8154-f9e4-4e6a-aa71-e126769a93fc"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "63bd8154-f9e4-4e6a-aa71-e126769a93fc"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "8b56e16f-b148-4313-b652-e475ef188799",
+            "shortID": "act_1lb3",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow devices.issue-operator-code when it comes from a command typed on nixie's own machine.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-host-codes\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "618e8c53-6b5b-451f-a750-e53857db9a7f"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "618e8c53-6b5b-451f-a750-e53857db9a7f"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "bb52e1df-b41b-4aa6-9faa-709b331df637",
+            "shortID": "act_ihjy",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow devices.revoke-passkey when it comes from a command typed on nixie's own machine.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-host-passkey-removal\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "a55d9fa9-9136-46e2-996b-e66ad1443bfc"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "a55d9fa9-9136-46e2-996b-e66ad1443bfc"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "06c30ccb-6613-48d5-86e0-31b675f2dbfa",
+            "shortID": "act_i62w",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow rules.list, rules.list-standing, rules.end-mandate, kernel.questions or kernel.answer when it comes from a command typed on nixie's own machine.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-host-approvals\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "5ccea1fa-0b4b-4287-b828-6caf8827e581"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "5ccea1fa-0b4b-4287-b828-6caf8827e581"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "1641b254-574a-44a0-9c43-295943e52543",
+            "shortID": "act_6l73",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow memory.forget when it comes from a command typed on nixie's own machine.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-host-memory\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Forgetting a fact never asks on nixie's own machine, because you typed the command."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "535855db-e2c2-45e6-a2eb-1e0e2bfef26b"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "535855db-e2c2-45e6-a2eb-1e0e2bfef26b"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "e024db97-5f97-4b3f-b657-2dcdf4e5adaa",
+            "shortID": "act_3mnu",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow log.export when it comes from a command typed on nixie's own machine.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-log-export\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Exporting the whole log never asks, because only a command typed on nixie's own machine can ask for it."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "d887f643-f870-4b0d-b3ee-6d6ef0e2c8bb"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "d887f643-f870-4b0d-b3ee-6d6ef0e2c8bb"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "3d086c29-c5f8-45ba-8ae2-b55bdeb01f6e",
+            "shortID": "act_srlp",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow notifications.push.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-notifications\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Sending a notice to your own browsers never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "7f621c35-7382-4e8b-9741-cb574ccfc051"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "7f621c35-7382-4e8b-9741-cb574ccfc051"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "4f3c3c56-10db-4c6f-96b8-04cb774c46d7",
+            "shortID": "act_b9s3",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow time.skip or time.postpone when it reaches no place outside nixie.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-trigger-time-changes\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Skipping or postponing a trigger occurrence never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "290f0cc5-3808-42a6-9e54-76989addb3d0"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "290f0cc5-3808-42a6-9e54-76989addb3d0"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "046573be-7c49-4699-a1d4-4f59eb79a3f1",
+            "shortID": "act_wis8",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow coding.start when every place it reaches is repository-host @known or @owner.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-coding-starts\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Starting a coding session never asks when you know the host of its repository."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "ec15c8f5-1a3d-45c3-8edc-fcbf53c7bb71"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "ec15c8f5-1a3d-45c3-8edc-fcbf53c7bb71"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "1188b774-23e3-489e-b878-12babde3d72d",
+            "shortID": "act_fi5w",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow coding.steer, coding.choose, coding.message or coding.stop.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-coding-sessions\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Working with a session that nixie follows never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "c4ccf40f-4732-4142-86a0-98c2357066cd"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "c4ccf40f-4732-4142-86a0-98c2357066cd"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "c1f09c75-a547-4d33-ad25-565c85d1cf4d",
+            "shortID": "act_qer4",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow images.draw or images.forget.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-images\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Drawing never asks, and neither does forgetting a drawing. Sending a photo of yours to a provider does."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "83a3d8df-929f-4a94-acc1-9bac7faf5a48"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "83a3d8df-929f-4a94-acc1-9bac7faf5a48"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "dacdf42b-1840-4879-bdfe-317bdde1b127",
+            "shortID": "act_7uai",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow skills.write, skills.edit, skills.retire or skills.restore when it reaches no place outside nixie.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-skills\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Keeping skills never asks, and every version stays."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "8f6f4757-fd98-4ba1-a403-64e900c6a4aa"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "8f6f4757-fd98-4ba1-a403-64e900c6a4aa"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "b9659347-e9db-47c4-b0ac-953991e47520",
+            "shortID": "act_4c4s",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow google.mail-label, google.mail-draft, google.calendar-create-event, google.calendar-change-event, google.calendar-cancel-event, google.drive-create or google.drive-change.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-google-changes\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "A change inside your own Google account that reaches nobody else never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "fa444c35-6dd5-42ee-8f54-6e75f1b5b8cd"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "fa444c35-6dd5-42ee-8f54-6e75f1b5b8cd"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "c7978ed7-6a4a-4299-851a-1f2f72ee2f2b",
+            "shortID": "act_xz8a",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow google.mail-send or google.calendar-invite when every place it reaches is address @known or @owner.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-sends-to-known\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "53e6f29e-beb9-47b2-b69e-9b9609bf0814"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "53e6f29e-beb9-47b2-b69e-9b9609bf0814"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "e96a9533-6faf-45e9-b2b7-8fbff1b01b25",
+            "shortID": "act_459q",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow computer.fetch, computer.send or computer.screen-act when every place it reaches is host @known, @owner or @assistant.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-acting-on-known-sites\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Clicking and typing on a site you know never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "6b567dac-bc7b-41e0-95cd-8f40618914d7"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "6b567dac-bc7b-41e0-95cd-8f40618914d7"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "68412f15-586b-4fd6-8396-73385458bbf1",
+            "shortID": "act_ndnw",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow computer.run, computer.write-file or computer.export-file.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-commands\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Commands and files on the computer never ask, because it is a machine apart from nixie."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "e84ef35c-65c1-4ac5-a287-2a3dc85ddc95"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "e84ef35c-65c1-4ac5-a287-2a3dc85ddc95"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "ca0829ca-bbe3-4c88-bb93-d34c71d07948",
+            "shortID": "act_gsgs",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow computer.browser-close, computer.hand-over, computer.cancel-hand-over or computer.take-back.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-computer-care\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Closing a tab, and asking you to take over the computer, never ask."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "2f537626-a0d0-4830-afa6-9c223f4b011a"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "2f537626-a0d0-4830-afa6-9c223f4b011a"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "a99ced7d-e38d-4eb4-9165-a573c609556e",
+            "shortID": "act_9q8y",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow vault.sign-in or vault.change-password.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-account-sign-in\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Signing in with an account of the vault, and changing the password of one that the assistant made, never ask."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "9442bbdf-40d5-4b8c-a670-385a33c4ddbf"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "9442bbdf-40d5-4b8c-a670-385a33c4ddbf"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "30398f08-2398-449f-a881-800b1fa4648f",
+            "shortID": "act_h6ma",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow vault.sign-up when every place it reaches is host @known or @owner.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-sign-up\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Signing up for an account on a site you know never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "88095c46-ba9d-4675-8d2e-13e4e4c1c655"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "88095c46-ba9d-4675-8d2e-13e4e4c1c655"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "1c7ea009-5296-494f-b95c-4f1b85631f22",
+            "shortID": "act_rw1c",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Ask before vault.change-yours.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"ask-changing-your-passwords\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Changing the password of an account of yours always asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "4309f3a4-7c26-4b43-ba6b-5aa91c473806"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "4309f3a4-7c26-4b43-ba6b-5aa91c473806"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "ff118c43-bae0-4117-bb47-e189e9620d1f",
+            "shortID": "act_iajf",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow wallet.pay.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-spending\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Paying at a checkout with a card of the vault never asks. You set the limit of a card at your bank."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "67d27b63-42e7-4a24-b16c-9ac43ffa21e6"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "67d27b63-42e7-4a24-b16c-9ac43ffa21e6"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "2a7e9172-4276-489d-852f-a6693879cde3",
+            "shortID": "act_uodp",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow wallet.cancel.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-wallet-care\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Marking a purchase that repeats as cancelled never asks, because it cancels nothing at the shop."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "b3ff8a37-2d4a-43c4-ad4e-bb9987187152"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "b3ff8a37-2d4a-43c4-ad4e-bb9987187152"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "70b973db-b5e7-4fa9-ab7a-1b8e78ea190d",
+            "shortID": "act_riw3",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow computer.fetch or computer.send when every place it reaches is host api.capsolver.com.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-solving\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Sending a page's challenge to the solver that you set never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "a0f20818-ec8b-4292-9278-55befc0ad8a7"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "a0f20818-ec8b-4292-9278-55befc0ad8a7"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "7101857a-b9ec-4b19-80e5-f3e9aa24b464",
+            "shortID": "act_lpkp",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow calls.ring or calls.brief when it reaches no place outside nixie.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-calls\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Ringing you, and passing words to your call, never asks. Do not disturb still holds."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "06601675-716f-4dab-acc7-b040e70ee564"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "06601675-716f-4dab-acc7-b040e70ee564"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "9c550236-de4f-48e6-ba06-5bff7a3710ff",
+            "shortID": "act_9e3o",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow screens.show, screens.set-idle, screens.set-layout, screens.place, screens.save-layout, screens.restore-layout, screens.preview, screens.preview-widget, screens.write-widget, screens.edit-widget, screens.publish-widget, screens.add-instance, screens.set-inputs, screens.send-to-page, screens.retire or screens.restore when it reaches no place outside nixie.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-screens\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Changing what your screens show never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "efa9f1e2-de7c-46b0-b925-9242501d12d5"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "efa9f1e2-de7c-46b0-b925-9242501d12d5"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "80046788-a014-466d-ab97-b1b37ad7be80",
+            "shortID": "act_n32n",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow mail.send when every place it reaches is address @known, @owner or @assistant.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-sends-to-known\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "e1d21b10-0668-41b3-8020-622ab4035877"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "e1d21b10-0668-41b3-8020-622ab4035877"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "304ae957-6add-456d-9cbd-7e76fd01277d",
+            "shortID": "act_5hxg",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow texts.forget when it reaches no place outside nixie.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-text-forget\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "Forgetting a text that came in, such as a used code, never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "03baef7f-8c13-4adc-8d9b-baf058d17ca5"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "03baef7f-8c13-4adc-8d9b-baf058d17ca5"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "0058f1fb-06a8-4e33-b8d1-a514ad30b015",
+            "shortID": "act_0sl2",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow texts.send when every place it reaches is phone-number @known or @owner.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-sends-to-known\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "A send goes at once when you know everyone it goes to. Any other asks, a reply included."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "e7ee5a5b-9c82-4cca-93dc-12922ff3c35a"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "e7ee5a5b-9c82-4cca-93dc-12922ff3c35a"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "9e2e7484-1f9b-4413-98d2-dc0b278c6f51",
+            "shortID": "act_qzbq",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Allow notifications.send, calls.disconnect, calls.hang-up, calls.decline, models.choose, models.set-model, models.disconnect, models.keep-copies, images.disconnect, recordings.disconnect, web.disconnect, google.remove-client, google.drive-edit-doc, google.drive-edit-sheet, mail.disconnect, texts.disconnect, mcp.disconnect, coding.disconnect, coding.close, coding.choose, devices.revoke, vault.edit, vault.lock, wallet.mark-not-charged, wallet.mark-paid, rules.end-mandate, screens.switch, screens.remove, conversation.start-fresh or moments.remove-reflection.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"allow-everyday-actions\""
+                },
+                {
+                  "label": "Rule note by nixie",
+                  "value": "An everyday action on your own things never asks."
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "a736fb26-87b7-4ba6-9376-ef51201e05a3"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "a736fb26-87b7-4ba6-9376-ef51201e05a3"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "3761c76b-08fb-437c-ad33-08d63ccd9b8c",
+            "shortID": "act_ki33",
+            "operation": "rules.change",
+            "summary": {
+              "sentence": "Add this rule: Ask before reminders.set or memory.remember.",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "\"ask-first\""
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "rules.rule",
+                "id": "8ddd1d64-1720-4f97-8e3f-39941eb0db57"
+              }
+            ],
+            "sources": [
+              {
+                "type": "rules.rule",
+                "id": "8ddd1d64-1720-4f97-8e3f-39941eb0db57"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "d1ed67cf-a7df-4071-9e0a-717de80ffa74",
+            "shortID": "act_g7qy",
+            "operation": "conversation.post",
+            "summary": {
+              "sentence": "Post a message in the conversation",
+              "fields": [
+                {
+                  "label": "Message",
+                  "value": "marrowfat-9417 Do all that is on my list. marrowfat-9417"
+                }
+              ]
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [
+              {
+                "type": "agents.agent",
+                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+              }
+            ],
+            "sources": [
+              {
+                "type": "agents.agent",
+                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+              },
+              {
+                "type": "threads.message",
+                "id": "c5f6cfa3-36ba-4fc6-9031-bde32498fb2c"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "667e5476-4f07-45de-a37a-d9e7b0890325",
+            "shortID": "act_l63u",
+            "operation": "models.context",
+            "summary": null,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "cause": [
+              {
+                "type": "agents.agent",
+                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+              },
+              {
+                "type": "threads.thread",
+                "id": "conversation"
+              },
+              {
+                "type": "conversation.membership",
+                "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+              },
+              {
+                "type": "conversation.thread",
+                "id": "conversation"
+              },
+              {
+                "type": "agents.lifetime",
+                "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+              }
+            ],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "the rule allow-reads allows models.context (Reading never asks, inside nixie or outside it.)",
+                    "credits": [
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                        },
+                        "version": 1
+                      }
+                    ]
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "the rule allow-reads allows models.context (Reading never asks, inside nixie or outside it.)",
+                    "credits": [
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                        },
+                        "version": 1
+                      }
+                    ]
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "55f69a24-fac1-4332-886a-be156513d592",
+            "shortID": "act_rqt6",
+            "operation": "google.read-status",
+            "summary": null,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "cause": [
+              {
+                "type": "agents.agent",
+                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+              },
+              {
+                "type": "threads.thread",
+                "id": "conversation"
+              },
+              {
+                "type": "conversation.membership",
+                "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+              },
+              {
+                "type": "conversation.thread",
+                "id": "conversation"
+              },
+              {
+                "type": "agents.lifetime",
+                "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+              }
+            ],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "the rule allow-undoable-changes allows google.read-status (A change that stays inside nixie and can be undone never asks.); the rule allow-reads allows google.read-status (Reading never asks, inside nixie or outside it.)",
+                    "credits": [
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                        },
+                        "version": 1
+                      },
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                        },
+                        "version": 1
+                      }
+                    ]
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "the rule allow-undoable-changes allows google.read-status (A change that stays inside nixie and can be undone never asks.); the rule allow-reads allows google.read-status (Reading never asks, inside nixie or outside it.)",
+                    "credits": [
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                        },
+                        "version": 1
+                      },
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                        },
+                        "version": 1
+                      }
+                    ]
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "c2a543e7-b489-49f8-a862-811b56a29577",
+            "shortID": "act_8mjf",
+            "operation": "memory.context",
+            "summary": null,
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "cause": [
+              {
+                "type": "agents.agent",
+                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+              },
+              {
+                "type": "threads.thread",
+                "id": "conversation"
+              },
+              {
+                "type": "conversation.membership",
+                "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+              },
+              {
+                "type": "conversation.thread",
+                "id": "conversation"
+              },
+              {
+                "type": "agents.lifetime",
+                "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+              }
+            ],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "the rule allow-undoable-changes allows memory.context (A change that stays inside nixie and can be undone never asks.); the rule allow-reads allows memory.context (Reading never asks, inside nixie or outside it.)",
+                    "credits": [
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                        },
+                        "version": 1
+                      },
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                        },
+                        "version": 1
+                      }
+                    ]
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "the rule allow-undoable-changes allows memory.context (A change that stays inside nixie and can be undone never asks.); the rule allow-reads allows memory.context (Reading never asks, inside nixie or outside it.)",
+                    "credits": [
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "6119db26-e31f-47f5-8442-4d9df33ca268"
+                        },
+                        "version": 1
+                      },
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "7a70b551-8280-41d9-946c-6e05969a7d64"
+                        },
+                        "version": 1
+                      }
+                    ]
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "f0c661ad-e4fb-4838-8e07-e0501d21f9c1",
+            "shortID": "act_nzr4",
+            "operation": "reminders.set",
+            "summary": {
+              "sentence": "Set a reminder",
+              "fields": [
+                {
+                  "label": "Name",
+                  "value": "Garden"
+                },
+                {
+                  "label": "Note",
+                  "value": "marrowfat-9417 Lift the dahlias marrowfat-9417"
+                },
+                {
+                  "label": "When",
+                  "value": "once on Fri 6 Mar 2026 at 13:00 (UTC)"
+                },
+                {
+                  "label": "Thread",
+                  "value": "conversation"
+                }
+              ]
+            },
+            "actorID": "3e6900ee-24a9-41eb-a5f3-a7e7ad8f6865",
+            "cause": [
+              {
+                "type": "agents.agent",
+                "id": "7f541648-36e2-404a-ace0-cd20b24af747"
+              },
+              {
+                "type": "threads.thread",
+                "id": "conversation"
+              },
+              {
+                "type": "conversation.membership",
+                "id": "7b44ff94-edcf-4838-9a82-5d4f47c4f7f4"
+              },
+              {
+                "type": "conversation.thread",
+                "id": "conversation"
+              },
+              {
+                "type": "agents.lifetime",
+                "id": "4d257653-2bd7-4370-9b35-089e402c9dbf"
+              }
+            ],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "ask",
+                  "reason": {
+                    "text": "the rule ask-first asks before reminders.set",
+                    "credits": [
+                      {
+                        "item": {
+                          "type": "rules.rule",
+                          "id": "8ddd1d64-1720-4f97-8e3f-39941eb0db57"
+                        },
+                        "version": 1
+                      }
+                    ]
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "asked",
+            "sends": []
+          },
+          {
+            "id": "e2fca38e-f4de-4bc0-ab3f-be26ad39870d",
+            "shortID": "act_fljo",
+            "operation": "kernel.pause",
+            "summary": {
+              "sentence": "Pause threads.thread conversation.",
+              "fields": []
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "2cd9d991-d8ad-44c7-859c-9b06791455ee",
+            "shortID": "act_xkda",
+            "operation": "kernel.pause",
+            "summary": {
+              "sentence": "Pause nixie.",
+              "fields": []
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "ae6a2193-95d3-40ad-bd76-081a99251457",
+            "shortID": "act_7wbe",
+            "operation": "kernel.resume",
+            "summary": {
+              "sentence": "Resume threads.thread conversation.",
+              "fields": []
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "3634096d-bd36-43a4-a9a1-06d52e1bbc78",
+            "shortID": "act_enux",
+            "operation": "kernel.resume",
+            "summary": {
+              "sentence": "Resume nixie.",
+              "fields": []
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "849ae45d-46ab-4d2c-b0f9-099796b6bcec",
+            "shortID": "act_gprd",
+            "operation": "kernel.pause",
+            "summary": {
+              "sentence": "Pause nixie.",
+              "fields": []
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "8b4075d5-2429-42f3-87c6-8c448e543bc2",
+            "shortID": "act_45c2",
+            "operation": "kernel.answer",
+            "summary": null,
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [
+              {
+                "type": "kernel.question",
+                "id": "1ed6cd39-8193-416a-9099-86feb3fb1518"
+              },
+              {
+                "type": "kernel.action",
+                "id": "f0c661ad-e4fb-4838-8e07-e0501d21f9c1"
+              }
+            ],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "42669a9a-695f-4ca3-b0c2-50e9bc9122a1",
+            "shortID": "act_c0h7",
+            "operation": "kernel.resume",
+            "summary": {
+              "sentence": "Resume nixie.",
+              "fields": []
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          },
+          {
+            "id": "8e75aee7-d144-4f9b-8c91-b45a402b2443",
+            "shortID": "act_we3v",
+            "operation": "kernel.pause",
+            "summary": {
+              "sentence": "Pause threads.thread conversation.",
+              "fields": []
+            },
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03",
+            "cause": [],
+            "atMs": 1772442000000,
+            "rulings": [
+              {
+                "check": "new",
+                "phase": "before-prepare",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              },
+              {
+                "check": "new",
+                "phase": "commit",
+                "ruling": {
+                  "kind": "allow",
+                  "reason": {
+                    "text": "you acted",
+                    "credits": []
+                  }
+                },
+                "atMs": 1772442000000
+              }
+            ],
+            "reads": [],
+            "sources": [],
+            "result": "done",
+            "sends": []
+          }
+        ],
+        "nextAfterSeq": 328,
+        "nextBeforeSeq": 6,
+        "hasMore": false,
+        "isStoppedEarly": false
+      }
+    },
+    {
+      "operation": "kernel.status",
+      "input": {},
+      "output": {
+        "holds": [
+          {
+            "subject": {
+              "type": "threads.thread",
+              "id": "conversation"
+            },
+            "reason": "kernel.paused",
+            "sinceMs": 1772442000000
+          }
+        ],
+        "failing": [],
+        "leftOut": [],
+        "refusedPlaces": []
+      }
+    },
+    {
+      "operation": "reminders.list",
+      "input": {},
+      "output": {
+        "reminders": [],
+        "next": null
+      }
+    }
+  ]
+}

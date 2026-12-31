@@ -134,9 +134,13 @@ export interface StoryNixie {
 export interface StoryRead {
   readonly operation: string;
   readonly input: JsonValue;
+
+  // The fields of the answer to save, for an answer whose other fields come from nixie's code, such as
+  // a list of models that changes with each update. Without it, the whole answer is saved.
+  readonly fields?: readonly string[];
 }
 
-export interface SavedRead extends StoryRead {
+export interface SavedRead extends Omit<StoryRead, 'fields'> {
   readonly output: JsonValue;
 }
 

@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { createFakeDesktop } from '@heynixie/computer/test-utils';
-import type { Log } from '@heynixie/kernel';
+import type { JsonValue, Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
 import { createFastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { buildCheckoutPage } from '../../computer/test-utils/build-checkout-page.ts';
 import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
@@ -195,7 +196,11 @@ export async function writeStory(
     for (const read of [...part.reads, ...added]) {
       const output = await nixie.act(read.operation, read.input);
 
-      reads.push({ ...read, output });
+      reads.push({
+        operation: read.operation,
+        input: read.input,
+        output: pickFields(output, read.fields),
+      });
     }
 
     lines = await readEventShapes(nixie.source, dataKeys);
@@ -213,4 +218,10 @@ export async function writeStory(
   };
 
   return { name: partName, dataPath, saved, lines, logged };
+}
+
+function pickFields(output: JsonValue, fields: readonly string[] | undefined): JsonValue {
+  return fields === undefined || !isRecord(output)
+    ? output
+    : Object.fromEntries(Object.entries(output).filter(([name]) => fields.includes(name)));
 }

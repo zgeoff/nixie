@@ -1,0 +1,193 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "conversation.list",
+      "input": {},
+      "output": {
+        "items": [
+          {
+            "threadID": "6a6392f4-ecfd-474f-a409-143a59b42f9d",
+            "membershipVersion": 3,
+            "participants": [
+              {
+                "membershipID": "98b14dd6-8250-49a1-9bce-a0fe30c65d96",
+                "threadID": "6a6392f4-ecfd-474f-a409-143a59b42f9d",
+                "inboxID": "c188f798-22fc-48aa-ae62-e83a9d104aa2",
+                "agentID": "61da44a5-6e93-4ca2-908a-ba08364f2612",
+                "model": null
+              }
+            ],
+            "subject": "marrowfat-9417 Bulb inventory",
+            "messageID": "42b44d57-3ea3-42b8-8e69-684f9f8167a5"
+          },
+          {
+            "threadID": "conversation",
+            "membershipVersion": 1,
+            "participants": [
+              {
+                "membershipID": "233794ac-ef9f-4578-8974-f1d28c942584",
+                "threadID": "conversation",
+                "inboxID": "conversation",
+                "agentID": "ac7c2275-86c4-4bc5-969b-9c916b6bb51d",
+                "model": null
+              }
+            ],
+            "subject": "Conversation",
+            "messageID": null
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "conversation.read-thread",
+      "input": {
+        "threadID": "6a6392f4-ecfd-474f-a409-143a59b42f9d"
+      },
+      "output": {
+        "thread": {
+          "threadID": "6a6392f4-ecfd-474f-a409-143a59b42f9d",
+          "membershipVersion": 3,
+          "participants": [
+            {
+              "membershipID": "98b14dd6-8250-49a1-9bce-a0fe30c65d96",
+              "threadID": "6a6392f4-ecfd-474f-a409-143a59b42f9d",
+              "inboxID": "c188f798-22fc-48aa-ae62-e83a9d104aa2",
+              "agentID": "61da44a5-6e93-4ca2-908a-ba08364f2612",
+              "model": null
+            }
+          ],
+          "subject": "marrowfat-9417 Bulb inventory"
+        },
+        "messages": [
+          {
+            "author": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "scheduleID": null,
+            "replyTo": null,
+            "recipientMembershipIDs": ["98b14dd6-8250-49a1-9bce-a0fe30c65d96"],
+            "turnID": null,
+            "sourceMessageID": null,
+            "messageID": "ab78781a-33d3-425f-88ad-f1f97d4f8420",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 Bulb inventory\nWrite down how many bulbs are left. marrowfat-9417"
+          },
+          {
+            "author": {
+              "kind": "agent",
+              "agentID": "61da44a5-6e93-4ca2-908a-ba08364f2612"
+            },
+            "originThreadID": null,
+            "scheduleID": null,
+            "replyTo": null,
+            "recipientMembershipIDs": [],
+            "turnID": null,
+            "sourceMessageID": "98292f0d-8247-43dd-ba65-7586dadd423d",
+            "messageID": "0679e033-47a1-4116-b831-1de05a95beb1",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 I asked before saving the count. marrowfat-9417",
+            "replyAuthor": {
+              "name": "Clover",
+              "model": "orchard-small"
+            }
+          },
+          {
+            "author": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "scheduleID": null,
+            "replyTo": null,
+            "recipientMembershipIDs": ["98b14dd6-8250-49a1-9bce-a0fe30c65d96"],
+            "turnID": null,
+            "sourceMessageID": null,
+            "messageID": "2c398d4e-7ea0-48c0-b087-4b427fb0ce1e",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 Which shelf are they on? marrowfat-9417"
+          },
+          {
+            "author": {
+              "kind": "agent",
+              "agentID": "61da44a5-6e93-4ca2-908a-ba08364f2612"
+            },
+            "originThreadID": null,
+            "scheduleID": null,
+            "replyTo": null,
+            "recipientMembershipIDs": [],
+            "turnID": null,
+            "sourceMessageID": "c914ba10-0e20-413f-a038-a92fefc97aad",
+            "messageID": "b040688f-5a8f-4ebc-8fe0-b21bc5d935ec",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 The bulbs are on the top shelf. marrowfat-9417",
+            "replyAuthor": {
+              "name": "Clover",
+              "model": "orchard-small"
+            }
+          },
+          {
+            "author": {
+              "kind": "agent",
+              "agentID": "61da44a5-6e93-4ca2-908a-ba08364f2612"
+            },
+            "originThreadID": null,
+            "scheduleID": null,
+            "replyTo": null,
+            "recipientMembershipIDs": [],
+            "turnID": null,
+            "sourceMessageID": "6eac8227-7b1f-4b7c-b752-30f8ebaf481b",
+            "messageID": "42b44d57-3ea3-42b8-8e69-684f9f8167a5",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 I saved the count. marrowfat-9417",
+            "replyAuthor": {
+              "name": "Clover",
+              "model": "orchard-small"
+            }
+          }
+        ],
+        "next": null,
+        "departedParticipants": [
+          {
+            "membershipID": "4bf4827a-2e8e-449b-850c-7bb1ff432661",
+            "threadID": "6a6392f4-ecfd-474f-a409-143a59b42f9d",
+            "inboxID": "55da6ee1-b944-4ce7-8548-db22830b6add",
+            "agentID": "dd9b7e67-7138-403c-95bf-a75797e3de06",
+            "model": null
+          }
+        ]
+      }
+    },
+    {
+      "operation": "kernel.result",
+      "input": {
+        "actionID": "4dac9230-23c7-41e7-92db-e3acba096e59"
+      },
+      "output": {
+        "result": {
+          "kind": "done",
+          "actionID": "4dac9230-23c7-41e7-92db-e3acba096e59",
+          "value": {
+            "noteID": "7da985bc-340e-4cee-9366-e346694caf6b",
+            "shortID": "nte_yfv1",
+            "version": 1
+          },
+          "sources": [
+            {
+              "type": "notebook.note",
+              "id": "7da985bc-340e-4cee-9366-e346694caf6b"
+            }
+          ]
+        },
+        "input": {
+          "kind": "present",
+          "value": {
+            "title": "marrowfat-9417 Bulb count marrowfat-9417",
+            "body": "marrowfat-9417 Six bulbs remain. marrowfat-9417"
+          }
+        }
+      }
+    }
+  ]
+}

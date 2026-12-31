@@ -1,0 +1,44 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "web.connection",
+      "input": {},
+      "output": {
+        "isConnected": true,
+        "provider": "Kagi",
+        "fingerprint": "004c0b8c"
+      }
+    },
+    {
+      "operation": "spending.list-charges",
+      "input": {
+        "tool": "web.search",
+        "period": "month"
+      },
+      "output": {
+        "charges": [
+          {
+            "key": "f8699a07-9bf2-4a47-9831-99c27e45affb",
+            "dollars": 0.012,
+            "atMs": 1772442000000,
+            "isCredited": false
+          },
+          {
+            "key": "afdd524b-e421-4cc9-a413-f6154e560443",
+            "dollars": 0.012,
+            "atMs": 1772442000000,
+            "isCredited": false
+          },
+          {
+            "key": "39715952-27a4-4612-9c8c-5589a9e0d031",
+            "dollars": 0.012,
+            "atMs": 1772442000000,
+            "isCredited": true
+          }
+        ],
+        "isCut": false
+      }
+    }
+  ]
+}

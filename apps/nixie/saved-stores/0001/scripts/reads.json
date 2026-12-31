@@ -1,0 +1,17 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "scripts.result",
+      "input": {
+        "scriptID": "945e961a-1aab-4ed4-a554-e3727db87a5e"
+      },
+      "output": {
+        "state": "stopped",
+        "why": "it was stopped. 1 of its calls had not ended: an open question closes, and what was going out may still arrive",
+        "actions": [],
+        "pictures": []
+      }
+    }
+  ]
+}

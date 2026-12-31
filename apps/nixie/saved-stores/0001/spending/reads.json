@@ -1,0 +1,102 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "spending.read",
+      "input": {},
+      "output": {
+        "day": "2026-03-02",
+        "dayEndsInMs": 54000000,
+        "tools": [
+          {
+            "tool": "web.search",
+            "label": "Web search",
+            "used": {
+              "day": 0,
+              "week": 0,
+              "month": 0
+            },
+            "unpriced": {
+              "day": 0,
+              "week": 0,
+              "month": 0
+            }
+          },
+          {
+            "tool": "images.draw",
+            "label": "Drawing",
+            "used": {
+              "day": 0,
+              "week": 0,
+              "month": 0
+            },
+            "unpriced": {
+              "day": 0,
+              "week": 0,
+              "month": 0
+            }
+          },
+          {
+            "tool": "recordings.ask",
+            "label": "Listening to recordings",
+            "used": {
+              "day": 0,
+              "week": 0,
+              "month": 0
+            },
+            "unpriced": {
+              "day": 0,
+              "week": 0,
+              "month": 0
+            }
+          },
+          {
+            "tool": "calls.minute",
+            "label": "Calls",
+            "used": {
+              "day": 0,
+              "week": 0,
+              "month": 0
+            },
+            "unpriced": {
+              "day": 0,
+              "week": 0,
+              "month": 0
+            }
+          }
+        ],
+        "models": [
+          {
+            "provider": "home",
+            "model": "orchard-large",
+            "today": 0,
+            "thisMonth": 0,
+            "unpricedToday": 1,
+            "unpricedThisMonth": 1
+          },
+          {
+            "provider": "shed",
+            "model": "orchard-small",
+            "today": 0.0012,
+            "thisMonth": 0.0012,
+            "unpricedToday": 0,
+            "unpricedThisMonth": 0
+          }
+        ],
+        "shown": null,
+        "issues": []
+      }
+    },
+    {
+      "operation": "spending.list-charges",
+      "input": {
+        "tool": "web.search",
+        "period": "month"
+      },
+      "output": {
+        "charges": [],
+        "isCut": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "recordings.read",
+      "input": {},
+      "output": {
+        "isConnected": true,
+        "listener": "Gemini",
+        "origin": "https://generativelanguage.googleapis.com",
+        "model": "orchard-ear-2",
+        "dollarsPerSecond": 0.00005,
+        "dollarsPerQuestion": 0.02
+      }
+    }
+  ]
+}

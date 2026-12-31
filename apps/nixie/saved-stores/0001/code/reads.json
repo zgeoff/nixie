@@ -1,0 +1,102 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "files.list",
+      "input": {
+        "limit": 20
+      },
+      "output": {
+        "files": [
+          {
+            "file": "6c919760-d34c-4fa9-bf01-36e6358e4d8a",
+            "name": "surprise.txt",
+            "mediaType": "text/plain",
+            "bytes": 23,
+            "durationMs": null,
+            "savedAtMs": 1772442000000,
+            "feature": "code",
+            "threadID": null,
+            "madeWith": {
+              "type": "code.run",
+              "id": "0d716965-a55d-406a-9dcd-839f91d8b3c4"
+            }
+          },
+          {
+            "file": "8f29013f-bfe4-48df-b1c0-016595cf7366",
+            "name": "chart.txt",
+            "mediaType": "text/plain",
+            "bytes": 19,
+            "durationMs": null,
+            "savedAtMs": 1772442000000,
+            "feature": "code",
+            "threadID": "conversation",
+            "madeWith": {
+              "type": "code.run",
+              "id": "275cc87d-0f67-4ae8-b747-87a2fbf9a241"
+            }
+          },
+          {
+            "file": "d2457b45-e42c-4a76-afdf-8109ee2b137d",
+            "name": "harvest.csv",
+            "mediaType": "text/csv",
+            "bytes": 16,
+            "durationMs": null,
+            "savedAtMs": 1772442000000,
+            "feature": "code",
+            "threadID": null,
+            "madeWith": {
+              "type": "code.run",
+              "id": "9e10ecb1-72bb-4871-8e4f-049ea2bc3229"
+            }
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "threads.read",
+      "input": {
+        "threadID": "conversation"
+      },
+      "output": {
+        "entries": [
+          {
+            "messageID": "5d27dfe3-ae3c-4369-8a7d-903a70df512b",
+            "who": "user",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 The harvest so far marrowfat-9417",
+            "fileIDs": ["d2457b45-e42c-4a76-afdf-8109ee2b137d"],
+            "isCut": false
+          },
+          {
+            "messageID": "290d3431-f3e0-4b8f-be43-dc8dcdddf73d",
+            "who": "user",
+            "atMs": 1772442000000,
+            "text": "",
+            "fileIDs": ["d2457b45-e42c-4a76-afdf-8109ee2b137d"],
+            "isCut": false
+          },
+          {
+            "messageID": "96848be6-a857-4401-8fb2-7980a1a5a4f3",
+            "who": "user",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 Chart the harvest. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "3bfdc2b5-6e92-46e8-bbda-b0dd42a3b19f",
+            "who": "assistant",
+            "sentBy": {
+              "agentID": "c45e985c-9799-471d-83b5-8aa3924e4456"
+            },
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 The chart is done. marrowfat-9417",
+            "isCut": false
+          }
+        ],
+        "next": null
+      }
+    }
+  ]
+}

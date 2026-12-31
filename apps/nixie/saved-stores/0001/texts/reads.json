@@ -1,0 +1,12 @@
+{
+  "atMs": 1772442024000,
+  "reads": [
+    {
+      "operation": "texts.read-number",
+      "input": {},
+      "output": {
+        "number": "+15550100002"
+      }
+    }
+  ]
+}

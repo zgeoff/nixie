@@ -1,0 +1,46 @@
+{
+  "atMs": 1772442340000,
+  "reads": [
+    {
+      "operation": "mail.list",
+      "input": {
+        "box": "sent"
+      },
+      "output": {
+        "mails": [
+          {
+            "mailID": "2d5eef06-edc6-41be-bcf4-2ba22de94518",
+            "threadID": "b3e89020-fd59-4723-9a60-1f49d93c3e72",
+            "from": "nixie@mail.example",
+            "to": ["sam@example.org"],
+            "subject": "marrowfat-9417 The garden marrowfat-9417",
+            "atMs": 1772442000000,
+            "isUnread": false,
+            "state": "sent"
+          },
+          {
+            "mailID": "a7453735-5044-4349-92da-3559a3183ae4",
+            "threadID": "c89ac43a-4485-433f-a239-d83914583d4c",
+            "from": "nixie@mail.example",
+            "to": ["sam@example.org"],
+            "subject": "marrowfat-9417 The garden marrowfat-9417",
+            "atMs": 1772442000000,
+            "isUnread": false,
+            "state": "failed"
+          },
+          {
+            "mailID": "808ecb31-fb17-4dca-b4bb-d02ba6a1646a",
+            "threadID": "21ba0bfd-aa11-498c-9f92-975ce6563f44",
+            "from": "nixie@mail.example",
+            "to": ["sam@example.org"],
+            "subject": "marrowfat-9417 The garden marrowfat-9417",
+            "atMs": 1772442000000,
+            "isUnread": false,
+            "state": "sent"
+          }
+        ],
+        "next": null
+      }
+    }
+  ]
+}

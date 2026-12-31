@@ -1,0 +1,225 @@
+{
+  "atMs": 1772456400000,
+  "reads": [
+    {
+      "operation": "conversation.read",
+      "input": {},
+      "output": [
+        {
+          "messageID": "b24fa4e8-23ce-4322-b648-e6d3d42febca",
+          "atMs": 1772442000000,
+          "author": {
+            "kind": "actor",
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+          },
+          "state": "present",
+          "text": "marrowfat-9417 What grows in this bed? marrowfat-9417",
+          "files": ["95a2ec53-0b24-408c-8b7b-b4c9f302644b"]
+        },
+        {
+          "messageID": "57f9f4a8-0c8a-4524-b7f5-21087f342ac3",
+          "atMs": 1772442000000,
+          "author": {
+            "kind": "actor",
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+          },
+          "state": "present",
+          "text": "marrowfat-9417 And in the one beside it? marrowfat-9417"
+        },
+        {
+          "messageID": "74a93488-7a36-4be3-87a1-583054ceec3f",
+          "atMs": 1772442000000,
+          "author": {
+            "kind": "actor",
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+          },
+          "state": "forgotten"
+        },
+        {
+          "messageID": "dd57e1af-5572-4585-bd36-eee766425bf1",
+          "atMs": 1772442000000,
+          "author": {
+            "kind": "sender",
+            "sender": "assistant"
+          },
+          "state": "present",
+          "text": "marrowfat-9417 Beans grow there. marrowfat-9417"
+        },
+        {
+          "messageID": "517bf1a7-c930-4f0e-bf17-33786809e951",
+          "atMs": 1772442000000,
+          "author": {
+            "kind": "sender",
+            "sender": "conversation"
+          },
+          "state": "fresh-start"
+        },
+        {
+          "messageID": "d076dfff-e8ee-4470-a068-506b4f341508",
+          "atMs": 1772442000000,
+          "author": {
+            "kind": "actor",
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+          },
+          "state": "present",
+          "text": "marrowfat-9417 Good morning. marrowfat-9417"
+        },
+        {
+          "messageID": "ede3cc26-41ca-4c46-b27d-d58024396815",
+          "atMs": 1772442000000,
+          "author": {
+            "kind": "sender",
+            "sender": "assistant"
+          },
+          "state": "present",
+          "text": "marrowfat-9417 Good morning. marrowfat-9417"
+        },
+        {
+          "messageID": "fbd83156-eaf3-43e1-99eb-02d9dbfc4173",
+          "atMs": 1772449200000,
+          "author": {
+            "kind": "actor",
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+          },
+          "state": "present",
+          "text": "marrowfat-9417 Sow the kale. marrowfat-9417"
+        },
+        {
+          "messageID": "2fe9b3b1-122d-481f-ad7c-7df26d1156a9",
+          "atMs": 1772456400000,
+          "author": {
+            "kind": "sender",
+            "sender": "conversation"
+          },
+          "state": "present",
+          "text": "The conversation has been quiet since 2026-03-02T11:00:00+00:00 (Monday)."
+        }
+      ]
+    },
+    {
+      "operation": "conversation.read",
+      "input": {
+        "forgotten": true
+      },
+      "output": [
+        {
+          "messageID": "74a93488-7a36-4be3-87a1-583054ceec3f",
+          "atMs": 1772442000000,
+          "author": {
+            "kind": "actor",
+            "actorID": "7e73399f-2cc8-481d-ac88-3827af70ab03"
+          },
+          "state": "forgotten"
+        }
+      ]
+    },
+    {
+      "operation": "conversation.list",
+      "input": {},
+      "output": {
+        "items": [
+          {
+            "threadID": "da99829c-ecc2-49e1-b532-98d6a2352cbb",
+            "membershipVersion": 1,
+            "participants": [
+              {
+                "membershipID": "73f44b54-2c3d-45a9-a4bd-e98c9dec80f0",
+                "threadID": "da99829c-ecc2-49e1-b532-98d6a2352cbb",
+                "inboxID": "d6b06217-a6cc-46a2-affc-22b142ab0e8f",
+                "agentID": "d6ea9452-5471-4a81-80a8-140488be3c70",
+                "model": null
+              }
+            ],
+            "subject": "marrowfat-9417 Sketch the raised bed. marrowfat-9417",
+            "messageID": "eab4892c-1e2d-40ef-8382-af931f881311"
+          },
+          {
+            "threadID": "conversation",
+            "membershipVersion": 1,
+            "participants": [
+              {
+                "membershipID": "8784a97e-2763-4ec8-b948-f47ba3b27405",
+                "threadID": "conversation",
+                "inboxID": "conversation",
+                "agentID": "d6ea9452-5471-4a81-80a8-140488be3c70",
+                "model": null
+              }
+            ],
+            "subject": "Conversation",
+            "messageID": "2fe9b3b1-122d-481f-ad7c-7df26d1156a9"
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "threads.list-waits",
+      "input": {},
+      "output": [
+        {
+          "triggerID": "359354a0-538c-436e-8d4b-0e6da4652970",
+          "threadID": "conversation",
+          "on": "conversation.quiet",
+          "match": {
+            "from": "12:00",
+            "to": "16:00",
+            "quietMinutes": 90
+          },
+          "windowMinutes": 15,
+          "until": null,
+          "setAtMs": 1772442000000,
+          "lastWakeAtMs": 1772456400000,
+          "canFire": true,
+          "broken": null
+        }
+      ]
+    },
+    {
+      "operation": "conversation.read-thread",
+      "input": {
+        "threadID": "da99829c-ecc2-49e1-b532-98d6a2352cbb"
+      },
+      "output": {
+        "thread": {
+          "threadID": "da99829c-ecc2-49e1-b532-98d6a2352cbb",
+          "membershipVersion": 1,
+          "participants": [
+            {
+              "membershipID": "73f44b54-2c3d-45a9-a4bd-e98c9dec80f0",
+              "threadID": "da99829c-ecc2-49e1-b532-98d6a2352cbb",
+              "inboxID": "d6b06217-a6cc-46a2-affc-22b142ab0e8f",
+              "agentID": "d6ea9452-5471-4a81-80a8-140488be3c70",
+              "model": null
+            }
+          ],
+          "subject": "marrowfat-9417 Sketch the raised bed. marrowfat-9417"
+        },
+        "messages": [
+          {
+            "author": {
+              "kind": "user"
+            },
+            "originThreadID": null,
+            "scheduleID": null,
+            "replyTo": null,
+            "recipientMembershipIDs": ["73f44b54-2c3d-45a9-a4bd-e98c9dec80f0"],
+            "turnID": null,
+            "sourceMessageID": null,
+            "messageID": "eab4892c-1e2d-40ef-8382-af931f881311",
+            "atMs": 1772456400000,
+            "text": "marrowfat-9417 Sketch the raised bed. marrowfat-9417"
+          }
+        ],
+        "next": null
+      }
+    },
+    {
+      "operation": "conversation.read-wake-limit",
+      "input": {},
+      "output": {
+        "times": 12,
+        "isDamaged": false
+      }
+    }
+  ]
+}

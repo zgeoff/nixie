@@ -1,0 +1,128 @@
+{
+  "atMs": 1773133200000,
+  "reads": [
+    {
+      "operation": "vault.read-entries",
+      "input": {},
+      "output": {
+        "entries": [
+          {
+            "entryID": "a9ea88e3-3e28-4a49-b064-a58083793b76",
+            "shortID": "acc_vlnn",
+            "kind": "card",
+            "groupID": "274a7f2f-c42c-4e43-a329-9c522e07a4d9",
+            "label": "marrowfat-9417 Garden card marrowfat-9417",
+            "username": null,
+            "sites": [],
+            "isAssistantOwned": false,
+            "isPending": false,
+            "isLocked": false,
+            "isForgotten": false,
+            "refs": ["vault/entry/595d4901-b87d-4ca6-a400-b2f6e78ca2ae"],
+            "warning": null
+          },
+          {
+            "entryID": "dc1f760e-a2cb-4f29-ae61-35cced3710af",
+            "shortID": "acc_50tg",
+            "kind": "password",
+            "groupID": "4e9217d6-0bbc-41ec-91ff-db7fd5155e01",
+            "label": "marrowfat-9417 Bulb shop marrowfat-9417",
+            "username": "marrowfat-9417 marlow of the orchard marrowfat-9417",
+            "sites": ["https://bulbs.example"],
+            "isAssistantOwned": true,
+            "isPending": false,
+            "isLocked": false,
+            "isForgotten": false,
+            "refs": ["vault/entry/50661f69-a611-4eac-8878-79fdd35b8f60"],
+            "warning": null
+          },
+          {
+            "entryID": "b83d7523-db37-4e2d-823c-e9aed8adaf86",
+            "shortID": "acc_2aq1",
+            "kind": "password",
+            "groupID": "4e9217d6-0bbc-41ec-91ff-db7fd5155e01",
+            "label": "marrowfat-9417 Orchard shop marrowfat-9417",
+            "username": "marrowfat-9417 marlow of the orchard marrowfat-9417",
+            "sites": ["https://orchard.example"],
+            "isAssistantOwned": true,
+            "isPending": true,
+            "isLocked": false,
+            "isForgotten": false,
+            "refs": ["vault/entry/86a05ccb-a35c-4876-8c02-72040cfa8574"],
+            "warning": null
+          },
+          {
+            "entryID": "7cc4358c-97c1-41bc-9e0a-2aa33cfd88e4",
+            "shortID": "acc_8sre",
+            "kind": "password",
+            "groupID": "4e9217d6-0bbc-41ec-91ff-db7fd5155e01",
+            "label": null,
+            "username": null,
+            "sites": [],
+            "isAssistantOwned": true,
+            "isPending": false,
+            "isLocked": false,
+            "isForgotten": true,
+            "refs": [],
+            "warning": null
+          }
+        ],
+        "groups": [
+          {
+            "groupID": "274a7f2f-c42c-4e43-a329-9c522e07a4d9",
+            "name": "default",
+            "isDefault": false
+          },
+          {
+            "groupID": "4e9217d6-0bbc-41ec-91ff-db7fd5155e01",
+            "name": "market",
+            "isDefault": true
+          }
+        ],
+        "takesCards": true
+      }
+    },
+    {
+      "operation": "vault.list",
+      "input": {},
+      "output": {
+        "accounts": [
+          {
+            "entryID": "dc1f760e-a2cb-4f29-ae61-35cced3710af",
+            "label": "marrowfat-9417 Bulb shop marrowfat-9417",
+            "group": {
+              "groupID": "4e9217d6-0bbc-41ec-91ff-db7fd5155e01",
+              "name": "market"
+            },
+            "sites": ["https://bulbs.example"],
+            "username": "marrowfat-9417 marlow of the orchard marrowfat-9417",
+            "isLocked": false,
+            "isPending": false
+          },
+          {
+            "entryID": "b83d7523-db37-4e2d-823c-e9aed8adaf86",
+            "label": "marrowfat-9417 Orchard shop marrowfat-9417",
+            "group": {
+              "groupID": "4e9217d6-0bbc-41ec-91ff-db7fd5155e01",
+              "name": "market"
+            },
+            "sites": ["https://orchard.example"],
+            "username": "marrowfat-9417 marlow of the orchard marrowfat-9417",
+            "isLocked": false,
+            "isPending": true
+          }
+        ],
+        "groups": [
+          {
+            "groupID": "274a7f2f-c42c-4e43-a329-9c522e07a4d9",
+            "name": "default"
+          },
+          {
+            "groupID": "4e9217d6-0bbc-41ec-91ff-db7fd5155e01",
+            "name": "market"
+          }
+        ]
+      }
+    }
+  ]
+}

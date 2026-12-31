@@ -1,0 +1,203 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "wallet.read",
+      "input": {},
+      "output": {
+        "month": "2026-03",
+        "purchases": [
+          {
+            "purchaseID": "e4f45395-e577-4bc0-85d5-dd8a6c082957",
+            "atMs": 1772442000000,
+            "shop": "orchard.example",
+            "amount": "12.50 EUR",
+            "charged": "16.09 USD",
+            "status": "paid",
+            "item": null,
+            "allowedBy": "rule",
+            "repeats": null
+          },
+          {
+            "purchaseID": "2b672d96-efcf-4bc0-a0b0-ad1c2b7e610d",
+            "atMs": 1772442000000,
+            "shop": "orchard.example",
+            "amount": "12.50 EUR",
+            "charged": "16.09 USD",
+            "status": "paid",
+            "item": "marrowfat-9417 a pair of gloves",
+            "allowedBy": "rule",
+            "repeats": null
+          },
+          {
+            "purchaseID": "87bec15f-d2ba-4696-b909-3a9ee39697a7",
+            "atMs": 1772442000000,
+            "shop": "orchard.example",
+            "amount": "12.50 EUR",
+            "charged": "16.09 USD",
+            "status": "not-charged",
+            "item": "marrowfat-9417 one apron",
+            "allowedBy": "rule",
+            "repeats": null
+          },
+          {
+            "purchaseID": "7c20aaf2-6c00-4b31-8a0d-0666addd9e3e",
+            "atMs": 1772442000000,
+            "shop": "orchard.example",
+            "amount": "12.50 EUR",
+            "charged": "16.09 USD",
+            "status": "paid",
+            "item": "marrowfat-9417 a box a month",
+            "allowedBy": "rule",
+            "repeats": "monthly"
+          }
+        ],
+        "repeating": [],
+        "next": null,
+        "page": {
+          "shops": [
+            {
+              "shop": "orchard.example",
+              "spent": "48.28 USD",
+              "purchases": 3
+            }
+          ],
+          "forgottenCards": "0.00 USD",
+          "unpriced": 0,
+          "details": [
+            {
+              "purchaseID": "e4f45395-e577-4bc0-85d5-dd8a6c082957",
+              "pageTotal": "12.50 EUR",
+              "actionID": "1902a097-b052-49d7-a1f5-4dde0f3ef447",
+              "threadID": "conversation"
+            },
+            {
+              "purchaseID": "2b672d96-efcf-4bc0-a0b0-ad1c2b7e610d",
+              "pageTotal": "12.50 EUR",
+              "actionID": "4ac5ea26-18fc-4644-beae-bb92b55e572e",
+              "threadID": "conversation"
+            },
+            {
+              "purchaseID": "87bec15f-d2ba-4696-b909-3a9ee39697a7",
+              "pageTotal": "12.50 EUR",
+              "actionID": "de908e8b-c637-4308-a3d0-8f7a593e8fe1",
+              "threadID": "conversation"
+            },
+            {
+              "purchaseID": "7c20aaf2-6c00-4b31-8a0d-0666addd9e3e",
+              "pageTotal": "12.50 EUR",
+              "actionID": "7a7c4c35-1265-4c84-a1ef-09d5b1284105",
+              "threadID": "conversation"
+            }
+          ]
+        },
+        "cards": [
+          {
+            "label": "marrowfat-9417 Garden card marrowfat-9417",
+            "isLocked": false,
+            "spent": "48.28 USD",
+            "entryID": "aa1aa476-d80e-455b-85d8-59435a7d6b9b",
+            "groupID": "6fe705f3-efbc-41df-bf98-d086bc624dac"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "wallet.read",
+      "input": {
+        "month": "2026-02"
+      },
+      "output": {
+        "month": "2026-02",
+        "purchases": [
+          {
+            "purchaseID": "e4f45395-e577-4bc0-85d5-dd8a6c082957",
+            "atMs": 1772442000000,
+            "shop": "orchard.example",
+            "amount": "12.50 EUR",
+            "charged": "16.09 USD",
+            "status": "paid",
+            "item": null,
+            "allowedBy": "rule",
+            "repeats": null
+          },
+          {
+            "purchaseID": "2b672d96-efcf-4bc0-a0b0-ad1c2b7e610d",
+            "atMs": 1772442000000,
+            "shop": "orchard.example",
+            "amount": "12.50 EUR",
+            "charged": "16.09 USD",
+            "status": "paid",
+            "item": "marrowfat-9417 a pair of gloves",
+            "allowedBy": "rule",
+            "repeats": null
+          },
+          {
+            "purchaseID": "87bec15f-d2ba-4696-b909-3a9ee39697a7",
+            "atMs": 1772442000000,
+            "shop": "orchard.example",
+            "amount": "12.50 EUR",
+            "charged": "16.09 USD",
+            "status": "not-charged",
+            "item": "marrowfat-9417 one apron",
+            "allowedBy": "rule",
+            "repeats": null
+          },
+          {
+            "purchaseID": "7c20aaf2-6c00-4b31-8a0d-0666addd9e3e",
+            "atMs": 1772442000000,
+            "shop": "orchard.example",
+            "amount": "12.50 EUR",
+            "charged": "16.09 USD",
+            "status": "paid",
+            "item": "marrowfat-9417 a box a month",
+            "allowedBy": "rule",
+            "repeats": "monthly"
+          }
+        ],
+        "repeating": [],
+        "next": null,
+        "page": {
+          "shops": [],
+          "forgottenCards": "0.00 USD",
+          "unpriced": 0,
+          "details": [
+            {
+              "purchaseID": "e4f45395-e577-4bc0-85d5-dd8a6c082957",
+              "pageTotal": "12.50 EUR",
+              "actionID": "1902a097-b052-49d7-a1f5-4dde0f3ef447",
+              "threadID": "conversation"
+            },
+            {
+              "purchaseID": "2b672d96-efcf-4bc0-a0b0-ad1c2b7e610d",
+              "pageTotal": "12.50 EUR",
+              "actionID": "4ac5ea26-18fc-4644-beae-bb92b55e572e",
+              "threadID": "conversation"
+            },
+            {
+              "purchaseID": "87bec15f-d2ba-4696-b909-3a9ee39697a7",
+              "pageTotal": "12.50 EUR",
+              "actionID": "de908e8b-c637-4308-a3d0-8f7a593e8fe1",
+              "threadID": "conversation"
+            },
+            {
+              "purchaseID": "7c20aaf2-6c00-4b31-8a0d-0666addd9e3e",
+              "pageTotal": "12.50 EUR",
+              "actionID": "7a7c4c35-1265-4c84-a1ef-09d5b1284105",
+              "threadID": "conversation"
+            }
+          ]
+        },
+        "cards": [
+          {
+            "label": "marrowfat-9417 Garden card marrowfat-9417",
+            "isLocked": false,
+            "spent": "0.00 USD",
+            "entryID": "aa1aa476-d80e-455b-85d8-59435a7d6b9b",
+            "groupID": "6fe705f3-efbc-41df-bf98-d086bc624dac"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "moments.find",
+      "input": {
+        "includeRetired": true
+      },
+      "output": {
+        "moments": [
+          {
+            "agentID": "35481b48-bf11-4e06-a8bd-a052a11cef02",
+            "isSystem": true,
+            "momentID": "8c584c45-40c9-48c9-8ca6-6547ebcdcc9a",
+            "title": "marrowfat-9417 Where the beans and the peas go marrowfat-9417",
+            "version": 7,
+            "state": "active",
+            "keptAtMs": 1772442000000,
+            "threadID": "conversation",
+            "editedAtMs": 1772442000000,
+            "reflectionCount": 1
+          }
+        ],
+        "next": null,
+        "isMeaningReady": true
+      }
+    },
+    {
+      "operation": "moments.find",
+      "input": {
+        "query": "beans"
+      },
+      "output": {
+        "moments": [
+          {
+            "agentID": "35481b48-bf11-4e06-a8bd-a052a11cef02",
+            "isSystem": true,
+            "momentID": "8c584c45-40c9-48c9-8ca6-6547ebcdcc9a",
+            "title": "marrowfat-9417 Where the beans and the peas go marrowfat-9417",
+            "version": 7,
+            "state": "active",
+            "keptAtMs": 1772442000000,
+            "threadID": "conversation",
+            "editedAtMs": 1772442000000,
+            "reflectionCount": 1
+          }
+        ],
+        "next": null,
+        "isMeaningReady": false
+      }
+    },
+    {
+      "operation": "moments.read",
+      "input": {
+        "momentID": "8c584c45-40c9-48c9-8ca6-6547ebcdcc9a",
+        "include": "all"
+      },
+      "output": {
+        "agentID": "35481b48-bf11-4e06-a8bd-a052a11cef02",
+        "isSystem": true,
+        "momentID": "8c584c45-40c9-48c9-8ca6-6547ebcdcc9a",
+        "title": "marrowfat-9417 Where the beans and the peas go marrowfat-9417",
+        "isTitleYours": true,
+        "version": 7,
+        "state": "active",
+        "threadID": "conversation",
+        "keptAtMs": 1772442000000,
+        "editedAtMs": 1772442000000,
+        "first": {
+          "subject": {
+            "type": "threads.message",
+            "id": "74fad6af-9045-46d9-93bb-ca22478cc98a"
+          },
+          "atMs": 1772442000000
+        },
+        "last": {
+          "subject": {
+            "type": "threads.message",
+            "id": "d574639d-2488-491a-b1da-5a3066cc1a31"
+          },
+          "atMs": 1772442000000
+        },
+        "recordCount": 11,
+        "note": {
+          "text": "marrowfat-9417 Still true in June. marrowfat-9417",
+          "atMs": 1772442000000
+        },
+        "reflections": [
+          {
+            "reflectionID": "dfc88a45-0035-422c-891e-fb193b15200c",
+            "model": "orchard-small",
+            "text": "marrowfat-9417 The wall decided both. marrowfat-9417",
+            "atMs": 1772442000000
+          }
+        ],
+        "items": [
+          {
+            "subject": {
+              "type": "memory.item",
+              "id": "2330d0b3-0ae9-44b0-98c7-4fe922a14c27"
+            },
+            "shortID": "mem_whsv",
+            "words": "marrowfat-9417 The beans like shade. marrowfat-9417"
+          }
+        ],
+        "entries": [
+          {
+            "messageID": "74fad6af-9045-46d9-93bb-ca22478cc98a",
+            "who": "user",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 The beans want shade. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "actionID": "775e974b-06ab-494c-9742-d999cb43994d",
+            "name": "time_now",
+            "outcome": "done",
+            "atMs": 1772442000000,
+            "input": "{}",
+            "result": "{\"utc\":\"2026-03-02T09:00:00.000Z\",\"local\":\"2026-03-02T09:00:00+00:00\",\"weekday\":\"Monday\",\"timeZone\":\"UTC\",\"timeZoneFrom\":\"settings\",\"now\":\"2026-03-02T09:00:00+00:00 (Monday)\"}",
+            "isCut": false
+          },
+          {
+            "messageID": "ca0b1296-84fb-422b-8d81-d984f50f9356",
+            "who": "assistant",
+            "sentBy": {
+              "thread": "conversation"
+            },
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 Done. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "252e6320-03b1-43cc-8780-b311829e5101",
+            "who": "user",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 And the peas want sun. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "actionID": "b7744a08-02f5-4570-a733-8150ac48ddd9",
+            "name": "time_now",
+            "outcome": "done",
+            "atMs": 1772442000000,
+            "input": "{}",
+            "result": "{\"utc\":\"2026-03-02T09:00:00.000Z\",\"local\":\"2026-03-02T09:00:00+00:00\",\"weekday\":\"Monday\",\"timeZone\":\"UTC\",\"timeZoneFrom\":\"settings\",\"now\":\"2026-03-02T09:00:00+00:00 (Monday)\"}",
+            "isCut": false
+          },
+          {
+            "messageID": "48688969-c66f-41ab-aee7-00bdefe73fef",
+            "who": "assistant",
+            "sentBy": {
+              "thread": "conversation"
+            },
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 Done. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "2dbe2466-993c-4e70-9b88-421b303b0a32",
+            "who": "user",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 Keep the first. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "actionID": null,
+            "name": "tool_search",
+            "outcome": "done",
+            "atMs": 1772442000000,
+            "input": "{\"query\":\"moments_keep\"}",
+            "result": "Loaded, best match first: moments_keep, moments_edit, moments_forget, moments_link, moments_note.",
+            "isCut": false
+          },
+          {
+            "actionID": "d14f1ff4-8a1d-4b61-bc14-c15a8aa62c80",
+            "name": "moments_keep",
+            "outcome": "done",
+            "atMs": 1772442000000,
+            "input": "{\"first\":\"msg_4fu5\",\"last\":\"msg_tmwc\",\"title\":\"marrowfat-9417 Where the beans go marrowfat-9417\"}",
+            "result": "{\"momentID\":\"mom_sis8\",\"version\":1,\"keptThisWeek\":1}",
+            "isCut": false
+          },
+          {
+            "messageID": "f57da062-1677-4051-aaee-4f186d7212a8",
+            "who": "assistant",
+            "sentBy": {
+              "thread": "conversation"
+            },
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 Done. marrowfat-9417",
+            "isCut": false
+          },
+          {
+            "messageID": "d574639d-2488-491a-b1da-5a3066cc1a31",
+            "who": "user",
+            "atMs": 1772442000000,
+            "text": "marrowfat-9417 And the second. marrowfat-9417",
+            "isCut": false
+          }
+        ],
+        "next": null
+      }
+    }
+  ]
+}

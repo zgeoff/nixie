@@ -1,0 +1,170 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "skills.list",
+      "input": {},
+      "output": {
+        "skills": [
+          {
+            "skillID": "92b53d20-4c02-4e8a-8c4e-50a8a2bb865f",
+            "name": "composting",
+            "state": "in-force",
+            "isOn": false,
+            "description": "marrowfat-9417 Turns the heap. marrowfat-9417",
+            "version": "460280390ccb22bcfd929852a9c425fe4c4d4de56ab982619cf1fa31296fb12b",
+            "number": 1,
+            "coveredTools": [],
+            "files": []
+          },
+          {
+            "skillID": "af885ce5-d443-43c7-8311-0da60e87f166",
+            "name": "mulching",
+            "state": "in-force",
+            "isOn": true,
+            "description": "marrowfat-9417 Covers a bed in autumn. marrowfat-9417",
+            "version": "6af13a0f5a89e290f60906de516f110ce67bd9e7d5900739e2454a207d81851a",
+            "number": 2,
+            "coveredTools": [],
+            "files": []
+          },
+          {
+            "skillID": "94f591dd-2c1d-4658-a2af-55d86bb2f228",
+            "name": "pruning",
+            "state": "retired",
+            "isOn": true,
+            "description": "marrowfat-9417 Prunes the pear tree. marrowfat-9417",
+            "version": "58406a0f3e4c52f5e5ae452b31f7ea337f090b8c7f15ca054859734d363ed044",
+            "number": 2,
+            "coveredTools": [],
+            "files": []
+          },
+          {
+            "skillID": null,
+            "name": "screens:widgets",
+            "state": "in-force",
+            "isOn": true,
+            "description": "Shows how the page of a widget reads its inputs, handles updates and sends events. Read it before you write or edit a widget.",
+            "version": "b03fe0c02bfeccd57d8674a8a68c1cfd8b59ff5ef7a6b16c622789b59c2d7023",
+            "number": null,
+            "coveredTools": ["screens_write_widget", "screens_edit_widget"],
+            "files": []
+          },
+          {
+            "skillID": "03feab7a-f948-4ee6-8762-dc82689b8bc9",
+            "name": "seed-sowing",
+            "state": "in-force",
+            "isOn": true,
+            "description": "marrowfat-9417 Sows a bed. marrowfat-9417",
+            "version": "9d8af1d6f8da4c24633bc16ee427ada9eb869fa2a683649ce277ce894865fa26",
+            "number": 2,
+            "coveredTools": [],
+            "files": ["references/spacing.md"]
+          },
+          {
+            "skillID": "b928dae1-ed30-4560-adc2-eea8ec963380",
+            "name": "watering",
+            "state": "in-force",
+            "isOn": true,
+            "description": "marrowfat-9417 Waters a bed at dawn. marrowfat-9417",
+            "version": "6fd78261521cc271f88f26c884b6847dfeb90492ad254a4716be0f86bdbd935f",
+            "number": 2,
+            "coveredTools": [],
+            "files": []
+          }
+        ]
+      }
+    },
+    {
+      "operation": "skills.notices",
+      "input": {},
+      "output": []
+    },
+    {
+      "operation": "skills.read",
+      "input": {
+        "name": "seed-sowing"
+      },
+      "output": {
+        "kind": "skill",
+        "skill": "seed-sowing",
+        "version": "9d8af1d6f8da4c24633bc16ee427ada9eb869fa2a683649ce277ce894865fa26",
+        "text": "marrowfat-9417 Go slowly. marrowfat-9417\n",
+        "files": ["references/spacing.md"]
+      }
+    },
+    {
+      "operation": "skills.read",
+      "input": {
+        "name": "seed-sowing",
+        "path": "references/spacing.md"
+      },
+      "output": {
+        "kind": "file",
+        "skill": "seed-sowing",
+        "version": "9d8af1d6f8da4c24633bc16ee427ada9eb869fa2a683649ce277ce894865fa26",
+        "path": "references/spacing.md",
+        "text": "marrowfat-9417 Peas want 5 cm. marrowfat-9417marrowfat-9417  Beans want 15 cm. marrowfat-9417"
+      }
+    },
+    {
+      "operation": "skills.read",
+      "input": {
+        "name": "watering"
+      },
+      "output": {
+        "kind": "skill",
+        "skill": "watering",
+        "version": "6fd78261521cc271f88f26c884b6847dfeb90492ad254a4716be0f86bdbd935f",
+        "text": "marrowfat-9417 Go slowly. marrowfat-9417\n",
+        "files": []
+      }
+    },
+    {
+      "operation": "skills.read",
+      "input": {
+        "name": "composting"
+      },
+      "output": {
+        "kind": "skill",
+        "skill": "composting",
+        "version": "460280390ccb22bcfd929852a9c425fe4c4d4de56ab982619cf1fa31296fb12b",
+        "text": "marrowfat-9417 Go slowly. marrowfat-9417\n",
+        "files": []
+      }
+    },
+    {
+      "operation": "skills.read",
+      "input": {
+        "name": "mulching"
+      },
+      "output": {
+        "kind": "skill",
+        "skill": "mulching",
+        "version": "6af13a0f5a89e290f60906de516f110ce67bd9e7d5900739e2454a207d81851a",
+        "text": "marrowfat-9417 Go slowly. marrowfat-9417\n",
+        "files": []
+      }
+    },
+    {
+      "operation": "skills.read",
+      "input": {
+        "name": "pruning"
+      },
+      "output": {
+        "kind": "not-listed",
+        "skill": "pruning"
+      }
+    },
+    {
+      "operation": "skills.read",
+      "input": {
+        "name": "surprise-party"
+      },
+      "output": {
+        "kind": "not-listed",
+        "skill": "surprise-party"
+      }
+    }
+  ]
+}

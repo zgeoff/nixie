@@ -1,0 +1,181 @@
+{
+  "atMs": 1772445600000,
+  "reads": [
+    {
+      "operation": "screens.list",
+      "input": {},
+      "output": [
+        {
+          "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+          "name": "desk",
+          "kind": "browser",
+          "isSignedIn": true,
+          "sessionID": "4a58feff-a097-4532-8c72-cecf190df649",
+          "isOn": false,
+          "isOnline": false,
+          "offlineSince": 1772445600000,
+          "sentLastMessage": false,
+          "isOnCall": false,
+          "size": null,
+          "showing": null,
+          "layout": {
+            "columns": ["1fr", "1fr"],
+            "rows": ["1fr"],
+            "regions": [
+              {
+                "region": "left",
+                "column": 1,
+                "row": 1,
+                "columnSpan": 1,
+                "rowSpan": 1,
+                "background": null,
+                "until": null,
+                "packages": [],
+                "fetches": []
+              },
+              {
+                "region": "right",
+                "column": 2,
+                "row": 1,
+                "columnSpan": 1,
+                "rowSpan": 1,
+                "background": "#103020",
+                "until": null,
+                "packages": [],
+                "fetches": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "operation": "screens.list-widgets",
+      "input": {},
+      "output": [
+        {
+          "widgetID": "c21cc29f-7dc0-49c3-b344-61b98b443d02",
+          "name": "Lamp",
+          "description": null,
+          "revision": 1,
+          "publishedRevision": 1,
+          "isRetired": false,
+          "instances": [
+            {
+              "instanceID": "b61b5207-0c63-4b0a-9e6f-f0945a73de1c",
+              "name": "marrowfat-9417 Porch lamp marrowfat-9417",
+              "inputs": {},
+              "isRetired": false,
+              "placements": [
+                {
+                  "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+                  "region": "left",
+                  "layout": null
+                },
+                {
+                  "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+                  "region": "left",
+                  "layout": "Mornings"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "widgetID": "32cb7bd7-ca02-4d4c-a42f-f5d6799cc93e",
+          "name": "Tides",
+          "description": null,
+          "revision": 2,
+          "publishedRevision": 2,
+          "isRetired": false,
+          "instances": [
+            {
+              "instanceID": "21ef3cd6-5ce8-4797-9e97-16b9b6804c43",
+              "name": "marrowfat-9417 Tides at the pier marrowfat-9417",
+              "inputs": {},
+              "isRetired": false,
+              "placements": [
+                {
+                  "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+                  "region": "right",
+                  "layout": null
+                },
+                {
+                  "screenID": "8795e91b-d94d-4aa4-b5da-20f5a841bbf4",
+                  "region": "right",
+                  "layout": "Mornings"
+                }
+              ]
+            },
+            {
+              "instanceID": "2a7bb325-1ce7-4305-a715-b36bbfbfd34a",
+              "name": "marrowfat-9417 Tides at the harbour marrowfat-9417",
+              "inputs": {},
+              "isRetired": false,
+              "placements": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "operation": "screens.read-widget",
+      "input": {
+        "widgetID": "32cb7bd7-ca02-4d4c-a42f-f5d6799cc93e"
+      },
+      "output": {
+        "kind": "files",
+        "name": "Tides",
+        "revision": 2,
+        "manifest": {},
+        "files": [
+          {
+            "path": "index.html",
+            "mediaType": "text/html",
+            "bytes": 83
+          },
+          {
+            "path": "notes.txt",
+            "mediaType": "text/plain",
+            "bytes": 56
+          }
+        ]
+      }
+    },
+    {
+      "operation": "screens.read-widget",
+      "input": {
+        "widgetID": "32cb7bd7-ca02-4d4c-a42f-f5d6799cc93e",
+        "history": true
+      },
+      "output": {
+        "kind": "history",
+        "revisions": [
+          {
+            "revision": 1,
+            "atMs": 1772442000000,
+            "isPublished": false
+          },
+          {
+            "revision": 2,
+            "atMs": 1772442000000,
+            "isPublished": true
+          }
+        ]
+      }
+    },
+    {
+      "operation": "screens.read-widget",
+      "input": {
+        "instanceID": "b61b5207-0c63-4b0a-9e6f-f0945a73de1c"
+      },
+      "output": {
+        "kind": "instance",
+        "name": "marrowfat-9417 Porch lamp marrowfat-9417",
+        "inputs": {},
+        "pages": [],
+        "errors": []
+      }
+    }
+  ]
+}

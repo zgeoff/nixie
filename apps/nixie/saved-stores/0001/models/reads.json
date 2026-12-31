@@ -1,0 +1,42 @@
+{
+  "atMs": 1772442000000,
+  "reads": [
+    {
+      "operation": "models.read",
+      "input": {},
+      "output": {
+        "conversation": {
+          "choice": {
+            "provider": "home",
+            "model": "orchard-large",
+            "effort": "high",
+            "cacheFor": "hour"
+          },
+          "waiting": null
+        },
+        "small": {
+          "choice": {
+            "provider": "shed",
+            "model": "orchard-small",
+            "effort": "low"
+          },
+          "waiting": null
+        },
+        "agentModels": {
+          "careful": {
+            "choice": {
+              "provider": "home",
+              "model": "orchard-large",
+              "effort": "high"
+            },
+            "about": "marrowfat-9417 For long research. marrowfat-9417",
+            "waiting": null
+          }
+        },
+        "contextWindows": {
+          "conversation": 150000
+        }
+      }
+    }
+  ]
+}
