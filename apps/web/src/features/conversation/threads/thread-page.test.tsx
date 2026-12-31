@@ -907,6 +907,19 @@ test('it shows changed pending work before removing the displayed membership', a
 
   await within(confirm).findByText('2 pending actions');
 
+  ctx.stub.updateValue('conversation.read-removal-preview', {
+    threadID: 'orchard',
+    membershipID: 'aspen-member',
+    agentID: 'agent-aspen',
+    pendingActions: 2,
+    stoppedTriggers: [{ triggerID: 'trigger-1', threadID: 'orchard', note: 'Turn the compost.' }],
+  });
+
+  // A trigger that now stops too is something to read before the agent goes.
+  await ctx.user.click(within(confirm).getByRole('button', { name: 'Remove Aspen' }));
+
+  await within(confirm).findByText('Trigger to stop: Turn the compost.');
+
   expect(ctx.stub.calls.some((call) => call.operation === 'conversation.remove-agent')).toBe(false);
 
   ctx.stub.updateValue('conversation.read-thread', {

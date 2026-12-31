@@ -284,6 +284,47 @@ test('it lists the triggers that removing an agent would stop before it stops th
   ]);
 });
 
+test.each([
+  { operation: 'agents.retire', isRemoval: false },
+  { operation: 'conversation.remove-agent-from-thread', isRemoval: true },
+])('it lists the triggers that would stop on the card of $operation', async (row) => {
+  const ctx = await setupTest();
+  const membershipID = await ctx.addGuest();
+
+  await ctx.setLater({ note: 'Turn the compost.', agentID: ctx.guestID });
+
+  const assistant = ctx.host.nixie.host.capability(
+    ctx.host.nixie.actors.assistant,
+    [row.operation],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
+
+  const input = row.isRemoval
+    ? { threadID: CONVERSATION_THREAD_ID, membershipID }
+    : { agentID: ctx.guestID };
+
+  const asked = await assistant.actByName(row.operation, input);
+  const questions = await ctx.you.act('kernel.questions', { state: 'open' });
+
+  invariant(questions.kind === 'done', () => JSON.stringify(questions));
+
+  expect({
+    kind: asked.kind,
+    cards: questions.value.map((question) => question.description),
+  }).toMatchObject({
+    kind: 'asked',
+    cards: [
+      {
+        value: {
+          fields: expect.arrayContaining([
+            expect.objectContaining({ label: 'Trigger to stop', value: 'Turn the compost.' }),
+          ]),
+        },
+      },
+    ],
+  });
+});
+
 test('it refuses an agent that is not in the thread, and names the agents that are', async () => {
   const ctx = await setupTest();
   const original = await ctx.readOriginal();

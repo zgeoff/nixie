@@ -9,8 +9,10 @@ so keep a reminder that has to reach your phone.
 1. Open **Reminders** and note each reminder that still waits, with its thread and its next time.
    Note which repeats you skipped or put off.
 2. Send this message to an agent. The agent needs the tools `reminders_list`, `reminders_cancel`,
-   `triggers_list` and `triggers_set`. If it has `reminders_set` and no `triggers_set`, add the
-   trigger tool to the agent on **Agents** first.
+   `triggers_list`, `triggers_set`, `triggers_stop`, `triggers_skip` and `triggers_postpone`. If it
+   has `reminders_set` and no `triggers_set`, add the trigger tools to the agent on **Agents**
+   first. On an installation that started before this release, nixie can ask you before an agent
+   stops a trigger. Approve those cards.
 
    ```text
    Move my reminders to triggers. List the reminders and the triggers. For each reminder that still

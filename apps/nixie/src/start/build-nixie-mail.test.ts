@@ -119,6 +119,12 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     script: scripted.push,
     assistant,
     you: nixie.you,
+
+    // the assistant as it works in one agent's inbox
+    askFrom: (inboxID: string) =>
+      nixie.host.capability(nixie.actors.assistant, ['mail.send'], {
+        cause: [{ type: 'threads.thread', id: inboxID }],
+      }),
     readCards,
     readCard,
     listMail,
@@ -509,6 +515,70 @@ test('it wakes only the agents of the thread that may read mail when a thread tr
       issues: [{ path: ['threadID'], message: expect.stringContaining('mail.read') }],
     },
     set: 'done',
+    woken: true,
+  });
+});
+
+test('it wakes the agent that sent a mail when the reply comes, and no other agent of its thread', async () => {
+  const ctx = await setupTest();
+  const sender = await ctx.you.act('agents.create', { name: 'Kestrel', tools: ['mail_send'] });
+  const other = await ctx.you.act('agents.create', { name: 'Plover', tools: ['mail_read'] });
+
+  invariant(sender.kind === 'done' && other.kind === 'done', 'both agents are created');
+
+  const senderID = field.id('agents.agent').parse(sender.value.agentID);
+
+  ctx.script({ text: 'Noted.' });
+
+  const opened = await ctx.you.act('conversation.create-thread', {
+    agentID: field.id('agents.agent').parse(other.value.agentID),
+    message: 'Keep this thread for the pottery shipment.',
+  });
+
+  invariant(opened.kind === 'done', JSON.stringify(opened));
+
+  const threadID = field.id('conversation.thread').parse(opened.value.threadID);
+
+  await waitFor(() => {
+    expect(ctx.modelRequests).toHaveLength(1);
+  });
+
+  await ctx.you.act('conversation.add-agent', { threadID, agentID: senderID });
+  await ctx.allowAllMail();
+
+  const page = await ctx.you.act('conversation.read-thread', { threadID });
+
+  invariant(page.kind === 'done', JSON.stringify(page));
+
+  const member = page.value.thread.participants.find((one) => one.agentID === sender.value.agentID);
+
+  invariant(member !== undefined, 'the sender takes part');
+
+  const sent = await ctx.askFrom(member.inboxID).act('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Kiln dispatch',
+    text: 'Has it gone?',
+  });
+
+  invariant(sent.kind === 'done', `the mail ended ${sent.kind}`);
+
+  const listed = await ctx.you.act('threads.list-waits', {});
+
+  await ctx.deliver({
+    from: 'sam@example.org',
+    subject: 'Re: Kiln dispatch',
+    inReplyTo: `${sent.value.mailID}@mail.example`,
+  });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests.length).toBeGreaterThanOrEqual(2);
+  });
+
+  expect({
+    listed: listed.kind === 'done' ? listed.value : listed,
+    woken: ctx.modelRequests[1]?.system.includes('You are Kestrel.'),
+  }).toStrictEqual({
+    listed: [expect.objectContaining({ agentID: sender.value.agentID })],
     woken: true,
   });
 });

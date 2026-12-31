@@ -1780,17 +1780,20 @@ test('it wakes no agent without the mail account when a thread trigger fires', a
 
   const threadID = field.id('conversation.thread').parse(CONVERSATION_THREAD_ID);
 
-  await ctx.nixie.you.act('conversation.add-agent', {
+  const added = await ctx.actWithTap('conversation.add-agent', {
     threadID,
     agentID: field.id('agents.agent').parse(agent.value.agentID),
   });
+
+  invariant(added.kind === 'done', () => JSON.stringify(added));
 
   const set = await ctx.browser.act('threads.wait', {
     threadID,
     when: { on: 'google.mail-arrived', match: { accountID: connected.accountID } },
   });
 
-  ctx.script({ text: 'They wrote.' });
+  // The reply says nothing, so no agent is woken by another's words.
+  ctx.script({ toolUses: [{ name: 'turn_end_silently', input: {} }] });
 
   await ctx.google.waitForAnswers();
 
@@ -1800,14 +1803,21 @@ test('it wakes no agent without the mail account when a thread trigger fires', a
 
   ctx.advance(3 * 60_000);
 
-  await waitFor(() => {
-    expect(ctx.requests.length).toBeGreaterThanOrEqual(1);
+  await waitFor(async () => {
+    const turns = await ctx.nixie.you.act('agent.turns', {
+      threadID: CONVERSATION_THREAD_ID,
+      sinceMs: 0,
+    });
+
+    invariant(turns.kind === 'done', () => JSON.stringify(turns));
+
+    expect(turns.value.map((turn) => turn.outcome)).toStrictEqual(['finished']);
   });
 
   expect({
     set: set.kind,
-    woken: ctx.requests[0]?.system.includes('You are Cedar.'),
-  }).toStrictEqual({ set: 'done', woken: false });
+    wakes: ctx.requests.map((request) => request.system.includes('You are Cedar.')),
+  }).toStrictEqual({ set: 'done', wakes: [false] });
 });
 
 test('it uses the participating agent’s accounts and skills in an ordinary thread', async () => {

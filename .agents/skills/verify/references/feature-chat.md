@@ -181,7 +181,7 @@ bun verify action script-reply --tool-calls '{"calls":[{"name":"triggers_set","i
 bun verify browser type --role textbox --name Message --value 'Look at the pond every hour.'
 bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'I will look every hour.'
-bun verify db query "select trigger_name from threads_waits where thread_id = 'conversation'"
+bun verify db query "select trigger_name from threads_waits where target_id = 'conversation'"
 ```
 
 ```wringer
@@ -189,7 +189,7 @@ bun verify browser click --text Options
 bun verify browser click --text 'Queued sends and timers'
 bun verify browser click --role button --name 'Cancel timer'
 bun verify browser snapshot --until-text 'Timer cancelled.'
-bun verify db query "select trigger_name from threads_waits where thread_id = 'conversation'"
+bun verify db query "select trigger_name from threads_waits where target_id = 'conversation'"
 ```
 
 To cancel a queued send, use `local`, where a stand-in takes the mail. nixie sends 4 mails at once,
