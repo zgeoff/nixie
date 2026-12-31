@@ -9,6 +9,9 @@ interface RemindersRefusal {
 
 interface ReminderTables {
   reminders_items: { state: string };
+
+  // SQLite's own list of what a store holds, which says whether the table is there.
+  sqlite_schema: { type: string; name: string };
 }
 
 const REMINDERS_OWNER = buildOwner<ReminderTables>('reminders', []);
@@ -20,9 +23,14 @@ const DETAIL =
 export async function readRemindersRefusal(tx: ReadTransaction): Promise<RemindersRefusal | null> {
   const db = REMINDERS_OWNER.toTables(tx);
 
-  const tables = await db.introspection.getTables();
+  const table = await db
+    .selectFrom('sqlite_schema')
+    .select('name')
+    .where('type', '=', 'table')
+    .where('name', '=', 'reminders_items')
+    .executeTakeFirst();
 
-  if (!tables.some((table) => table.name === 'reminders_items')) {
+  if (table === undefined) {
     return null;
   }
 
