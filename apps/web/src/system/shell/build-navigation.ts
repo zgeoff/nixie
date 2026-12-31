@@ -1,7 +1,7 @@
 import type { NavArea, NavEntry, WebModule } from '../modules/types.ts';
 import { pickNavEntries } from './pick-nav-entries.ts';
 
-export interface SectionLink extends NavEntry {
+interface SectionLink extends NavEntry {
   readonly group?: string;
 }
 
