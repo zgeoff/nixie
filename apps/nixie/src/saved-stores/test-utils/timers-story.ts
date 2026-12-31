@@ -99,7 +99,8 @@ async function writeScheduledThreads(nixie: StoryNixie): Promise<void> {
     scheduleID: scheduledThread.parse(cancelled).scheduleID,
   });
 
-  nixie.advance(HOUR_MS);
+  // To the opening's own time, so the store holds a one-time schedule that opened.
+  nixie.advance(openingAtMs - STORY_START_MS);
 
   await nixie.runWorker(DUE_TIMERS);
 }

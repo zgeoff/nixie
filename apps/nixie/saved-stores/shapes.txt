@@ -134,6 +134,7 @@ conversation.quiet-armed clear{afterMs:number,timerKey:string} payload{} referen
 conversation.quiet-cleared clear{} payload{} references[] attachments[]
 conversation.schedule-cancelled clear{} payload{} references[] attachments[]
 conversation.schedule-edited clear{} payload{agentID:string,author:{kind:string},message:string,originThreadID:null,setBy:{kind:string},when:{at:number}} references[] attachments[]
+conversation.schedule-opened clear{} payload{} references[] attachments[]
 conversation.schedule-set clear{agentID:string} payload{agentID:string,author:{agentID:string,kind:string},message:string,originThreadID:string,setBy:{agentID:string,kind:string},when:{at:number}} references[] attachments[]
 conversation.schedule-set clear{agentID:string} payload{agentID:string,author:{kind:string},message:string,originThreadID:null,setBy:{kind:string},when:{at:number}} references[] attachments[]
 conversation.schedule-set clear{agentID:string} payload{agentID:string,author:{kind:string},message:string,originThreadID:null,setBy:{kind:string},when:{schedule:{catchUp:string,hours:{from:string,until:string},repeat:{frequency:string,interval:number,starts:string},zone:string}}} references[] attachments[]

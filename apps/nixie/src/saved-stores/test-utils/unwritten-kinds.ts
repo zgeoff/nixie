@@ -12,6 +12,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'code.run-imported': OLDER_STORES,
   'conversation.history-imported': OLDER_STORES,
   'conversation.history-referenced': OLDER_STORES,
+  'conversation.legacy-threads-converted': OLDER_STORES,
   'conversation.schedule-held':
     'only a schedule whose agent is unavailable when it comes due writes it, and retiring an agent cancels its schedules',
   'files.opened': OLDER_STORES,
