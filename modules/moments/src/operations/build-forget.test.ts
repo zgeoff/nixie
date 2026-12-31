@@ -104,7 +104,10 @@ test('it tells the conversation nothing when you forget a moment, and still read
   const record = await ctx.readRecord('home');
 
   expect({ told, shown: record.map((shown) => shown.type) }).toStrictEqual({
-    told: [expect.stringContaining('Water'), 'Robin forgot moment mom-earlier'],
+    told: [
+      `Another of your tasks (Garden plan) kept a moment: Water. Moment ${kept.momentID}. Moments kept this week: 1.`,
+      'Robin forgot moment mom-earlier',
+    ],
     shown: [],
   });
 });

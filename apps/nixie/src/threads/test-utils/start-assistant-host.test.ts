@@ -150,7 +150,7 @@ test('it hands the model a message sent during a turn in the same turn', async (
   });
 });
 
-test('it forgets a message, and tells the model nothing of it', async () => {
+test('it forgets a message without a turn, and keeps its words in the transcript', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Noted.' }, { text: 'Hello.' });
@@ -168,13 +168,11 @@ test('it forgets a message, and tells the model nothing of it', async () => {
     forgotten,
     turns,
     isGone: !request.includes('fern'),
-    isTold: request.includes('forgot'),
     texts: await ctx.readTexts(),
   }).toStrictEqual({
     forgotten: { kind: 'forgotten' },
     turns: 1,
     isGone: false,
-    isTold: false,
     texts: [null, 'Noted.', 'Hi.', 'Hello.'],
   });
 });

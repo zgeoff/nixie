@@ -556,10 +556,7 @@ test('it exports a forgotten message as a gap and keeps the separate transcript'
 
   const delivered = ctx.readRows().filter((row) => row['kind'] === 'threads.delivered');
 
-  // The message, then the line that tells the model you forgot it.
-  expect(delivered.map((row) => row['payload_status'])).toStrictEqual(['erased', 'present']);
-
-  expect(delivered.slice(0, 1)).toMatchObject([
+  expect(delivered).toMatchObject([
     {
       payload: null,
       payload_status: 'erased',

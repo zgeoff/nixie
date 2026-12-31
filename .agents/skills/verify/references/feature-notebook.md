@@ -26,8 +26,8 @@ Contents · [Sub-features](#sub-features) · [How a user reaches it](#how-a-user
 - whose: with two or more agents, each row names its agent. Pick in the combobox "Whose" to list
   every agent's notes, one agent's or the system ones. With one agent, the page shows neither the
   names nor the combobox.
-- forget: the user presses "Forget this note", reads what goes and what stays, and presses "Forget
-  for good" or "Keep". nixie tells the assistant nothing of it.
+- forget: press "Forget this note", read what goes and what stays, and press "Forget for good" or
+  "Keep". nixie doesn't tell the assistant.
 - forget-asked: the assistant asks to forget a note, and the user presses "Forget note" or "Reject"
   on the card in "Approvals".
 
