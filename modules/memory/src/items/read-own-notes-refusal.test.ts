@@ -44,6 +44,7 @@ test('it tells a thread without the grant to leave the note out or say it in its
         message:
           'This thread may not write notes about yourself, whose subject is self. Leave the note out, or say in your reply what you would note.',
       },
+      sentence: 'This thread may not write notes about the assistant.',
     },
     recalled: { items: [] },
   });
