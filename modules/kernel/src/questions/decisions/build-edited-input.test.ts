@@ -3,7 +3,7 @@ import { buildEditedInput } from './build-edited-input.ts';
 
 test('#buildEditedInput replaces the value at an editable path and keeps the rest', () => {
   const description = {
-    sentence: 'Remind you',
+    sentence: 'Tell you',
     fields: [{ label: 'Text', value: 'feed the cat', edit: { path: ['text'], kind: 'text' } }],
   } as const;
 
@@ -153,7 +153,7 @@ test('#buildEditedInput leaves the stored input unchanged', () => {
   const stored = { text: 'feed the cat' };
 
   const description = {
-    sentence: 'Remind you',
+    sentence: 'Tell you',
     fields: [{ label: 'Text', value: 'feed the cat', edit: { path: ['text'], kind: 'text' } }],
   } as const;
 
@@ -180,7 +180,7 @@ test.each([
   },
 ])('#buildEditedInput refuses $name', (row) => {
   const description = {
-    sentence: 'Remind you',
+    sentence: 'Tell you',
     fields: [{ label: 'Text', value: 'x', edit: { path: ['text'], kind: 'text' } }],
   } as const;
 
