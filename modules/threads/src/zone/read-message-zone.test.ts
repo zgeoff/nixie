@@ -79,7 +79,7 @@ async function setupTest(options: { readonly homeZone?: string } = {}) {
         },
       }),
 
-      // Reads a local time, as setting a reminder does, and names no source of its own.
+      // Reads a local time, as setting a trigger does, and names no source of its own.
       'post.stamp': kit.operation({
         description: 'Stamps a card with the zone.',
         input: empty,

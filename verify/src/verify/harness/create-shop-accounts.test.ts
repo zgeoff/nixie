@@ -66,7 +66,7 @@ test('it takes no form that misses a field, and no join under a name that is tak
   ]).toStrictEqual([null, null, null, null, null, null]);
 });
 
-test('it repeats a password on the reminder page alone', async () => {
+test('it repeats a password on the password page alone', async () => {
   const ctx = setupTest();
 
   const readHasPassword = async (path: string): Promise<boolean | undefined> => {
@@ -78,7 +78,7 @@ test('it repeats a password on the reminder page alone', async () => {
 
   expect([
     await readHasPassword('/account?name=marlow'),
-    await readHasPassword('/reminder?name=marlow'),
+    await readHasPassword('/details?name=marlow'),
   ]).toStrictEqual([false, true]);
 });
 

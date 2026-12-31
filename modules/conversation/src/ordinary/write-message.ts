@@ -86,7 +86,6 @@ export async function writeMessage(
           ...(input.wakeAtMs === undefined ? {} : { wakeAtMs: input.wakeAtMs }),
           resetsWakeCount:
             input.author.kind === 'user' ||
-            input.author.kind === 'reminder' ||
             input.author.kind === 'feature' ||
             input.scheduleID !== undefined,
         });

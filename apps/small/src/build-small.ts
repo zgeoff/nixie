@@ -1,6 +1,10 @@
 import { agent, createModelWords } from '@heynixie/agent';
 import type { AgentSurface, ChosenModel, Harness, ModelWait, ReadTriggers } from '@heynixie/agent';
-import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
+import {
+  CONVERSATION_THREAD_ID,
+  RECORDED_REMINDER_TYPES,
+  createConversation,
+} from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
 import { createHealth, createWorkCheck } from '@heynixie/health';
 import type { HealthOptions } from '@heynixie/health';
@@ -8,13 +12,13 @@ import { createKernelPorts, defineCapabilities } from '@heynixie/kernel';
 import type { HostPlan, IDSource, Log, OperationsOf } from '@heynixie/kernel';
 import { scrubLog, toErrorFields } from '@heynixie/logger';
 import type { Network } from '@heynixie/network';
-import { createReminders } from '@heynixie/reminders';
 import { sandboxes } from '@heynixie/sandboxes';
 import type { SandboxesOptions } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import { createExecuteSurface } from '@heynixie/script-surface';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
+import { createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
 import {
   APP_VERSION,
@@ -103,6 +107,7 @@ export function buildSmall(
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
     isKindNamed: (kind): boolean => capabilities.callers.some((caller) => caller === kind),
     wakeLimit: { times: WAKE_LIMIT },
+    recordedMessageTypes: RECORDED_REMINDER_TYPES,
     homeZone: options.homeZone,
     wordRecent: (wired, recent, threadID): Promise<string | null> =>
       running.wordMessage(wired, recent, threadID),
@@ -126,11 +131,8 @@ export function buildSmall(
     readToolUses: (wired, query) => running.readToolUses(wired, query),
   });
 
-  const reminding = createReminders({
-    threadID: CONVERSATION_THREAD_ID,
-    readZone,
-  });
-
+  // The time triggers, which bring the assistant back at a time or on a schedule.
+  const telling = createTime({ readZone, readZoneSource: threading.readZoneSource });
   const readTriggers: ReadTriggers = (wired, threadID) => threading.readTriggers(wired, threadID);
 
   const execute = createExecuteSurface({
@@ -140,7 +142,7 @@ export function buildSmall(
     readZone,
     clock: options.clock,
     listHiddenOperations: () => [],
-    abilities: { 'reminders.set': 'schedule reminders' },
+    abilities: { 'threads.wait': 'set a trigger for later' },
     triggers: readTriggers,
     log,
   });
@@ -174,7 +176,7 @@ export function buildSmall(
 
   const features = [
     chatting.legacyFeature,
-    reminding.feature,
+    telling.feature,
     execute.feature,
     health.feature,
     buildParcels(),
@@ -182,9 +184,10 @@ export function buildSmall(
 
   const services = [devices, secretsService, timing, threading, running, ...boxes] as const;
 
-  // A missing or unknown row is a type error.
+  // A missing or unknown row is a type error. A trigger has a row too.
   const capabilities = defineCapabilities<
-    OperationsOf<typeof features, typeof services> & Readonly<Record<'conversation.quiet', unknown>>
+    OperationsOf<typeof features, typeof services> &
+      Readonly<Record<'conversation.quiet' | 'time.at' | 'time.repeats', unknown>>
   >(features)(CALLERS);
 
   const runsFreely = new Set([actors.owner.id, actors.host.id, actors['sign-in'].id]);

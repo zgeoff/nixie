@@ -7,8 +7,10 @@ can't. If a store still holds tasks, those releases open it but don't show the t
 Finish or cancel pending approvals and running scripts on the release you have before you upgrade.
 The upgrade removes task calls from the client API and agent tools. Prepare replacements in your
 clients and scripts before switching releases. After the upgrade, open former task conversations in
-**Threads** and coding sessions in **Coding**. Find future starts under reminders, scheduled threads
-or triggers.
+**Threads** and coding sessions in **Coding**. Find future starts under scheduled threads or
+triggers. A task that started at a time and reused a thread needs one more step. Start release
+0.213.0, set a trigger with the note and next time of the reminder that replaced the start, and
+cancel that reminder before you upgrade further.
 
 **Back up before you switch releases.** nixie takes no copy of the store before an upgrade. Once the
 new release has upgraded the store, you can go back to the release you have only by restoring your
@@ -55,13 +57,13 @@ backup.
 
 ## Find a former task or its next start
 
-| What the task did                                                          | Where to look after upgrading                                                                                          |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Worked in a thread without a future start                                  | Open its history from **Threads**. Send a message there to continue the work.                                          |
-| Started at a time and reused a thread                                      | Find a reminder that brings the note back to that thread.                                                              |
-| Opened a fresh thread at a time                                            | Find a scheduled thread. Each opening starts with its own first message, even if the previous thread is still working. |
-| Waited for an event in an existing thread                                  | Find the trigger in its ordinary thread.                                                                               |
-| Opened a fresh thread for an event, such as mail, a text or a quiet period | Find the one ordinary thread created for that task during upgrade. The trigger delivers each later event there.        |
+| What the task did                                                          | Where to look after upgrading                                                                                                       |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Worked in a thread without a future start                                  | Open its history from **Threads**. Send a message there to continue the work.                                                       |
+| Started at a time and reused a thread                                      | Find a reminder that brings the note back to that thread. On release 0.213.0, set a trigger in its place, then cancel the reminder. |
+| Opened a fresh thread at a time                                            | Find a scheduled thread. Each opening starts with its own first message, even if the previous thread is still working.              |
+| Waited for an event in an existing thread                                  | Find the trigger in its ordinary thread.                                                                                            |
+| Opened a fresh thread for an event, such as mail, a text or a quiet period | Find the one ordinary thread created for that task during upgrade. The trigger delivers each later event there.                     |
 
 To continue work that stopped at the upgrade, send a message in its thread.
 
@@ -113,15 +115,14 @@ before submitting again.
 | Read earlier messages                   | `conversation.read-thread`                                                                  | `threads_read`                                                               | `nixie.threads.read`                                                                        |
 | Open a fresh thread at a time           | `conversation.schedule`                                                                     | `threads_schedule`                                                           | `nixie.threads.schedule`                                                                    |
 | List, edit or cancel scheduled openings | `conversation.list-schedules`, `conversation.edit-schedule`, `conversation.cancel-schedule` | `threads_list_schedules`, `threads_edit_schedule`, `threads_cancel_schedule` | `nixie.threads.listSchedules`, `nixie.threads.editSchedule`, `nixie.threads.cancelSchedule` |
-| Send a note to a thread at a time       | `reminders.set`                                                                             | `reminders_set`                                                              | `nixie.reminders.set`                                                                       |
-| List, edit or cancel reminders          | `reminders.list`, `reminders.edit`, `reminders.cancel`                                      | `reminders_list`, `reminders_edit`, `reminders_cancel`                       | `nixie.reminders.list`, `nixie.reminders.edit`, `nixie.reminders.cancel`                    |
-| Set, list or stop event triggers        | `threads.wait`, `threads.list-waits`, `threads.stop-wait`                                   | `triggers_set`, `triggers_list`, `triggers_stop`                             | `nixie.triggers.set`, `nixie.triggers.list`, `nixie.triggers.stop`                          |
+| Set, list or stop triggers              | `threads.wait`, `threads.list-waits`, `threads.stop-wait`                                   | `triggers_set`, `triggers_list`, `triggers_stop`                             | `nixie.triggers.set`, `nixie.triggers.list`, `nixie.triggers.stop`                          |
 | Read or set the wake limit              | `conversation.read-wake-limit`, `conversation.set-wake-limit`                               | `threads_read_wake_limit`, `threads_set_wake_limit`                          | `nixie.threads.readWakeLimit`, `nixie.threads.setWakeLimit`                                 |
 
 Use `message` for the words in a thread opening or post. Give a scheduled opening `message` and
-`when`, and optionally `agentID`. Give a reminder `name`, `note`, `when` and the existing
-`threadID`. When due, the reminder posts once to that thread and reaches all current participants.
-Use `agents.choose-default({ agentID })` to change the default agent for future threads.
+`when`, and optionally `agentID`. To bring a note back to a thread at a time, set a trigger with
+`when`, `note` and the existing `threadID`. When it fires, nixie posts the note to that thread and
+wakes its agents. Use `agents.choose-default({ agentID })` to change the default agent for future
+threads.
 
 Replace `tasks.post`, `tasks.message`, `tasks.send`, `tasks_message` and `nixie.tasks.message` with
 the post call for your client, agent or script. Check the receipt to see whether the post woke
@@ -129,9 +130,9 @@ anyone. To send results to another thread, post them there. Remove any script lo
 task completion or for an automatic report.
 
 To replace `tasks.create`, `tasks_create` or `nixie.tasks.create`, use a thread opening, a scheduled
-opening or a reminder. To change or stop a future start, look up the reminder, schedule or trigger
-ID. Edit or cancel a reminder or schedule by that ID. If you need a different event, stop the
-trigger and set it again. Schedule edits and cancellations affect future openings.
+opening or a trigger with a note. To change or stop a future start, look up the schedule or trigger
+ID. Edit or cancel a schedule by that ID. To change what a trigger waits for, stop it and set
+another. Schedule edits and cancellations affect future openings.
 
 Replace `tasks.list`, `tasks.read` and `tasks.runs` with the list and history calls above. Use
 `kernel.questions` to read approval cards, and `kernel.activity` to read settled activity in place

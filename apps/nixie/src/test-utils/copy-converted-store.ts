@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { seedCancelledReminders } from './seed-cancelled-reminders.ts';
 import type { InstalledStore } from './write-installed-store.ts';
 
 // Copies a store whose tasks an earlier release turned into threads. Its story is invented, and its
@@ -16,6 +17,7 @@ export async function copyConvertedStore(folder: string): Promise<InstalledStore
 
   await writeFile(dataPath, Bun.gunzipSync(packed), { mode: 0o600 });
   await writeFile(rootKeyPath, rootKey, { mode: 0o600 });
+  await seedCancelledReminders(dataPath);
 
   return { dataPath, rootKeyPath };
 }

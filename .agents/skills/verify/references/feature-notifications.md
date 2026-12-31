@@ -1,8 +1,7 @@
 # notifications
 
 nixie sends each browser with notices on a single notice with one question per waiting card. Alerts
-wait while the user has nixie on screen. The model can send a separate message, and nixie sends the
-name of each reminder when it comes due.
+wait while the user has nixie on screen. The model can send a separate message.
 
 ## Sub-features
 
@@ -13,9 +12,7 @@ name of each reminder when it comes due.
 - silent change: after an answer, a push that replaces the text and makes no sound.
 - message: on a fresh install, `notifications_send` sends a message without raising a card. An
   urgent message goes through during quiet hours.
-- reminder: when a reminder comes due, nixie sends its name. See the
-  [reminders map](feature-reminders.md).
-- quiet hours: reminders, ordinary messages and non-urgent alerts wait until quiet hours end.
+- quiet hours: ordinary messages and non-urgent alerts wait until quiet hours end.
 - blocked and unsupported browsers: the page says what to do. Can't be driven: the test build's
   browser always gives its permission.
 

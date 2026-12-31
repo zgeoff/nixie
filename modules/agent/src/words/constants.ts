@@ -2,7 +2,7 @@
 // output.
 export const OUTSIDE_TEXT_MARK = 'outside-text';
 
-// The field mark on a field that holds text a model wrote, such as a reminder's note.
+// The field mark on a field that holds text a model wrote, such as a trigger's note.
 export const MODEL_TEXT_MARK = 'model-text';
 
 // The marks of fields where a model writes text for a stored value: a short ID, or a time.

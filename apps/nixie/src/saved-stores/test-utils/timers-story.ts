@@ -3,58 +3,16 @@ import { z } from 'zod';
 import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// Reminders come, move and go. Schedules open fresh threads at repeating times.
+// Schedules open fresh threads at one time and at repeating times.
 export const TIMERS_STORY: StoryPart = {
   feature: 'timers',
   write: async (nixie) => {
-    await writeSingleTimes(nixie);
     await writeOpening(nixie);
     await writeSchedules(nixie);
-    await writeMoves(nixie);
     await writeScheduledThreads(nixie);
   },
-  reads: [
-    { operation: 'reminders.list', input: {} },
-    { operation: 'conversation.list-schedules', input: {} },
-
-    { operation: 'conversation.list-schedules', input: {} },
-  ],
+  reads: [{ operation: 'conversation.list-schedules', input: {} }],
 };
-
-const DUE_TIMERS = 'timers.due-timers';
-
-async function writeSingleTimes(nixie: StoryNixie): Promise<void> {
-  await writeReminder(nixie, 'Water the tulips', 1);
-
-  const moved = await writeReminder(nixie, 'Order the seed potatoes', 200);
-  const cancelled = await writeReminder(nixie, 'Sharpen the shears', 200);
-  const forgotten = await writeReminder(nixie, 'Hide the birthday trowel', 200);
-
-  await nixie.act('reminders.edit', {
-    reminderID: moved,
-    when: { at: STORY_START_MS + 300 * HOUR_MS },
-  });
-
-  await nixie.act('reminders.cancel', { reminderID: cancelled });
-  await nixie.act('reminders.forget', { reminderID: forgotten });
-
-  nixie.advance(HOUR_MS);
-
-  await nixie.runWorker(DUE_TIMERS);
-}
-
-const setReminder = z.object({ reminderID: z.string() });
-
-async function writeReminder(nixie: StoryNixie, note: string, hours: number): Promise<string> {
-  const set = await nixie.act('reminders.set', {
-    threadID: 'conversation',
-    name: 'Garden',
-    note,
-    when: { at: STORY_START_MS + hours * HOUR_MS },
-  });
-
-  return setReminder.parse(set).reminderID;
-}
 
 const createdSchedule = z.object({ scheduleID: z.string() });
 
@@ -116,27 +74,8 @@ async function writeRepeatingThread(
   });
 }
 
-// Skip one reminder, move its next time and let it come due before cancelling.
-async function writeMoves(nixie: StoryNixie): Promise<void> {
-  const repeating = await nixie.act('reminders.set', {
-    threadID: 'conversation',
-    name: 'Garden',
-    note: 'Count the slugs',
-    when: { schedule: { repeat: { frequency: 'daily', at: ['04:00'] } } },
-  });
-
-  const reminderID = setReminder.parse(repeating).reminderID;
-
-  await nixie.act('reminders.skip', { reminderID });
-  await nixie.act('reminders.snooze', { reminderID, untilMs: STORY_START_MS + 47 * HOUR_MS });
-
-  nixie.advance(48 * HOUR_MS);
-
-  await nixie.runWorker(DUE_TIMERS);
-  await nixie.act('reminders.cancel', { reminderID });
-}
-
 const scheduledThread = z.object({ scheduleID: z.string() });
+const DUE_TIMERS = 'timers.due-timers';
 
 async function writeScheduledThreads(nixie: StoryNixie): Promise<void> {
   const openingAtMs = STORY_START_MS + 50 * HOUR_MS;
@@ -160,7 +99,8 @@ async function writeScheduledThreads(nixie: StoryNixie): Promise<void> {
     scheduleID: scheduledThread.parse(cancelled).scheduleID,
   });
 
-  nixie.advance(HOUR_MS);
+  // To the opening's own time, so the store holds a one-time schedule that opened.
+  nixie.advance(openingAtMs - STORY_START_MS);
 
   await nixie.runWorker(DUE_TIMERS);
 }

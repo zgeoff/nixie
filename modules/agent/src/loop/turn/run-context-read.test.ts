@@ -130,9 +130,9 @@ test('it keeps a block that quotes what a late result changed, once the result i
   await ctx.say('Hi.');
   await ctx.settle();
 
-  ctx.hooks.changed = { operation: 'reminders.set', text: 'Post the letter' };
+  ctx.hooks.changed = { operation: 'triggers.set', text: 'Post the letter' };
 
-  const late = await ctx.tell('The reminder is set.');
+  const late = await ctx.tell('The trigger is set.');
 
   await ctx.settle();
 
@@ -162,9 +162,9 @@ test('it keeps such a block when the result is forgotten after a restart', async
   await ctx.say('Hi.');
   await ctx.settle();
 
-  ctx.hooks.changed = { operation: 'reminders.set', text: 'Post the letter' };
+  ctx.hooks.changed = { operation: 'triggers.set', text: 'Post the letter' };
 
-  const late = await ctx.tell('The reminder is set.');
+  const late = await ctx.tell('The trigger is set.');
 
   await ctx.settle();
   await ctx.restart();
@@ -197,9 +197,9 @@ test('it keeps such a block when the result is forgotten after a summary, which 
   await ctx.say('Hi.');
   await ctx.settle();
 
-  ctx.hooks.changed = { operation: 'reminders.set', text: 'Post the letter' };
+  ctx.hooks.changed = { operation: 'triggers.set', text: 'Post the letter' };
 
-  const late = await ctx.tell('The reminder is set.');
+  const late = await ctx.tell('The trigger is set.');
 
   await ctx.settle();
 
@@ -234,7 +234,7 @@ test('it keeps a block that quotes a late change when the result is forgotten as
   await ctx.say('Hi.');
   await ctx.settle();
 
-  ctx.hooks.changed = { operation: 'reminders.set', text: 'Post the letter' };
+  ctx.hooks.changed = { operation: 'triggers.set', text: 'Post the letter' };
 
   ctx.asking.next = () => {
     asked.resolve();
@@ -242,7 +242,7 @@ test('it keeps a block that quotes a late change when the result is forgotten as
     return answered.promise;
   };
 
-  const late = await ctx.tell('The reminder is set.');
+  const late = await ctx.tell('The trigger is set.');
 
   await asked.promise;
 

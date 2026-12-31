@@ -39,13 +39,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
   const makeMemory = (canRecall: boolean): ContextSource =>
     makeMemoryContext({
       canRecall,
-      relatedAfter: [
-        'reminders.set',
-        'conversation.create',
-        'coding.start',
-        'skills.write',
-        'skills.edit',
-      ],
+      relatedAfter: ['conversation.create', 'coding.start', 'skills.write', 'skills.edit'],
       nowMs: needs.nowMs,
       newID: needs.newID,
       ownerName: needs.ownerName,

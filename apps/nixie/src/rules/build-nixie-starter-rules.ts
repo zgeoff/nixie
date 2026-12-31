@@ -26,13 +26,6 @@ export function buildNixieBaseRules(): readonly RuleInput[] {
       note: 'A change that stays inside nixie and can be undone never asks.',
     },
     {
-      name: 'allow-reminder-cancel',
-      ruling: 'allow',
-      effects: ['reminders.cancel', 'reminders.skip', 'reminders.snooze'],
-      impact: { destinations: 'none' },
-      note: "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.",
-    },
-    {
       name: 'deny-blocked',
       ruling: 'deny',
       impact: {

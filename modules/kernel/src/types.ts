@@ -288,7 +288,6 @@ export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
   readonly action: ActionOrigin & {
     readonly id: ActionID;
     readonly askedAtMs: number;
-    readonly appliedAtMs: number;
     readonly widensAccess: boolean;
 
     // The log seq of the action's own start, the same when it applies after an answer, so a

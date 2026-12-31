@@ -501,7 +501,7 @@ test('it skips an ask rule for an action one of its except blocks covers whole',
   const allow = buildMockStoredRule({
     name: 'allow-forgets',
     ruling: 'allow',
-    effects: ['notebook.forget', 'reminders.forget'],
+    effects: ['notebook.forget', 'triggers.forget'],
   });
 
   const ask = buildMockStoredRule({
@@ -518,7 +518,7 @@ test('it skips an ask rule for an action one of its except blocks covers whole',
     ).kind,
     ctx.pick(
       [allow, ask],
-      buildMockRuledAction({ operation: 'reminders.forget', effects: ['reminders.forget'] }),
+      buildMockRuledAction({ operation: 'triggers.forget', effects: ['triggers.forget'] }),
     ).kind,
   ]).toStrictEqual(['allow', 'ask']);
 });
@@ -596,7 +596,7 @@ test('it keeps an ask rule in force when its block names only an absent effect',
     ctx.pick([rule], buildMockRuledAction()),
     ctx.pick(
       [rule],
-      buildMockRuledAction({ operation: 'reminders.set', effects: ['reminders.set'] }),
+      buildMockRuledAction({ operation: 'triggers.set', effects: ['triggers.set'] }),
     ),
   ]).toStrictEqual([
     {
@@ -605,7 +605,7 @@ test('it keeps an ask rule in force when its block names only an absent effect',
       credits: [rule],
       held: { by: 'ask-rule', rule: 'ask-notes' },
     },
-    { kind: 'ask', text: 'no rule allows reminders.set', credits: [], held: { by: 'no-rule' } },
+    { kind: 'ask', text: 'no rule allows triggers.set', credits: [], held: { by: 'no-rule' } },
   ]);
 });
 

@@ -376,10 +376,10 @@ test.each([
   },
   {
     file: 'apps/web/src/system/activity/activity-page.tsx',
-    source: "const to = '/reminders';\n",
+    source: "const to = '/triggers';\n",
     data: {
-      name: '/reminders',
-      owner: 'reminders',
+      name: '/triggers',
+      owner: 'triggers',
       namer: 'the web client outside its features',
     },
   },
@@ -399,7 +399,7 @@ test.each([
   },
   {
     what: 'a name of a package that it depends on',
-    file: 'modules/reminders/src/constants.ts',
+    file: 'modules/time/src/constants.ts',
     source: "export const SET = 'timers.set';\n",
   },
   {

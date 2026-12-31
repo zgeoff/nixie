@@ -16,14 +16,13 @@ async function setupTest() {
   const stamp = kit.operation({
     description: 'Stamps a bed with the times of the call.',
     input: z.object({ name: z.string() }),
-    output: z.object({ askedAtMs: z.number(), appliedAtMs: z.number(), startedSeq: z.number() }),
+    output: z.object({ askedAtMs: z.number(), startedSeq: z.number() }),
     impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
     describe: (input) => ({ sentence: `Stamp ${input.name}.`, fields: [] }),
     apply: (tx) =>
       Promise.resolve(
         done({
           askedAtMs: tx.action.askedAtMs,
-          appliedAtMs: tx.action.appliedAtMs,
           startedSeq: tx.action.startedSeq,
         }),
       ),
@@ -282,7 +281,7 @@ test('it applies an answered action with the time of its original call as askedA
       result: {
         kind: 'done',
         actionID: expect.any(String),
-        value: { askedAtMs: 5000, appliedAtMs: 8000, startedSeq: expect.any(Number) },
+        value: { askedAtMs: 5000, startedSeq: expect.any(Number) },
         sources: [],
       },
     },
@@ -311,7 +310,7 @@ test('it applies an answered action with the seq of its own start, before a chan
         result: {
           kind: 'done',
           actionID: expect.any(String),
-          value: { askedAtMs: 5000, appliedAtMs: 5000, startedSeq: headSeq + 1 },
+          value: { askedAtMs: 5000, startedSeq: headSeq + 1 },
           sources: [],
         },
       },
@@ -381,7 +380,7 @@ test('it applies an action allowed at once with the seq of its own start', async
   expect(stamped).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { askedAtMs: 5000, appliedAtMs: 5000, startedSeq: headSeq + 1 },
+    value: { askedAtMs: 5000, startedSeq: headSeq + 1 },
     sources: [],
     changed: 'south',
   });

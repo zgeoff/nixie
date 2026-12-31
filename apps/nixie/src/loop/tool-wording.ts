@@ -54,23 +54,12 @@ export const TOOL_WORDING = {
       'kernel.activity': 'To find what was done, use actions_list.',
     },
   },
-  'reminders.set': {
-    alongside: {
-      'conversation.schedule': 'To open a fresh thread each time, use threads_schedule.',
-      'threads.wait': 'To hear of something that happens, use triggers_set.',
-    },
-  },
-  'reminders.list': {
-    alongside: { 'threads.list-waits': 'What you wait for with triggers_set is in triggers_list.' },
-  },
   'conversation.schedule': {
-    alongside: { 'reminders.set': 'To bring a note to an existing thread, use reminders_set.' },
+    alongside: { 'threads.wait': 'To bring a note to an existing thread, use triggers_set.' },
   },
   'threads.wait': {
     clientFields: ['threadID'],
     alongside: {
-      'reminders.set':
-        'For a note that comes into a thread at a time, once or on a repeat, use reminders_set.',
       'conversation.schedule': 'To open a fresh thread at a time, use threads_schedule.',
     },
   },
@@ -92,7 +81,6 @@ export const TOOL_WORDING = {
   'time.postpone': {
     alongside: {
       'threads.list-waits': 'triggers_list gives the triggerID.',
-      'reminders.snooze': 'To move the next time of a reminder, use reminders_snooze.',
     },
   },
   'rules.propose-mandate': {

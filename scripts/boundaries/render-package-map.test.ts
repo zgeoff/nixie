@@ -5,10 +5,10 @@ test('it renders each package by folder and kind, with what it holds and its sub
   const map = renderPackageMap(
     [
       {
-        folder: 'modules/reminders',
+        folder: 'modules/schedules',
         group: 'modules',
-        name: '@heynixie/reminders',
-        description: 'reminders',
+        name: '@heynixie/schedules',
+        description: 'schedules',
         kind: 'feature',
         exportKeys: ['.'],
         dependencyNames: [],
@@ -40,7 +40,7 @@ test('it renders each package by folder and kind, with what it holds and its sub
       '| Package             | Kind    | Holds         | Subpaths beside `.` |',
       '| ------------------- | ------- | ------------- | ------------------- |',
       '| `modules/events`    | core    | the event log | `./test-utils`      |',
-      '| `modules/reminders` | feature | reminders     |                     |',
+      '| `modules/schedules` | feature | schedules     |                     |',
       '| `libs/wire`         | lib     | frames        |                     |',
     ].join('\n'),
   );

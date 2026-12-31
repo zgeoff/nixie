@@ -835,7 +835,7 @@ test.each([true, false])(
   },
 );
 
-test.each(['threads.message', 'files.file', 'notebook.note', 'reminders.reminder'])(
+test.each(['threads.message', 'files.file', 'notebook.note', 'memory.item'])(
   'it refreshes an open drawing after erasing a %s without losing the edit',
   async (type) => {
     const ctx = setupTest();

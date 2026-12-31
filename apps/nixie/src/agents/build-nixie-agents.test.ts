@@ -24,7 +24,7 @@ interface NewAgent {
   readonly memory?: boolean;
 }
 
-interface ReminderInbox {
+interface ThreadInbox {
   readonly threadID: string;
   readonly inboxID: string;
 }
@@ -101,7 +101,7 @@ async function setupTest() {
 
       return { agentID: created.value.agentID, actor: read.identity.actor };
     },
-    openReminderThread: async (agentID: string) => {
+    openThread: async (agentID: string) => {
       const nixie = readRunning().nixie;
 
       const opened = await nixie.you.act('conversation.create-thread', {
@@ -123,16 +123,14 @@ async function setupTest() {
 
       return { threadID, inboxID: participant.inboxID };
     },
-    setReminder: (actor: Actor, destination: ReminderInbox) =>
+    setTrigger: (actor: Actor, destination: ThreadInbox) =>
       readRunning()
-        .nixie.host.capability(actor, ['reminders.set'], {
+        .nixie.host.capability(actor, ['threads.wait'], {
           cause: [{ type: 'threads.thread', id: destination.inboxID }],
         })
-        .act('reminders.set', {
-          threadID: destination.threadID,
-          name: 'Gate',
+        .act('threads.wait', {
           note: 'Oil the gate',
-          when: { at: systemClock.now() + 3_600_000 },
+          when: { on: 'time.at', match: { at: systemClock.now() + 3_600_000 } },
         }),
     writeRule: async (body: RuleInput) => {
       const written = await readRunning().nixie.you.act('rules.change', { kind: 'write', body });
@@ -355,9 +353,9 @@ test('it shows what a new agent may do on its card, and no rule that names the a
   const nixie = ctx.readRunning().nixie;
 
   await ctx.writeRule({
-    name: 'no-reminders',
+    name: 'no-triggers',
     ruling: 'deny',
-    effects: ['reminders.set'],
+    effects: ['threads.wait'],
     agents: [await readAgentID(nixie)],
   });
 
@@ -572,9 +570,9 @@ test('it lets a rule that names an agent allow what asks the assistant', async (
 
 test('it lets an agent do with a tool it was given what a rule for every caller allows', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['reminders_set'] });
-  const destination = await ctx.openReminderThread(agent.agentID);
-  const set = await ctx.setReminder(agent.actor, destination);
+  const agent = await ctx.createAgent({ tools: ['triggers_set'] });
+  const destination = await ctx.openThread(agent.agentID);
+  const set = await ctx.setTrigger(agent.actor, destination);
 
   expect(set.kind).toBe('done');
 });
@@ -583,19 +581,19 @@ test.each(['deny', 'ask'] as const)(
   'it leaves an agent out of a rule to %s that names the assistant alone',
   async (ruling) => {
     const ctx = await setupTest();
-    const agent = await ctx.createAgent({ tools: ['reminders_set'] });
-    const destination = await ctx.openReminderThread(agent.agentID);
+    const agent = await ctx.createAgent({ tools: ['triggers_set'] });
+    const destination = await ctx.openThread(agent.agentID);
 
     const nixie = ctx.readRunning().nixie;
 
     await ctx.writeRule({
-      name: 'assistant-reminders',
+      name: 'assistant-triggers',
       ruling,
       agents: [await readAgentID(nixie)],
-      effects: ['reminders.set'],
+      effects: ['threads.wait'],
     });
 
-    const set = await ctx.setReminder(agent.actor, destination);
+    const set = await ctx.setTrigger(agent.actor, destination);
 
     expect(set.kind).toBe('done');
   },
@@ -827,21 +825,15 @@ test('it withdraws an open approval after the agent loses the tool', async () =>
   expect(open.value).toStrictEqual([]);
 });
 
-test('it previews approvals and scheduled threads on the retirement card and keeps the thread reminder', async () => {
+test('it previews approvals and scheduled threads on the retirement card', async () => {
   const ctx = await setupTest();
   const agent = await ctx.createAgent({ tools: ['notebook_forget', 'notebook_write'] });
-  const destination = await ctx.openReminderThread(agent.agentID);
+
+  await ctx.openThread(agent.agentID);
 
   const nixie = ctx.readRunning().nixie;
   const agentID = inputField.id('agents.agent').parse(agent.agentID);
   const when = { at: systemClock.now() + 3_600_000 };
-
-  const reminder = await nixie.you.act('reminders.set', {
-    threadID: destination.threadID,
-    name: 'Check the hinge',
-    note: 'Check whether the gate closes.',
-    when,
-  });
 
   const schedule = await nixie.you.act('conversation.schedule', {
     agentID,
@@ -849,7 +841,7 @@ test('it previews approvals and scheduled threads on the retirement card and kee
     when,
   });
 
-  invariant(reminder.kind === 'done' && schedule.kind === 'done');
+  invariant(schedule.kind === 'done');
 
   await ctx.writeRule({
     name: 'profile changes',
@@ -907,17 +899,15 @@ test('it previews approvals and scheduled threads on the retirement card and kee
   });
 
   const remaining = await nixie.you.act('kernel.questions', { state: 'open' });
-  const reminders = await nixie.you.act('reminders.list', {});
   const schedules = await nixie.you.act('conversation.list-schedules', {});
 
   invariant(remaining.kind === 'done');
-  invariant(reminders.kind === 'done' && schedules.kind === 'done');
+  invariant(schedules.kind === 'done');
 
   expect({
     answer: answer.kind,
     fields: card.description.value.fields,
     remaining: remaining.value,
-    reminders: reminders.value.reminders.map((item) => item.reminderID),
     schedules: schedules.value.items.map((item) => [item.scheduleID, item.state]),
   }).toStrictEqual({
     answer: 'done',
@@ -927,7 +917,6 @@ test('it previews approvals and scheduled threads on the retirement card and kee
       { label: 'Scheduled thread to cancel', value: 'Inspect the latch.' },
     ],
     remaining: [],
-    reminders: [reminder.value.reminderID],
     schedules: [[schedule.value.scheduleID, 'cancelled']],
   });
 });
@@ -1000,14 +989,14 @@ test('it keeps an agent the grant of its memory tools when you turn memory off',
 
 test('it knows each agent and its actor again at the next start', async () => {
   const ctx = await setupTest();
-  const agent = await ctx.createAgent({ tools: ['reminders_set'] });
-  const destination = await ctx.openReminderThread(agent.agentID);
+  const agent = await ctx.createAgent({ tools: ['triggers_set'] });
+  const destination = await ctx.openThread(agent.agentID);
 
   await stopTestNixie(ctx.readRunning().nixie);
 
   await ctx.start();
 
-  const set = await ctx.setReminder(agent.actor, destination);
+  const set = await ctx.setTrigger(agent.actor, destination);
 
   expect(set.kind).toBe('done');
 });

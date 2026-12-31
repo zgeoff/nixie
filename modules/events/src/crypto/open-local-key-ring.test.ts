@@ -46,7 +46,7 @@ test('it gives different fingerprints for different purposes', () => {
   const value = new TextEncoder().encode('synthetic key');
 
   expect(keyRing.fingerprint('conversation', value)).not.toStrictEqual(
-    keyRing.fingerprint('reminders', value),
+    keyRing.fingerprint('triggers', value),
   );
 });
 

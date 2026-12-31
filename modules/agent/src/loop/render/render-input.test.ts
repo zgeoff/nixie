@@ -54,14 +54,14 @@ test('it frames a delivered message in a system element of its type, with a bloc
   const ctx = setupTest();
 
   const rendered = renderInput(
-    { ...ctx.message, shortID: 'c4kf2', messageType: 'reminder' },
+    { ...ctx.message, shortID: 'c4kf2', messageType: 'trigger' },
     { kind: 'present', payload: { text: 'Dentist at 9.', from: 'sender' } },
     ctx.frame,
   );
 
   expect(rendered).toBe(
     [
-      '<system-message type="reminder" id="0a1b2c3d4e5f" at="Tue 13 Oct, 14:05, Sydney">',
+      '<system-message type="trigger" id="0a1b2c3d4e5f" at="Tue 13 Oct, 14:05, Sydney">',
       'Dentist at 9.',
       '</system-message id="0a1b2c3d4e5f">',
     ].join('\n'),

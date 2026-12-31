@@ -182,7 +182,7 @@ async function setupTest() {
     // A rule that lets the assistant do more.
     buildWideningRule: (name: string): InputOf<'rules.change'> => ({
       kind: 'write',
-      body: { name, ruling: 'allow', effects: ['reminders.write'] },
+      body: { name, ruling: 'allow', effects: ['triggers.write'] },
     }),
 
     // Taps for one act, as the browser does with the options it asked for.
@@ -806,7 +806,7 @@ test('it runs a press refused for a tap once, under the same ID, when it comes w
 
   const input: InputOf<'rules.change'> = {
     kind: 'write',
-    body: { name: 'ferns', ruling: 'allow', effects: ['reminders.write'] },
+    body: { name: 'ferns', ruling: 'allow', effects: ['triggers.write'] },
   };
 
   const first = await laptop.client.act('rules.change', input, press);
@@ -883,7 +883,7 @@ test('it forgets a deny only with the tap that retiring it takes', async () => {
 
   await laptop.client.act('rules.change', {
     kind: 'write',
-    body: { name: 'no ferns', ruling: 'deny', effects: ['reminders.write'] },
+    body: { name: 'no ferns', ruling: 'deny', effects: ['triggers.write'] },
   });
 
   const listed = await laptop.client.act('rules.list', {});
@@ -925,7 +925,7 @@ test('it approves a card with a tap, and opens no window for a card that had cha
     .capability(nixie.actors.assistant, ['rules.change'])
     .act('rules.change', {
       kind: 'write',
-      body: { name: 'ferns', ruling: 'allow', effects: ['reminders.write'] },
+      body: { name: 'ferns', ruling: 'allow', effects: ['triggers.write'] },
     });
 
   invariant(asked.kind === 'asked', `the proposal ended ${asked.kind}`);
@@ -951,7 +951,7 @@ test('it approves a card with a tap, and opens no window for a card that had cha
 
   const widened = await laptop.client.act('rules.change', {
     kind: 'write',
-    body: { name: 'moss', ruling: 'allow', effects: ['reminders.write'] },
+    body: { name: 'moss', ruling: 'allow', effects: ['triggers.write'] },
   });
 
   const questions = await laptop.client.act('kernel.questions', { state: 'open' });

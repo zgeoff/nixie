@@ -53,7 +53,6 @@ import { buildNixieRecordings } from './build-nixie-recordings.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import { buildNixieTexts } from './build-nixie-texts.ts';
-import { buildThreadLink } from './build-thread-link.ts';
 import {
   DEFAULT_RATES_URL,
   FAILED_PAGES_KEPT,
@@ -300,9 +299,6 @@ export function buildNixieFeatures(
         assistant.threads.readCause,
       ),
 
-    // A tap on a due reminder's notice opens the thread it came to, and quiet hours hold it.
-    notifyDue: (wired, name, threadID) =>
-      notifications.notify(wired, { text: name, isUrgent: false, link: buildThreadLink(threadID) }),
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,

@@ -20,7 +20,7 @@ interface MessagesUse extends Attachable {
 }
 
 // A feature's way to reach any thread. List the result in the feature's uses. Each type is stored
-// under the feature's name, such as reminders.due.
+// under the feature's name, such as time.came.
 export function createMessagesUse<const Types extends MessageTypes>(
   types: Types,
 ): Threads<Types> & MessagesUse {

@@ -342,16 +342,16 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
     'kernel.questions': [buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })],
   });
 
-  const gate = stub.hold('reminders.list');
+  const gate = stub.hold('threads.list-waits');
 
   const garden: WebModule<string> = {
     name: 'garden',
     subjects: {
       types: ['garden.bed'],
       name: async (_subject, read) => {
-        const listed = await read('reminders.list', {});
+        const listed = await read('threads.list-waits', {});
 
-        return `one of ${listed.reminders.length} beds`;
+        return `one of ${listed.length} beds`;
       },
     },
   };
@@ -400,17 +400,17 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
     'kernel.questions': [buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] })],
   });
 
-  stub.hold('reminders.list');
+  stub.hold('threads.list-waits');
 
   const garden: WebModule<string> = {
     name: 'garden',
-    watches: [{ eventKindPrefix: 'garden.', operations: ['reminders.list'] }],
+    watches: [{ eventKindPrefix: 'garden.', operations: ['threads.list-waits'] }],
     subjects: {
       types: ['garden.bed'],
       name: async (_subject, read) => {
-        const listed = await read('reminders.list', {});
+        const listed = await read('threads.list-waits', {});
 
-        return `one of ${listed.reminders.length} beds`;
+        return `one of ${listed.length} beds`;
       },
     },
   };
@@ -438,7 +438,9 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
 
   const approve = await rendered.findByRole('button', { name: 'Water' });
 
-  const countReads = () => stub.calls.filter((call) => call.operation === 'reminders.list').length;
+  const countReads = () =>
+    stub.calls.filter((call) => call.operation === 'threads.list-waits').length;
+
   const before = countReads();
 
   streams.opened[0]?.push({

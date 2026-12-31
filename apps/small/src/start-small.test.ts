@@ -1,15 +1,22 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { LogFields } from '@heynixie/kernel';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { defineFeature } from '@heynixie/kernel';
+import type { Feature, LogFields } from '@heynixie/kernel';
 import { createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import { readStoreRows } from '@heynixie/secrets/test-utils';
 import { openInstalledStore, restoreBackup, writeBackup } from '@heynixie/store-sqlite';
 import { seedRestoreStage, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { threads } from '@heynixie/threads';
 import { createTempDir } from '@zgeoff/testing/fs';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { buildSmall } from './build-small.ts';
+import { ROLES } from './constants.ts';
 import { installSmall } from './install-small.ts';
-import { startSmall } from './start-small.ts';
+import { startOnStore, startSmall } from './start-small.ts';
+import { listSmallSurfaces } from './surfaces/list-small-surfaces.ts';
 
 async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
   const folder = createTempDir('small-start').path;
@@ -87,6 +94,68 @@ async function setupTest(rootKey = crypto.getRandomValues(new Uint8Array(32))) {
   return {
     start,
     lines,
+
+    // Posts a due reminder as a release with reminders did, through a feature of that name.
+    postOldReminder: async () => {
+      const arrival = z.object({
+        name: z.string(),
+        note: z.string(),
+        setFor: z.string(),
+        late: z.string().nullable(),
+      });
+
+      const due = threads.messages.type({ value: arrival });
+
+      const kit = defineFeature<object>()({
+        name: 'reminders',
+        subjects: {},
+        migrations: [],
+        uses: { messages: threads.messages.use({ due }) },
+      });
+
+      const older = await startOnStore(parts, ROLES, (actors, options) => {
+        const small = buildSmall(actors, options, listSmallSurfaces);
+        const features: readonly Feature[] = small.plan.features;
+
+        return {
+          ...small,
+          plan: { ...small.plan, features: [...features, kit.feature({ operations: {} })] },
+        };
+      });
+
+      invariant(older.kind === 'started', () => `the start ended ${JSON.stringify(older)}`);
+
+      await older.host.writePorts(async (wired) => {
+        await older.built.openConversation(wired);
+
+        await kit.uses.messages.deliver(wired, CONVERSATION_THREAD_ID, 'due', {
+          key: 'reminder-1',
+          value: { name: 'Vents', note: 'Open the vents', setFor: 'Monday at 07:00', late: null },
+          wake: false,
+        });
+      });
+
+      await older.host.stop({ graceMs: 0 });
+    },
+
+    // Every message of the conversation, as your own client reads it on a started distribution.
+    readConversation: async () => {
+      const small = await startSmall(parts);
+
+      invariant(small.kind === 'started', () => `the start ended ${JSON.stringify(small)}`);
+
+      onTestFinished(async () => {
+        await small.host.stop({ graceMs: 0 });
+      });
+
+      const you = small.host.capability(small.actors.owner, small.capabilities.for('you'));
+
+      const read = await you.act('conversation.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value;
+    },
 
     // The name of every table in the store of the stopped distribution.
     readTableNames: async () => {
@@ -244,4 +313,14 @@ test('it starts with a root key of words and spaces that the mark for a secret h
   expect(ctx.lines.at(-1)).toBe(
     JSON.stringify({ event: 'shed.said', note: 'the secret removed the weeds' }),
   );
+});
+
+test('it opens a reminder that an older release posted as its own kind of message', async () => {
+  const ctx = await setupTest();
+
+  await ctx.postOldReminder();
+
+  const read = await ctx.readConversation();
+
+  expect(JSON.stringify(read)).toContain('Reminder: Open the vents');
 });

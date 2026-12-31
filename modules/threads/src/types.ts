@@ -28,7 +28,7 @@ export interface MessageWords<V = unknown> {
   // formatWords gives.
   readonly formatUserWords?: (shown: Shown<V>) => string;
 
-  // The kind of element that holds it, such as reminder, or owner for words that stand for the
+  // The kind of element that holds it, such as trigger, or owner for words that stand for the
   // user's, such as an opening message. Left out, it is message.
   readonly pickShownAs?: (value: V) => string;
 

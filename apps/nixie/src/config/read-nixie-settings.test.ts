@@ -212,7 +212,7 @@ test.each([
   ['NIXIE_TEST_STAND_INS', {}],
   ['NIXIE_MODEL_KEY_PATH', {}],
   ['NIXIE_NOTEBOOK_MAX_NOTES', {}],
-  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', {}],
+  ['NIXIE_TRIGGERS_MIN_GAP_MINUTES', {}],
   [
     'NIXIE_BACKUP_DIR',
     { hint: expect.stringMatching(/^scheduled backups have stopped, .*nixie backup --to/u) },

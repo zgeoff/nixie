@@ -55,7 +55,7 @@ the control "Change it". Queue a second reply for the turn that your answer to t
 card is under "Approvals".
 
 To check that nixie cuts a password out of a page that repeats it, have the assistant open
-`https://tide-shop.example/reminder?name=marlow` and read it.
+`https://tide-shop.example/details?name=marlow` and read it.
 
 On a fresh test build, save a fixture entry for `https://tide-shop.example` with username `reed` and
 password `lantern-fern-47`. Open `https://tide-shop.example/partner-sign-in` and use `vault_sign_in`

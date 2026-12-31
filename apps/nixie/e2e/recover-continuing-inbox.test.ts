@@ -7,7 +7,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startGoogleTestNixie } from '../src/google/test-utils/start-google-test-nixie.ts';
 
-test('it keeps an ordinary inbox through a thread reminder, approval restart, and silent cross-thread send', async () => {
+test('it keeps an ordinary inbox through a thread trigger, approval restart, and silent cross-thread send', async () => {
   const ctx = await startGoogleTestNixie(true);
   const connected = await ctx.connect();
 
@@ -50,8 +50,8 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
     end: '2027-03-02T11:25:00Z',
   });
 
-  const reminder = 'Compare the harbor shuttle times again.';
-  const opening = 'Compare today’s harbor shuttle times and remind me daily.';
+  const note = 'Compare the harbor shuttle times again.';
+  const opening = 'Compare today’s harbor shuttle times and again each day.';
   const comparison = 'The morning shuttle is fifteen minutes faster.';
   const mail = 'A gangway is closed';
 
@@ -90,12 +90,13 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
     {
       toolUses: [
         {
-          name: 'reminders_set',
+          name: 'triggers_set',
           input: {
-            name: 'Shuttle times',
-            note: reminder,
-            threadID,
-            when: { schedule: { repeat: { frequency: 'daily', at: ['09:15'] }, zone: 'UTC' } },
+            note,
+            when: {
+              on: 'time.repeats',
+              match: { schedule: { repeat: { frequency: 'daily', at: ['09:15'] }, zone: 'UTC' } },
+            },
           },
         },
         {
@@ -148,25 +149,18 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
 
   expect(JSON.stringify(ctx.requests[1]?.messages.at(-1))).toInclude('Harbor shuttle, evening');
 
-  const setReminders = await ctx.nixie.you.act('reminders.list', {});
+  const readTimeTriggers = async () => {
+    const listed = await ctx.nixie.you.act('threads.list-waits', {});
 
-  invariant(setReminders.kind === 'done', 'the reminder could be read before it came due');
+    invariant(listed.kind === 'done', 'the triggers could be listed');
 
-  const [setReminder] = setReminders.value.reminders;
+    return listed.value.filter((trigger) => trigger.on === 'time.repeats');
+  };
 
-  invariant(setReminder, 'the agent set the reminder');
+  const timeTriggers = await readTimeTriggers();
 
-  expect(setReminders.value.reminders).toStrictEqual([
-    {
-      reminderID: setReminder.reminderID,
-      name: 'Shuttle times',
-      note: reminder,
-      state: 'scheduled',
-      timing: 'every day at 09:15 (always UTC)',
-      threadID,
-      nextAtMs: Date.parse('2027-03-01T09:15:00Z'),
-      cameAtMs: [],
-    },
+  expect(timeTriggers).toMatchObject([
+    { note, threadID, nextAt: Date.parse('2027-03-01T09:15:00Z') },
   ]);
 
   expect({
@@ -227,7 +221,7 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
   const arrived = await waitFor(async () => {
     const read = await readThread(threadID);
 
-    const notes = read.messages.filter((message) => message.text?.includes(reminder) === true);
+    const notes = read.messages.filter((message) => message.text?.includes(note) === true);
 
     expect(notes).toHaveLength(1);
 
@@ -235,7 +229,7 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
   });
 
   expect(arrived).toMatchObject({
-    author: { kind: 'reminder', reminderID: setReminder.reminderID },
+    author: { kind: 'feature', feature: 'conversation' },
     recipientMembershipIDs: [source.membershipID],
     text: expect.stringContaining('09:15'),
   });
@@ -272,9 +266,9 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
   const woken = JSON.stringify(ctx.requests[4]?.messages);
 
   expect(woken).toInclude(draftText);
-  expect(woken).toInclude(reminder);
+  expect(woken).toInclude(note);
   expect(woken).toInclude(mail);
-  expect(woken.indexOf(reminder)).toBeLessThan(woken.indexOf(mail));
+  expect(woken.indexOf(note)).toBeLessThan(woken.indexOf(mail));
   expect(JSON.stringify(ctx.requests[5]?.messages.at(-1))).toInclude('Waiting for');
 
   const [card] = await readCards();
@@ -475,11 +469,11 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
 
   const you = ctx.nixie.you;
 
-  const [transcript, boardTranscript, reminders, result, listed, restoredSource, currentBoard] =
+  const [transcript, boardTranscript, triggers, result, listed, restoredSource, currentBoard] =
     await Promise.all([
       you.act('agent.transcript', { threadID: source.inboxID }),
       you.act('agent.transcript', { threadID: board.inboxID }),
-      you.act('reminders.list', {}),
+      readTimeTriggers(),
       you.act('kernel.result', { actionID: card.actionID }),
       you.act('conversation.list', {}),
       readThread(threadID),
@@ -488,7 +482,6 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
 
   invariant(transcript.kind === 'done', 'the saved transcript survived restart');
   invariant(boardTranscript.kind === 'done', 'the board transcript could be read');
-  invariant(reminders.kind === 'done', 'the recurring reminder could be read');
   invariant(result.kind === 'done', 'the original calendar action could be read');
 
   const head = await ctx.nixie.host.readHeadSeq();
@@ -550,7 +543,7 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
   });
 
   const pickVisibleWords = (text: string) =>
-    [reminder, mail].find((words) => text.includes(words)) ?? text;
+    [note, mail].find((words) => text.includes(words)) ?? text;
 
   const collectVisibleText = (body: string, texts: readonly string[] = history) => {
     const request: unknown = JSON.parse(body);
@@ -620,12 +613,12 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
   });
 
   expect({
-    history: history.filter((text) => !text.includes(reminder) && !text.includes(mail)),
-    reminderNotes: history.filter((text) => text.includes(reminder)).length,
+    history: history.filter((text) => !text.includes(note) && !text.includes(mail)),
+    triggerNotes: history.filter((text) => text.includes(note)).length,
     savedInputs: [
       opening,
       packing,
-      reminder,
+      note,
       mail,
       unrelated,
       'Harbor shuttle, extra sailing',
@@ -637,7 +630,7 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
     boardRequests: boardRequests.length,
     reads: countReads('2027-03-02'),
     approvedInput: result.value.input,
-    nextNotes: reminders.value.reminders.map((item) => item.nextAtMs),
+    nextNotes: triggers.map((trigger) => (trigger.on === null ? null : trigger.nextAt)),
     silent: silent.toSorted(),
     peerWakes,
     toolSets: new Set(ctx.requests.map((request) => JSON.stringify(request.tools))).size,
@@ -655,11 +648,11 @@ test('it keeps an ordinary inbox through a thread reminder, approval restart, an
       followUp,
       followUpReply,
     ],
-    reminderNotes: 1,
+    triggerNotes: 1,
     savedInputs: [
       opening,
       packing,
-      reminder,
+      note,
       mail,
       unrelated,
       'Harbor shuttle, extra sailing',
