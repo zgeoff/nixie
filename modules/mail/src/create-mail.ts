@@ -65,6 +65,11 @@ export function createMail(options: MailOptions) {
         offers: MAIL_OFFERS,
         checkWait: (tx) => readWaitRefusal(tx),
         readMatchWords: (_tx, asked) => Promise.resolve(formatMailMatch(asked.match)),
+        readMatchUses: async (tx) => {
+          const mailbox = await readMailbox(tx);
+
+          return mailbox === null ? [] : [{ type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID }];
+        },
 
         readRecent: async (tx, asked) => {
           const mailbox = await readMailbox(tx);

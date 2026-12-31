@@ -98,7 +98,7 @@ export function buildListWaits(
           continue;
         }
 
-        const canFire = await readCanWake(tx, deps, row);
+        const canFire = await readCanWake(tx, deps, row, match);
 
         const when = { on: row.trigger_name, match };
 

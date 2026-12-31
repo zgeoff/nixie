@@ -4,6 +4,7 @@ import { findTimingRefusal } from './find-timing-refusal.ts';
 import { findWhenRefusal } from './find-when-refusal.ts';
 import { pickExpiresAtMs } from './pick-expires-at-ms.ts';
 import { pickWaitTriggers } from './pick-wait-triggers.ts';
+import { readMatchUses } from './read-match-uses.ts';
 import { toOfferedName } from './to-offered-name.ts';
 import type { Refused, TriggerDeps, WaitDraft } from './types.ts';
 
@@ -83,14 +84,14 @@ async function readHearerRefusal(
   const hearers = await deps.targets?.readHearers(tx.wired, {
     threadID: draft.target.id,
     needs,
-    uses: [],
+    uses: await readMatchUses(tx, deps, draft.when),
   });
 
   return hearers?.length === 0
     ? {
         kind: 'refused',
         path: 'threadID',
-        reason: `No agent in this thread could hear this trigger, because none of them may use ${needs}. Add an agent that may to the thread, or give one there that tool.`,
+        reason: `No agent in this thread could hear this trigger, because none of them may use ${needs} on what it waits for. Add an agent that may to the thread, or give one there that tool or account.`,
       }
     : null;
 }
