@@ -64,7 +64,7 @@ export function createTexts(options: TextsOptions) {
         readMatchUses: async (tx) => {
           const number = await readNumber(tx);
 
-          return number === null ? [] : [{ type: NUMBER_SUBJECT_TYPE, id: number.numberID }];
+          return number === null ? null : [{ type: NUMBER_SUBJECT_TYPE, id: number.numberID }];
         },
       }),
       keys: secrets.use({ type: 'provider-key' }),

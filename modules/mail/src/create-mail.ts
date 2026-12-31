@@ -68,7 +68,7 @@ export function createMail(options: MailOptions) {
         readMatchUses: async (tx) => {
           const mailbox = await readMailbox(tx);
 
-          return mailbox === null ? [] : [{ type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID }];
+          return mailbox === null ? null : [{ type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID }];
         },
 
         readRecent: async (tx, asked) => {
@@ -78,7 +78,9 @@ export function createMail(options: MailOptions) {
             mailbox !== null &&
             isUseAllowed(asked.onlyUses, { type: MAILBOX_SUBJECT_TYPE, id: mailbox.mailboxID });
 
-          return isAllowed ? readRecent(tx, options, asked) : [];
+          return isAllowed
+            ? readRecent(tx, options, { ...asked, mailboxID: mailbox.mailboxID })
+            : [];
         },
       }),
       files: files.use(),
@@ -149,6 +151,9 @@ const MOST_SHOWN_CHARS = 1000;
 
 interface RecentQuery {
   readonly match: MailMatch;
+
+  // The connected mailbox. The mail of one that you disconnected is no news to a wait on this one.
+  readonly mailboxID: string;
   readonly sinceMs: number;
   readonly limit: number;
 }
@@ -168,6 +173,7 @@ async function readRecent(
       before,
       limit: BATCH_ROWS,
       sinceMs: query.sinceMs,
+      mailboxID: query.mailboxID,
     });
 
     const mails = await readMails(tx, rows);

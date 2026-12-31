@@ -81,10 +81,17 @@ async function readHearerRefusal(
     return null;
   }
 
+  const uses = await readMatchUses(tx, deps, draft.when);
+
+  // The source refuses a wait itself while it can bring no news.
+  if (uses === null) {
+    return null;
+  }
+
   const hearers = await deps.targets?.readHearers(tx.wired, {
     threadID: draft.target.id,
     needs,
-    uses: await readMatchUses(tx, deps, draft.when),
+    uses,
   });
 
   return hearers?.length === 0

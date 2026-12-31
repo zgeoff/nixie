@@ -32,6 +32,11 @@ export async function readCanWake(
   }
 
   const uses = await readMatchUses(tx, deps, { on: row.trigger_name, match });
+
+  if (uses === null) {
+    return false;
+  }
+
   const hearers = await readWaitHearers(tx, deps, row, uses);
 
   return hearers.length > 0;

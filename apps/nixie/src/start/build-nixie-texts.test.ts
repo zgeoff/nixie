@@ -239,6 +239,23 @@ test('it gives a new wait the matching texts that came in a moment ago', async (
   });
 });
 
+test('it says that a trigger for texts cannot fire while no number is connected', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('threads.wait', { when: { on: 'texts.arrived', match: {} } });
+
+  const before = await ctx.you.act('threads.list-waits', {});
+
+  await ctx.you.act('texts.disconnect', {});
+
+  const after = await ctx.you.act('threads.list-waits', {});
+
+  expect({ before, after }).toMatchObject({
+    before: { kind: 'done', value: [{ canFire: true }] },
+    after: { kind: 'done', value: [{ canFire: false }] },
+  });
+});
+
 test('it wakes the assistant for a text that it waits for, whose words the model reads as outside text', async () => {
   const ctx = await setupTest();
 

@@ -129,9 +129,10 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   readRecent?(tx: ReadTx<S>, asked: AskedRecent<Offers>): Promise<readonly RecentOf<Offers>[]>;
 
   // What the news of a wait with this match would use, as its firing names it, such as one account.
-  // Left out, the news uses nothing that a limit can narrow.
+  // Left out, the news uses nothing that a limit can narrow. null while no such news can come, such
+  // as with no mailbox connected.
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
-  readMatchUses?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
+  readMatchUses?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[] | null>;
 
   // What a wait asks for, in words the user reads, such as "every Monday at 09:00". zone is the
   // user's IANA zone. Left out, or null, the feature has no words for it.
