@@ -31,7 +31,7 @@ async function setupTest(options: Pick<MemoryHostOptions, 'asksBeforeAssistantCh
 
 type TestContext = Awaited<ReturnType<typeof setupTest>>;
 
-test('it tells a task without the grant to leave the note out or say it in its report', async () => {
+test('it tells a thread without the grant to leave the note out or say it in its reply', async () => {
   const ctx = await setupTest();
   const written = await ctx.task.act('memory.remember', ctx.note);
   const recalled = await ctx.owner.act('memory.recall', {});
@@ -42,7 +42,7 @@ test('it tells a task without the grant to leave the note out or say it in its r
       refusal: {
         kind: 'own-notes-not-allowed',
         message:
-          'This task may not write notes about yourself, whose subject is self. Leave the note out, or say in your report what you would note.',
+          'This thread may not write notes about yourself, whose subject is self. Leave the note out, or say in your reply what you would note.',
       },
     },
     recalled: { items: [] },
@@ -173,7 +173,7 @@ test.each([
       return () => ctx.task.act('memory.undo', { notice });
     },
   },
-])('it refuses a task that $title about the assistant, until it has the grant', async (row) => {
+])('it refuses a thread that $title about the assistant, until it has the grant', async (row) => {
   const ctx = await setupTest();
   const act = await row.prepare(ctx);
   const before = await act();
@@ -188,7 +188,7 @@ test.each([
   ]);
 });
 
-test('it lets a task without the grant write facts about you and about you both', async () => {
+test('it lets a thread without the grant write facts about you and about you both', async () => {
   const ctx = await setupTest();
 
   const written = await Promise.all([
@@ -199,7 +199,7 @@ test('it lets a task without the grant write facts about you and about you both'
   expect(written).toMatchObject([{ kind: 'done' }, { kind: 'done' }]);
 });
 
-test('it judges a script by the task that started it', async () => {
+test('it judges a script by the thread that started it', async () => {
   const ctx = await setupTest();
 
   ctx.granted.add('task-1');
@@ -214,7 +214,7 @@ test('it judges a script by the task that started it', async () => {
   ]);
 });
 
-test('it opens a card for a task with the grant alone', async () => {
+test('it opens a card for a thread with the grant alone', async () => {
   const ctx = await setupTest({ asksBeforeAssistantChanges: true });
 
   ctx.granted.add('task-2');
@@ -246,7 +246,7 @@ test.each([
       return ctx.task.act('memory.retire', { itemID: fact.itemID, version: 1 });
     },
   },
-])('it changes nothing when you approve $title of a task that lost the grant', async (row) => {
+])('it changes nothing when you approve $title of a thread that lost the grant', async (row) => {
   const ctx = await setupTest({ asksBeforeAssistantChanges: true });
 
   ctx.granted.add('task-1');

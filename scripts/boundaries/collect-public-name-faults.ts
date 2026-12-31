@@ -4,6 +4,9 @@ import type { ExportedName, PublicEntry } from './types.ts';
 const keptNames = new Set([
   // a distribution that wants no consent passes it as its policy
   'allowAll',
+
+  // a feature's send throws it when the outside service answers later
+  'StillWorkingError',
 ]);
 
 interface UnusedNames {

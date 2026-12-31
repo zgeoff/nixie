@@ -24,6 +24,6 @@ export async function readOwnNotesRefusal(
     : {
         kind: 'own-notes-not-allowed',
         message:
-          'This task may not write notes about yourself, whose subject is self. Leave the note out, or say in your report what you would note.',
+          'This thread may not write notes about yourself, whose subject is self. Leave the note out, or say in your reply what you would note.',
       };
 }

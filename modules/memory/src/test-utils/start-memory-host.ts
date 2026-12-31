@@ -46,10 +46,10 @@ export interface MemoryHostOptions {
   // whether only the owner's messages came in as the asking turn began. Left out: they did
   readonly probeOwnTurn?: () => boolean;
 
-  // whether tasks may write the assistant's notes about itself, or which. Left out: every thread may.
+  // whether threads may write the assistant's notes about itself, or which. Left out: every thread may.
   readonly allowsOwnNotes?: boolean | ((threadID: string) => boolean);
 
-  // memory gets no port that says which tasks may write those notes
+  // memory gets no port that says which threads may write those notes
   readonly omitsOwnNotesPort?: true;
 
   // where the transcript of every thread opened

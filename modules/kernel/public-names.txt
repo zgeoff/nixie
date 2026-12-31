@@ -978,6 +978,8 @@
 @heynixie/kernel ShortIDs
 @heynixie/kernel ShortIDs.readShortID
 @heynixie/kernel ShortIDs.resolve
+@heynixie/kernel StillWorkingError
+@heynixie/kernel StillWorkingError.lookAtMs
 @heynixie/kernel StoreHold
 @heynixie/kernel StoreHold.reason
 @heynixie/kernel StoreHold.reason.kind
