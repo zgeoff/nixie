@@ -11,8 +11,9 @@ and stops triggers on the Triggers page.
 - stop: use `triggers_stop` to end future deliveries.
 - note: with `note`, the thread shows one post with the note and who set it. No phone gets a notice.
 - recipient: with no `agentID`, every agent in the thread receives the news, one that joined later
-  too. With `agentID`, only that agent does, and removing it stops the trigger. The removal lists
-  the triggers it would stop. Check a model input for words marked as outside content.
+  too. With `agentID`, only that agent does, and removing it stops the trigger. The removal and the
+  retirement confirmation on the Agents page each list the triggers they would stop. Check a model
+  input for words marked as outside content.
 - triggers-page: `/triggers` shows each trigger with its note, its thread, whom it wakes, what it
   waits for, its next time and whether it can fire. "Stop" ends it at the first press. With none,
   the page says "No trigger is set."
