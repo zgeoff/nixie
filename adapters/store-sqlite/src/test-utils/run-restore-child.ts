@@ -39,8 +39,8 @@ await restoreBackup(
 
       return joined;
     },
-    writeMissingFiles: async (copy, kept, storeStage) => {
-      const counted = await RESTORE_STEPS.writeMissingFiles(copy, kept, storeStage, {
+    writeMissingFiles: async (copy, kept) => {
+      const counted = await RESTORE_STEPS.writeMissingFiles(copy, kept, {
         copyAttachment: async (source, staged) => {
           await copyFile(source, staged);
 

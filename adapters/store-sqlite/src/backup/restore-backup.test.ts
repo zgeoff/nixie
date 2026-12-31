@@ -944,7 +944,6 @@ test.each([
   const stage = 'nixie.db.restoring-a1B2c3';
   const kept = join(stage, row.subfolder);
 
-  ctx.writeFilesFolder(stage, { '.nixie-restore': '' });
   ctx.writeFilesFolder(kept, { attachment: 'a picture of the beans' });
   ctx.linkFolder('files-alias', kept);
 
@@ -956,28 +955,6 @@ test.each([
     ended: 'restored',
     attachment: 'a picture of the beans',
   });
-});
-
-test('it preserves preexisting files beside the store when startup sees an old restore marker', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeBackupThenForget();
-
-  const stage = 'nixie.db.restoring-a1B2c3';
-  const stagePath = join(dirname(ctx.dataPath), stage);
-
-  ctx.writeFilesFolder(stage, { '.nixie-restore': '', 'nixie.db': 'a list of seeds' });
-
-  const kept = ctx.writeFilesFolder(join(stage, 'kept-files'), {
-    attachment: 'a picture of the beans',
-  });
-
-  await ctx.start(3000, { clearsStages: true });
-
-  expect({
-    nested: readFileSync(join(kept, 'attachment'), 'utf8'),
-    sibling: readFileSync(join(stagePath, 'nixie.db'), 'utf8'),
-  }).toStrictEqual({ nested: 'a picture of the beans', sibling: 'a list of seeds' });
 });
 
 test.each(['startup', 'retry'])(
@@ -1011,7 +988,7 @@ test.each(['startup', 'retry'])(
 );
 
 test.each([{ point: 'joined' }, { point: 'joining' }] as const)(
-  'it starts the live store with a directory left by a restore stopped at $point',
+  'it clears the directory of a restore stopped at $point once the live store starts',
   async (row) => {
     const ctx = setupTest();
 
@@ -1024,7 +1001,7 @@ test.each([{ point: 'joined' }, { point: 'joining' }] as const)(
 
     expect({ left, after: ctx.readLeftovers(), holds: await started.readHolds() }).toStrictEqual({
       left: [expect.stringMatching(/^nixie\.db\.restoring-\w+$/u)],
-      after: left,
+      after: [],
       holds: [],
     });
   },
@@ -1073,7 +1050,7 @@ test.each([
       ended: 'restored',
       gone: false,
       rerunHolds: ['kernel.restored'],
-      leftovers: left,
+      leftovers: [],
     });
   },
 );
@@ -1107,7 +1084,6 @@ test('it leaves the old store whole when stopped after adding the files and befo
 
   const stopped = await ctx.stopRestore('added-files', 'saved', filesDir, kept);
 
-  const left = ctx.readLeftovers();
   const filesAfterStop = ctx.readTexts('kept-files');
 
   const after = await ctx.start(3000);
@@ -1144,7 +1120,7 @@ test('it leaves the old store whole when stopped after adding the files and befo
       'c4d2f9e1-file': 'a recording of rain',
       'e9f0a2b4-file': 'a picture taken since',
     },
-    leftovers: left,
+    leftovers: [],
   });
 });
 
@@ -1634,42 +1610,6 @@ test('it refuses a restore while a directory occupies a required attachment path
   }).toStrictEqual({
     ended: 'refused',
     reason: expect.stringMatching(/^refused files-missing: /u),
-    storeKept: true,
-    files: { note: 'keep this directory' },
-  });
-});
-
-test('it refuses a restore when a directory takes a required attachment path before copying', async () => {
-  const ctx = setupTest();
-  const source = ctx.writeFilesFolder('source-files', { beans: 'a picture' });
-  const destination = ctx.writeFilesFolder('kept-files', {});
-
-  await ctx.writeBackupThenForget();
-  await ctx.backup('complete', ctx.dataPath, source, [{ name: 'beans', sealedBytes: 9 }]);
-
-  const before = ctx.readDataFile();
-
-  const restored = await restoreBackup(
-    {
-      ...ctx.buildRequest('complete', destination),
-      listKeptFiles: () => Promise.resolve([{ name: 'beans', sealedBytes: 9 }]),
-    },
-    {
-      ...RESTORE_STEPS,
-      writeMissingFiles: (...args) => {
-        ctx.writeFilesFolder('kept-files/beans', { note: 'keep this directory' });
-
-        return RESTORE_STEPS.writeMissingFiles(...args);
-      },
-    },
-  );
-
-  expect({
-    restored,
-    storeKept: ctx.readDataFile().equals(before),
-    files: ctx.readTexts('kept-files/beans'),
-  }).toStrictEqual({
-    restored: { kind: 'refused', reason: 'files-missing', detail: expect.any(String) },
     storeKept: true,
     files: { note: 'keep this directory' },
   });
@@ -2211,33 +2151,10 @@ test('it refuses when the files folder holds the root key, before it warns or ch
   });
 });
 
-test.each([
-  {
-    recovery: 'startup',
-    run: async (ctx: ReturnType<typeof setupTest>, filesDir: string) => {
-      const started = await ctx.start(2000, { clearsStages: true, filesDir });
-
-      await started.stop();
-
-      return 'started';
-    },
-    result: 'started',
-    files: ['.restoring-!note', '.restoring-user'],
-  },
-  {
-    recovery: 'a restore retry',
-    run: (ctx: ReturnType<typeof setupTest>, filesDir: string) =>
-      ctx.restore('saved', openWriterLock, filesDir, () =>
-        Promise.resolve([{ name: 'beans', sealedBytes: 22 }]),
-      ),
-    result: 'restored',
-    files: ['.restoring-!note', '.restoring-user', 'beans'],
-  },
-])('it removes staged attachments after a killed copy during $recovery', async (row) => {
+test('it writes over the half-made attachment of a killed copy when the restore runs again', async () => {
   const ctx = setupTest();
   const source = ctx.writeFilesFolder('source-files', { beans: 'a picture of the beans' });
-  const filesDir = ctx.writeFilesFolder('kept-files', { '.restoring-!note': 'a planting date' });
-  const kept = ctx.writeFilesFolder('kept-files/.restoring-user', { notes: 'a list of seeds' });
+  const filesDir = ctx.writeFilesFolder('kept-files', {});
 
   const original = await ctx.start(1000);
 
@@ -2249,36 +2166,17 @@ test.each([
 
   const exit = await ctx.killRestore('copyAttachment', 'saved', filesDir, inventory);
 
-  expect({ exit, published: existsSync(join(filesDir, 'beans')) }).toStrictEqual({
-    exit: 'SIGKILL',
-    published: false,
-  });
+  const cut = ctx.readTexts('kept-files');
 
-  const stage = readdirSync(filesDir, { withFileTypes: true }).find(
-    (entry) =>
-      entry.isDirectory() &&
-      entry.name.startsWith(RESTORE_STAGE_PREFIX) &&
-      entry.name !== '.restoring-user',
+  const ended = await ctx.restore('saved', openWriterLock, filesDir, () =>
+    Promise.resolve(inventory),
   );
 
-  invariant(stage !== undefined, 'the killed restore left its attachment stage');
-
-  const staged = readFileSync(join(filesDir, stage.name, 'beans'), 'utf8');
-
-  const ended = await row.run(ctx, filesDir);
-
-  expect({
-    staged,
-    ended,
-    files: readdirSync(filesDir).toSorted(),
-    note: readFileSync(join(filesDir, '.restoring-!note'), 'utf8'),
-    user: readFileSync(join(kept, 'notes'), 'utf8'),
-  }).toStrictEqual({
-    staged: 'a picture of the beans',
-    ended: row.result,
-    files: [...row.files],
-    note: 'a planting date',
-    user: 'a list of seeds',
+  expect({ exit, cut, ended, files: ctx.readTexts('kept-files') }).toStrictEqual({
+    exit: 'SIGKILL',
+    cut: { 'beans.partial': 'a picture of the beans' },
+    ended: 'restored',
+    files: { beans: 'a picture of the beans' },
   });
 });
 

@@ -17,7 +17,7 @@ export function createStageCleanup(
   return () => {
     try {
       for (const storePath of new Set(storeNames)) {
-        removeRestoreStages(storePath, protectedPaths);
+        removeRestoreStages(storePath, [...storeNames, ...protectedPaths]);
       }
     } catch (error) {
       if (!isSystemError(error)) {

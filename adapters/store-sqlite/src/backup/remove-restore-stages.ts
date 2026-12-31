@@ -1,21 +1,18 @@
-import { lstatSync, readFileSync, readdirSync, realpathSync, rmSync, rmdirSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join } from 'node:path';
-import { z } from 'zod';
+import { readdirSync, rmSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { COPY_FILES } from '../write-store-copy.ts';
-import { RESTORE_FILES_MARK, RESTORE_STAGE_MARK, RESTORE_STAGE_PREFIX } from './constants.ts';
-import { formatStageIdentity } from './format-stage-identity.ts';
+import { RESTORE_STAGE_PREFIX } from './constants.ts';
 import { isInside } from './is-inside.ts';
-import { probeOwnedStage } from './probe-owned-stage.ts';
 import { resolveRealPath } from './resolve-real-path.ts';
 
-const STAGE_FILES = new Set([
-  RESTORE_FILES_MARK,
-  ...[COPY_FILES.data, `${COPY_FILES.data}.partial`].flatMap((file) =>
-    ['', '-journal', '-wal', '-shm'].map((suffix) => `${file}${suffix}`),
-  ),
-]);
+// What mkdtemp adds to the prefix.
+const STAGE_SUFFIX = /^[A-Za-z0-9]{6}$/u;
 
-// A killed restore can leave data and keys joined here. Call under the store's writer lock.
+// A file that earlier releases wrote beside the joined store.
+const EARLIER_MARK = '.nixie-restore';
+
+// A killed restore can leave data and keys joined here, and nothing else. Call under the store's
+// writer lock. It keeps a folder that holds anything else, such as a backup, or a protected path.
 export function removeRestoreStages(
   storePath: string,
   protectedPaths: readonly (string | null)[],
@@ -27,73 +24,17 @@ export function removeRestoreStages(
     .filter((path) => path !== null)
     .map((path) => resolveRealPath(path));
 
-  for (const name of readdirSync(parent)) {
-    const folder = join(parent, name);
+  for (const entry of readdirSync(parent, { withFileTypes: true })) {
+    const folder = join(parent, entry.name);
 
     if (
-      name.startsWith(prefix) &&
-      !protectedRealPaths.some((path) => isInside(path, folder) || isInside(folder, path)) &&
-      probeOwnedStage(folder, RESTORE_STAGE_MARK, STAGE_FILES)
+      entry.isDirectory() &&
+      entry.name.startsWith(prefix) &&
+      STAGE_SUFFIX.test(entry.name.slice(prefix.length)) &&
+      !protectedRealPaths.some((path) => isInside(path, folder)) &&
+      readdirSync(folder).every((name) => name === EARLIER_MARK || name.startsWith(COPY_FILES.data))
     ) {
-      const files = readOwnedFilesStage(folder, protectedRealPaths);
-
-      if (files !== null) {
-        for (const attachment of files.names) {
-          rmSync(join(files.folder, attachment), { force: true });
-        }
-
-        rmdirSync(files.folder);
-      }
-
       rmSync(folder, { recursive: true, force: true });
     }
-  }
-}
-
-const filesMarkSchema = z.object({
-  folder: z.string(),
-  identity: z.string(),
-  names: z.array(z.string()),
-});
-
-function readOwnedFilesStage(
-  storeStage: string,
-  protectedPaths: readonly string[],
-): { readonly folder: string; readonly names: readonly string[] } | null {
-  try {
-    const text = readFileSync(join(storeStage, RESTORE_FILES_MARK), 'utf8');
-    const mark = filesMarkSchema.parse(JSON.parse(text));
-    const folder = mark.folder;
-    const parent = dirname(folder);
-
-    if (
-      !isAbsolute(folder) ||
-      !basename(folder).startsWith(RESTORE_STAGE_PREFIX) ||
-      protectedPaths.some(
-        (path) => isInside(path, folder) || (path !== parent && isInside(folder, path)),
-      )
-    ) {
-      return null;
-    }
-
-    const identity = lstatSync(folder, { bigint: true, throwIfNoEntry: false });
-
-    if (
-      identity?.isDirectory() !== true ||
-      realpathSync(folder) !== folder ||
-      formatStageIdentity(identity, folder) !== mark.identity
-    ) {
-      return null;
-    }
-
-    const names = new Set(mark.names);
-
-    const entries = readdirSync(folder, { withFileTypes: true });
-
-    return entries.every((entry) => entry.isFile() && names.has(entry.name))
-      ? { folder, names: entries.map((entry) => entry.name) }
-      : null;
-  } catch {
-    return null;
   }
 }
