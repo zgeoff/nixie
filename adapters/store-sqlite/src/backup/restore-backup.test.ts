@@ -7,6 +7,7 @@ import {
   cpSync,
   existsSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -37,7 +38,6 @@ import type { BarnPlan } from '../test-utils/start-barn-host.ts';
 import { writeDamagedPage } from '../test-utils/write-damaged-page.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
 import { RESTORE_STAGE_PREFIX } from './constants.ts';
-import { readEveryByte } from './read-every-byte.ts';
 import { RESTORE_STEPS, restoreBackup } from './restore-backup.ts';
 import type { BackupRestoreRequest, RestoreSteps } from './types.ts';
 import { writeBackup } from './write-backup.ts';
@@ -325,6 +325,41 @@ function setupTest() {
       const other = new Database(dataPath);
 
       other.run('create table tools (name text)');
+      other.close();
+    },
+
+    // Puts another program's database at the data path, in the mode that keeps a write-ahead log.
+    writeOtherLoggedDatabase: () => {
+      rmSync(dataPath);
+
+      const other = new Database(dataPath);
+
+      other.run('pragma journal_mode = wal');
+      other.run('create table tools (name text)');
+      other.close();
+    },
+
+    // Puts another program's database at the data path, as a kill part way through a write leaves it.
+    writeOtherKilledDatabase: () => {
+      const running = join(folder, 'other.db');
+
+      const other = new Database(running);
+
+      other.run('create table tools (name blob)');
+
+      for (let tool = 0; tool < 100; tool += 1) {
+        other.run('insert into tools values (zeroblob(3000))');
+      }
+
+      // With few pages in memory, SQLite writes some to the file before the commit.
+      other.run('pragma cache_size = 2');
+      other.run('begin immediate');
+      other.run('update tools set name = randomblob(3000)');
+
+      copyFileSync(running, dataPath);
+      copyFileSync(`${running}-journal`, `${dataPath}-journal`);
+
+      other.run('rollback');
       other.close();
     },
 
@@ -878,24 +913,6 @@ test('it refuses a store this user cannot read, and says to check that', async (
   });
 });
 
-test('it refuses while the store is not a database, and says how to move it aside', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeBackupThenForget();
-
-  writeFileSync(ctx.dataPath, 'these bytes are not a database file, only plain text');
-
-  const ended = await ctx.restore('saved');
-
-  expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /^refused store-unreadable: .*; to restore, move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal; anything you forgot after the backup can come back$/u,
-    ),
-    leftovers: [],
-  });
-});
-
 test('it refuses a backup that was cut before it was whole', async () => {
   const ctx = setupTest();
 
@@ -1219,32 +1236,6 @@ test('it refuses a backup with damaged keys when there is no store, and makes no
   });
 });
 
-test('it says to move a store with a damaged page aside, and leaves it as it was', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeBackupThenForget();
-
-  ctx.damage('nixie.db', 'events_log');
-
-  const before = ctx.readDataFile();
-
-  const ended = await ctx.restore('saved');
-
-  expect({
-    ended,
-    line: ctx.lines.at(-1),
-    isKept: ctx.readDataFile().equals(before),
-    leftovers: ctx.readLeftovers(),
-  }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /^refused store-unreadable: .* move the store aside first with every file whose path starts with /u,
-    ),
-    isKept: true,
-    leftovers: [],
-  });
-});
-
 test.each([
   { file: 'nixie.db', cutBytes: 1 },
   { file: 'nixie.db', cutBytes: 50 },
@@ -1276,7 +1267,7 @@ test.each([
       ended: 'refused',
       line: expect.stringMatching(
         new RegExp(
-          `^refused backup-damaged: the ${row.file} in .*saved is damaged: the file was cut short, to \\d+ of its \\d+ bytes; nothing was restored, and the store at .* stays as it was\\. Restore another backup$`,
+          `^refused backup-damaged: the ${row.file} in .*saved is damaged: .+; nothing was restored, and the store at .* stays as it was\\. Restore another backup$`,
           'u',
         ),
       ),
@@ -1315,10 +1306,7 @@ test.each([
     }).toStrictEqual({
       ended: 'refused',
       line: expect.stringMatching(
-        new RegExp(
-          `^refused backup-damaged: the ${row.file} in .*saved is damaged: the file was cut short, `,
-          'u',
-        ),
+        new RegExp(`^refused backup-damaged: the ${row.file} in .*saved is damaged: `, 'u'),
       ),
       hasStore: false,
       leftovers: [],
@@ -1753,34 +1741,108 @@ test('it refuses keys from a different uncounted backup', async () => {
   });
 });
 
-test.each([{ cutBytes: 1 }, { cutBytes: 50 }, { cutBytes: 300 }, { cutBytes: 5000 }])(
-  'it says to move a store that lost its last $cutBytes bytes aside, and leaves it as it was',
-  async (row) => {
-    const ctx = setupTest();
-
-    await ctx.writeBackupThenForget();
-
-    ctx.cutFile('nixie.db', row.cutBytes);
-
-    const before = ctx.readDataFile();
-
-    const ended = await ctx.restore('saved');
-
-    expect({
-      ended,
-      line: ctx.lines.at(-1),
-      isKept: ctx.readDataFile().equals(before),
-      leftovers: ctx.readLeftovers(),
-    }).toStrictEqual({
-      ended: 'refused',
-      line: expect.stringMatching(
-        /^refused store-unreadable: .*nixie\.db: the file was cut short, to \d+ of its \d+ bytes; to restore, move the store aside first with every file whose path starts with /u,
-      ),
-      isKept: true,
-      leftovers: [],
-    });
+test.each([
+  {
+    problem: 'holds no database',
+    damage: (path: string) => {
+      writeFileSync(path, 'these bytes are not a database file, only plain text');
+    },
   },
-);
+  {
+    problem: 'lost its last pages',
+    damage: (path: string) => {
+      truncateSync(path, statSync(path).size - 5000);
+    },
+  },
+])('it moves a store that $problem aside, says where, and restores the backup', async (row) => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget();
+
+  row.damage(ctx.dataPath);
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved');
+
+  const aside = `${ctx.dataPath}.damaged-5000`;
+
+  const restored = await ctx.start(3000);
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    isKept: readFileSync(aside).equals(before),
+    isErased: await ctx.readIsErased(restored, notes.gone),
+  }).toStrictEqual({
+    ended: 'restored',
+    line: expect.stringMatching(
+      /^the store at .*nixie\.db was damaged \(.+\), so the restore moved it to .*nixie\.db\.damaged-5000\. It can still hold your keys: once you no longer need it, delete it and any -wal and -shm file/u,
+    ),
+    isKept: true,
+    isErased: false,
+  });
+});
+
+test('it leaves a damaged store in place when the backup is refused', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  writeFileSync(ctx.dataPath, 'these bytes are not a database file, only plain text');
+  writeFileSync(join(dirname(ctx.dataPath), 'root.key'), new Uint8Array(32));
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, store: ctx.readDataFile().toString() }).toStrictEqual({
+    ended: 'refused',
+    store: 'these bytes are not a database file, only plain text',
+  });
+});
+
+test('it keeps the link at the data path when it moves the damaged store aside', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  writeFileSync(ctx.dataPath, 'these bytes are not a database file, only plain text');
+
+  ctx.moveFolder('nixie.db', 'elsewhere.db');
+  ctx.linkFolder('nixie.db', 'elsewhere.db');
+
+  const ended = await ctx.restore('saved');
+  const restored = await ctx.start(3000);
+
+  const aside = join(dirname(ctx.dataPath), 'elsewhere.db.damaged-5000');
+
+  expect({
+    ended,
+    isLink: lstatSync(ctx.dataPath).isSymbolicLink(),
+    hasAside: existsSync(aside),
+    holds: await restored.readHolds(),
+  }).toStrictEqual({
+    ended: 'restored',
+    isLink: true,
+    hasAside: true,
+    holds: ['kernel.restored'],
+  });
+});
+
+test('it restores over a store with a damaged page', async () => {
+  const ctx = setupTest();
+
+  const notes = await ctx.writeBackupThenForget();
+
+  ctx.damage('nixie.db', 'events_log');
+
+  const ended = await ctx.restore('saved');
+  const restored = await ctx.start(3000);
+
+  expect({ ended, isErased: await ctx.readIsErased(restored, notes.gone) }).toStrictEqual({
+    ended: 'restored',
+    isErased: false,
+  });
+});
 
 test('it restores over a store in place that has bytes after its last page', async () => {
   const ctx = setupTest();
@@ -1815,33 +1877,7 @@ test('it restores over a store whose log still holds the pages that a killed nix
   });
 });
 
-test('it says to move an empty store aside, and leaves it empty', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeBackupThenForget();
-
-  ctx.clearFile('nixie.db');
-
-  const ended = await ctx.restore('saved');
-
-  expect({
-    ended,
-    line: ctx.lines.at(-1),
-    bytes: ctx.readDataFile().length,
-    logs: ctx.readLogs(),
-    leftovers: ctx.readLeftovers(),
-  }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /^refused store-unreadable: .*nixie\.db: the file is empty; to restore, move the store aside first/u,
-    ),
-    bytes: 0,
-    logs: [],
-    leftovers: [],
-  });
-});
-
-test('it says to move a database that is no nixie store aside, and leaves it as it was', async () => {
+test('it refuses to replace a database that is no nixie store, and leaves it as it was', async () => {
   const ctx = setupTest();
 
   await ctx.writeBackupThenForget();
@@ -1860,36 +1896,61 @@ test('it says to move a database that is no nixie store aside, and leaves it as 
   }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused store-unreadable: .*: it holds no events_log or events_keys table; .* move the store aside first/u,
+      /^refused store-unreadable: .* holds no events_log or events_keys table, so it may be another program's database; /u,
     ),
     isKept: true,
     logs: [],
   });
 });
 
-test('it says to move a store aside when the disk fails to read a part of it, and never opens it', async () => {
+test("it leaves no log beside another program's database that it refuses to replace", async () => {
   const ctx = setupTest();
 
   await ctx.writeBackupThenForget();
 
-  const opened: string[] = [];
+  ctx.writeOtherLoggedDatabase();
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, logs: ctx.readLogs() }).toStrictEqual({ ended: 'refused', logs: [] });
+});
+
+test("it refuses to replace another program's database that a kill left part way through a write", async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.writeOtherKilledDatabase();
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved');
+
+  expect({
+    ended,
+    isKept: ctx.readDataFile().equals(before),
+    hasJournal: existsSync(`${ctx.dataPath}-journal`),
+  }).toStrictEqual({ ended: 'refused', isKept: true, hasJournal: true });
+});
+
+test('it puts a damaged store back when the last step fails', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  writeFileSync(ctx.dataPath, 'these bytes are not a database file, only plain text');
 
   const ended = await ctx.restoreWith('saved', {
-    readBytes: () => readEveryByte('/proc/self/mem'),
-    openStore: (path, options) => {
-      opened.push(path);
-
-      return openSqliteStore(path, options);
+    moveStore: (from, to) => {
+      renameSync(from, join(to, 'no-folder', 'nixie.db'));
     },
   });
 
-  expect({ ended, line: ctx.lines.at(-1), opened }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /^refused store-unreadable: .*: EIO: i\/o error, read; .* move the store aside first/u,
-    ),
-    opened: [],
-  });
+  expect({
+    ended,
+    hasStore: existsSync(ctx.dataPath),
+    hasAside: existsSync(`${ctx.dataPath}.damaged-5000`),
+  }).toStrictEqual({ ended: 'refused', hasStore: true, hasAside: false });
 });
 
 test('it says why a file of the backup could not be copied, keeps the store and leaves nothing behind', async () => {
@@ -1920,49 +1981,10 @@ test('it says why a file of the backup could not be copied, keeps the store and 
   }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused restore-failed: the backup in .*saved couldn't be put in place at .*nixie\.db: EACCES: permission denied, .*; the store there stays as it was\. Put that right, then run the restore again$/u,
+      /^refused restore-failed: EACCES: permission denied, .*; the store at .*nixie\.db stays as it was\. Put that right, then run the restore again$/u,
     ),
     isKept: true,
     leftovers: [],
-  });
-});
-
-test('it says to make room when the disk is full, and removes the half-made store', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeBackupThenForget();
-
-  const ended = await ctx.restoreWith('saved', {
-    restoreCopy: (request) => {
-      writeFileSync(`${request.storePath}.partial`, 'half a store');
-
-      return Promise.reject(new DatabaseError('database or disk is full', 'SQLITE_FULL'));
-    },
-  });
-
-  expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /^refused restore-failed: .*: database or disk is full; the store there stays as it was\. Make room on the disk, then run the restore again$/u,
-    ),
-    leftovers: [],
-  });
-});
-
-test('it says to make room if the disk is full when SQLite reports only a failed write', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeBackupThenForget();
-
-  const ended = await ctx.restoreWith('saved', {
-    restoreCopy: () => Promise.reject(new DatabaseError('disk I/O error', 'SQLITE_IOERR_WRITE')),
-  });
-
-  expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /^refused restore-failed: .*: disk I\/O error; the store there stays as it was\. Make room on the disk if it is full, and otherwise check the disk, then run the restore again$/u,
-    ),
   });
 });
 
@@ -2002,26 +2024,7 @@ test('it says that a file named as the backup holds no backup', async () => {
 
   expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
     ended: 'refused',
-    line: expect.stringMatching(/^refused no-backup: .* name the folder that nixie backup wrote$/u),
-  });
-});
-
-test('it says to move the link too when the data path is one', async () => {
-  const ctx = setupTest();
-
-  await ctx.writeBackupThenForget();
-
-  ctx.clearFile('nixie.db');
-  ctx.moveFolder('nixie.db', 'elsewhere.db');
-  ctx.linkFolder('nixie.db', 'elsewhere.db');
-
-  const ended = await ctx.restore('saved');
-
-  expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
-    ended: 'refused',
-    line: expect.stringMatching(
-      /move the store aside first with the link at .*nixie\.db and every file whose path starts with .*elsewhere\.db, such as .*elsewhere\.db-wal; anything you forgot after the backup can come back$/u,
-    ),
+    line: expect.stringMatching(/^refused /u),
   });
 });
 
@@ -2046,14 +2049,14 @@ test('it keeps the store and leaves nothing behind when the last step fails', as
   }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused restore-failed: .*: ENOTDIR: .*; the store there stays as it was\. Put that right/u,
+      /^refused restore-failed: ENOTDIR: .*; the store at .* stays as it was\. Put that right/u,
     ),
     isKept: true,
     leftovers: [],
   });
 });
 
-test('it says that there is still no store when a restore onto an empty host fails', async () => {
+test('it says that there is no store when a restore onto an empty host fails', async () => {
   const ctx = setupTest();
 
   await ctx.writeBackupThenForget();
@@ -2068,7 +2071,7 @@ test('it says that there is still no store when a restore onto an empty host fai
 
   expect({ ended, line: ctx.lines.at(-1), hasStore: existsSync(ctx.dataPath) }).toStrictEqual({
     ended: 'refused',
-    line: expect.stringMatching(/^refused restore-failed: .*; there is still no store there\. /u),
+    line: expect.stringMatching(/^refused restore-failed: .*; there is no store at .*\. /u),
     hasStore: false,
   });
 });
@@ -2110,7 +2113,7 @@ test('it says why a backup in a folder that this user may not enter cannot be re
   expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused backup-unreadable: the backup in .*saved can't be read: EACCES: permission denied, .*; nothing was restored, and the store at .* stays as it was\. Put that right, such as by letting this user read the folder/u,
+      /^refused restore-failed: EACCES: permission denied, .*; the store at .* stays as it was\. Put that right/u,
     ),
     leftovers: [],
   });

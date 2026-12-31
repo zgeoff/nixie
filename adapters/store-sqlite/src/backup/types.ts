@@ -2,7 +2,6 @@ import type { Clock, IDSource, Log } from '@heynixie/kernel';
 import type { openSqliteStore } from '../open-sqlite-store.ts';
 import type { HeldWriterLock, openWriterLock } from '../open-writer-lock.ts';
 import type { restoreStoreCopy } from '../restore-store-copy.ts';
-import type { readEveryByte } from './read-every-byte.ts';
 import type { BackupRequest } from './write-backup.ts';
 import type { writeMissingFiles } from './write-missing-files.ts';
 
@@ -18,7 +17,8 @@ export interface BackupRestoreRequest extends Pick<BackupRequest, 'listKeptFiles
   readonly rootKeyPath: string | null;
   readonly isConfirmed: boolean;
 
-  // Takes each line about what the restore loses, brings back or adds, before anything changes.
+  // Takes each line about what the restore loses, brings back or adds, before anything changes, and
+  // one that says where a damaged store went.
   readonly warn: (line: string) => void;
   readonly log: Log;
   readonly clock: Clock;
@@ -29,10 +29,7 @@ export interface BackupRestoreRequest extends Pick<BackupRequest, 'listKeptFiles
 export interface RestoreSteps {
   readonly openLock: typeof openWriterLock;
 
-  // Reads the whole store at the data path, before anything opens it for writing.
-  readonly readBytes: typeof readEveryByte;
-
-  // Opens the store at the data path, to check its lock and whether this is a rollback.
+  // Opens the store at the data path, to check that no other program uses it.
   readonly openStore: typeof openSqliteStore;
   readonly restoreCopy: typeof restoreStoreCopy;
 

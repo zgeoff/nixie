@@ -94,6 +94,10 @@ backup, and items you forgot can come back. A complete backup needs no keys from
 the restore refuses because `nixie.db` and `keys.db` don't belong together, or because `keys.db` has
 lost keys, choose another backup.
 
+When the store in place is too damaged to open, the restore moves it to `<data_path>.damaged-<time>`
+and prints where it went. It can hold your keys, so once you no longer need it, delete it and any
+`-wal` and `-shm` file of the same name.
+
 The backup must hold every file its store keeps outside the database, even when those files are
 already at the destination. Restore adds files the destination lacks and preserves the files there.
 If a required file at the destination differs from the backup, keep both copies. Restore the backup
@@ -103,7 +107,7 @@ the backup file opens, move the destination copy aside and retry.
 1. Get the backup's folder back onto this machine, such as with
    `restic restore latest --target <empty_folder>`. Put your copy of the root key at
    `NIXIE_ROOT_KEY_PATH`.
-2. Stop nixie.
+2. Stop nixie, and close any other program that has the store open, such as a database browser.
 3. Run the restore without `--yes`, and read the warning it prints:
 
    ```bash
@@ -306,5 +310,5 @@ want an older copy to bring the item back, delete that copy:
 3. Delete unwanted copies from your storage, and any versions your storage provider retained.
    Include manual backups, restored folders, exports, copies on other disks and the repositories of
    the [old backup job](#upgrade-from-a-release-with-the-backup-job).
-4. Delete any `<data_path>.schema-*` folder beside the store. Each holds a copy of the store with
-   its keys, and nixie neither reads nor removes it.
+4. Delete any `<data_path>.schema-*` folder and any `<data_path>.damaged-*` file beside the store.
+   Each can hold a copy of the store with its keys, and nixie neither reads nor removes it.

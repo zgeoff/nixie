@@ -1605,7 +1605,7 @@ test('it says what a restore loses before it asks for --yes, and without it chan
         /^warning: the restore replaces the store at .* and what nixie wrote since the backup is lost; anything you forgot after the backup can come back/u,
       ),
       expect.stringMatching(
-        /^refused unconfirmed: to restore, run nixie restore --from .*saved --yes$/u,
+        /^refused unconfirmed: to restore, run nixie restore --from '.*saved' --yes$/u,
       ),
     ],
     folder: before,

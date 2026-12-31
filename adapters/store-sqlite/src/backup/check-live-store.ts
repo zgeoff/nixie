@@ -1,47 +1,56 @@
-import { EVENTS_OWNER } from '@heynixie/events';
-import { sql } from 'kysely';
+import { Database, constants } from 'bun:sqlite';
+import { existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isLockError } from '../sqlite/is-lock-error.ts';
-import { readStoreFiles } from './read-store-files.ts';
-import { readStoreIssue } from './read-store-issue.ts';
+import { isSystemError } from './is-system-error.ts';
 import type { RefusedRestore, RestoreWork } from './types.ts';
 
-const checkedRows = z.array(z.object({ integrity_check: z.string() }));
+export type LiveStore =
+  | { readonly kind: 'replaceable' }
 
-// A restore replaces the store only when it is whole and no other program writes to it.
-export async function checkLiveStore(work: RestoreWork): Promise<RefusedRestore | null> {
+  // SQLite can't open it, and what it still holds may matter to the user.
+  | { readonly kind: 'damaged'; readonly reason: string }
+  | RefusedRestore;
+
+// Whether the restore may put another store in place of this one. The open and close also clear the
+// log that a killed nixie leaves.
+export async function checkLiveStore(work: RestoreWork): Promise<LiveStore> {
   const request = work.request;
-  const steps = work.steps;
-  const lock = work.lock;
-  const storeFiles = readStoreFiles(request.dataPath, lock.realPath);
+  const missing = readMissingTables(work.lock.realPath);
 
-  const issue = await readStoreIssue(lock.realPath, steps.readBytes);
-
-  if (issue !== null) {
-    return buildDamageRefusal(work, storeFiles, issue);
+  if (missing.length > 0) {
+    return {
+      kind: 'refused',
+      reason: 'store-unreadable',
+      detail: `${request.dataPath} holds no ${missing.join(' or ')} table, so it may be another program's database; check NIXIE_DATA_PATH, or move that file aside, then run the restore again`,
+    };
   }
 
-  const opened = await steps.openStore(request.dataPath, {
-    writerLock: lock,
+  const opened = await work.steps.openStore(request.dataPath, {
+    writerLock: work.lock,
     log: request.log,
   });
 
   if (opened.kind !== 'opened') {
     return match(opened)
+      .returnType<LiveStore>()
       .with({ kind: 'locked' }, () => buildLockRefusal(request.dataPath))
       .with({ kind: 'hard-linked' }, () => ({
-        kind: 'refused' as const,
+        kind: 'refused',
         reason: 'store-hard-linked',
         detail: `${request.dataPath} has a second hard link`,
       }))
-      .with({ kind: 'unreadable', isDamaged: true }, (damaged) =>
-        buildDamageRefusal(work, storeFiles, damaged.reason),
-      )
+      .with({ kind: 'unreadable', isDamaged: true }, (damaged) => ({
+        kind: 'damaged',
+        reason: damaged.reason,
+      }))
       .with({ kind: 'unreadable' }, (unreadable) => ({
-        kind: 'refused' as const,
+        kind: 'refused',
         reason: 'store-unreadable',
         detail: `${request.dataPath}: ${unreadable.reason}; check that this user can read and write the store and its folder, and that the disk has room, then try again`,
       }))
@@ -49,29 +58,17 @@ export async function checkLiveStore(work: RestoreWork): Promise<RefusedRestore 
   }
 
   try {
-    // Taking a write transaction detects a writer that lets readers through.
-    return await opened.store.withWriteTransaction(async (tx) => {
-      const checked = await sql`pragma integrity_check(1)`.execute(EVENTS_OWNER.toTables(tx));
-
-      const damage = checkedRows.parse(checked.rows).find((row) => row.integrity_check !== 'ok');
-
-      return damage === undefined
-        ? null
-        : buildDamageRefusal(
-            work,
-            storeFiles,
-            damage.integrity_check.replaceAll(/\s+/gu, ' ').trim(),
-          );
-    });
-  } catch (error) {
     // Another program may lock only the writes, which still lets the store open.
+    await opened.store.withWriteTransaction(() => Promise.resolve());
+
+    return { kind: 'replaceable' };
+  } catch (error) {
     if (isLockError(error)) {
       return buildLockRefusal(request.dataPath);
     }
 
-    // The open reads only the start of the file, and the integrity check reads every page.
     if (error instanceof DatabaseError && isDamageError(error)) {
-      return buildDamageRefusal(work, storeFiles, error.message);
+      return { kind: 'damaged', reason: error.message };
     }
 
     throw error;
@@ -80,14 +77,41 @@ export async function checkLiveStore(work: RestoreWork): Promise<RefusedRestore 
   }
 }
 
-function buildDamageRefusal(work: RestoreWork, storeFiles: string, reason: string): RefusedRestore {
-  const dataPath = work.request.dataPath;
+const tableRows = z.array(z.object({ name: z.string() }));
 
-  return {
-    kind: 'refused',
-    reason: 'store-unreadable',
-    detail: `${dataPath}: ${reason}; to restore, move the store aside first with ${storeFiles}; anything you forgot after the backup can come back`,
-  };
+// The tables of every nixie store that a database with tables lacks. It gives none for a file that
+// it can't read, which the open reports.
+function readMissingTables(storePath: string): readonly string[] {
+  try {
+    using db = openUnchanged(storePath);
+
+    const rows = tableRows.parse(
+      db.query("select name from sqlite_schema where type = 'table'").all(),
+    );
+
+    const names = new Set(rows.map((row) => row.name));
+
+    return names.size === 0
+      ? []
+      : [LOG_SEQ.table, ...KEY_TABLES].filter((name) => !names.has(name));
+  } catch (error) {
+    if (isSystemError(error)) {
+      return [];
+    }
+
+    throw error;
+  }
+}
+
+// A plain read makes a log beside a store that has none, and refuses a file that a kill left part way
+// through a write. An immutable read does neither, but misses what is in a log that is there.
+function openUnchanged(storePath: string): Database {
+  return existsSync(`${storePath}-wal`)
+    ? new Database(storePath, { readonly: true })
+    : new Database(
+        `${pathToFileURL(storePath).href}?immutable=1`,
+        constants.SQLITE_OPEN_READONLY | constants.SQLITE_OPEN_URI,
+      );
 }
 
 // The restore holds nixie's writer lock, so only another program can lock the store's own file.

@@ -5,10 +5,10 @@ import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect.
 import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isSystemError } from './is-system-error.ts';
-import { readLengthIssue } from './read-length-issue.ts';
 
 const checkedRow = z.object({ integrity_check: z.string() });
 const checkedRows = z.array(checkedRow);
+const sizeRow = z.tuple([z.object({ bytes: z.number() })]);
 
 export type FileDamage =
   | { readonly kind: 'damaged'; readonly reason: string }
@@ -19,20 +19,13 @@ export type FileDamage =
 // What is wrong with the database in the file, or null when SQLite reads it whole. It stops at the
 // first problem, because one is enough to refuse the file.
 export async function readFileDamage(path: string): Promise<FileDamage | null> {
+  let fileBytes: number;
+
   try {
     // SQLite says only that it can't open a file, and the file system says why.
     accessSync(path, constants.R_OK);
 
-    // SQLite reads an empty file as a whole database with no tables.
-    if (statSync(path).size === 0) {
-      return { kind: 'damaged', reason: 'the file is empty' };
-    }
-
-    const lengthIssue = readLengthIssue(path);
-
-    if (lengthIssue !== null) {
-      return { kind: 'damaged', reason: lengthIssue.reason };
-    }
+    fileBytes = statSync(path).size;
   } catch (error) {
     if (isSystemError(error)) {
       return { kind: 'unreadable', reason: error.message };
@@ -41,9 +34,29 @@ export async function readFileDamage(path: string): Promise<FileDamage | null> {
     throw error;
   }
 
+  // SQLite reads an empty file as a whole database with no tables.
+  if (fileBytes === 0) {
+    return { kind: 'damaged', reason: 'the file is empty' };
+  }
+
   const db = new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(path, { readonly: true }) });
 
   try {
+    const sized =
+      await sql`select page_count * page_size as bytes from pragma_page_count, pragma_page_size`.execute(
+        db,
+      );
+
+    const [{ bytes }] = sizeRow.parse(sized.rows);
+
+    // SQLite reads bytes that are missing from the last page as zeros, and its check then finds nothing.
+    if (bytes !== fileBytes) {
+      return {
+        kind: 'damaged',
+        reason: `the file has ${String(fileBytes)} bytes, and its pages take ${String(bytes)}`,
+      };
+    }
+
     const checked = await sql`pragma integrity_check(1)`.execute(db);
 
     const problem = checkedRows
