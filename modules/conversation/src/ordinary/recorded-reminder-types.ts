@@ -3,9 +3,9 @@ import { threads } from '@heynixie/threads';
 import type { AnyMessageType } from '@heynixie/threads';
 import { z } from 'zod';
 
-// Releases before 0.207.0 stored a due reminder as a message of this type, so the type stays for the
-// posts already in a thread. Both words are null when they can't be read, and late is null for a
-// reminder that came on time.
+// Releases before 0.207.0, and the small distribution in every release with reminders, stored a due
+// reminder as a message of this type, so the type stays for the posts already in a thread. Both words
+// are null when they can't be read, and late is null for a reminder that came on time.
 const reminderDue = threads.messages.type({
   value: z.object({
     name: field.modelText().nullable(),
