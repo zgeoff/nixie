@@ -29,8 +29,8 @@ give it two different places to lock.
 ## What commits together
 
 A transaction is a group of changes the database accepts or discards as a whole. When a trigger for
-a time fires, nixie can post its note and spend its timer together. A crash leaves both changes in
-place or neither, so the next server knows whether to post the note.
+a time fires, nixie can post its note and mark its timer handled together. A crash leaves both
+changes in place or neither, so the next server knows whether to post the note.
 
 Ordinary reads and writes take turns on one connection. A slow web request inside a write would make
 even an unrelated page wait. The store rolls back a write if it detects a wait outside the database.

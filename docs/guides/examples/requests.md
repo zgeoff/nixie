@@ -14,7 +14,7 @@ I'm allergic to penicillin. Keep that in mind for good.
 The assistant saves this as a fact. See the fact on the "Memory" page.
 
 ```text
-Tell me every Thursday at 19:30 to put the bins out.
+Remind me every Thursday at 19:30 to put the bins out.
 ```
 
 ```text

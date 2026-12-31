@@ -28,9 +28,9 @@ backup.
    on the unsent messages.
 4. Wait until each task you care about has finished what it is doing. The upgrade wakes no agent, so
    a task that is still working, or that has a message it has not read, stops there.
-5. Write down which tasks and triggers you expect to keep. Include the next times and destinations.
-   Once you settle the pending work, select **Pause nixie**. Keep the settings of the release you
-   have.
+5. Write down which tasks, reminders and triggers you expect to keep. Include the next times and
+   destinations. Once you settle the pending work, select **Pause nixie**. Keep the settings of the
+   release you have.
 6. [Back up before the upgrade](../runbooks/backup-and-restore.md#back-up-before-an-upgrade) with
    the release you have. Expect: `backed up <data_path> into <backup_folder>`. Write down the
    snapshot ID that restic prints, because a rollback needs it. Don't switch releases until you have
@@ -45,10 +45,10 @@ backup.
 2. If startup asks you to settle work or repair records on the previous release, follow
    [the rollback steps](../runbooks/backup-and-restore.md#go-back-after-an-upgrade). Settle the
    remaining work there. Pause nixie and take a fresh backup before retrying.
-3. While nixie is paused, open **Threads** and check the history and authors. Open **Scheduled
-   threads** from **Threads** to check the agent and next opening time. Use `threads.list-waits` to
-   check where event triggers deliver. If you customized instructions,
-   [check your saved prompt edits](#review-saved-prompt-edits).
+3. While nixie is paused, open **Threads** and check the history and authors. In **Reminders**,
+   check the destination thread and next time. Open **Scheduled threads** from **Threads** to check
+   the agent and next opening time. Use `threads.list-waits` to check where event triggers deliver.
+   If you customized instructions, [check your saved prompt edits](#review-saved-prompt-edits).
 4. Select **Resume nixie** when those checks pass. If you need to go back, follow
    [the rollback steps](../runbooks/backup-and-restore.md#go-back-after-an-upgrade) before resuming.
    A restored backup starts with work held. Before resuming sends after a restore, check recorded
@@ -59,18 +59,18 @@ backup.
 | What the task did                                                          | Where to look after upgrading                                                                                          |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Worked in a thread without a future start                                  | Open its history from **Threads**. Send a message there to continue the work.                                          |
-| Started at a time and reused a thread                                      | [Move its start to a trigger](move-reminders-to-triggers.md), which brings the note back.                              |
+| Started at a time and reused a thread                                      | Find a reminder that brings the note back to that thread. Then [move it to a trigger](move-reminders-to-triggers.md).  |
 | Opened a fresh thread at a time                                            | Find a scheduled thread. Each opening starts with its own first message, even if the previous thread is still working. |
 | Waited for an event in an existing thread                                  | Find the trigger in its ordinary thread.                                                                               |
 | Opened a fresh thread for an event, such as mail, a text or a quiet period | Find the one ordinary thread created for that task during upgrade. The trigger delivers each later event there.        |
 
 To continue work that stopped at the upgrade, send a message in its thread.
 
-Check the next time against your old settings. Nixie uses the same calendar and time-zone rules. A
-start stays inactive if nixie cannot recover what it needs to replace it, such as the agent for a
-scheduled opening. If you cannot find an expected start, look for its held entry in
-`threads.list-waits`. Read its `heldReason` and check the old settings you recorded before setting
-it up again.
+Check the next time against your old settings. Existing reminders keep their destinations. Nixie
+uses the same calendar and time-zone rules. A start stays inactive if nixie cannot recover what it
+needs to replace it, such as the thread for a reminder or the agent for a scheduled opening. If you
+cannot find an expected start, look for its held entry in `threads.list-waits`. Read its
+`heldReason` and check the old settings you recorded before setting it up again.
 
 Open earlier task conversations, their files and recorded failures from **Threads**. Settled actions
 keep their original keys, recorded rules and spending limits. Forgotten material stays forgotten.

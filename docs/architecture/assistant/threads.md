@@ -52,9 +52,10 @@ remove the limit by setting it to 0.
 
 ## When a timer comes due
 
-A timer gives a feature a chance to act. The user or an agent sets a trigger with a note for a time.
-When it comes due, nixie posts one note in the trigger's thread with its due time, and says when it
-came late. nixie delivers the note to the agents there and lets their drafts continue.
+A timer gives a feature a chance to act. The user or an agent sets a trigger for a time and gives it
+a note. When the trigger comes due, nixie posts the note once in the trigger's thread, with the due
+time, and says if the note is late. nixie delivers the note to the agents there and lets their
+drafts continue.
 
 nixie records the timer's delivery and its effects together. A retry or restart cannot post the same
 occurrence twice. If delivery fails, nixie waits before trying again. Other timers due at the same

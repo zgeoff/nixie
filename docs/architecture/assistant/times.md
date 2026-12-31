@@ -60,10 +60,12 @@ lateness or because it fell outside permitted hours, it records the reason.
 ## Changes that leave a schedule in place
 
 A skip or a move belongs to one trigger. Setting the same trigger again with a new end or window
-leaves it in place. A trigger with another schedule or note is a new one, with times of its own.
+leaves the skip or move in place. A trigger with another schedule or note is a new one, with times
+of its own.
 
 Pausing all of nixie keeps timers waiting unless the user lets the relevant work through. When the
-user stops a trigger, nixie cancels its schedule. Notes it has already posted stay in their thread.
+user stops a trigger, nixie cancels its schedule. Notes the trigger has already posted stay in their
+thread.
 
 ## A quiet conversation
 

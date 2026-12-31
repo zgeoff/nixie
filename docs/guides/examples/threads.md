@@ -13,8 +13,8 @@ Check the public timetable for the island ferry. Then set a trigger in this thre
 Monday at 08:00, with a note to compare the timetable with the last check. Post any changes here.
 ```
 
-Open **Triggers** to check the next time and the thread. Press **Stop** to end it, or ask an agent
-to stop it and set another.
+Open **Triggers** to check the next time and the thread. Press **Stop** to end the trigger, or ask
+an agent to stop it and set another.
 
 ## Open a fresh thread each week
 

@@ -72,9 +72,9 @@ The rules need to know whether an address is the assistant's own, and only the m
 The distribution supplies a way to ask it. That narrow connection is called a port. The rules can
 use it without gaining the ability to read mail.
 
-Some work has to change two parts together. When a trigger for a time fires, nixie has to spend the
-timer and put the note on the thread in one change. Otherwise a crash could leave a spent timer with
-no post in the thread. The two parts share that one change while keeping separate
+Some work has to change two parts together. When a trigger for a time fires, nixie has to mark the
+timer handled and put the note on the thread in one change. Otherwise a crash could leave a handled
+timer with no post in the thread. The two parts share that one change while keeping separate
 [histories](../platform/event-log.md).
 
 ## Configuration

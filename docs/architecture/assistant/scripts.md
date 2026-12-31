@@ -1,7 +1,7 @@
 # Scripts
 
 The assistant can write a short program to do several things with nixie's tools. For example, it can
-read a list of appointments from a note, pick the ones that need a trigger and set each one. The
+read a list of appointments from a note, pick the ones that need a trigger and set each trigger. The
 assistant can leave that work to the script instead of asking the model what to do after each
 result. If a trigger needs approval, the script can wait for days without keeping a program running.
 

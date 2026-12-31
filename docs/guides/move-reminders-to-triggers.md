@@ -1,9 +1,9 @@
 # Move reminders to triggers
 
-A trigger with a note does the job of a reminder. It posts its note in its [thread](threads.md) and
-wakes the agents there. Release 0.213.0 has both, and later releases have no reminders. While a
-reminder still waits, a later release refuses to start. Move your waiting reminders on release
-0.213.0, then upgrade.
+A trigger with a note does the job of a reminder. It posts its note in its [thread](threads.md) and,
+unless it names one agent, wakes every agent there. Release 0.213.0 has both, and later releases
+have no reminders. While a reminder still waits, a later release refuses to start. Move your waiting
+reminders on release 0.213.0, then upgrade.
 
 A trigger sends no notice to your phone. For a note that has to reach your phone, have the agent
 send you a notice with `notifications_send` when the trigger fires.
@@ -15,7 +15,8 @@ send you a notice with `notifications_send` when the trigger fires.
    Note which repeats you skipped or put off, and which reminders have to reach your phone.
 3. Open **Agents** and check that the agent has the tools `reminders_list`, `reminders_cancel`,
    `triggers_list`, `triggers_set`, `triggers_stop`, `triggers_skip` and `triggers_postpone`. Add
-   any that are missing.
+   any that are missing. For a reminder that has to reach your phone, the agent also needs
+   `notifications_send`.
 4. Send the agent this message, with the reminders that have to reach your phone in place of
    `<reminders for my phone>`. Write "none" if there are none.
 

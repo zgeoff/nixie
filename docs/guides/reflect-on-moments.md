@@ -17,7 +17,7 @@ agent to reflect on moments each night.
 2. After the trigger fires and the agent has worked on it, open **Moments** and select a moment with
    a new reflection. Check the model and date beside it.
 
-Press **Stop** in **Triggers** to end it, or ask an agent to set it again with a new time. To remove
-one reflection, select **Remove this reflection** beside it.
+Press **Stop** in **Triggers** to end the trigger, or ask an agent to stop it and set another at a
+new time. To remove one reflection, select **Remove this reflection** beside it.
 
 Ask the assistant to correct a reflection in place, even if a different model wrote it.
