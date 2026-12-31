@@ -1498,7 +1498,6 @@ test('it previews upgrade differences and carries unchanged settings into their 
     memory: 'off',
     canSend: false,
     canEndSilently: true,
-    hasReminders: false,
     features: [],
     tools: [],
   };
@@ -1576,7 +1575,6 @@ test('it renders the unsaved instructions byte for byte as the next turn sees th
     memory: 'read',
     canSend: false,
     canEndSilently: true,
-    hasReminders: false,
     features: ['seeds'],
     tools: [{ name: 'seed_read', description: 'Reads germination notes.' }],
   };
@@ -1626,7 +1624,6 @@ test('it keeps the draft and its rendered text out of the action log', async () 
     memory: 'off',
     canSend: false,
     canEndSilently: false,
-    hasReminders: false,
     features: [],
     tools: [],
   });
@@ -1673,7 +1670,6 @@ test('it refuses an invalid shared draft without quoting the invalid value in it
     memory: 'off',
     canSend: false,
     canEndSilently: false,
-    hasReminders: false,
     features: [],
     tools: [],
   });
@@ -1813,7 +1809,6 @@ test('it warns before a draft layout leaves out safety and keeps the generated f
     memory: 'off',
     canSend: false,
     canEndSilently: false,
-    hasReminders: false,
     features: [],
     tools: [],
   });
@@ -1875,7 +1870,6 @@ test('it withholds a settled model preview after a rule denies reading the selec
     memory: 'off',
     canSend: false,
     canEndSilently: true,
-    hasReminders: false,
     features: [],
     tools: [],
   });
@@ -1930,7 +1924,6 @@ test('it previews the saved system text when another part changed after the draf
     memory: 'off',
     canSend: false,
     canEndSilently: true,
-    hasReminders: false,
     features: [],
     tools: [],
   });

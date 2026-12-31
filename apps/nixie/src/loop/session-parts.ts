@@ -6,10 +6,10 @@ const placements = {
     features: ['memory'],
     tools: ['memory_remember'],
   },
-  placementReminder: {
-    text: '\n- Set a reminder for anything owed by a time, theirs or yours.',
-    features: ['reminders'],
-    tools: ['reminders_set'],
+  placementTrigger: {
+    text: '\n- Set a trigger with a note for anything owed by a time, theirs or yours.',
+    features: ['threads'],
+    tools: ['triggers_set'],
   },
   placementSkill: {
     text: '\n- Write a procedure into a skill for that job.',
@@ -41,7 +41,7 @@ export const SESSION_PARTS = {
     },
   },
   safetyDelivered: {
-    text: '\n\nRead the author on each message and reminder. An agent may relay words from someone else.',
+    text: '\n\nRead the author on each message and trigger note. An agent may relay words from someone else.',
   },
 } as const satisfies Pick<
   InstructionsOptions,

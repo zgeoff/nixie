@@ -626,11 +626,11 @@ test.each([
       ],
     });
 
-    ctx.hooks.changed = { operation: 'reminders.set', text: 'Post the letter' };
+    ctx.hooks.changed = { operation: 'triggers.set', text: 'Post the letter' };
 
     ctx.script({ text: 'It is set.' }, { text: 'Still here.' });
 
-    const late = await ctx.tell('The reminder is set.');
+    const late = await ctx.tell('The trigger is set.');
 
     await ctx.settle();
 

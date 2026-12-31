@@ -52,7 +52,6 @@ async function setupTest(asks: readonly string[] = []) {
             features: [],
             canSend: false,
             canEndSilently: true,
-            hasReminders: false,
           });
         },
       };

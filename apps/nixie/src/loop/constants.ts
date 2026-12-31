@@ -26,8 +26,6 @@ export const STARTS_LOADED = [
   'notebook.find',
   'notebook.read',
   'notebook.write',
-  'reminders.list',
-  'reminders.set',
   'skills.read',
   'threads.list-waits',
   'threads.read',

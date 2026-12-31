@@ -30,7 +30,6 @@ test('it omits write guidance when the agent has only read tools for a feature',
     },
     thread: { id: 'pots' },
     memory: 'read',
-    hasReminders: false,
     canSend: false,
     canEndSilently: false,
     features: ['memory', 'notebook'],
@@ -71,7 +70,7 @@ test('it keeps the name and the order of each part an override can name', async 
         {
           path: ['part'],
           message:
-            'the session prompt has no such part; its parts are persona, conversation, placementMemory, placementReminder, placementSkill, placementMoment, placementNote, placement, output, safetyDelivered, safety, _template',
+            'the session prompt has no such part; its parts are persona, conversation, placementMemory, placementTrigger, placementSkill, placementMoment, placementNote, placement, output, safetyDelivered, safety, _template',
         },
       ],
     },

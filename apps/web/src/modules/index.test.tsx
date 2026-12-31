@@ -20,7 +20,6 @@ import { FilesPage } from '../features/files/files-page.tsx';
 import { InstructionsPage } from '../features/instructions/instructions-page.tsx';
 import { MomentPage } from '../features/moments/moment-page.tsx';
 import { buildMockMomentRead } from '../features/moments/test-utils/build-mock-moment-read.ts';
-import { RemindersPage } from '../features/reminders/reminders-page.tsx';
 import { RulesPage } from '../features/rules/rules-page.tsx';
 import { buildMockListedRule } from '../features/rules/test-utils/build-mock-listed-rule.ts';
 import { ActionContents } from '../system/activity/action-contents.tsx';
@@ -57,7 +56,6 @@ import {
   mailModule,
   placesModule,
   recordingsModule,
-  remindersModule,
   rulesModule,
   scheduledThreadsModule,
   screensModule,
@@ -507,24 +505,6 @@ test.each<{
   readonly updateWords: (stub: StubNixie, words: readonly string[]) => void;
 }>([
   {
-    title: 'reminders',
-    page: <RemindersPage />,
-    updateWords: (stub, words) => {
-      stub.updateValue('reminders.list', {
-        reminders: words.map((name) => ({
-          reminderID: 'reminder-1',
-          name,
-          note: '',
-          timing: 'every Friday at 08:00 (Europe/Lisbon)',
-          state: 'scheduled' as const,
-          nextAtMs: null,
-          cameAtMs: [],
-        })),
-        next: null,
-      });
-    },
-  },
-  {
     title: 'rules',
     page: <RulesPage />,
     updateWords: (stub, words) => {
@@ -566,7 +546,7 @@ test.each<{
       client: { ...stub.nixie.client, follow: streams.clientFollow },
       startTimer: timer.startTimer,
     },
-    modules: [remindersModule, rulesModule, instructionsModule],
+    modules: [rulesModule, instructionsModule],
   });
 
   await rendered.findAllByText(/Tide tables/u);
@@ -1133,7 +1113,7 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
 
   const rendered = renderWithRouter(<AgentsPage />, {
     nixie: stub.nixie,
-    modules: [remindersModule, scheduledThreadsModule, triggersModule],
+    modules: [scheduledThreadsModule, triggersModule],
   });
 
   const retire = await rendered.findByRole('button', { name: 'Retire Plover' });
@@ -1153,7 +1133,6 @@ test('it previews pending approvals, scheduled threads and triggers when you ret
   const triggers = await confirmation.findByRole('list', { name: 'Triggers to stop' });
 
   expect(triggers.textContent).toBe('Turn the compost.');
-  expect(confirmation.queryByRole('list', { name: 'Reminders to cancel' })).toBeNull();
 
   await user.click(confirmation.getByRole('button', { name: 'Retire agent' }));
 
@@ -1244,43 +1223,5 @@ test('it finds a linked held schedule across pages and cancels that schedule', a
         input: { scheduleID: 'sch_reef' },
       },
     ],
-  });
-});
-
-test('it tells you why a reminder is held and lets you cancel it', async () => {
-  const stub = buildStubNixie({
-    'reminders.list': {
-      reminders: [
-        {
-          reminderID: 'reminder-1',
-          name: 'Glaze',
-          note: 'Check the glaze samples.',
-          timing: 'every Friday at 08:00 (Europe/Lisbon)',
-          state: 'held',
-          heldReason: 'The thread is unavailable.',
-          threadID: 'thread-1',
-          nextAtMs: null,
-          cameAtMs: [],
-        },
-      ],
-      next: null,
-    },
-  });
-
-  const rendered = renderWithRouter(<RemindersPage />, {
-    nixie: stub.nixie,
-    modules: [remindersModule, threadsModule],
-  });
-
-  const row = await rendered.findByRole('listitem', { name: 'Glaze' });
-
-  expect({
-    thread: within(row).getByRole('link', { name: 'Open thread' }).getAttribute('href'),
-    text: row.textContent,
-    canCancel: !within(row).getByRole<HTMLButtonElement>('button', { name: 'Cancel' }).disabled,
-  }).toStrictEqual({
-    thread: '/threads/thread-1',
-    text: expect.stringContaining('Held · The thread is unavailable.'),
-    canCancel: true,
   });
 });

@@ -11,9 +11,9 @@ import { NixieClientContext } from '../utils/nixie-client-context.ts';
 import { openPresses } from './open-presses.ts';
 import { usePress } from './use-press.ts';
 
-function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } = {}) {
+function setupTest(results: { readonly 'threads.stop-wait'?: WireActionResult } = {}) {
   const timer = buildStubTimer();
-  const stub = buildStubNixie({ 'reminders.cancel': { reminderID: 'reminder-1' } }, results);
+  const stub = buildStubNixie({ 'threads.stop-wait': { stopped: true } }, results);
 
   // The browser's sheets, which a test replaces.
   const passkeys: { tap: () => Promise<PromptEnd> } = {
@@ -31,7 +31,7 @@ function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } =
   };
 
   const openScreen = (shown: unknown = 'message-1') =>
-    renderHook(() => usePress('reminders.cancel', shown), {
+    renderHook(() => usePress('threads.stop-wait', shown), {
       wrapper: (props: PropsWithChildren) => (
         <NixieClientContext value={nixie}>{props.children}</NixieClientContext>
       ),
@@ -56,7 +56,7 @@ function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } =
     },
     readState: () => hook.result.current.state,
     readPress: () => hook.result.current,
-    press: (reminderID = 'reminder-1') => hook.result.current.run({ reminderID }),
+    press: (triggerID = 'trigger-1') => hook.result.current.run({ triggerID }),
 
     // Each ID the presses went out with, in order.
     readIDs: () => stub.calls.map((call) => call.clientActionID),
@@ -84,7 +84,7 @@ test('it sends two presses made before nixie answers under one ID', async () => 
 
 test('it sends a press again under its ID after no answer, and says that it does', async () => {
   const ctx = setupTest();
-  const gate = ctx.stub.hold('reminders.cancel');
+  const gate = ctx.stub.hold('threads.stop-wait');
 
   // held in an object, because act would wait for the press itself
   const open = await act(() => Promise.resolve({ pressed: ctx.press() }));
@@ -95,7 +95,7 @@ test('it sends a press again under its ID after no answer, and says that it does
     expect(ctx.readState()).toBe('retrying');
   });
 
-  ctx.stub.release('reminders.cancel');
+  ctx.stub.release('threads.stop-wait');
 
   await act(async () => {
     await ctx.timer.advanceToNext();
@@ -113,7 +113,7 @@ test('it sends a press again under its ID after no answer, and says that it does
 
 test('it stops trying after a minute with no answer, and sends the next press under the same ID', async () => {
   const ctx = setupTest();
-  const gate = ctx.stub.hold('reminders.cancel');
+  const gate = ctx.stub.hold('threads.stop-wait');
 
   gate.reject(new TypeError('Failed to fetch'));
 
@@ -134,7 +134,7 @@ test('it stops trying after a minute with no answer, and sends the next press un
 
   const ended = await act(() => open.pressed);
 
-  ctx.stub.release('reminders.cancel');
+  ctx.stub.release('threads.stop-wait');
 
   await act(() => ctx.press());
 
@@ -146,10 +146,10 @@ test('it stops trying after a minute with no answer, and sends the next press un
 });
 
 test('it takes a new ID when the input changed after a press that got no answer', async () => {
-  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+  const ctx = setupTest({ 'threads.stop-wait': { kind: 'stopped', hasBegun: false } });
 
-  await act(() => ctx.press('reminder-1'));
-  await act(() => ctx.press('reminder-2'));
+  await act(() => ctx.press('trigger-1'));
+  await act(() => ctx.press('trigger-2'));
 
   expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
 });
@@ -158,7 +158,7 @@ test.each([
   { name: 'keeps', when: 'before the action began', hasBegun: false, ids: 1 },
   { name: 'drops', when: 'partway', hasBegun: true, ids: 2 },
 ])('it $name the ID when nixie stopped $when', async (row) => {
-  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: row.hasBegun } });
+  const ctx = setupTest({ 'threads.stop-wait': { kind: 'stopped', hasBegun: row.hasBegun } });
 
   await act(() => ctx.press());
   await act(() => ctx.press());
@@ -168,7 +168,7 @@ test.each([
 
 test('it throws a refusal of the session at once, and starts no other try', async () => {
   const ctx = setupTest();
-  const gate = ctx.stub.hold('reminders.cancel');
+  const gate = ctx.stub.hold('threads.stop-wait');
 
   gate.reject(new ORPCError('UNAUTHORIZED'));
 
@@ -181,7 +181,7 @@ test('it throws a refusal of the session at once, and starts no other try', asyn
 
 test('it keeps the ID of a press that a lock kept the answer of', async () => {
   const ctx = setupTest();
-  const gate = ctx.stub.hold('reminders.cancel');
+  const gate = ctx.stub.hold('threads.stop-wait');
 
   gate.reject(new ORPCError('SESSION_LOCKED'));
 
@@ -189,7 +189,7 @@ test('it keeps the ID of a press that a lock kept the answer of', async () => {
     await expect(ctx.press()).rejects.toMatchObject({ code: 'SESSION_LOCKED' });
   });
 
-  ctx.stub.release('reminders.cancel');
+  ctx.stub.release('threads.stop-wait');
 
   await act(() => ctx.press());
 
@@ -202,7 +202,7 @@ test('it keeps the ID of a press that a lock kept the answer of', async () => {
 test('it stops after a minute when a request stays open with no answer', async () => {
   const ctx = setupTest();
 
-  ctx.stub.hold('reminders.cancel');
+  ctx.stub.hold('threads.stop-wait');
 
   const open = await act(() => Promise.resolve({ pressed: ctx.press() }));
 
@@ -219,54 +219,54 @@ test('it stops after a minute when a request stays open with no answer', async (
 });
 
 test('it keeps the ID of a press with no answer when you leave the screen and come back', async () => {
-  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+  const ctx = setupTest({ 'threads.stop-wait': { kind: 'stopped', hasBegun: false } });
 
   await act(() => ctx.press());
 
   const other = ctx.openScreen();
 
-  await act(() => other.result.current.run({ reminderID: 'reminder-1' }));
+  await act(() => other.result.current.run({ triggerID: 'trigger-1' }));
 
   expect(new Set(ctx.readIDs())).toHaveProperty('size', 1);
 });
 
 test('it takes a new ID once the page shows something newer than the press with no answer', async () => {
-  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+  const ctx = setupTest({ 'threads.stop-wait': { kind: 'stopped', hasBegun: false } });
 
   await act(() => ctx.press());
 
   const later = ctx.openScreen('message-2');
 
-  await act(() => later.result.current.run({ reminderID: 'reminder-1' }));
+  await act(() => later.result.current.run({ triggerID: 'trigger-1' }));
 
   expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
 });
 
 test('it takes a new ID once the page showed a change and then the same again', async () => {
-  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+  const ctx = setupTest({ 'threads.stop-wait': { kind: 'stopped', hasBegun: false } });
 
   // a query answers a new value after each change, also one equal to an earlier value
   const before = ctx.openScreen({ holds: [] });
 
-  await act(() => before.result.current.run({ reminderID: 'reminder-1' }));
+  await act(() => before.result.current.run({ triggerID: 'trigger-1' }));
 
   const later = ctx.openScreen({ holds: [] });
 
-  await act(() => later.result.current.run({ reminderID: 'reminder-1' }));
+  await act(() => later.result.current.run({ triggerID: 'trigger-1' }));
 
   expect(new Set(ctx.readIDs())).toHaveProperty('size', 2);
 });
 
 test('it takes a new ID when the page shows something newer while the first press still goes on', async () => {
   const ctx = setupTest();
-  const gate = ctx.stub.hold('reminders.cancel');
+  const gate = ctx.stub.hold('threads.stop-wait');
 
   const open = await act(() => Promise.resolve({ pressed: ctx.press() }));
 
   const later = ctx.openScreen('message-2');
 
   const second = await act(() =>
-    Promise.resolve({ pressed: later.result.current.run({ reminderID: 'reminder-1' }) }),
+    Promise.resolve({ pressed: later.result.current.run({ triggerID: 'trigger-1' }) }),
   );
 
   await act(async () => {
@@ -279,7 +279,7 @@ test('it takes a new ID when the page shows something newer while the first pres
 });
 
 test('it takes a new ID 2 minutes after a press got no answer', async () => {
-  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
+  const ctx = setupTest({ 'threads.stop-wait': { kind: 'stopped', hasBegun: false } });
 
   await act(() => ctx.press());
 
@@ -291,8 +291,8 @@ test('it takes a new ID 2 minutes after a press got no answer', async () => {
 });
 
 test('it takes a new ID once another screen had the answer to the same press', async () => {
-  const ctx = setupTest({ 'reminders.cancel': { kind: 'stopped', hasBegun: false } });
-  const gate = ctx.stub.hold('reminders.cancel');
+  const ctx = setupTest({ 'threads.stop-wait': { kind: 'stopped', hasBegun: false } });
+  const gate = ctx.stub.hold('threads.stop-wait');
   const other = ctx.openScreen();
 
   const lost = await act(() => Promise.resolve({ pressed: ctx.press() }));
@@ -301,10 +301,10 @@ test('it takes a new ID once another screen had the answer to the same press', a
     expect(ctx.stub.calls).toHaveLength(1);
   });
 
-  ctx.stub.release('reminders.cancel');
-  ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
+  ctx.stub.release('threads.stop-wait');
+  ctx.stub.updateValue('threads.stop-wait', { stopped: true });
 
-  await act(() => other.result.current.run({ reminderID: 'reminder-1' }));
+  await act(() => other.result.current.run({ triggerID: 'trigger-1' }));
 
   act(() => {
     ctx.timer.advance(60_000);
@@ -325,7 +325,7 @@ test('it waits for a tap until you press again, when the browser opens no sheet 
   const ctx = setupTest();
   const sheets: PromptEnd[] = [{ kind: 'needs-press' }, { kind: 'cancelled' }];
 
-  ctx.stub.updateResult('reminders.cancel', {
+  ctx.stub.updateResult('threads.stop-wait', {
     kind: 'needs-tap',
     level: 'recent',
     hasPasskey: true,
@@ -358,7 +358,7 @@ test('it cancels a tap when the button that would open the sheet leaves the page
   const ctx = setupTest();
   const screen = ctx.openScreen();
 
-  ctx.stub.updateResult('reminders.cancel', {
+  ctx.stub.updateResult('threads.stop-wait', {
     kind: 'needs-tap',
     level: 'recent',
     hasPasskey: true,
@@ -367,7 +367,7 @@ test('it cancels a tap when the button that would open the sheet leaves the page
   ctx.passkeys.tap = () => Promise.resolve({ kind: 'needs-press' });
 
   const open = await act(() =>
-    Promise.resolve({ pressed: screen.result.current.run({ reminderID: 'reminder-1' }) }),
+    Promise.resolve({ pressed: screen.result.current.run({ triggerID: 'trigger-1' }) }),
   );
 
   await waitFor(() => {
@@ -382,18 +382,18 @@ test('it cancels a tap when the button that would open the sheet leaves the page
 });
 
 test('it sends each press with no ID and keeps none of them, for an answer that nixie keeps no copy of', async () => {
-  const stub = buildStubNixie({ 'reminders.cancel': { reminderID: 'reminder-1' } });
+  const stub = buildStubNixie({ 'threads.stop-wait': { stopped: true } });
 
-  const hook = renderHook(() => usePress('reminders.cancel', null, 'none'), {
+  const hook = renderHook(() => usePress('threads.stop-wait', null, 'none'), {
     wrapper: (props: PropsWithChildren) => (
       <NixieClientContext value={stub.nixie}>{props.children}</NixieClientContext>
     ),
   });
 
-  await act(() => hook.result.current.run({ reminderID: 'reminder-1' }));
+  await act(() => hook.result.current.run({ triggerID: 'trigger-1' }));
 
   expect({ calls: stub.calls, open: openPresses.get(stub.nixie) }).toStrictEqual({
-    calls: [{ operation: 'reminders.cancel', input: { reminderID: 'reminder-1' } }],
+    calls: [{ operation: 'threads.stop-wait', input: { triggerID: 'trigger-1' } }],
     open: undefined,
   });
 });

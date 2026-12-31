@@ -633,28 +633,26 @@ test.each([
   });
 });
 
-test('it delivers reminders once to current agents, leaves drafts running and avoids replay after restart', async () => {
+test("it posts each trigger's note once to current agents, leaves drafts running and avoids replay after restart", async () => {
   const ctx = await setupTest([]);
   const leaving = await ctx.addGuest();
 
   const nixie = ctx.readNixie();
   const nowMs = ctx.clock.now();
 
-  const reminder = await nixie.you.act('reminders.set', {
+  const sooner = await nixie.you.act('threads.wait', {
     threadID: ctx.threadID,
-    name: 'Drying rack',
     note: 'Check the clay tiles.',
-    when: { at: nowMs + 60_000 },
+    when: { on: 'time.at', match: { at: nowMs + 60_000 } },
   });
 
-  const later = await nixie.you.act('reminders.set', {
+  const later = await nixie.you.act('threads.wait', {
     threadID: ctx.threadID,
-    name: 'Cooling rack',
     note: 'Count the fired tiles.',
-    when: { at: nowMs + 120_000 },
+    when: { on: 'time.at', match: { at: nowMs + 120_000 } },
   });
 
-  invariant(reminder.kind === 'done' && later.kind === 'done');
+  invariant(sooner.kind === 'done' && later.kind === 'done');
 
   const stayingName = 'Alder';
 
@@ -711,7 +709,7 @@ test('it delivers reminders once to current agents, leaves drafts running and av
   const posted = await waitFor(async () => {
     const history = await ctx.readThread();
 
-    const note = history.messages.find((message) => message.author.kind === 'reminder');
+    const note = history.messages.find((message) => message.author.kind === 'feature');
 
     invariant(note !== undefined, 'the timer posts its note');
 
@@ -786,18 +784,14 @@ test('it delivers reminders once to current agents, leaves drafts running and av
 
   const history = await ctx.readThread();
 
-  const notes = history.messages.flatMap((message) =>
-    message.author.kind === 'reminder'
-      ? [
-          {
-            reminderID: message.author.reminderID,
-            recipients: message.recipientMembershipIDs.toSorted(),
-          },
-        ]
-      : [],
-  );
+  const notes = history.messages
+    .filter((message) => message.author.kind === 'feature')
+    .map((message) => ({
+      text: message.text,
+      recipients: message.recipientMembershipIDs.toSorted(),
+    }));
 
-  const reminderRequests = ctx.scripted.requests.slice(2).flatMap((request) => {
+  const noteRequests = ctx.scripted.requests.slice(2).flatMap((request) => {
     const message = request.messages.at(-1);
 
     return message?.role === 'user'
@@ -817,13 +811,13 @@ test('it delivers reminders once to current agents, leaves drafts running and av
   expect({
     notes,
     written: notebook.value.notes.map((note) => note.title).toSorted(),
-    firstRequests: reminderRequests.slice(0, 2),
-    laterRequests: reminderRequests.slice(2),
+    firstRequests: noteRequests.slice(0, 2),
+    laterRequests: noteRequests.slice(2),
     departedTurns: await ctx.readTurns(leaving.guest.inboxID),
   }).toStrictEqual({
     notes: [
-      { reminderID: reminder.value.reminderID, recipients },
-      { reminderID: later.value.reminderID, recipients },
+      { text: expect.stringContaining('Check the clay tiles.'), recipients },
+      { text: expect.stringContaining('Count the fired tiles.'), recipients },
     ],
     written: ['Kiln tally', 'Rack tally'],
     firstRequests: [

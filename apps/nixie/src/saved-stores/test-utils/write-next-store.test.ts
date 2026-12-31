@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { toSettledResult } from '@zgeoff/std';
 import { SAVED_FILES } from './constants.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
-import { REMINDERS_STORY } from './reminders-story.ts';
+import { PLACES_STORY } from './places-story.ts';
 import type { StoryPart } from './types.ts';
 import { writeNextStore } from './write-next-store.ts';
 
@@ -14,8 +14,8 @@ async function setupTest() {
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
 
-  // Lists the reminders, and writes none.
-  const empty: StoryPart = { ...REMINDERS_STORY, write: () => Promise.resolve() };
+  // Lists the places, and writes none.
+  const empty: StoryPart = { ...PLACES_STORY, write: () => Promise.resolve() };
 
   return { folder, empty };
 }
@@ -34,7 +34,7 @@ test('it writes shapes.txt and saves no store until the first is asked for', asy
 test('it saves the next store when the story writes a new shape', async () => {
   const ctx = await setupTest();
 
-  const parts = [REMINDERS_STORY];
+  const parts = [PLACES_STORY];
 
   await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
 
@@ -46,13 +46,13 @@ test('it saves the next store when the story writes a new shape', async () => {
     names: [
       '.shapes.lock',
       '0001',
-      '0001/reminders',
-      '0001/reminders/reads.json',
-      '0001/reminders/store.db.gz',
+      '0001/places',
+      '0001/places/reads.json',
+      '0001/places/store.db.gz',
       '0002',
-      '0002/reminders',
-      '0002/reminders/reads.json',
-      '0002/reminders/store.db.gz',
+      '0002/places',
+      '0002/places/reads.json',
+      '0002/places/store.db.gz',
       'shapes.txt',
     ],
   });
@@ -73,13 +73,13 @@ test('it does nothing when the story writes no new shape', async () => {
 test('it saves the store on the next try when a save failed', async () => {
   const ctx = await setupTest();
 
-  const parts = [REMINDERS_STORY];
+  const parts = [PLACES_STORY];
 
   await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
 
   // A part named inside a folder that does not exist makes the save fail, for root too, whom a
   // read-only folder does not stop.
-  const misplaced = [{ ...REMINDERS_STORY, name: 'missing/reminders' }];
+  const misplaced = [{ ...PLACES_STORY, name: 'missing/places' }];
 
   // Under expect().rejects, Bun runs no setImmediate, which the story waits on.
   const failed = await writeNextStore({
@@ -92,7 +92,7 @@ test('it saves the store on the next try when a save failed', async () => {
 
   expect({ failed, retried }).toStrictEqual({
     failed: expect.objectContaining({ code: 'ENOENT' }),
-    retried: { kind: 'save', store: '0002', parts: ['reminders'], lines: expect.any(Array) },
+    retried: { kind: 'save', store: '0002', parts: ['places'], lines: expect.any(Array) },
   });
 });
 
@@ -100,7 +100,7 @@ test('it publishes the inventory of a completed store without saving it twice', 
   const ctx = await setupTest();
 
   const shapesPath = join(ctx.folder, SAVED_FILES.shapes);
-  const request = { folder: ctx.folder, parts: [REMINDERS_STORY], isFirst: false };
+  const request = { folder: ctx.folder, parts: [PLACES_STORY], isFirst: false };
 
   await writeNextStore({ folder: ctx.folder, parts: [ctx.empty], isFirst: true });
 
@@ -125,13 +125,13 @@ test('it publishes the inventory of a completed store without saving it twice', 
     names: [
       '.shapes.lock',
       '0001',
-      '0001/reminders',
-      '0001/reminders/reads.json',
-      '0001/reminders/store.db.gz',
+      '0001/places',
+      '0001/places/reads.json',
+      '0001/places/store.db.gz',
       '0002',
-      '0002/reminders',
-      '0002/reminders/reads.json',
-      '0002/reminders/store.db.gz',
+      '0002/places',
+      '0002/places/reads.json',
+      '0002/places/store.db.gz',
       'shapes.txt',
     ],
     shapes: written,
@@ -147,7 +147,7 @@ test('it publishes the recovered inventory and saves new shapes once when retrie
 
   const previous = await readFile(shapesPath, 'utf8');
 
-  await writeNextStore({ folder: ctx.folder, parts: [REMINDERS_STORY], isFirst: false });
+  await writeNextStore({ folder: ctx.folder, parts: [PLACES_STORY], isFirst: false });
 
   const written = await readFile(shapesPath, 'utf8');
 
@@ -156,7 +156,7 @@ test('it publishes the recovered inventory and saves new shapes once when retrie
 
   const request = {
     folder: ctx.folder,
-    parts: [REMINDERS_STORY, INSTRUCTIONS_STORY],
+    parts: [PLACES_STORY, INSTRUCTIONS_STORY],
     isFirst: false,
   };
 
@@ -180,7 +180,7 @@ test('it keeps shapes recorded after a store was published without saving it twi
 
   const shapesPath = join(ctx.folder, SAVED_FILES.shapes);
   const completed = join(ctx.folder, '0002');
-  const request = { folder: ctx.folder, parts: [REMINDERS_STORY], isFirst: false };
+  const request = { folder: ctx.folder, parts: [PLACES_STORY], isFirst: false };
 
   await mkdir(join(ctx.folder, '0001'));
   await writeNextStore(request);
@@ -191,7 +191,7 @@ test('it keeps shapes recorded after a store was published without saving it twi
 
   await rename(shapesPath, join(completed, SAVED_FILES.pendingShapes));
 
-  const added = 'reminders.reminder-set clear{extra:string} payload{} references[] attachments[]';
+  const added = 'places.place-set clear{extra:string} payload{} references[] attachments[]';
 
   await writeFile(shapesPath, `${[added, ...written.slice(0, 1)].toSorted().join('\n')}\n`);
 
@@ -207,7 +207,7 @@ test('it keeps shapes recorded after a store was published without saving it twi
   }).toStrictEqual({
     step: { kind: 'nothing' },
     names: ['.shapes.lock', '0001', '0002', 'shapes.txt'],
-    storeEntries: ['reminders'],
+    storeEntries: ['places'],
     shapes: `${[...written, added].toSorted().join('\n')}\n`,
   });
 });
@@ -217,7 +217,7 @@ test('it retries the first inventory after its destination becomes writable', as
 
   const shapesPath = join(ctx.folder, SAVED_FILES.shapes);
   const pending = join(ctx.folder, '0001', SAVED_FILES.pendingShapes);
-  const request = { folder: ctx.folder, parts: [REMINDERS_STORY], isFirst: true };
+  const request = { folder: ctx.folder, parts: [PLACES_STORY], isFirst: true };
 
   await writeNextStore(request);
 
@@ -247,9 +247,9 @@ test('it retries the first inventory after its destination becomes writable', as
     names: [
       '.shapes.lock',
       '0001',
-      '0001/reminders',
-      '0001/reminders/reads.json',
-      '0001/reminders/store.db.gz',
+      '0001/places',
+      '0001/places/reads.json',
+      '0001/places/store.db.gz',
       'shapes.txt',
     ],
     shapes: written,

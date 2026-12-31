@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { buildMenuSurface } from '@heynixie/agent/test-utils';
 import { createToolSurface } from '@heynixie/tool-surface';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startScriptJourney } from '../scripts/test-utils/start-script-journey.ts';
 import { listNixieSurfaces } from './list-nixie-surfaces.ts';
 
@@ -355,50 +357,71 @@ test('it shows the time of a listed trigger as a date once the user approves the
 test('it shows a time that the user changed on a card as a date', async () => {
   const ctx = setupTest();
 
+  // It next fires on 8 January at 9:00, so a later time on the 9th is a move it takes.
+  const monthly = {
+    on: 'time.repeats',
+    match: { schedule: { repeat: { frequency: 'monthly', byMonthDay: [8], at: ['09:00'] } } },
+  };
+
   const journey = await ctx.start([
+    { toolUses: [{ name: 'triggers_set', input: { note: 'Pick the beans', when: monthly } }] },
+    { text: 'It waits.' },
+  ]);
+
+  await journey.writeRule('ask', 'time.postpone');
+  await journey.act('conversation.post', { text: 'Come back to pick the beans.' });
+  await journey.waitForReply('It waits.');
+
+  const listed = await journey.act('threads.list-waits', {});
+
+  const [trigger] = z.array(z.object({ triggerID: z.string() })).parse(listed);
+
+  invariant(trigger !== undefined, 'the trigger is set');
+
+  journey.script(
+    { toolUses: [{ name: 'tool_search', input: { query: 'triggers_postpone' } }] },
     {
       toolUses: [
         {
-          name: 'reminders_set',
-          input: {
-            threadID: 'conversation',
-            name: 'Beans',
-            note: 'Pick the beans',
-            when: { at: '2027-01-08T09:00' },
-          },
+          name: 'triggers_postpone',
+          input: { triggerID: trigger.triggerID, until: '2027-01-08T10:00' },
         },
       ],
     },
     { text: 'I asked.' },
-    { text: 'It is set.' },
-  ]);
+    { text: 'It is moved.' },
+  );
 
-  await journey.writeRule('ask', 'reminders.set');
-  await journey.act('conversation.post', { text: 'Remind me to pick the beans.' });
+  await journey.act('conversation.post', { text: 'Make it later.' });
   await journey.waitForReply('I asked.');
-  await journey.answer('approve', [{ path: ['when', 'at'], value: 1_799_445_600_000 }]);
+  await journey.answer('approve', [{ path: ['until'], value: 1_799_445_600_000 }]);
 
-  const request = await journey.waitForRequest(3);
+  const request = await journey.waitForRequest(6);
 
-  expect(request).toContain(String.raw`- When: \"2027-01-09T09:00:00+11:00 (Saturday)\"`);
+  expect(request).toContain(String.raw`- New time: \"2027-01-09T09:00:00+11:00 (Saturday)\"`);
 });
 
 test('it tells a script of a time that the user changed on a card as a date', async () => {
   const ctx = setupTest();
 
-  const code =
-    "return nixie.reminders.set({ threadID: 'conversation', name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } })";
+  const monthly = {
+    on: 'time.repeats',
+    match: { schedule: { repeat: { frequency: 'monthly', byMonthDay: [8], at: ['09:00'] } } },
+  };
+
+  const code = `const made = await nixie.triggers.set({ note: 'Pick the beans', when: ${JSON.stringify(monthly)} });
+    return nixie.triggers.postpone({ triggerID: made.triggerID, until: '2027-01-08T10:00' })`;
 
   const journey = await ctx.start([
     { toolUses: [{ name: 'execute', input: { code } }] },
     { text: 'I asked.' },
-    { text: 'It is set.' },
+    { text: 'It is moved.' },
   ]);
 
-  await journey.writeRule('ask', 'reminders.set');
-  await journey.act('conversation.post', { text: 'Remind me to pick the beans.' });
+  await journey.writeRule('ask', 'time.postpone');
+  await journey.act('conversation.post', { text: 'Come back to pick the beans.' });
   await journey.waitForReply('I asked.');
-  await journey.answer('approve', [{ path: ['when', 'at'], value: 1_799_445_600_000 }]);
+  await journey.answer('approve', [{ path: ['until'], value: 1_799_445_600_000 }]);
 
   const request = await journey.waitForRequest(3);
 

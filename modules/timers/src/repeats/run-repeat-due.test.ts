@@ -115,7 +115,7 @@ async function setupTest(startAt: string) {
 
       return rows.map((row) => new Date(row.dueAtMs).toISOString().slice(0, 16));
     },
-    remind: (at: string) =>
+    arm: (at: string) =>
       running.host.write(current.parts.scheduled.feature, (tx) =>
         timers().at(tx.wired, {
           key: 'garden/prune',
@@ -577,7 +577,7 @@ test('it passes over a daily time after a day off, brings a single one late, and
   const ctx = await setupTest('2027-06-01T02:00Z');
 
   await ctx.repeat({ repeat: { frequency: 'daily', at: ['03:00'] }, zone: 'UTC' });
-  await ctx.remind('2027-06-01T12:00Z');
+  await ctx.arm('2027-06-01T12:00Z');
   await ctx.restart();
   await ctx.runAt('2027-06-01T20:00Z');
   await ctx.runAt('2027-06-02T03:00Z');

@@ -109,7 +109,7 @@ export function BrowserControl(props: BrowserControlProps): ReactNode {
   return (
     <PermissionRow
       name="Notifications"
-      description="Get alerts for messages, reminders, calls and approvals."
+      description="Get alerts for messages, calls and approvals."
       isOn={isOn}
       isDisabled={
         pending || (!isOn && (state.isFetching || state.data !== 'off' || publicKey === null))

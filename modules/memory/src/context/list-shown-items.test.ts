@@ -22,7 +22,7 @@ test.each([
   ],
   [
     'nothing for another tool',
-    'reminders.set',
+    'triggers.set',
     { kind: 'written', itemID: 'a', wordsVersion: 3 },
     [],
   ],

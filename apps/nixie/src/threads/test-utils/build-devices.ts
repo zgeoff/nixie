@@ -3,11 +3,11 @@ import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 
 // Declares the session a user's action comes from, whose ID here is the device's name, and sends the
-// conversation words of its own, as a reminder does.
+// conversation words of its own, as a trigger does.
 export function buildDevices() {
   const nudge = threads.messages.type({
     value: z.object({ atMs: field.time(), about: field.outsideText() }),
-    pickShownAs: () => 'reminder',
+    pickShownAs: () => 'trigger',
     formatWords: (shown) => `It is ${String(shown.atMs)}. Remember: ${shown.about}`,
   });
 

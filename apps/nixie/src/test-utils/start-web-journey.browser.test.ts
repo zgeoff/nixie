@@ -128,48 +128,46 @@ test('it asks you as the rule that you saved says, writes the note once you appr
   expect(activity).toInclude('Add this rule: Ask before notebook.write.');
 });
 
-test('it sets the reminder that you ask for, and brings it to the conversation when it comes due', async () => {
+test('it sets the trigger that you ask for, and brings its note to the conversation when it fires', async () => {
   const ctx = await setupTest({
     conversation: [
+      buildSearchTurn(['triggers_set']),
       () => ({
         blocks: [
           {
             type: 'tool_use',
             id: 'toolu_set',
-            name: 'reminders_set',
+            name: 'triggers_set',
             input: {
-              threadID: 'conversation',
-              name: 'Beans',
               note: 'Water the beans',
-              when: { at: '2026-12-16T14:00:00.000Z' },
+              when: { on: 'time.at', match: { at: '2026-12-16T14:00:00.000Z' } },
             },
           },
         ],
         stopReason: 'tool_use',
       }),
-      () => ({ blocks: [{ type: 'text', text: 'I will remind you.' }], stopReason: 'end_turn' }),
+      () => ({
+        blocks: [{ type: 'text', text: 'I will come back to it.' }],
+        stopReason: 'end_turn',
+      }),
       () => ({ blocks: [{ type: 'text', text: 'The beans are dry.' }], stopReason: 'end_turn' }),
     ],
   });
 
-  await ctx.send('Remind me at two to water the beans.');
-  await ctx.waitForText('I will remind you.');
-  await ctx.openPage('Reminders');
+  await ctx.send('Tell me at two to water the beans.');
+  await ctx.waitForText('I will come back to it.');
+  await ctx.openPage('Triggers');
 
   const waiting = await ctx.waitForText('Water the beans');
 
   ctx.clock.advance(2 * 3_600_000);
 
-  const came = await ctx.waitForText('came at');
-
+  await ctx.waitForText('No trigger is set.');
   await ctx.openPage('Threads');
   await ctx.openPageLink('Conversation');
   await ctx.waitForText('The beans are dry.');
 
-  expect({
-    waits: waiting.includes('next at'),
-    waitsAfter: came.includes('next at'),
-  }).toStrictEqual({ waits: true, waitsAfter: false });
+  expect(waiting).toInclude('next at');
 });
 
 test('it opens an ordinary thread from Threads and forgets its opening by message ID', async () => {

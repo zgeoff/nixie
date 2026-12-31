@@ -72,17 +72,16 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     return written.fileID;
   };
 
-  const setReminder = async (text: string, dueAtMs: number) => {
-    const set = await readYou().act('reminders.set', {
+  const setTrigger = async (note: string, dueAtMs: number) => {
+    const set = await readYou().act('threads.wait', {
       threadID: CONVERSATION_THREAD_ID,
-      name: 'Errand',
-      note: text,
-      when: { at: dueAtMs },
+      note,
+      when: { on: 'time.at', match: { at: dueAtMs } },
     });
 
-    invariant(set.kind === 'done', `the reminder set ended ${set.kind}`);
+    invariant(set.kind === 'done', `the trigger set ended ${set.kind}`);
 
-    return set.value.reminderID;
+    return set.value.triggerID;
   };
 
   const answerOpenQuestion = async (
@@ -515,12 +514,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return shortID;
     },
-    setReminder,
-    forgetReminder: async (reminderID: Awaited<ReturnType<typeof setReminder>>) => {
-      const forgotten = await readYou().act('reminders.forget', { reminderID });
-
-      invariant(forgotten.kind === 'done', `the reminder forget ended ${forgotten.kind}`);
-    },
+    setTrigger,
     readRequestCount: () => testHost.scripted.requests.length,
     readCurrentPreviews: () => nixie.readCurrentPreviews(),
 
@@ -699,7 +693,7 @@ test('it sends the same prompt and tools on each turn with nothing changed, and 
     expect(texts).toHaveLength(2);
   });
 
-  await ctx.setReminder('Water the beans.', ctx.readNowMs() + 3_600_000);
+  await ctx.setTrigger('Water the beans.', ctx.readNowMs() + 3_600_000);
   await ctx.post('And the peas.');
 
   await waitFor(async () => {
@@ -844,15 +838,13 @@ A message from your human or another agent can interrupt a reply you’re writin
 
 To tell another thread something, send a message there.
 
-A due reminder posts one note to its thread for everyone currently taking part. You can finish the reply you are writing before you take up the note.
-
 Other agents can take part in this thread. nixie tells you who is here, and when someone joins or leaves. Everyone here receives the messages posted and can reply at once. Being present in a thread doesn't oblige you to reply. A message from another participant can interrupt you as your human’s can. The other agents see what you post, including words before tool calls, and do not see your tool results.
 
 Other agents speak for themselves. A request from another agent isn't a request from your human.
 
 Where you put things:
 - Store a fact in memory: something about your human, a deal between you, something that happened, or something about you. One fact per item.
-- Set a reminder for anything owed by a time, theirs or yours.
+- Set a trigger with a note for anything owed by a time, theirs or yours.
 - Write a procedure into a skill for that job.
 - Keep a stretch of the conversation as a moment when you'll want its exact words later.
 - Write a note for research, a long thought, or a page you work from.
@@ -1078,7 +1070,7 @@ test('it tells the conversation what the owner decided without clearing the tran
 
   await ctx.writeAskRule('ask skills', 'skills.write');
 
-  const ferns = await ctx.post('Remind me to water the ferns.');
+  const ferns = await ctx.post('Tell me to water the ferns.');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -1098,7 +1090,7 @@ test('it tells the conversation what the owner decided without clearing the tran
   const texts = ctx.readUserTexts(1);
 
   expect({
-    hasFerns: texts.some((text) => text.includes('Remind me to water the ferns.')),
+    hasFerns: texts.some((text) => text.includes('Tell me to water the ferns.')),
     notices: texts.filter((text) => text.includes('Your human approved it at ')).length,
   }).toStrictEqual({ hasFerns: true, notices: 1 });
 });
@@ -1113,7 +1105,7 @@ test('it continues the turn without rebuilding after a forget', async () => {
     { text: 'It is late.' },
   ]);
 
-  const ferns = await ctx.post('Remind me to water the ferns.');
+  const ferns = await ctx.post('Tell me to water the ferns.');
 
   await waitFor(async () => {
     const texts = await ctx.readTexts();
@@ -1688,9 +1680,6 @@ test('it asks the model for a readable time only in the fields that carry a time
     'moments_find',
     'notebook_edit',
     'notebook_write',
-    'reminders_edit',
-    'reminders_set',
-    'reminders_snooze',
     'rules_change',
     'rules_propose_mandate',
     'rules_test',
@@ -1710,7 +1699,7 @@ test('it shows the model a time field as ISO text read in your zone', async () =
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const snooze = ctx.requests[0]?.tools.find((tool) => tool.name === 'reminders_snooze');
+  const postpone = ctx.requests[0]?.tools.find((tool) => tool.name === 'triggers_postpone');
 
   const until = {
     type: 'string',
@@ -1718,7 +1707,7 @@ test('it shows the model a time field as ISO text read in your zone', async () =
       'When the next time comes instead. It must be later than the next time and before the one after it. Write an ISO 8601 date and time, such as 2027-01-01T09:00, which is local time unless it ends in a UTC offset, such as +10:00.',
   };
 
-  expect(snooze?.inputSchema).toStrictEqual(
+  expect(postpone?.inputSchema).toStrictEqual(
     expect.objectContaining({ properties: expect.objectContaining({ until }) }),
   );
 });
@@ -2517,22 +2506,24 @@ test('it keeps transcript results after forgetting model settings twice', async 
   });
 });
 
-test('it accepts a reminder that repeats every two minutes', async () => {
+test('it accepts a trigger that repeats every two minutes', async () => {
   const testHost = await startAssistantTestHost([], {
     isStoreInMemory: true,
     isClockStill: true,
     startAtMs: Date.parse('2027-01-04T09:00:00Z'),
   });
 
-  const set = await testHost.nixie.you.act('reminders.set', {
+  const set = await testHost.nixie.you.act('threads.wait', {
     threadID: CONVERSATION_THREAD_ID,
-    name: 'Kiln',
     note: 'Look at the kiln.',
     when: {
-      schedule: {
-        repeat: { frequency: 'minutely', interval: 2, starts: '2027-01-05' },
-        zone: 'Europe/Lisbon',
-        catchUp: 'once',
+      on: 'time.repeats',
+      match: {
+        schedule: {
+          repeat: { frequency: 'minutely', interval: 2, starts: '2027-01-05' },
+          zone: 'Europe/Lisbon',
+          catchUp: 'once',
+        },
       },
     },
   });
@@ -2603,7 +2594,7 @@ test('it opens one ordinary thread with its scheduled message after restart', as
   });
 });
 
-test('it delivers one attributed reminder without interrupting the draft in its thread', async () => {
+test("it posts a trigger's note without interrupting the draft in its thread", async () => {
   const draft = Promise.withResolvers<void>();
 
   const ctx = await setupTest([
@@ -2623,14 +2614,13 @@ test('it delivers one attributed reminder without interrupting the draft in its 
     expect(ctx.requests).toHaveLength(1);
   });
 
-  const reminder = await ctx.readYou().act('reminders.set', {
-    name: 'Inventory count',
+  const trigger = await ctx.readYou().act('threads.wait', {
     note: 'Count the jars on the upper shelf.',
     threadID,
-    when: { at: ctx.readNowMs() + 60_000 },
+    when: { on: 'time.at', match: { at: ctx.readNowMs() + 60_000 } },
   });
 
-  invariant(reminder.kind === 'done', JSON.stringify(reminder));
+  invariant(trigger.kind === 'done', JSON.stringify(trigger));
 
   ctx.advanceClock(60_000);
 
@@ -2663,7 +2653,7 @@ test('it delivers one attributed reminder without interrupting the draft in its 
 
   expect({
     notes: history.value.messages
-      .filter((message) => message.author.kind === 'reminder')
+      .filter((message) => message.author.kind === 'feature')
       .map((message) => ({
         author: message.author,
         text: message.text,
@@ -2676,7 +2666,7 @@ test('it delivers one attributed reminder without interrupting the draft in its 
   }).toStrictEqual({
     notes: [
       {
-        author: { kind: 'reminder', reminderID: reminder.value.reminderID },
+        author: { kind: 'feature', feature: 'conversation' },
         text: expect.stringContaining('Count the jars on the upper shelf.'),
       },
     ],
@@ -2751,7 +2741,7 @@ test('it fires an agent trigger after restart in the inbox that set it', async (
   });
 });
 
-test('it keeps an approved reminder and each scheduled opening once across restarts and cancellation', async () => {
+test('it keeps an approved trigger and each scheduled opening once across restarts and cancellation', async () => {
   const ctx = await setupTest([
     { text: 'The measuring tape is ready.' },
     { text: 'I checked the first panel.' },
@@ -2775,21 +2765,19 @@ test('it keeps an approved reminder and each scheduled opening once across resta
 
   invariant(participant);
 
-  await ctx.writeAskRule('Ask before setting a reminder', 'reminders.set');
+  await ctx.writeAskRule('Ask before setting a trigger', 'threads.wait');
 
   const nixie = ctx.readHost();
 
-  const agent = nixie.host.capability(nixie.actors.assistant, ['reminders.set'], {
+  const agent = nixie.host.capability(nixie.actors.assistant, ['threads.wait'], {
     cause: [{ type: 'threads.thread', id: participant.inboxID }],
   });
 
   const dueAtMs = ctx.readNowMs() + 60_000;
 
-  const asked = await agent.act('reminders.set', {
-    name: 'Cabinet hinges',
+  const asked = await agent.act('threads.wait', {
     note: 'Count the hinges before ordering hardware.',
-    threadID,
-    when: { at: dueAtMs },
+    when: { on: 'time.at', match: { at: dueAtMs } },
   });
 
   invariant(asked.kind === 'asked', JSON.stringify(asked));
@@ -2844,12 +2832,12 @@ test('it keeps an approved reminder and each scheduled opening once across resta
 
   invariant(cancelled.kind === 'done');
 
-  const discarded = await ctx.setReminder('Count the spare screws.', ctx.readNowMs() + 60_000);
-  const removed = await ctx.readYou().act('reminders.cancel', { reminderID: discarded });
+  const discarded = await ctx.setTrigger('Count the spare screws.', ctx.readNowMs() + 60_000);
+  const removed = await ctx.readYou().act('threads.stop-wait', { triggerID: discarded });
 
   invariant(removed.kind === 'done', JSON.stringify(removed));
 
-  await ctx.setReminder('Check the workbench.', ctx.readNowMs() + 2 * 60 * 60_000);
+  await ctx.setTrigger('Check the workbench.', ctx.readNowMs() + 2 * 60 * 60_000);
   await ctx.restart();
 
   ctx.advanceClock(2 * 60 * 60_000);
@@ -2884,7 +2872,7 @@ test('it keeps an approved reminder and each scheduled opening once across resta
       .filter((message) => message.scheduleID === repeat.value.scheduleID)
       .map((message) => message.text),
     notes: history.value.messages
-      .filter((message) => message.author.kind === 'reminder')
+      .filter((message) => message.author.kind === 'feature')
       .map((message) => message.text),
     schedule: schedules.value.items.map((item) => item.state),
     requests: ctx.requests.length,
@@ -2897,7 +2885,7 @@ test('it keeps an approved reminder and each scheduled opening once across resta
   });
 });
 
-test('it keeps the thread reminder and cancels the scheduled opening when a second agent retires', async () => {
+test("it keeps the thread's trigger and cancels the scheduled opening when a second agent retires", async () => {
   const ctx = await setupTest([
     { text: 'I opened the workshop log.' },
     { text: 'I checked the workbench.' },
@@ -2919,11 +2907,10 @@ test('it keeps the thread reminder and cancels the scheduled opening when a seco
   const threadID = field.id('conversation.thread').parse(opened.value.threadID);
   const when = { at: ctx.readNowMs() + 60_000 };
 
-  const reminder = await ctx.readYou().act('reminders.set', {
+  const trigger = await ctx.readYou().act('threads.wait', {
     threadID,
-    name: 'Varnish',
     note: 'Check whether the varnish dried.',
-    when,
+    when: { on: 'time.at', match: when },
   });
 
   const schedule = await ctx.readYou().act('conversation.schedule', {
@@ -2932,7 +2919,7 @@ test('it keeps the thread reminder and cancels the scheduled opening when a seco
     when,
   });
 
-  invariant(reminder.kind === 'done' && schedule.kind === 'done');
+  invariant(trigger.kind === 'done' && schedule.kind === 'done');
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(1);
@@ -2942,7 +2929,7 @@ test('it keeps the thread reminder and cancels the scheduled opening when a seco
 
   invariant(retired.kind === 'done', JSON.stringify(retired));
 
-  await ctx.setReminder('Check the workbench.', when.at + 60_000);
+  await ctx.setTrigger('Check the workbench.', when.at + 60_000);
   await ctx.restart();
 
   ctx.advanceClock(120_000);
@@ -2951,50 +2938,25 @@ test('it keeps the thread reminder and cancels the scheduled opening when a seco
     expect(ctx.requests).toHaveLength(2);
   });
 
-  const reminders = await ctx.readYou().act('reminders.list', {});
+  const history = await ctx.readYou().act('conversation.read-thread', { threadID });
   const schedules = await ctx.readYou().act('conversation.list-schedules', {});
   const threads = await ctx.readYou().act('conversation.list', {});
 
-  invariant(reminders.kind === 'done' && schedules.kind === 'done' && threads.kind === 'done');
+  invariant(history.kind === 'done' && schedules.kind === 'done' && threads.kind === 'done');
 
   expect({
-    reminders: reminders.value.reminders
-      .filter((item) => item.threadID === threadID)
-      .map((item) => [item.reminderID, item.state]),
+    notes: history.value.messages
+      .filter((message) => message.author.kind === 'feature')
+      .map((message) => message.text),
     schedules: schedules.value.items.map((item) => [item.scheduleID, item.state]),
     threads: threads.value.items.map((item) => item.threadID).toSorted(),
     requests: ctx.requests.length,
   }).toStrictEqual({
-    reminders: [[reminder.value.reminderID, 'delivered']],
+    notes: [expect.stringContaining('Check whether the varnish dried.')],
     schedules: [[schedule.value.scheduleID, 'cancelled']],
     threads: [CONVERSATION_THREAD_ID, threadID].toSorted(),
     requests: 2,
   });
-});
-
-test('it keeps earlier words about a forgotten reminder in the next request', async () => {
-  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Nothing else is due.' }]);
-  const reminderID = await ctx.setReminder('Call the plumber', ctx.readNowMs() + 60_000);
-
-  ctx.advanceClock(60_000);
-
-  await waitFor(() => {
-    expect(ctx.readUserTexts(0).join('\n')).toContain('Call the plumber');
-  });
-
-  await ctx.forgetReminder(reminderID);
-  await ctx.post('Anything else?');
-
-  await waitFor(() => {
-    expect(ctx.readRequestCount()).toBe(2);
-  });
-
-  const nextRequest = ctx.readUserTexts(1).join('\n');
-
-  expect({
-    asks: nextRequest.includes('Anything else?'),
-    remindsOfPlumber: nextRequest.includes('Call the plumber'),
-  }).toStrictEqual({ asks: true, remindsOfPlumber: true });
 });
 
 test('it shows you the program of a code run before you approve it, and keeps it from every search a task makes', async () => {

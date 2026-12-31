@@ -64,7 +64,6 @@
 @heynixie/kernel AnyScope.tables
 @heynixie/kernel ApplyTx
 @heynixie/kernel ApplyTx.action
-@heynixie/kernel ApplyTx.action.appliedAtMs
 @heynixie/kernel ApplyTx.action.approvedBy
 @heynixie/kernel ApplyTx.action.askedAtMs
 @heynixie/kernel ApplyTx.action.edits

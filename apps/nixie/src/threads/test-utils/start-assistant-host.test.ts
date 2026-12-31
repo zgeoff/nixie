@@ -346,13 +346,13 @@ test('it sends the model nothing from before a fresh start, and keeps every old 
   });
 });
 
-test('it shows the user and the model a reminder that came through a pause of nixie', async () => {
+test('it shows the user and the model a nudge that came through a pause of nixie', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Time to water.' });
 
   await ctx.act('kernel.pause', {});
-  await ctx.remind('water the beans');
+  await ctx.nudge('water the beans');
 
   const paused = ctx.requests.length;
 
@@ -361,12 +361,12 @@ test('it shows the user and the model a reminder that came through a pause of ni
 
   expect({ paused, input: ctx.readLastInput(), texts: await ctx.readTexts() }).toStrictEqual({
     paused: 0,
-    input: expect.stringMatching(/<system-message[^>]*reminder[\s\S]*water the beans/u),
+    input: expect.stringMatching(/<system-message[^>]*trigger[\s\S]*water the beans/u),
     texts: [expect.stringContaining('water the beans'), 'Time to water.'],
   });
 });
 
-test('it starts no turn in a pause of nixie for a reminder that came while the model answered the user', async () => {
+test('it starts no turn in a pause of nixie for a nudge that came while the model answered the user', async () => {
   const ctx = await setupTest();
 
   const gate = Promise.withResolvers<void>();
@@ -375,7 +375,7 @@ test('it starts no turn in a pause of nixie for a reminder that came while the m
 
   await ctx.post({ text: 'When do I sow beans?' });
   await ctx.act('kernel.pause', {});
-  await ctx.remind('water the beans');
+  await ctx.nudge('water the beans');
 
   gate.resolve();
 
@@ -451,7 +451,7 @@ test('it goes on, and says so, when nixie can not word a message', async () => {
 
   ctx.script({ text: 'Hello.' });
 
-  await ctx.remind('water the beans', ctx.startMs, Number.MAX_SAFE_INTEGER);
+  await ctx.nudge('water the beans', ctx.startMs, Number.MAX_SAFE_INTEGER);
   await ctx.post({ text: 'Hi.' });
 
   const texts = await ctx.readTexts();
@@ -806,7 +806,7 @@ test('it finds a message by its words, from the user and not from a feature', as
 
   const messageID = await ctx.post({ text: 'The beans look dry.' });
 
-  await ctx.remind('beans need water');
+  await ctx.nudge('beans need water');
 
   const answered = await ctx.act('threads.read', { threadID: 'conversation', query: 'beans' });
 
@@ -818,14 +818,14 @@ test('it finds a message by its words, from the user and not from a feature', as
   });
 });
 
-test('it tells the model once how long nixie was off while a reminder waited', async () => {
+test('it tells the model once how long nixie was off while a nudge waited', async () => {
   const ctx = await setupTest();
 
   ctx.script({ text: 'Hello.' }, { text: 'Water them now.' }, { text: 'Yes.' });
 
   await ctx.post({ text: 'Hi.' });
   await ctx.sleep(2 * 3_600_000);
-  await ctx.remind('water the beans', ctx.startMs + 3_600_000);
+  await ctx.nudge('water the beans', ctx.startMs + 3_600_000);
   await ctx.post({ text: 'Sure?' });
 
   const counts = ctx.requests.map(
@@ -868,7 +868,7 @@ test('it fires once the conversation is quiet inside the window, counted from wh
   await ctx.pass(6 * 3_600_000 + 50 * 60_000);
   await ctx.post({ text: 'Still up.' });
   await ctx.pass(20 * 60_000);
-  await ctx.remind('water the beans');
+  await ctx.nudge('water the beans');
   await ctx.pass(9 * 60_000);
 
   const before = await ctx.readChores();

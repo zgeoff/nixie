@@ -87,7 +87,7 @@ function setupTest() {
     // Starts nixie with a gate whose bell rang just now, and returns what a wait of the conversation for
     // the bell has just missed.
     readMissedRing: async (
-      formatRing: (rangAt: string, note: string, reminder: string) => string,
+      formatRing: (rangAt: string, note: string, trigger: string) => string,
     ) => {
       const folder = mkdtempSync(join(tmpdir(), 'nixie-gate-'));
 
@@ -101,9 +101,9 @@ function setupTest() {
         value: z.object({
           rangAtMs: field.time(),
           note: field.outsideText(),
-          reminder: field.modelText(),
+          trigger: field.modelText(),
         }),
-        formatWords: (shown) => formatRing(String(shown.rangAtMs), shown.note, shown.reminder),
+        formatWords: (shown) => formatRing(String(shown.rangAtMs), shown.note, shown.trigger),
         formatUserWords: () => 'Somebody rang your bell.',
       });
 
@@ -131,7 +131,7 @@ function setupTest() {
                   value: {
                     rangAtMs: Date.parse('2027-06-01T08:30Z'),
                     note: 'the courier',
-                    reminder: 'Sign for the seeds.',
+                    trigger: 'Sign for the seeds.',
                   },
                 },
               ]),
@@ -234,7 +234,7 @@ test('it words what a new wait just missed as its message would read, with the t
 test('it puts what a model wrote in a block of its own in what a new wait just missed', async () => {
   const ctx = setupTest();
 
-  const recent = await ctx.readMissedRing((_rangAt, _note, reminder) => reminder);
+  const recent = await ctx.readMissedRing((_rangAt, _note, trigger) => trigger);
 
   expect(recent).toStrictEqual([
     {

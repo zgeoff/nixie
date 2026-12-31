@@ -119,8 +119,8 @@ test('it takes the times a card returns from the settings of a start', async () 
 test.each([
   [
     'a name that a feature has',
-    { server: 'reminders' },
-    { kind: 'refused', refusal: { kind: 'name-taken', server: 'reminders' } },
+    { server: 'places' },
+    { kind: 'refused', refusal: { kind: 'name-taken', server: 'places' } },
   ],
   [
     'a name that the kernel has',
@@ -607,45 +607,6 @@ test('it tells a browser of a waiting card, unasked, once no page was on screen 
       },
     ],
     true,
-  ]);
-});
-
-test("it links a due reminder's notice to the thread that the reminder came to", async () => {
-  const notified = await startNotifiedNixie();
-  const phone = await notified.addBrowser('Potting shed phone');
-
-  const opened = await notified.nixie.you.act('conversation.create-thread', {
-    message: 'Plan the orchard.',
-  });
-
-  invariant(opened.kind === 'done', () => `the thread ended ${JSON.stringify(opened)}`);
-
-  const threadID = opened.value.threadID;
-  const dueAtMs = notified.clock.now() + 60_000;
-
-  await notified.nixie.you.act('reminders.set', {
-    name: 'Prune the pear',
-    note: 'Take the long ladder.',
-    when: { at: dueAtMs },
-    threadID,
-  });
-
-  await notified.nixie.you.act('reminders.set', {
-    name: 'Water the fern',
-    note: 'Half a can.',
-    when: { at: dueAtMs + 600_000 },
-    threadID: CONVERSATION_THREAD_ID,
-  });
-
-  await notified.passUntil(() => phone.listReceived().length > 0);
-
-  notified.clock.advance(600_000);
-
-  await notified.passUntil(() => phone.listReceived().length > 1);
-
-  expect(phone.listReceived()).toMatchObject([
-    { text: 'Prune the pear', link: `https://nixie.example/threads/${threadID}` },
-    { text: 'Water the fern', link: 'https://nixie.example/' },
   ]);
 });
 

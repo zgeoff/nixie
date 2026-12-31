@@ -344,7 +344,6 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       id: request.actionID,
       askedAtMs: request.askedAtMs,
       widensAccess: request.impact.widensAccess,
-      appliedAtMs: ktx.nowMs,
       startedSeq: request.startedSeq,
       approvedBy: request.approvedBy,
       edits: request.edits,

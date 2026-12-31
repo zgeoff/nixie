@@ -1,7 +1,7 @@
 import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
-import { writeAskedReminders } from './write-asked-reminders.ts';
+import { writeAskedSchedules } from './write-asked-schedules.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
 import { writeStorySource } from './write-story-source.ts';
 
@@ -21,17 +21,17 @@ export const KERNEL_STORY: StoryPart = {
     { operation: 'kernel.activity', input: { limit: 200 } },
     { operation: 'kernel.activity', input: { query: 'compost' } },
     { operation: 'kernel.actors', input: {} },
-    { operation: 'reminders.list', input: {} },
+    { operation: 'conversation.list-schedules', input: {} },
   ],
 };
 
-const REMINDERS = [
-  { note: 'Turn the compost', hours: 30 },
-  { note: 'Prune the roses', hours: 60 },
-  { note: 'Shut the greenhouse', hours: 2 },
-  { note: 'Order more twine', hours: 70 },
-  { note: 'Stake the beans', hours: 80 },
-  { note: 'Hide the birthday trowel', hours: 90 },
+const SCHEDULES = [
+  { message: 'Turn the compost', hours: 30 },
+  { message: 'Prune the roses', hours: 60 },
+  { message: 'Shut the greenhouse', hours: 2 },
+  { message: 'Order more twine', hours: 70 },
+  { message: 'Stake the beans', hours: 80 },
+  { message: 'Hide the birthday trowel', hours: 90 },
 ];
 
 // What the conversation asks to remember sets no deadline of its own, so its question expires when the
@@ -39,7 +39,7 @@ const REMINDERS = [
 async function writeQuestions(nixie: StoryNixie): Promise<void> {
   const source = await writeStorySource(nixie);
 
-  await writeAskedReminders(nixie, REMINDERS, [
+  await writeAskedSchedules(nixie, SCHEDULES, [
     {
       name: 'memory_remember',
       input: {
@@ -62,7 +62,7 @@ async function writeEdited(nixie: StoryNixie): Promise<void> {
 
   await writeStoryAnswer(nixie, question, {
     choice: 'approve',
-    edits: [{ path: ['note'], value: 'Turn the compost and water it' }],
+    edits: [{ path: ['message'], value: 'Turn the compost and water it' }],
   });
 
   nixie.addRead({ operation: 'kernel.result', input: { actionID: question.actionID } });

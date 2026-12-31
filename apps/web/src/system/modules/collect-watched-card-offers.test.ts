@@ -5,7 +5,7 @@ import type { WebModule } from './types.ts';
 test.each([
   ['places.list' as const, ['places.mark']],
   ['rules.list' as const, []],
-  ['reminders.list' as const, []],
+  ['threads.list-waits' as const, []],
 ])('it collects for the operation %p the offers %p', (operation, expected) => {
   const modules: readonly WebModule<string>[] = [
     {
@@ -21,9 +21,9 @@ test.each([
       watches: [{ eventKindPrefix: 'rules.', operations: ['rules.list'] }],
     },
     {
-      name: 'reminders',
+      name: 'triggers',
       cardOfferCheck: {
-        operation: 'reminders.forget',
+        operation: 'threads.stop-wait',
         readStanding: () => Promise.resolve({ isOffered: true, warning: null }),
       },
     },

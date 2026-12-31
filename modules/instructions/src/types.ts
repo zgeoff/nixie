@@ -114,7 +114,6 @@ export interface ThreadPromptFacts {
   readonly memory: 'off' | 'read' | 'write' | 'read-write';
   readonly canSend: boolean;
   readonly canEndSilently: boolean;
-  readonly hasReminders: boolean;
   readonly idleWakeGuidance?: string;
   readonly features: readonly string[];
   readonly tools: readonly { readonly name: string; readonly description: string }[];

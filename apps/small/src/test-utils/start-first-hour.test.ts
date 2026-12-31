@@ -103,29 +103,29 @@ test('it signs in to the small distribution with a host code, and asks nobody', 
   });
 });
 
-test("it reminds you at the time of a reminder that you approved, and a restore keeps the reminder's messages", async () => {
+test("it comes back at the time of a trigger that you approved, and a restore keeps the trigger's note", async () => {
   const ctx = await setupTest();
 
   await ctx.signIn('the kitchen tablet');
 
   await ctx.ask(
-    'Remind me to water the ferns at half past nine.',
-    "return nixie.reminders.set({ name: 'Ferns', note: 'Water the ferns', when: { at: '2031-03-03T09:30:00' } })",
-    'I asked you about the reminder.',
+    'Come back to the ferns at half past nine.',
+    "return nixie.triggers.set({ note: 'Water the ferns', when: { on: 'time.at', match: { at: '2031-03-03T09:30:00' } } })",
+    'I asked you about the trigger.',
   );
 
-  // The script asks for no card, and the reminder that it sets asks for one.
-  ctx.model.push({ text: 'The reminder is set.' });
+  // The script asks for no card, and the trigger that it sets asks for one.
+  ctx.model.push({ text: 'The trigger is set.' });
 
   await ctx.approve();
-  await ctx.waitForText('The reminder is set.');
+  await ctx.waitForText('The trigger is set.');
 
   ctx.model.push({ text: 'It is time for the ferns.' });
   ctx.clock.advance(30 * 60_000);
 
   await ctx.waitForText('It is time for the ferns.');
 
-  const asked = await ctx.waitForText('Remind me to water the ferns at half past nine.');
+  const asked = await ctx.waitForText('Come back to the ferns at half past nine.');
 
   await ctx
     .openClient()
@@ -141,8 +141,8 @@ test("it reminds you at the time of a reminder that you approved, and a restore 
     messages.map((message) => (message.state === 'present' ? message.text : message.state)),
   ).toStrictEqual([
     'forgotten',
-    'I asked you about the reminder.',
-    'The reminder is set.',
+    'I asked you about the trigger.',
+    'The trigger is set.',
     expect.stringContaining('Water the ferns'),
     'It is time for the ferns.',
   ]);

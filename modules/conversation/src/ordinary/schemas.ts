@@ -5,6 +5,9 @@ import { FILES_ISSUE, postInput } from '../chat/schema/post-input.ts';
 
 const userAuthor = z.object({ kind: z.literal('user') });
 const agentAuthor = z.object({ kind: z.literal('agent'), agentID: z.string() });
+
+// Nothing writes a reminder author or its message types any more. They stay so that posts already in
+// a thread still open.
 const reminderAuthor = z.object({ kind: z.literal('reminder'), reminderID: z.string() });
 const featureAuthor = z.object({ kind: z.literal('feature'), feature: z.string() });
 

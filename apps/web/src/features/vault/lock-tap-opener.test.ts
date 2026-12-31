@@ -37,7 +37,7 @@ function setupTest() {
     },
   };
 
-  stub.updateResult('reminders.cancel', { kind: 'needs-tap', level: 'recent', hasPasskey: true });
+  stub.updateResult('threads.stop-wait', { kind: 'needs-tap', level: 'recent', hasPasskey: true });
 
   return {
     stub,
@@ -47,8 +47,8 @@ function setupTest() {
     press: () =>
       runTappedPress(
         nixie,
-        'reminders.cancel',
-        { reminderID: 'reminder-1' },
+        'threads.stop-wait',
+        { triggerID: 'trigger-1' },
         {
           clientActionID: 'press-1',
           onRetry: () => {},
@@ -176,7 +176,7 @@ test('it sends the opened key of the lock beside the tap', async () => {
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
+    ctx.stub.updateValue('threads.stop-wait', { stopped: true });
   };
 
   const ended = await ctx.press();
@@ -184,8 +184,8 @@ test('it sends the opened key of the lock beside the tap', async () => {
   expect({ ended: ended.kind, sent: ctx.stub.calls.at(-1) }).toStrictEqual({
     ended: 'done',
     sent: {
-      operation: 'reminders.cancel',
-      input: { reminderID: 'reminder-1' },
+      operation: 'threads.stop-wait',
+      input: { triggerID: 'trigger-1' },
       clientActionID: 'press-1',
       tap: {
         evidence: { id: 'fern' },

@@ -732,7 +732,7 @@ test("it streams the model's reply word by word to a client following the served
   ]);
 });
 
-test('it tells the model how long nixie was off while a reminder came due', async () => {
+test('it tells the model how long nixie was off while a trigger came due', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -742,11 +742,10 @@ test('it tells the model how long nixie was off while a reminder came due', asyn
   const first = await ctx.start(0, { model });
   const laptop = await first.enrol('Laptop');
 
-  await first.client(laptop.token).act('reminders.set', {
+  await first.client(laptop.token).act('threads.wait', {
     threadID: 'conversation',
-    name: 'Beans',
     note: 'water the beans',
-    when: { at: ctx.clock.now() + 3_600_000 },
+    when: { on: 'time.at', match: { at: ctx.clock.now() + 3_600_000 } },
   });
 
   await first.stop();

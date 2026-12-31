@@ -281,11 +281,11 @@ test('it answers a new passkey with the refusals the test gives', async () => {
 });
 
 test('it keeps the text of each request that carried input', async () => {
-  const stub = buildStubNixie({ 'reminders.cancel': { reminderID: 'reminder-1' } });
+  const stub = buildStubNixie({ 'threads.stop-wait': { stopped: true } });
 
-  await stub.nixie.client.act('reminders.cancel', { reminderID: 'reminder-1' });
+  await stub.nixie.client.act('threads.stop-wait', { triggerID: 'trigger-1' });
 
   expect(stub.bodies).toStrictEqual([
-    '{"json":{"operation":"reminders.cancel","input":{"reminderID":"reminder-1"}}}',
+    '{"json":{"operation":"threads.stop-wait","input":{"triggerID":"trigger-1"}}}',
   ]);
 });

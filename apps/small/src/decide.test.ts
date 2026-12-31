@@ -24,8 +24,8 @@ function setupTest() {
       ask: { kind: 'ask', reason, expiresAtMs: Date.UTC(2031, 2, 4) },
       deny: { kind: 'deny', reason },
     } as const,
-    setReminder:
-      "return nixie.reminders.set({ name: 'Ferns', note: 'Water them', when: { at: '2031-03-03T09:30:00' } })",
+    setTrigger:
+      "return nixie.triggers.set({ note: 'Water the ferns', when: { on: 'time.at', match: { at: '2031-03-03T09:30:00' } } })",
 
     // The small distribution, whose assistant sends this script and then says a word.
     runScript: async (code: string, rule: (input: PolicyInput) => Ruling | null = () => null) => {
@@ -39,7 +39,7 @@ function setupTest() {
 
       small.script({ toolUses: [{ name: 'execute', input: { code } }] }, { text: 'I tried.' });
 
-      await small.tell('Remind me of the ferns.');
+      await small.tell('Come back about the ferns.');
 
       return small;
     },
@@ -124,20 +124,20 @@ test('it asks about a change by any other actor, for 72 hours', () => {
 test('it starts a script with no card, and asks once for the one change it makes', async () => {
   const ctx = setupTest();
 
-  const small = await ctx.runScript(ctx.setReminder);
+  const small = await ctx.runScript(ctx.setTrigger);
   const cards = await small.listCards();
-  const before = await small.listReminders();
+  const before = await small.listTriggers();
 
   small.script({ text: 'It is set.' });
 
-  await small.approve('Set a reminder');
+  await small.approve('Wait for something to happen');
 
-  const after = await small.listReminders();
+  const after = await small.listTriggers();
 
   expect({ cards, before, after }).toMatchObject({
-    cards: ['Set a reminder'],
-    before: { reminders: [], next: null },
-    after: { reminders: [{ name: 'Ferns', note: 'Water them' }], next: null },
+    cards: ['Wait for something to happen'],
+    before: [],
+    after: [{ note: 'Water the ferns' }],
   });
 });
 
@@ -147,18 +147,18 @@ test.each([
 ] as const)('it runs no script that you $ruling', async (row) => {
   const ctx = setupTest();
 
-  const small = await ctx.runScript(ctx.setReminder, (input) =>
+  const small = await ctx.runScript(ctx.setTrigger, (input) =>
     input.operation === 'scripts.run' ? ctx.rulings[row.ruling] : null,
   );
 
   const cards = await small.listCards();
-  const reminders = await small.listReminders();
+  const triggers = await small.listTriggers();
 
   const [result] = small.readResults();
 
-  expect({ cards, reminders, result }).toStrictEqual({
+  expect({ cards, triggers, result }).toStrictEqual({
     cards: [...row.cards],
-    reminders: { reminders: [], next: null },
+    triggers: [],
     result: expect.stringMatching(row.result),
   });
 });
@@ -166,28 +166,28 @@ test.each([
 test('it refuses a change in a script that you deny, with no card', async () => {
   const ctx = setupTest();
 
-  const small = await ctx.runScript(ctx.setReminder, (input) =>
-    input.operation === 'reminders.set' ? ctx.rulings.deny : null,
+  const small = await ctx.runScript(ctx.setTrigger, (input) =>
+    input.operation === 'threads.wait' ? ctx.rulings.deny : null,
   );
 
   const cards = await small.listCards();
-  const reminders = await small.listReminders();
+  const triggers = await small.listTriggers();
 
-  expect({ cards, reminders, result: small.readResults() }).toStrictEqual({
+  expect({ cards, triggers, result: small.readResults() }).toStrictEqual({
     cards: [],
-    reminders: { reminders: [], next: null },
-    result: [expect.stringContaining('"operation":"reminders.set","became":"denied"')],
+    triggers: [],
+    result: [expect.stringContaining('"operation":"threads.wait","became":"denied"')],
   });
 });
 
 test('it gives a script no operation that the thread that started it lacks', async () => {
   const ctx = setupTest();
 
-  const small = await ctx.runScript('return nixie.reminders.forget({})');
+  const small = await ctx.runScript('return nixie.triggers.forget({})');
   const cards = await small.listCards();
 
   expect({ cards, result: small.readResults() }).toStrictEqual({
     cards: [],
-    result: [expect.stringContaining("nixie.reminders.forget on line 1, which nixie doesn't have")],
+    result: [expect.stringContaining("nixie.triggers.forget on line 1, which nixie doesn't have")],
   });
 });

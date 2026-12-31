@@ -24,7 +24,7 @@ test.each([
   ],
   [
     'cites to a record that is none of these',
-    { to: { type: 'reminders.reminder', id: 'r' }, type: 'cites' },
+    { to: { type: 'triggers.trigger', id: 'r' }, type: 'cites' },
     'wrong-target',
   ],
   [

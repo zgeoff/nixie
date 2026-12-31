@@ -641,25 +641,24 @@ test('it keeps the result of an earlier walk after the message is forgotten', as
   expect(JSON.stringify(kept)).toContain('quokka');
 });
 
-test('it refuses a link to a reminder, and to a message that never existed', async () => {
+test('it refuses a link to a trigger, and to a message that never existed', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
 
-  await ctx.you.act('reminders.set', {
+  await ctx.you.act('threads.wait', {
     threadID: 'conversation',
-    name: 'Bowls',
     note: 'Glaze the bowls.',
-    when: { at: ctx.readNowMs() + 3_600_000 },
+    when: { on: 'time.at', match: { at: ctx.readNowMs() + 3_600_000 } },
   });
 
-  const [reminder] = await ctx.readSubjects(['reminders.set'], 1);
+  const [trigger] = await ctx.readSubjects(['threads.wait-set'], 1);
 
-  invariant(reminder !== undefined, 'the reminder was set');
+  invariant(trigger !== undefined, 'the trigger was set');
 
   const link = { fromNoteID: written.noteID, type: 'cites' } as const;
 
   expect([
-    await ctx.assistant.actByName('notebook.link', { ...link, to: reminder }),
+    await ctx.assistant.actByName('notebook.link', { ...link, to: trigger }),
     await ctx.assistant.act('notebook.link', {
       ...link,
       to: { type: 'threads.message', id: 'none' },
@@ -679,11 +678,10 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
     expect(ctx.requests).toHaveLength(1);
   });
 
-  await ctx.you.act('reminders.set', {
+  await ctx.you.act('threads.wait', {
     threadID: 'conversation',
-    name: 'Bowls',
     note: 'Glaze the bowls.',
-    when: { at: ctx.readNowMs() + 3_600_000 },
+    when: { on: 'time.at', match: { at: ctx.readNowMs() + 3_600_000 } },
   });
 
   ctx.advanceClock(3_600_000);
@@ -723,20 +721,19 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
 
   const left = {
     reasons: activity.value.records
-      .filter((record) => /^(?:conversation|reminders|notebook)\./u.test(record.operation))
+      .filter((record) => /^(?:conversation|threads|notebook)\./u.test(record.operation))
       .map((record) => [
         record.operation,
         new Set(record.rulings.map((ruling) => ruling.ruling.reason.text)),
       ]),
     note: await ctx.you.act('notebook.read', { noteID: written.noteID }),
     texts: messages.value.map((message) => (message.state === 'present' ? message.text : null)),
-    reminders: await ctx.you.act('reminders.list', {}),
   };
 
   expect(left).toStrictEqual({
     reasons: [
       ['conversation.post', new Set(['you acted'])],
-      ['reminders.set', new Set(['you acted'])],
+      ['threads.wait', new Set(['you acted'])],
       ['notebook.write', new Set([expect.stringContaining('allows notebook.write')])],
       ['notebook.link', new Set([expect.stringContaining('allows notebook.link')])],
       ['notebook.link', new Set([expect.stringContaining('allows notebook.link')])],
@@ -747,13 +744,6 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
       'The kiln cools by noon.',
       expect.stringContaining('Glaze the bowls.'),
     ]),
-    reminders: expect.objectContaining({
-      kind: 'done',
-      value: {
-        reminders: [expect.objectContaining({ note: 'Glaze the bowls.', state: 'delivered' })],
-        next: null,
-      },
-    }),
   });
 });
 

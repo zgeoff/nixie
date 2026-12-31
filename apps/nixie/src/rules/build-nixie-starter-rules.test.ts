@@ -133,9 +133,6 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         | 'notebook.retire'
         | 'notebook.link'
         | 'notebook.forget'
-        | 'reminders.cancel'
-        | 'reminders.skip'
-        | 'reminders.snooze'
         | 'skills.retire'
         | 'memory.forget'
         | 'rules.change'
@@ -152,21 +149,6 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     ownerForgetNote: (noteID: string, version: number) =>
       nixie.you.actByName('notebook.forget', { noteID, version }),
     listNotes: () => nixie.you.act('notebook.list', { include: 'all' }),
-    setReminder: async (text: string) => {
-      const set = await nixie.host
-        .capability(nixie.actors.assistant, ['reminders.set'], { cause })
-        .act('reminders.set', {
-          threadID: 'conversation',
-          name: 'Garden',
-          note: text,
-          when: { at: Date.now() + 3_600_000 },
-        });
-
-      invariant(set.kind === 'done', 'the reminder is set');
-
-      return set.value.reminderID;
-    },
-    readNewestActivity: () => nixie.you.act('kernel.activity', { newestFirst: true }),
 
     // How the rules in force decide one action of the assistant's in the conversation.
     testRuling: async (
@@ -770,59 +752,11 @@ test.each<RulingRow>([
     credits: ['allow-undoable-changes'],
   },
   {
-    operation: 'reminders.set',
-    changesData: true,
-    undoable: true,
-    kind: 'allow',
-    text: 'the rule allow-undoable-changes allows reminders.set (A change that stays inside nixie and can be undone never asks.)',
-    credits: ['allow-undoable-changes'],
-  },
-  {
-    operation: 'reminders.edit',
-    changesData: true,
-    undoable: true,
-    kind: 'allow',
-    text: 'the rule allow-undoable-changes allows reminders.edit (A change that stays inside nixie and can be undone never asks.)',
-    credits: ['allow-undoable-changes'],
-  },
-  {
-    operation: 'reminders.cancel',
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-    credits: ['allow-reminder-cancel'],
-  },
-  {
-    operation: 'reminders.skip',
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: "the rule allow-reminder-cancel allows reminders.skip (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-    credits: ['allow-reminder-cancel'],
-  },
-  {
-    operation: 'reminders.snooze',
-    changesData: true,
-    undoable: false,
-    kind: 'allow',
-    text: "the rule allow-reminder-cancel allows reminders.snooze (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-    credits: ['allow-reminder-cancel'],
-  },
-  {
     operation: 'memory.forget',
     changesData: true,
     undoable: false,
     kind: 'ask',
     text: 'no rule allows memory.forget',
-    credits: [],
-  },
-  {
-    operation: 'reminders.forget',
-    changesData: true,
-    undoable: false,
-    kind: 'ask',
-    text: 'no rule allows reminders.forget',
     credits: [],
   },
   {
@@ -1130,45 +1064,6 @@ test('it links and retires a note of the assistant in the conversation without a
     retired: { kind: 'done', value: { kind: 'retired' } },
   });
 });
-
-test('it cancels a reminder of the assistant in the conversation without asking, and its record says that a cancel cannot be undone', async () => {
-  const ctx = await setupTest();
-  const reminderID = await ctx.setReminder('Water the beans');
-  const cancelled = await ctx.actAsAssistant('reminders.cancel', { reminderID });
-  const activity = await ctx.readNewestActivity();
-
-  invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
-
-  const record = activity.value.records.find((entry) => entry.operation === 'reminders.cancel');
-
-  expect({
-    cancelled,
-    reasons: record?.rulings.map((entry) => entry.ruling.reason.text),
-  }).toMatchObject({
-    cancelled: { kind: 'done', value: { reminderID: expect.any(String) } },
-    reasons: [
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-      "the rule allow-reminder-cancel allows reminders.cancel (Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.)",
-    ],
-  });
-});
-
-test.each([
-  { ruling: 'ask', result: 'asked' },
-  { ruling: 'deny', result: 'denied' },
-] as const)(
-  "it answers $result to the assistant's cancel of a reminder under your $ruling rule for it",
-  async (row) => {
-    const ctx = await setupTest();
-    const reminderID = await ctx.setReminder('Water the beans');
-
-    await ctx.writeRule({ name: 'cancels', ruling: row.ruling, effects: ['reminders.cancel'] });
-
-    const cancelled = await ctx.actAsAssistant('reminders.cancel', { reminderID });
-
-    expect(cancelled).toMatchObject({ kind: row.result });
-  },
-);
 
 test('it asks before the assistant forgets a memory, because no starter rule allows it', async () => {
   const ctx = await setupTest();

@@ -552,7 +552,7 @@ test('it catches up from a hide until the stream has opened, and holds each oper
 
   onTestFinished(
     ctx.feed.addReader({
-      operation: 'reminders.list',
+      operation: 'threads.list-waits',
       shouldRead: () => false,
       read: () => Promise.resolve(true),
     }),
@@ -588,7 +588,7 @@ test('it catches up from a hide until the stream has opened, and holds each oper
 
   expect({ beforeOpened, marks }).toStrictEqual({
     beforeOpened: 'all',
-    marks: ['all', ['kernel.questions', 'reminders.list'], ['kernel.questions'], []],
+    marks: ['all', ['kernel.questions', 'threads.list-waits'], ['kernel.questions'], []],
   });
 });
 

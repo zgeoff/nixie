@@ -1,6 +1,6 @@
 import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
-import { writeAskedReminders } from './write-asked-reminders.ts';
+import { writeAskedSchedules } from './write-asked-schedules.ts';
 import { writeStoryAnswer } from './write-story-answer.ts';
 
 // The user pauses and resumes nixie and one thread, a worker fails and works again, and nixie is
@@ -9,7 +9,7 @@ export const KERNEL_HOST_STORY: StoryPart = {
   feature: 'kernel',
   name: 'kernel-host',
   write: async (nixie) => {
-    await writeAskedReminders(nixie, [{ note: 'Lift the dahlias', hours: 100 }]);
+    await writeAskedSchedules(nixie, [{ message: 'Lift the dahlias', hours: 100 }]);
     await writeSubjectHolds(nixie);
     await writeFailures(nixie);
     await writeRestored(nixie);
@@ -18,7 +18,7 @@ export const KERNEL_HOST_STORY: StoryPart = {
     { operation: 'kernel.questions', input: {} },
     { operation: 'kernel.activity', input: { limit: 200 } },
     { operation: 'kernel.status', input: {} },
-    { operation: 'reminders.list', input: {} },
+    { operation: 'conversation.list-schedules', input: {} },
   ],
 };
 
@@ -48,7 +48,7 @@ async function writeRestored(nixie: StoryNixie): Promise<void> {
 
   await writeStoryAnswer(nixie, question, {
     choice: 'approve',
-    edits: [{ path: ['note'], value: 'Lift the dahlias and dry them' }],
+    edits: [{ path: ['message'], value: 'Lift the dahlias and dry them' }],
   });
 
   await nixie.restoreBackup();

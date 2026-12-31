@@ -8,7 +8,6 @@ import type { Actor, Policy, WiredRead } from '@heynixie/kernel';
 import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ReadLinksTo as ReadMomentsOf } from '@heynixie/moments';
-import { createReminders } from '@heynixie/reminders';
 import { renderHeld } from '@heynixie/rules';
 import { sandboxes } from '@heynixie/sandboxes';
 import { WIDGET_SKILL } from '@heynixie/screens';
@@ -256,13 +255,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const telling = createTime({ readZone, readZoneSource: threading.readZoneSource });
-
-  const reminding = createReminders({
-    threadID: CONVERSATION_THREAD_ID,
-    readZone,
-    addressing: timed.reminderAddressing,
-    notify: needs.notifyDue,
-  });
 
   const coding = buildCodeFeature({
     runner: parts.code,
@@ -527,7 +519,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       momentKeeping.feature,
       instructing.withRender,
       telling.feature,
-      reminding.feature,
       coding.feature,
       sessions.feature,
       execute.feature,

@@ -813,26 +813,21 @@ test('it returns the same opening for a repeated schedule occurrence', async () 
   });
 });
 
-test('it delivers a due note to the thread participants once and retains its original due time', async () => {
+test("it posts a trigger's note to the thread participants and keeps its due time", async () => {
   const ctx = await setupTest();
 
   const note = {
     key: 'note-1/1800000000000',
     threadID: CONVERSATION_THREAD_ID,
-    reminderID: 'note-1',
+    note: 'Check the greenhouse vents',
+    setBy: 'Aster',
+    words: 'The time came.',
+    hearers: [CONVERSATION_THREAD_ID],
+    wake: true as const,
     dueAtMs: 1_800_000_000_000,
-    text: 'Check the greenhouse vents',
   };
 
-  const first = await ctx.host.write(ctx.feature, (tx) =>
-    ctx.ordinary.writeDueNote(tx.wired, note),
-  );
-
-  const repeat = await ctx.host.write(ctx.feature, (tx) =>
-    ctx.ordinary.writeDueNote(tx.wired, note),
-  );
-
-  expect(repeat).toStrictEqual(first);
+  await ctx.host.write(ctx.feature, (tx) => ctx.ordinary.writeTriggerNote(tx.wired, note));
 
   const deliveries = await ctx.readDeliveries();
 
@@ -841,7 +836,6 @@ test('it delivers a due note to the thread participants once and retains its ori
       inboxID: CONVERSATION_THREAD_ID,
       dueAtMs: 1_800_000_000_000,
       wakes: true,
-      wakeChain: 'reset',
     },
   ]);
 });
@@ -996,24 +990,26 @@ test('it wakes nobody for a reply that only a retired agent could read', async (
   expect(deliveries).toStrictEqual([]);
 });
 
-test('it wakes nobody for a due reminder that only a retired agent could read', async () => {
+test("it wakes nobody for a trigger's note that only a retired agent could read", async () => {
   const ctx = await setupTest();
 
   ctx.retired.add('first-agent');
 
-  const receipt = await ctx.host.write(ctx.feature, (tx) =>
-    ctx.ordinary.writeDueNote(tx.wired, {
+  await ctx.host.write(ctx.feature, (tx) =>
+    ctx.ordinary.writeTriggerNote(tx.wired, {
       key: 'note-2/1800000000000',
       threadID: CONVERSATION_THREAD_ID,
-      reminderID: 'note-2',
+      note: 'Air the shed',
+      setBy: 'Aster',
+      words: 'The time came.',
+      hearers: [CONVERSATION_THREAD_ID],
+      wake: true,
       dueAtMs: 1_800_000_000_000,
-      text: 'Air the shed',
     }),
   );
 
   const deliveries = await ctx.readDeliveries();
 
-  expect(receipt).toMatchObject({ wakes: false });
   expect(deliveries).toStrictEqual([]);
 });
 

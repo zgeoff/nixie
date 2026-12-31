@@ -4,13 +4,10 @@ import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
 test('it finds a tool of a connected server before it calls it', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'Watered.',
-      serverTool: { server: 'greenhouse', tool: 'water_bed', input: { tree: '1' } },
-    },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Watered.',
+    serverTool: { server: 'greenhouse', tool: 'water_bed', input: { tree: '1' } },
+  });
 
   expect(replies).toStrictEqual([
     { toolUse: { name: 'tool_search', input: { query: 'greenhouse_water_bed', limit: 1 } } },
@@ -20,16 +17,17 @@ test('it finds a tool of a connected server before it calls it', () => {
 });
 
 test('it queues a plain reply alone', () => {
-  expect(
-    buildScriptedReplies({ text: 'The heron left at dawn.' }, { nowMs: () => 0 }),
-  ).toStrictEqual([{ text: 'The heron left at dawn.' }]);
+  expect(buildScriptedReplies({ text: 'The heron left at dawn.' })).toStrictEqual([
+    { text: 'The heron left at dawn.' },
+  ]);
 });
 
 test('it searches for the forget tool, asks to forget the tool call, and holds the reply open', () => {
-  const replies = buildScriptedReplies(
-    { text: 'It is gone.', forget: { actionID: 'act_7k2m' }, holdSeconds: 5 },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'It is gone.',
+    forget: { actionID: 'act_7k2m' },
+    holdSeconds: 5,
+  });
 
   expect(replies).toStrictEqual([
     { toolUse: { name: 'tool_search', input: { query: 'conversation_forget' } } },
@@ -39,10 +37,11 @@ test('it searches for the forget tool, asks to forget the tool call, and holds t
 });
 
 test('it writes the first words in the same answer as the first call', () => {
-  const replies = buildScriptedReplies(
-    { text: 'I read it.', sayFirst: 'Let me look.', skillRead: { names: ['bird-log'] } },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'I read it.',
+    sayFirst: 'Let me look.',
+    skillRead: { names: ['bird-log'] },
+  });
 
   expect(replies).toStrictEqual([
     {
@@ -54,10 +53,11 @@ test('it writes the first words in the same answer as the first call', () => {
 });
 
 test('it holds the reply, and answers a request for the working line with the line', () => {
-  const replies = buildScriptedReplies(
-    { text: 'The heron left at dawn.', holdSeconds: 40, workingLine: 'Watching the pond…' },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'The heron left at dawn.',
+    holdSeconds: 40,
+    workingLine: 'Watching the pond…',
+  });
 
   const isLine = replies[1]?.when;
 
@@ -76,10 +76,10 @@ test('it holds the reply, and answers a request for the working line with the li
 });
 
 test("it reads the user's newest message, then saves the memory and cites that message", () => {
-  const replies = buildScriptedReplies(
-    { text: 'I will keep that.', memory: 'The user keeps bees.' },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'I will keep that.',
+    memory: 'The user keeps bees.',
+  });
 
   const body = buildScriptedBody([
     {
@@ -110,10 +110,7 @@ test("it reads the user's newest message, then saves the memory and cites that m
 });
 
 test('it refuses to brief an older call after a failed ring', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Done.', callBrief: 'Rain tomorrow.' },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({ text: 'Done.', callBrief: 'Rain tomorrow.' });
 
   const body = buildScriptedBody([
     { name: 'calls_ring', input: {}, result: '{"callID":"cal_1234"}' },
@@ -124,10 +121,7 @@ test('it refuses to brief an older call after a failed ring', () => {
 });
 
 test('it passes words to a newly rung call before its notice arrives', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Done.', callBrief: 'The gate is open.' },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({ text: 'Done.', callBrief: 'The gate is open.' });
 
   const body = buildScriptedBody([
     { name: 'calls_ring', input: { reason: 'The hens are out.' }, result: '{"callID":"cal_7m2k"}' },
@@ -141,10 +135,11 @@ test('it passes words to a newly rung call before its notice arrives', () => {
 });
 
 test('it rings and passes words to the last call despite later mentions of other calls', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Done.', callRing: 'The hens are out.', callBrief: 'The gate is open.' },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Done.',
+    callRing: 'The hens are out.',
+    callBrief: 'The gate is open.',
+  });
 
   const body = {
     messages: [
@@ -177,45 +172,15 @@ test('it rings and passes words to the last call despite later mentions of other
   ]);
 });
 
-test('it sets a reminder due that many minutes after the call', () => {
-  let nowMs = Date.parse('2026-03-04T09:00:00.000Z');
-
-  const replies = buildScriptedReplies(
-    {
-      text: 'The reminder is set.',
-      reminder: { name: 'Bees', note: 'Check the bees', inMinutes: 90 },
-    },
-    { nowMs: () => nowMs },
-  );
-
-  nowMs = Date.parse('2026-03-04T12:00:00.000Z');
-
-  expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
-    {
-      name: 'reminders_set',
-      input: {
-        name: 'Bees',
-        note: 'Check the bees',
-        threadID: 'conversation',
-        when: { at: '2026-03-04T13:30:00.000Z' },
-      },
-    },
-    'The reminder is set.',
-  ]);
-});
-
 test('it queues the mandate call with its condition and note before the reply', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'The mandate waits for you.',
-      ruleCondition: {
-        title: 'Memory today',
-        cel: 'args.subject == "owner"',
-        note: 'Owner facts only.',
-      },
+  const replies = buildScriptedReplies({
+    text: 'The mandate waits for you.',
+    ruleCondition: {
+      title: 'Memory today',
+      cel: 'args.subject == "owner"',
+      note: 'Owner facts only.',
     },
-    { nowMs: () => 0 },
-  );
+  });
 
   expect(replies).toStrictEqual([
     { toolUse: { name: 'tool_search', input: { query: 'rules_propose_mandate' } } },
@@ -241,11 +206,7 @@ test('it queues the mandate call with its condition and note before the reply', 
 
 test('it queues the call that proposes a lasting rule before the reply', () => {
   const rule = { name: 'forget notes', ruling: 'allow' as const, effects: ['notebook.forget'] };
-
-  const replies = buildScriptedReplies(
-    { text: 'The rule waits for you.', ruleWrite: rule },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({ text: 'The rule waits for you.', ruleWrite: rule });
 
   expect(replies).toStrictEqual([
     { toolUse: { name: 'tool_search', input: { query: 'rules_change' } } },
@@ -256,11 +217,7 @@ test('it queues the call that proposes a lasting rule before the reply', () => {
 
 test('it marks places before the reply', () => {
   const places = [{ place: 'shop.example', why: 'You order here.' }];
-
-  const replies = buildScriptedReplies(
-    { text: 'The card waits for you.', markPlaces: places },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({ text: 'The card waits for you.', markPlaces: places });
 
   expect(replies).toStrictEqual([
     { toolUse: { name: 'tool_search', input: { query: 'places_mark' } } },
@@ -273,18 +230,15 @@ test.each([
   { name: 'different titles', privateTitle: 'Winter diary' },
   { name: 'the same title', privateTitle: 'Boiler notes' },
 ])('it links the private note to the first by the IDs of their writes, with $name', (row) => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'Both notes are written.',
-      notebook: {
-        title: 'Boiler notes',
-        body: 'It trips at night.',
-        privateTitle: row.privateTitle,
-        privateBody: 'Dear diary, it snowed.',
-      },
+  const replies = buildScriptedReplies({
+    text: 'Both notes are written.',
+    notebook: {
+      title: 'Boiler notes',
+      body: 'It trips at night.',
+      privateTitle: row.privateTitle,
+      privateBody: 'Dear diary, it snowed.',
     },
-    { nowMs: () => 0 },
-  );
+  });
 
   const body = buildScriptedBody([
     { name: 'notebook_write', input: { title: 'Boiler notes' }, result: '{"noteID":"nte_a1"}' },
@@ -307,10 +261,10 @@ test.each([
 });
 
 test('it rejects a skill version before a different read', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Done.', skillEdit: { name: 'trees', find: 'elm', replace: 'oak' } },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Done.',
+    skillEdit: { name: 'trees', find: 'elm', replace: 'oak' },
+  });
 
   const body = buildScriptedBody([
     { name: 'skills_read', input: { name: 'trees' }, result: '{"version":"v1"}' },
@@ -321,10 +275,10 @@ test('it rejects a skill version before a different read', () => {
 });
 
 test('it rejects a prompt version before a different read', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Done.', promptAppend: { prompt: 'session', text: 'Use metric.', reason: 'Units.' } },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Done.',
+    promptAppend: { prompt: 'session', text: 'Use metric.', reason: 'Units.' },
+  });
 
   const body = buildScriptedBody([
     { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":1}' },
@@ -335,13 +289,10 @@ test('it rejects a prompt version before a different read', () => {
 });
 
 test('it rejects a link when the latest pair of writes has a different title', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'Done.',
-      notebook: { title: 'Lake', body: 'Still.', privateTitle: 'Trip', privateBody: 'Swam.' },
-    },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Done.',
+    notebook: { title: 'Lake', body: 'Still.', privateTitle: 'Trip', privateBody: 'Swam.' },
+  });
 
   const body = buildScriptedBody([
     { name: 'notebook_write', input: { title: 'Lake' }, result: '{"noteID":"nte_ab12"}' },
@@ -357,13 +308,10 @@ test('it rejects a link when the latest pair of writes has a different title', (
 });
 
 test('it fails the link when a write returned no note ID', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'Both notes are written.',
-      notebook: { title: 'Boiler', body: 'Trips.', privateTitle: 'Diary', privateBody: 'Snow.' },
-    },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Both notes are written.',
+    notebook: { title: 'Boiler', body: 'Trips.', privateTitle: 'Diary', privateBody: 'Snow.' },
+  });
 
   const body = buildScriptedBody([
     { name: 'notebook_write', input: { title: 'Boiler' }, result: '{"noteID":"nte_a1"}' },
@@ -378,10 +326,7 @@ test('it fails the link when a write returned no note ID', () => {
 });
 
 test('it refuses to forget a note when the latest read names another note', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Done.', forgetNote: 'nte_ab12' },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({ text: 'Done.', forgetNote: 'nte_ab12' });
 
   const body = buildScriptedBody([
     { name: 'notebook_read', input: { noteID: 'nte_ab12' }, result: '{"version":3}' },
@@ -392,10 +337,11 @@ test('it refuses to forget a note when the latest read names another note', () =
 });
 
 test('it retires the one note, and forgets the other at the version it read', () => {
-  const replies = buildScriptedReplies(
-    { text: 'The forget waits for you.', retireNote: 'nte_a1', forgetNote: 'nte_b2' },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'The forget waits for you.',
+    retireNote: 'nte_a1',
+    forgetNote: 'nte_b2',
+  });
 
   const body = buildScriptedBody([
     { name: 'notebook_read', input: { noteID: 'nte_b2' }, result: '{"version":3}' },
@@ -412,18 +358,15 @@ test('it retires the one note, and forgets the other at the version it read', ()
 });
 
 test('it calls each named tool before the reply, and searches for each first', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'The note is a checklist now.',
-      toolCalls: {
-        calls: [
-          { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
-          { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
-        ],
-      },
+  const replies = buildScriptedReplies({
+    text: 'The note is a checklist now.',
+    toolCalls: {
+      calls: [
+        { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+        { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+      ],
     },
-    { nowMs: () => 0 },
-  );
+  });
 
   const body = buildScriptedBody([]);
 
@@ -436,18 +379,15 @@ test('it calls each named tool before the reply, and searches for each first', (
 });
 
 test('it proposes the words for the end of a part, against the version it read', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'The change waits for you.',
-      promptAppend: {
-        prompt: 'session',
-        part: 'conversation',
-        text: 'Name each bird in Latin.',
-        reason: 'Two birds share a name.',
-      },
+  const replies = buildScriptedReplies({
+    text: 'The change waits for you.',
+    promptAppend: {
+      prompt: 'session',
+      part: 'conversation',
+      text: 'Name each bird in Latin.',
+      reason: 'Two birds share a name.',
     },
-    { nowMs: () => 0 },
-  );
+  });
 
   const body = buildScriptedBody([
     { name: 'instructions_read', input: { prompt: 'session' }, result: '{"version":null}' },
@@ -472,10 +412,10 @@ test('it proposes the words for the end of a part, against the version it read',
 });
 
 test('it reads each skill before the reply', () => {
-  const replies = buildScriptedReplies(
-    { text: 'I read both.', skillRead: { names: ['tide-tables', 'bird-log'] } },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'I read both.',
+    skillRead: { names: ['tide-tables', 'bird-log'] },
+  });
 
   expect(replies).toStrictEqual([
     { toolUse: { name: 'skills_read', input: { name: 'tide-tables' } } },
@@ -485,18 +425,15 @@ test('it reads each skill before the reply', () => {
 });
 
 test("it makes any tool calls in order, and puts the ID of the user's newest message where a call names it", () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'I filed both.',
-      toolCalls: {
-        calls: [
-          { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['$message'] } },
-          { name: 'memory_recall', input: { topics: true } },
-        ],
-      },
+  const replies = buildScriptedReplies({
+    text: 'I filed both.',
+    toolCalls: {
+      calls: [
+        { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['$message'] } },
+        { name: 'memory_recall', input: { topics: true } },
+      ],
     },
-    { nowMs: () => 0 },
-  );
+  });
 
   const body = buildScriptedBody([
     {
@@ -520,15 +457,12 @@ test("it makes any tool calls in order, and puts the ID of the user's newest mes
 });
 
 test('it writes a skill, edits another at the version it read, and retires a third', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'All three are changed.',
-      skillWrite: { name: 'tides', description: 'Reads the table.', text: 'High at noon.' },
-      skillEdit: { name: 'birds', find: 'gulls', replace: 'terns' },
-      skillRetire: 'boats',
-    },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'All three are changed.',
+    skillWrite: { name: 'tides', description: 'Reads the table.', text: 'High at noon.' },
+    skillEdit: { name: 'birds', find: 'gulls', replace: 'terns' },
+    skillRetire: 'boats',
+  });
 
   const body = buildScriptedBody([
     { name: 'skills_read', input: { name: 'birds' }, result: '{"version":"v-7"}' },
@@ -561,24 +495,21 @@ test('it writes a skill, edits another at the version it read, and retires a thi
 });
 
 test('it opens an ordinary thread and uses its ID to send a second message', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'I added the detail.',
-      toolCalls: {
-        calls: [
-          { name: 'threads_create', input: { message: 'Check the trail markers.' } },
-          {
-            name: 'threads_send',
-            input: {
-              threadID: { from: 'threads_create', field: 'threadID' },
-              message: 'Start at the south gate.',
-            },
+  const replies = buildScriptedReplies({
+    text: 'I added the detail.',
+    toolCalls: {
+      calls: [
+        { name: 'threads_create', input: { message: 'Check the trail markers.' } },
+        {
+          name: 'threads_send',
+          input: {
+            threadID: { from: 'threads_create', field: 'threadID' },
+            message: 'Start at the south gate.',
           },
-        ],
-      },
+        },
+      ],
     },
-    { nowMs: () => 0 },
-  );
+  });
 
   const body = buildScriptedBody([
     {
@@ -598,20 +529,17 @@ test('it opens an ordinary thread and uses its ID to send a second message', () 
 });
 
 test('it runs a program, and sends the first file that the run wrote', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'Here is the chart.',
-      codeRun: {
-        language: 'bash',
-        program: 'echo 1 > out/a.txt',
-        files: [{ path: 'b.txt', file: 'fle_b2' }],
-        skills: ['charts'],
-        send: true,
-        caption: 'The rows',
-      },
+  const replies = buildScriptedReplies({
+    text: 'Here is the chart.',
+    codeRun: {
+      language: 'bash',
+      program: 'echo 1 > out/a.txt',
+      files: [{ path: 'b.txt', file: 'fle_b2' }],
+      skills: ['charts'],
+      send: true,
+      caption: 'The rows',
     },
-    { nowMs: () => 0 },
-  );
+  });
 
   const body = buildScriptedBody([
     {
@@ -639,10 +567,10 @@ test('it runs a program, and sends the first file that the run wrote', () => {
 });
 
 test('it refuses to reuse an older page when the last fetch was refused', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Tides.', webFetches: [{ lastPage: true, find: 'neap' }] },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Tides.',
+    webFetches: [{ lastPage: true, find: 'neap' }],
+  });
 
   const body = buildScriptedBody([
     { name: 'web_fetch', input: { linkID: 'L1' }, result: '{"pageID":"pag_a1"}' },
@@ -653,14 +581,11 @@ test('it refuses to reuse an older page when the last fetch was refused', () => 
 });
 
 test('it searches the web, opens a hit, then reads on in the page that came', () => {
-  const replies = buildScriptedReplies(
-    {
-      text: 'The neap comes on the ninth.',
-      webSearch: { query: 'neap tides' },
-      webFetches: [{ linkID: 'L1' }, { lastPage: true, find: 'neap' }],
-    },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'The neap comes on the ninth.',
+    webSearch: { query: 'neap tides' },
+    webFetches: [{ linkID: 'L1' }, { lastPage: true, find: 'neap' }],
+  });
 
   const body = buildScriptedBody([
     { name: 'web_fetch', input: {}, result: '{"pageID":"pag_a1","parts":4}' },
@@ -675,10 +600,10 @@ test('it searches the web, opens a hit, then reads on in the page that came', ()
 });
 
 test('it asks about an explicit recording without a message', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Rain.', askRecording: { fileID: 'fle_rain', question: 'What fell?' } },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Rain.',
+    askRecording: { fileID: 'fle_rain', question: 'What fell?' },
+  });
 
   expect(getReplyContent(replies[1], {})).toStrictEqual({
     name: 'recordings_ask',
@@ -687,10 +612,10 @@ test('it asks about an explicit recording without a message', () => {
 });
 
 test('it searches for the listening tool, then asks about the latest recording sent with a picture', () => {
-  const replies = buildScriptedReplies(
-    { text: 'A tap drips.', askRecording: { question: 'What drips?', from: '0:05', to: '0:12' } },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'A tap drips.',
+    askRecording: { question: 'What drips?', from: '0:05', to: '0:12' },
+  });
 
   const body = {
     messages: [
@@ -733,10 +658,10 @@ test('it searches for the listening tool, then asks about the latest recording s
 });
 
 test('it keeps the newest messages as a moment, from the oldest it read to the newest', () => {
-  const replies = buildScriptedReplies(
-    { text: 'Kept.', keepMoment: { title: 'The first frost', messages: 3 } },
-    { nowMs: () => 0 },
-  );
+  const replies = buildScriptedReplies({
+    text: 'Kept.',
+    keepMoment: { title: 'The first frost', messages: 3 },
+  });
 
   const body = buildScriptedBody([
     {

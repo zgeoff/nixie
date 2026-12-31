@@ -25,16 +25,16 @@ async function setupTest() {
     readContext,
     tools: [
       {
-        name: 'set_reminder',
-        description: 'Sets a reminder.',
+        name: 'set_trigger',
+        description: 'Sets a trigger.',
         inputSchema: {},
         answer: (use) => ({
           kind: 'done',
-          text: 'The reminder is set.',
+          text: 'The trigger is set.',
           isError: false,
           sources: [],
           changed: {
-            operation: 'reminders.set',
+            operation: 'triggers.set',
             text: z.object({ text: z.string() }).parse(use.input).text,
           },
           ...script.outcome,
@@ -57,7 +57,7 @@ async function setupTest() {
 
         return Promise.resolve(given);
       },
-    remind: (text: string) => ({ name: 'set_reminder', input: { text } }),
+    setTrigger: (text: string) => ({ name: 'set_trigger', input: { text } }),
     readTexts: (index: number) =>
       (garden.requests[index]?.messages ?? []).flatMap((message) =>
         message.role === 'user' || message.role === 'result' ? [message.text] : [],
@@ -73,11 +73,11 @@ test('it asks each source once for all that one answer changed, and brings the b
   ];
 
   ctx.scriptModel(
-    { toolUses: [ctx.remind('Return the books'), ctx.remind('Post the letter')] },
+    { toolUses: [ctx.setTrigger('Return the books'), ctx.setTrigger('Post the letter')] },
     { text: 'Both are set.' },
   );
 
-  await ctx.say('Set both reminders.');
+  await ctx.say('Set both triggers.');
   await ctx.settle();
 
   expect({
@@ -85,12 +85,12 @@ test('it asks each source once for all that one answer changed, and brings the b
     isBrought: ctx.readTexts(1).map((text) => text.includes('Robin reads letters on Sundays.')),
   }).toStrictEqual({
     asked: [
-      { text: 'Set both reminders.', changed: [] },
+      { text: 'Set both triggers.', changed: [] },
       {
         text: '',
         changed: [
-          { operation: 'reminders.set', text: 'Return the books' },
-          { operation: 'reminders.set', text: 'Post the letter' },
+          { operation: 'triggers.set', text: 'Return the books' },
+          { operation: 'triggers.set', text: 'Post the letter' },
         ],
       },
     ],
@@ -113,9 +113,9 @@ test('#addRelatedMemory keeps the earlier context after forgetting a message', a
     ]),
   ];
 
-  ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] }, { text: 'It is set.' });
+  ctx.scriptModel({ toolUses: [ctx.setTrigger('Post the letter')] }, { text: 'It is set.' });
 
-  await ctx.say('Set a reminder.');
+  await ctx.say('Set a trigger.');
   await ctx.settle();
 
   const before = await ctx.readRecordTexts();
@@ -127,7 +127,7 @@ test('#addRelatedMemory keeps the earlier context after forgetting a message', a
   expect({
     before: before.filter((text) => text.includes('Sundays')).length,
     after: after.filter((text) => text.includes('Sundays')).length,
-    hasResult: after.some((text) => text.includes('The reminder is set.')),
+    hasResult: after.some((text) => text.includes('The trigger is set.')),
   }).toStrictEqual({ before: 1, after: 1, hasResult: true });
 });
 
@@ -148,9 +148,9 @@ test.each([
       ctx.buildSource([{ title: 'Memories', text: 'Robin reads letters on Sundays.' }]),
     ];
 
-    ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] }, { text: 'It is set.' });
+    ctx.scriptModel({ toolUses: [ctx.setTrigger('Post the letter')] }, { text: 'It is set.' });
 
-    await ctx.say('Set a reminder.');
+    await ctx.say('Set a trigger.');
     await ctx.settle();
 
     ctx.clock.advance(3000);
@@ -168,13 +168,13 @@ test.each([
 test('it asks no source again after a crash, when none of them had anything', async () => {
   const ctx = await setupTest();
 
-  ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] });
+  ctx.scriptModel({ toolUses: [ctx.setTrigger('Post the letter')] });
 
   const held = ctx.scriptHeld({ text: 'Lost.' });
 
   ctx.scriptModel({ text: 'It is set.' });
 
-  await ctx.say('Set a reminder.');
+  await ctx.say('Set a trigger.');
 
   await held.entered;
 
@@ -194,12 +194,12 @@ test('it asks no source once the user interrupted the turn', async () => {
   const ctx = await setupTest();
 
   ctx.scriptModel({
-    toolUses: [ctx.remind('Post the letter'), { name: 'garden_dig', input: { bed: 'north' } }],
+    toolUses: [ctx.setTrigger('Post the letter'), { name: 'garden_dig', input: { bed: 'north' } }],
   });
 
   ctx.hooks.digging = waitForAbort;
 
-  await ctx.say('Set a reminder, then dig.');
+  await ctx.say('Set a trigger, then dig.');
   await ctx.settle();
   await ctx.interrupt();
   await ctx.settle();
@@ -227,9 +227,9 @@ test('it stops asking when the user interrupts as a source reads', async () => {
     },
   ];
 
-  ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] });
+  ctx.scriptModel({ toolUses: [ctx.setTrigger('Post the letter')] });
 
-  await ctx.say('Set a reminder.');
+  await ctx.say('Set a trigger.');
   await ctx.settle();
   await ctx.interrupt();
   await ctx.settle();
@@ -262,9 +262,9 @@ test('it keeps a block when the user forgets a message during the read', async (
     },
   ];
 
-  ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] }, { text: 'It is set.' });
+  ctx.scriptModel({ toolUses: [ctx.setTrigger('Post the letter')] }, { text: 'It is set.' });
 
-  await ctx.say('Set a reminder.');
+  await ctx.say('Set a trigger.');
   await ctx.settle();
 
   expect({
@@ -278,7 +278,10 @@ test('it gives a message that came as the tool ran a context of its own', async 
 
   ctx.scriptModel(
     {
-      toolUses: [ctx.remind('Post the letter'), { name: 'garden_dig', input: { bed: 'north' } }],
+      toolUses: [
+        ctx.setTrigger('Post the letter'),
+        { name: 'garden_dig', input: { bed: 'north' } },
+      ],
     },
     { text: 'Done.' },
   );
@@ -287,20 +290,20 @@ test('it gives a message that came as the tool ran a context of its own', async 
     await ctx.say('And water it.');
   };
 
-  await ctx.say('Set a reminder, then dig.');
+  await ctx.say('Set a trigger, then dig.');
   await ctx.settle();
 
   expect(ctx.asked).toStrictEqual([
-    { text: 'Set a reminder, then dig.', changed: [] },
+    { text: 'Set a trigger, then dig.', changed: [] },
     { text: 'And water it.', changed: [] },
-    { text: '', changed: [{ operation: 'reminders.set', text: 'Post the letter' }] },
+    { text: '', changed: [{ operation: 'triggers.set', text: 'Post the letter' }] },
   ]);
 });
 
 test('it asks about what a late result changed together with its message', async () => {
   const ctx = await setupTest();
 
-  ctx.hooks.changed = { operation: 'reminders.set', text: 'Post the letter' };
+  ctx.hooks.changed = { operation: 'triggers.set', text: 'Post the letter' };
 
   ctx.scriptModel({ text: 'I see.' });
 
@@ -310,7 +313,7 @@ test('it asks about what a late result changed together with its message', async
   expect(ctx.asked).toStrictEqual([
     {
       text: 'You may set it.',
-      changed: [{ operation: 'reminders.set', text: 'Post the letter' }],
+      changed: [{ operation: 'triggers.set', text: 'Post the letter' }],
     },
   ]);
 });
@@ -334,9 +337,9 @@ test('it keeps the shown items as they were checked, whatever the source does wi
     },
   ];
 
-  ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] }, { text: 'It is set.' });
+  ctx.scriptModel({ toolUses: [ctx.setTrigger('Post the letter')] }, { text: 'It is set.' });
 
-  await ctx.say('Set a reminder.');
+  await ctx.say('Set a trigger.');
   await ctx.settle();
 
   const records = await ctx.readRecords();
@@ -351,7 +354,7 @@ test('it keeps a block that quotes the change once what the change came from is 
   const hi = await ctx.say('Hi.', false);
 
   ctx.script.outcome = {
-    actionID: 'remind-action',
+    actionID: 'trigger-action',
     sources: [{ type: 'threads.message', id: hi }],
   };
 
@@ -365,9 +368,9 @@ test('it keeps a block that quotes the change once what the change came from is 
       ),
   ];
 
-  ctx.scriptModel({ toolUses: [ctx.remind('Post the letter')] }, { text: 'It is set.' });
+  ctx.scriptModel({ toolUses: [ctx.setTrigger('Post the letter')] }, { text: 'It is set.' });
 
-  await ctx.say('Set a reminder.');
+  await ctx.say('Set a trigger.');
   await ctx.settle();
 
   const before = await ctx.readRecordTexts();
@@ -381,7 +384,7 @@ test('it keeps a block that quotes the change once what the change came from is 
 
   expect(context?.envelope.references).toContainEqual({
     role: 'quotes',
-    target: { type: 'kernel.action', id: 'remind-action' },
+    target: { type: 'kernel.action', id: 'trigger-action' },
   });
 
   expect({
